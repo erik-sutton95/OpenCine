@@ -119,6 +119,11 @@ toolbar's Media and Settings over SHARE.
   clip, photo and series), Nikon Z's link experience and RED download covers, the gyro screens,
   Multiview's live slot and every sheet (LUT picker and the others).
 - iPhone and iPad are unchanged: the change is in the Mac module host only.
+- A tab switch shows the incoming window in place, with no window-opening animation
+  (`animationBehavior` none). AppKit's default scaled the window up from about 98 % around its
+  centre as it was ordered in, so in a 240 fps recording the traffic lights landed about 14 points
+  right and 8 down and slid back over about 7 frames, which read as the whole window jumping. The
+  frames themselves already matched.
 
 ## 6. A right-click menu on Media cells
 
