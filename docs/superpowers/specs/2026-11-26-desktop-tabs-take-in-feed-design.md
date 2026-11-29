@@ -10,20 +10,23 @@ What the owner saw: the tab group sat in a tall system glass capsule, the select
 separate 8 pt rounded rectangle inside it (the radii did not match), and every tab had a grey dot
 that read like a list bullet.
 
-- The tab group's toolbar item keeps the system's bordered style, so macOS 26 draws its glass
-  capsule behind the group, as for Media and Settings. It was unbordered
-  (`NSToolbarItem.isBordered = false`) for a day, and the tabs stopped taking clicks: on Mac
-  Catalyst an unbordered `NSUIViewToolbarItem` still draws, but no mouse event reaches its view.
-  The module logs show clicks dispatched to the tabs' own window in every run before that build
-  and in none after it, while AppKit's hit test still found the tabs' view; Command-1 to 3 kept
-  working. The notice item (its driver settings link) is bordered for the same reason.
-- The selected tab is one soft capsule (white at 11 % over the title bar) with full-brightness
-  text. Other tabs are muted text with no fill, and a faint capsule (5 %) under the pointer.
-- The capsule is 28 pt high, a standard toolbar control, centred with the window buttons. Text is
-  13 pt Sora Medium (the monitor's font family).
-- A status dot only where it means something (`DockTab.statusDot`): live green, connecting
-  amber, failed or stopped red. An idle tab shows its name alone. Stopped keeps its "Restart"
-  hint; the accessibility labels are unchanged.
+- Each tab is its own native toolbar item (`NSToolbarItem` with a title, a target and an
+  action), unbordered, so the group has no glass around it. The selected tab alone is bordered:
+  one soft pill. The others are plain text. An unbordered item gets an icon's slot (about
+  32 points, which wrapped "Nikon Z" mid-word), so each tab item's minimum and maximum size are
+  set to fit its title (AppKit's `minSize` and `maxSize`, which Mac Catalyst does not declare;
+  a longer label, `possibleLabels` or padding did not change the slot). Titles use non-breaking
+  spaces (`DesktopTabTitle`).
+- Why native items: the hosted SwiftUI strip (`NSUIViewToolbarItem`) drew but took no clicks on
+  Mac Catalyst. Unbordered, no mouse event reached it (module logs showed clicks dispatched to
+  the tabs' window in every run before that build and in none after); bordered, it brought the
+  glass capsule back, and in a probe build with four strips side by side it still logged no
+  click, nor did a native segmented group. One native item per tab took clicks in all three
+  modules and is the look the owner picked. The notice is a native item too (its driver
+  settings link is its action).
+- A dot leads the name only where it means something (`DockTab.statusDot`: live, connecting,
+  failed or stopped); stopped adds "Restart". A native title has one colour, so the state is
+  spelled out in the item's tooltip and spoken description.
 - Media and Settings stay real toolbar buttons on the right, with the native glass, at the
   trailing edge: the notice item is in the toolbar only while there is a notice (it used to keep
   an empty place after Settings, a blank gap before the window's edge).
