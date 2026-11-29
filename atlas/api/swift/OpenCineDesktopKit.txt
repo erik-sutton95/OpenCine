@@ -46,6 +46,7 @@ case VirtualCameraSlotTableError.corrupt
 case VirtualCameraSlotTableError.unsupportedVersion(Swift.Int)
 enum DesktopKeyCommands
 enum DesktopShortcut: Equatable, Hashable, Sendable
+enum DesktopTabTitle
 enum DesktopTake.Role: Equatable, Hashable, Sendable
 enum DesktopTake: Equatable, Sendable
 enum DockMessage: Decodable, Encodable, Equatable, Hashable, Sendable
@@ -113,6 +114,8 @@ let VirtualCameraSlotTable.Assignment.moduleID: Swift.String
 let VirtualCameraSlotTable.Assignment.slot: Swift.Int
 static func DesktopKeyCommands.action(input: Swift.String, modifiers: DesktopModifiers, textHasFocus: Swift.Bool, tabCount: Swift.Int) -> DesktopShortcut?
 static func DesktopKeyCommands.tabIndex(for: DesktopShortcut, selected: Swift.Int?, tabCount: Swift.Int) -> Swift.Int?
+static func DesktopTabTitle.help(for: DockTab) -> Swift.String
+static func DesktopTabTitle.title(for: DockTab) -> Swift.String
 static func DriverHandoff.deliver(driverEnabled: Swift.Bool, thisProcess: () -> Swift.Bool, freshProcess: () -> Swift.Bool) -> DriverHandoff.Route?
 static func LengthPrefixedJSON.decodeAll(_: Foundation.Data, maxMessageBytes: Swift.Int)<T where T : Swift.Decodable> throws -> [T]
 static func LengthPrefixedJSON.encode(_: T)<T where T : Swift.Encodable> throws -> Foundation.Data
