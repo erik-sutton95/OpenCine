@@ -281,3 +281,31 @@ struct SlotTableWireTests {
         #expect(VirtualCameraSlotTableWire.decode(payload(entry(slot: 8))) != nil)
     }
 }
+
+/// The title bar's native tab items (spec 2026-11-26, section 1).
+struct DesktopTabTitleTests {
+    @Test func aNameNeverBreaksAcrossLines() {
+        let tab = DockTab(id: "nikon-z", displayName: "Nikon Z", state: .idle)
+        let title = DesktopTabTitle.title(for: tab)
+        #expect(!title.contains(" "))
+        #expect(title.replacingOccurrences(of: "\u{00A0}", with: " ") == "Nikon Z")
+    }
+
+    @Test func onlyAStateWorthAGlanceLeadsWithADot() {
+        func title(_ state: DockTab.State) -> String {
+            DesktopTabTitle.title(for: DockTab(id: "luna", displayName: "Insta360", state: state))
+        }
+        #expect(!title(.idle).contains("\u{25CF}"))
+        for state: DockTab.State in [.live, .connecting, .failed, .stopped] {
+            #expect(title(state).contains("\u{25CF}"))
+        }
+        #expect(title(.stopped).contains("Restart"))
+        #expect(!title(.failed).contains("Restart"))
+    }
+
+    @Test func theHelpSaysWhatTheTabIsDoing() {
+        let tab = DockTab(id: "pocket", displayName: "Osmo", state: .live)
+        #expect(DesktopTabTitle.help(for: tab) == "Osmo, live")
+        #expect(DesktopTabTitle.help(for: .init(id: "p", displayName: "Osmo", state: .idle)) == "Osmo, no camera connected")
+    }
+}
