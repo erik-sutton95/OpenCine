@@ -563,7 +563,22 @@
                     window, behavior, (current & ~fullScreenPrimary) | fullScreenNone)
             }
             keepContentBelowTitleBar(window)
+            appearWithoutAnimation(window)
             retargetCloseButton(of: window, to: closeTarget)
+        }
+
+        /// A tab switch orders the incoming window in where the outgoing one was. AppKit plays its
+        /// window-opening animation on that (a scale up from about 98 % around the window's centre),
+        /// which read as the whole window jumping: the traffic lights landed about 14 points right
+        /// and 8 down, then slid back over a few frames. The window appears in place instead.
+        private static func appearWithoutAnimation(_ window: NSObject) {
+            // NSWindowAnimationBehaviorNone.
+            let none = 2
+            let selector = NSSelectorFromString("setAnimationBehavior:")
+            guard window.responds(to: selector), (window.value(forKey: "animationBehavior") as? Int) != none
+            else { return }
+            typealias SetInteger = @convention(c) (AnyObject, Selector, Int) -> Void
+            unsafeBitCast(window.method(for: selector), to: SetInteger.self)(window, selector, none)
         }
 
         /// Every page, cover and sheet lays out below the title bar: the window's content no longer
