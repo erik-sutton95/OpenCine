@@ -441,6 +441,14 @@ final class ReliabilityReportingTests: XCTestCase {
         XCTAssertTrue(host.tracksWatchdogTerminations)
     }
 
+    func testOnlyTestFlightAndDebugBuildsCopyDiagnosticsOnScreenshot() {
+        let copying = ReliabilityEnvironment.allCases.filter(\.copiesDiagnosticsOnScreenshot)
+        XCTAssertEqual(copying, [.development, .verification, .testflight])
+        XCTAssertFalse(
+            ReliabilityEnvironment.production.copiesDiagnosticsOnScreenshot,
+            "an App Store screenshot keeps the operator's clipboard")
+    }
+
     func testOnlyTheSDKsLifecycleExceptionTextSurvives() {
         for kept in [
             "App hanging for at least 2000 ms.", "App hanging between 2.0 and 3.4 seconds.",
