@@ -77,6 +77,15 @@ public enum ReliabilityEnvironment: String, Sendable, CaseIterable {
         }
     }
 
+    /// Builds that copy compact diagnostics to the clipboard on a screenshot, for TestFlight
+    /// feedback. Store and other release builds leave the operator's clipboard alone.
+    public var copiesDiagnosticsOnScreenshot: Bool {
+        switch self {
+        case .development, .verification, .testflight: true
+        case .local, .internal, .production: false
+        }
+    }
+
     /// An Apple build: a release build that carries a provisioning profile (Xcode, ad hoc) or runs
     /// on a simulator is local; App Store and TestFlight builds carry none and tell themselves
     /// apart by their receipt.

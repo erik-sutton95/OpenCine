@@ -2911,6 +2911,7 @@ var ProblemReporting.pending: ProblemReporting.Pending?
 var ProblemReporting.status: Swift.String
 var ReliabilityCameraPathLease.isEnded: Swift.Bool
 var ReliabilityConsentSheet.body: some SwiftUI.View
+var ReliabilityEnvironment.copiesDiagnosticsOnScreenshot: Swift.Bool
 var ReliabilityEnvironment.tracksWatchdogTerminations: Swift.Bool
 var ReliabilityEvent.attachesRecentBreadcrumbs: Swift.Bool
 var ReliabilityEvent.context: [Swift.String : [Swift.String : Any]]?
