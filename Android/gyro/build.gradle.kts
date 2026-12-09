@@ -14,7 +14,6 @@ val repositoryRoot: File = projectDir.resolve("../..")
 
 android {
     namespace = "com.opencapture.opencine.gyro"
-    compileSdk = libs.versions.androidCompileSdk.get().toInt()
     defaultConfig {
         minSdk = 29
         consumerProguardFiles("consumer-rules.pro")
