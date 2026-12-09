@@ -175,7 +175,7 @@ public fun rememberPermissionGate(
     gate.ask = {
         if (gate.needsSettings) {
             log("$label open app settings")
-            runCatching { context.startActivity(DiscoveryPermissions.appSettings(context)) }
+            val _ = runCatching { context.startActivity(DiscoveryPermissions.appSettings(context)) }
         } else {
             launcher.launch(request.toTypedArray())
         }

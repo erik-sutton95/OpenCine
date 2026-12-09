@@ -160,7 +160,7 @@ class AndroidFrameioMetadataSidecarWriter(
                     .toList()
             }
         entries.take((entries.size - MAXIMUM_SIDECARS).coerceAtLeast(0)).forEach { path ->
-            runCatching { Files.deleteIfExists(path) }
+            val _ = runCatching { Files.deleteIfExists(path) }
         }
     }
 

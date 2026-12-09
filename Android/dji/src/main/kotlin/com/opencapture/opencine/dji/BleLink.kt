@@ -221,7 +221,7 @@ class BleLink(context: Context) {
         scanning = false
         handler.removeCallbacks(scanSummary)
         journalScan("info", "stopped ${scanCounts()}")
-        runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
+        val _ = runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
     }
 
     @SuppressLint("MissingPermission")
@@ -347,15 +347,15 @@ class BleLink(context: Context) {
         gatt = null
         fff4 = null
         fff5 = null
-        runCatching { closing?.disconnect() }
-        runCatching { closing?.close() }
+        val _ = runCatching { closing?.disconnect() }
+        val _ = runCatching { closing?.close() }
     }
 
     fun close() {
         disconnect()
         wantsScan = false
         if (radioReceiverRegistered) {
-            runCatching { appContext.unregisterReceiver(radioReceiver) }
+            val _ = runCatching { appContext.unregisterReceiver(radioReceiver) }
             radioReceiverRegistered = false
         }
         worker.quitSafely()

@@ -54,7 +54,7 @@ object GyroNative : GyroNativeApi {
                 true
             } catch (e: UnsatisfiedLinkError) {
                 // JVM unit tests have no `.so` to load and no `android.util.Log` to log with.
-                runCatching { Log.e("GyroNative", "lib$library.so did not load", e) }
+                val _ = runCatching { Log.e("GyroNative", "lib$library.so did not load", e) }
                 false
             }
         return isAvailable

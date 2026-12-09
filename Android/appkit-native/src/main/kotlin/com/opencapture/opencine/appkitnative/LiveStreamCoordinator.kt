@@ -256,7 +256,7 @@ class LiveStreamCoordinator(
             publisherFactory(LiveStreamRequest(output, preset.id, server, key, crop = preset.portrait))
         } catch (error: Exception) {
             // A device without a usable encoder: nothing started, nothing to end.
-            runCatching { android.util.Log.w("OpenCineStream", "stream did not start", error) }
+            val _ = runCatching { android.util.Log.w("OpenCineStream", "stream did not start", error) }
             return
         }
         if (mic != null) {

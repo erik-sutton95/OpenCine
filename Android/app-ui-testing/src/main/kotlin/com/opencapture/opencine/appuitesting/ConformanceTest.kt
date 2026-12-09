@@ -510,8 +510,8 @@ public abstract class ConformanceTest(protected val subject: ConformanceApp) {
     public fun fail(message: String, dump: Boolean = true): Nothing {
         if (dump) {
             val stamp = "${javaClass.simpleName}-failure-${SystemClock.uptimeMillis()}"
-            runCatching { capture(stamp) }
-            runCatching { output("$stamp.txt").use { it.write(describe(snapshot()).toByteArray()) } }
+            val _ = runCatching { capture(stamp) }
+            val _ = runCatching { output("$stamp.txt").use { it.write(describe(snapshot()).toByteArray()) } }
         }
         throw AssertionError(message)
     }

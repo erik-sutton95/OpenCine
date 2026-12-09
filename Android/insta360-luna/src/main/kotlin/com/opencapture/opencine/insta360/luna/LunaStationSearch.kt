@@ -112,7 +112,7 @@ internal object LunaStationSearch {
     private fun closeAll(sockets: ConcurrentLinkedQueue<Socket>) {
         while (true) {
             val socket = sockets.poll() ?: return
-            runCatching { socket.close() }
+            val _ = runCatching { socket.close() }
         }
     }
 
@@ -151,7 +151,7 @@ internal object LunaStationSearch {
         } catch (_: Exception) {
             false
         } finally {
-            runCatching { socket.close() }
+            val _ = runCatching { socket.close() }
         }
     }
 }

@@ -29,7 +29,7 @@ interface StreamScheduler {
 
 private class ExecutorStreamScheduler(private val executor: ScheduledExecutorService) : StreamScheduler {
     override fun execute(task: () -> Unit) {
-        runCatching { executor.execute(task) }
+        val _ = runCatching { executor.execute(task) }
     }
 
     override fun schedule(delayNs: Long, task: () -> Unit): StreamScheduler.Cancellable {
@@ -48,7 +48,7 @@ private class ExecutorStreamScheduler(private val executor: ScheduledExecutorSer
             if (cancelled.get()) return
             val now = System.nanoTime()
             dueNs = if (now - dueNs > 2 * periodNs) now + periodNs else dueNs + periodNs
-            runCatching {
+            val _ = runCatching {
                 executor.schedule({
                     if (!cancelled.get()) {
                         task()
@@ -57,7 +57,7 @@ private class ExecutorStreamScheduler(private val executor: ScheduledExecutorSer
                 }, (dueNs - now).coerceAtLeast(0), TimeUnit.NANOSECONDS)
             }
         }
-        runCatching { executor.execute { if (!cancelled.get()) { task(); next() } } }
+        val _ = runCatching { executor.execute { if (!cancelled.get()) { task(); next() } } }
         return StreamScheduler.Cancellable { cancelled.set(true) }
     }
 

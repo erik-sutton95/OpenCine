@@ -175,7 +175,7 @@ open class SharedWiFiPath(
         val mine = synchronized(lock) {
             (callback === own).also { if (it) { callback = null; requested = null } }
         }
-        if (mine) runCatching { connectivity?.unregisterNetworkCallback(own) }
+        if (mine) { val _ = runCatching { connectivity?.unregisterNetworkCallback(own) } }
     }
 
     /** Lets go of the path: the join's request and the process binding, whoever holds them. */
@@ -198,8 +198,8 @@ open class SharedWiFiPath(
             processBound = false
             current to bound
         }
-        if (unbind) runCatching { connectivity?.bindProcessToNetwork(null) }
-        registered?.let { runCatching { connectivity?.unregisterNetworkCallback(it) } }
+        if (unbind) { val _ = runCatching { connectivity?.bindProcessToNetwork(null) } }
+        registered?.let { val _ = runCatching { connectivity?.unregisterNetworkCallback(it) } }
     }
 
     /**
@@ -224,11 +224,11 @@ open class SharedWiFiPath(
     }
 
     open fun bindSocket(socket: DatagramSocket) {
-        if (!hotspot) wifiNetwork()?.let { runCatching { it.bindSocket(socket) } }
+        if (!hotspot) wifiNetwork()?.let { val _ = runCatching { it.bindSocket(socket) } }
     }
 
     open fun bindSocket(socket: Socket) {
-        if (!hotspot) wifiNetwork()?.let { runCatching { it.bindSocket(socket) } }
+        if (!hotspot) wifiNetwork()?.let { val _ = runCatching { it.bindSocket(socket) } }
     }
 
     open fun isProcessBound(): Boolean = address() != null

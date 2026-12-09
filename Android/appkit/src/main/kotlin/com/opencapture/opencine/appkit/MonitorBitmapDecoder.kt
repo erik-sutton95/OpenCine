@@ -76,7 +76,7 @@ public object MonitorBitmapDecoder {
 
     private inline fun bounded(maxEdge: Int, decode: (BitmapFactory.Options) -> Bitmap?): Bitmap? = try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        decode(bounds)
+        val _ = decode(bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null
         else decode(BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxEdge) })
     } catch (_: OutOfMemoryError) { null } catch (_: RuntimeException) { null }
