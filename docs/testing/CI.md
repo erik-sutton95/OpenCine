@@ -83,6 +83,7 @@ test is quarantined here, in the same pull request, with its issue.
 | --- | --- | --- |
 | Native playback labels and confirmation input (digitizer cancel, hosted Xcode 26.6) | `kit-ios` step | [#109](https://github.com/erik-sutton95/OpenCine/issues/109) |
 | Playback labels, native typed cancellation (SIMULATED) | `playback-native-ios` | [#110](https://github.com/erik-sutton95/OpenCine/issues/110) |
+| Portrait header clearance matrix (`MonitorPortraitHeaderClearanceTests`, every nightly since 2026-11-22) | `kit-ios` step `Portrait header clearance in a SIMULATED application host` | [#412](https://github.com/erik-sutton95/OpenCine/issues/412) |
 | Private simulator setup: `simctl list` timeouts | every simulator suite | [#111](https://github.com/erik-sutton95/OpenCine/issues/111) |
 | Nikon gallery projection scaling, Android (`NikonGalleryProjectionPerformanceTest`, wall-clock ratio) | `android-test` step | [#300](https://github.com/erik-sutton95/OpenCine/issues/300) |
 | Native bad-data reference loss, iOS simulator (`MonitorLiveVideoRuntimeDamageTests.nativeBadDataOnAReferencePictureIsKnownReferenceLossAtOnce`, irapAge under load) | `.disabled` trait in the test; no hosted job runs it | [#317](https://github.com/erik-sutton95/OpenCine/issues/317) |
