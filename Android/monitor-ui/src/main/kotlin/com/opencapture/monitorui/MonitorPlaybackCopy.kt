@@ -70,13 +70,9 @@ object MonitorPlaybackCopy {
     const val SHOW_RATING = "Show star rating"
     const val HIDE_RATING = "Hide star rating"
 
-    // Reference: the paused frame becomes the live continuity reference. A saved reference asks
-    // once before it is replaced; the wording is the live tool's ([MonitorReferenceCopy]).
+    // Reference: the paused frame becomes the live continuity reference. Its replace prompt and
+    // failure alert use the live tool's wording ([MonitorReferenceCopy]).
     const val USE_AS_REFERENCE = "Use as reference"
-    const val REPLACE_REFERENCE_TITLE = MonitorReferenceCopy.REPLACE_TITLE
-    const val REPLACE_REFERENCE_CONFIRM = MonitorReferenceCopy.REPLACE_CONFIRM
-    const val REFERENCE_UNAVAILABLE = MonitorReferenceCopy.UNAVAILABLE_TITLE
-    const val REFERENCE_UNAVAILABLE_MESSAGE = MonitorReferenceCopy.UNAVAILABLE_PLAYBACK
 
     /** The one transport button: restart after the end, else pause while playing, else play. */
     fun transport(reachedEnd: Boolean, playing: Boolean): String =

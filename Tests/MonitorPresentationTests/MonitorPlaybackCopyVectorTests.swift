@@ -57,10 +57,6 @@ import Testing
         "showRating": MonitorPlaybackCopy.showRating,
         "hideRating": MonitorPlaybackCopy.hideRating,
         "useAsReference": MonitorPlaybackCopy.useAsReference,
-        "replaceReferenceTitle": MonitorPlaybackCopy.replaceReferenceTitle,
-        "replaceReferenceConfirm": MonitorPlaybackCopy.replaceReferenceConfirm,
-        "referenceUnavailable": MonitorPlaybackCopy.referenceUnavailable,
-        "referenceUnavailableMessage": MonitorPlaybackCopy.referenceUnavailableMessage,
     ]
 
     static func rows(_ kind: String) -> [[String]] { rows.filter { $0.first == kind } }
