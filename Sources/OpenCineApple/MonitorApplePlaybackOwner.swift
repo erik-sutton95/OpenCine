@@ -277,7 +277,8 @@
             let request = preparation
             let target = CMTime(seconds: seconds, preferredTimescale: 600)
             let tolerance = CMTime(seconds: max(0, tolerance), preferredTimescale: 600)
-            let referenceSeek = feed.beginReferenceSeek()
+            // Reference capture fences the seek; a feed without it seeks as before.
+            let referenceSeek = feed.referenceCaptureEnabled ? feed.beginReferenceSeek() : nil
             let completed = await withCheckedContinuation { continuation in
                 player.seek(to: target, toleranceBefore: tolerance, toleranceAfter: tolerance) {
                     completed in
@@ -285,7 +286,7 @@
                 }
             }
             let accepted = current(token, request: request) && completed
-            feed.finishReferenceSeek(referenceSeek, completed: accepted)
+            if let referenceSeek { feed.finishReferenceSeek(referenceSeek, completed: accepted) }
             return accepted && !Task.isCancelled
         }
         public func setMuted(_ muted: Bool, token: MonitorPlaybackItemToken) {

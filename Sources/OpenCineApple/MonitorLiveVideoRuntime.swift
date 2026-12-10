@@ -81,6 +81,16 @@ open class MonitorLiveVideoRuntime {
     private var effects: MonitorAssistPolicy { demand.assists }
     private var needsDecodedSample: Bool { demand.needsDecodedSample || referenceCaptureNeedsDecode }
 
+    /// Opt-in continuity capture. Only while it is on does the runtime keep the last presented
+    /// clean buffer for `referenceFrame()`; an app without a reference keeps its old retention.
+    public var referenceCaptureEnabled = false {
+        didSet {
+            guard !referenceCaptureEnabled else { return }
+            lastReferenceSource = nil
+            referenceCapture = nil
+            referenceCaptureNeedsDecode = false
+        }
+    }
     private var referenceCapture: UUID?
     private var referenceCaptureNeedsDecode = false
     private var lastReferenceSource: (buffer: CVPixelBuffer, generation: StreamGeneration, at: Date)?
@@ -310,7 +320,7 @@ open class MonitorLiveVideoRuntime {
     /// compressed path, prefer the displayed pixels and briefly request the existing VT decoder
     /// only if the display layer cannot supply them.
     public func referenceFrame() async -> CGImage? {
-        guard let source = sourceToken, accepts(source), referenceCapture == nil,
+        guard referenceCaptureEnabled, let source = sourceToken, accepts(source), referenceCapture == nil,
             !displayedImageRemoved, !awaitingIDR, !referenceRecoveryNeeded,
             isRecentReferenceFrame(lastSourceFrameAt)
         else { return nil }
@@ -787,7 +797,9 @@ open class MonitorLiveVideoRuntime {
                     self.sampleBus?.noteDecodedFrame(publicationSource)
                 }
                 if presented && isNewSourceFrame {
-                    self.lastReferenceSource = (result.source, generation, sourceTime)
+                    if self.referenceCaptureEnabled {
+                        self.lastReferenceSource = (result.source, generation, sourceTime)
+                    }
                     self.publishPreview(result)
                     guard self.accepts(source, generation: generation),
                         publicationSource?.isActive != false else { return }

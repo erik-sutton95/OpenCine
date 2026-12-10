@@ -110,6 +110,13 @@
             let buffer = try #require(pixels)
             runtime.submitDecodedFrame(buffer, source: original)
             try await waitUntil { runtime.sourcePresentations > 0 }
+            // An app without a reference keeps no clean picture for one (opt-in).
+            #expect(await runtime.referenceFrame() == nil)
+
+            runtime.referenceCaptureEnabled = true
+            let presented = runtime.sourcePresentations
+            runtime.submitDecodedFrame(buffer, source: original)
+            try await waitUntil { runtime.sourcePresentations > presented }
             let frame = try #require(await runtime.referenceFrame())
             #expect(frame.width == 80 && frame.height == 48)
 

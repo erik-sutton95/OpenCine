@@ -111,6 +111,12 @@
         public var liveStream: LiveStreamCoordinator? { nil }
     }
 
+    /// Identifies the decoder whose reference capture the live screen switched on.
+    private struct ReferenceCaptureKey: Hashable {
+        let session: ObjectIdentifier
+        let enabled: Bool
+    }
+
     /// The complete live operator screen over the app's camera session and native picture.
     public struct MonitorOperatorLiveScreen<Host: MonitorLiveScreenHost>: View {
         @Environment(Host.self) private var model
@@ -373,6 +379,12 @@
                             interactive: !model.operatorSession.locked && model.shell.cover == nil)
                     }
                 }
+            }
+            // Only a host with a reference keeps the last clean decoded picture for capture.
+            // Keyed on the session too, so a reconnect's new decoder opts in as well.
+            .task(id: ReferenceCaptureKey(session: ObjectIdentifier(model.session),
+                enabled: model.liveReference != nil)) {
+                model.session.decoder.referenceCaptureEnabled = model.liveReference != nil
             }
             .onChange(of: model.assist.effects) { _, fx in
                 model.session.decoder.effects = fx.withFaceAF(model.session.wantsFaceAF)

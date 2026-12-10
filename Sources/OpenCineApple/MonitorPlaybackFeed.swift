@@ -502,7 +502,8 @@
       return lastBackdropBuffer
     }
 
-    /// Fences capture and pre-seek bakes before the native owner moves the playhead.
+    /// Fences capture and pre-seek bakes before the native owner moves the playhead. Owners call
+    /// it only while `referenceCaptureEnabled` is on; without capture a seek stays unfenced.
     @MainActor
     public func beginReferenceSeek() -> UInt64 {
       referenceSeekRevision &+= 1
@@ -721,6 +722,20 @@
           else { return }
           // Item replacement is Main-owned too. Validate and issue the native action on
           // that actor so retirement cannot land between admission and seek on another queue.
+          guard self.referenceCaptureEnabled else {
+            // Without reference capture the kick is the original seek and forced pull.
+            player.seek(to: seekTime, toleranceBefore: .zero, toleranceAfter: .zero) {
+              [weak self] _ in
+              guard let self, self.sourceFence.accepts(snapshot.epoch) else { return }
+              self.pullQueue.async { [weak self] in
+                guard let self, self.sourceFence.accepts(snapshot.epoch) else { return }
+                self.pendingKick = false
+                self.pull(force: true, snapshot: snapshot)
+              }
+            }
+            return
+          }
+          // With reference capture the kick is a fenced seek: a capture waits for it to settle.
           if self.referenceSeekPending {
             self.pullQueue.async { [weak self] in
               guard let self, self.sourceFence.accepts(snapshot.epoch) else { return }
@@ -739,6 +754,7 @@
               else { return }
               self.pullQueue.async { [weak self] in self?.pendingKick = false }
               self.finishReferenceSeek(revision, completed: completed)
+              // Capture was turned off while the seek ran: pull as the original kick does.
               if !self.referenceCaptureEnabled { self.schedulePull(force: true) }
             }
           }
