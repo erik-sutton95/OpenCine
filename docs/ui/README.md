@@ -161,6 +161,51 @@ and landscape compositions retain their existing arrangement.
 platforms. Legacy and canonical live surfaces delegate to it; apps supply visibility
 and reset actions.
 
+## Reference
+
+The continuity reference saves one clean frame (live or a paused clip) and compares the live
+picture against it as a blend or a split. It is opt-in: an app that passes no store shows no REF
+button, no playback action and no overlay, and runs no extra readback.
+
+- Store: `MonitorReferenceStore` (`OpenCineAppKitApple` / `appkit-native`) owns the saved frame,
+  `visible`, mode, side, opacity and split. A save that finds no picture sets `failed`, which the
+  shared flow shows as "Reference unavailable".
+- Live: iOS hosts return a `MonitorLiveReferenceSource` from `MonitorLiveScreenHost.liveReference`;
+  the live screen then turns on `MonitorLiveVideoRuntime.referenceCaptureEnabled`, which is off by
+  default (without it the runtime keeps no clean buffer). Android hosts pass
+  `MonitorLiveFeedHost(reference = store)` and hand the scope's `reference` to the operator
+  surface; it reaches the body as a typed `MonitorOperatorBodyViews.reference`
+  (`MonitorOperatorReference`) slot, not a CompositionLocal.
+- Playback: iOS passes `MonitorPlaybackPageOptions(referenceStore:)` and sets
+  `MonitorPlaybackFeed.referenceCaptureEnabled` before playback starts; seeks are fenced
+  (`beginReferenceSeek`) only while it is on. Android saves through
+  `Media3ReferenceFrames.capturePaused`, which checks admission and Media3's output receipts
+  around the readback (see [native runtime](../native-runtime/README.md)).
+- Entry points: a REF tray button with the `layers` glyph (identifier `monitor.assist.REF`) opens
+  the Reference inspector; playback shows one `layers` icon chip ("Use as reference",
+  `MonitorReferencePlaybackChip` / `MonitorReferencePlaybackAction`) with one confirmation
+  ("Replace reference?") when a reference is already saved.
+
+REF is not a `MonitorAssistTool`. An assist tool is a per-picture look with View Assist settings
+presence and a saved on or off state; the reference is a saved frame and its comparison, owned by
+the app's store. Adding a case would break exhaustive switches in every app, and its settings live
+in the Reference inspector rather than in View Assist settings.
+
+Both platforms share one behaviour:
+
+- Copy comes from `MonitorReferenceCopy` (Swift and Kotlin twins, checked against
+  `Fixtures/reference-copy.tsv`); the playback chip's words live in `MonitorPlaybackCopy`
+  (`Fixtures/playback-copy.tsv`). Options read Show reference, Mode, Reference side and Opacity;
+  the divider speaks "Reference divider" with a percent value.
+- A saved frame applies only while the live display aspect matches within 1.5 percent; an unknown
+  live aspect is not compatible, and the inspector says the framing differs.
+- Saving from playback shows the reference; choosing a mode shows it too.
+- The split divider is a 3 point/dp dark line under a 1 point/dp white line with a 12 point/dp
+  white dot at its middle. Only its 44 point/dp handle band takes touches: with the Reference
+  inspector open, taps elsewhere close the inspector and never reach tap to focus or pinch.
+  `MonitorInspector(backgroundControls:)` places the handle between the dismiss layer and the
+  panel.
+
 ## Look libraries and inspector previews
 
 `MonitorLUTPickerView<Looks, Palette, Footer>` accepts any `MonitorLookProvider` and
