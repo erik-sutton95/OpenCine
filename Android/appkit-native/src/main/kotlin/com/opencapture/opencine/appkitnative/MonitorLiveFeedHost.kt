@@ -2,8 +2,7 @@ package com.opencapture.opencine.appkitnative
 
 import com.opencapture.opencine.cameracontrols.FaceDetectionPump
 import com.opencapture.opencine.cameracontrols.LocalLiveCanvasOrigin
-import com.opencapture.opencine.cameracontrols.LocalMonitorOperatorPaletteAction
-import com.opencapture.opencine.cameracontrols.LocalMonitorOperatorReferenceHandle
+import com.opencapture.opencine.cameracontrols.MonitorOperatorReference
 import com.opencapture.opencine.cameracontrols.MonitorLinkMeter
 import com.opencapture.opencine.cameracontrols.MonitorLinkObservation
 import com.opencapture.opencine.cameracontrols.MonitorOperatorLiveLayout
@@ -82,7 +81,6 @@ import com.opencapture.monitorui.monitorBackdropSource
 import com.opencapture.monitorui.monitorBottomInsetDp
 import com.opencapture.monitorui.monitorChromeScale
 import com.opencapture.monitorui.MonitorReferenceOverlay
-import com.opencapture.monitorui.MonitorReferenceMode
 import com.opencapture.monitorui.MonitorReferenceSplitHandle
 import com.opencapture.monitorui.monitorReferenceMatches
 import com.opencapture.monitorui.monitorReferenceRect
@@ -258,6 +256,8 @@ class MonitorLiveFeedScope internal constructor(
     /** Seats the live surface; the GLES picture reads its canvas origin from it. */
     val modifier: Modifier,
     val picture: @Composable BoxScope.() -> Unit,
+    /** The live continuity reference for the operator surface, when the host passed a store. */
+    val reference: MonitorOperatorReference? = null,
 )
 
 /** The monitor's retained assist, scope and inspector owners. */
@@ -289,12 +289,13 @@ public fun <F : Any> MonitorLiveFeedHost(
     cover: ShellModel.Cover?,
     onOperatorMenu: () -> Unit,
     onCover: (ShellModel.Cover?) -> Unit = {},
-    referenceActionsEnabled: Boolean = true,
+    /** Opt-in continuity reference: capture, overlay and the scope's [MonitorLiveFeedScope.reference]. */
+    reference: MonitorReferenceStore? = null,
     content: @Composable MonitorLiveFeedScope.() -> Unit,
 ) {
     MonitorLiveFeedBody(feed, source, cover, owners.assist, display.plan, owners.scopes, owners.preview,
         display.viewFlip, display.chromeSectionMounts, display.portraitFeedAspect, display.joystickSize,
-        display.hdrDisplay, display.valueCount, onOperatorMenu, onCover, referenceActionsEnabled, content)
+        display.hdrDisplay, display.valueCount, onOperatorMenu, onCover, reference, content)
 }
 
 @Composable
@@ -314,7 +315,7 @@ private fun <F : Any> MonitorLiveFeedBody(
     valueCount: Int?,
     onOperatorMenu: () -> Unit,
     onCover: (ShellModel.Cover?) -> Unit = {},
-    referenceActionsEnabled: Boolean = true,
+    referenceStore: MonitorReferenceStore? = null,
     content: @Composable MonitorLiveFeedScope.() -> Unit,
 ) {
     val context = LocalContext.current
@@ -341,7 +342,6 @@ private fun <F : Any> MonitorLiveFeedBody(
     val hasPicture by decoder.hasPicture.collectAsState()
     val identity = source.pictureIdentity
     val backdrop = rememberMonitorBackdropFeed(identity, enabled = cover == null && hasPicture)
-    val referenceStore = LocalMonitorReferenceStore.current
     val referenceSource = remember(referenceStore) {
         referenceStore?.let { MonitorReferenceCapture<MonitorCleanPictureFrame>() }
     }
@@ -510,8 +510,11 @@ private fun <F : Any> MonitorLiveFeedBody(
                     enabled = wantsFaceDetect && hasPicture)
             }
             val referenceAction = if (referenceStore != null && referenceSource != null && cover == null) {
-                rememberMonitorReferencePaletteAction(referenceStore, referenceReady && referenceActionsEnabled,
-                    referenceAspect, capture = capture@{
+                rememberMonitorOperatorReference(referenceStore, referenceReady, referenceAspect.takeIf { it > 0f },
+                    handle = {
+                        MonitorReferenceSplitHandle(referenceStore.split, { referenceStore.split = it },
+                            referenceRect, Modifier.frame(layout.onFeed).clipToBounds())
+                    }, capture = capture@{
                     val snapshot = identity
                     if (!readyNow || identityNow != snapshot) return@capture null
                     val direct = directPictureAt.get().let { it > 0 && SystemClock.elapsedRealtime() - it <= 600 }
@@ -529,18 +532,9 @@ private fun <F : Any> MonitorLiveFeedBody(
                     frame?.takeIf { readyNow && identityNow == snapshot }
                 })
             } else null
-            val referenceHandle: (@Composable BoxScope.() -> Unit)? =
-                if (capturedReference != null && referenceActionsEnabled && referenceStore.mode == MonitorReferenceMode.SPLIT) {
-                    {
-                        MonitorReferenceSplitHandle(referenceStore.split, { referenceStore.split = it },
-                            referenceRect, Modifier.frame(layout.onFeed).clipToBounds())
-                    }
-                } else null
-            CompositionLocalProvider(LocalMonitorOperatorPaletteAction provides referenceAction,
-                LocalMonitorOperatorReferenceHandle provides referenceHandle) {
-                MonitorLiveFeedScope(geometry, link, hasPicture, verticalPicture, liveViewFlip, recovery.isRecovering,
-                    Modifier.onGloballyPositioned { if (!useVulkan) canvasOrigin = it.positionInRoot() }, picture).content()
-            }
+            MonitorLiveFeedScope(geometry, link, hasPicture, verticalPicture, liveViewFlip, recovery.isRecovering,
+                Modifier.onGloballyPositioned { if (!useVulkan) canvasOrigin = it.positionInRoot() }, picture,
+                referenceAction).content()
             LaunchedEffect(cover) {
                 assist.configureTool = null
                 onCover(cover)

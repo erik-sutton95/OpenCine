@@ -132,17 +132,21 @@ public class MonitorOperatorPaletteItem(
     public val accessibilityIdentifier: String? = null,
 )
 
-/** Optional local comparison or analysis action with its own inspector contents. */
-public class MonitorOperatorPaletteAction(
+/**
+ * The live continuity Reference, when the app composes it: its tray chip ([item], `REF`), its
+ * inspector contents ([options]) and, in Split, the divider's drag target ([handle]). The surface
+ * places the handle above the picture gestures, or above an open inspector's dismiss layer, so
+ * only the divider band takes the touch. Reference is a host-owned comparison, not a
+ * `MonitorAssistTool` (docs/ui/README.md, Reference). Swift twin: the `reference` slot of
+ * `MonitorOperatorBodyViews`.
+ */
+public class MonitorOperatorReference(
     public val item: MonitorOperatorPaletteItem,
+    /** A missing, mismatched or not yet capturable reference opens its options on a tap. */
     public val opensOptionsOnTap: Boolean,
     public val options: @Composable () -> Unit,
+    public val handle: (@Composable BoxScope.() -> Unit)? = null,
 )
-
-public val LocalMonitorOperatorPaletteAction = compositionLocalOf<MonitorOperatorPaletteAction?> { null }
-
-/** A split divider targets the picture but takes precedence over its focus gesture well. */
-public val LocalMonitorOperatorReferenceHandle = compositionLocalOf<(@Composable BoxScope.() -> Unit)?> { null }
 
 /** The portrait fit/fill key, placed and admitted by the surface. */
 internal class MonitorOperatorAspectControl(val frame: MonitorRect, val fills: Boolean, val change: () -> Unit)
@@ -170,6 +174,8 @@ public class MonitorOperatorBodyViews(
     public val feedback: (@Composable BoxScope.() -> Unit)? = null,
     public val resetFocus: MonitorOperatorFocusReset? = null,
     public val comparison: MonitorOperatorLookComparison? = null,
+    /** The live continuity reference, when the app composes one. */
+    public val reference: MonitorOperatorReference? = null,
     /**
      * Whether the camera has a motion cluster (gimbal stick) to keep the recenter key beside.
      * Without one the key takes the feed's trailing bottom corner. A source that passes no
@@ -261,8 +267,8 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     val interactive = exposed && !locked && editing == null && interactionEnabled
     val admitted = interactive && !readOnly
     val linkMounted = status.fpsSection == null || status.fpsSection in mounted
-    val action = LocalMonitorOperatorPaletteAction.current
-    val referenceHandle = LocalMonitorOperatorReferenceHandle.current
+    val action = cameraViews.reference
+    val referenceHandle = action?.handle
     val tools = if (action == null) palette else palette + action.item
     val hasOptions = { item: MonitorOperatorPaletteItem ->
         item === action?.item || item.hasOptions || signalOptions.offers(item.tool)
@@ -661,13 +667,13 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                 val railPadding = if (overlapsRecordRow) {
                     (layout.viewport.width - layout.record.x - inset).coerceAtLeast(0f)
                 } else 0f
-                CompositionLocalProvider(LocalMonitorInspectorBackgroundControls provides referenceHandle) {
-                    MonitorInspector(action.item.title, layout.viewport.width, layout.viewport.height, closeInspector,
-                        trailing = true, safeLeading = safeLeading, safeTrailing = safeTrailing + railPadding,
-                        safeTop = safeTop, safeBottom = safeBottom, hasNavigation = false) {
-                        Box(Modifier.fillMaxWidth().padding(end = if (frame.portrait) railPadding.dp else 0.dp)) {
-                            action.options()
-                        }
+                // A tap on the picture closes the inspector; only the divider stays draggable.
+                MonitorInspector(action.item.title, layout.viewport.width, layout.viewport.height, closeInspector,
+                    trailing = true, safeLeading = safeLeading, safeTrailing = safeTrailing + railPadding,
+                    safeTop = safeTop, safeBottom = safeBottom, hasNavigation = false,
+                    backgroundControls = { referenceHandle?.invoke(this) }) {
+                    Box(Modifier.fillMaxWidth().padding(end = if (frame.portrait) railPadding.dp else 0.dp)) {
+                        action.options()
                     }
                 }
             } else if (assistInspectorPresented) {

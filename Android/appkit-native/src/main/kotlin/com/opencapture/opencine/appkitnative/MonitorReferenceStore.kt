@@ -8,7 +8,6 @@ import android.util.AtomicFile
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import com.opencapture.monitorui.MonitorReferenceMode
 import com.opencapture.monitorui.MonitorReferenceSide
 import com.opencapture.opencine.runtime.MonitorReferenceFrame
@@ -23,7 +22,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** App-local reference and its session-only comparison controls. */
+/**
+ * An app's single continuity reference and its session-only comparison controls. A monitor host
+ * opts in by passing its store to `MonitorLiveFeedHost(reference = ...)` and to its playback
+ * action. Swift twin: `MonitorReferenceStore`.
+ */
 class MonitorReferenceStore(context: Context) {
     data class Image(val bitmap: Bitmap, val aspect: Float)
 
@@ -119,6 +122,3 @@ class MonitorReferenceStore(context: Context) {
         return Bitmap.createScaledBitmap(upright, width, height, true)
     }
 }
-
-/** A monitor host opts in by providing its local store. */
-val LocalMonitorReferenceStore = staticCompositionLocalOf<MonitorReferenceStore?> { null }

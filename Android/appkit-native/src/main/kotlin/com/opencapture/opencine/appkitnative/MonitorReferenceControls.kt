@@ -1,17 +1,14 @@
 package com.opencapture.opencine.appkitnative
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,178 +21,169 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.opencapture.monitorui.MonitorConfirmPopup
 import com.opencapture.monitorui.MonitorIcon
 import com.opencapture.monitorui.MonitorOptionGroup
 import com.opencapture.monitorui.MonitorPalette
 import com.opencapture.monitorui.MonitorPlaybackActionChip
+import com.opencapture.monitorui.MonitorPlaybackCopy
+import com.opencapture.monitorui.MonitorReferenceCopy
 import com.opencapture.monitorui.MonitorReferenceMode
 import com.opencapture.monitorui.MonitorReferenceSide
+import com.opencapture.monitorui.MonitorTypography
 import com.opencapture.monitorui.monitorReferenceMatches
 import com.opencapture.monitorui.settings.MonitorSettingsActionPill
 import com.opencapture.monitorui.settings.MonitorSettingsChoices
 import com.opencapture.monitorui.settings.MonitorSettingsInlineRow
 import com.opencapture.monitorui.settings.MonitorSettingsPercentSlider
 import com.opencapture.monitorui.settings.MonitorSettingsSwitchInlineRow
-import com.opencapture.opencine.cameracontrols.MonitorOperatorPaletteAction
 import com.opencapture.opencine.cameracontrols.MonitorOperatorPaletteItem
+import com.opencapture.opencine.cameracontrols.MonitorOperatorReference
 import com.opencapture.opencine.runtime.MonitorReferenceFrame
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-/** Optional live or paused-playback action. All acquisition stays in the current picture owner. */
+/**
+ * The live Reference for the operator surface's typed slot: its `REF` tray chip, its inspector
+ * contents and, in Split, the divider's drag target ([handle]). All acquisition stays in the
+ * current picture owner ([capture]). An unknown [liveAspect] is not compatible.
+ * Swift twin: `MonitorReferenceControls`.
+ */
 @Composable
-fun MonitorReferenceControls(
+fun rememberMonitorOperatorReference(
+    store: MonitorReferenceStore,
+    canCapture: Boolean,
+    liveAspect: Float?,
+    handle: (@Composable BoxScope.() -> Unit)?,
+    capture: suspend () -> MonitorReferenceFrame?,
+): MonitorOperatorReference {
+    val reference = store.reference
+    val compatible = reference != null && liveAspect != null && monitorReferenceMatches(reference.aspect, liveAspect)
+    val active = compatible && canCapture && store.shown
+    val save = rememberReferenceSaveFlow(store, canCapture, capture, playback = false)
+    return MonitorOperatorReference(
+        item = MonitorOperatorPaletteItem(MonitorReferenceCopy.CHIP_LABEL, MonitorReferenceCopy.TITLE,
+            MonitorReferenceCopy.CHIP_LABEL, null, isOn = active, toggle = { store.shown = !store.shown },
+            hasOptions = true, glyph = { tint, modifier -> MonitorIcon(MonitorIcon.LAYERS, null, modifier, tint) },
+            accessibilityIdentifier = "monitor.assist.${MonitorReferenceCopy.CHIP_LABEL}"),
+        opensOptionsOnTap = !compatible || !canCapture,
+        options = { ReferenceOptions(store, canCapture, compatible, save) },
+        handle = handle.takeIf { active && store.mode == MonitorReferenceMode.SPLIT },
+    )
+}
+
+/**
+ * Playback's paused-frame action: an icon chip in the header beside the rating anchor. It saves
+ * at once when nothing is saved, otherwise asks once before replacing, and arms the reference for
+ * the next visit to Live View. Swift twin: `MonitorReferencePlaybackChip`.
+ */
+@Composable
+fun MonitorReferencePlaybackAction(
     store: MonitorReferenceStore,
     canCapture: Boolean,
     capture: suspend () -> MonitorReferenceFrame?,
     modifier: Modifier = Modifier,
-    liveAspect: Float? = null,
-    live: Boolean = false,
-    enabled: Boolean = true,
 ) {
-    var menu by remember { mutableStateOf(false) }
-    val save = rememberReferenceSaveAction(store, canCapture, capture, live)
+    val save = rememberReferenceSaveFlow(store, canCapture, capture, playback = true)
+    MonitorPlaybackActionChip(MonitorIcon.LAYERS, MonitorPlaybackCopy.USE_AS_REFERENCE, save,
+        modifier.testTag("monitor.reference.capture"), active = store.isBusy,
+        enabled = canCapture && store.isLoaded && !store.isBusy,
+        state = MonitorReferenceCopy.state(store.isBusy, store.reference != null))
+}
+
+@Composable
+private fun ReferenceOptions(store: MonitorReferenceStore, canCapture: Boolean, compatible: Boolean, save: () -> Unit) {
     val reference = store.reference
-    val mismatch = reference != null && liveAspect != null && !monitorReferenceMatches(reference.aspect, liveAspect)
-    val visibleComparison = live && store.shown && canCapture && !mismatch && reference != null
-    Column(modifier) {
-        MonitorPlaybackActionChip(MonitorIcon.IMAGE,
-            if (visibleComparison) "Reference on" else "Reference",
-            { menu = true }, title = if (visibleComparison) "REF" else null, active = visibleComparison, enabled = enabled)
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            reference?.let {
-                Image(it.bitmap.asImageBitmap(), "Saved reference",
-                    Modifier.padding(horizontal = 16.dp).size(112.dp, 68.dp), contentScale = ContentScale.Fit)
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (reference != null) {
+            Image(reference.bitmap.asImageBitmap(), MonitorReferenceCopy.SAVED_REFERENCE,
+                Modifier.fillMaxWidth().height(90.dp), contentScale = ContentScale.Fit)
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(MonitorReferenceCopy.NO_REFERENCE, color = MonitorPalette.text,
+                    style = MonitorTypography.text(13f, FontWeight.SemiBold))
+                Text(MonitorReferenceCopy.NO_REFERENCE_HINT, color = MonitorPalette.muted, style = MonitorTypography.text(12f))
             }
-            DropdownMenuItem(
-                text = { Text(if (!live) "Use as Reference" else if (reference == null) "Save Live Frame" else "Replace Reference") },
-                enabled = canCapture && store.isLoaded && !store.isBusy,
-                onClick = { menu = false; save() },
-            )
-            if (live && reference != null) {
-                if (mismatch) Text("Reference framing differs", Modifier.padding(horizontal = 16.dp))
-                DropdownMenuItem(text = { Text(if (store.shown) "Hide Reference" else "Show Reference") },
-                    enabled = store.shown || !mismatch, onClick = { store.shown = !store.shown; menu = false })
-                DropdownMenuItem(text = { Text("Blend") }, enabled = !mismatch, onClick = {
-                    store.selectComparison(MonitorReferenceMode.BLEND)
-                })
-                DropdownMenuItem(text = { Text("Split") }, enabled = !mismatch, onClick = {
-                    store.selectComparison(MonitorReferenceMode.SPLIT)
-                })
-                if (store.shown && !mismatch) Column(Modifier.padding(horizontal = 16.dp)) { ReferenceModeOptions(store) }
+        }
+        MonitorSettingsActionPill(
+            if (reference == null) MonitorReferenceCopy.SAVE_LIVE_FRAME else MonitorReferenceCopy.REPLACE_REFERENCE,
+            modifier = Modifier.testTag("monitor.reference.capture"),
+            enabled = canCapture && store.isLoaded && !store.isBusy, onClick = save)
+        val status = when {
+            reference == null -> null
+            store.shown && !canCapture -> MonitorReferenceCopy.WAITING_FOR_PICTURE
+            !compatible -> MonitorReferenceCopy.FRAMING_DIFFERS
+            else -> null
+        }
+        if (status != null) Text(status, color = MonitorPalette.muted, style = MonitorTypography.text(12f))
+        if (reference != null && compatible) MonitorOptionGroup {
+            MonitorSettingsSwitchInlineRow(MonitorReferenceCopy.SHOW_REFERENCE, store.shown, showTopDivider = false,
+                testTag = "monitor.reference.visible") { store.shown = !store.shown }
+            MonitorSettingsInlineRow(MonitorReferenceCopy.MODE, stacked = true) {
+                // Choosing a mode also shows the comparison, as on iOS.
+                MonitorSettingsChoices(MonitorReferenceMode.entries, store.mode, accentSelection = true,
+                    title = { if (it == MonitorReferenceMode.BLEND) MonitorReferenceCopy.BLEND else MonitorReferenceCopy.SPLIT },
+                    onSelect = { store.mode = it; store.shown = true })
+            }
+            if (store.mode == MonitorReferenceMode.SPLIT) {
+                MonitorSettingsInlineRow(MonitorReferenceCopy.SIDE, stacked = true) {
+                    MonitorSettingsChoices(MonitorReferenceSide.entries, store.splitSide, accentSelection = true,
+                        title = { if (it == MonitorReferenceSide.LEFT) MonitorReferenceCopy.LEFT else MonitorReferenceCopy.RIGHT },
+                        onSelect = { store.splitSide = it })
+                }
+            }
+            MonitorSettingsInlineRow(MonitorReferenceCopy.OPACITY, stacked = true) {
+                val isSplit = store.mode == MonitorReferenceMode.SPLIT
+                val opacity = if (isSplit) store.splitOpacity else store.opacity
+                MonitorSettingsPercentSlider((opacity * 100).roundToInt(), 0..100) { percent ->
+                    if (isSplit) store.splitOpacity = percent / 100f else store.opacity = percent / 100f
+                }
             }
         }
     }
 }
 
-/** Live Reference uses the same palette and inspector as the other operator assists. */
+/**
+ * One capture flow for the live inspector and the paused clip: save at once when nothing is
+ * saved, otherwise ask once ([MonitorConfirmPopup]) before replacing; a failed capture says so.
+ * A Playback save also shows the reference for the next visit to Live View.
+ */
 @Composable
-fun rememberMonitorReferencePaletteAction(
-    store: MonitorReferenceStore,
-    canCapture: Boolean,
-    liveAspect: Float?,
-    capture: suspend () -> MonitorReferenceFrame?,
-): MonitorOperatorPaletteAction {
-    val reference = store.reference
-    val compatible = reference != null && (liveAspect == null || monitorReferenceMatches(reference.aspect, liveAspect))
-    val save = rememberReferenceSaveAction(store, canCapture, capture, live = true)
-    return MonitorOperatorPaletteAction(
-        item = MonitorOperatorPaletteItem("REFERENCE", "Reference", "REF", null,
-            isOn = compatible && canCapture && store.shown, toggle = { store.shown = !store.shown },
-            hasOptions = true, glyph = { tint, modifier -> MonitorIcon(MonitorIcon.IMAGE, null, modifier, tint) },
-            accessibilityIdentifier = "monitor.assists.reference"),
-        opensOptionsOnTap = !compatible || !canCapture,
-        options = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                reference?.let {
-                    Image(it.bitmap.asImageBitmap(), "Saved reference",
-                        Modifier.fillMaxWidth().height(90.dp), contentScale = ContentScale.Fit)
-                }
-                MonitorSettingsActionPill(if (reference == null) "Save Live Frame" else "Replace Reference",
-                    enabled = canCapture && store.isLoaded && !store.isBusy, onClick = save)
-                if (reference != null && store.shown && !canCapture) {
-                    Text("Waiting for live picture", color = MonitorPalette.muted)
-                } else if (reference != null && !compatible) {
-                    Text("Reference framing differs", color = MonitorPalette.muted)
-                }
-                if (compatible) MonitorOptionGroup {
-                    MonitorSettingsSwitchInlineRow("Show Reference", store.shown, showTopDivider = false) {
-                        store.shown = !store.shown
-                    }
-                    MonitorSettingsInlineRow("Mode", stacked = true) {
-                        MonitorSettingsChoices(MonitorReferenceMode.entries, store.mode, accentSelection = true,
-                            title = { if (it == MonitorReferenceMode.BLEND) "Blend" else "Split" },
-                            onSelect = store::selectComparison)
-                    }
-                    ReferenceModeOptions(store)
-                }
-            }
-        },
-    )
-}
-
-@Composable
-private fun ReferenceModeOptions(store: MonitorReferenceStore) {
-    val isSplit = store.mode == MonitorReferenceMode.SPLIT
-    if (isSplit) {
-        MonitorSettingsInlineRow("Reference side", stacked = true) {
-            MonitorSettingsChoices(MonitorReferenceSide.entries, store.splitSide, accentSelection = true,
-                title = { if (it == MonitorReferenceSide.LEFT) "Left" else "Right" },
-                onSelect = { store.splitSide = it })
-        }
-    }
-    MonitorSettingsInlineRow("Opacity", stacked = true) {
-        val opacity = if (isSplit) store.splitOpacity else store.opacity
-        MonitorSettingsPercentSlider((opacity * 100).roundToInt(), 0..100) { percent ->
-            if (isSplit) store.splitOpacity = percent / 100f else store.opacity = percent / 100f
-        }
-    }
-}
-
-private fun MonitorReferenceStore.selectComparison(next: MonitorReferenceMode) {
-    mode = next
-    shown = true
-}
-
-@Composable
-private fun rememberReferenceSaveAction(
+private fun rememberReferenceSaveFlow(
     store: MonitorReferenceStore,
     canCapture: Boolean,
     capture: suspend () -> MonitorReferenceFrame?,
-    live: Boolean,
+    playback: Boolean,
 ): () -> Unit {
     val scope = rememberCoroutineScope()
     val captureCurrent by rememberUpdatedState(capture)
     val admitted by rememberUpdatedState(canCapture)
-    var replacement by remember { mutableStateOf<(suspend () -> MonitorReferenceFrame?)?>(null) }
+    var confirming by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    fun save(request: suspend () -> MonitorReferenceFrame?) {
+    fun save() {
         scope.launch {
-            if (!admitted || !store.save(showOnSave = !live) { if (admitted) request() else null }) {
+            if (!admitted || !store.save(showOnSave = playback) { if (admitted) captureCurrent() else null }) {
                 failed = true
             }
         }
     }
-    replacement?.let { captured ->
-        AlertDialog(
-            onDismissRequest = { replacement = null },
-            title = { Text("Replace Reference?") },
-            confirmButton = {
-                TextButton(onClick = { replacement = null; save(captured) }) { Text("Replace") }
-            },
-            dismissButton = { TextButton(onClick = { replacement = null }) { Text("Cancel") } },
-        )
+    if (confirming) {
+        Dialog(onDismissRequest = { confirming = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            MonitorConfirmPopup(title = MonitorReferenceCopy.REPLACE_TITLE, confirmTitle = MonitorReferenceCopy.REPLACE_CONFIRM,
+                onDismiss = { confirming = false }, onConfirm = { confirming = false; save() }, destructive = false,
+                cancelTitle = MonitorReferenceCopy.CANCEL)
+        }
     }
     if (failed) AlertDialog(
         onDismissRequest = { failed = false },
-        title = { Text("Reference unavailable") },
-        text = { Text(if (live) "Wait for a fresh live picture and try again." else "Wait for the paused frame and try again.") },
-        confirmButton = { TextButton(onClick = { failed = false }) { Text("OK") } },
+        title = { Text(MonitorReferenceCopy.UNAVAILABLE_TITLE) },
+        text = { Text(if (playback) MonitorReferenceCopy.UNAVAILABLE_PLAYBACK else MonitorReferenceCopy.UNAVAILABLE_LIVE) },
+        confirmButton = { TextButton(onClick = { failed = false }) { Text(MonitorReferenceCopy.OK) } },
     )
-    return {
-        if (store.reference == null) save(captureCurrent)
-        else replacement = captureCurrent
-    }
+    return { if (store.reference == null) save() else confirming = true }
 }

@@ -45,10 +45,6 @@ import kotlin.math.min
 /** Null keeps normal settings help badges; inspectors opt into inline help. */
 val LocalMonitorInspectorHelp = staticCompositionLocalOf<Boolean?> { null }
 
-/** Optional controls above outside-tap dismissal and below the inspector itself. */
-val LocalMonitorInspectorBackgroundControls =
-    staticCompositionLocalOf<(@Composable BoxScope.() -> Unit)?> { null }
-
 /** Viewport policy for the shared assist/gimbal inspector. Shells do not recompute this. */
 object MonitorInspectorPolicy {
     const val PREFERRED_WIDTH = 460f
@@ -109,9 +105,14 @@ fun MonitorInspector(
     onToggleHelp: () -> Unit = {},
     navigation: @Composable (portrait: Boolean) -> Unit = {},
     footer: @Composable () -> Unit = {},
+    /**
+     * Controls above the outside-tap dismissal and below the inspector itself (the reference
+     * divider's drag target): a tap elsewhere still closes the inspector. With them, a landscape
+     * inspector leaves the centre of the picture reachable. Swift twin: `backgroundControls`.
+     */
+    backgroundControls: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val backgroundControls = LocalMonitorInspectorBackgroundControls.current
     val standardFrame = MonitorInspectorPolicy.frame(viewportWidth, viewportHeight, trailing)
     // Leave the centre of the picture reachable when the split handle is in use.
     val frame = if (backgroundControls != null && !standardFrame.portrait) {

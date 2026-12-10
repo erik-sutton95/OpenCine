@@ -161,7 +161,8 @@ public fun <Host> MonitorOperatorLiveSurface(chrome: MonitorOperatorLiveChromeSo
     source: MonitorOperatorLiveSource<String, MonitorOperatorLegacyCaptureIdentity>,
     assists: MonitorOperatorAssistSource, focus: MonitorOperatorFocusObservation,
     focusActions: MonitorOperatorFocusActions, nativeInputBlocked: (MonitorInputBlock) -> Unit,
-    modifier: Modifier = Modifier, picture: @Composable BoxScope.() -> Unit): Unit
+    modifier: Modifier = Modifier, reference: MonitorOperatorReference? = null,
+    picture: @Composable BoxScope.() -> Unit): Unit
     where Host : CaptureSheetHost, Host : GimbalChromeHost {
     val layout = geometry.layout
     val zones = geometry.zones
@@ -236,7 +237,7 @@ public fun <Host> MonitorOperatorLiveSurface(chrome: MonitorOperatorLiveChromeSo
                         layout.safeTop, layout.safeBottom)
                 }
         }), resetFocus = if (focus.resetAvailable) MonitorOperatorFocusReset("Recenter focus", true, false, focusActions.reset) else null,
-        motionCluster = motionCluster)
+        reference = reference, motionCluster = motionCluster)
     MonitorOperatorLiveSurface(chrome.capture.control, session, geometry, source,
         MonitorOperatorLiveAssists(assists, palette, tools.toSet(), status.monitorTransfer, MonitorOperatorSignalOptions(),
             usage, { usage = it; usageStore.value = it }, MONITOR_OPERATOR_USAGE_SEED),

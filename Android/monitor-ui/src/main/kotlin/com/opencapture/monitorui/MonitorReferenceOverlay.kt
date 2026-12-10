@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -42,10 +43,14 @@ internal fun MonitorReferenceSide.clip(visible: Rect, divider: Float): Rect =
     if (this == MonitorReferenceSide.LEFT) Rect(visible.left, visible.top, divider, visible.bottom)
     else Rect(divider, visible.top, visible.right, visible.bottom)
 
-/** Only matching display apertures may share the comparison rectangle, within rounding error. */
+/**
+ * Only matching display apertures may share the comparison rectangle, within rounding error
+ * (1.5 % of the wider aspect). An unknown aspect never matches. Swift twin:
+ * `MonitorReferenceLayout.matches`.
+ */
 fun monitorReferenceMatches(savedAspect: Float, liveAspect: Float): Boolean =
     savedAspect.isFinite() && liveAspect.isFinite() && savedAspect > 0f && liveAspect > 0f &&
-        abs(savedAspect / liveAspect - 1f) <= 0.015f
+        abs(savedAspect - liveAspect) <= maxOf(savedAspect, liveAspect) * 0.015f
 
 /** The actual image placement before clipping to the feed well. */
 fun monitorReferenceRect(well: Size, aspect: Float, fill: Boolean): Rect? {
@@ -57,7 +62,11 @@ fun monitorReferenceRect(well: Size, aspect: Float, fill: Boolean): Rect? {
     return Rect(left, top, left + width, top + height)
 }
 
-/** A passive image plus a separate, accessible split handle inside the visible picture. */
+/**
+ * A passive image plus, in Split, the divider both platforms draw: a 1 dp white line over a 3 dp
+ * dark line with a 12 dp white dot at its middle (Swift twin: `MonitorReferenceOverlay`). The
+ * monitor places the drag target separately ([MonitorReferenceSplitHandle]).
+ */
 @Composable
 fun MonitorReferenceOverlay(
     image: ImageBitmap,
@@ -134,7 +143,8 @@ private fun ReferenceSplitTarget(visible: Rect, wellWidth: Float, split: Float, 
                 visible.top.roundToInt())
         }.size(handleWidth, with(density) { visible.height.toDp() })
             .semantics {
-                contentDescription = "Reference split"
+                contentDescription = MonitorReferenceCopy.DIVIDER
+                stateDescription = MonitorReferenceCopy.dividerValue(split.toDouble())
                 progressBarRangeInfo = ProgressBarRangeInfo(split, 0f..1f)
                 setProgress { updateSplit(it.coerceIn(0f, 1f)); true }
             }.pointerInput(visible) {

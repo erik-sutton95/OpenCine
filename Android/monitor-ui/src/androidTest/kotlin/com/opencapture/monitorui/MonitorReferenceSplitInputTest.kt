@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,11 +51,10 @@ class MonitorReferenceSplitInputTest {
                                 Modifier.fillMaxSize())
                         }
                         if (inspectorOpen) {
-                            CompositionLocalProvider(LocalMonitorInspectorBackgroundControls provides handle) {
-                                // Keep the left half of the test viewport exposed beside the inspector.
-                                MonitorInspector("Reference", maxWidth.value * .5f, maxHeight.value,
-                                    onDismiss = { inspectorOpen = false }, trailing = true, hasNavigation = false) {}
-                            }
+                            // Keep the left half of the test viewport exposed beside the inspector.
+                            MonitorInspector("Reference", maxWidth.value * .5f, maxHeight.value,
+                                onDismiss = { inspectorOpen = false }, trailing = true, hasNavigation = false,
+                                backgroundControls = handle) {}
                         } else handle(this)
                     }
                 }
