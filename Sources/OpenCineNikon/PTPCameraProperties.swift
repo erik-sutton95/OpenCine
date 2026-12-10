@@ -72,6 +72,10 @@ extension PTPPropertyCode {
         .batteryLevel,
         .acPower,
         .warningStatus,
+        // Why REC would be refused (card, mode, zoom); defined only during live view, which is
+        // when this poll runs. A take in progress sets its "recording" bit, so the recording set
+        // leaves it out.
+        .movieRecProhibitionCondition,
         .focalLength,
         .lensFocalMin,
         .lensFocalMax,
@@ -1834,10 +1838,12 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         evIndicatorSixths: Int? = nil,
         evIndicatorLit: Bool? = nil,
         movieTones: [PTPPropertyCode: NikonMovieTone] = [:],
-        stillsCardShots: Int? = nil
+        stillsCardShots: Int? = nil,
+        movieRecProhibition: UInt32? = nil
     ) {
         self.movieTones = movieTones
         self.stillsCardShots = stillsCardShots
+        self.movieRecProhibition = movieRecProhibition
         self.iso = iso
         self.baseISO = baseISO
         self.isoAuto = isoAuto
@@ -1996,6 +2002,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     public let cameraShotsRemaining: Int?
     /// Frames left on the stills card alone (``NikonCardSlotReadout/stillsCardShots``).
     public let stillsCardShots: Int?
+    /// MovieRecProhibitionCondition (`0xD0A4`) as last read during live view; 0 allows recording.
+    /// `NikonRecordProhibition` decodes it per body. Nil until read.
+    public let movieRecProhibition: UInt32?
     /// Photo image area (sensor crop) from `CaptureAreaCrop`.
     public let imageArea: StillImageArea?
     /// NEF (RAW) recording compression from `RawCompressionType`.
@@ -2106,6 +2115,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             // Nikon WarningStatus (0xD102): UINT8 aggregate warning bitfield, kept raw for
             // `CameraWarningStatus` to interpret (bit positions verify-on-HW).
             return replacing(warningRaw: bytes[0])
+        case .movieRecProhibitionCondition where bytes.count >= 4:
+            // UINT32 bit field; only defined while live view runs (Nikon MTP spec).
+            return replacing(movieRecProhibition: ByteCoding.readUInt32LE(bytes, at: 0))
         case .focalLength where bytes.count >= 4:
             return replacing(
                 focalLength: PTPCameraPropertyDecoders.focalLengthMillimeters(
@@ -2306,7 +2318,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         evIndicatorLit: Bool? = nil,
         clearsStillToneMode: Bool = false,
         movieTone: (property: PTPPropertyCode, tone: NikonMovieTone?)? = nil,
-        stillsCardShots: Int?? = nil
+        stillsCardShots: Int?? = nil,
+        movieRecProhibition: UInt32? = nil
     ) -> PTPCameraPropertySnapshot {
         var tones = movieTones
         if let movieTone { tones[movieTone.property] = movieTone.tone }
@@ -2364,7 +2377,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             evIndicatorSixths: evIndicatorSixths ?? self.evIndicatorSixths,
             evIndicatorLit: evIndicatorLit ?? self.evIndicatorLit,
             movieTones: tones,
-            stillsCardShots: stillsCardShots ?? self.stillsCardShots
+            stillsCardShots: stillsCardShots ?? self.stillsCardShots,
+            movieRecProhibition: movieRecProhibition ?? self.movieRecProhibition
         )
     }
 

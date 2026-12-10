@@ -380,6 +380,13 @@ object NikonNative {
     external fun sessionSetRecording(connectionOwner: Long, recording: Boolean): Int
 
     /**
+     * Why the owner's session's last record start was refused: the `recordBlocks` wire names
+     * (see [CameraPropertySnapshotWire.recordBlocks]), `none` when it gave no reason, or null with
+     * no session.
+     */
+    external fun sessionRecordRefusal(connectionOwner: Long): String?
+
+    /**
      * Fires one still release on the owner's session (photo mode). Returns a
      * `RECORDING_COMMAND_*` result; completion lands via [sessionPollStillRelease].
      */

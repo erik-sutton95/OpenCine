@@ -623,7 +623,8 @@ class NikonOpenCineSession(
                 CameraRecordingException.NotConnected -> CommandStage.Rejected(CommandRejection.NotConnected)
                 CameraRecordingException.MediaBusy ->
                     CommandStage.Rejected(CommandRejection.Unavailable(UnavailableReason.Busy))
-                CameraRecordingException.CommandRejected -> CommandStage.Rejected(CommandRejection.CameraRefused)
+                CameraRecordingException.CommandRejected, is CameraRecordingException.Refused ->
+                    CommandStage.Rejected(CommandRejection.CameraRefused)
                 CameraRecordingException.TransportFailed -> CommandStage.OutcomeUnknown
                 CameraRecordingException.CoreUnavailable, CameraRecordingException.Unsupported ->
                     CommandStage.Failed(CommandFailure.NOT_SENT)

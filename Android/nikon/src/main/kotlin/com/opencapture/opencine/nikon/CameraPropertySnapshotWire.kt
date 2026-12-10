@@ -3,6 +3,7 @@ package com.opencapture.opencine.nikon
 import com.opencapture.opencine.core.SettingAccess
 import com.opencapture.opencine.core.SupportStatus
 import com.opencapture.opencine.vocabulary.ControlCapability
+import com.opencapture.opencine.vocabulary.RecordBlock
 
 /** Stable semantic outcomes emitted by the Swift property-readback wire. */
 enum class NativePropertyRefreshResult {
@@ -125,6 +126,7 @@ object CameraPropertySnapshotWire {
             pictureControl = value.optionalString("pictureControl"),
             evIndicatorSixths = value.optionalInt("evIndicatorSixths"),
             evIndicatorLit = value.optionalBoolean("evIndicatorLit"),
+            recordBlocks = value.optionalString("recordBlocks")?.let(::recordBlocks),
             autoExposurePoll = value.optionalBoolean("autoExposurePoll") == true,
             controlCapabilities =
                 CameraControlCapabilities(
@@ -292,6 +294,19 @@ object CameraPropertySnapshotWire {
                 freeSpaceBytes = free,
             )
         }
+    }
+
+    /**
+     * Decodes Swift `AndroidCameraPropertyReadback.recordBlocksWire`: case names joined by `,`, or
+     * `none`. A name this build does not know reads as [RecordBlock.REFUSED], so a newer core's
+     * reason still dims the record control.
+     */
+    fun recordBlocks(wire: String): List<RecordBlock> {
+        if (wire.isEmpty() || wire == "none") return emptyList()
+        return wire.split(',').map { name ->
+            val constant = name.replace(Regex("([a-z])([A-Z])"), "$1_$2").uppercase()
+            RecordBlock.entries.firstOrNull { it.name == constant } ?: RecordBlock.REFUSED
+        }.distinct()
     }
 
     private fun shutterMode(value: String?): CameraShutterMode? =

@@ -1,5 +1,7 @@
 import OpenCineNikon
 
+import enum OpenCineCameraVocabulary.RecordBlock
+
 /// One semantic property-refresh request from the Android shell.
 ///
 /// Kotlin supplies only lifecycle intent and raw `DevicePropChanged` values it
@@ -250,6 +252,9 @@ public struct AndroidCameraPropertyReadback: Equatable, Sendable {
     public let storageSlots: [AndroidCameraStorageSlot]
     /// Camera-advertised control labels backed by exact raw values retained in Swift.
     public let controls: AndroidCameraControlCapabilities
+    /// Why the body would refuse a record start now, decoded for this body from
+    /// MovieRecProhibitionCondition; empty when it would record, nil before it was read.
+    public let recordBlocks: [RecordBlock]?
 
     /// Creates one semantic Android property-refresh readback.
     public init(
@@ -257,12 +262,14 @@ public struct AndroidCameraPropertyReadback: Equatable, Sendable {
         properties: PTPCameraPropertySnapshot,
         storage: PTPStorageInfo?,
         storageSlots: [AndroidCameraStorageSlot] = [],
+        recordBlocks: [RecordBlock]? = nil,
         controls: AndroidCameraControlCapabilities = .empty
     ) {
         self.result = result
         self.properties = properties
         self.storage = storage
         self.storageSlots = storageSlots
+        self.recordBlocks = recordBlocks
         self.controls = controls
     }
 }
@@ -305,6 +312,7 @@ public enum AndroidCameraPropertyReadbackWire {
         append("batteryPercent", value: properties.batteryPercent.map { String($0) }, to: &fields)
         append("externalPower", value: properties.onExternalPower.map { String($0) }, to: &fields)
         append("warningRaw", value: properties.warningRaw.map { String($0) }, to: &fields)
+        append("recordBlocks", value: readback.recordBlocks.map(recordBlocksWire), to: &fields)
         append(
             "temperatureStatus",
             value: properties.warningRaw.map { _ in properties.warningStatus.tileLabel },
@@ -509,6 +517,11 @@ public enum AndroidCameraPropertyReadbackWire {
             values.allSatisfy({ !$0.contains(optionSeparator) })
         else { return }
         append(key, value: values.joined(separator: optionSeparator), to: &fields)
+    }
+
+    /// Swift case names joined by commas, or `none` when the body would record.
+    public static func recordBlocksWire(_ blocks: [RecordBlock]) -> String {
+        blocks.isEmpty ? "none" : blocks.map(\.rawValue).joined(separator: ",")
     }
 
     private static func append(

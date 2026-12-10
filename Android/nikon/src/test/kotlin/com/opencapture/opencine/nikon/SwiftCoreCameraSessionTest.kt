@@ -6,6 +6,7 @@ import com.opencapture.opencine.core.SessionCloseReason
 import com.opencapture.opencine.core.SettingKey
 import com.opencapture.opencine.core.SettingValue
 import com.opencapture.opencine.vocabulary.ControlRefusal
+import com.opencapture.opencine.vocabulary.RecordBlock
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -437,6 +438,44 @@ class SwiftCoreCameraSessionTest {
             bridge.recordingRequests,
         )
         assertEquals(CameraRecordingState.RECORDING, session.recordingState.value)
+    }
+
+    @Test
+    fun `a refused start says why and the next accepted start clears it`() = runTest {
+        val bridge = FakeBridge()
+        val session = SwiftCoreCameraSession("192.168.1.1", { _, _ -> }, bridge)
+        val connecting = async { session.connect() }
+        runCurrent()
+        bridge.listeners.single().onConnected("ZR", "NIKON ZR", "6001234")
+        connecting.await()
+        bridge.recordingResult = NikonNative.RECORDING_COMMAND_REJECTED
+        bridge.refusalWire = "stillWriting,cardFull"
+
+        val refused = assertFailsWith<CameraRecordingException.Refused> { session.setRecording(true) }
+
+        assertEquals(listOf(RecordBlock.STILL_WRITING, RecordBlock.CARD_FULL), refused.blocks)
+        assertEquals("Not recording: The card is full.", refused.message)
+        assertEquals(refused.blocks, session.recordRefusal)
+        assertEquals(CameraRecordingState.STANDBY, session.recordingState.value)
+
+        bridge.recordingResult = NikonNative.RECORDING_COMMAND_ACCEPTED
+        session.setRecording(true)
+        assertEquals(emptyList(), session.recordRefusal)
+    }
+
+    @Test
+    fun `a refused start without a reason stays a plain rejection`() = runTest {
+        val bridge = FakeBridge()
+        val session = SwiftCoreCameraSession("192.168.1.1", { _, _ -> }, bridge)
+        val connecting = async { session.connect() }
+        runCurrent()
+        bridge.listeners.single().onConnected("ZR", "NIKON ZR", "6001234")
+        connecting.await()
+        bridge.recordingResult = NikonNative.RECORDING_COMMAND_REJECTED
+        bridge.refusalWire = "none"
+
+        assertFailsWith<CameraRecordingException.CommandRejected> { session.setRecording(true) }
+        assertEquals(emptyList(), session.recordRefusal)
     }
 
     @Test
@@ -1996,10 +2035,18 @@ class SwiftCoreCameraSessionTest {
 
         fun maximumRefreshConcurrency(): Int = synchronized(refreshLock) { maximumRefreshes }
 
+        @Volatile var recordingResult: Int = NikonNative.RECORDING_COMMAND_ACCEPTED
+        @Volatile var refusalWire: String? = null
+
         override fun setRecording(connectionOwner: Long, recording: Boolean): Int {
             owned("setRecording", connectionOwner)
             recordingRequests += connectionOwner to recording
-            return NikonNative.RECORDING_COMMAND_ACCEPTED
+            return recordingResult
+        }
+
+        override fun recordRefusal(connectionOwner: Long): String? {
+            owned("recordRefusal", connectionOwner)
+            return refusalWire
         }
 
         override fun latestRoundTripMilliseconds(connectionOwner: Long): Double? {

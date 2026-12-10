@@ -22,6 +22,7 @@ import OpenCineNikon
 
 import struct OpenCineCameraVocabulary.CaptureCodecColorChoices
 import enum OpenCineCameraVocabulary.ControlRefusal
+import enum OpenCineCameraVocabulary.RecordBlock
 
 /// PTP-IP initiator identity for Android; deliberately the *same* identity iOS presents.
 ///
@@ -680,6 +681,8 @@ public final class PTPIPClientSession: @unchecked Sendable {
     private var lastRefusedControlProperty: UInt32?
     /// Remote mode the operator chose for this session (`holdRemoteMode`).
     private var remoteModeHeld = false
+    /// Why the last record start was refused (`lastRecordRefusal`); guarded by the lifecycle lock.
+    private var recordRefusal: [RecordBlock] = []
     /// A drifted body clock found at bootstrap, waiting for the first poll tick that carries the
     /// shell's authoritative record state. See `CameraClockSync` for the policy and the reason
     /// the write is deferred.
@@ -2709,6 +2712,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
             properties: androidPropertySnapshot,
             storage: androidStorageInfo,
             storageSlots: androidStorageSlots,
+            recordBlocks: androidPropertySnapshot.movieRecProhibition.map {
+                NikonRecordProhibition.blocks($0, cameraName: modelName)
+            },
             controls: androidControlCatalog.capabilities(
                 properties: androidPropertySnapshot,
                 whiteBalanceTint: androidWhiteBalanceTint,
@@ -2799,9 +2805,42 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// The transaction executor serializes this with live-view frame reads,
     /// so the command runs at a safe protocol boundary rather than racing a
     /// `GetLiveViewImageEx` read on the shared command socket.
+    ///
+    /// A refused start reads MovieRecProhibitionCondition (`0xD0A4`) right after, while live
+    /// view still runs, and keeps the decoded reason in ``lastRecordRefusal``.
     public func startRecording() throws {
-        try performRecordingCommand(.startMovieRecInCard)
+        do {
+            try performRecordingCommand(.startMovieRecInCard)
+            setLastRecordRefusal([])
+        } catch PTPIPClientSessionError.operationRejected(let operation, let response) {
+            let raw = try? readProperty(.movieRecProhibitionCondition)
+            setLastRecordRefusal(
+                NikonRecordProhibition.startRefusal(
+                    response: response,
+                    prohibition: raw.flatMap {
+                        $0.count >= 4 ? ByteCoding.readUInt32LE(Array($0), at: 0) : nil
+                    },
+                    cameraName: modelName))
+            throw PTPIPClientSessionError.operationRejected(operation, response)
+        }
     }
+
+    /// Why the camera refused the last record start, most actionable first; empty once a start
+    /// is accepted.
+    public var lastRecordRefusal: [RecordBlock] {
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        return recordRefusal
+    }
+
+    private func setLastRecordRefusal(_ blocks: [RecordBlock]) {
+        commandLifecycleLock.lock()
+        recordRefusal = blocks
+        commandLifecycleLock.unlock()
+    }
+
+    /// The body's model as DeviceInfo names it, or the discovery name before DeviceInfo.
+    private var modelName: String { identity.model.isEmpty ? identity.cameraName : identity.model }
 
     /// Stops movie recording with Nikon's `EndMovieRec` operation.
     public func stopRecording() throws {
