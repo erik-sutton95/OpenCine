@@ -1273,10 +1273,6 @@ static let MonitorPlaybackCopy.play: Swift.String
 static let MonitorPlaybackCopy.position: Swift.String
 static let MonitorPlaybackCopy.previousClip: Swift.String
 static let MonitorPlaybackCopy.realTime: Swift.String
-static let MonitorPlaybackCopy.referenceUnavailable: Swift.String
-static let MonitorPlaybackCopy.referenceUnavailableMessage: Swift.String
-static let MonitorPlaybackCopy.replaceReferenceConfirm: Swift.String
-static let MonitorPlaybackCopy.replaceReferenceTitle: Swift.String
 static let MonitorPlaybackCopy.restart: Swift.String
 static let MonitorPlaybackCopy.share: Swift.String
 static let MonitorPlaybackCopy.shareTitle: Swift.String

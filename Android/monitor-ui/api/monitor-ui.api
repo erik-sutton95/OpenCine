@@ -3793,10 +3793,6 @@ public final class com/opencapture/monitorui/MonitorPlaybackCopy {
 	public static final field POSITION Ljava/lang/String;
 	public static final field PREVIOUS_CLIP Ljava/lang/String;
 	public static final field REAL_TIME Ljava/lang/String;
-	public static final field REFERENCE_UNAVAILABLE Ljava/lang/String;
-	public static final field REFERENCE_UNAVAILABLE_MESSAGE Ljava/lang/String;
-	public static final field REPLACE_REFERENCE_CONFIRM Ljava/lang/String;
-	public static final field REPLACE_REFERENCE_TITLE Ljava/lang/String;
 	public static final field RESTART Ljava/lang/String;
 	public static final field SHARE Ljava/lang/String;
 	public static final field SHARE_TITLE Ljava/lang/String;
@@ -4393,7 +4389,7 @@ public final class com/opencapture/monitorui/MonitorReferenceMode : java/lang/En
 }
 
 public final class com/opencapture/monitorui/MonitorReferenceOverlayKt {
-	public static final fun MonitorReferenceOverlay (Landroidx/compose/ui/graphics/ImageBitmap;Lcom/opencapture/monitorui/MonitorReferenceMode;FFLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZZLandroidx/compose/ui/Modifier;ZLcom/opencapture/monitorui/MonitorReferenceSide;FLandroidx/compose/runtime/Composer;III)V
+	public static final fun MonitorReferenceOverlay (Landroidx/compose/ui/graphics/ImageBitmap;Lcom/opencapture/monitorui/MonitorReferenceMode;FFLkotlin/jvm/functions/Function1;ZZLandroidx/compose/ui/Modifier;Lcom/opencapture/monitorui/MonitorReferenceSide;FLandroidx/compose/runtime/Composer;II)V
 	public static final fun MonitorReferenceSplitHandle (FLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun monitorReferenceMatches (FF)Z
 	public static final fun monitorReferenceRect-Pq9zytI (JFZ)Landroidx/compose/ui/geometry/Rect;
