@@ -175,6 +175,8 @@ public enum StillCapturePolicy: Sendable {
         .stillFocusMode,
         .stillFocusMeteringMode,
         .afSubjectDetection,
+        // Focus Punch: the camera magnifier's state (`NikonFocusPunch`).
+        .liveViewZoomArea,
         .whiteBalance,
         .wbColorTemp,
         .exposureRemaining,

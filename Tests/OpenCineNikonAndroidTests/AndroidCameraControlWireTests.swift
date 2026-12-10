@@ -44,6 +44,10 @@ struct AndroidCameraControlWireTests {
         #expect(AndroidCameraControlWire.control(selector: 36) == .stillPictureControl)
         #expect(AndroidCameraControlWire.control(selector: -1) == nil)
         #expect(AndroidCameraControlWire.control(selector: 37) == .movieTone)
+        // Focus Punch sits in the focus block that starts at 60.
+        #expect(AndroidCameraControlWire.control(selector: 64) == .focusPunch)
+        #expect(AndroidCameraControl.focusPunch.sharedControl == nil)
+        #expect(!AndroidCameraControl.focusPunch.allowsEncodeWithoutCapabilityDomain)
         #expect(AndroidCameraControlWire.control(selector: 38) == nil)
     }
 

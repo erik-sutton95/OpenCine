@@ -32,6 +32,20 @@ class CameraPropertySnapshotWireTest {
         }
     }
 
+    @Test fun focusPunchCarriesTheReadbackAndTheBodysLadder() {
+        val decoded = CameraPropertySnapshotWire.decode(
+            validPayload() + "\nfocusPunch\t200%\noptions.focusPunch\tOff\u001F50%\u001F100%\u001F200%\u001F400%",
+        ).snapshot
+        assertEquals("200%", decoded.focusPunch)
+        assertEquals(listOf("Off", "50%", "100%", "200%", "400%"), decoded.controlCapabilities.focusPunchSteps)
+        assertEquals(decoded.controlCapabilities.focusPunchSteps,
+            decoded.controlCapabilities.options(CameraControl.FOCUS_PUNCH))
+        assertEquals("Off", decoded.withOptimisticControlValue(CameraControl.FOCUS_PUNCH, "Off").focusPunch)
+        val unread = CameraPropertySnapshotWire.decode(validPayload()).snapshot
+        assertNull(unread.focusPunch)
+        assertTrue(unread.controlCapabilities.options(CameraControl.FOCUS_PUNCH).isEmpty())
+    }
+
     @Test fun retainedDescriptorSurvivesTransientLatestAttemptWithoutInventingLatestMetadata() {
         val payload = validPayload() + "\n" + """
             descriptor.vibrationReduction.outcome	described

@@ -368,6 +368,8 @@ private val CameraControl.nativeSelector: Int
             CameraControl.STILL_USER_MODE_PROGRAM -> 35
             CameraControl.STILL_PICTURE_CONTROL -> 36
             CameraControl.MOVIE_TONE -> 37
+            // 64: Focus Punch, in the focus block from 60 (Swift `AndroidCameraControlWire`).
+            CameraControl.FOCUS_PUNCH -> 64
         }
 
 /**

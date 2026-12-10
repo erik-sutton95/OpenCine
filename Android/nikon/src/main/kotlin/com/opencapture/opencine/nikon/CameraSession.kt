@@ -302,6 +302,9 @@ public enum class CameraControl {
 
     /** Movie tone (colour) of the active codec, such as `"N-Log"`; Swift picks the property. */
     MOVIE_TONE,
+
+    /** The camera magnifier ([NikonFocusPunch]): `"Off"` or a magnification such as `"200%"`. */
+    FOCUS_PUNCH,
 }
 
 /** Progress of a still release as reported by polling after the release op. */
@@ -472,6 +475,11 @@ public data class CameraControlCapabilities(
      */
     val rawCompressions: List<String> = emptyList(),
     /**
+     * The camera magnifier's ladder from the body's own descriptor (`"Off"`, `"50%"` ...), decided
+     * by the shared Swift core ([NikonFocusPunch]). Empty when the body describes none.
+     */
+    val focusPunchSteps: List<String> = emptyList(),
+    /**
      * Bit depths behind the [codecs] rows. Present only for codecs the body advertises at more
      * than one depth; the Swift core makes that call ([PTPCameraCodecFamily]), so a depth button
      * can never name a combination this body did not offer.
@@ -535,6 +543,7 @@ public data class CameraControlCapabilities(
             CameraControl.VIBRATION_REDUCTION -> vibrationReduction
             CameraControl.ELECTRONIC_VR -> electronicVr
             CameraControl.MOVIE_TONE -> if (movieToneEditable) movieTones else emptyList()
+            CameraControl.FOCUS_PUNCH -> focusPunchSteps
             else -> emptyList()
         }
 }
@@ -622,6 +631,8 @@ public data class CameraPropertySnapshot(
     val focusArea: String? = null,
     /** Movie focus subject-detection label. */
     val focusSubject: String? = null,
+    /** The camera magnifier: `"Off"`, a magnification such as `"200%"`, or `"On"`; null until read. */
+    val focusPunch: String? = null,
     /** Microphone sensitivity label. */
     val microphoneSensitivity: String? = null,
     /** Microphone level label. */
