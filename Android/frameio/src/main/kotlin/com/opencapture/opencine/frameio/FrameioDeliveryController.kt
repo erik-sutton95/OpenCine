@@ -584,7 +584,7 @@ class FrameioDeliveryController(
             }
         },
         // A confirmed upload stays confirmed even when the private history rejects the write.
-        recordUploaded = { record -> identity(record)?.takeIf { it.isNotBlank() }?.let { runCatching { uploadHistory.recordUploaded(it) } } },
+        recordUploaded = { record -> identity(record)?.takeIf { it.isNotBlank() }?.let { val _ = runCatching { uploadHistory.recordUploaded(it) } } },
     )
 
     /**

@@ -270,7 +270,7 @@ public class FeedIncidentRuntime internal constructor(
 
     private fun persist(job: FeedIncidentPersistenceJob?) {
         if (job == null) return
-        runCatching { store?.persist(job) }
+        val _ = runCatching { store?.persist(job) }
         if (reporting.isFinalized(job.bundle)) {
             reporting.enqueueFinalized(job.bundle)
         }

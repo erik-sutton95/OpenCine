@@ -132,7 +132,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
     slots: List<Int>? = null,
 ): MulticamGroup {
     val group = MulticamGroup()
-    for (slot in slots ?: memberSlots) entry(slot)?.let { runCatching { group.add(it) } }
+    for (slot in slots ?: memberSlots) entry(slot)?.let { val _ = runCatching { group.add(it) } }
     return group
 }
 

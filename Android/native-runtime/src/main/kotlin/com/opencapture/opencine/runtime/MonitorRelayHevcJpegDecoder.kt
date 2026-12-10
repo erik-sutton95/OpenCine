@@ -180,7 +180,7 @@ public class MonitorRelayHevcJpegDecoder(
         val newCsd = csd ?: return null
         val created = factory.create(usingSoftwareDecoder, policy)
         if (!admits(source)) {
-            runCatching { created.stop(); created.release() }
+            val _ = runCatching { created.stop(); created.release() }
             return null
         }
         codec = created
@@ -247,7 +247,7 @@ public class MonitorRelayHevcJpegDecoder(
         synchronized(nativeLock) { releaseNative() }
     }
     private fun releaseNative(): Unit {
-        runCatching { codec?.stop(); codec?.release() }
+        val _ = runCatching { codec?.stop(); codec?.release() }
         codec = null
         codecSource = null
         configuredCsd = null
@@ -309,7 +309,7 @@ private object FrameworkHevcJpegCodecFactory : MonitorHevcJpegCodecFactory {
         val native = if (software) MediaCodec.createByCodecName(policy.softwareDecoderName)
             else MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_HEVC)
         try { native.configure(format, null, null, 0); native.start() }
-        catch (error: Exception) { runCatching { native.release() }; throw error }
+        catch (error: Exception) { val _ = runCatching { native.release() }; throw error }
         return FrameworkHevcJpegCodec(native)
     }
 }

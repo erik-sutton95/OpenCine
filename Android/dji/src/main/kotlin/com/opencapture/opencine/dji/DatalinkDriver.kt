@@ -145,7 +145,7 @@ internal class DatalinkCloseSequence(
         fence()
         enqueue {
             try {
-                runCatching { stop() }
+                val _ = runCatching { stop() }
             } finally {
                 teardown()
             }
@@ -193,7 +193,7 @@ class DatalinkDriver(
         nowMs = SystemClock::elapsedRealtime,
         schedule = { delay, action ->
             if (!sendExecutor.isShutdown) {
-                runCatching { sendExecutor.schedule(action, delay, TimeUnit.MILLISECONDS) }
+                val _ = runCatching { sendExecutor.schedule(action, delay, TimeUnit.MILLISECONDS) }
             }
         },
         send = { payload ->
@@ -216,7 +216,7 @@ class DatalinkDriver(
         now = { SystemClock.elapsedRealtimeNanos() / 1e9 },
         schedule = { delay, action ->
             if (!sendExecutor.isShutdown) {
-                runCatching { sendExecutor.schedule(action, (delay * 1e9).toLong(), TimeUnit.NANOSECONDS) }
+                val _ = runCatching { sendExecutor.schedule(action, (delay * 1e9).toLong(), TimeUnit.NANOSECONDS) }
             }
         },
         feedback = ::readNativeProgramFeedback,
@@ -392,7 +392,7 @@ class DatalinkDriver(
         lastLiveViewReplyElapsed.set(0)
         sendFailLogs.set(0)
         if (depacketizer == 0L) depacketizer = DjiNative.depacketizerCreate()
-        else runCatching { DjiNative.depacketizerReset(depacketizer) }
+        else { val _ = runCatching { DjiNative.depacketizerReset(depacketizer) } }
 
         var rebinds = 0
         var keepBind = false
@@ -565,7 +565,7 @@ class DatalinkDriver(
     fun armLiveVideo() {
         val first = !liveViewEnabled
         if (first && depacketizer != 0L && DjiNative.isAvailable) {
-            runCatching { DjiNative.depacketizerReset(depacketizer) }
+            val _ = runCatching { DjiNative.depacketizerReset(depacketizer) }
         }
         liveViewEnabled = true
         loggedLeftoverGop.set(false)
@@ -706,7 +706,7 @@ class DatalinkDriver(
     private fun enqueueTx(body: () -> Unit) {
         if (closed.get() || sendExecutor.isShutdown) return
         val epoch = nativeFeedbackEpoch.get()
-        runCatching {
+        val _ = runCatching {
             sendExecutor.execute {
                 if (!closed.get() && epoch == nativeFeedbackEpoch.get()) body()
             }
@@ -821,7 +821,7 @@ class DatalinkDriver(
         val sock = DatagramSocket(null)
         sock.reuseAddress = true
         sock.soTimeout = 250
-        runCatching { sock.receiveBufferSize = 512 * 1024 }
+        val _ = runCatching { sock.receiveBufferSize = 512 * 1024 }
         joiner.bindSocket(sock)
         val bindHost = Inet4Address.getByName(WILDCARD_BIND_HOST)
         sock.bind(InetSocketAddress(bindHost, UDP_BIND_PORT))
@@ -893,14 +893,14 @@ class DatalinkDriver(
         val ack = ackThread
         receiver = null
         ackThread = null
-        runCatching { socket?.close() }
+        val _ = runCatching { socket?.close() }
         socket = null
         rx?.interrupt()
         ack?.interrupt()
-        runCatching { rx?.join(200) }
-        runCatching { ack?.join(200) }
+        val _ = runCatching { rx?.join(200) }
+        val _ = runCatching { ack?.join(200) }
         if (!keepPoke) synchronized(pokeLock) {
-            runCatching { pokeSocket?.close() }
+            val _ = runCatching { pokeSocket?.close() }
             pokeSocket = null
         }
     }

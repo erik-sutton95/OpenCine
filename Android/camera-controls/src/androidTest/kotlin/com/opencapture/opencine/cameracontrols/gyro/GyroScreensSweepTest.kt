@@ -523,7 +523,7 @@ class GyroScreensSweepTest {
     /** Runs one shell command as the shell user and waits for it by draining its output. */
     private fun shell(command: String) {
         val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
-        ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
+        val _ = ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
     }
 
     private fun kebab(name: String): String = name.lowercase().replace('_', '-')

@@ -273,7 +273,7 @@ public fun MonitorScreenRecording(onChange: (Boolean) -> Unit) {
         } catch (_: SecurityException) {
             return@DisposableEffect onDispose { }
         }
-        onDispose { runCatching { windowManager.removeScreenRecordingCallback(callback) } }
+        onDispose { val _ = runCatching { windowManager.removeScreenRecordingCallback(callback) } }
     }
 }
 

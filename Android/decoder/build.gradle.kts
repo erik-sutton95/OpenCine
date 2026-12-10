@@ -10,7 +10,6 @@ version = "0.1.0-SNAPSHOT"
 
 android {
     namespace = "com.opencapture.opencine.decoder"
-    compileSdk = libs.versions.androidCompileSdk.get().toInt()
     defaultConfig { minSdk = 29 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

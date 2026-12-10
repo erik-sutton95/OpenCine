@@ -89,8 +89,8 @@ class InspectorPreviewRenderer(private val glFactory: (Context) -> NativeGlBacke
         if (display == EGL14.EGL_NO_DISPLAY) return
         if (context != EGL14.EGL_NO_CONTEXT && surface != EGL14.EGL_NO_SURFACE) {
             EGL14.eglMakeCurrent(display, surface, surface, context)
-            runCatching { effects?.release() }
-            runCatching { releaseTargets() }
+            val _ = runCatching { effects?.release() }
+            val _ = runCatching { releaseTargets() }
         }
         effects = null; lookKey = null; width = 0; height = 0
         EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
