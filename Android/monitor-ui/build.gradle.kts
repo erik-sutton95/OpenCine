@@ -9,7 +9,6 @@ version = "0.1.0-SNAPSHOT"
 
 android {
     namespace = "com.opencapture.monitorui"
-    compileSdk = libs.versions.androidCompileSdk.get().toInt()
     defaultConfig {
         minSdk = 29
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

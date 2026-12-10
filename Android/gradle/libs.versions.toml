@@ -3,10 +3,12 @@
 # AGP, Kotlin, coroutines and Compose closure.
 [versions]
 androidCompileSdk = "37"
+# Compose 1.13 (compose-bom 2026.12) requires compileSdk 37.1 or later.
+androidCompileSdkMinor = "1"
 agp = "9.5.3"
 kotlin = "2.5.0"
 coroutines = "1.11.0"
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 androidxCore = "1.19.1"
 json = "20260814"
 activityCompose = "1.13.0"
