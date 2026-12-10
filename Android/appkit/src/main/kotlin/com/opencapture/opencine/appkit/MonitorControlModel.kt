@@ -140,11 +140,16 @@ public class MonitorControlModel(
     /** The reported state or a pending target changed: for projections that still copy it. */
     public var onChange: () -> Unit = {}
 
-    /** Called synchronously before an admitted setting edit becomes pending or is queued. */
+    /** Called synchronously before an admitted setting edit becomes pending or is queued.
+     * One owner: the composing app assigns it once; a second assignment throws. */
     public var onSettingQueued: (SettingKey) -> Unit = {}
+        set(value) { hooks.claim("onSettingQueued"); field = value }
 
-    /** Called before submitting recording Stop; explicit or already-known Stop is published synchronously. */
+    /** Called before submitting recording Stop; explicit or already-known Stop is published synchronously.
+     * One owner: the composing app assigns it once; a second assignment throws. */
     public var onRecordingStopRequested: () -> Unit = {}
+        set(value) { hooks.claim("onRecordingStopRequested"); field = value }
+    private val hooks = MonitorSingleOwnerHooks()
 
     /** The bound session reported [ConnectionState.Disconnected]. Called once per binding. */
     internal var onEnded: () -> Unit = {}

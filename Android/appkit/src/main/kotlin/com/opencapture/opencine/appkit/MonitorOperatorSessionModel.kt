@@ -73,8 +73,10 @@ public class MonitorOperatorSessionModel(
             if (value) zoomDialOpen = false
         }
 
-    /** Called synchronously before the interface lock changes, including direct assignment. */
+    /** Called synchronously before the interface lock changes, including direct assignment.
+     * One owner: the composing app assigns it once; a second assignment throws. */
     public var onLockWillChange: (Boolean) -> Unit = {}
+        set(value) { hooks.claim("onLockWillChange"); field = value }
 
     /**
      * The zoom ruler is open. The joystick cluster, the status block and Go Live hide while it
@@ -93,10 +95,15 @@ public class MonitorOperatorSessionModel(
     /** Command has no assist-state twin; Live and Clean stay `assist.clean`, which assist filtering and
      * saved assist state already follow. */
     private var commandShown by mutableStateOf(false)
-    /** Called synchronously before an accepted display-mode change mutates presentation. */
+    /** Called synchronously before an accepted display-mode change mutates presentation.
+     * One owner: the composing app assigns it once; a second assignment throws. */
     public var onModeWillChange: (MonitorDisplayMode) -> Unit = {}
-    /** Called before a new chrome editor opens, including direct editing-mode assignment. */
+        set(value) { hooks.claim("onModeWillChange"); field = value }
+    /** Called before a new chrome editor opens, including direct editing-mode assignment.
+     * One owner: the composing app assigns it once; a second assignment throws. */
     public var onEditingWillBegin: () -> Unit = {}
+        set(value) { hooks.claim("onEditingWillBegin"); field = value }
+    private val hooks = MonitorSingleOwnerHooks()
     private var source: String? = null
     private var revision: Long = 0
     private var armJob: Job? = null

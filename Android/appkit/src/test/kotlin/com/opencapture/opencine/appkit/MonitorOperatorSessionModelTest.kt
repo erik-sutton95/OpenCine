@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -48,6 +49,10 @@ class MonitorOperatorSessionModelTest {
         model.locked = false
         assertEquals(listOf(true, false), nextValues)
         assertEquals(listOf(false, true), previousValues)
+        // One owner: a second subscriber cannot silently replace the first.
+        assertFailsWith<IllegalStateException> { model.onLockWillChange = {} }
+        model.locked = true
+        assertEquals(listOf(true, false, true), nextValues)
     }
 
     @Test fun interactionHooksPrecedeAcceptedModeAndEditorChanges() = runTest {

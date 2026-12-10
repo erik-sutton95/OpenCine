@@ -42,11 +42,21 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
     }
     public private(set) var interactive = true
     /// Called synchronously before the interface lock changes, including direct assignment.
-    @ObservationIgnored public var onLockWillChange: (Bool) -> Void = { _ in }
+    /// One owner: the composing app assigns it once; a second assignment traps.
+    @ObservationIgnored public var onLockWillChange: (Bool) -> Void = { _ in } {
+        willSet { hooks.claim("onLockWillChange") }
+    }
     /// Called synchronously before an accepted display-mode change mutates presentation.
-    @ObservationIgnored public var onModeWillChange: (MonitorDisplayMode) -> Void = { _ in }
+    /// One owner: the composing app assigns it once; a second assignment traps.
+    @ObservationIgnored public var onModeWillChange: (MonitorDisplayMode) -> Void = { _ in } {
+        willSet { hooks.claim("onModeWillChange") }
+    }
     /// Called before a new chrome editor opens, including direct editing-mode assignment.
-    @ObservationIgnored public var onEditingWillBegin: () -> Void = {}
+    /// One owner: the composing app assigns it once; a second assignment traps.
+    @ObservationIgnored public var onEditingWillBegin: () -> Void = {} {
+        willSet { hooks.claim("onEditingWillBegin") }
+    }
+    @ObservationIgnored private var hooks = MonitorSingleOwnerHooks()
 
     private let shell: ShellModel
     public let assist: MonitorAssistState<Looks>

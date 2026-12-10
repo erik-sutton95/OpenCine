@@ -82,9 +82,16 @@ public final class MonitorControlModel {
     /// The reported state or a pending target changed: for projections that still copy it.
     @ObservationIgnored public var onChange: () -> Void = {}
     /// Called synchronously before an admitted setting edit becomes pending or is queued.
-    @ObservationIgnored public var onSettingQueued: (SettingKey) -> Void = { _ in }
+    /// One owner: the composing app assigns it once; a second assignment traps.
+    @ObservationIgnored public var onSettingQueued: (SettingKey) -> Void = { _ in } {
+        willSet { hooks.claim("onSettingQueued") }
+    }
     /// Called before submitting recording Stop; explicit or already-known Stop is published synchronously.
-    @ObservationIgnored public var onRecordingStopRequested: () -> Void = {}
+    /// One owner: the composing app assigns it once; a second assignment traps.
+    @ObservationIgnored public var onRecordingStopRequested: () -> Void = {} {
+        willSet { hooks.claim("onRecordingStopRequested") }
+    }
+    @ObservationIgnored private var hooks = MonitorSingleOwnerHooks()
     /// The bound session reported `.disconnected` or ended its snapshots. Called once per binding.
     @ObservationIgnored var onEnded: () -> Void = {}
     /// Each field's drum, rebuilt only when its domain changes (`captureField`): a body pass
