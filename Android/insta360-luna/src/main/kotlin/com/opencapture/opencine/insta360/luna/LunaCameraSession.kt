@@ -492,7 +492,7 @@ class LunaCameraSession internal constructor(
         }
         try {
             val limit = timing.writeTimeout[key]
-            if (limit == null) send(request) else withTimeout(limit) { send(request) }
+            val _ = if (limit == null) send(request) else withTimeout(limit) { send(request) }
         } catch (refused: LunaRefused) {
             return synchronized(lock) { transition(operation, CommandStage.Rejected(CommandRejection.CameraRefused)) }
         } catch (cancelled: CancellationException) {

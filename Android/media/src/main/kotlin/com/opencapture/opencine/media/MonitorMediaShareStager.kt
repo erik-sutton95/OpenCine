@@ -234,8 +234,8 @@ public class MonitorMediaShareStager(
             }
         } finally {
             if (!targetWasPublished) {
-                runCatching { Files.deleteIfExists(temporary) }
-                movedTarget?.let { target -> runCatching { deleteReadyFile(target) } }
+                val _ = runCatching { Files.deleteIfExists(temporary) }
+                movedTarget?.let { target -> val _ = runCatching { deleteReadyFile(target) } }
                 synchronized(readyCacheLock) { removeEmptyArtifactDirectories() }
             }
         }
@@ -489,7 +489,7 @@ public class MonitorMediaShareStager(
         val deleted = Files.deleteIfExists(path)
         val folder = path.parent
         if (folder != null && folder.parent == readyDirectory && isArtifactDirectory(folder)) {
-            runCatching { Files.deleteIfExists(folder) } // Still holds a twin under another name.
+            val _ = runCatching { Files.deleteIfExists(folder) } // Still holds a twin under another name.
         }
         return deleted
     }
@@ -501,7 +501,7 @@ public class MonitorMediaShareStager(
             while (iterator.hasNext()) {
                 val path = iterator.next()
                 if (isArtifactDirectory(path)) {
-                    runCatching { Files.deleteIfExists(path) }
+                    val _ = runCatching { Files.deleteIfExists(path) }
                 }
             }
         }

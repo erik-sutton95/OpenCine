@@ -191,9 +191,9 @@ class StreamPublisher(
         generation += 1
         connection?.close()
         connection = null
-        runCatching { picture?.detach() }
-        runCatching { video.release() }
-        runCatching { audio?.release() }
+        val _ = runCatching { picture?.detach() }
+        val _ = runCatching { video.release() }
+        val _ = runCatching { audio?.release() }
         owner?.let { native.close(it) }
         if (mutableStatus.value.phase !is StreamPhase.Ended) mutableStatus.value = StreamStatus.ENDED
         scheduler.shutdown()

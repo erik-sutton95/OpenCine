@@ -70,8 +70,8 @@ class AacStreamEncoder(private val format: StreamOutputFormat) : StreamAudioEnco
     override fun release() {
         if (released) return
         released = true
-        runCatching { codec.stop() }
-        runCatching { codec.release() }
+        val _ = runCatching { codec.stop() }
+        val _ = runCatching { codec.release() }
     }
 
     private fun drain(offset: Int) {

@@ -363,7 +363,7 @@ class LunaIntegration(
             // The grace holds the scan like a listener, so a discovery page closing meanwhile
             // cannot stop it; a cancelled grace stops the scan unless a listener still wants it.
             listening++
-            runCatching { port.startScan() }
+            val _ = runCatching { port.startScan() }
             var waited = false
             try {
                 val deadline = now() + SIGHTING_GRACE_MS
@@ -389,7 +389,7 @@ class LunaIntegration(
         }
         val watcher = launch {
             port.phase.collect { phase ->
-                if (moving && phase in MOVING_PHASES) savedOnMove()
+                if (moving && phase in MOVING_PHASES) { val _ = savedOnMove() }
                 if (phase == ConnectionPhase.LIVE && job?.isActive == true) {
                     val media = port.mediaService(session.id)?.takeIf { it.sessionID == session.id }
                     val services = media?.let { CameraServices().plus(CameraMediaService::class, it) }

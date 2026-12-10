@@ -247,7 +247,7 @@ class MonitorMediaLibraryModelTest {
                         if (!retired && (progress > 0.0) == atFirstByte) { retired = true; model.close() }
                     }
                 }
-                runCatching { model.cacheOriginal(MediaAssetID("take")) }
+                val _ = runCatching { model.cacheOriginal(MediaAssetID("take")) }
                 runCurrent()
                 assertTrue(retired)
                 assertNull(model.transferRates.rate(MediaAssetID("take")), "retired at first byte: $atFirstByte")

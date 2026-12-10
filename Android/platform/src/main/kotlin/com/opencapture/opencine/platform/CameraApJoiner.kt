@@ -265,7 +265,7 @@ class CameraApJoiner(context: Context, private val policy: CameraApJoinPolicy = 
             cancelReassociationGraceLocked()
         }
         connectivity.bindProcessToNetwork(null)
-        toUnregister?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
+        toUnregister?.let { val _ = runCatching { connectivity.unregisterNetworkCallback(it) } }
         pending?.resumeValue(false)
         waiters.forEach { it.continuation.resumeValue(false) }
     }
