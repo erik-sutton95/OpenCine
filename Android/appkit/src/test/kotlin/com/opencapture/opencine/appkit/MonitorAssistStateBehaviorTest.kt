@@ -16,6 +16,9 @@ import com.opencapture.opencine.media.MonitorCrushClipCompensation
 import com.opencapture.opencine.media.MonitorPeakingColor
 import com.opencapture.opencine.media.MonitorPeakingSense
 import com.opencapture.opencine.media.MonitorZebraPaint
+import com.opencapture.opencine.media.MonitorZebraMidtoneTarget
+import com.opencapture.opencine.media.MonitorTrafficLightsDisplay
+import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.ScopeDisplayScale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +26,85 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MonitorAssistStateBehaviorTest {
+    /** #470. Swift mirror: MonitorAssistStateTests `falseColourAndZebraNeverStackWhilePeakingStaysIndependent`. */
+    @Test
+    fun falseColourAndZebraNeverStack() {
+        var saved: String? = null
+        var playbackSaved: Set<String> = emptySet()
+        val state = MonitorAssistState(onPersist = { saved = it }, onPersistPlayback = { playbackSaved = it })
+        state.toggle(MonitorAssistTool.PEAK)
+        state.toggle(MonitorAssistTool.ZEBRA)
+        assertTrue(state.zebra && state.peaking)
+        state.toggle(MonitorAssistTool.FALSE)
+        assertTrue(state.falseColor && !state.zebra && state.peaking)
+        state.toggle(MonitorAssistTool.ZEBRA)
+        assertTrue(state.zebra && !state.falseColor && state.peaking)
+        // Turning one off leaves the other off: nothing comes back on its own.
+        state.toggle(MonitorAssistTool.ZEBRA)
+        assertFalse(state.zebra || state.falseColor)
+        // A false colour Reset turns it on, so it clears zebra too.
+        state.toggle(MonitorAssistTool.ZEBRA)
+        state.setFalseColor(reference = true)
+        assertTrue(state.falseColor && !state.zebra)
+        // Playback keeps its own set under the same rule.
+        state.togglePlayback(MonitorAssistTool.FALSE)
+        state.togglePlayback(MonitorAssistTool.ZEBRA)
+        assertTrue(state.isPlaybackVisible(MonitorAssistTool.ZEBRA))
+        assertFalse(state.isPlaybackVisible(MonitorAssistTool.FALSE))
+        assertTrue("ZEBRA" in playbackSaved && "FALSE" !in playbackSaved)
+        val reloaded = MonitorAssistState(encoded = saved)
+        assertTrue(reloaded.falseColor && !reloaded.zebra && reloaded.peaking)
+        assertEquals(null, MonitorAssistState.exclusiveRival(MonitorAssistTool.PEAK))
+    }
+
+    /** #470. Swift mirror: MonitorAssistStateTests `midGreyZebraFollowsTheCalibratedGreyAndPersists`. */
+    @Test
+    fun midGreyZebraFollowsTheCalibratedGrey() {
+        var saved: String? = null
+        val state = MonitorAssistState(onPersist = { saved = it })
+        assertEquals(MonitorZebraMidtoneTarget.LEVEL, state.zebraMidtoneTarget)
+        assertEquals(MonitorZebraPaint.AMBER, state.zebraMidtoneColor)
+        assertEquals(55.0, state.zebraMidtoneMonitorIRE(MonitorTransfer.LOG3G10))
+        state.updateZebraMidtoneTarget(MonitorZebraMidtoneTarget.MIDDLE_GRAY)
+        assertEquals(MonitorZebraPaint.GREEN, state.zebraMidtoneColor)
+        val grey = MonitorZebraMidtoneTarget.middleGrayIRE(MonitorTransfer.LOG3G10)
+        assertEquals(grey, state.zebraMidtoneMonitorIRE(MonitorTransfer.LOG3G10), 1e-9)
+        assertEquals(grey, state.zebraMidtoneMonitorIRE(MonitorTransfer.LOG3G10, iso = 6400), 1e-9)
+        val rec709Grey = state.zebraMidtoneMonitorIRE(MonitorTransfer.REC709)
+        assertTrue(kotlin.math.abs(rec709Grey - 40.9) < 0.1 && kotlin.math.abs(grey - rec709Grey) > 5)
+        // The render plan stripes the same grey when no packed code is supplied.
+        val plan = state.apply { toggle(MonitorAssistTool.ZEBRA) }.renderPlan(MonitorTransfer.REC709)
+        assertEquals((rec709Grey / 100.0).toFloat(), plan.zebraMidtoneCode, 1e-6f)
+        // The manual level is kept for the switch back, with an operator colour kept too.
+        assertEquals(55.0, state.zebraMidtoneIRE)
+        state.setZebraMidtone(color = MonitorZebraPaint.CYAN)
+        val reloaded = MonitorAssistState(encoded = saved)
+        assertEquals(MonitorZebraMidtoneTarget.MIDDLE_GRAY, reloaded.zebraMidtoneTarget)
+        assertEquals(MonitorZebraPaint.CYAN, reloaded.zebraMidtoneColor)
+        reloaded.updateZebraMidtoneTarget(MonitorZebraMidtoneTarget.LEVEL)
+        assertEquals(MonitorZebraPaint.CYAN, reloaded.zebraMidtoneColor)
+        assertEquals(55.0, reloaded.zebraMidtoneMonitorIRE(MonitorTransfer.REC709))
+        // Settings saved before the choice decode as the level; Reset returns there.
+        val legacy = org.json.JSONObject(saved!!).apply { remove("zebraMidtoneTarget") }.toString()
+        assertEquals(MonitorZebraMidtoneTarget.LEVEL, MonitorAssistState(encoded = legacy).zebraMidtoneTarget)
+        state.resetSettings(MonitorAssistTool.ZEBRA)
+        assertEquals(MonitorZebraMidtoneTarget.LEVEL, state.zebraMidtoneTarget)
+    }
+
+    /** #470: LIGHTS draws lamps, posts or both; older settings draw both. */
+    @Test
+    fun trafficLightsDisplayPersistsAndResetsToBoth() {
+        var saved: String? = null
+        val state = MonitorAssistState(onPersist = { saved = it })
+        assertEquals(MonitorTrafficLightsDisplay.BOTH, state.trafficLightsDisplay)
+        state.updateTrafficLightsDisplay(MonitorTrafficLightsDisplay.POSTS)
+        assertEquals(MonitorTrafficLightsDisplay.POSTS, MonitorAssistState(encoded = saved).trafficLightsDisplay)
+        val legacy = org.json.JSONObject(saved!!).apply { remove("trafficLightsDisplay") }.toString()
+        assertEquals(MonitorTrafficLightsDisplay.BOTH, MonitorAssistState(encoded = legacy).trafficLightsDisplay)
+        state.resetSettings(MonitorAssistTool.LIGHTS)
+        assertEquals(MonitorTrafficLightsDisplay.BOTH, state.trafficLightsDisplay)
+    }
+
     @Test
     fun lutExposureSliderUsesAbsoluteSnappedValuesWithoutAccumulating() {
         val state = MonitorAssistState()
@@ -236,14 +318,14 @@ class MonitorAssistStateBehaviorTest {
         assertFalse(state.isOn(MonitorAssistTool.FALSE))
         assertTrue(state.playbackVisibleTools.isNotEmpty())
         val afterLive = liveSaved
-        state.togglePlayback(MonitorAssistTool.ZEBRA)
-        assertTrue(state.isPlaybackVisible(MonitorAssistTool.ZEBRA))
-        assertFalse(state.isOn(MonitorAssistTool.ZEBRA))
+        state.togglePlayback(MonitorAssistTool.PEAK)
+        assertTrue(state.isPlaybackVisible(MonitorAssistTool.PEAK))
+        assertFalse(state.isOn(MonitorAssistTool.PEAK))
         assertEquals(afterLive, liveSaved)
-        assertEquals(setOf("FALSE", "ZEBRA"), playbackSaved)
+        assertEquals(setOf("FALSE", "PEAK"), playbackSaved)
         state.togglePlayback(MonitorAssistTool.FALSE)
         assertFalse(state.isPlaybackVisible(MonitorAssistTool.FALSE))
-        assertEquals(setOf("ZEBRA"), playbackSaved)
+        assertEquals(setOf("PEAK"), playbackSaved)
     }
     @Test
     fun newWindowPreferencesRoundTripWithoutSeedingExistingCenters() {

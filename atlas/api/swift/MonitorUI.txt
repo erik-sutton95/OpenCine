@@ -315,7 +315,7 @@ init MonitorCompactTelemetryRow(layout: MonitorPresentation.FieldMonitorLayout, 
 init MonitorConnectionSettings(transport: Swift.String, transportHelp: Swift.String, phase: Swift.String, phaseHelp: Swift.String, network: Swift.String?, networkHelp: Swift.String)
 init MonitorControlGrid(columns: Swift.Int, spacing: CoreGraphics.CGFloat, equalColumns: Swift.Bool)
 init MonitorControllerSettings(stick: MonitorMotionChoiceSetting, status: Swift.String, statusHelp: Swift.String)
-init MonitorCrushClipMenu(compensation: SwiftUI.Binding<OpenCineMedia.MonitorCrushClipCompensation>, help: Swift.String, compact: Swift.Bool, showTopDivider: Swift.Bool)
+init MonitorCrushClipMenu(compensation: SwiftUI.Binding<OpenCineMedia.MonitorCrushClipCompensation>, help: Swift.String, compact: Swift.Bool, showTopDivider: Swift.Bool, display: SwiftUI.Binding<OpenCineMedia.MonitorTrafficLightsDisplay>?)
 init MonitorDesktopCommandSink(register: MonitorDesktopCommandSink.Register, unregister: MonitorDesktopCommandSink.Unregister, applyLook: MonitorDesktopCommandSink.ApplyLook)
 init MonitorDesktopStatusChip(chip: MonitorDesktopStatus.Chip)
 init MonitorDesktopStatusRow(status: MonitorDesktopStatus, audio: OpenCineMedia.MonitorAudioMeterLevels?)<Leading, ChipView where Leading == SwiftUI.EmptyView, ChipView == MonitorDesktopStatusChip>
@@ -485,7 +485,7 @@ init MonitorToolItem(id: Swift.String, title: Swift.String, enabled: Swift.Bool,
 init MonitorTrackingBracketValue(normalizedRect: CoreFoundation.CGRect, color: SwiftUI.Color, lineWidth: CoreGraphics.CGFloat)
 init MonitorTrackingCancelButton(color: SwiftUI.Color, ink: SwiftUI.Color, action: () -> Swift.Void)
 init MonitorTrackingLayer(brackets: [MonitorTrackingBracketValue], focus: MonitorFocusMark?, feed: CoreFoundation.CGRect, areas: [MonitorFocusMark])
-init MonitorTrafficLightsMeter(reading: OpenCineMedia.ScopeTrafficLightsReading, fillsWidth: Swift.Bool)
+init MonitorTrafficLightsMeter(reading: OpenCineMedia.ScopeTrafficLightsReading, fillsWidth: Swift.Bool, display: OpenCineMedia.MonitorTrafficLightsDisplay)
 init MonitorTransientNotice(text: Swift.String, revision: Swift.Int)
 init MonitorValueDrum(options: [Swift.String], selection: SwiftUI.Binding<Swift.String>, markedValues: Swift.Set<Swift.String>, isInteractive: Swift.Bool, haptics: Swift.Bool, previewPosition: Swift.Double?, interactionIdentity: () -> Swift.AnyHashable)
 init MonitorVectorscopeMenu(zoom: SwiftUI.Binding<MonitorVectorscopeZoom>, brightness: SwiftUI.Binding<Swift.Int>, zoomHelp: Swift.String, brightnessHelp: Swift.String, brightnessRange: Swift.ClosedRange<Swift.Int>, compact: Swift.Bool, zoomFeedback: () -> Swift.Void)
@@ -496,8 +496,8 @@ init MonitorWaveformAxis.GuideStroke(ire: Swift.Double, dashed: Swift.Bool, uses
 init MonitorWaveformScopePlot(samples: OpenCineMedia.ScopeSamples, trail: OpenCineMedia.ScopeSamples, mode: MonitorScopeTraceMetal.Mode, axis: OpenCineMedia.ScopeLevelAxis, revision: Swift.UInt64, intensity: Swift.Double, guides: MonitorScopeGuides, size: CoreFoundation.CGSize, configureDisplay: (MetalKit.MTKView) -> MonitorScopeDisplayOptions)
 init MonitorWaveformScopePlot(samples: OpenCineMedia.ScopeSamples, trail: OpenCineMedia.ScopeSamples, mode: MonitorScopeTraceMetal.Mode, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int, revision: Swift.UInt64, intensity: Swift.Double, guides: MonitorScopeGuides, size: CoreFoundation.CGSize, configureDisplay: (MetalKit.MTKView) -> MonitorScopeDisplayOptions)
 init MonitorWindowGeometry(size: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, topControlInset: CoreGraphics.CGFloat)
-init MonitorZebraMenu(units: [Unit], unit: SwiftUI.Binding<Unit>, title: (Unit) -> Swift.String, unitsTitle: Swift.String, unitsHelp: Swift.String, highlightHelp: Swift.String, midtoneHelp: Swift.String, highlight: MonitorZebraNumberZone<Paint>, midtone: MonitorZebraNumberZone<Paint>, compact: Swift.Bool, selectionFeedback: () -> Swift.Void, toggleFeedback: () -> Swift.Void)<Unit, Paint where Unit : Swift.Hashable, Paint : Swift.Hashable>
-init MonitorZebraMenu(units: [Unit], unit: SwiftUI.Binding<Unit>, title: (Unit) -> Swift.String, unitsTitle: Swift.String, unitsHelp: Swift.String, highlightHelp: Swift.String, midtoneHelp: Swift.String, highlight: MonitorZebraZone<Paint>, midtone: MonitorZebraZone<Paint>, compact: Swift.Bool, selectionFeedback: () -> Swift.Void, toggleFeedback: () -> Swift.Void)<Unit, Paint where Unit : Swift.Hashable, Paint : Swift.Hashable>
+init MonitorZebraMenu(units: [Unit], unit: SwiftUI.Binding<Unit>, title: (Unit) -> Swift.String, unitsTitle: Swift.String, unitsHelp: Swift.String, highlightHelp: Swift.String, midtoneHelp: Swift.String, highlight: MonitorZebraNumberZone<Paint>, midtone: MonitorZebraNumberZone<Paint>, midtoneTarget: SwiftUI.Binding<OpenCineMedia.MonitorZebraMidtoneTarget>?, compact: Swift.Bool, selectionFeedback: () -> Swift.Void, toggleFeedback: () -> Swift.Void)<Unit, Paint where Unit : Swift.Hashable, Paint : Swift.Hashable>
+init MonitorZebraMenu(units: [Unit], unit: SwiftUI.Binding<Unit>, title: (Unit) -> Swift.String, unitsTitle: Swift.String, unitsHelp: Swift.String, highlightHelp: Swift.String, midtoneHelp: Swift.String, highlight: MonitorZebraZone<Paint>, midtone: MonitorZebraZone<Paint>, midtoneTarget: SwiftUI.Binding<OpenCineMedia.MonitorZebraMidtoneTarget>?, compact: Swift.Bool, selectionFeedback: () -> Swift.Void, toggleFeedback: () -> Swift.Void)<Unit, Paint where Unit : Swift.Hashable, Paint : Swift.Hashable>
 init MonitorZebraNumberEntry(value: SwiftUI.Binding<Swift.Int>, maximum: Swift.Int, identifier: Swift.String)
 init MonitorZebraNumberZone(enabled: SwiftUI.Binding<Swift.Bool>, entry: MonitorZebraNumberEntry?, colors: [MonitorSettingsColorDot<Paint>], paint: SwiftUI.Binding<Paint>)<Paint where Paint : Swift.Hashable>
 init MonitorZebraZone(enabled: SwiftUI.Binding<Swift.Bool>, threshold: SwiftUI.Binding<Swift.Double>, displayValue: Swift.Int, colors: [MonitorSettingsColorDot<Paint>], paint: SwiftUI.Binding<Paint>)<Paint where Paint : Swift.Hashable>
@@ -776,6 +776,7 @@ static let LivePopupPlacement.cutoutClearance: CoreGraphics.CGFloat
 static let LivePopupPlacement.edgeMargin: CoreGraphics.CGFloat
 static let MonitorAudioMetrics.barCrossAxis: CoreGraphics.CGFloat
 static let MonitorAudioMetrics.panelSize: CoreFoundation.CGSize
+static let MonitorCrushClipMenu.displayHelp: Swift.String
 static let MonitorFalseColorReference.panelSize: CoreFoundation.CGSize
 static let MonitorGridGeometry.phiFractions: [CoreGraphics.CGFloat]
 static let MonitorGridGeometry.thirdsFractions: [CoreGraphics.CGFloat]

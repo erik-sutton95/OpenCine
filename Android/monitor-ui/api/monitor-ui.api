@@ -2160,7 +2160,8 @@ public final class com/opencapture/monitorui/MonitorHistogramGeometry {
 }
 
 public final class com/opencapture/monitorui/MonitorHistogramMenuKt {
-	public static final fun MonitorCrushClipMenu (Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ZLandroidx/compose/runtime/Composer;II)V
+	public static final field MONITOR_TRAFFIC_LIGHTS_DISPLAY_HELP Ljava/lang/String;
+	public static final fun MonitorCrushClipMenu (Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 	public static final fun MonitorHistogramMenu (ZLkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Landroidx/compose/runtime/Composer;I)V
 }
 
@@ -2267,11 +2268,12 @@ public final class com/opencapture/monitorui/MonitorIconKt {
 }
 
 public final class com/opencapture/monitorui/MonitorImageAssistMenusKt {
+	public static final field MONITOR_ZEBRA_MIDTONE_TARGET_HELP Ljava/lang/String;
 	public static final fun MonitorFalseColorMenu (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorFalseColorReadChoice;Lcom/opencapture/monitorui/MonitorFalseColorReferenceValues;ZLkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)V
 	public static final fun MonitorFalseColorMenu (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorFalseColorReferenceValues;ZLkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)V
 	public static final fun MonitorPeakingMenu (Lcom/opencapture/opencine/media/MonitorPeakingSense;Lcom/opencapture/opencine/media/MonitorPeakingColor;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
-	public static final fun MonitorZebraMenu (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorZebraNumberZone;Lcom/opencapture/monitorui/MonitorZebraNumberZone;Landroidx/compose/runtime/Composer;I)V
-	public static final fun MonitorZebraMenu (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorZebraZone;Lcom/opencapture/monitorui/MonitorZebraZone;Landroidx/compose/runtime/Composer;I)V
+	public static final fun MonitorZebraMenu (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorZebraNumberZone;Lcom/opencapture/monitorui/MonitorZebraNumberZone;Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;III)V
+	public static final fun MonitorZebraMenu (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorZebraZone;Lcom/opencapture/monitorui/MonitorZebraZone;Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class com/opencapture/monitorui/MonitorImagePreviewKt {
@@ -5025,7 +5027,7 @@ public final class com/opencapture/monitorui/MonitorTrafficLightsGeometry$Channe
 }
 
 public final class com/opencapture/monitorui/MonitorTrafficLightsMeterKt {
-	public static final fun MonitorTrafficLightsMeter (Lcom/opencapture/opencine/media/ScopeTrafficLightsReading;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorTrafficLightsMeter (Lcom/opencapture/opencine/media/ScopeTrafficLightsReading;Landroidx/compose/ui/Modifier;Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/opencapture/monitorui/MonitorType {
@@ -6035,8 +6037,8 @@ public final class com/opencapture/monitorui/settings/MonitorAssistSettingsSecti
 
 public final class com/opencapture/monitorui/settings/MonitorAssistSettingsSection$TrafficLights : com/opencapture/monitorui/settings/MonitorAssistSettingsSection {
 	public static final field $stable I
-	public fun <init> (Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun Menu (Landroidx/compose/runtime/Composer;I)V
 }
 
@@ -6055,15 +6057,15 @@ public final class com/opencapture/monitorui/settings/MonitorAssistSettingsSecti
 
 public final class com/opencapture/monitorui/settings/MonitorAssistSettingsSection$ZebraNumbers : com/opencapture/monitorui/settings/MonitorAssistSettingsSection {
 	public static final field $stable I
-	public fun <init> (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorZebraNumberZone;Lcom/opencapture/monitorui/MonitorZebraNumberZone;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorZebraNumberZone;Lcom/opencapture/monitorui/MonitorZebraNumberZone;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorZebraNumberZone;Lcom/opencapture/monitorui/MonitorZebraNumberZone;Lkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorZebraNumberZone;Lcom/opencapture/monitorui/MonitorZebraNumberZone;Lkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun Menu (Landroidx/compose/runtime/Composer;I)V
 }
 
 public final class com/opencapture/monitorui/settings/MonitorAssistSettingsSection$ZebraSliders : com/opencapture/monitorui/settings/MonitorAssistSettingsSection {
 	public static final field $stable I
-	public fun <init> (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorZebraZone;Lcom/opencapture/monitorui/MonitorZebraZone;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorZebraZone;Lcom/opencapture/monitorui/MonitorZebraZone;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorZebraZone;Lcom/opencapture/monitorui/MonitorZebraZone;Lkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorZebraZone;Lcom/opencapture/monitorui/MonitorZebraZone;Lkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun Menu (Landroidx/compose/runtime/Composer;I)V
 }
 

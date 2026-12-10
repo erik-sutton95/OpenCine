@@ -458,6 +458,7 @@ func MonitorAssistState.nudgeLUTExposure(_: Swift.Double)<Looks where Looks : Mo
 func MonitorAssistState.offers(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> Swift.Bool
 func MonitorAssistState.persist()<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.refreshLUTCube()<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorAssistState.setZebraMidtoneTarget(_: OpenCineMedia.MonitorZebraMidtoneTarget)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.toggle(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.toggleCleanViewPin(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.toggleGuide(_: MonitorPresentation.MonitorGuideAspect)<Looks where Looks : MonitorLookProvider> -> ()
@@ -1679,6 +1680,7 @@ static func FeedSessionSummaryStore.deleteAll(root: Foundation.URL) -> ()
 static func FeedSessionSummaryStore.load(root: Foundation.URL) -> [OpenCineMedia.FeedIncidentSessionSummary]
 static func FeedSessionSummaryStore.markInterrupted(root: Foundation.URL) -> ()
 static func FeedSessionSummaryStore.persist(_: OpenCineMedia.FeedIncidentSessionSummary, root: Foundation.URL, now: Foundation.Date) -> ()
+static func MonitorAssistState.exclusiveRival(of: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> MonitorPresentation.MonitorAssistSelection?
 static func MonitorCapturePresentation.choices(_: OpenCineCore.SettingKey, domain: OpenCineCore.SettingDomain?) -> [MonitorCaptureChoice]
 static func MonitorCapturePresentation.exposureProgram(_: OpenCineCore.CameraExposureProgram) -> Swift.String
 static func MonitorCapturePresentation.frameRate(_: OpenCineCore.Rational) -> Swift.String
@@ -2218,6 +2220,7 @@ var MonitorAssistSnapshot.zebraHighlightIRE: Swift.Double
 var MonitorAssistSnapshot.zebraMidtone: Swift.Bool
 var MonitorAssistSnapshot.zebraMidtoneColor: Swift.String
 var MonitorAssistSnapshot.zebraMidtoneIRE: Swift.Double
+var MonitorAssistSnapshot.zebraMidtoneTarget: Swift.String?
 var MonitorAssistState.allowsTransferInference: Swift.Bool
 var MonitorAssistState.audioMeters: Swift.Bool
 var MonitorAssistState.cameraHasAudio: Swift.Bool
@@ -2287,6 +2290,7 @@ var MonitorAssistState.zebraHighlightIRE: Swift.Double
 var MonitorAssistState.zebraMidtone: Swift.Bool
 var MonitorAssistState.zebraMidtoneColor: OpenCineMedia.MonitorZebraPaint
 var MonitorAssistState.zebraMidtoneIRE: Swift.Double
+var MonitorAssistState.zebraMidtoneTarget: OpenCineMedia.MonitorZebraMidtoneTarget
 var MonitorAudioPreferenceStore.options: MonitorPresentation.MonitorAudioOptions
 var MonitorBrowserInternetHandoff.isHolding: Swift.Bool
 var MonitorCaptureButton.body: some SwiftUI.View
@@ -2707,6 +2711,7 @@ var MonitorSharingPreferences.controlRequests: Swift.Bool
 var MonitorSharingPreferences.shareThisFeed: Swift.Bool
 var MonitorToolUsagePreferences.value: MonitorPresentation.MonitorToolUsage
 var MonitorTrafficLightsPreferenceStore.compensation: OpenCineMedia.MonitorCrushClipCompensation
+var MonitorTrafficLightsPreferenceStore.display: OpenCineMedia.MonitorTrafficLightsDisplay
 var MonitorTrafficLightsPreferenceStore.position: MonitorPresentation.MonitorScopeStoredCenter?
 var MonitorTrafficLightsPreferenceStore.positionPortrait: MonitorPresentation.MonitorScopeStoredCenter?
 var MonitorTrafficLightsPreferenceStore.scale: Swift.Double

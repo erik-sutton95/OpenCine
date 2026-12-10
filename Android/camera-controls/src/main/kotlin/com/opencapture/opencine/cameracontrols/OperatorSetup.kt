@@ -97,6 +97,7 @@ import com.opencapture.opencine.media.MonitorPeakingColor
 import com.opencapture.opencine.media.MonitorPeakingSense
 import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.MonitorZebraPaint
+import com.opencapture.opencine.media.MonitorZebraMidtoneTarget
 import com.opencapture.opencine.media.ScopeClipSource
 import com.opencapture.opencine.vocabulary.CameraCommands
 import com.opencapture.opencine.vocabulary.ConnectionPhase
@@ -614,7 +615,14 @@ private fun ZebraAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy, 
             onEnabled = { assist.setZebraMidtone(enabled = !assist.zebraMidtone); changed() },
             onValue = { assist.setZebraMidtone(ire = ZebraEditor.ireFromDisplay(it, assist.zebraUnit, transfer, ceiling)); changed() },
             onColor = { assist.setZebraMidtone(color = MonitorZebraPaint.fromPersisted(it)); changed() },
+            fixedLevel = assist.zebraMidtoneTarget == MonitorZebraMidtoneTarget.MIDDLE_GRAY,
         )
+        MonitorSettingsInlineRow("Midtone marks", com.opencapture.monitorui.MONITOR_ZEBRA_MIDTONE_TARGET_HELP, stacked = true) {
+            MonitorSettingsSegmented(
+                options = MonitorZebraMidtoneTarget.entries.map { it.label },
+                selected = assist.zebraMidtoneTarget.label,
+            ) { label -> assist.updateZebraMidtoneTarget(MonitorZebraMidtoneTarget.fromPersisted(label)); changed() }
+        }
     }
 }
 
@@ -630,10 +638,12 @@ private fun ZebraZoneRow(
     onEnabled: () -> Unit,
     onValue: (Int) -> Unit,
     onColor: (String) -> Unit,
+    /** Marking 18% grey (#470), the level is not the operator's to set. */
+    fixedLevel: Boolean = false,
 ) {
     MonitorSettingsSwitchInlineRow(title = title, help = help, isOn = enabled, onToggle = onEnabled)
     Column(Modifier.padding(start = 14.dp).alpha(if (enabled) 1f else 0.4f)) {
-        MonitorSettingsInlineRow(title = "Threshold") {
+        if (!fixedLevel) MonitorSettingsInlineRow(title = "Threshold") {
             MonitorSettingsValueSlider(
                 value = value.coerceIn(0, maximum),
                 range = 0..maximum,

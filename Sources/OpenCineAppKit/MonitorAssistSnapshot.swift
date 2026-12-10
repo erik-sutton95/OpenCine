@@ -25,6 +25,8 @@ public struct MonitorAssistSnapshot: Codable {
     public var zebraMidtoneIRE: Double
     public var zebraHighlightColor: String
     public var zebraMidtoneColor: String
+    /// Optional so settings saved before the mid-grey target still decode (level).
+    public var zebraMidtoneTarget: String?
     public var desqueezeFactor: Double
     public var desqueezeCustom: Bool?
     public var desqueezeCustomFactor: Double?
@@ -59,6 +61,7 @@ public struct MonitorAssistSnapshot: Codable {
         zebraMidtoneIRE = s.zebraMidtoneIRE
         zebraHighlightColor = s.zebraHighlightColor.rawValue
         zebraMidtoneColor = s.zebraMidtoneColor.rawValue
+        zebraMidtoneTarget = s.zebraMidtoneTarget.rawValue
         desqueezeCustom = s.desqueezeCustom
         desqueezeCustomFactor = s.desqueezeCustomFactor
         desqueezeFactor = s.desqueezeFactor
@@ -113,6 +116,8 @@ public struct MonitorAssistSnapshot: Codable {
         s.zebraMidtoneIRE = zebraMidtoneIRE
         s.zebraHighlightColor = MonitorZebraPaint(rawValue: zebraHighlightColor) ?? .white
         s.zebraMidtoneColor = MonitorZebraPaint(rawValue: zebraMidtoneColor) ?? .amber
+        s.zebraMidtoneTarget =
+            zebraMidtoneTarget.flatMap(MonitorZebraMidtoneTarget.init(rawValue:)) ?? .level
         s.desqueezeFactor = MonitorAnamorphicDesqueeze.snap(desqueezeFactor)
         s.desqueezeCustom =
             desqueezeCustom ?? (MonitorDesqueezePreset.matching(s.desqueezeFactor) == nil)
