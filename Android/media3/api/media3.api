@@ -52,6 +52,9 @@ public final class com/opencapture/opencine/media3/Media3PlaybackPort : com/open
 public final class com/opencapture/opencine/media3/Media3ReferenceFrames {
 	public fun <init> ()V
 	public final fun attach (Landroidx/media3/exoplayer/ExoPlayer;)V
+	public final fun capturePaused (Landroidx/media3/exoplayer/ExoPlayer;Lcom/opencapture/opencine/runtime/MonitorReferenceCapture;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun capturePaused (Landroidx/media3/exoplayer/ExoPlayer;Lkotlin/jvm/functions/Function0;FLkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun capturePaused$default (Lcom/opencapture/opencine/media3/Media3ReferenceFrames;Landroidx/media3/exoplayer/ExoPlayer;Lkotlin/jvm/functions/Function0;FLkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun isCurrent (Landroidx/media3/exoplayer/ExoPlayer;Lcom/opencapture/opencine/media3/Media3ReferenceFrames$Snapshot;)Z
 	public final fun paused (Landroidx/media3/exoplayer/ExoPlayer;)Lcom/opencapture/opencine/media3/Media3ReferenceFrames$Snapshot;
 	public final fun retire ()V
