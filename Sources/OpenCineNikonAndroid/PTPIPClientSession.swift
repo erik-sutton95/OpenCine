@@ -1891,8 +1891,10 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 return .mediaBusy
             case .operationRejected, .unsupportedProperty:
                 // A per-codec movie tone property is optional: a body without it keeps the tone
-                // unknown and must not degrade the whole refresh.
+                // unknown and must not degrade the whole refresh. So is UserMode, which only a
+                // body with U banks has.
                 return NikonMovieToneCapability.toneProperties.contains(property)
+                    || property == .userMode
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
