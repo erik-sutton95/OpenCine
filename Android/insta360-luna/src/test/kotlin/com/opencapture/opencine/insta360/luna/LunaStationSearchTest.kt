@@ -19,7 +19,7 @@ import com.opencapture.opencine.core.ConnectionFailure
 class LunaStationSearchTest {
     private val servers = mutableListOf<ServerSocket>()
 
-    @AfterTest fun close() { servers.forEach { runCatching { it.close() } } }
+    @AfterTest fun close() { servers.forEach { val _ = runCatching { it.close() } } }
 
     /** A local control port that reads the preface and answers [reply]. */
     private fun server(reply: ByteArray, prefaces: MutableList<ByteArray> = mutableListOf()): Int {

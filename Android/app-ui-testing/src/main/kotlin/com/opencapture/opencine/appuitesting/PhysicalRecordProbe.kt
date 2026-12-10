@@ -60,13 +60,13 @@ public abstract class PhysicalRecordProbe(subject: ConformanceApp) : Conformance
     @After
     public fun stopOwnedRecording() {
         if (!startIssued) return
-        runCatching {
+        val _ = runCatching {
             if (readout("teardown").isRecording) setRecording(start = false)
             awaitReadout("Teardown Standby", 30_000) { it.isIdle }
             startIssued = false
         }
         log("teardown startIssued=$startIssued")
-        runCatching { evidence("${javaClass.simpleName}-ledger.txt", ledger.toString()) }
+        val _ = runCatching { evidence("${javaClass.simpleName}-ledger.txt", ledger.toString()) }
     }
 
     private fun connect(camera: String) {

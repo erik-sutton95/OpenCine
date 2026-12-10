@@ -244,7 +244,7 @@ class LunaBackend(
         } catch (_: SecurityException) { _scanBlocked.value = true; fail(LunaFailures.discoveryDenied); setPhase(ConnectionPhase.FAILED) }
     }
     private fun fail(failure: ConnectionFailure) { _failure.value = failure.message; _failureDetail.value = failure }
-    override fun stopScan() { if (scanActive) runCatching { bluetooth?.adapter?.bluetoothLeScanner?.stopScan(scanner) }; scanActive = false }
+    override fun stopScan() { if (scanActive) { val _ = runCatching { bluetooth?.adapter?.bluetoothLeScanner?.stopScan(scanner) } }; scanActive = false }
     override fun hasSeen(id: String): Boolean = _found.value.any { it.id == id }
     override suspend fun hasSavedWiFi(id: String): Boolean =
         withCredentialIO({ true }, transaction = credentialTransaction) { savedWifi(id) != null }
@@ -773,7 +773,7 @@ class LunaBackend(
             delay(350)
             // Shooting view first: without it the gimbal stays asleep pointing down.
             val wake = LunaControl.accessCameraFileState(LunaControl.SHOOTING_VIEW_ACCESS_STATE)
-            runCatching { channel.request(wake.code, wake.body) }
+            val _ = runCatching { channel.request(wake.code, wake.body) }
             channel.request(1, LunaWire.liveBody)
             lastVideoAt.set(android.os.SystemClock.elapsedRealtime())
             launch { syncClock() }
@@ -789,11 +789,11 @@ class LunaBackend(
                     when (stall.tick(silence, now / 1_000.0, recording = capture?.isRecording == true)) {
                         LunaFeedStall.Action.NONE -> {}
                         LunaFeedStall.Action.REQUEST_KEYFRAME ->
-                            launch { runCatching { channel.request(LunaControl.keyframe.code, LunaControl.keyframe.body) } }
+                            launch { val _ = runCatching { channel.request(LunaControl.keyframe.code, LunaControl.keyframe.body) } }
                         LunaFeedStall.Action.RESTART_LIVE -> launch {
-                            runCatching { channel.request(LunaControl.stopLive.code, LunaControl.stopLive.body) }
-                            runCatching { channel.request(wake.code, wake.body) }
-                            runCatching { channel.request(LunaControl.startLive.code, LunaControl.startLive.body) }
+                            val _ = runCatching { channel.request(LunaControl.stopLive.code, LunaControl.stopLive.body) }
+                            val _ = runCatching { channel.request(wake.code, wake.body) }
+                            val _ = runCatching { channel.request(LunaControl.startLive.code, LunaControl.startLive.body) }
                             stall.restartFinished()
                         }
                         LunaFeedStall.Action.ESCALATE -> {
@@ -851,7 +851,7 @@ class LunaBackend(
         } == true
     private fun cleanup() {
         gatt?.close(); gatt = null
-        runCatching { socket?.close() }; socket = null
+        val _ = runCatching { socket?.close() }; socket = null
         // A setup's connect never joined the camera access point; releasing the joiner would
         // unbind the process from the network other cameras still use.
         if (!stationConnect) joiner.release()
@@ -865,7 +865,7 @@ class LunaBackend(
         // A station step's Bluetooth link is no connection job's: it closes here.
         if (stationAuthorization != null) { stationAuthorization = null; gatt?.close(); gatt = null }
         connectedMedia?.retire(); mediaConnectionGeneration += 1
-        stopScan(); connectJob?.cancel(); runCatching { socket?.close() }
+        stopScan(); connectJob?.cancel(); val _ = runCatching { socket?.close() }
         setPhase(ConnectionPhase.IDLE); _failure.value = null; _failureDetail.value = null
     }
     /** Wi-Fi and hotspot setups this phone keeps (the setup wizard's saved networks), oldest first. */
@@ -1133,7 +1133,7 @@ class LunaBackend(
         return channel.request(request.code, request.body)
     }
     override suspend fun listMedia(): List<CameraMediaItem> {
-        runCatching { media(LunaControl.accessCameraFileState(LunaControl.ALBUM_ACCESS_STATE)) }
+        val _ = runCatching { media(LunaControl.accessCameraFileState(LunaControl.ALBUM_ACCESS_STATE)) }
         val uris = LunaMediaFile.list(media(LunaControl.fileList())).first
         val infos = runCatching { LunaMediaFile.infoList(media(LunaControl.fileInfoList())) }.getOrDefault(emptyList()).associateBy { it.uri }
         return uris.map { infos[it] ?: LunaMediaFile(it) }.filterNot { it.isProxy }.map(LunaReadout::mediaItem)
@@ -1149,13 +1149,13 @@ class LunaBackend(
         }
     }
     override suspend fun deleteMedia(path: String) { media(LunaControl.deleteFiles(path)) }
-    override suspend fun pauseLive() { livePaused = true; runCatching { media(LunaControl.stopLive) } }
+    override suspend fun pauseLive() { livePaused = true; val _ = runCatching { media(LunaControl.stopLive) } }
     override suspend fun resumeLive() {
-        runCatching { media(LunaControl.stopLive) }
+        val _ = runCatching { media(LunaControl.stopLive) }
         lastVideoAt.set(android.os.SystemClock.elapsedRealtime())
         livePaused = false
-        runCatching { media(LunaControl.accessCameraFileState(LunaControl.SHOOTING_VIEW_ACCESS_STATE)) }
-        runCatching { media(LunaControl.startLive) }
+        val _ = runCatching { media(LunaControl.accessCameraFileState(LunaControl.SHOOTING_VIEW_ACCESS_STATE)) }
+        val _ = runCatching { media(LunaControl.startLive) }
     }
 }
 

@@ -29,7 +29,6 @@ val stageLegalResources = tasks.register<Copy>("stageLegalResources") {
 android {
     sourceSets { getByName("main").resources.srcDir(stagedLegalResourcesDirectory) }
     namespace = "com.opencapture.opencine.cameracontrols"
-    compileSdk = libs.versions.androidCompileSdk.get().toInt()
     defaultConfig {
         minSdk = 29
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

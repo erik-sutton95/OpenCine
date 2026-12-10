@@ -167,7 +167,7 @@ class DatalinkEndpointRepairTest {
             requests += 1
             firstRequest.complete(Unit)
             // Mirrors a refresh chain whose first GET absorbs a failed wait.
-            runCatching { resume.await(); throw IllegalStateException("retired GET") }
+            val _ = runCatching { resume.await(); throw IllegalStateException("retired GET") }
             ensureEndpointCommandCurrent(epoch)
             requests += 1
         }

@@ -12,7 +12,6 @@ version = "0.1.0-SNAPSHOT"
 
 android {
     namespace = "com.opencapture.opencine.vulkan"
-    compileSdk = libs.versions.androidCompileSdk.get().toInt()
     ndkVersion = "28.2.13676358"
 
     defaultConfig {

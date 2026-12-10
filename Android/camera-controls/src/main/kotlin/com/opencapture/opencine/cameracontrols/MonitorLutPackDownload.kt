@@ -203,7 +203,7 @@ public fun MonitorLutPackDownloadScreen(
                     phase = PackPhase.Importing
                     scope.launch {
                         val outcome = withContext(Dispatchers.IO) { importPack(file) }
-                        runCatching { file.delete() }
+                        val _ = runCatching { file.delete() }
                         phase = when (outcome) {
                             is MonitorLutPackOutcome.Imported -> { onImported(outcome.count); PackPhase.Success(outcome.count) }
                             is MonitorLutPackOutcome.Failed -> PackPhase.Failed(outcome.message)

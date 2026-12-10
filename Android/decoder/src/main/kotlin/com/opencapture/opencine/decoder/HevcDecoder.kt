@@ -388,13 +388,13 @@ class HevcDecoder(
         val decoder = codec
         codec = null
         inputCodec = null
-        runCatching { decoder?.stop() }
+        val _ = runCatching { decoder?.stop() }
         // A codec failure caught on the output thread retires the codec from that thread.
         if (out !== Thread.currentThread()) {
             out?.interrupt()
-            runCatching { out?.join(400) }
+            val _ = runCatching { out?.join(400) }
         }
-        runCatching { decoder?.release() }
+        val _ = runCatching { decoder?.release() }
     }
 
     /** After a GOP-reset enable, ignore P-frames until the next IDR. Keeps the last picture. */
@@ -533,10 +533,10 @@ class HevcDecoder(
         codec = null
         inputCodec = null
         surface = null
-        runCatching { decoder?.stop() }
+        val _ = runCatching { decoder?.stop() }
         out?.interrupt()
-        runCatching { out?.join(500) }
-        runCatching { decoder?.release() }
+        val _ = runCatching { out?.join(500) }
+        val _ = runCatching { decoder?.release() }
     }
 
     private fun configure(csd: ByteArray, nalTypes: String): Boolean {
@@ -594,7 +594,7 @@ class HevcDecoder(
                 // that threw out of configure is spent, so the retry takes a
                 // fresh one; losing low latency beats losing the picture.
                 Log.w(TAG, "decoder ${created.name} refused low latency (codec:$code); retrying without it")
-                runCatching { created.release() }
+                val _ = runCatching { created.release() }
                 call = DecoderErrorCall.CREATE_CODEC
                 created = LiveHevcCodec.createDecoder(mime)
                 decoder = created
@@ -631,7 +631,7 @@ class HevcDecoder(
                                     if (action != CodecFailureAction.RETRY) break
                                     // ponytail: fixed 10 ms pause so a persisting transient
                                     // error cannot spin; a backoff if field data asks for one.
-                                    runCatching { Thread.sleep(TRANSIENT_RETRY_MS) }
+                                    val _ = runCatching { Thread.sleep(TRANSIENT_RETRY_MS) }
                                     continue
                                 }
                             // Stamp before ownership admission. A stamp taken before retirement
@@ -677,8 +677,8 @@ class HevcDecoder(
                 ).also { it.isDaemon = true; it.start() }
             true
         } catch (e: Exception) {
-            runCatching { decoder?.stop() }
-            runCatching { decoder?.release() }
+            val _ = runCatching { decoder?.stop() }
+            val _ = runCatching { decoder?.release() }
             if (codec === decoder) {
                 codec = null
                 inputCodec = null

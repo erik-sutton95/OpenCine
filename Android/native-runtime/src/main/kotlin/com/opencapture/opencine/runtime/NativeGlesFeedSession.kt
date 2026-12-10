@@ -404,7 +404,7 @@ class NativeGlesFeedSession(
         } catch (error: Exception) {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
             cleanFailed = true
-            runCatching { cleanTarget?.release() }
+            val _ = runCatching { cleanTarget?.release() }
             cleanTarget = null
             cleanPixels = null
             Log.w(logTag, "clean picture readback failed; the monitor is unaffected", error)
@@ -683,12 +683,12 @@ class NativeGlesFeedSession(
             Log.e(logTag, "live GPU feed failed; falling back to the identity surface", error)
             mainHandler.post { if (lifecycle.isCurrent(generation)) onGpuFailed() }
         } finally {
-            runCatching { effects?.release() }
-            runCatching { oesCopy?.release() }
+            val _ = runCatching { effects?.release() }
+            val _ = runCatching { oesCopy?.release() }
             sourceTarget?.release()
             gradedTarget?.release()
             tapTarget?.release()
-            runCatching { cleanTarget?.release() }
+            val _ = runCatching { cleanTarget?.release() }
             cleanTarget = null
             cleanPixels = null
             decoderSurface?.release()

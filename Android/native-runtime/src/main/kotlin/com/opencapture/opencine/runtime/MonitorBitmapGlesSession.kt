@@ -407,7 +407,7 @@ private class MonitorBitmapGlesRenderer(
 
     fun release() {
         closeForFrameSubmission()
-        runCatching { program?.release() }
+        val _ = runCatching { program?.release() }
         program = null
         activePlan = null
         if (inputTexture != 0) {

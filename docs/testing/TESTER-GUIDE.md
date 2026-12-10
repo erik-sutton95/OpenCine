@@ -125,7 +125,7 @@ does not qualify behavior or prove that an interface became simpler.
 | Xcode | 26 (26.2 used by the automated checks) | iOS and watchOS builds |
 | `xcodegen`, `just` | Homebrew | iOS project generation, app recipes |
 | JDK | 17 or newer, in `JAVA_HOME` | Android Gradle |
-| Android SDK | platform `android-37.0`, NDK `28.2.13676358`, CMake `3.22.1` | APK, Vulkan renderer |
+| Android SDK | platform `android-37.1`, NDK `28.2.13676358`, CMake `3.22.1` | APK, Vulkan renderer |
 | Swift toolchain | swift.org 6.3.3 in `~/Library/Developer/Toolchains/` (or set `SWIFT_EXECUTABLE`) | Swift core in the Android APK |
 | Swift Android SDK | `swift-6.3.3-RELEASE_android`, then its `scripts/setup-android-sdk.sh` with `ANDROID_NDK_HOME` at NDK 27 | same |
 

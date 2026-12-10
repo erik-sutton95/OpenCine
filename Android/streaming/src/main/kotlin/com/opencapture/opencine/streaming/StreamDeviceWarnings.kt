@@ -66,8 +66,8 @@ class StreamDeviceMonitor(context: Context, private val executor: Executor) {
 
     fun stop() {
         onChange = null
-        runCatching { power?.removeThermalStatusListener(thermalListener) }
-        runCatching { app.unregisterReceiver(batteryReceiver) }
+        val _ = runCatching { power?.removeThermalStatusListener(thermalListener) }
+        val _ = runCatching { app.unregisterReceiver(batteryReceiver) }
     }
 
     private fun read(intent: Intent) {

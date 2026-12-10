@@ -36,9 +36,9 @@ public object ReviewClip {
             encoder.start()
             encode(encoder, muxer)
         } finally {
-            runCatching { encoder.stop() }
+            val _ = runCatching { encoder.stop() }
             encoder.release()
-            runCatching { muxer.stop() }
+            val _ = runCatching { muxer.stop() }
             muxer.release()
         }
         check(file.length() > 0) { "The review clip was not written: $file" }

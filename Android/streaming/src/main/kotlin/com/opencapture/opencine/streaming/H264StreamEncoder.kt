@@ -90,20 +90,20 @@ class H264StreamEncoder(private val format: StreamOutputFormat) : StreamVideoEnc
 
     override fun setBitrate(bps: Int) {
         if (released) return
-        runCatching { codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, bps) }) }
+        val _ = runCatching { codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, bps) }) }
     }
 
     override fun requestKeyframe() {
         if (released) return
-        runCatching { codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) }
+        val _ = runCatching { codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) }
     }
 
     override fun release() {
         if (released) return
         released = true
-        runCatching { codec.stop() }
-        runCatching { codec.release() }
-        runCatching { surface?.release() }
+        val _ = runCatching { codec.stop() }
+        val _ = runCatching { codec.release() }
+        val _ = runCatching { surface?.release() }
         surface = null
         thread.quitSafely()
     }

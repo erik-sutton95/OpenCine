@@ -39,7 +39,7 @@ object DjiNative {
                 // Wrapped because reporting a failure must never become one: JVM
                 // unit tests have no `.so` to load and no `android.util.Log` to
                 // load it with, and the stub throws rather than no-op.
-                runCatching { Log.e("DjiNative", "lib$library.so did not load", e) }
+                val _ = runCatching { Log.e("DjiNative", "lib$library.so did not load", e) }
                 false
             }
         return isAvailable

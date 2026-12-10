@@ -53,7 +53,7 @@ internal class LunaBluetoothAuthorization(
             0L -> Unit
             1L -> {
                 phase(ConnectionPhase.AWAITING_APPROVAL)
-                request(86, LunaWire.integer(1, 1), false)
+                val _ = request(86, LunaWire.integer(1, 1), false)
                 var approved: Boolean? = null
                 withTimeoutOrNull(120_000) {
                     while (approved == null) {

@@ -253,8 +253,9 @@ class MediaSelectionExitTest {
         SystemClock.sleep(300)
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         // The shell user's directory outlives the test package, which the runner uninstalls.
-        for (command in listOf("mkdir -p $SNAPSHOTS", "screencap -p $SNAPSHOTS/$name.png"))
-            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+        for (command in listOf("mkdir -p $SNAPSHOTS", "screencap -p $SNAPSHOTS/$name.png")) {
+            val _ = ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+        }
     }
 
     private companion object {

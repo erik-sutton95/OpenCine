@@ -128,10 +128,11 @@ the picture; no screenshot or full-frame readback is used to synthesize blur.
 
 ## Validation and review fixture
 
-Consuming apps and this library share the compile SDK version (API 37, in the
-Gradle version catalog). API 37 satisfies the Compose AAR requirements; metadata
-validation remains enabled so clean library packaging does not depend on stale
-task outputs. Install it with `sdkmanager "platforms;android-37.0"`.
+Every OpenCine Android library compiles against API 37.1 (`androidCompileSdk` and
+`androidCompileSdkMinor` in the Gradle version catalog, applied once in the root build).
+Compose 1.13 requires 37.1 or later; a consuming app compiles its own modules against at
+least that level. Metadata validation remains enabled so clean library packaging does not
+depend on stale task outputs. Install it with `sdkmanager "platforms;android-37.1"`.
 
 The module gate is the build command above. Each consuming app still runs its
 own `assembleDebug`, unit tests and lint against this build.

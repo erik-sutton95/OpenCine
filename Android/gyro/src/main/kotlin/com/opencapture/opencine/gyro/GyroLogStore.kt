@@ -94,8 +94,8 @@ internal constructor(
     /** Releases every open file without completing the takes. */
     fun close() {
         writers.values.forEach { writer ->
-            runCatching { writer.fd.sync() }
-            runCatching { writer.close() }
+            val _ = runCatching { writer.fd.sync() }
+            val _ = runCatching { writer.close() }
         }
         writers.clear()
     }

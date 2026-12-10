@@ -81,7 +81,7 @@ class RtmpLocalReceiver(
             } catch (_: IOException) {
                 return
             }
-            runCatching { next.tcpNoDelay = true }
+            val _ = runCatching { next.tcpNoDelay = true }
             // Registered, timed and started under the lock, so a concurrent stop() either sees the
             // peer (and closes it) or the peer is never admitted.
             val admitted = try {
@@ -96,7 +96,7 @@ class RtmpLocalReceiver(
             } catch (_: Exception) {
                 false
             }
-            if (!admitted) runCatching { next.close() }
+            if (!admitted) { val _ = runCatching { next.close() } }
         }
     }
 
@@ -163,8 +163,8 @@ class RtmpLocalReceiver(
     }
 
     private fun close(peer: Peer) {
-        runCatching { peer.socket.close() }
-        runCatching { native.receiverClose(peer.owner) }
+        val _ = runCatching { peer.socket.close() }
+        val _ = runCatching { native.receiverClose(peer.owner) }
     }
 
     companion object {
