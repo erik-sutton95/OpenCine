@@ -1011,10 +1011,10 @@ init MonitorAssistState(looks: Looks, storage: Foundation.UserDefaults, keys: Mo
 init MonitorAudioPreferenceStore(storage: Foundation.UserDefaults, key: Swift.String)
 init MonitorAudioStoredCenter(_: CoreFoundation.CGPoint, in: CoreFoundation.CGRect)
 init MonitorBrowserInternetHandoff(hop: MonitorInternetHop<Route>)<Route>
-init MonitorCaptureButton(control: MonitorControlModel, diameter: CoreGraphics.CGFloat, enabled: Swift.Bool, busy: Swift.Bool, photo: Swift.Bool, confirm: Swift.Bool, haptics: Swift.Bool, takePhoto: () -> Swift.Void, openMode: (() -> Swift.Void)?, pressSignal: Swift.Int)
+init MonitorCaptureButton(control: MonitorControlModel, diameter: CoreGraphics.CGFloat, enabled: Swift.Bool, busy: Swift.Bool, photo: Swift.Bool, confirm: Swift.Bool, haptics: Swift.Bool, takePhoto: () -> Swift.Void, openMode: (() -> Swift.Void)?, pressSignal: Swift.Int, blockedReason: Swift.String?)
 init MonitorCaptureChoice(value: OpenCineCore.SettingValue, label: Swift.String)
 init MonitorCaptureDrum(control: MonitorControlModel, field: MonitorCaptureField, enabled: Swift.Bool, haptics: Swift.Bool, previewPosition: Swift.Double?, previewSelection: Swift.String?, choices: [MonitorCaptureChoice]?, marked: Swift.Set<Swift.String>, onCommitted: (OpenCineCore.SettingValue) -> Swift.Void)
-init MonitorCapturePolicy(enabled: Swift.Bool, busy: Swift.Bool, pending: Swift.Bool, photo: Swift.Bool, canRecord: Swift.Bool, recording: Swift.Bool?, offersMode: Swift.Bool)
+init MonitorCapturePolicy(enabled: Swift.Bool, busy: Swift.Bool, pending: Swift.Bool, photo: Swift.Bool, canRecord: Swift.Bool, recording: Swift.Bool?, offersMode: Swift.Bool, blockedReason: Swift.String?)
 init MonitorCapturePopupContainer(layout: MonitorPresentation.FieldMonitorLayout, safeArea: MonitorPresentation.MonitorSafeArea, top: Swift.Bool, content: (MonitorPresentation.MonitorCapturePopupLayout) -> Content)<Content where Content : SwiftUI.View>
 init MonitorCaptureReadout(control: MonitorControlModel, field: MonitorCaptureField, enabled: Swift.Bool, active: Swift.Bool, ownership: SwiftUI.Binding<MonitorPresentation.MonitorReadoutOwnership>, presentationOwner: () -> Foundation.UUID?, admission: () -> Swift.Bool, onEvent: (MonitorPresentation.MonitorReadoutEvent<MonitorCaptureField>) -> Swift.Void)
 init MonitorCaptureSourceIdentity(camera: OpenCineCore.CameraSessionID?, epoch: OpenCineCore.ControlEpoch?, monitor: Foundation.UUID?, pictureOwner: Swift.ObjectIdentifier?, picture: Swift.String, phase: Swift.String?)
@@ -1234,6 +1234,7 @@ let MonitorCaptureField.editor: MonitorControlModel.Editor?
 let MonitorCaptureField.key: OpenCineCore.SettingKey
 let MonitorCaptureField.selection: OpenCineCore.SettingValue?
 let MonitorCaptureField.title: Swift.String
+let MonitorCapturePolicy.blockedReason: Swift.String?
 let MonitorCapturePolicy.busy: Swift.Bool
 let MonitorCapturePolicy.canRecord: Swift.Bool
 let MonitorCapturePolicy.enabled: Swift.Bool

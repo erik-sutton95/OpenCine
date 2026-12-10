@@ -3024,8 +3024,9 @@ public final class com/opencapture/opencine/cameracontrols/MonitorOperatorPowerR
 
 public final class com/opencapture/opencine/cameracontrols/MonitorOperatorRecordSource {
 	public static final field $stable I
-	public fun <init> (ZZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (ZZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/lang/String;)V
+	public synthetic fun <init> (ZZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBlockedReason ()Ljava/lang/String;
 	public final fun getBusy ()Z
 	public final fun getConfirm ()Z
 	public final fun getConfirmingChanged ()Lkotlin/jvm/functions/Function1;
