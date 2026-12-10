@@ -492,9 +492,9 @@ private fun <F : Any> MonitorLiveFeedBody(
                 }
                 if (capturedReference != null) {
                     MonitorReferenceOverlay(capturedReference.bitmap.asImageBitmap(), referenceStore.mode,
-                        referenceStore.opacity, referenceStore.split, { referenceStore.split = it },
+                        referenceStore.opacity, referenceStore.split,
                         imageRect = referenceRect, mirrorX = liveViewFlip, mirrorY = flipV,
-                        modifier = Modifier.frame(layout.onFeed).clipToBounds(), interactive = false,
+                        modifier = Modifier.frame(layout.onFeed).clipToBounds(),
                         splitSide = referenceStore.splitSide, splitOpacity = referenceStore.splitOpacity)
                 }
                 // Passive source geometry; this box draws and captures nothing.

@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -64,8 +65,9 @@ fun monitorReferenceRect(well: Size, aspect: Float, fill: Boolean): Rect? {
 
 /**
  * A passive image plus, in Split, the divider both platforms draw: a 1 dp white line over a 3 dp
- * dark line with a 12 dp white dot at its middle (Swift twin: `MonitorReferenceOverlay`). The
- * monitor places the drag target separately ([MonitorReferenceSplitHandle]).
+ * dark line with a 12 dp white dot at its middle (Swift twin: `MonitorReferenceOverlay`). It takes
+ * no touches: the monitor places the divider's drag target separately
+ * ([MonitorReferenceSplitHandle]), above the picture gestures or an open inspector's dismiss layer.
  */
 @Composable
 fun MonitorReferenceOverlay(
@@ -73,12 +75,10 @@ fun MonitorReferenceOverlay(
     mode: MonitorReferenceMode,
     opacity: Float,
     split: Float,
-    onSplit: (Float) -> Unit,
     imageRect: (Size) -> Rect?,
     mirrorX: Boolean = false,
     mirrorY: Boolean = false,
     modifier: Modifier = Modifier,
-    interactive: Boolean = true,
     splitSide: MonitorReferenceSide = MonitorReferenceSide.LEFT,
     splitOpacity: Float = 1f,
 ) {
@@ -105,9 +105,6 @@ fun MonitorReferenceOverlay(
                 drawLine(Color.White, Offset(divider, visible.top), Offset(divider, visible.bottom), 1.dp.toPx())
                 drawCircle(Color.White, 6.dp.toPx(), centre)
             }
-        }
-        if (mode == MonitorReferenceMode.SPLIT && interactive) {
-            ReferenceSplitTarget(visible, well.width, split, onSplit)
         }
     }
 }
@@ -142,6 +139,7 @@ private fun ReferenceSplitTarget(visible: Rect, wellWidth: Float, split: Float, 
             IntOffset((divider - handlePx / 2f).coerceIn(0f, maxOf(wellWidth - handlePx, 0f)).roundToInt(),
                 visible.top.roundToInt())
         }.size(handleWidth, with(density) { visible.height.toDp() })
+            .testTag("monitor.reference.divider")
             .semantics {
                 contentDescription = MonitorReferenceCopy.DIVIDER
                 stateDescription = MonitorReferenceCopy.dividerValue(split.toDouble())
