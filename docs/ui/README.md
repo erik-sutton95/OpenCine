@@ -200,8 +200,13 @@ Both platforms share one behaviour:
 - A saved frame applies only while the live display aspect matches within 1.5 percent; an unknown
   live aspect is not compatible, and the inspector says the framing differs.
 - Saving from playback shows the reference; choosing a mode shows it too.
+- The inspector is one card, as the other inspectors are (`MonitorInspectorCard` /
+  `MonitorOptionGroup`): the saved image fitted at its display aspect, at most 100 point/dp tall
+  with 6 point/dp corners, then the save action, its status and the settings. A playback chip
+  that cannot save yet draws in the theme's faint tint.
 - The split divider is a 3 point/dp dark line under a 1 point/dp white line with a 12 point/dp
-  white dot at its middle. Only its 44 point/dp handle band takes touches: with the Reference
+  white dot at its middle. The overlay itself takes no touches; only the divider's 44 point/dp
+  handle band does (identifier and test tag `monitor.reference.divider`): with the Reference
   inspector open, taps elsewhere close the inspector and never reach tap to focus or pinch.
   `MonitorInspector(backgroundControls:)` places the handle between the dismiss layer and the
   panel.
