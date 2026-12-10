@@ -163,7 +163,8 @@ private fun MonitorOperatorSettingsRows(
             is MonitorOperatorPictureSettings.Configured -> {
                 val display = picture.display
                 if (display != null) OperatorDisplaySections(display.session,
-                    display.available, display.edit, revision, onPreferenceChanged, configuration.feedback)
+                    display.available, display.edit, revision, onPreferenceChanged, configuration.feedback,
+                    display.focusAccessory)
                 else {
                     val borrowed = requireNotNull(picture.borrowedDisplay)
                     MonitorDisplaySettings(borrowed.layoutTitle, borrowed.layoutHelp, borrowed.choices,
@@ -217,7 +218,7 @@ private fun SessionDisplaySettings(source: MonitorOperatorPictureSettings.Sessio
 @Composable
 private fun OperatorDisplaySections(session: MonitorOperatorSessionModel, available: Set<MonitorDisplaySection>,
     edit: ((MonitorDisplayMode) -> Unit)?, revision: MutableIntState, onPreferenceChanged: () -> Unit,
-    feedback: () -> Unit = {}) {
+    feedback: () -> Unit = {}, focusAccessory: Boolean = false) {
     @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
     MonitorOperatorDisplaySections(session.modes, session::chrome, session.assist,
         onChange = { mode, value ->
@@ -227,5 +228,5 @@ private fun OperatorDisplaySections(session: MonitorOperatorSessionModel, availa
                 MonitorDisplayMode.COMMAND -> session.command = value
             }
             onPreferenceChanged()
-        }, available = available, edit = edit, feedback = feedback)
+        }, available = available, edit = edit, feedback = feedback, focusAccessory = focusAccessory)
 }

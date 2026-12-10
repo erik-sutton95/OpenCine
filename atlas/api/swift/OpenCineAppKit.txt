@@ -40,6 +40,7 @@ case MonitorDisplayChrome.Section.batteries
 case MonitorDisplayChrome.Section.cameraValues
 case MonitorDisplayChrome.Section.codec
 case MonitorDisplayChrome.Section.color
+case MonitorDisplayChrome.Section.focusAccessory
 case MonitorDisplayChrome.Section.focusBox
 case MonitorDisplayChrome.Section.format
 case MonitorDisplayChrome.Section.fps
@@ -1041,7 +1042,7 @@ init MonitorDeliveryUploadHistory(wasUploaded: (Record) -> Swift.Bool, recordUpl
 init MonitorDeliveryUploadService(progressCaption: Swift.String, upload: (Artifact, @escaping (Swift.Double) -> Swift.Void) async throws -> Swift.Void)<Artifact where Artifact : Swift.Sendable>
 init MonitorDiagnosticsShareItem(url: Foundation.URL)
 init MonitorDisplayChrome(from: any Swift.Decoder) throws
-init MonitorDisplayChrome(statusBar: Swift.Bool, toolBar: Swift.Bool, cameraValues: Swift.Bool, lockButton: Swift.Bool, batteries: Swift.Bool, recReadout: Swift.Bool, timecode: Swift.Bool, format: Swift.Bool, codec: Swift.Bool, color: Swift.Bool, storage: Swift.Bool, fps: Swift.Bool, railRecord: Swift.Bool, railMedia: Swift.Bool, railSettings: Swift.Bool, zoomChip: Swift.Bool, gimbalStick: Swift.Bool, focusBox: Swift.Bool)
+init MonitorDisplayChrome(statusBar: Swift.Bool, toolBar: Swift.Bool, cameraValues: Swift.Bool, lockButton: Swift.Bool, batteries: Swift.Bool, recReadout: Swift.Bool, timecode: Swift.Bool, format: Swift.Bool, codec: Swift.Bool, color: Swift.Bool, storage: Swift.Bool, fps: Swift.Bool, railRecord: Swift.Bool, railMedia: Swift.Bool, railSettings: Swift.Bool, zoomChip: Swift.Bool, gimbalStick: Swift.Bool, focusBox: Swift.Bool, focusAccessory: Swift.Bool)
 init MonitorDisplayPreferences(storage: Foundation.UserDefaults, keys: MonitorDisplayPreferences.Keys)
 init MonitorDisplayPreferences.Keys(live: Swift.String, clean: Swift.String, command: Swift.String?)
 init MonitorDisplaySession(mode: Mode)<Mode where Mode : Swift.Equatable>
@@ -2275,6 +2276,8 @@ var MonitorControlModel.noteFor: (OpenCineCore.CommandStage, Swift.String) -> Sw
 var MonitorControlModel.onChange: () -> Swift.Void
 var MonitorControlModel.onNote: (Swift.String) -> Swift.Void
 var MonitorControlModel.onRecordFinished: (OpenCineCore.CommandReceipt) -> Swift.Void
+var MonitorControlModel.onRecordingStopRequested: () -> Swift.Void
+var MonitorControlModel.onSettingQueued: (OpenCineCore.SettingKey) -> Swift.Void
 var MonitorControlModel.onWriteFinished: (Swift.String, OpenCineCore.CommandReceipt) -> Swift.Void
 var MonitorControlModel.pending: [OpenCineCore.SettingKey : OpenCineCore.SettingValue]
 var MonitorControlModel.recordPending: Swift.Bool
@@ -2353,6 +2356,7 @@ var MonitorDisplayChrome.batteries: Swift.Bool
 var MonitorDisplayChrome.cameraValues: Swift.Bool
 var MonitorDisplayChrome.codec: Swift.Bool
 var MonitorDisplayChrome.color: Swift.Bool
+var MonitorDisplayChrome.focusAccessory: Swift.Bool
 var MonitorDisplayChrome.focusBox: Swift.Bool
 var MonitorDisplayChrome.format: Swift.Bool
 var MonitorDisplayChrome.fps: Swift.Bool
@@ -2608,6 +2612,9 @@ var MonitorOperatorSessionModel.live: MonitorDisplayChrome
 var MonitorOperatorSessionModel.locked: Swift.Bool
 var MonitorOperatorSessionModel.mode: MonitorDisplayMode
 var MonitorOperatorSessionModel.modes: [MonitorDisplayMode]
+var MonitorOperatorSessionModel.onEditingWillBegin: () -> Swift.Void
+var MonitorOperatorSessionModel.onLockWillChange: (Swift.Bool) -> Swift.Void
+var MonitorOperatorSessionModel.onModeWillChange: (MonitorDisplayMode) -> Swift.Void
 var MonitorOperatorSessionModel.returnedMode: MonitorDisplayMode?
 var MonitorOperatorSessionModel.settingsScrollOffsets: [MonitorPresentation.MonitorSettingsTab : Swift.Double]
 var MonitorOperatorSessionModel.settingsTab: MonitorPresentation.MonitorSettingsTab

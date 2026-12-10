@@ -834,7 +834,7 @@ private fun clampCenter(point: Offset, width: Float, height: Float, bounds: Moni
  * stick under the window never sees the sequence. Pill hold-without-move still
  * claims so a long press on Start does not fire a click on lift.
  */
-private suspend fun PointerInputScope.detectHoldThenDragAllowClicks(
+internal suspend fun PointerInputScope.detectHoldThenDragAllowClicks(
     holdMs: Long,
     immediate: Boolean,
     onHold: () -> Unit,

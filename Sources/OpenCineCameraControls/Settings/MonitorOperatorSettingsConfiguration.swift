@@ -386,11 +386,14 @@ public struct MonitorSettingsControlsSource {
 public struct MonitorSettingsDisplaySource {
     let hdr: MonitorSettingsToggle?
     let sections: Set<MonitorDisplayChrome.Section>
+    /// The host composes an on-picture focus accessory: its Focus Panel row shows.
+    let focusAccessory: Bool
     /// The sections every camera can show.
     public static let commonSections: Set<MonitorDisplayChrome.Section> = [.statusBar, .cameraValues,
         .lockButton, .recReadout, .timecode, .toolBar, .railRecord, .railMedia, .railSettings]
-    public init(hdr: MonitorSettingsToggle? = nil, sections: Set<MonitorDisplayChrome.Section> = commonSections) {
-        self.hdr = hdr; self.sections = sections
+    public init(hdr: MonitorSettingsToggle? = nil, sections: Set<MonitorDisplayChrome.Section> = commonSections,
+        focusAccessory: Bool = false) {
+        self.hdr = hdr; self.sections = sections; self.focusAccessory = focusAccessory
     }
 }
 

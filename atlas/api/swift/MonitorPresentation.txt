@@ -403,6 +403,8 @@ func MonitorFloatingDrag.begin(at: Position)<Position where Position : Swift.Equ
 func MonitorFloatingDrag.cancel()<Position where Position : Swift.Equatable> -> ()
 func MonitorFloatingDrag.end(store: (Position) -> Swift.Void)<Position where Position : Swift.Equatable> -> ()
 func MonitorFloatingDrag.move(to: Position)<Position where Position : Swift.Equatable> -> ()
+func MonitorFocusAccessoryLayout.frame(center: MonitorScopePoint) -> MonitorRect
+func MonitorFocusAccessoryLayout.stored(center: MonitorScopePoint) -> MonitorScopeStoredCenter
 func MonitorFrameEffects.withInspectorDemand(_: MonitorAssistSelection?) -> OpenCineMedia.MonitorFrameEffects
 func MonitorGuideSafeAreas.isOn(_: MonitorGuideSafeAreaKind) -> Swift.Bool
 func MonitorGuideSafeAreas.percent(_: MonitorGuideSafeAreaKind) -> Swift.Int
@@ -537,6 +539,8 @@ init MonitorFalseColorReferencePositions.Center(x: Swift.Double, y: Swift.Double
 init MonitorFalseColorReferenceSegment(id: Swift.Int, lowerFraction: Swift.Double, upperFraction: Swift.Double, red: Swift.Double, green: Swift.Double, blue: Swift.Double)
 init MonitorFalseColorReferenceValues(subtitle: Swift.String, segments: [MonitorFalseColorReferenceSegment], markers: [MonitorFalseColorReferenceMarker], axisLabels: [Swift.String])
 init MonitorFloatingDrag()<Position where Position : Swift.Equatable>
+init MonitorFocusAccessoryLayout(layout: FieldMonitorLayout, safeArea: MonitorSafeArea, expanded: Swift.Bool, metrics: MonitorFocusAccessoryMetrics, stored: MonitorScopeStoredCenter?)
+init MonitorFocusAccessoryMetrics(inset: Swift.Double, topGap: Swift.Double, width: Swift.Double, compactHeight: Swift.Double, expandedHeight: Swift.Double, minimumExpandedHeight: Swift.Double)
 init MonitorGuideSafeArea(kind: MonitorGuideSafeAreaKind, percent: Swift.Int)
 init MonitorGuideSafeAreas(actionSafe: Swift.Bool, actionPercent: Swift.Int, titleSafe: Swift.Bool, titlePercent: Swift.Int)
 init MonitorGuideSafeAreas(from: any Swift.Decoder) throws
@@ -708,6 +712,10 @@ let MonitorFalseColorReferenceValues.axisLabels: [Swift.String]
 let MonitorFalseColorReferenceValues.markers: [MonitorFalseColorReferenceMarker]
 let MonitorFalseColorReferenceValues.segments: [MonitorFalseColorReferenceSegment]
 let MonitorFalseColorReferenceValues.subtitle: Swift.String
+let MonitorFocusAccessoryLayout.bounds: MonitorRect
+let MonitorFocusAccessoryLayout.canvas: MonitorRect
+let MonitorFocusAccessoryLayout.compact: Swift.Bool
+let MonitorFocusAccessoryLayout.frame: MonitorRect
 let MonitorGuideSafeArea.kind: MonitorGuideSafeAreaKind
 let MonitorGuideSafeArea.percent: Swift.Int
 let MonitorLaunchLayout.horizontalInset: Swift.Double
@@ -1434,6 +1442,8 @@ struct MonitorFalseColorReferencePositions: Decodable, Encodable, Equatable, Sen
 struct MonitorFalseColorReferenceSegment: Equatable, Identifiable, Sendable
 struct MonitorFalseColorReferenceValues: Equatable, Sendable
 struct MonitorFloatingDrag<Position where Position : Swift.Equatable>
+struct MonitorFocusAccessoryLayout: Equatable, Sendable
+struct MonitorFocusAccessoryMetrics: Equatable, Sendable
 struct MonitorGuideSafeArea: Equatable, Identifiable, Sendable
 struct MonitorGuideSafeAreas: Decodable, Encodable, Equatable, Sendable
 struct MonitorHistogramOptions: Decodable, Encodable, Equatable, MonitorScopePanelOptions, Sendable
@@ -1727,6 +1737,14 @@ var MonitorFalseColorReferencePositions.landscape: MonitorFalseColorReferencePos
 var MonitorFalseColorReferencePositions.portrait: MonitorFalseColorReferencePositions.Center?
 var MonitorFloatingDrag.origin: Position?
 var MonitorFloatingDrag.preview: Position?
+var MonitorFocusAccessoryLayout.center: MonitorScopePoint
+var MonitorFocusAccessoryLayout.slot: MonitorScopeCanvasSlot
+var MonitorFocusAccessoryMetrics.compactHeight: Swift.Double
+var MonitorFocusAccessoryMetrics.expandedHeight: Swift.Double
+var MonitorFocusAccessoryMetrics.inset: Swift.Double
+var MonitorFocusAccessoryMetrics.minimumExpandedHeight: Swift.Double
+var MonitorFocusAccessoryMetrics.topGap: Swift.Double
+var MonitorFocusAccessoryMetrics.width: Swift.Double
 var MonitorGlassDensity.blurRadius: Swift.Double
 var MonitorGlassDensity.overlayOpacity: Swift.Double
 var MonitorGlassDensity.saturation: Swift.Double
