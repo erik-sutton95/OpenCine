@@ -582,7 +582,10 @@
         }
 
         /// True once the operator chose remote mode for this session (`holdRemoteMode`).
-        public private(set) var holdsRemoteMode = false
+        public var holdsRemoteMode: Bool { remoteModeLock.withLock { remoteModeHeld } }
+        private let remoteModeLock = NSLock()
+        /// Guarded by `remoteModeLock`: the shell reads it on the main actor while a command sets it.
+        private var remoteModeHeld = false
 
         /// Enters remote mode and holds it until the session closes, so the app owns the values a
         /// dial body keeps on its dials in PC camera mode (`NikonPCCameraMode`). Leaving remote
@@ -592,7 +595,7 @@
         /// focuses, Access_Denied while it records) and then holds nothing.
         public func holdRemoteMode(admission: NikonCommandAdmission? = nil) async throws {
             try await changeCameraMode(remote: true, suppliedAdmission: admission)
-            holdsRemoteMode = true
+            remoteModeLock.withLock { remoteModeHeld = true }
         }
 
         private func changeCameraMode(remote: Bool, suppliedAdmission: NikonCommandAdmission?)
