@@ -336,7 +336,7 @@ init MonitorHistogramMenu(trafficLights: SwiftUI.Binding<Swift.Bool>, compensati
 init MonitorHistogramScopePlot(display: OpenCineMedia.ScopeHistogramDisplay, traffic: OpenCineMedia.ScopeTrafficLightsReading, showTrafficLights: Swift.Bool)
 init MonitorIconButton(_: Swift.String, active: Swift.Bool, action: () -> Swift.Void, icon: () -> Icon)<Icon where Icon : SwiftUI.View>
 init MonitorInputOrientationSettings(remoteShutter: SwiftUI.Binding<Swift.Bool>?, remoteTitle: Swift.String, remoteHelp: Swift.String?, remoteCaption: Swift.String?, autoRotateFeed: SwiftUI.Binding<Swift.Bool>?, rotationTitle: Swift.String, rotationHelp: Swift.String, feedback: () -> Swift.Void)
-init MonitorInspector(title: Swift.String, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, trailing: Swift.Bool, hasNavigation: Swift.Bool, preferredWidth: MonitorInspectorWidth?, helpVisible: SwiftUI.Binding<Swift.Bool>?, scrollsContent: Swift.Bool, closeIdentifier: Swift.String, compactHeader: Swift.Bool, onClose: () -> Swift.Void, navigation: () -> Navigation, content: () -> Content, footer: () -> Footer)<Navigation, Content, Footer where Navigation : SwiftUI.View, Content : SwiftUI.View, Footer : SwiftUI.View>
+init MonitorInspector(title: Swift.String, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, trailing: Swift.Bool, hasNavigation: Swift.Bool, preferredWidth: MonitorInspectorWidth?, helpVisible: SwiftUI.Binding<Swift.Bool>?, scrollsContent: Swift.Bool, closeIdentifier: Swift.String, compactHeader: Swift.Bool, backgroundControls: SwiftUI.AnyView?, onClose: () -> Swift.Void, navigation: () -> Navigation, content: () -> Content, footer: () -> Footer)<Navigation, Content, Footer where Navigation : SwiftUI.View, Content : SwiftUI.View, Footer : SwiftUI.View>
 init MonitorInspectorCard(_: Swift.String?, content: () -> Content)<Content where Content : SwiftUI.View>
 init MonitorInspectorTool(value: Value, title: Swift.String, label: Swift.String, contentStyle: MonitorInspectorTool<Value>.ContentStyle)<Value where Value : Swift.Hashable>
 init MonitorInspectorWidth(preferred: CoreGraphics.CGFloat, fraction: CoreGraphics.CGFloat)
@@ -1194,9 +1194,7 @@ var CamerasPage.scanning: Swift.Bool
 var EnvironmentValues.interfaceLocked: Swift.Bool
 var EnvironmentValues.monitorAdaptiveTelemetryPadding: Swift.Bool
 var EnvironmentValues.monitorHDRChromeGain: CoreGraphics.CGFloat
-var EnvironmentValues.monitorInspectorContentHeight: CoreGraphics.CGFloat?
 var EnvironmentValues.monitorInspectorHelp: Swift.Bool?
-var EnvironmentValues.monitorInspectorInteractiveBackground: Swift.Bool
 var EnvironmentValues.monitorPortraitPrimaryFit: MonitorPortraitPrimaryFit?
 var EnvironmentValues.monitorPresentationIsVisible: Swift.Bool
 var EnvironmentValues.monitorScopeObstacles: [CoreFoundation.CGRect]

@@ -337,6 +337,7 @@ enum MonitorReadoutEvent<SourceIdentity where SourceIdentity : Swift.Hashable, S
 enum MonitorReadoutInteraction.Outcome: Equatable, Sendable
 enum MonitorReadoutInteraction.Phase: Equatable, Hashable, Sendable
 enum MonitorReadoutTypography: Sendable
+enum MonitorReferenceCopy
 enum MonitorReferenceLayout
 enum MonitorScopeCanvasSlot: Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorScopeChromeAvoidance
@@ -1029,6 +1030,8 @@ static func MonitorPlaybackCopy.toggleValue(_: Swift.Bool) -> Swift.String
 static func MonitorPlaybackCopy.transport(reachedEnd: Swift.Bool, playing: Swift.Bool) -> Swift.String
 static func MonitorPlaybackZoom.boundPan(_: CoreFoundation.CGSize, frame: CoreFoundation.CGSize, scale: CoreGraphics.CGFloat, picture: CoreFoundation.CGSize?) -> CoreFoundation.CGSize
 static func MonitorReadoutTypography.valueSize(tablet: Swift.Bool) -> Swift.Double
+static func MonitorReferenceCopy.dividerValue(_: Swift.Double) -> Swift.String
+static func MonitorReferenceCopy.state(saving: Swift.Bool, hasReference: Swift.Bool) -> Swift.String
 static func MonitorReferenceLayout.fraction(at: CoreFoundation.CGPoint, in: CoreFoundation.CGRect, clockwiseTurns: Swift.Int) -> Swift.Double
 static func MonitorReferenceLayout.matches(saved: Swift.Double, live: Swift.Double) -> Swift.Bool
 static func MonitorReferenceLayout.splitRect(in: CoreFoundation.CGRect, fraction: Swift.Double, clockwiseTurns: Swift.Int, referenceOnRight: Swift.Bool) -> CoreFoundation.CGRect
@@ -1262,12 +1265,17 @@ static let MonitorPlaybackCopy.play: Swift.String
 static let MonitorPlaybackCopy.position: Swift.String
 static let MonitorPlaybackCopy.previousClip: Swift.String
 static let MonitorPlaybackCopy.realTime: Swift.String
+static let MonitorPlaybackCopy.referenceUnavailable: Swift.String
+static let MonitorPlaybackCopy.referenceUnavailableMessage: Swift.String
+static let MonitorPlaybackCopy.replaceReferenceConfirm: Swift.String
+static let MonitorPlaybackCopy.replaceReferenceTitle: Swift.String
 static let MonitorPlaybackCopy.restart: Swift.String
 static let MonitorPlaybackCopy.share: Swift.String
 static let MonitorPlaybackCopy.shareTitle: Swift.String
 static let MonitorPlaybackCopy.showControls: Swift.String
 static let MonitorPlaybackCopy.showRating: Swift.String
 static let MonitorPlaybackCopy.unmute: Swift.String
+static let MonitorPlaybackCopy.useAsReference: Swift.String
 static let MonitorPlaybackLayout.actionSize: Swift.Double
 static let MonitorPlaybackLayout.actionSpacing: Swift.Double
 static let MonitorPlaybackLayout.transportSize: Swift.Double
@@ -1281,6 +1289,34 @@ static let MonitorReadoutTypography.labelSize: Swift.Double
 static let MonitorReadoutTypography.labelTracking: Swift.Double
 static let MonitorReadoutTypography.phoneValueSize: Swift.Double
 static let MonitorReadoutTypography.tabletValueSize: Swift.Double
+static let MonitorReferenceCopy.blend: Swift.String
+static let MonitorReferenceCopy.cancel: Swift.String
+static let MonitorReferenceCopy.chipLabel: Swift.String
+static let MonitorReferenceCopy.divider: Swift.String
+static let MonitorReferenceCopy.empty: Swift.String
+static let MonitorReferenceCopy.framingDiffers: Swift.String
+static let MonitorReferenceCopy.left: Swift.String
+static let MonitorReferenceCopy.mode: Swift.String
+static let MonitorReferenceCopy.noReference: Swift.String
+static let MonitorReferenceCopy.noReferenceHint: Swift.String
+static let MonitorReferenceCopy.ok: Swift.String
+static let MonitorReferenceCopy.opacity: Swift.String
+static let MonitorReferenceCopy.replaceConfirm: Swift.String
+static let MonitorReferenceCopy.replaceReference: Swift.String
+static let MonitorReferenceCopy.replaceTitle: Swift.String
+static let MonitorReferenceCopy.right: Swift.String
+static let MonitorReferenceCopy.saveLiveFrame: Swift.String
+static let MonitorReferenceCopy.saved: Swift.String
+static let MonitorReferenceCopy.savedReference: Swift.String
+static let MonitorReferenceCopy.saving: Swift.String
+static let MonitorReferenceCopy.showReference: Swift.String
+static let MonitorReferenceCopy.side: Swift.String
+static let MonitorReferenceCopy.split: Swift.String
+static let MonitorReferenceCopy.title: Swift.String
+static let MonitorReferenceCopy.unavailableLive: Swift.String
+static let MonitorReferenceCopy.unavailablePlayback: Swift.String
+static let MonitorReferenceCopy.unavailableTitle: Swift.String
+static let MonitorReferenceCopy.waitingForPicture: Swift.String
 static let MonitorScopeChrome.all: MonitorScopeChrome
 static let MonitorScopeChrome.aspectToggle: MonitorScopeChrome
 static let MonitorScopeChrome.display: MonitorScopeChrome

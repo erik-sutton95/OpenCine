@@ -156,8 +156,8 @@ func MonitorPlaybackAssistSession.synchronize(item: OpenCineMedia.MonitorPlaybac
 func MonitorPlaybackLayerView.makeCoordinator() -> MonitorPlaybackLayerView.Coordinator
 func MonitorPlaybackLayerView.makeUIView(context: MonitorPlaybackLayerView.Context) -> OpenCineApple.MonitorPlaybackFeedHost
 func MonitorPlaybackLayerView.updateUIView(_: OpenCineApple.MonitorPlaybackFeedHost, context: MonitorPlaybackLayerView.Context) -> ()
-func MonitorReferenceStore.dismissNotice() -> ()
-func MonitorReferenceStore.save(_: () async -> MonitorReferenceStill?) async -> ()
+func MonitorReferenceStore.dismissFailure() -> ()
+func MonitorReferenceStore.save(arming: Swift.Bool, _: () async -> MonitorReferenceStill?) async -> ()
 func MonitorRemoteShutter.stop() -> ()
 func MonitorRemoteShutter.update(enabled: Swift.Bool, monitorPresented: Swift.Bool, liveViewFront: Swift.Bool, audioSessionAvailable: Swift.Bool) -> Swift.Bool
 func MonitorScreenWakeOwner.retire() -> ()
@@ -443,8 +443,8 @@ var MonitorLiveVideoView.transfer: OpenCineMedia.MonitorTransfer?
 var MonitorPlaybackAssistSession.audioLevels: OpenCineMedia.MonitorAudioMeterLevels?
 var MonitorReferenceStore.blend: Swift.Double
 var MonitorReferenceStore.divider: Swift.Double
+var MonitorReferenceStore.failed: Swift.Bool
 var MonitorReferenceStore.mode: MonitorReferenceStore.Mode
-var MonitorReferenceStore.notice: Swift.String?
 var MonitorReferenceStore.referenceOnRight: Swift.Bool
 var MonitorReferenceStore.saved: MonitorReferenceStill?
 var MonitorReferenceStore.saving: Swift.Bool

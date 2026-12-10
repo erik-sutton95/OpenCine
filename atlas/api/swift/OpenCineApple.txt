@@ -943,6 +943,7 @@ var MonitorLiveVideoRuntime.pictureSize: CoreFoundation.CGSize
 var MonitorLiveVideoRuntime.poseViewFlip: Swift.Bool
 var MonitorLiveVideoRuntime.presentedPictureFlip: Swift.Bool?
 var MonitorLiveVideoRuntime.processedFeed: MonitorPictureHost?
+var MonitorLiveVideoRuntime.referenceCaptureEnabled: Swift.Bool
 var MonitorLiveVideoRuntime.referenceRecoveryNeeded: Swift.Bool
 var MonitorLiveVideoRuntime.sampleBus: LiveFrameSampleBus?
 var MonitorLiveVideoRuntime.sawKeyframe: Swift.Bool

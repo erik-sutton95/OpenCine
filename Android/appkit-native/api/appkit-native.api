@@ -164,7 +164,7 @@ public final class com/opencapture/opencine/appkitnative/MonitorLiveFeedDisplay 
 }
 
 public final class com/opencapture/opencine/appkitnative/MonitorLiveFeedHostKt {
-	public static final fun MonitorLiveFeedHost (Lcom/opencapture/opencine/appkitnative/MonitorLiveFeedIntegration;Lcom/opencapture/opencine/appkitnative/MonitorLiveFeedSource;Lcom/opencapture/opencine/appkitnative/MonitorLiveFeedOwners;Lcom/opencapture/opencine/appkitnative/MonitorLiveFeedDisplay;Lcom/opencapture/opencine/appkit/ShellModel$Cover;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorLiveFeedHost (Lcom/opencapture/opencine/appkitnative/MonitorLiveFeedIntegration;Lcom/opencapture/opencine/appkitnative/MonitorLiveFeedSource;Lcom/opencapture/opencine/appkitnative/MonitorLiveFeedOwners;Lcom/opencapture/opencine/appkitnative/MonitorLiveFeedDisplay;Lcom/opencapture/opencine/appkit/ShellModel$Cover;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/opencapture/opencine/appkitnative/MonitorReferenceStore;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public static final fun rememberMonitorBackdropFeed (Ljava/lang/Object;ZLandroidx/compose/runtime/Composer;II)Lcom/opencapture/opencine/appkitnative/MonitorBackdropFeed;
 }
 
@@ -200,6 +200,7 @@ public final class com/opencapture/opencine/appkitnative/MonitorLiveFeedScope {
 	public final fun getModifier ()Landroidx/compose/ui/Modifier;
 	public final fun getPicture ()Lkotlin/jvm/functions/Function3;
 	public final fun getRecovering ()Z
+	public final fun getReference ()Lcom/opencapture/opencine/cameracontrols/MonitorOperatorReference;
 	public final fun getVerticalPicture ()Z
 }
 
@@ -233,8 +234,8 @@ public final class com/opencapture/opencine/appkitnative/MonitorPlaybackFeedView
 }
 
 public final class com/opencapture/opencine/appkitnative/MonitorReferenceControlsKt {
-	public static final fun MonitorReferenceControls (Lcom/opencapture/opencine/appkitnative/MonitorReferenceStore;ZLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Ljava/lang/Float;ZZLandroidx/compose/runtime/Composer;II)V
-	public static final fun rememberMonitorReferencePaletteAction (Lcom/opencapture/opencine/appkitnative/MonitorReferenceStore;ZLjava/lang/Float;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)Lcom/opencapture/opencine/cameracontrols/MonitorOperatorPaletteAction;
+	public static final fun MonitorReferencePlaybackAction (Lcom/opencapture/opencine/appkitnative/MonitorReferenceStore;ZLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun rememberMonitorOperatorReference (Lcom/opencapture/opencine/appkitnative/MonitorReferenceStore;ZLjava/lang/Float;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)Lcom/opencapture/opencine/cameracontrols/MonitorOperatorReference;
 }
 
 public final class com/opencapture/opencine/appkitnative/MonitorReferenceStore {
@@ -271,9 +272,5 @@ public final class com/opencapture/opencine/appkitnative/MonitorReferenceStore$I
 	public final fun getBitmap ()Landroid/graphics/Bitmap;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/opencapture/opencine/appkitnative/MonitorReferenceStoreKt {
-	public static final fun getLocalMonitorReferenceStore ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 

@@ -566,7 +566,6 @@ init MonitorPhotoAssistTools(stores: AssistPanelStores?, looks: FalseColorLooks,
 init MonitorPlaybackPageOptions(signalOptions: MonitorOperatorSignalOptions, availableAssistTools: Swift.Set<MonitorPresentation.MonitorAssistSelection>?, initialRatingShadeOpen: Swift.Bool, initialChromeVisible: Swift.Bool, referenceStore: OpenCineAppKitApple.MonitorReferenceStore?)
 init MonitorReferenceControls(store: OpenCineAppKitApple.MonitorReferenceStore, canCapture: Swift.Bool, displayAspect: Swift.Double?, capture: () async -> OpenCineAppKitApple.MonitorReferenceStill?)
 init MonitorReferenceOverlay(store: OpenCineAppKitApple.MonitorReferenceStore, imageRect: CoreFoundation.CGRect, viewport: CoreFoundation.CGRect?, displayAspect: Swift.Double, mirrorHorizontal: Swift.Bool, mirrorVertical: Swift.Bool, clockwiseTurns: Swift.Int, interactive: Swift.Bool)
-init MonitorReferenceSaveButton(store: OpenCineAppKitApple.MonitorReferenceStore, title: Swift.String, enabled: Swift.Bool, capture: () async -> OpenCineAppKitApple.MonitorReferenceStill?)
 init MonitorScopeOverlay(tool: MonitorPresentation.MonitorAssistSelection, assist: OpenCineAppKit.MonitorAssistState<Looks>, stores: AssistPanelStores, haptics: OperatorHaptics, canvas: CoreFoundation.CGRect, feed: CoreFoundation.CGRect, chromeClearance: SwiftUI.EdgeInsets, readBundle: () -> OpenCineMedia.ScopeAssistBundle, configureDisplay: (MetalKit.MTKView) -> MonitorUI.MonitorScopeDisplayOptions, paradeIntensityScale: Swift.Double)<Looks where Looks : OpenCineAppKit.MonitorLookProvider>
 init MonitorScopeOverlays(assist: OpenCineAppKit.MonitorAssistState<Looks>, stores: AssistPanelStores, haptics: OperatorHaptics, canvas: CoreFoundation.CGRect, feed: CoreFoundation.CGRect, chromeClearance: SwiftUI.EdgeInsets, readBundle: () -> OpenCineMedia.ScopeAssistBundle, configureDisplay: (MetalKit.MTKView) -> MonitorUI.MonitorScopeDisplayOptions, playback: Swift.Bool, available: Swift.Set<MonitorPresentation.MonitorAssistSelection>, paradeIntensityScale: Swift.Double)<Looks where Looks : OpenCineAppKit.MonitorLookProvider>
 init MonitorSettingsAccountSource(title: Swift.String, help: Swift.String, model: OpenCineAppKit.MonitorSettingsAccountModel, actions: OpenCineAppKit.MonitorSettingsAccountActions, readState: () -> MonitorUI.MonitorAccountState, consentTitle: Swift.String, consentMessage: Swift.String, consentAction: Swift.String, status: Swift.String?, signInTitle: Swift.String, signOutTitle: Swift.String, busyTitle: Swift.String?)
@@ -1727,7 +1726,6 @@ struct MonitorPhotoAssistTools<Looks where Looks : OpenCineAppKit.MonitorLookPro
 struct MonitorPlaybackPageOptions
 struct MonitorReferenceControls: Sendable, View
 struct MonitorReferenceOverlay: Sendable, View
-struct MonitorReferenceSaveButton: Sendable, View
 struct MonitorScopeOverlay<Looks where Looks : OpenCineAppKit.MonitorLookProvider>: Sendable, View
 struct MonitorScopeOverlays<Looks where Looks : OpenCineAppKit.MonitorLookProvider>: Sendable, View
 struct MonitorSettingsAccountSource
@@ -2284,7 +2282,6 @@ var MonitorPlaybackPageOptions.signalOptions: MonitorOperatorSignalOptions
 var MonitorPlaybackPresentationSource.presentation: OpenCineAppKitApple.MonitorApplePlaybackPresentation<Self.Payload, Self.Look>
 var MonitorReferenceControls.body: some SwiftUI.View
 var MonitorReferenceOverlay.body: some SwiftUI.View
-var MonitorReferenceSaveButton.body: some SwiftUI.View
 var MonitorScopeOverlay.body: some SwiftUI.View
 var MonitorScopeOverlays.body: some SwiftUI.View
 var MonitorSettingsDocument.id: Swift.String
