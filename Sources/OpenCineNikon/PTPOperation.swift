@@ -255,10 +255,19 @@ public enum PTPResponseCode: UInt16, Sendable {
     // Over USB, ImageCaptureCore holds the PTP session itself, so the app's own OpenSession can
     // return this — the session is usable; the open didn't fail.
     case sessionAlreadyOpen = 0x201E
+    /// Device_Busy: acquisition or AF is running. The only refusal worth retrying.
     case deviceBusy = 0x2019
-    // The body refuses the operation because its current state disallows it (a documented
-    // answer to an object-property write the camera won't take in the present mode).
-    case accessDenied = 0x2013
+    /// Access_Denied: the camera's current state forbids the operation, or the property is Get
+    /// only (Nikon MTP spec). It never means busy, so a caller does not retry it.
+    case accessDenied = 0x200F
+    /// Store_Not_Available: the card is missing or initialising, or the battery is exhausted.
+    case storeNotAvailable = 0x2013
+    /// DeviceProp_Not_Supported: also the answer to a 4-byte code sent through a 2-byte op.
+    case devicePropNotSupported = 0x200A
+    /// Invalid_DeviceProp_Format: the written value has the wrong size or type.
+    case invalidDevicePropFormat = 0x201B
+    /// Invalid_DeviceProp_Value: the body does not accept the written value.
+    case invalidDevicePropValue = 0x201C
     // Vendor status codes (names mirror their libgphoto2 `PTP_RC_NIKON_*` symbols). Kept
     // named rather than folding into `.unknown` so a state-based refusal stays diagnosable —
     // `invalidStatus` and `notLiveView` are the two answers a focus drive gives when the
