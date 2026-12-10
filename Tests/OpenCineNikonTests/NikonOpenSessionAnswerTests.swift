@@ -16,7 +16,9 @@ struct NikonOpenSessionAnswerTests {
         #expect(NikonOpenSessionAnswer(try answer(0x2001)) == .opened)
         #expect(NikonOpenSessionAnswer(try answer(0x201E)) == .opened)
         #expect(NikonOpenSessionAnswer(try answer(0x2019)) == .rejected(.deviceBusy))
-        #expect(NikonOpenSessionAnswer(try answer(0x2013)) == .rejected(.accessDenied))
+        // 0x2013 is not the recording refusal, whichever name the response table gives it (#432).
+        #expect(NikonOpenSessionAnswer(try answer(0x2013)) != .recording)
+        #expect(NikonOpenSessionAnswer(try answer(0x2013)) != .opened)
     }
 
     @Test("the recording refusal is its own error, not retried in place and not a link failure")

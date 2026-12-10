@@ -11,8 +11,8 @@ package enum NikonOpenSessionAnswer: Equatable, Sendable {
     /// Any other refusal.
     case rejected(PTPResponseCode)
 
-    /// Access_Denied on the wire. Matched on the raw value: `PTPResponseCode.accessDenied` names
-    /// a different code today, and the refused-notice work (#432) owns that mapping.
+    /// Access_Denied on the wire. Matched on the raw value, so it holds whichever name the
+    /// response table gives 0x200F (the refused-notice work, #432, corrects that table).
     static let accessDeniedWireCode: UInt16 = 0x200F
 
     package init(_ response: PTPOperationResponse) {
