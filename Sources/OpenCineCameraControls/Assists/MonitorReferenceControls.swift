@@ -195,11 +195,12 @@
         var body: some View {
             MonitorReferenceSaveFlow(store: store, playback: true, capture: capture) { request in
                 Button(action: request) {
-                    MonitorPlaybackChip(active: store.saving) { MonitorIcon.layers }
+                    MonitorPlaybackChip(active: store.saving, enabled: enabled && !store.saving) {
+                        MonitorIcon.layers
+                    }
                 }
                 .buttonStyle(MonitorButtonStyle())
                 .disabled(!enabled || store.saving)
-                .opacity(enabled ? 1 : 0.45)
                 .accessibilityLabel(MonitorPlaybackCopy.useAsReference)
                 .accessibilityIdentifier("monitor.reference.capture")
                 .accessibilityValue(
