@@ -2142,6 +2142,46 @@ public abstract interface class com/opencapture/opencine/media/MediaByteSink {
 	public abstract fun write ([BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class com/opencapture/opencine/media/MediaCacheEviction {
+	public static final field INSTANCE Lcom/opencapture/opencine/media/MediaCacheEviction;
+	public final fun victims (Ljava/util/List;J)Ljava/util/List;
+}
+
+public final class com/opencapture/opencine/media/MediaCacheEvictionEntry {
+	public fun <init> (Ljava/lang/Object;JJZ)V
+	public synthetic fun <init> (Ljava/lang/Object;JJZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun component4 ()Z
+	public final fun copy (Ljava/lang/Object;JJZ)Lcom/opencapture/opencine/media/MediaCacheEvictionEntry;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MediaCacheEvictionEntry;Ljava/lang/Object;JJZILjava/lang/Object;)Lcom/opencapture/opencine/media/MediaCacheEvictionEntry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytes ()J
+	public final fun getKey ()Ljava/lang/Object;
+	public final fun getLastUsedMillis ()J
+	public fun hashCode ()I
+	public final fun isProtected ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MediaCacheLimit {
+	public static final field Companion Lcom/opencapture/opencine/media/MediaCacheLimit$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytes ()J
+	public final fun getGigabytes ()I
+	public final fun getLabel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MediaCacheLimit$Companion {
+	public final fun clearedSummary (J)Ljava/lang/String;
+	public final fun fromStored (Ljava/lang/Integer;)Lcom/opencapture/opencine/media/MediaCacheLimit;
+	public final fun getChoices ()Ljava/util/List;
+	public final fun getStandard ()Lcom/opencapture/opencine/media/MediaCacheLimit;
+}
+
 public final class com/opencapture/opencine/media/MediaCatalog {
 	public fun <init> ()V
 	public fun <init> (Ljava/util/List;Ljava/util/List;Z)V
@@ -3835,6 +3875,8 @@ public final class com/opencapture/opencine/media/ProgressiveMediaCache {
 	public final fun cacheUsage ()Lcom/opencapture/opencine/media/ProgressiveMediaCacheUsage;
 	public final fun clearCompletedEntries ()Lcom/opencapture/opencine/media/ProgressiveMediaCacheClearResult;
 	public final fun completedEntryOrNull (Ljava/lang/String;Lcom/opencapture/opencine/media/ProgressiveMediaCacheIdentity;J)Lcom/opencapture/opencine/media/ProgressiveMediaCacheEntry;
+	public final fun evictCompletedEntries (JLjava/util/Set;)Lcom/opencapture/opencine/media/ProgressiveMediaCacheClearResult;
+	public static synthetic fun evictCompletedEntries$default (Lcom/opencapture/opencine/media/ProgressiveMediaCache;JLjava/util/Set;ILjava/lang/Object;)Lcom/opencapture/opencine/media/ProgressiveMediaCacheClearResult;
 	public final fun getRootDirectory ()Ljava/nio/file/Path;
 	public final fun libraryRelativeAddress (Ljava/lang/String;Lcom/opencapture/opencine/media/ProgressiveMediaCacheIdentity;)Ljava/lang/String;
 	public final fun openEntry (Ljava/lang/String;Lcom/opencapture/opencine/media/ProgressiveMediaCacheIdentity;J)Lcom/opencapture/opencine/media/ProgressiveMediaCacheEntry;

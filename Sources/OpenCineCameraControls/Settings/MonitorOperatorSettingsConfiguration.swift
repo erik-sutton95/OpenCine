@@ -410,11 +410,15 @@ public struct MonitorSettingsCachePresentation {
     let clearHelp: String
     let scopeHelp: String?
     let confirmationMessage: String?
-    /// Nil scope and confirmation texts use the shared every-camera wording (A2-33).
+    let limit: Binding<MediaCacheLimit>?
+    /// Nil scope and confirmation texts use the shared every-camera wording (A2-33). A `limit`
+    /// shows the Cache Limit row; the host enforces the chosen size.
     public init(source: MonitorSettingsCacheSource, cacheOriginals: MonitorSettingsToggle? = nil,
-        clearHelp: String, scopeHelp: String? = nil, confirmationMessage: String? = nil) {
+        clearHelp: String, scopeHelp: String? = nil, confirmationMessage: String? = nil,
+        limit: Binding<MediaCacheLimit>? = nil) {
         self.source = source; self.cacheOriginals = cacheOriginals; self.clearHelp = clearHelp
         self.scopeHelp = scopeHelp; self.confirmationMessage = confirmationMessage
+        self.limit = limit
     }
 }
 

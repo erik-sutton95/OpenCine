@@ -295,7 +295,7 @@ init MonitorBrandLaunchSplash(_: MonitorBrandIdentity, compact: Swift.Bool)
 init MonitorBrandMark(_: MonitorBrandIdentity, size: CoreGraphics.CGFloat)
 init MonitorBrandWordmark(_: MonitorBrandIdentity, fontSize: CoreGraphics.CGFloat, subtitle: Swift.String?)
 init MonitorButtonStyle()
-init MonitorCacheSettings(cacheOriginals: SwiftUI.Binding<Swift.Bool>?, sizeLabel: Swift.String, clearing: Swift.Bool, cacheHelp: Swift.String, scopeHelp: Swift.String, clearHelp: Swift.String, feedback: () -> Swift.Void, clear: () -> Swift.Void, clearSummary: Swift.String?)
+init MonitorCacheSettings(cacheOriginals: SwiftUI.Binding<Swift.Bool>?, sizeLabel: Swift.String, clearing: Swift.Bool, cacheHelp: Swift.String, scopeHelp: Swift.String, clearHelp: Swift.String, feedback: () -> Swift.Void, clear: () -> Swift.Void, clearSummary: Swift.String?, cacheLimit: SwiftUI.Binding<OpenCineMedia.MediaCacheLimit>?, limitHelp: Swift.String)
 init MonitorCanvas(layout: MonitorPresentation.FieldMonitorLayout, sourceAspect: Swift.Double, picture: () -> Picture, assists: () -> Assists, chrome: () -> Chrome)<Picture, Assists, Chrome where Picture : SwiftUI.View, Assists : SwiftUI.View, Chrome : SwiftUI.View>
 init MonitorCapturePanel(title: Swift.String, subtitle: Swift.String, maximumHeight: CoreGraphics.CGFloat, bottomPadding: CoreGraphics.CGFloat, topPadding: CoreGraphics.CGFloat, topCornerRadius: CoreGraphics.CGFloat, bottomCornerRadius: CoreGraphics.CGFloat, kind: MonitorPresentation.MonitorCapturePopupKind, edge: MonitorPresentation.MonitorCapturePopupEdge, close: () -> Swift.Void, content: () -> Content)<Content where Content : SwiftUI.View>
 init MonitorCapturePanelHeaderValues(title: Swift.String, subtitle: Swift.String)
@@ -776,6 +776,7 @@ static let LivePopupPlacement.cutoutClearance: CoreGraphics.CGFloat
 static let LivePopupPlacement.edgeMargin: CoreGraphics.CGFloat
 static let MonitorAudioMetrics.barCrossAxis: CoreGraphics.CGFloat
 static let MonitorAudioMetrics.panelSize: CoreFoundation.CGSize
+static let MonitorCacheSettings.limitHelp: Swift.String
 static let MonitorFalseColorReference.panelSize: CoreFoundation.CGSize
 static let MonitorGridGeometry.phiFractions: [CoreGraphics.CGFloat]
 static let MonitorGridGeometry.thirdsFractions: [CoreGraphics.CGFloat]

@@ -4270,6 +4270,14 @@ public final class PTPIPClientSession: @unchecked Sendable {
         return eventDrainStopRequested
     }
 
+    /// The cable reads 4 MiB per request; PTP-IP keeps Wi-Fi reads small.
+    private var mediaTransferIsOverUSB: Bool {
+        #if os(Android)
+            if usbTransport != nil { return true }
+        #endif
+        return false
+    }
+
     private var eventDrainStopTimeout: TimeInterval {
         #if os(Android)
             if usbTransport != nil { return 1 }
@@ -4413,10 +4421,10 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// Starts a progressive object transfer on one facade-owned thread.
     ///
     /// Protocol policy stays in the shared core: the cursor selects standard
-    /// `GetPartialObject` or Nikon `GetPartialObjectEx`, owns the 4 MiB chunk
-    /// size, validates every advance, and maintains the 64-bit offset. All
-    /// callbacks are serialized on the pump thread, with exactly one terminal
-    /// callback after the final chunk.
+    /// `GetPartialObject` or Nikon `GetPartialObjectEx`, owns the chunk size
+    /// (4 MiB over USB, 1 MiB over Wi-Fi, as on iOS), validates every advance,
+    /// and maintains the 64-bit offset. All callbacks are serialized on the pump
+    /// thread, with exactly one terminal callback after the final chunk.
     public func startMediaTransfer(
         handle: UInt32,
         reportedSize: UInt64,
@@ -4435,6 +4443,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
             objectHandle: handle,
             totalBytes: totalBytes,
             resumeOffset: resumeOffset,
+            chunkSize: PTPObjectTransferCursor.chunkSize(overUSB: mediaTransferIsOverUSB),
             supportsExtendedReads: mediaTransferOperations.contains(
                 PTPOperationCode.getPartialObjectEx.rawValue))
 

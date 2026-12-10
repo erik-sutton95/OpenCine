@@ -297,6 +297,7 @@ enum LiveVideoCodec: Equatable, Hashable, Sendable
 enum LiveZebra
 enum Log3G10
 enum MediaAssetKind: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MediaCacheEviction
 enum MediaDeleteOutcome: Equatable, Hashable, Sendable
 enum MediaRepresentationRole: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MediaServiceError: Equatable, Error, Hashable, Sendable
@@ -526,6 +527,8 @@ init MediaAsset(id: MediaAssetID, volumeID: Swift.String?, filename: Swift.Strin
 init MediaAssetID(_: Swift.String)
 init MediaAssetID(rawValue: Swift.String)
 init MediaBrowseBinding(session: OpenCineCore.CameraSessionID, epoch: OpenCineCore.ControlEpoch, lease: Foundation.UUID)
+init MediaCacheEvictionEntry(key: Key, bytes: Swift.UInt64, lastUsedMillis: Swift.Int64, isProtected: Swift.Bool)<Key where Key : Swift.Hashable, Key : Swift.Sendable>
+init MediaCacheLimit(storedGigabytes: Swift.Int?)
 init MediaCatalog(assets: [MediaAsset], volumes: [OpenCineCore.StorageVolume]?, complete: Swift.Bool)
 init MediaCatalogDelta(reset: Swift.Bool, upserts: [MediaAsset], removed: [MediaAssetID], volumes: [OpenCineCore.StorageVolume]?, complete: Swift.Bool)
 init MediaDeleteResult(asset: MediaAssetID, outcome: MediaDeleteOutcome)
@@ -631,6 +634,11 @@ let MediaAssetID.rawValue: Swift.String
 let MediaBrowseBinding.epoch: OpenCineCore.ControlEpoch
 let MediaBrowseBinding.lease: Foundation.UUID
 let MediaBrowseBinding.session: OpenCineCore.CameraSessionID
+let MediaCacheEvictionEntry.bytes: Swift.UInt64
+let MediaCacheEvictionEntry.isProtected: Swift.Bool
+let MediaCacheEvictionEntry.key: Key
+let MediaCacheEvictionEntry.lastUsedMillis: Swift.Int64
+let MediaCacheLimit.gigabytes: Swift.Int
 let MediaCatalog.assets: [MediaAsset]
 let MediaCatalog.complete: Swift.Bool
 let MediaCatalog.volumes: [OpenCineCore.StorageVolume]?
@@ -882,6 +890,8 @@ static func LiveVideo.nalTypeSummary(_: [Swift.UInt8]) -> Swift.String
 static func LiveVideo.parameterSetAnnexB(_: [Swift.UInt8]) -> [Swift.UInt8]?
 static func Log3G10.decode(_: Swift.Double) -> Swift.Double
 static func Log3G10.encode(_: Swift.Double) -> Swift.Double
+static func MediaCacheEviction.victims(_: [MediaCacheEvictionEntry<Key>], limitBytes: Swift.UInt64)<Key where Key : Swift.Hashable, Key : Swift.Sendable> -> [Key]
+static func MediaCacheLimit.clearedSummary(freedBytes: Swift.UInt64) -> Swift.String
 static func MediaTransferRate.caption(fraction: Swift.Double?, rate: Swift.String?) -> Swift.String?
 static func MediaTransferRate.label(bytesPerSecond: Swift.UInt64) -> Swift.String
 static func MonitorAnamorphicDesqueeze.aspect(sourceAspect: Swift.Double?, enabled: Swift.Bool, factor: Swift.Double, direction: MonitorDesqueezeDirection) -> Swift.Double?
@@ -1054,6 +1064,8 @@ static let LiveColorScience.sceneStopDefaultClip: Swift.Double
 static let LiveZebra.highlightIRE: Swift.Double
 static let LiveZebra.midtoneHalfWidthIRE: Swift.Double
 static let LiveZebra.midtoneIRE: Swift.Double
+static let MediaCacheLimit.choices: [MediaCacheLimit]
+static let MediaCacheLimit.standard: MediaCacheLimit
 static let MediaTransferRateEstimator.earlyTime: Swift.Duration
 static let MediaTransferRateEstimator.settleBytes: Swift.UInt64
 static let MediaTransferRateEstimator.settleTime: Swift.Duration
@@ -1175,6 +1187,8 @@ struct LiveFalseColorBand: Equatable, Sendable
 struct MediaAsset: Decodable, Encodable, Equatable, Sendable
 struct MediaAssetID: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 struct MediaBrowseBinding: Equatable, Sendable
+struct MediaCacheEvictionEntry<Key where Key : Swift.Hashable, Key : Swift.Sendable>: Equatable, Hashable, Sendable
+struct MediaCacheLimit: Equatable, Hashable, Sendable
 struct MediaCatalog: Equatable, Sendable
 struct MediaCatalogDelta: Equatable, Sendable
 struct MediaDeleteResult: Equatable, Sendable
@@ -1545,6 +1559,8 @@ var LiveFalseColorBand.red: Swift.Double
 var LiveFalseColorBand.upperBound: Swift.Double
 var LiveFalseColorScale.edgeSoftness: Swift.Double
 var LiveFalseColorScale.usesSceneStops: Swift.Bool
+var MediaCacheLimit.bytes: Swift.UInt64
+var MediaCacheLimit.label: Swift.String
 var MediaTransferRate.label: Swift.String?
 var MonitorAudioMeterChannel.levelDB: Swift.Double
 var MonitorAudioMeterChannel.peakAge: Swift.Double
