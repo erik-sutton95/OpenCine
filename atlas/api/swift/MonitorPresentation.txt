@@ -639,7 +639,7 @@ init MonitorScopeChrome(rawValue: Swift.Int)
 init MonitorScopeGuides(clip: Swift.Bool, crush: Swift.Bool, middle: Swift.Bool)
 init MonitorScopePoint(x: Swift.Double, y: Swift.Double)
 init MonitorScopeStoredCenter(xFraction: Swift.Double, yFraction: Swift.Double)
-init MonitorScreenPresentation(visible: Swift.Bool, interactive: Swift.Bool, dimmed: Swift.Bool, transientControlsHidden: Swift.Bool, pictureWaiting: Swift.Bool, statusMounted: Swift.Bool, powerMounted: Swift.Bool, captureMounted: Swift.Bool, captureHidden: Swift.Bool, captureInteractive: Swift.Bool, locked: Swift.Bool, popupInteractive: Swift.Bool, capturePresented: Swift.Bool, panelsRaised: Swift.Bool, recovering: Swift.Bool, statusInteractive: Swift.Bool)
+init MonitorScreenPresentation(visible: Swift.Bool, interactive: Swift.Bool, dimmed: Swift.Bool, transientControlsHidden: Swift.Bool, pictureWaiting: Swift.Bool, statusMounted: Swift.Bool, powerMounted: Swift.Bool, captureMounted: Swift.Bool, captureHidden: Swift.Bool, captureInteractive: Swift.Bool, locked: Swift.Bool, popupInteractive: Swift.Bool, capturePresented: Swift.Bool, panelsRaised: Swift.Bool, recovering: Swift.Bool, statusInteractive: Swift.Bool, recordingBorder: Swift.Bool)
 init MonitorScrollAccumulator(trackpadDistance: Swift.Double)
 init MonitorSideRailPlan(lockVisible: Swift.Bool, batteriesVisible: Swift.Bool, recordVisible: Swift.Bool, mediaVisible: Swift.Bool, settingsVisible: Swift.Bool, settingsReachable: Swift.Bool, interfaceLocked: Swift.Bool, recordingOrPending: Swift.Bool)
 init MonitorStatusPresentation(recording: Swift.Bool?, elapsedSeconds: Swift.Int?, timecode: Swift.String?, timecodePlaceholder: Swift.String)
@@ -1959,6 +1959,7 @@ var MonitorScreenPresentation.panelsRaised: Swift.Bool
 var MonitorScreenPresentation.pictureWaiting: Swift.Bool
 var MonitorScreenPresentation.popupInteractive: Swift.Bool
 var MonitorScreenPresentation.powerMounted: Swift.Bool
+var MonitorScreenPresentation.recordingBorder: Swift.Bool
 var MonitorScreenPresentation.recovering: Swift.Bool
 var MonitorScreenPresentation.statusInteractive: Swift.Bool
 var MonitorScreenPresentation.statusMounted: Swift.Bool

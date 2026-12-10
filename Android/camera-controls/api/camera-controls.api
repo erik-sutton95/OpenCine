@@ -3313,6 +3313,7 @@ public final class com/opencapture/opencine/cameracontrols/MonitorSettingsCopy {
 	public static final field automaticReports Ljava/lang/String;
 	public static final field feedUpscaler Ljava/lang/String;
 	public static final field keepScreenAwake Ljava/lang/String;
+	public static final field recordingBorder Ljava/lang/String;
 	public static final field reliabilityReportsPrivacy Ljava/lang/String;
 	public static final field sourceCurveUnknown Ljava/lang/String;
 }

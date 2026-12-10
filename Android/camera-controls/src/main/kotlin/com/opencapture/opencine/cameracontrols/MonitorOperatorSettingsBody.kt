@@ -162,9 +162,12 @@ private fun MonitorOperatorSettingsRows(
             is MonitorOperatorPictureSettings.Deployed -> OperatorDisplayRows(picture.model, picture.state, picture.app)
             is MonitorOperatorPictureSettings.Configured -> {
                 val display = picture.display
-                if (display != null) OperatorDisplaySections(display.session,
-                    display.available, display.edit, revision, onPreferenceChanged, configuration.feedback,
-                    display.focusAccessory)
+                if (display != null) {
+                    RecordingBorderPanel(display.session, revision, onPreferenceChanged, configuration.feedback)
+                    OperatorDisplaySections(display.session,
+                        display.available, display.edit, revision, onPreferenceChanged, configuration.feedback,
+                        display.focusAccessory)
+                }
                 else {
                     val borrowed = requireNotNull(picture.borrowedDisplay)
                     MonitorDisplaySettings(borrowed.layoutTitle, borrowed.layoutHelp, borrowed.choices,
@@ -205,13 +208,29 @@ private fun SessionDisplaySettings(source: MonitorOperatorPictureSettings.Sessio
     @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
     val preferences = source.preferences
     val session = source.session
-    MonitorPanelSettings(preferences.hdrDisplay, "Show the native monitor in HDR when the display supports it.",
-        { preferences.hdrDisplay = it; onPreferenceChanged() })
+    if (session.offersRecordingBorderSwitch) {
+        MonitorPanelSettings(preferences.hdrDisplay, "Show the native monitor in HDR when the display supports it.",
+            { preferences.hdrDisplay = it; onPreferenceChanged() }, session.recordingBorder,
+            MonitorSettingsCopy.recordingBorder, { session.recordingBorder = it; onPreferenceChanged() })
+    } else {
+        MonitorPanelSettings(preferences.hdrDisplay, "Show the native monitor in HDR when the display supports it.",
+            { preferences.hdrDisplay = it; onPreferenceChanged() })
+    }
     OperatorDisplaySections(session, setOf(MonitorDisplaySection.STATUS_BAR, MonitorDisplaySection.CAMERA_VALUES,
         MonitorDisplaySection.LOCK_BUTTON, MonitorDisplaySection.REC_READOUT, MonitorDisplaySection.TIMECODE,
         MonitorDisplaySection.TOOL_BAR,
         MonitorDisplaySection.RAIL_RECORD, MonitorDisplaySection.RAIL_MEDIA, MonitorDisplaySection.RAIL_SETTINGS),
         if (live) session::beginEditing else null, revision, onPreferenceChanged)
+}
+
+/** The display owner's REC border switch on the Panel card, when the app stores it (Swift `MonitorPanelSettings`). */
+@Composable
+private fun RecordingBorderPanel(session: MonitorOperatorSessionModel, revision: MutableIntState,
+    onPreferenceChanged: () -> Unit, feedback: () -> Unit) {
+    @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
+    if (!session.offersRecordingBorderSwitch) return
+    MonitorPanelSettings(null, "", {}, session.recordingBorder, MonitorSettingsCopy.recordingBorder,
+        { session.recordingBorder = it; onPreferenceChanged() }, feedback)
 }
 
 /** The one Display form over the session: each declared mode's chrome, its pins and its Edit view. */

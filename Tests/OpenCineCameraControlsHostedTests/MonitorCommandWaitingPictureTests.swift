@@ -79,6 +79,27 @@ final class MonitorCommandWaitingPictureTests: XCTestCase {
         try await commandHeader(size: CGSize(width: 874, height: 402), name: "landscape", keepsStorage: false)
     }
 
+    /// #427: the REC border paints the screen edge while the source's header says it records (here a
+    /// picture-only source with no camera control, as a relay viewer or demo), in Clean too, and the
+    /// operator's switch takes it away. Unknown record state paints nothing.
+    func testTheRecordingBorderFollowsTheHeaderAndTheOperatorsSwitch() async throws {
+        let fixture = try WaitingFixture(size: CGSize(width: 874, height: 402))
+        defer { fixture.close() }
+        fixture.probe.waiting = false
+        try await fixture.readyNative()
+        try await fixture.edge(red: false, self, "SIMULATED-unknown-record-state")
+        fixture.probe.recording = true
+        try await fixture.edge(red: true, self, "SIMULATED-recording-border")
+        XCTAssertTrue(fixture.probe.session.select(.clean))
+        try await fixture.edge(red: true, self, "SIMULATED-recording-border-clean")
+        fixture.probe.session.recordingBorder = false
+        try await fixture.edge(red: false, self, "SIMULATED-recording-border-off")
+        fixture.probe.session.recordingBorder = true
+        try await fixture.edge(red: true, self, "SIMULATED-recording-border-back-on")
+        fixture.probe.recording = false
+        try await fixture.edge(red: false, self, "SIMULATED-recording-stopped")
+    }
+
     private func commandHeader(size: CGSize, name: String, keepsStorage: Bool) async throws {
         let fixture = try WaitingFixture(size: size)
         defer { fixture.close() }
@@ -132,6 +153,8 @@ private final class WaitingProbe: ChromeEditHost {
     let namespace = "SIMULATED.command-waiting." + UUID().uuidString
     var waiting = true
     var returnsToStage = false
+    /// The record state the header reports without a camera control (a relay viewer's forwarded state).
+    var recording: Bool?
     /// Gives the live header a clock, a record word, a format readout, storage and the link.
     var header = false
     static let timecode = "01:02:03:04"
@@ -205,7 +228,7 @@ private struct WaitingSurface: View {
                             format: [.init(id: .frameRate, title: WaitingProbe.format, value: "6K",
                                 accessibilityLabel: WaitingProbe.format)],
                             fps: "25", signalBars: 3)
-                        : .init(recording: .init(recording: nil), showsTimecode: false, showsRecording: false)
+                        : .init(recording: .init(recording: probe.recording), showsTimecode: false, showsRecording: false)
                 },
                 cameraBattery: { nil }, capture: { .init(readouts: [], haptics: false, open: { _ in }, dismiss: {}) },
                 record: { .init(photo: false, confirm: false, busy: false, openMode: nil, external: nil) },
@@ -275,6 +298,30 @@ private struct WaitingSurface: View {
         let result = await XCTWaiter.fulfillment(of: [ready], timeout: 5)
         XCTAssertEqual(result, .completed)
     }
+    /// Waits until the left screen edge at mid height, inside the border's 4 pt stroke, is (or is not)
+    /// red, then keeps that paint. The border pulses down to a quarter opacity, so red only has to dominate.
+    func edge(red expected: Bool, _ test: XCTestCase, _ name: String,
+        file: StaticString = #filePath, line: UInt = #line) async throws {
+        let point = CGPoint(x: 2, y: field.viewport.height / 2)
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { [self] _, _ in
+            MainActor.assumeIsolated {
+                host.view.layoutIfNeeded()
+                return (try? isRed(sample(render(), point: point))) == expected
+            }
+        }, object: nil)
+        let result = await XCTWaiter.fulfillment(of: [ready], timeout: 5)
+        let rgba = try sample(capture(test, name: name), point: point)
+        XCTAssertEqual(result, .completed, "The screen edge must \(expected ? "" : "not ")paint the REC border, got \(rgba)",
+            file: file, line: line)
+    }
+    private func isRed(_ rgba: [UInt8]) -> Bool {
+        Int(rgba[0]) > 40 && Int(rgba[0]) > 2 * Int(rgba[1]) && Int(rgba[0]) > 2 * Int(rgba[2])
+    }
+    private func render() -> UIImage {
+        UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+    }
     func capture(_ test: XCTestCase, name: String) -> UIImage {
         window.layoutIfNeeded()
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
@@ -285,6 +332,18 @@ private struct WaitingSurface: View {
         return image
     }
     enum SampleColor { case green, magenta, blue }
+    func sample(_ image: UIImage, point: CGPoint) throws -> [UInt8] {
+        let raster = try XCTUnwrap(image.cgImage)
+        let crop = try XCTUnwrap(raster.cropping(to: CGRect(x: point.x * image.scale, y: point.y * image.scale, width: 1, height: 1)))
+        var rgba = [UInt8](repeating: 0, count: 4)
+        rgba.withUnsafeMutableBytes { buffer in
+            let context = CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+            context?.draw(crop, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        return rgba
+    }
     func assertColor(_ image: UIImage, point: CGPoint, color: SampleColor,
         file: StaticString = #filePath, line: UInt = #line) throws {
         let raster = try XCTUnwrap(image.cgImage)

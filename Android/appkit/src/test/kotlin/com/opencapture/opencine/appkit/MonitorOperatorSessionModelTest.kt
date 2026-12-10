@@ -262,6 +262,20 @@ class MonitorOperatorSessionModelTest {
         assertTrue(model.mounts(MonitorDisplaySection.RAIL_MEDIA) && model.mounts(MonitorDisplaySection.STATUS_BAR))
     }
 
+    /**
+     * The REC border switch lives with the display owner: Settings and the live surface read the same
+     * value, and the operator's choice survives the next monitor (Swift twin).
+     */
+    @Test fun recordingBorderSwitchPersistsThroughTheDisplayOwner() = runTest {
+        val memory = DisplayPreferencesMemory()
+        val keys = MonitorDisplayPreferences.Keys("z.live", "z.clean", recordingBorder = "z.recBorder")
+        val (model) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertTrue(model.offersRecordingBorderSwitch && model.recordingBorder)
+        model.recordingBorder = false
+        val (next) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertFalse(next.recordingBorder)
+    }
+
     /** A1-50: the lock lives with the monitor lifetime in the one owner, not in a view. */
     @Test fun lockLastsOneMonitorLifetime() = runTest {
         val (model) = fixture()

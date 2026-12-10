@@ -198,7 +198,7 @@ public fun MonitorOperatorScreen(
             renderedTools = availableAssistTools,
             interactionEnabled = session.interactive, borrowed = shellState.monitor?.isBorrowed == true,
             safeLeading = safeLeading, safeTrailing = safeTrailing, safeTop = safeTop, safeBottom = safeBottom,
-            assistHost = assistHost, lookOptions = lookOptions,
+            assistHost = assistHost, lookOptions = lookOptions, recordingBorder = session.recordingBorder,
             picture = {
                 Box(Modifier.offset(layout.picture.x.dp, layout.picture.y.dp)
                     .size(layout.picture.width.dp, layout.picture.height.dp).graphicsLayer {

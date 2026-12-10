@@ -333,6 +333,7 @@ func MonitorOperatorLiveScreenDecoder.attach(sampleBus: OpenCineApple.LiveFrameS
 func MonitorOperatorLiveScreenDecoder.stopSimulatorSample() -> ()
 func MonitorOperatorSettingsConfiguration.withCameraPresets(_: OpenCineAppKit.CameraSettingsPresetsModel?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withLiveStream(_: OpenCineAppKitApple.LiveStreamCoordinator?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
+func MonitorOperatorSettingsConfiguration.withRecordingBorder(_: MonitorSettingsToggle?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSignalOptions.offers(_: MonitorPresentation.MonitorAssistSelection) -> Swift.Bool
 func MonitorPeakingColor.swatch(_: Palette.Type)<Palette where Palette : LiveChromePalette> -> SwiftUI.Color
 func MonitorPlaybackPresentationSource.captureClose(owner: OpenCineAppKit.MonitorOperatorMediaModel<Self.Payload, Self.Look>) -> (() async -> Swift.Bool)?
@@ -575,7 +576,7 @@ init MonitorSettingsAppInformation(theme: Swift.String, protocolName: Swift.Stri
 init MonitorSettingsAssistSource(state: OpenCineAppKit.MonitorAssistState<Looks>, stores: AssistPanelStores, falseColorLooks: FalseColorLooks, palette: Palette.Type, haptics: OperatorHaptics, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int, available: Swift.Set<MonitorPresentation.MonitorAssistSelection>, signalOptions: MonitorOperatorSignalOptions, exposureHelp: Swift.String?, lookLabel: Swift.String, lookCatalog: (() -> SwiftUI.AnyView)?)<Looks, Palette where Looks : OpenCineAppKit.MonitorLookProvider, Palette : LiveChromePalette>
 init MonitorSettingsCachePresentation(source: OpenCineAppKit.MonitorSettingsCacheSource, cacheOriginals: MonitorSettingsToggle?, clearHelp: Swift.String, scopeHelp: Swift.String?, confirmationMessage: Swift.String?)
 init MonitorSettingsControlsSource(recordConfirmation: SwiftUI.Binding<Swift.Bool>, haptics: MonitorSettingsToggle, keepAwake: MonitorSettingsToggle, input: MonitorUI.MonitorSettingsInputSource?, motion: MonitorSettingsMotionSource?)
-init MonitorSettingsDisplaySource(hdr: MonitorSettingsToggle?, sections: Swift.Set<OpenCineAppKit.MonitorDisplayChrome.Section>, focusAccessory: Swift.Bool)
+init MonitorSettingsDisplaySource(hdr: MonitorSettingsToggle?, sections: Swift.Set<OpenCineAppKit.MonitorDisplayChrome.Section>, focusAccessory: Swift.Bool, recordingBorder: MonitorSettingsToggle?)
 init MonitorSettingsGyroSource(enabled: SwiftUI.Binding<Swift.Bool>, status: Swift.String, available: Swift.Bool, openLogs: () -> Swift.Void, calibrate: (() -> Swift.Void)?)
 init MonitorSettingsGyroSource(enabled: SwiftUI.Binding<Swift.Bool>, status: Swift.String, available: Swift.Bool, openLogs: () -> Swift.Void, mountName: Swift.String?, configureMount: (() -> Swift.Void)?, calibrate: (() -> Swift.Void)?)
 init MonitorSettingsJoystickSource(size: MonitorUI.MonitorMotionChoiceSetting, invertPan: MonitorUI.MonitorMotionToggleSetting, invertTilt: MonitorUI.MonitorMotionToggleSetting, deadZone: MonitorUI.MonitorMotionIntegerSetting, response: MonitorUI.MonitorMotionChoiceSetting, identifier: Swift.String)
@@ -1412,6 +1413,7 @@ static let MonitorSettingsCopy.hdrDisplay: Swift.String
 static let MonitorSettingsCopy.headTracking: Swift.String
 static let MonitorSettingsCopy.joystickSensitivity: Swift.String
 static let MonitorSettingsCopy.keepScreenAwake: Swift.String
+static let MonitorSettingsCopy.recordingBorder: Swift.String
 static let MonitorSettingsCopy.reliabilityReportsPrivacy: Swift.String
 static let MonitorSettingsCopy.shareDiagnostics: Swift.String
 static let MonitorSettingsCopy.shareThisFeed: Swift.String

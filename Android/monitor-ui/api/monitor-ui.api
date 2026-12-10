@@ -6305,6 +6305,7 @@ public final class com/opencapture/monitorui/settings/MonitorMotionToggleSetting
 
 public final class com/opencapture/monitorui/settings/MonitorOperatorSettingsKt {
 	public static final fun MonitorOperatorSafetySettings (ZZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorPanelSettings (Ljava/lang/Boolean;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/Boolean;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
 	public static final fun MonitorPanelSettings (ZLjava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
 }
 

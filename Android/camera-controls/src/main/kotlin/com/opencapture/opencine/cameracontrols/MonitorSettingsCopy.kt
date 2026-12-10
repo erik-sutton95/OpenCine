@@ -9,6 +9,10 @@ public object MonitorSettingsCopy {
     public const val keepScreenAwake: String =
         "Keeps the screen awake while this app is active. Turn off to use the device's normal auto-lock setting. The system may still dim the screen when the device is hot."
 
+    /** The REC border switch's help (Settings > Display). Swift `MonitorSettingsCopy.recordingBorder`. */
+    public const val recordingBorder: String =
+        "A red frame around the screen while the camera records, readable from across the set. Display only."
+
     /**
      * Automatic reports, one disclosure on every platform (A2-37). It states what the shared
      * reporter sends: crashes and hangs, live-feed reports and session health counts, with no
