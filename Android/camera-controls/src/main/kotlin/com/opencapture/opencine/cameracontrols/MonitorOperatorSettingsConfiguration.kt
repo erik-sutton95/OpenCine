@@ -97,6 +97,8 @@ public class MonitorOperatorDisplaySource(
     public val session: com.opencapture.opencine.appkit.MonitorOperatorSessionModel,
     public val available: Set<com.opencapture.opencine.appkit.MonitorDisplaySection>,
     public val edit: ((com.opencapture.opencine.appkit.MonitorDisplayMode) -> Unit)?,
+    /** The host composes an on-picture focus accessory: its Focus Panel row shows. */
+    public val focusAccessory: Boolean = false,
 )
 
 /** An actual setting descriptor, including its observed selection and admitted write. */

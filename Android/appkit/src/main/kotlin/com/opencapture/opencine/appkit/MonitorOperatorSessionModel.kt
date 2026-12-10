@@ -49,7 +49,10 @@ public class MonitorOperatorSessionModel(
     private val displaySession = MonitorDisplaySession(MonitorDisplayMode.LIVE)
     public var editingMode: MonitorDisplayMode?
         get() = displaySession.editingMode
-        set(value) { displaySession.editingMode = value }
+        set(value) {
+            if (value != null && value != displaySession.editingMode) onEditingWillBegin()
+            displaySession.editingMode = value
+        }
     public var returnedMode: MonitorDisplayMode?
         get() = displaySession.returnedMode
         set(value) { displaySession.returnedMode = value }
@@ -62,10 +65,18 @@ public class MonitorOperatorSessionModel(
     public var locked: Boolean
         get() = displaySession.locked
         set(value) {
-            if (displaySession.locked != value) commandRevision.set(Any())
+            if (displaySession.locked != value) {
+                commandRevision.set(Any())
+                onLockWillChange(value)
+            }
             displaySession.locked = value
             if (value) zoomDialOpen = false
         }
+
+    /** Called synchronously before the interface lock changes, including direct assignment.
+     * One owner: the composing app assigns it once; a second assignment throws. */
+    public var onLockWillChange: (Boolean) -> Unit = {}
+        set(value) { hooks.claim("onLockWillChange"); field = value }
 
     /**
      * The zoom ruler is open. The joystick cluster, the status block and Go Live hide while it
@@ -84,6 +95,15 @@ public class MonitorOperatorSessionModel(
     /** Command has no assist-state twin; Live and Clean stay `assist.clean`, which assist filtering and
      * saved assist state already follow. */
     private var commandShown by mutableStateOf(false)
+    /** Called synchronously before an accepted display-mode change mutates presentation.
+     * One owner: the composing app assigns it once; a second assignment throws. */
+    public var onModeWillChange: (MonitorDisplayMode) -> Unit = {}
+        set(value) { hooks.claim("onModeWillChange"); field = value }
+    /** Called before a new chrome editor opens, including direct editing-mode assignment.
+     * One owner: the composing app assigns it once; a second assignment throws. */
+    public var onEditingWillBegin: () -> Unit = {}
+        set(value) { hooks.claim("onEditingWillBegin"); field = value }
+    private val hooks = MonitorSingleOwnerHooks()
     private var source: String? = null
     private var revision: Long = 0
     private var armJob: Job? = null
@@ -136,6 +156,7 @@ public class MonitorOperatorSessionModel(
     public fun cycle(): Boolean = MonitorDisplaySession.next(modes, mode)?.let(::select) ?: false
 
     public fun beginEditing(mode: MonitorDisplayMode): Unit {
+        if (mode != editingMode) onEditingWillBegin()
         shell.dismissCover()
         show(mode)
         displaySession.beginEditing(mode)
@@ -175,6 +196,7 @@ public class MonitorOperatorSessionModel(
     public fun close(): Unit { retire(); source = null }
 
     private fun show(next: MonitorDisplayMode) {
+        if (next != mode) onModeWillChange(next)
         if (commandShown != (next == MonitorDisplayMode.COMMAND)) commandShown = next == MonitorDisplayMode.COMMAND
         if (assist.clean != (next == MonitorDisplayMode.CLEAN)) assist.clean = next == MonitorDisplayMode.CLEAN
     }

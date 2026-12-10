@@ -61,6 +61,9 @@ public struct MonitorDisplayChrome: Equatable, Codable, Sendable {
         case color
         case storage
         case fps
+        /// An app's on-picture focus accessory (`MonitorOperatorFocusAccessoryViews`). Offered
+        /// only by a host that composes one; a running move shows its transport regardless.
+        case focusAccessory
 
         public var id: String { rawValue }
 
@@ -77,6 +80,7 @@ public struct MonitorDisplayChrome: Equatable, Codable, Sendable {
             case .zoomChip: "Zoom Chip"
             case .gimbalStick: "Gimbal Stick"
             case .focusBox: "Face Box"
+            case .focusAccessory: "Focus Panel"
             case .recReadout: "REC"
             case .timecode: "Timecode"
             case .format: "Format"
@@ -107,6 +111,8 @@ public struct MonitorDisplayChrome: Equatable, Codable, Sendable {
     public var zoomChip = true
     public var gimbalStick = true
     public var focusBox = true
+    /// Arrived after the other sections: a layout saved before it takes its mode's default.
+    public var focusAccessory = true
 
     public init(
         statusBar: Bool = true,
@@ -127,6 +133,7 @@ public struct MonitorDisplayChrome: Equatable, Codable, Sendable {
         zoomChip: Bool = true,
         gimbalStick: Bool = true,
         focusBox: Bool = true,
+        focusAccessory: Bool = true,
     ) {
         self.statusBar = statusBar
         self.toolBar = toolBar
@@ -146,13 +153,18 @@ public struct MonitorDisplayChrome: Equatable, Codable, Sendable {
         self.zoomChip = zoomChip
         self.gimbalStick = gimbalStick
         self.focusBox = focusBox
+        self.focusAccessory = focusAccessory
     }
 
     private enum CodingKeys: String, CodingKey {
         case statusBar, toolBar, cameraValues, lockButton, batteries, recReadout, timecode, format,
             codec, color, storage, fps, railRecord, railMedia, railSettings, zoomChip, gimbalStick,
-            focusBox
+            focusBox, focusAccessory
     }
+
+    /// The stock layout a decoder fills keys from that arrived after a layout was saved
+    /// (`MonitorDisplayPreferences` sets it per mode). Without it, the live default.
+    static let defaultsKey = CodingUserInfoKey(rawValue: "MonitorDisplayChrome.defaults")!
 
     /// Every pre-codec key is required (an incomplete blob keeps the whole-value fallback);
     /// `codec` arrived later, so a layout saved before it shows the codec chip.
@@ -176,6 +188,8 @@ public struct MonitorDisplayChrome: Equatable, Codable, Sendable {
         zoomChip = try c.decode(Bool.self, forKey: .zoomChip)
         gimbalStick = try c.decode(Bool.self, forKey: .gimbalStick)
         focusBox = try c.decode(Bool.self, forKey: .focusBox)
+        let defaults = decoder.userInfo[Self.defaultsKey] as? MonitorDisplayChrome ?? .liveDefaults
+        focusAccessory = try c.decodeIfPresent(Bool.self, forKey: .focusAccessory) ?? defaults.focusAccessory
     }
 
     public static let liveDefaults = MonitorDisplayChrome()
@@ -197,7 +211,8 @@ public struct MonitorDisplayChrome: Equatable, Codable, Sendable {
         railSettings: true,
         zoomChip: true,
         gimbalStick: true,
-        focusBox: true
+        focusBox: true,
+        focusAccessory: false
     )
 
     public func isVisible(_ section: Section) -> Bool {
@@ -213,6 +228,7 @@ public struct MonitorDisplayChrome: Equatable, Codable, Sendable {
         case .zoomChip: zoomChip
         case .gimbalStick: gimbalStick
         case .focusBox: focusBox
+        case .focusAccessory: focusAccessory
         case .recReadout: recReadout
         case .timecode: timecode
         case .format: format
@@ -236,6 +252,7 @@ public struct MonitorDisplayChrome: Equatable, Codable, Sendable {
         case .zoomChip: zoomChip.toggle()
         case .gimbalStick: gimbalStick.toggle()
         case .focusBox: focusBox.toggle()
+        case .focusAccessory: focusAccessory.toggle()
         case .recReadout: recReadout.toggle()
         case .timecode: timecode.toggle()
         case .format: format.toggle()
@@ -293,18 +310,18 @@ public final class MonitorDisplayPreferences: @unchecked Sendable {
     }
 
     public var live: MonitorDisplayChrome {
-        get { read(keys.live) ?? .liveDefaults }
+        get { read(keys.live, defaults: .liveDefaults) ?? .liveDefaults }
         set { write(newValue, key: keys.live) }
     }
 
     public var clean: MonitorDisplayChrome {
-        get { read(keys.clean) ?? .cleanDefaults }
+        get { read(keys.clean, defaults: .cleanDefaults) ?? .cleanDefaults }
         set { write(newValue, key: keys.clean) }
     }
 
     /// DISP 3's rail layout; stock (and not stored) when the app has no command key.
     public var command: MonitorDisplayChrome {
-        get { keys.command.flatMap(read) ?? .liveDefaults }
+        get { keys.command.flatMap { read($0, defaults: .liveDefaults) } ?? .liveDefaults }
         set { if let key = keys.command { write(newValue, key: key) } }
     }
 
@@ -319,9 +336,11 @@ public final class MonitorDisplayPreferences: @unchecked Sendable {
         return key.map { storage.data(forKey: $0) != nil } ?? false
     }
 
-    private func read(_ key: String) -> MonitorDisplayChrome? {
+    private func read(_ key: String, defaults: MonitorDisplayChrome) -> MonitorDisplayChrome? {
         guard let data = storage.data(forKey: key) else { return nil }
-        return try? JSONDecoder().decode(MonitorDisplayChrome.self, from: data)
+        let decoder = JSONDecoder()
+        decoder.userInfo[MonitorDisplayChrome.defaultsKey] = defaults
+        return try? decoder.decode(MonitorDisplayChrome.self, from: data)
     }
 
     private func write(_ value: MonitorDisplayChrome, key: String) {

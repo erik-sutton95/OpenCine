@@ -474,6 +474,12 @@
         public static let gimbalStickOpacity: CGFloat = 0.9
         public static var focusResetSize: CGFloat { 40 * scale }
         public static var focusResetGap: CGFloat { 24 * scale }
+        /// The on-picture focus accessory (`MonitorFocusAccessoryLayout`). Kotlin:
+        /// `LiveChromeMetrics.FOCUS_ACCESSORY`.
+        public static var focusAccessory: MonitorFocusAccessoryMetrics {
+            .init(inset: 12 * scale, topGap: 8 * scale, width: 300 * scale, compactHeight: 112 * scale,
+                expandedHeight: 420 * scale, minimumExpandedHeight: 232 * scale)
+        }
         public static var popupGap: CGFloat { 10 * scale }
         public static var topPickerGap: CGFloat { 8 * scale }
         /// Shortest side of the Pro Max / 6.8" board the HUD is authored against.

@@ -921,6 +921,7 @@ static var LiveChromeMetrics.auxiliaryButtonSize: CoreGraphics.CGFloat
 static var LiveChromeMetrics.chromeTop: CoreGraphics.CGFloat
 static var LiveChromeMetrics.displayButtonHeight: CoreGraphics.CGFloat
 static var LiveChromeMetrics.displayButtonWidth: CoreGraphics.CGFloat
+static var LiveChromeMetrics.focusAccessory: MonitorPresentation.MonitorFocusAccessoryMetrics
 static var LiveChromeMetrics.focusResetGap: CoreGraphics.CGFloat
 static var LiveChromeMetrics.focusResetSize: CoreGraphics.CGFloat
 static var LiveChromeMetrics.gimbalKnobSize: CoreGraphics.CGFloat

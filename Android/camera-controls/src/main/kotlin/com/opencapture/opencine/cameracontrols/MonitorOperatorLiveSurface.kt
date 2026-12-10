@@ -210,6 +210,7 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
     val chromeEdit = MonitorOperatorChromeEdit(host, session.editingMode, boxes)
     val bodyViews = MonitorOperatorBodyViews(focusDrive = views.focusDrive, dashboard = views.dashboard,
         resetFocus = views.resetFocus, comparison = views.comparison, motionCluster = views.motionCluster,
+        focusAccessory = views.focusAccessory,
         focusMarks = views.focusMarks, feedGestures = views.feedGestures, motion = views.motion, focusControls = { enabled ->
             source.exposure?.let { read ->
                 if (assist.evMeter && mode == MonitorDisplayMode.LIVE) {
@@ -259,6 +260,7 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
         scopePlacement = geometry.scopePlacement, scopeTransfer = assists.transfer,
         paletteFrameChanged = { paletteBounds = it }, transitionChanged = transitionChanged,
         statusHidden = session.zoomDialOpen,
+        focusAccessoryMounted = session.mounts(MonitorDisplaySection.FOCUS_ACCESSORY),
         picture = {
             CompositionLocalProvider(LocalMonitorOperatorChromeEdit provides chromeEdit) {
                 Box(Modifier.matchParentSize().then(if (command) Modifier.alpha(0f) else Modifier)) { picture() }
