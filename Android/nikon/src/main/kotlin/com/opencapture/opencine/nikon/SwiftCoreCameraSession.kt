@@ -1,6 +1,7 @@
 package com.opencapture.opencine.nikon
 
 import com.opencapture.opencine.core.CameraTimecode
+import com.opencapture.opencine.vocabulary.ControlRefusal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -117,6 +118,9 @@ internal interface SwiftCoreSessionBridge {
 
     fun setStillBurstBracket(connectionOwner: Long, active: Boolean): Int =
         NikonNative.RECORDING_COMMAND_TRANSPORT_FAILED
+
+    /** Raw `sessionHoldRemoteMode` result, in the `sessionApplyControl` codes. */
+    fun holdRemoteMode(connectionOwner: Long): Int = NikonNative.CONTROL_COMMAND_UNSUPPORTED
 
     /** Raw `sessionMFDrive` outcome; -1 is the native no-session sentinel. */
     fun mfDrive(connectionOwner: Long, towardNear: Boolean, pulses: Int): Int = -1
@@ -267,6 +271,9 @@ internal interface SwiftCoreSessionBridge {
 
         override fun setStillBurstBracket(connectionOwner: Long, active: Boolean): Int =
             NikonNative.sessionSetStillBurstBracket(connectionOwner, active)
+
+        override fun holdRemoteMode(connectionOwner: Long): Int =
+            NikonNative.sessionHoldRemoteMode(connectionOwner)
 
         override fun mfDrive(connectionOwner: Long, towardNear: Boolean, pulses: Int): Int =
             NikonNative.sessionMFDrive(connectionOwner, towardNear, pulses)
@@ -973,6 +980,27 @@ class SwiftCoreCameraSession internal constructor(
 
     override suspend fun setStillBurstBracket(active: Boolean) {
         runStillCommand { owner -> core.setStillBurstBracket(owner, active) }
+    }
+
+    override suspend fun holdRemoteMode() {
+        cameraCommandMutex.withLock {
+            if (_state.value !is CameraSessionState.Connected) {
+                throw CameraControlException.NotConnected
+            }
+            if (!core.isAvailable) {
+                throw CameraControlException.CoreUnavailable
+            }
+            val nativeResult =
+                try {
+                    withContext(cameraCommandDispatcher + NonCancellable) {
+                        connectionOwner?.let(core::holdRemoteMode) ?: NikonNative.CONTROL_COMMAND_NO_SESSION
+                    }
+                } catch (_: Throwable) {
+                    throw CameraControlException.TransportFailed
+                }
+            updateRoundTripMeasurement(force = true)
+            nativeResult.throwIfControlCommandFailed()
+        }
     }
 
     override suspend fun mfDrive(towardNear: Boolean, pulses: Int): MFDriveOutcome {
@@ -1728,6 +1756,18 @@ class SwiftCoreCameraSession internal constructor(
             NikonNative.CONTROL_COMMAND_REJECTED -> throw CameraControlException.CommandRejected
             NikonNative.CONTROL_COMMAND_READBACK_MISMATCH ->
                 throw CameraControlException.ReadbackMismatch
+            NikonNative.CONTROL_COMMAND_REFUSED_BUSY ->
+                throw CameraControlException.Refused(ControlRefusal.CAMERA_BUSY)
+            NikonNative.CONTROL_COMMAND_REFUSED_NOT_ALLOWED ->
+                throw CameraControlException.Refused(ControlRefusal.NOT_ALLOWED_NOW)
+            NikonNative.CONTROL_COMMAND_REFUSED_CONTROL_LOCKED ->
+                throw CameraControlException.Refused(ControlRefusal.CONTROL_LOCKED)
+            NikonNative.CONTROL_COMMAND_REFUSED_VALUE ->
+                throw CameraControlException.Refused(ControlRefusal.VALUE_NOT_ACCEPTED)
+            NikonNative.CONTROL_COMMAND_REFUSED_UNSUPPORTED ->
+                throw CameraControlException.Refused(ControlRefusal.NOT_SUPPORTED)
+            NikonNative.CONTROL_COMMAND_REFUSED_DIAL_OWNED ->
+                throw CameraControlException.Refused(ControlRefusal.SET_ON_CAMERA_DIAL)
             NikonNative.CONTROL_COMMAND_TRANSPORT_FAILED ->
                 throw CameraControlException.TransportFailed
             else -> throw CameraControlException.TransportFailed

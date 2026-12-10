@@ -236,6 +236,24 @@ object NikonNative {
     /** The write response was OK, but authoritative property readback did not match. */
     const val CONTROL_COMMAND_READBACK_MISMATCH: Int = 6
 
+    /** The camera answered Device_Busy (or a release-busy code): trying again can work. */
+    const val CONTROL_COMMAND_REFUSED_BUSY: Int = 7
+
+    /** The camera's current mode or state forbids the write (Access_Denied, Invalid_Status). */
+    const val CONTROL_COMMAND_REFUSED_NOT_ALLOWED: Int = 8
+
+    /** Access_Denied while the body's Control lock readback is on for this setting. */
+    const val CONTROL_COMMAND_REFUSED_CONTROL_LOCKED: Int = 9
+
+    /** The camera does not accept the value (Invalid_DeviceProp_Value or _Format). */
+    const val CONTROL_COMMAND_REFUSED_VALUE: Int = 10
+
+    /** The camera does not support the property (DeviceProp_Not_Supported). */
+    const val CONTROL_COMMAND_REFUSED_UNSUPPORTED: Int = 11
+
+    /** Access_Denied for a value this body keeps on its dial until remote mode. */
+    const val CONTROL_COMMAND_REFUSED_DIAL_OWNED: Int = 12
+
     /** A focus command completed and the camera accepted its operation sequence. */
     const val FOCUS_COMMAND_ACCEPTED: Int = 0
 
@@ -379,6 +397,12 @@ object NikonNative {
 
     /** Opens/closes the continuous-burst remote-mode bracket. */
     external fun sessionSetStillBurstBracket(connectionOwner: Long, active: Boolean): Int
+
+    /**
+     * Enters remote mode and holds it for the session, so a dial body hands its dial values to the
+     * app; a burst bracket closing no longer leaves it. Returns the [sessionApplyControl] results.
+     */
+    external fun sessionHoldRemoteMode(connectionOwner: Long): Int
 
     /**
      * One relative manual-focus drive with its classified outcome: 0 complete,
@@ -727,7 +751,7 @@ object NikonNative {
     /**
      * Writes a 0–5 star rating and returns the camera-confirmed star count
      * after readback (`>= 0`); `-1` when the write can't be attempted or fails
-     * without a response; or the NEGATED raw PTP response code (e.g. `-0x2013`
+     * without a response; or the NEGATED raw PTP response code (e.g. `-0x200F`
      * for a state-based Access Denied) when the body refuses, so the caller can
      * name the refusal. See `ratingWriteResult`. Blocking; call from IO.
      */

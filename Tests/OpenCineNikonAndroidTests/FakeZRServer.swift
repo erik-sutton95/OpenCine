@@ -768,6 +768,9 @@ final class FakeZRServer: @unchecked Sendable {
             options.onMFDriveActivation?()
             sendResponse(
                 connection, code: options.mfDriveResponseCode, transactionID: transactionID)
+        case .changeCameraMode:
+            // PC camera mode and remote mode both answer OK; the log records the switch.
+            sendResponse(connection, code: 0x2001, transactionID: transactionID)
         case .initiateCaptureRecInMedia:
             lock.lock()
             let captureResponse = options.stillCaptureResponseCode
