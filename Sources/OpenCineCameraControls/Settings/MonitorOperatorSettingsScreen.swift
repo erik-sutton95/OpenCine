@@ -185,7 +185,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
             if let stream = source.liveStream { LiveStreamSettingsSection(coordinator: stream, feedback: source.feedback) }
         case .assistTools, .assistPanels, .exposureMeter, .look: assistRow(row, source)
         case .cameraPresets, .gyro, .safety, .input, .gimbal, .joystick, .controller: controlsRow(row, source)
-        case .hdrPanel, .displaySections, .gyroLogs, .account, .cache: displayStorageRow(row, source)
+        case .hdrPanel, .displaySections, .gyroLogs, .account, .cache, .rawVideo: displayStorageRow(row, source)
         case .support, .diagnosticOptions, .projectLegal, .information: systemRow(row, source)
         }
     }
@@ -289,6 +289,16 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
             }
         case .account:
             if let account = source.account { MonitorSettingsConfiguredAccount(source: account) }
+        case .rawVideo:
+            if let raw = source.rawVideo {
+                MonitorSettingsRowCard(title: "Media") {
+                    MonitorSettingsSwitchInlineRow(title: "Show RAW Video", help: raw.help,
+                        showTopDivider: false, isOn: raw.value.wrappedValue, identifier: "monitor.media.rawVideo",
+                        feedback: source.feedback) {
+                        raw.value.wrappedValue.toggle()
+                    }
+                }
+            }
         default:
             if let cache = source.cache ?? libraryCache(source) {
                 MonitorSettingsCapturedCache(source: cache.source, cacheOriginals: cache.cacheOriginals?.value,

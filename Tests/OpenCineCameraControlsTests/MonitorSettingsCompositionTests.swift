@@ -153,6 +153,19 @@ final class MonitorSettingsCompositionTests: XCTestCase {
         }
     }
 
+    /// #440: Show RAW Video follows the cache on the Storage tab only where the host supplies it.
+    func testShowRawVideoRowIsOptionalAndFollowsTheStorageRows() {
+        let gyro = MonitorSettingsGyroSource(enabled: binding, status: "SIMULATED", available: false,
+            openLogs: {}, mountName: "SIMULATED mount", configureMount: {})
+        let raw = MonitorSettingsToggle(value: binding, help: MonitorSettingsToggle.rawVideoHelp)
+        for configuration in [typed(support: nil, information: nil, gyro: gyro), published(borrowed: true, gyro: gyro)] {
+            XCTAssertFalse(configuration.rows(.storage, library: false).contains(.rawVideo))
+            XCTAssertEqual(configuration.withRawVideo(raw).rows(.storage, library: false), [.gyroLogs, .rawVideo])
+            XCTAssertFalse(configuration.withRawVideo(nil).rows(.storage, library: false).contains(.rawVideo))
+        }
+        XCTAssertTrue(MonitorSettingsToggle.rawVideoHelp.contains("N-RAW and R3D masters whose proxy"))
+    }
+
     /// Camera presets lead the Controls tab only where the host supplies them, in every call form.
     func testCameraPresetsRowIsOptionalAndLeadsTheControlsTab() {
         let presets = CameraSettingsPresetsModel(store: CameraSettingsPresetStore(storage: storage), shell: shell)

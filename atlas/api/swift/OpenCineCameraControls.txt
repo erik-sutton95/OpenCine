@@ -333,6 +333,7 @@ func MonitorOperatorLiveScreenDecoder.attach(sampleBus: OpenCineApple.LiveFrameS
 func MonitorOperatorLiveScreenDecoder.stopSimulatorSample() -> ()
 func MonitorOperatorSettingsConfiguration.withCameraPresets(_: OpenCineAppKit.CameraSettingsPresetsModel?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withLiveStream(_: OpenCineAppKitApple.LiveStreamCoordinator?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
+func MonitorOperatorSettingsConfiguration.withRawVideo(_: MonitorSettingsToggle?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSignalOptions.offers(_: MonitorPresentation.MonitorAssistSelection) -> Swift.Bool
 func MonitorPeakingColor.swatch(_: Palette.Type)<Palette where Palette : LiveChromePalette> -> SwiftUI.Color
 func MonitorPlaybackPresentationSource.captureClose(owner: OpenCineAppKit.MonitorOperatorMediaModel<Self.Payload, Self.Look>) -> (() async -> Swift.Bool)?
@@ -1423,6 +1424,7 @@ static let MonitorSettingsCopy.virtualJoystickResponse: Swift.String
 static let MonitorSettingsCopy.virtualJoystickSize: Swift.String
 static let MonitorSettingsCopy.watcherPasscode: Swift.String
 static let MonitorSettingsDisplaySource.commonSections: Swift.Set<OpenCineAppKit.MonitorDisplayChrome.Section>
+static let MonitorSettingsToggle.rawVideoHelp: Swift.String
 static let MonitorZoomPresetRamp.interval: Foundation.TimeInterval
 static let NDAssist.accessibilityTitle: Swift.String
 static let NDAssist.baseSize: CoreFoundation.CGSize

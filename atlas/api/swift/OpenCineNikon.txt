@@ -1178,7 +1178,7 @@ init MediaStatus(gigabytesFree: Swift.Int, percentFree: Swift.Int, minutesRemain
 init MediaStatus(storage: PTPStorageInfo, codec: Swift.String?, resolution: Swift.String?, frameRate: Swift.Int?)
 init NikonAppleDiscoverySources(log: (Swift.String) -> Swift.Void)
 init NikonAppleDiscoverySources(usbBrowser: USBCameraDeviceBrowser, log: (Swift.String) -> Swift.Void)
-init NikonAppleGalleryProjectionPolicy(items: [NikonGallerySourceItem], now: Foundation.Date, calendar: Foundation.Calendar)
+init NikonAppleGalleryProjectionPolicy(items: [NikonGallerySourceItem], now: Foundation.Date, calendar: Foundation.Calendar, showsRawVideo: Swift.Bool)
 init NikonBodyCaptureFilter()
 init NikonBodyWake.DialFailure(underlying: any Swift.Error, wakeWorthy: Swift.Bool)
 init NikonBodyWake.SilentError(deviceName: Swift.String)
@@ -1852,9 +1852,11 @@ static func MediaClipDiscoveryDelta.compute(cachedHandles: Swift.Set<MediaObject
 static func MediaClipFilename.fileExtension(of: Swift.String) -> Swift.String
 static func MediaClipFilename.formatChip(for: Swift.String) -> MediaFormatChip?
 static func MediaClipFilename.isBrowsableMedia(_: Swift.String) -> Swift.Bool
+static func MediaClipFilename.isNRAW(_: Swift.String) -> Swift.Bool
 static func MediaClipFilename.isPhoto(_: Swift.String) -> Swift.Bool
 static func MediaClipFilename.isPlayableProxy(_: Swift.String) -> Swift.Bool
 static func MediaClipFilename.isR3D(_: Swift.String) -> Swift.Bool
+static func MediaClipFilename.isRawVideoMaster(_: Swift.String) -> Swift.Bool
 static func MediaClipFilename.mediaClassification(for: Swift.String) -> MediaContentClassification
 static func MediaClipFilename.playableProxyStems(in: [Swift.String]) -> Swift.Set<Swift.String>
 static func MediaClipFilename.safeCameraBasename(_: Swift.String) -> Swift.String?
@@ -2723,6 +2725,7 @@ var PTPLiveViewRotation.isVertical: Swift.Bool
 var PTPObjectInfo.isMediaLibraryObject: Swift.Bool
 var PTPObjectInfo.isMovie: Swift.Bool
 var PTPObjectInfo.isR3D: Swift.Bool
+var PTPObjectInfo.isRawVideoMaster: Swift.Bool
 var PTPObjectInfo.isStillImage: Swift.Bool
 var PTPObjectInfoError.errorDescription: Swift.String?
 var PTPObjectTransferCursor.isComplete: Swift.Bool
