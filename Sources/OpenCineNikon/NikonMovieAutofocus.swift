@@ -16,7 +16,8 @@ public struct NikonMovieAutofocus: Equatable, Sendable {
     /// AF tracking sensitivity, `1` (high) to `7` (low).
     public var trackingSensitivity: String?
 
-    public init(speed: String? = nil, applyWhen: String? = nil, trackingSensitivity: String? = nil) {
+    public init(speed: String? = nil, applyWhen: String? = nil, trackingSensitivity: String? = nil)
+    {
         self.speed = speed
         self.applyWhen = applyWhen
         self.trackingSensitivity = trackingSensitivity
@@ -49,6 +50,10 @@ public struct NikonMovieAutofocus: Equatable, Sendable {
         isWritable(isRecording: isRecording)
             ? nil : "The camera sets AF speed and tracking only between takes."
     }
+
+    /// What the shells show when the body refuses one of the three: never a control lock.
+    public static let refusedMessage =
+        "The camera refused the AF setting. It refuses AF speed and tracking during a take and in product review mode."
 
     /// `-5`, `0`, `+5`: signed, so the ladder reads slow to fast.
     public static func speedLabel(_ value: Int) -> String {
@@ -97,7 +102,9 @@ public struct NikonMovieAutofocus: Equatable, Sendable {
             next.speed = byte.map { Int(Int8(bitPattern: $0)) }
                 .flatMap { (-5...5).contains($0) ? Self.speedLabel($0) : nil }
         case .movieAFSpeedWhenToApply:
-            next.applyWhen = byte.flatMap { Int($0) < Self.applyOptions.count ? Self.applyOptions[Int($0)] : nil }
+            next.applyWhen = byte.flatMap {
+                Int($0) < Self.applyOptions.count ? Self.applyOptions[Int($0)] : nil
+            }
         case .movieAFTrackingSensitivity:
             next.trackingSensitivity = byte.flatMap { (1...7).contains($0) ? String($0) : nil }
         default:

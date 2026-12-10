@@ -27,6 +27,10 @@ object NikonMovieAutofocus {
     /** Whether the operator may change these settings now: the body refuses them during a take. */
     fun isWritable(isRecording: Boolean): Boolean = !isRecording
 
+    /** What the shells show when the body refuses one of the three: never a control lock. */
+    const val REFUSED_MESSAGE: String =
+        "The camera refused the AF setting. It refuses AF speed and tracking during a take and in product review mode."
+
     /** Why the pickers are locked, or null while they are writable. */
     fun lockedReason(isRecording: Boolean): String? =
         if (isWritable(isRecording)) null else "The camera sets AF speed and tracking only between takes."

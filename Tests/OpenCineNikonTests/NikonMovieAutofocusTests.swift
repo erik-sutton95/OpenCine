@@ -56,7 +56,8 @@ import Testing
             NikonMovieAutofocus.speedOptions
                 == ["-5", "-4", "-3", "-2", "-1", "0", "+1", "+2", "+3", "+4", "+5"])
         #expect(NikonMovieAutofocus.applyOptions == ["Always", "REC only"])
-        #expect(NikonMovieAutofocus.trackingSensitivityOptions == ["1", "2", "3", "4", "5", "6", "7"])
+        #expect(
+            NikonMovieAutofocus.trackingSensitivityOptions == ["1", "2", "3", "4", "5", "6", "7"])
         #expect(NikonMovieAutofocus.speedBase == "0")
         #expect(NikonMovieAutofocus.trackingSensitivityBase == "4")
     }
@@ -64,7 +65,8 @@ import Testing
     @Test func readbackFillsTheSnapshotAndUnknownStaysNil() {
         let empty = PTPCameraPropertySnapshot()
         #expect(empty.movieAutofocus == NikonMovieAutofocus())
-        let read = empty
+        let read =
+            empty
             .applying(property: .movieAFSpeed, data: Data([0xFD]))  // -3
             .applying(property: .movieAFSpeedWhenToApply, data: Data([1]))
             .applying(property: .movieAFTrackingSensitivity, data: Data([2]))
