@@ -47,14 +47,17 @@
             return true
         }
 
+        /// One card, as the other inspectors use (Compose twin: one `MonitorOptionGroup`): the saved
+        /// image at most 100 pt tall at its display aspect with 6 pt corners, the save action, its
+        /// status and, for a compatible reference, the comparison settings.
         public var body: some View {
             MonitorInspectorCard {
                 VStack(alignment: .leading, spacing: 0) {
                     if let saved = store.saved {
                         Image(decorative: saved.image, scale: 1)
                             .resizable().aspectRatio(saved.displayAspect, contentMode: .fit)
-                            .frame(maxWidth: .infinity, maxHeight: 100)
                             .clipShape(.rect(cornerRadius: 6))
+                            .frame(maxWidth: .infinity, idealHeight: 100, maxHeight: 100)
                             .accessibilityLabel(MonitorReferenceCopy.savedReference)
                     } else {
                         VStack(alignment: .leading, spacing: 5) {
