@@ -53,7 +53,7 @@ public fun rememberPhoneBatteryReadout(): PhoneBatteryReadout {
                 .getOrNull()
         if (sticky != null) readout = readPhoneBatteryReadout(sticky, manager)
         onDispose {
-            if (registered) runCatching { context.unregisterReceiver(receiver) }
+            if (registered) { val _ = runCatching { context.unregisterReceiver(receiver) } }
         }
     }
     return readout

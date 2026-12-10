@@ -155,7 +155,7 @@ class NikonMultiviewTest {
 
         // Nothing answers at .50: the dial fails.
         assertFailsWith<LinkDown> { opener.open("192.168.1.50", members = emptySet(), hostsInUse = emptySet()) }
-        runCatching { opener.open("192.168.1.50", members = emptySet(), hostsInUse = emptySet()) }
+        val _ = runCatching { opener.open("192.168.1.50", members = emptySet(), hostsInUse = emptySet()) }
         assertEquals(listOf(1_000.milliseconds, NikonMemberTiming.RECONNECT_SETTLE), network.sleeps)
     }
 

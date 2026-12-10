@@ -130,7 +130,7 @@ internal class LunaAccessPointRestore(
             }
             try {
                 val region = runCatching { LunaStationWire.countryCode(reply) }.getOrNull()
-                authorization.request(LunaStationWire.SET_WIFI_MODE, LunaStationWire.wifiMode(LunaStationWire.Mode.ACCESS_POINT, region), true)
+                val _ = authorization.request(LunaStationWire.SET_WIFI_MODE, LunaStationWire.wifiMode(LunaStationWire.Mode.ACCESS_POINT, region), true)
             } catch (error: Exception) {
                 rethrowCancellation(error)
                 return when (error) {

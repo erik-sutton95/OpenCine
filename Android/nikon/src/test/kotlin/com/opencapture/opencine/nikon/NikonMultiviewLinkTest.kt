@@ -531,7 +531,7 @@ class NikonMultiviewLinkTest {
         val gate = CompletableDeferred<Unit>()
         rig.connectGate = gate
         val work = assertIs<MultiviewRepairStep.Repair>(link.repair(Budget(2).context), "a lost link reopens")
-        val repair = launch { work.run() }
+        val repair = launch { val _ = work.run() }
         rig.until { rig.gateWaiting == 1 }
         repair.cancel() // the coordinator's repair deadline gave up on it
         gate.complete(Unit)

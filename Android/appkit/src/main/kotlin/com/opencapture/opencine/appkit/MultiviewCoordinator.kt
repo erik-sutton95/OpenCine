@@ -1403,7 +1403,7 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         try {
             networkScanJob?.let { job ->
                 job.cancel()
-                runCatching { job.join() }
+                val _ = runCatching { job.join() }
             }
             if (running) pendingReset = MultiviewStageJournal.cleanupTargets(pendingReset, savedCameras())
             persistStage()

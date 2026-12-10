@@ -139,7 +139,7 @@ public class MonitorMediaCacheDirectory(public val root: File,
                     }
                 }
                 if (shouldClose) {
-                    try { runCatching { close() } } finally { io.unlock() }
+                    try { val _ = runCatching { close() } } finally { io.unlock() }
                 }
             }
         }
@@ -152,7 +152,7 @@ public class MonitorMediaCacheDirectory(public val root: File,
                 // A busy owner observes closeRequested on release. Never wait on an
                 // IO worker or close concurrently with FileOutputStream.write.
                 if (io.tryLock()) {
-                    try { runCatching { close() } } finally { io.unlock() }
+                    try { val _ = runCatching { close() } } finally { io.unlock() }
                 }
             })
         }

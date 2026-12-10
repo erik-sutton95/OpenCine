@@ -232,7 +232,7 @@ public class MonitorOperatorCaptureSource(
             LiveSheet.AUDIO -> {
                 val service = host.audioService ?: return
                 val field = service.fields.firstOrNull() ?: return
-                if (field.isEditable) field.choices.firstOrNull { it.label == value }?.let { service.commit(it) }
+                if (field.isEditable) field.choices.firstOrNull { it.label == value }?.let { val _ = service.commit(it) }
             }
             LiveSheet.FORMAT -> {
                 if (CameraCommands.isPhotoMode(status.shootingMode)) return

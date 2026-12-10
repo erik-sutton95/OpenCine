@@ -257,7 +257,7 @@ public suspend fun <R, A, H> MonitorDeliveryModel.Companion.runBatch(
         lease = null
         withContext(NonCancellable) {
             try {
-                for (artifact in enteredArtifacts) runCatching { exporter.release(artifact) }
+                for (artifact in enteredArtifacts) { val _ = runCatching { exporter.release(artifact) } }
             } finally {
                 if (enteredLease != null && internet != null) internet.restoreEntered(enteredLease)
             }

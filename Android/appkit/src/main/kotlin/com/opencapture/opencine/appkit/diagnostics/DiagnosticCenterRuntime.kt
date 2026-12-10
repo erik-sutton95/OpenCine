@@ -318,7 +318,7 @@ public abstract class DiagnosticCenterRuntime<S>(
         source: DiagnosticJournal,
     ) {
         if (file == null || batch.isEmpty()) return
-        runCatching {
+        val _ = runCatching {
             val stamped = batch.joinToString("") { "${iso.format(Date())} $it\n" }
             file.appendText(stamped)
             val count = written.addAndGet(batch.size)

@@ -564,7 +564,7 @@ class SwiftCoreLiveFrameSource(
                     if (ends > maxConsecutiveRestarts) {
                         // Match iOS: after a few rapid LV deaths, escalate;
                         // leave the flow ended so the session can reconnect.
-                        runCatching { onStreamExhausted() }
+                        val _ = runCatching { onStreamExhausted() }
                         return@retryWhen false
                     }
                 }
@@ -607,7 +607,7 @@ class SwiftCoreLiveFrameSource(
                 // Last resort only: a failure the loop below does not catch is logged, never
                 // allowed to reach the default handler, which ends the process on Android.
                 val reportInsteadOfCrashing =
-                    CoroutineExceptionHandler { _, _ -> runCatching { onFailurePhase("liveViewFailed") } }
+                    CoroutineExceptionHandler { _, _ -> val _ = runCatching { onFailurePhase("liveViewFailed") } }
                 sharingScope.launch(reportInsteadOfCrashing) {
                     // The upstream is only collected while something downstream wants it, which is
                     // what `WhileSubscribed` bought before. `subscriptionCount` reproduces it
@@ -624,7 +624,7 @@ class SwiftCoreLiveFrameSource(
                             } catch (_: Throwable) {
                                 // A failed start (or any other pump failure) ends this stream only.
                                 // The loop stays alive so the next subscriber starts live view again.
-                                runCatching { onFailurePhase("liveViewFailed") }
+                                val _ = runCatching { onFailurePhase("liveViewFailed") }
                             }
                         }
                 }

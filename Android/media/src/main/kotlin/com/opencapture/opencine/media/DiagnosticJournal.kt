@@ -62,7 +62,7 @@ class DiagnosticJournal(
                         batch.clear()
                         batch.add(first)
                         pending.drainTo(batch, 31)
-                        runCatching { persistLines(ArrayList(batch)) }
+                        val _ = runCatching { persistLines(ArrayList(batch)) }
                     }
                 },
                 "opc.diag.journal",
