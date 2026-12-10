@@ -32,13 +32,26 @@ internal fun liveFocusInfoFromWire(
     return LiveFocusInfo(
         coordinateWidth = coordinateWidth,
         coordinateHeight = coordinateHeight,
-        result = liveFocusResultFromWire(focusResult),
+        result = liveFocusResultFromWire(focusResult and FOCUS_RESULT_MASK),
         subjectDetectionActive = subjectDetectionActive,
         trackingAFActive = trackingAFActive,
         selectedBoxIndex = selectedBoxIndex.takeIf { it in boxes.indices },
         boxes = boxes,
+        focusDriving = liveFocusDrivingFromWire(focusResult),
     )
 }
+
+/**
+ * The focus result int also carries header byte 41 (focus driving), so the three frame callbacks
+ * keep their JNI signatures: bits 0-1 the result, bit 2 set when driving is known, bit 3 driving.
+ * Swift twin: `LiveViewFocusWire.result`.
+ */
+private const val FOCUS_RESULT_MASK = 0b0011
+private const val FOCUS_DRIVING_KNOWN = 0b0100
+private const val FOCUS_DRIVING = 0b1000
+
+private fun liveFocusDrivingFromWire(value: Int): Boolean? =
+    if (value and FOCUS_DRIVING_KNOWN == 0) null else value and FOCUS_DRIVING != 0
 
 /** Converts one additive Swift callback's already-normalized level primitives. */
 internal fun liveCameraLevelFromWire(

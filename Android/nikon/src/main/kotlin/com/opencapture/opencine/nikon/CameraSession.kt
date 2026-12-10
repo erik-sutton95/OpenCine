@@ -1202,6 +1202,15 @@ public interface CameraSession {
     }
 
     /**
+     * Moves the autofocus area to [point] with an explicit [style] instead of the operator's: a
+     * focus pull asks for Cinematic (let continuous AF rack) or Instant (drive AF at each mark).
+     * A session without styles moves the point as [changeAfArea] does.
+     */
+    @Throws(CameraFocusException::class)
+    public suspend fun changeAfArea(point: CameraFocusPoint, style: TouchFocusStyle): Boolean =
+        changeAfArea(point)
+
+    /**
      * Sets what a later [changeAfArea] does besides moving the point: the operator's touch focus
      * style. The shared core applies it with the body's focus mode; it persists across reconnects
      * of this session. A session without autofocus ignores it.

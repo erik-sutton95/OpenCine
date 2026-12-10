@@ -180,7 +180,8 @@ public struct PTPLiveViewFocusInfo: Equatable, Sendable {
         subjectDetectionActive: Bool,
         trackingAFActive: Bool = false,
         selectedBoxIndex: Int?,
-        boxes: [PTPLiveViewAFBox]
+        boxes: [PTPLiveViewAFBox],
+        focusDriving: Bool? = nil
     ) {
         self.coordinateWidth = coordinateWidth
         self.coordinateHeight = coordinateHeight
@@ -189,6 +190,7 @@ public struct PTPLiveViewFocusInfo: Equatable, Sendable {
         self.trackingAFActive = trackingAFActive
         self.selectedBoxIndex = selectedBoxIndex
         self.boxes = boxes
+        self.focusDriving = focusDriving
     }
 
     /// The coordinate space `boxes` are expressed in (the header's "whole size").
@@ -206,6 +208,9 @@ public struct PTPLiveViewFocusInfo: Equatable, Sendable {
     public let selectedBoxIndex: Int?
     /// The active AF point / detected-subject boxes.
     public let boxes: [PTPLiveViewAFBox]
+    /// Whether the body's AF is moving the lens now (header byte 41 on every Z body); nil when the
+    /// byte holds neither documented value. A focus pull starts each hold when this returns false.
+    public let focusDriving: Bool?
 
     /// True when the body reports an active subject-tracking lock — header tracking status and/or
     /// face/eye box selection while subject detection is on.
@@ -423,6 +428,7 @@ public enum PTPLiveViewObject {
     private enum HeaderOffset {
         static let wholeWidth = 16  // BE uint16 — AF coordinate-space width  (e.g. 6048)
         static let wholeHeight = 18  // BE uint16 — AF coordinate-space height (e.g. 3400)
+        static let focusDriving = 41  // uint8: 0 not driving, 1 driving
         static let focusResult = 42  // uint8 — 2 = focused, 1 = not focused
         static let subjectActive = 43  // uint8 — 1 = subject/face detection driving AF
         static let areaCount = 44  // uint8 — number of AF / subject boxes that follow
@@ -533,6 +539,12 @@ public enum PTPLiveViewObject {
             case 1: .notFocused
             default: .unknown
             }
+        let focusDriving: Bool? =
+            switch bytes[HeaderOffset.focusDriving] {
+            case 0: false
+            case 1: true
+            default: nil
+            }
         let subjectActive = bytes[HeaderOffset.subjectActive] == 1
         let areaCount = Int(bytes[HeaderOffset.areaCount])
         let selectedIndex = Int(bytes[HeaderOffset.selectedIndex])
@@ -567,7 +579,8 @@ public enum PTPLiveViewObject {
             subjectDetectionActive: subjectActive,
             trackingAFActive: trackingAFActive,
             selectedBoxIndex: selected,
-            boxes: boxes
+            boxes: boxes,
+            focusDriving: focusDriving
         )
     }
 
