@@ -82,6 +82,7 @@ public final class com/opencapture/monitorui/LiveChromeMetrics {
 	public final fun getCONTROL_H ()F
 	public final fun getDISP_H ()F
 	public final fun getDISP_W ()F
+	public final fun getFOCUS_ACCESSORY ()Lcom/opencapture/monitorui/MonitorFocusAccessoryMetrics;
 	public final fun getFOCUS_RESET ()F
 	public final fun getFOCUS_RESET_GAP ()F
 	public final fun getINFO_PILL_HUG ()F
@@ -1560,23 +1561,51 @@ public final class com/opencapture/monitorui/MonitorFloatingDrag {
 public final class com/opencapture/monitorui/MonitorFocusAccessoryLayout {
 	public static final field $stable I
 	public static final field Companion Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout$Companion;
-	public fun <init> (Lcom/opencapture/monitorui/MonitorRect;ZLcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorScopePoint;)V
-	public synthetic fun <init> (Lcom/opencapture/monitorui/MonitorRect;ZLcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorScopePoint;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/monitorui/MonitorRect;ZLcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;)V
 	public final fun component1 ()Lcom/opencapture/monitorui/MonitorRect;
 	public final fun component2 ()Z
-	public final fun copy (Lcom/opencapture/monitorui/MonitorRect;ZLcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorScopePoint;)Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout;
-	public static synthetic fun copy$default (Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout;Lcom/opencapture/monitorui/MonitorRect;ZLcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorScopePoint;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout;
+	public final fun component3 ()Lcom/opencapture/monitorui/MonitorRect;
+	public final fun component4 ()Lcom/opencapture/monitorui/MonitorRect;
+	public final fun copy (Lcom/opencapture/monitorui/MonitorRect;ZLcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;)Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout;
+	public static synthetic fun copy$default (Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout;Lcom/opencapture/monitorui/MonitorRect;ZLcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun frame (Lcom/opencapture/monitorui/MonitorScopePoint;)Lcom/opencapture/monitorui/MonitorRect;
+	public final fun getBounds ()Lcom/opencapture/monitorui/MonitorRect;
+	public final fun getCanvas ()Lcom/opencapture/monitorui/MonitorRect;
+	public final fun getCenter ()Lcom/opencapture/monitorui/MonitorScopePoint;
 	public final fun getCompact ()Z
 	public final fun getFrame ()Lcom/opencapture/monitorui/MonitorRect;
+	public final fun getPortrait ()Z
 	public fun hashCode ()I
-	public final fun movedBy (FF)Lcom/opencapture/monitorui/MonitorScopePoint;
+	public final fun stored (Lcom/opencapture/monitorui/MonitorScopePoint;)Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/opencapture/monitorui/MonitorFocusAccessoryLayout$Companion {
-	public final fun resolve (Lcom/opencapture/monitorui/MonitorFieldLayout;FFFZLcom/opencapture/monitorui/MonitorScopePoint;)Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout;
-	public static synthetic fun resolve$default (Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout$Companion;Lcom/opencapture/monitorui/MonitorFieldLayout;FFFZLcom/opencapture/monitorui/MonitorScopePoint;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout;
+	public final fun resolve (Lcom/opencapture/monitorui/MonitorFieldLayout;FFFZLcom/opencapture/monitorui/MonitorScopeStoredCenter;Lcom/opencapture/monitorui/MonitorFocusAccessoryMetrics;)Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout;
+	public static synthetic fun resolve$default (Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout$Companion;Lcom/opencapture/monitorui/MonitorFieldLayout;FFFZLcom/opencapture/monitorui/MonitorScopeStoredCenter;Lcom/opencapture/monitorui/MonitorFocusAccessoryMetrics;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorFocusAccessoryLayout;
+}
+
+public final class com/opencapture/monitorui/MonitorFocusAccessoryMetrics {
+	public static final field $stable I
+	public fun <init> (FFFFFF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun component5 ()F
+	public final fun component6 ()F
+	public final fun copy (FFFFFF)Lcom/opencapture/monitorui/MonitorFocusAccessoryMetrics;
+	public static synthetic fun copy$default (Lcom/opencapture/monitorui/MonitorFocusAccessoryMetrics;FFFFFFILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorFocusAccessoryMetrics;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCompactHeight ()F
+	public final fun getExpandedHeight ()F
+	public final fun getInset ()F
+	public final fun getMinimumExpandedHeight ()F
+	public final fun getTopGap ()F
+	public final fun getWidth ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/opencapture/monitorui/MonitorFocusCoordinate {

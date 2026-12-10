@@ -1926,8 +1926,8 @@ public final class com/opencapture/opencine/appkit/MonitorDisplayChrome {
 	public static final field $stable I
 	public static final field Companion Lcom/opencapture/opencine/appkit/MonitorDisplayChrome$Companion;
 	public fun <init> ()V
-	public fun <init> (ZZZZZZZZZZZZZZZZZZ)V
-	public synthetic fun <init> (ZZZZZZZZZZZZZZZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZZZZZZZZZZZZZZZZZZZ)V
+	public synthetic fun <init> (ZZZZZZZZZZZZZZZZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
 	public final fun component10 ()Z
 	public final fun component11 ()Z
@@ -1938,6 +1938,7 @@ public final class com/opencapture/opencine/appkit/MonitorDisplayChrome {
 	public final fun component16 ()Z
 	public final fun component17 ()Z
 	public final fun component18 ()Z
+	public final fun component19 ()Z
 	public final fun component2 ()Z
 	public final fun component3 ()Z
 	public final fun component4 ()Z
@@ -1946,13 +1947,14 @@ public final class com/opencapture/opencine/appkit/MonitorDisplayChrome {
 	public final fun component7 ()Z
 	public final fun component8 ()Z
 	public final fun component9 ()Z
-	public final fun copy (ZZZZZZZZZZZZZZZZZZ)Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;ZZZZZZZZZZZZZZZZZZILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
+	public final fun copy (ZZZZZZZZZZZZZZZZZZZ)Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;ZZZZZZZZZZZZZZZZZZZILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBatteries ()Z
 	public final fun getCameraValues ()Z
 	public final fun getCodec ()Z
 	public final fun getColor ()Z
+	public final fun getFocusAccessory ()Z
 	public final fun getFocusBox ()Z
 	public final fun getFormat ()Z
 	public final fun getFps ()Z
@@ -2029,6 +2031,7 @@ public final class com/opencapture/opencine/appkit/MonitorDisplaySection : java/
 	public static final field CAMERA_VALUES Lcom/opencapture/opencine/appkit/MonitorDisplaySection;
 	public static final field CODEC Lcom/opencapture/opencine/appkit/MonitorDisplaySection;
 	public static final field COLOR Lcom/opencapture/opencine/appkit/MonitorDisplaySection;
+	public static final field FOCUS_ACCESSORY Lcom/opencapture/opencine/appkit/MonitorDisplaySection;
 	public static final field FOCUS_BOX Lcom/opencapture/opencine/appkit/MonitorDisplaySection;
 	public static final field FORMAT Lcom/opencapture/opencine/appkit/MonitorDisplaySection;
 	public static final field FPS Lcom/opencapture/opencine/appkit/MonitorDisplaySection;
@@ -3636,7 +3639,7 @@ public final class com/opencapture/opencine/appkit/MonitorOperatorCaptureState {
 }
 
 public final class com/opencapture/opencine/appkit/MonitorOperatorDisplaySectionsKt {
-	public static final fun MonitorOperatorDisplaySections (Ljava/util/List;Lkotlin/jvm/functions/Function1;Lcom/opencapture/opencine/appkit/MonitorAssistState;Lkotlin/jvm/functions/Function2;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorOperatorDisplaySections (Ljava/util/List;Lkotlin/jvm/functions/Function1;Lcom/opencapture/opencine/appkit/MonitorAssistState;Lkotlin/jvm/functions/Function2;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ZLandroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/opencapture/opencine/appkit/MonitorOperatorLiveReadout {

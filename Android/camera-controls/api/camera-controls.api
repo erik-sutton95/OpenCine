@@ -2556,9 +2556,11 @@ public final class com/opencapture/opencine/cameracontrols/MonitorOperatorDelive
 
 public final class com/opencapture/opencine/cameracontrols/MonitorOperatorDisplaySource {
 	public static final field $stable I
-	public fun <init> (Lcom/opencapture/opencine/appkit/MonitorOperatorSessionModel;Ljava/util/Set;Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Lcom/opencapture/opencine/appkit/MonitorOperatorSessionModel;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Z)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/appkit/MonitorOperatorSessionModel;Ljava/util/Set;Lkotlin/jvm/functions/Function1;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAvailable ()Ljava/util/Set;
 	public final fun getEdit ()Lkotlin/jvm/functions/Function1;
+	public final fun getFocusAccessory ()Z
 	public final fun getSession ()Lcom/opencapture/opencine/appkit/MonitorOperatorSessionModel;
 }
 
@@ -2587,12 +2589,14 @@ public final class com/opencapture/opencine/cameracontrols/MonitorOperatorExposu
 
 public final class com/opencapture/opencine/cameracontrols/MonitorOperatorFocusAccessoryViews {
 	public static final field $stable I
-	public fun <init> (ZZLkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lcom/opencapture/monitorui/MonitorScopePoint;)V
-	public synthetic fun <init> (ZZLkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lcom/opencapture/monitorui/MonitorScopePoint;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZZLkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lcom/opencapture/monitorui/MonitorScopeStoredCenter;Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
+	public synthetic fun <init> (ZZLkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lcom/opencapture/monitorui/MonitorScopeStoredCenter;Lcom/opencapture/monitorui/MonitorScopeStoredCenter;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getActive ()Z
 	public final fun getCompact ()Lkotlin/jvm/functions/Function2;
 	public final fun getExpanded ()Lkotlin/jvm/functions/Function3;
-	public final fun getPosition ()Lcom/opencapture/monitorui/MonitorScopePoint;
+	public final fun getPosition ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
+	public final fun getPositionPortrait ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
+	public final fun getStorePosition ()Lkotlin/jvm/functions/Function2;
 	public final fun isExpanded ()Z
 }
 
