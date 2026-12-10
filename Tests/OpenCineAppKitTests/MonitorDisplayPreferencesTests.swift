@@ -6,7 +6,7 @@ import Testing
     private let identifiers = [
         "statusBar", "toolBar", "cameraValues", "lockButton", "batteries", "railRecord",
         "railMedia", "railSettings", "zoomChip", "gimbalStick", "focusBox", "recReadout",
-        "timecode", "format", "codec", "color", "storage", "fps",
+        "timecode", "format", "codec", "color", "storage", "fps", "focusAccessory",
     ]
     private let legacyIdentifiers = [
         "statusBar", "toolBar", "cameraValues", "lockButton", "batteries", "railRecord",
@@ -28,7 +28,7 @@ import Testing
         #expect(MonitorDisplayChrome.Section.allCases.allSatisfy(MonitorDisplayChrome.liveDefaults.isVisible))
         #expect(MonitorDisplayChrome.Section.allCases.filter {
             !MonitorDisplayChrome.cleanDefaults.isVisible($0)
-        }.map(\.rawValue) == ["statusBar", "toolBar", "cameraValues", "lockButton"])
+        }.map(\.rawValue) == ["statusBar", "toolBar", "cameraValues", "lockButton", "focusAccessory"])
     }
 
     @Test func chromeEncodingKeepsEveryKeyAndFalseValues() throws {
@@ -47,6 +47,26 @@ import Testing
         let decoded = try JSONDecoder().decode(MonitorDisplayChrome.self,
             from: JSONSerialization.data(withJSONObject: legacy))
         #expect(!decoded.statusBar && decoded.codec && decoded.focusBox)
+    }
+
+    /// A layout saved before the Focus Panel existed takes its mode's default: on in Live, off in
+    /// Clean, while every stored choice stays.
+    @Test func layoutSavedBeforeTheFocusPanelTakesItsModeDefault() throws {
+        let domain = "opencine-display-tests." + UUID().uuidString
+        let storage = try #require(UserDefaults(suiteName: domain))
+        defer { storage.removePersistentDomain(forName: domain) }
+        let keys = MonitorDisplayPreferences.Keys(live: "legacy.live", clean: "legacy.clean", command: "legacy.command")
+        var legacy = [String: Bool](uniqueKeysWithValues: (legacyIdentifiers + ["codec"]).map { ($0, true) })
+        legacy["statusBar"] = false
+        let data = try JSONSerialization.data(withJSONObject: legacy)
+        for key in [keys.live, keys.clean, try #require(keys.command)] { storage.set(data, forKey: key) }
+        let store = MonitorDisplayPreferences(storage: storage, keys: keys)
+        #expect(store.live.focusAccessory && store.command.focusAccessory && !store.clean.focusAccessory)
+        #expect(!store.live.statusBar && !store.clean.statusBar && store.clean.focusBox)
+        var clean = store.clean
+        clean.toggle(.focusAccessory)
+        store.clean = clean
+        #expect(MonitorDisplayPreferences(storage: storage, keys: keys).clean.focusAccessory)
     }
 
     @Test func absentLayoutsReadWithoutWritingAndExplicitOffSurvivesReload() throws {
