@@ -1,20 +1,23 @@
 import Foundation
 
 /// Readiness polling selected once when a focus-rack controller captures its session access.
-public enum NikonFocusRackCadence: Sendable {
-    /// Existing cadence for callers that have not opted into faster rack qualification.
-    case standard
-    /// Finer early Busy polling; requires optical qualification on the selected lens and link.
-    case fastExperimental
-
-    fileprivate var earlyWaitCount: Int { self == .standard ? 6 : 24 }
-    fileprivate var earlyWaitSeconds: Double { self == .standard ? 0.02 : 0.005 }
+/// Only the standard cadence is public; finer polling stays inside the package until it is
+/// optically qualified on the selected lens and link.
+public struct NikonFocusRackCadence: Equatable, Sendable {
+    fileprivate let earlyWaitCount: Int
+    fileprivate let earlyWaitSeconds: Double
     fileprivate var pollLimit: Int { earlyWaitCount + 11 }
+
+    /// Existing cadence for callers that have not opted into faster rack qualification.
+    public static let standard = NikonFocusRackCadence(earlyWaitCount: 6, earlyWaitSeconds: 0.02)
+    /// Finer early Busy polling; requires optical qualification on the selected lens and link.
+    package static let fastExperimental = NikonFocusRackCadence(
+        earlyWaitCount: 24, earlyWaitSeconds: 0.005)
 }
 
 /// A single completed focus-rack chunk, or the reason its displacement cannot be trusted.
 /// Command completion never establishes an absolute optical focus position.
-public enum NikonFocusRackDriveOutcome: Codable, Equatable, Sendable {
+public enum NikonFocusRackDriveOutcome: Equatable, Sendable {
     /// Readiness confirmed that the requested chunk completed.
     case complete
     /// Travel ended before the requested displacement could be established.
@@ -31,20 +34,6 @@ public enum NikonFocusRackDriveOutcome: Codable, Equatable, Sendable {
     case cancelledBeforeActivation
     /// The activation received an explicit non-OK response, preserving its raw code.
     case activationRejected(UInt16)
-
-    /// Stable scalar representation shared with the optional Android session API.
-    public var wireValue: Int32 {
-        switch self {
-        case .complete: 0
-        case .endOfTravel: 1
-        case .stepTooSmall: 2
-        case .cancelledReady: 3
-        case .cancelledUnconfirmed: 4
-        case .uncertain: 5
-        case .cancelledBeforeActivation: 6
-        case .activationRejected(let code): 0x10000 | Int32(code)
-        }
-    }
 }
 
 /// One run's stop receipt. Requesting stop takes no camera or transaction lock.

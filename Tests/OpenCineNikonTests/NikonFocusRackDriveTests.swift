@@ -257,18 +257,4 @@ struct NikonFocusRackDriveTests {
         machine.received(.ok)
         #expect(machine.next(stopRequested: true) == .finished(.cancelledReady))
     }
-
-    @Test func outcomesRoundTripAndPinTheAndroidWire() throws {
-        let cases: [NikonFocusRackDriveOutcome] = [
-            .complete, .endOfTravel, .stepTooSmall, .cancelledReady, .cancelledUnconfirmed,
-            .uncertain, .cancelledBeforeActivation, .activationRejected(0x2019),
-        ]
-        #expect(cases.map(\.wireValue) == [0, 1, 2, 3, 4, 5, 6, 0x12019])
-        for outcome in cases {
-            #expect(
-                try JSONDecoder().decode(
-                    NikonFocusRackDriveOutcome.self, from: JSONEncoder().encode(outcome)) == outcome
-            )
-        }
-    }
 }

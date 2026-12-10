@@ -390,7 +390,9 @@ thread-safe revocable receipt. Revoke it and publish stop before enqueueing life
 Activation checks it again inside the transport gate; admitted cancellation and readiness
 cleanup can finish after revocation. Recording stop and disconnect publish current-run stop
 before waiting for command ownership. Pause stops dispatch and waits for completion without
-cancelling the native run.
+cancelling the native run. Apps get the standard readiness cadence
+(`NikonFocusRackCadence.standard`); the finer early Busy polling stays package-internal until it
+is optically qualified on a lens and link.
 
 `refreshSafety` returns only newly decoded focus/lens fields after actual `DeviceReady` OK.
 The controller owns freshness timestamps and must use one monotonic clock for scheduling,
