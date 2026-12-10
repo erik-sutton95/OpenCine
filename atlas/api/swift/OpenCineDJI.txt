@@ -80,6 +80,9 @@ case LinkRepair.rebindUDP
 case LinkRepair.rehandshake
 case LinkRepair.rejoinSoftAP
 case LinkRepair.resendEnable
+case LivestreamCommands.Codec.h264
+case LivestreamCommands.Codec.hevc
+case LivestreamCommands.Failure.urlTooLong
 case MediaLiveResume.Action.done
 case MediaLiveResume.Action.enableLiveView
 case MediaLiveResume.Action.exhausted
@@ -93,6 +96,12 @@ case MulticamStationPolicy.Decision.alreadyStation
 case MulticamStationPolicy.Decision.reject
 case MulticamStationPolicy.Decision.setAndVerify
 case MulticamStationPolicy.Decision.setWithoutReadback
+case MultiviewFailure.message(Swift.String)
+case MultiviewFailure.network
+case MultiviewFailure.pairingDeferred
+case MultiviewFailure.rejected
+case MultiviewFailure.timeout
+case MultiviewFailure.unavailable
 case StationJoin.Failure.hotspotUnavailable
 case StationJoin.Failure.joinRejected
 case StationJoin.Failure.joinSilent
@@ -138,6 +147,7 @@ enum DJILook
 enum DJIMediaHTTPError: Error, Sendable
 enum DJIMonitorColorProfile
 enum DJISetup: Equatable, Sendable
+enum DJIStreamPublishing
 enum Duml
 enum DumlTransport
 enum DumlTransport.PktType: Equatable, Hashable, RawRepresentable
@@ -151,6 +161,9 @@ enum GlamourEffect
 enum LinkDiagnoser
 enum LinkFailure: Equatable, Hashable, Sendable
 enum LinkRepair: Equatable, Hashable, Sendable
+enum LivestreamCommands
+enum LivestreamCommands.Codec: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum LivestreamCommands.Failure: Equatable, Error, Hashable, Sendable
 enum MediaLiveResume.Action: Equatable, Hashable, Sendable
 enum MediaLiveResume: Sendable
 enum MediaManifest
@@ -163,6 +176,8 @@ enum MulticamStationPolicy
 enum MulticamStationPolicy.Decision: Equatable, Hashable
 enum MulticamSupport
 enum MulticamWiFiScan
+enum MultiviewFailure: Equatable, Error, LocalizedError, Sendable
+enum MultiviewPairing
 enum StationJoin.Failure: Equatable, Error, Hashable, LocalizedError, Sendable
 enum StationJoin.Outcome: Equatable, Hashable, Sendable
 enum SubscribePush
@@ -204,6 +219,7 @@ extension OpenCineMotion.GimbalWaypoint
 extension OpenCineMotion.GimbalWaypointOverlay
 extension OpenCineMotion.HeadTrack
 extension OpenCineMotion.HeadTrackNative
+extension OpenCineMotion.HeadTrackStop
 extension OpenCineMotion.LevelReading
 extension OpenCineMotion.MotionCapabilities
 extension OpenCineMotion.NativeProgramZoomCommand
@@ -345,6 +361,7 @@ func MultiviewRecovery.fail() -> ()
 func ShootingMode.wireByte(for: OpenCineCameraVocabulary.CameraModel?) -> Swift.UInt8
 func StationJoin.run(isolation: (any _Concurrency.Actor)?, identity: [Swift.UInt8], exchange: (Duml.Frame, Foundation.TimeInterval) async throws -> Duml.Frame, send: (Duml.Frame) -> Swift.Void, next: () -> Swift.UInt16, status: (Swift.String) -> Swift.Void, hotspotReady: () -> Swift.Bool, verifyOnNetwork: () async throws -> Swift.Bool, log: (Swift.String) -> Swift.Void, sleep: ((Foundation.TimeInterval) async throws -> Swift.Void)?) async throws -> StationJoin.Outcome
 func VideoFormat.setPayload(shootingMode: OpenCineCameraVocabulary.ShootingMode?) -> [Swift.UInt8]
+func restoreCameraWiFiWithRetry(isolation: (any _Concurrency.Actor)?, waitBetween: () async -> Swift.Void, attempt: () async throws -> Swift.Bool) async -> Swift.Bool
 init CameraAudioAdjustment(raw: Swift.UInt8)
 init CameraModel(name: Swift.String)
 init CameraPathRecovery()
@@ -544,6 +561,7 @@ static func DJILook.rec709LookCurve(_: OpenCineMedia.MonitorTransfer) -> [Swift.
 static func DJILook.rec709LookIRE(encoded: Swift.Double, transfer: OpenCineMedia.MonitorTransfer) -> Swift.Double?
 static func DJIMonitorColorProfile.inferredTransfer(minByte: Swift.UInt8, maxByte: Swift.UInt8, fallback: OpenCineMedia.MonitorTransfer) -> OpenCineMedia.MonitorTransfer
 static func DJIScopeExposureCeiling.referenceClipByte(transfer: OpenCineMedia.MonitorTransfer) -> Swift.Int
+static func DJIStreamPublishing.capability(for: OpenCineCameraVocabulary.CameraModel) -> OpenCineCore.CameraStreamPublishing?
 static func Duml.crc16(_: Swift.ArraySlice<Swift.UInt8>) -> Swift.UInt16
 static func Duml.crc16(_: [Swift.UInt8]) -> Swift.UInt16
 static func Duml.crc8(_: Swift.ArraySlice<Swift.UInt8>) -> Swift.UInt8
@@ -552,6 +570,7 @@ static func Duml.encode(_: Duml.Frame) -> [Swift.UInt8]
 static func Duml.hex(_: [Swift.UInt8], limit: Swift.Int) -> Swift.String
 static func Duml.isCommandReply(_: Swift.UInt8) -> Swift.Bool
 static func Duml.isLiveCameraControl(set: Swift.UInt8, cmd: Swift.UInt8) -> Swift.Bool
+static func Duml.isLiveCameraRead(_: Duml.Frame) -> Swift.Bool
 static func Duml.opcodeKey(set: Swift.UInt8, cmd: Swift.UInt8) -> Swift.UInt16
 static func Duml.packString(_: Swift.String) -> [Swift.UInt8]
 static func Duml.shouldHoldReply(set: Swift.UInt8, cmd: Swift.UInt8) -> Swift.Bool
@@ -611,12 +630,19 @@ static func GimbalWaypointOverlay.project(waypoint: OpenCineMotion.GimbalWaypoin
 static func GlamourEffect.blob(fromGetReply: [Swift.UInt8]) -> [Swift.UInt8]?
 static func GlamourEffect.disabled(_: [Swift.UInt8]) -> [Swift.UInt8]?
 static func GlamourEffect.isEnabled(_: [Swift.UInt8]) -> Swift.Bool
+static func HeadTrackStop.gimbalMode(_: OpenCineCameraVocabulary.GimbalMode) -> OpenCineMotion.HeadTrackStop?
 static func Hevc.stripDjiMarker(_: [Swift.UInt8]) -> [Swift.UInt8]
 static func LinkDiagnoser.agrees(watchdog: OpenCineCameraVocabulary.FeedWatchdog.Action, repair: LinkRepair) -> Swift.Bool
 static func LinkDiagnoser.diagnose(_: OpenCineCameraVocabulary.FeedWatchdog.Snapshot) -> LinkFailure
 static func LinkDiagnoser.diagnose(pathReady: Swift.Bool, bleNotifyAge: Foundation.TimeInterval?, videoAge: Foundation.TimeInterval?, statusAge: Foundation.TimeInterval?, flowHealthy: Swift.Bool, decoderFailed: Swift.Bool, udpReceiveAlive: Swift.Bool, hadVideo: Swift.Bool, secondsSinceLastEnable: Foundation.TimeInterval?, secondsSinceFocusTrackSet: Foundation.TimeInterval?, secondsSinceZoomSet: Foundation.TimeInterval?, zoomPinchActive: Swift.Bool, secondsSinceGimbalThrow: Foundation.TimeInterval?, gimbalStickHeld: Swift.Bool, presentAge: Foundation.TimeInterval?, secondsSinceCameraSet: Foundation.TimeInterval?) -> LinkFailure
 static func LinkDiagnoser.observeLine(snap: OpenCineCameraVocabulary.FeedWatchdog.Snapshot, watchdog: OpenCineCameraVocabulary.FeedWatchdog.Action) -> Swift.String
 static func LinkDiagnoser.repair(for: LinkFailure) -> LinkRepair
+static func LivestreamCommands.configureDirectURL(url: Swift.String, preset: [Swift.UInt8], seq: Swift.UInt16) throws -> Duml.Frame
+static func LivestreamCommands.configureJSON(url: Swift.String, preset: [Swift.UInt8], codec: LivestreamCommands.Codec, seq: Swift.UInt16) throws -> Duml.Frame
+static func LivestreamCommands.end(seq: Swift.UInt16) -> Duml.Frame
+static func LivestreamCommands.prepare(seq: Swift.UInt16) -> Duml.Frame
+static func LivestreamCommands.preset(frameRate: Swift.Int, bitrateKbps: Swift.UInt16, modeBytes: (Swift.UInt8, Swift.UInt8)) -> [Swift.UInt8]
+static func LivestreamCommands.start(seq: Swift.UInt16) -> Duml.Frame
 static func MediaBrowsePolicy.afterEnterPlayback(_: Swift.Bool) -> MediaBrowsePolicy
 static func MediaListCommand.hasOlderPage(recordCount: Swift.Int, cursor: Swift.UInt32?) -> Swift.Bool
 static func MediaListCommand.listPayload(counter: Swift.UInt8, cursor: Swift.UInt32) -> [Swift.UInt8]
@@ -645,6 +671,7 @@ static func MulticamCommands.wifiWorkMode(seq: Swift.UInt16) -> Duml.Frame
 static func MulticamDiscovery.hosts(address: Swift.String, mask: Swift.String, excluding: Swift.Set<Swift.String>) -> [Swift.String]?
 static func MulticamJoinPolicy.decision(reply: [Swift.UInt8], attempt: Swift.Int) -> MulticamJoinPolicy.Decision
 static func MulticamStationPolicy.acceptsSetter(_: [Swift.UInt8], missingQuery: Swift.Bool) -> Swift.Bool
+static func MulticamStationPolicy.accessPointRestored(previous: [Swift.UInt8]?, current: [Swift.UInt8]?) -> Swift.Bool
 static func MulticamStationPolicy.decision(reply: [Swift.UInt8], allowMissingQuery: Swift.Bool) -> MulticamStationPolicy.Decision
 static func MulticamSupport.acceptsMissingRoleQuery(_: OpenCineCameraVocabulary.CameraModel, reply: [Swift.UInt8]) -> Swift.Bool
 static func MulticamSupport.appears(_: OpenCineCameraVocabulary.CameraModel) -> Swift.Bool
@@ -652,6 +679,7 @@ static func MulticamSupport.hasPreview(_: OpenCineCameraVocabulary.CameraModel) 
 static func MulticamSupport.qualification(_: OpenCineCameraVocabulary.CameraModel?, experimental: Swift.Bool) -> OpenCineCore.MulticamQualification
 static func MulticamWiFiScan.names(_: [Swift.UInt8]) -> [Swift.String]
 static func MulticamWiFiScan.request(seq: Swift.UInt16) -> Duml.Frame
+static func MultiviewPairing.acceptsReply(_: Duml.Frame, sequence: Swift.UInt16) throws -> Swift.Bool
 static func OfficialDJILUT.auto(colorMode: OpenCineCameraVocabulary.ColorMode?, family: OpenCineCameraVocabulary.CameraBodyFamily, cameraName: Swift.String?) -> OpenCineCameraVocabulary.OfficialDJILUT?
 static func OfficialDJILUT.dLogM(cameraName: Swift.String?) -> OpenCineCameraVocabulary.OfficialDJILUT
 static func ShootingMode.photoWireByte(for: OpenCineCameraVocabulary.CameraModel?) -> Swift.UInt8
@@ -729,6 +757,8 @@ static let GimbalWaypointOverlay.wideHFovDeg: Swift.Double
 static let GlamourEffect.blobLength: Swift.Int
 static let GlamourEffect.enableOffset: Swift.Int
 static let GlamourEffect.pid: Swift.UInt16
+static let HeadTrackStop.drivenModes: Swift.Set<OpenCineCameraVocabulary.GimbalMode>
+static let HeadTrackStop.pastReach: OpenCineMotion.HeadTrackStop
 static let Hevc.djiMarker: Swift.Int
 static let MediaListCommand.countMax: Swift.Int
 static let MediaListCommand.internalCounter: Swift.UInt8
@@ -902,6 +932,7 @@ var MediaPageStep.fresh: [OpenCineCameraVocabulary.MediaFile]
 var MediaPageStep.internalCursor: Swift.UInt32
 var MediaPageStep.moreAvailable: Swift.Bool
 var MediaPageStep.sdCursor: Swift.UInt32
+var MultiviewFailure.errorDescription: Swift.String?
 var MultiviewRecovery.failed: Swift.Bool
 var MultiviewRecovery.rejoins: Swift.Int
 var MultiviewRecovery.watchdog: OpenCineCameraVocabulary.FeedWatchdog

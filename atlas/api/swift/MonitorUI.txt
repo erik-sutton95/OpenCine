@@ -244,6 +244,7 @@ func View.monitorCapturePanelHeader(title: Swift.String, subtitle: Swift.String)
 func View.monitorCardSurface(radius: CoreGraphics.CGFloat) -> some SwiftUI.View
 func View.monitorFullWidthCard() -> some SwiftUI.View
 func View.monitorGlass(in: some SwiftUI.Shape, density: MonitorGlassDensity) -> some SwiftUI.View
+func View.monitorHiddenWhileZoom(_: Swift.Bool) -> some SwiftUI.View
 func View.monitorPresentationVisibility(_: Swift.Bool) -> some SwiftUI.View
 func View.monitorPulse(period: Foundation.TimeInterval) -> some SwiftUI.View
 func View.monitorReadoutShadow() -> some SwiftUI.View
@@ -255,10 +256,18 @@ init CameraPairingCheckRow(_: MonitorPresentation.CameraPairingCheck)
 init CamerasPage(brandName: Swift.String, paired: [MonitorPresentation.CameraListItem], nearby: [MonitorPresentation.CameraListItem], nearbyNote: Swift.String, scanning: Swift.Bool, busy: Swift.Bool, safeArea: SwiftUI.EdgeInsets, onConnect: (Swift.String) -> Swift.Void, onPair: (Swift.String?) -> Swift.Void, onCancel: () -> Swift.Void, onMedia: () -> Swift.Void, onSettings: () -> Swift.Void, onMultiview: (() -> Swift.Void)?, onWatchFeed: (() -> Swift.Void)?, onRename: ((Swift.String, Swift.String) -> Swift.Void)?, onForget: ((Swift.String) -> Swift.Void)?, onConnectSetup: ((Swift.String, Swift.String) -> Swift.Void)?, onAddSetup: ((Swift.String) -> Swift.Void)?, onForgetSetup: ((Swift.String, Swift.String) -> Swift.Void)?, onFailureAction: ((Swift.String, Swift.String) -> Swift.Void)?)
 init InterfaceOrientationObserver(notificationCenter: Foundation.NotificationCenter)
 init LivePopupPlacement.Box(x: CoreGraphics.CGFloat, y: CoreGraphics.CGFloat, width: CoreGraphics.CGFloat, maxHeight: CoreGraphics.CGFloat)
+init LiveStreamGoLiveButton(control: MonitorPresentation.LiveStreamControlState, onTap: () -> Swift.Void)
+init LiveStreamMonitorActions(start: () -> Swift.Void, stop: () -> Swift.Void, restart: () -> Swift.Void, dismissNotice: () -> Swift.Void, startOnNetwork: (Swift.String) -> Swift.Void, retryCamera: () -> Swift.Void)
+init LiveStreamMonitorControls(state: MonitorPresentation.LiveStreamMonitorState, actions: LiveStreamMonitorActions)
+init LiveStreamPill(state: MonitorPresentation.LiveStreamPillState, stop: () -> Swift.Void)
+init LiveStreamSettingsActions(selectService: (Swift.String) -> Swift.Void, setServer: (Swift.String) -> Swift.Void, saveKey: (Swift.String) -> Swift.Void, removeKey: () -> Swift.Void, setShowOnMonitor: (Swift.Bool) -> Swift.Void, selectQuality: (Swift.String) -> Swift.Void)
+init LiveStreamSettingsCard(state: MonitorPresentation.LiveStreamSettingsState, actions: LiveStreamSettingsActions, feedback: () -> Swift.Void)
+init LiveStreamStatusLine(status: MonitorPresentation.LiveStreamStatusState, quality: MonitorPresentation.LiveStreamQuality?)
+init LiveStreamStatusReadout(status: MonitorPresentation.LiveStreamStatusState)
 init LucideIconView(name: Swift.String, filled: Swift.Bool)
 init MonitorAccountSettings(title: Swift.String, help: Swift.String, state: MonitorAccountState, signIn: (() -> Swift.Void)?, signOut: (() -> Swift.Void)?, statusLabel: Swift.String?, signInTitle: Swift.String, signOutTitle: Swift.String, busyLabel: Swift.String?, errorMessage: Swift.String?, pillActions: Swift.Bool)
 init MonitorAppInformationSettings(theme: Swift.String, protocolName: Swift.String, version: Swift.String, themeHelp: Swift.String, protocolHelp: Swift.String, versionHelp: Swift.String)
-init MonitorAspectGuideFrames(selectedRatios: Swift.Set<MonitorGuideAspect>, maskEnabled: Swift.Bool, feed: CoreFoundation.CGRect, maskPolicy: MonitorGuideMaskPolicy)
+init MonitorAspectGuideFrames(selectedRatios: Swift.Set<MonitorGuideAspect>, maskEnabled: Swift.Bool, feed: CoreFoundation.CGRect, maskPolicy: MonitorGuideMaskPolicy, safeAreas: MonitorGuideSafeAreas)
 init MonitorAssistChip(id: Swift.String, isOn: Swift.Bool, compact: Swift.Bool, icon: () -> Icon)<Icon where Icon : SwiftUI.View>
 init MonitorAssistHelp(_: Swift.String, compact: Swift.Bool)
 init MonitorAssistPalette(tools: [MonitorToolItem], layout: MonitorPresentation.MonitorAssistPaletteLayout, usageSeed: [Swift.String : Swift.Int], usage: SwiftUI.Binding<MonitorPresentation.MonitorToolUsage>, expanded: SwiftUI.Binding<Swift.Bool>, onToggle: (Swift.String) -> Swift.Void, onOptions: (Swift.String) -> Swift.Void, onExpansionActivityChange: (Swift.Bool) -> Swift.Void, accessibilityName: Swift.String, accessibilityPrefix: Swift.String, icon: (Swift.String) -> Icon)<Icon where Icon : SwiftUI.View>
@@ -322,7 +331,7 @@ init MonitorGaugeBars(fraction: Swift.Double, count: Swift.Int, tint: SwiftUI.Co
 init MonitorGimbalSettings(sensitivity: MonitorMotionIntegerSetting, headTracking: MonitorMotionToggleSetting?)
 init MonitorGridMenu(selected: Swift.Set<MonitorGridOption>, feedback: () -> Swift.Void, onToggle: (MonitorGridOption) -> Swift.Void)
 init MonitorGridSegment(from: CoreFoundation.CGPoint, to: CoreFoundation.CGPoint)
-init MonitorGuidesMenu(family: SwiftUI.Binding<MonitorGuideFamily>, selected: Swift.Set<MonitorGuideAspect>, mask: SwiftUI.Binding<Swift.Bool>, feedback: () -> Swift.Void, onToggle: (MonitorGuideAspect) -> Swift.Void)
+init MonitorGuidesMenu(family: SwiftUI.Binding<MonitorGuideFamily>, selected: Swift.Set<MonitorGuideAspect>, mask: SwiftUI.Binding<Swift.Bool>, safeAreas: SwiftUI.Binding<MonitorGuideSafeAreas>?, feedback: () -> Swift.Void, onToggle: (MonitorGuideAspect) -> Swift.Void)
 init MonitorHistogramMenu(trafficLights: SwiftUI.Binding<Swift.Bool>, compensation: SwiftUI.Binding<OpenCineMedia.MonitorCrushClipCompensation>, trafficHelp: Swift.String, compensationHelp: Swift.String, compact: Swift.Bool, trafficFeedback: () -> Swift.Void)
 init MonitorHistogramScopePlot(display: OpenCineMedia.ScopeHistogramDisplay, traffic: OpenCineMedia.ScopeTrafficLightsReading, showTrafficLights: Swift.Bool)
 init MonitorIconButton(_: Swift.String, active: Swift.Bool, action: () -> Swift.Void, icon: () -> Icon)<Icon where Icon : SwiftUI.View>
@@ -475,7 +484,8 @@ init MonitorZebraMenu(units: [Unit], unit: SwiftUI.Binding<Unit>, title: (Unit) 
 init MonitorZebraNumberEntry(value: SwiftUI.Binding<Swift.Int>, maximum: Swift.Int, identifier: Swift.String)
 init MonitorZebraNumberZone(enabled: SwiftUI.Binding<Swift.Bool>, entry: MonitorZebraNumberEntry?, colors: [MonitorSettingsColorDot<Paint>], paint: SwiftUI.Binding<Paint>)<Paint where Paint : Swift.Hashable>
 init MonitorZebraZone(enabled: SwiftUI.Binding<Swift.Bool>, threshold: SwiftUI.Binding<Swift.Double>, displayValue: Swift.Int, colors: [MonitorSettingsColorDot<Paint>], paint: SwiftUI.Binding<Paint>)<Paint where Paint : Swift.Hashable>
-init MonitorZoomDial(viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, attachment: MonitorPresentation.MonitorZoomAttachment, bottomClearance: CoreGraphics.CGFloat, isPresented: Swift.Bool, scale: MonitorPresentation.MonitorZoomScale, marks: [Swift.Double], opticalStops: [Swift.Double], caption: Swift.String, value: SwiftUI.Binding<Swift.Double>, label: (Swift.Double) -> Swift.String, onEditing: (Swift.Bool) -> Swift.Void, onClose: () -> Swift.Void, haptics: Swift.Bool)
+init MonitorZoomDial(viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, attachment: MonitorPresentation.MonitorZoomAttachment, bottomClearance: CoreGraphics.CGFloat, topClearance: CoreGraphics.CGFloat, isPresented: Swift.Bool, scale: MonitorPresentation.MonitorZoomScale, marks: [Swift.Double], opticalStops: [Swift.Double], caption: Swift.String, value: SwiftUI.Binding<Swift.Double>, label: (Swift.Double) -> Swift.String, onEditing: (Swift.Bool) -> Swift.Void, onClose: () -> Swift.Void, haptics: Swift.Bool, presets: MonitorZoomPresetControls?, rampPlacement: MonitorPresentation.MonitorCapturePopupLayout?)
+init MonitorZoomPresetControls(presets: MonitorPresentation.MonitorZoomPresets, onSelect: (Swift.Int) -> Swift.Void, onSave: (Swift.Int) -> Swift.Void, onRamp: (Swift.Double) -> Swift.Void)
 init MultiviewStageCanvas(slots: Swift.Int, layout: MonitorPresentation.MultiviewPresentationLayout, geometry: MultiviewStageGeometry, content: (Swift.Int) -> Content)<Content where Content : SwiftUI.View>
 init MultiviewStageGeometry()
 init PairCameraPage(presentation: MonitorPresentation.CameraPairingPresentation, safeArea: SwiftUI.EdgeInsets, onSelect: (Swift.String) -> Swift.Void, onPrimary: () -> Swift.Void, onBack: () -> Swift.Void, onDiagnostics: () -> Swift.Void, onReportProblem: () -> Swift.Void, onWatchFeed: (() -> Swift.Void)?)<Extra where Extra == SwiftUI.EmptyView>
@@ -631,6 +641,7 @@ static func MonitorAudioMetrics.panelSize(orientation: MonitorAudioOrientation) 
 static func MonitorGaugeBars.readoutWidth(filled: Swift.Int, count: Swift.Int, minimum: CoreGraphics.CGFloat, inset: CoreGraphics.CGFloat) -> CoreGraphics.CGFloat
 static func MonitorGridGeometry.segments(in: CoreFoundation.CGRect, thirds: Swift.Bool, phi: Swift.Bool, diagonal: Swift.Bool) -> [MonitorGridSegment]
 static func MonitorGuideGeometry.rectForRatio(_: CoreFoundation.CGRect, _: CoreGraphics.CGFloat) -> CoreFoundation.CGRect
+static func MonitorGuideGeometry.safeRect(_: CoreFoundation.CGRect, percent: Swift.Int) -> CoreFoundation.CGRect
 static func MonitorHistogramGeometry.ireX(_: Swift.Double, in: CoreFoundation.CGRect) -> CoreGraphics.CGFloat
 static func MonitorHistogramGeometry.plotRect(in: CoreFoundation.CGSize) -> CoreFoundation.CGRect
 static func MonitorHistogramGeometry.plotX(_: Swift.Double, in: CoreFoundation.CGRect) -> CoreGraphics.CGFloat
@@ -919,6 +930,14 @@ struct CameraPairingCheckRow: Sendable, View
 struct CamerasPage: Sendable, View
 struct LiveMonitorLayout: Equatable
 struct LivePopupPlacement.Box: Equatable
+struct LiveStreamGoLiveButton: Sendable, View
+struct LiveStreamMonitorActions
+struct LiveStreamMonitorControls: Sendable, View
+struct LiveStreamPill: Sendable, View
+struct LiveStreamSettingsActions
+struct LiveStreamSettingsCard: Sendable, View
+struct LiveStreamStatusLine: Sendable, View
+struct LiveStreamStatusReadout: Sendable, View
 struct LucideIconView: Sendable, View
 struct MonitorAccountSettings: Sendable, View
 struct MonitorAppInformationSettings: Sendable, View
@@ -1127,6 +1146,7 @@ struct MonitorZebraNumberEntry
 struct MonitorZebraNumberZone<Paint where Paint : Swift.Hashable>
 struct MonitorZebraZone<Paint where Paint : Swift.Hashable>
 struct MonitorZoomDial: Sendable, View
+struct MonitorZoomPresetControls
 struct MultiviewStageCanvas<Content where Content : SwiftUI.View>: Sendable, UIViewControllerRepresentable, View
 struct PairCameraPage<Extra where Extra : SwiftUI.View>: Sendable, View
 typealias MonitorAssistTool = MonitorPresentation.MonitorAssistTool
@@ -1140,6 +1160,8 @@ typealias MonitorGridOption = MonitorPresentation.MonitorGridOption
 typealias MonitorGuideAspect = MonitorPresentation.MonitorGuideAspect
 typealias MonitorGuideFamily = MonitorPresentation.MonitorGuideFamily
 typealias MonitorGuideMaskPolicy = MonitorPresentation.MonitorGuideMaskPolicy
+typealias MonitorGuideSafeAreaKind = MonitorPresentation.MonitorGuideSafeAreaKind
+typealias MonitorGuideSafeAreas = MonitorPresentation.MonitorGuideSafeAreas
 typealias MonitorParadeMode = MonitorPresentation.MonitorParadeMode
 typealias MonitorScopeCanvasSlot = MonitorPresentation.MonitorScopeCanvasSlot
 typealias MonitorScopeGuides = MonitorPresentation.MonitorScopeGuides
@@ -1178,6 +1200,7 @@ var EnvironmentValues.monitorPresentationIsVisible: Swift.Bool
 var EnvironmentValues.monitorScopeObstacles: [CoreFoundation.CGRect]
 var EnvironmentValues.monitorSegmentedAppearance: MonitorSegmentedAppearance
 var EnvironmentValues.monitorWindowGeometry: MonitorWindowGeometry
+var EnvironmentValues.monitorZoomRulerOpen: Swift.Bool
 var InterfaceOrientationObserver.orientation: MonitorPresentation.MonitorDeviceOrientation
 var LiveMonitorLayout.aeUnlock: CoreFoundation.CGRect
 var LiveMonitorLayout.assist: CoreFoundation.CGRect
@@ -1208,6 +1231,24 @@ var LivePopupPlacement.Box.origin: CoreFoundation.CGPoint
 var LivePopupPlacement.Box.width: CoreGraphics.CGFloat
 var LivePopupPlacement.Box.x: CoreGraphics.CGFloat
 var LivePopupPlacement.Box.y: CoreGraphics.CGFloat
+var LiveStreamGoLiveButton.body: some SwiftUI.View
+var LiveStreamMonitorActions.dismissNotice: () -> Swift.Void
+var LiveStreamMonitorActions.restart: () -> Swift.Void
+var LiveStreamMonitorActions.retryCamera: () -> Swift.Void
+var LiveStreamMonitorActions.start: () -> Swift.Void
+var LiveStreamMonitorActions.startOnNetwork: (Swift.String) -> Swift.Void
+var LiveStreamMonitorActions.stop: () -> Swift.Void
+var LiveStreamMonitorControls.body: some SwiftUI.View
+var LiveStreamPill.body: some SwiftUI.View
+var LiveStreamSettingsActions.removeKey: () -> Swift.Void
+var LiveStreamSettingsActions.saveKey: (Swift.String) -> Swift.Void
+var LiveStreamSettingsActions.selectQuality: (Swift.String) -> Swift.Void
+var LiveStreamSettingsActions.selectService: (Swift.String) -> Swift.Void
+var LiveStreamSettingsActions.setServer: (Swift.String) -> Swift.Void
+var LiveStreamSettingsActions.setShowOnMonitor: (Swift.Bool) -> Swift.Void
+var LiveStreamSettingsCard.body: some SwiftUI.View
+var LiveStreamStatusLine.body: some SwiftUI.View
+var LiveStreamStatusReadout.body: some SwiftUI.View
 var LucideIconView.body: some SwiftUI.View
 var MonitorAccountSettings.body: some SwiftUI.View
 var MonitorAppInformationSettings.body: some SwiftUI.View
@@ -1510,6 +1551,10 @@ var MonitorWindowGeometry.topControlInset: CoreGraphics.CGFloat
 var MonitorWindowGeometry.validSize: CoreFoundation.CGSize?
 var MonitorZebraMenu.body: some SwiftUI.View
 var MonitorZoomDial.body: some SwiftUI.View
+var MonitorZoomPresetControls.onRamp: (Swift.Double) -> Swift.Void
+var MonitorZoomPresetControls.onSave: (Swift.Int) -> Swift.Void
+var MonitorZoomPresetControls.onSelect: (Swift.Int) -> Swift.Void
+var MonitorZoomPresetControls.presets: MonitorPresentation.MonitorZoomPresets
 var PairCameraPage.body: some SwiftUI.View
 var PairCameraPage.extra: Extra
 var PairCameraPage.onBack: () -> Swift.Void

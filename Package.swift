@@ -18,13 +18,20 @@ import PackageDescription
 //   driver, UserDefaults store and capture coordinator) depends on OpenCineGyro and Apple
 //   frameworks only. OpenCineGyroAndroid (its JNI facade) depends on OpenCineGyro and
 //   OpenCineJNISupport only.
+// - OpenCineStreaming (the portable RTMPS publish engine) imports Foundation and OpenCineCore
+//   only, opens no socket and names no app or manufacturer; service names are preset content.
+//   OpenCineStreamingApple (its Apple shell: TLS socket, H.264 and AAC encoders, picture fitting,
+//   microphone and keychain) depends on OpenCineStreaming, OpenCineCore and Apple frameworks only.
+//   OpenCineStreamingAndroid (its JNI facade for the Android shell) depends on OpenCineStreaming,
+//   OpenCineCore and OpenCineJNISupport only.
 // - UI (MonitorPresentation, MonitorUI) never imports an integration, Multicam or an app.
 //   Native views consume portable Media values; presentation policy stays Foundation-only.
 // - OpenCineAppKit (the app shell) builds on Core, Multicam and UI; never an integration or an
 //   app.
 // - OpenCineAppKitApple (the Apple composition layer of the app shell) builds on OpenCineAppKit,
-//   MonitorUI, MonitorPresentation, OpenCineApple, OpenCineMedia, OpenCineMotion, OpenCineRelay and
-//   OpenCineRelayApple only: never an integration, an app or a third-party package.
+//   MonitorUI, MonitorPresentation, OpenCineApple, OpenCineMedia, OpenCineMotion, OpenCineRelay,
+//   OpenCineRelayApple, OpenCineStreaming and OpenCineStreamingApple only: never an integration, an
+//   app or a third-party package.
 // - OpenCineFrameIOApple (Frame.io's Apple host: keychain token, Info.plist configuration, web
 //   sign-in, saved destination, upload history and the delivery services every app composes)
 //   builds on OpenCineFrameIO, OpenCineAppKit and OpenCineAppKitApple only. Keychain service,
@@ -47,6 +54,8 @@ let package = Package(
         .library(name: "OpenCineFrameIO", targets: ["OpenCineFrameIO"]),
         .library(name: "OpenCineGyro", targets: ["OpenCineGyro"]),
         .library(name: "OpenCineGyroApple", targets: ["OpenCineGyroApple"]),
+        .library(name: "OpenCineStreaming", targets: ["OpenCineStreaming"]),
+        .library(name: "OpenCineStreamingApple", targets: ["OpenCineStreamingApple"]),
         .library(name: "OpenCineMotion", targets: ["OpenCineMotion"]),
         .library(name: "OpenCineRelay", targets: ["OpenCineRelay"]),
         .library(name: "OpenCineRelayApple", targets: ["OpenCineRelayApple"]),
@@ -90,6 +99,7 @@ let package = Package(
         // The Swift side of the Android `GyroNative` JNI facade (`:gyro`): an app links it into
         // its Swift Android library. Its wire helpers also build and test on Darwin.
         .library(name: "OpenCineGyroAndroid", targets: ["OpenCineGyroAndroid"]),
+        .library(name: "OpenCineStreamingAndroid", targets: ["OpenCineStreamingAndroid"]),
         .library(name: "Insta360Protocol", targets: ["Insta360Protocol"]),
         .library(name: "Insta360Apple", targets: ["Insta360Apple"]),
         // A scripted Luna for consumers' test targets only; never link it into an app.
@@ -119,6 +129,17 @@ let package = Package(
         // OpenCineGyro plus Apple frameworks only; every file sits behind `#if os(iOS)`.
         .target(name: "OpenCineGyroApple", dependencies: ["OpenCineGyro"]),
         .testTarget(name: "OpenCineGyroAppleTests", dependencies: ["OpenCineGyroApple", "OpenCineGyro", "OpenCineCoreTestSupport"]),
+        // The portable RTMPS publish engine: stream destination, AMF0, RTMP chunking, FLV packaging,
+        // the publish session, send queue and network policies, output rules and service presets.
+        // Sans-I/O over Foundation and Core values; platform shells add the socket and encoders.
+        .target(name: "OpenCineStreaming", dependencies: ["OpenCineCore"]),
+        .testTarget(name: "OpenCineStreamingTests", dependencies: ["OpenCineStreaming", "OpenCineCore"]),
+        // Streaming's Apple shell: TLS socket, H.264 and AAC encoders, picture fitting, microphone and
+        // keychain under the portable run controller. Files sit behind `#if canImport(VideoToolbox)`.
+        .target(name: "OpenCineStreamingApple", dependencies: ["OpenCineStreaming", "OpenCineCore"]),
+        .testTarget(
+            name: "OpenCineStreamingAppleTests",
+            dependencies: ["OpenCineStreamingApple", "OpenCineStreaming", "OpenCineCore"]),
         // Optional typed motion seam and trajectory math shared by gimbal integrations.
         .target(name: "OpenCineMotion", dependencies: ["OpenCineCore"]),
         .testTarget(name: "OpenCineMotionTests", dependencies: ["OpenCineMotion"]),
@@ -199,8 +220,8 @@ let package = Package(
         // The Apple side of the app shell both camera apps share (head tracking, the watcher's
         // Wi-Fi join code, the HDR display state). App differences arrive as host values and
         // protocols; iOS only, empty elsewhere.
-        .target(name: "OpenCineAppKitApple", dependencies: ["OpenCineAppKit", "MonitorUI", "OpenCineApple", "OpenCineMedia", "OpenCineMotion", "OpenCineRelay", "OpenCineRelayApple"]),
-        .testTarget(name: "OpenCineAppKitAppleTests", dependencies: ["OpenCineAppKitApple", "OpenCineAppKit", "OpenCineMotion", "OpenCineApple", "OpenCineMedia", "MonitorUI"]),
+        .target(name: "OpenCineAppKitApple", dependencies: ["OpenCineAppKit", "MonitorUI", "MonitorPresentation", "OpenCineApple", "OpenCineCore", "OpenCineMedia", "OpenCineMotion", "OpenCineRelay", "OpenCineRelayApple", "OpenCineStreaming", "OpenCineStreamingApple"]),
+        .testTarget(name: "OpenCineAppKitAppleTests", dependencies: ["OpenCineAppKitApple", "OpenCineAppKit", "OpenCineCore", "OpenCineCoreTestSupport", "OpenCineMotion", "OpenCineApple", "OpenCineMedia", "MonitorUI", "MonitorPresentation", "OpenCineHostedAccessibility", "OpenCineHostedTestSupport", "OpenCineStreaming", "OpenCineStreamingApple"]),
         .target(name: "OpenCineFrameIOApple", dependencies: ["OpenCineFrameIO", "OpenCineAppKit", "OpenCineAppKitApple"]),
         .testTarget(
             name: "OpenCineFrameIOAppleTests",
@@ -295,6 +316,15 @@ let package = Package(
         // but the JNI exports also builds and tests on Darwin.
         .target(name: "OpenCineGyroAndroid", dependencies: ["OpenCineGyro", "OpenCineJNISupport"]),
         .testTarget(name: "OpenCineGyroAndroidTests", dependencies: ["OpenCineGyroAndroid", "OpenCineGyro"]),
+        // The RTMPS run controller for every app's Android shell and the JNI exports of the Kotlin
+        // class com.opencapture.opencine.streaming.StreamingNative. Everything but the JNI exports
+        // also builds and tests on Darwin.
+        .target(
+            name: "OpenCineStreamingAndroid",
+            dependencies: ["OpenCineStreaming", "OpenCineCore", "OpenCineJNISupport"]),
+        .testTarget(
+            name: "OpenCineStreamingAndroidTests",
+            dependencies: ["OpenCineStreamingAndroid", "OpenCineStreaming", "OpenCineCore"]),
 
         // MARK: Insta360
         // Luna wire protocol (Foundation and portable Media) and the Apple I/O adapter with its KCP C code.

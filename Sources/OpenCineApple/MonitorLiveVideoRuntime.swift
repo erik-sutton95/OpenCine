@@ -80,9 +80,10 @@ open class MonitorLiveVideoRuntime {
     }
     private var effects: MonitorAssistPolicy { demand.assists }
     private var needsDecodedSample: Bool { demand.needsDecodedSample }
-    /// Last accepted source transfer. Provider wins when set.
+    /// Last accepted source transfer. Provider wins when set. Decode sets it on every access
+    /// unit; only a change pushes the policy (a push reads the assist settings again).
     public var incomingTransfer: MonitorTransfer? {
-        didSet { syncAssistPolicy() }
+        didSet { if incomingTransfer != oldValue { syncAssistPolicy() } }
     }
     /// Missing source status does not erase a previously accepted transfer.
     public func adoptIncomingTransfer(_ next: MonitorTransfer?) {
@@ -145,6 +146,11 @@ open class MonitorLiveVideoRuntime {
     /// External preview. `source` is the VT identity buffer when a cube does not own
     /// the picture (`nil` for LUT replace). `unmanaged` is a cube product.
     public var onPreviewFrame: ((CIImage, CVPixelBuffer?, Bool) -> Void)?
+    /// Sends each presented source frame through `tap`, which renders the clean picture (LUT on,
+    /// assists off) for an outgoing stream on its own queue. `nil` stops it.
+    nonisolated public func setCleanPictureTap(_ tap: MonitorCleanPictureTap?) {
+        assistEngine.setCleanPictureTap(tap)
+    }
     /// Decoded identity buffer before LUT/PEAK. External identity encode tap.
     nonisolated(unsafe) public var onIdentityFrame: ((CVPixelBuffer) -> Void)?
     /// View-space X flip applied on the host view at present time (not SwiftUI).

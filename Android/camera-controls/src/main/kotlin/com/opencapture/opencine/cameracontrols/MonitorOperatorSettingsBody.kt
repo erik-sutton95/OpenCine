@@ -143,7 +143,7 @@ private fun MonitorOperatorSettingsRows(
     val picture = inputs.picture
     when (tab) {
         MonitorSettingsTab.LINK -> SettingsLink(configuration.link)
-        MonitorSettingsTab.SHARING -> SettingsSharing(configuration.sharing, configuration.feedback)
+        MonitorSettingsTab.SHARING -> SettingsSharing(configuration.sharing, configuration.feedback, configuration.liveStream)
         MonitorSettingsTab.ASSIST -> when (picture) {
             is MonitorOperatorPictureSettings.Deployed -> AssistRows(picture.model, picture.state, picture.app, onOpenLut)
             is MonitorOperatorPictureSettings.Configured -> {
@@ -154,6 +154,7 @@ private fun MonitorOperatorSettingsRows(
             is MonitorOperatorPictureSettings.Session -> SessionAssistSettings(picture)
         }
         MonitorSettingsTab.CONTROLS -> {
+            SettingsCameraPresets(configuration.cameraPresets, configuration.feedback)
             SettingsGyro(configuration.gyro, configuration.feedback)
             SettingsControls(configuration.controls, configuration.feedback)
         }

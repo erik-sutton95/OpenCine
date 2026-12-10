@@ -70,10 +70,18 @@ public class MonitorOperatorSessionModel(
                 onLockWillChange(value)
             }
             displaySession.locked = value
+            if (value) zoomDialOpen = false
         }
 
     /** Called synchronously before the interface lock changes, including direct assignment. */
     public var onLockWillChange: (Boolean) -> Unit = {}
+
+    /**
+     * The zoom ruler is open. The joystick cluster, the status block and Go Live hide while it
+     * is (they stay composed, so nothing they hold is lost). The zoom chip reports it; the lock
+     * and a retired monitor clear it. Swift: `MonitorOperatorInteraction.zoomVisible`.
+     */
+    public var zoomDialOpen: Boolean by mutableStateOf(false)
 
     /** Captures this owner's local command lifetime without making an eligibility decision. */
     public fun captureCommandRevision(): () -> Boolean {
@@ -192,6 +200,7 @@ public class MonitorOperatorSessionModel(
         armJob?.cancel(); armJob = null
         interactive = true
         locked = false
+        zoomDialOpen = false
         displaySession.retireEditor()
     }
 }

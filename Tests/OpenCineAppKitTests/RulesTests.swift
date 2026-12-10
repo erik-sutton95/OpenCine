@@ -44,8 +44,10 @@ struct AppKitRules {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let package: Set<String> = [
-            "OpenCineAppKit", "MonitorUI", "MonitorPresentation", "OpenCineApple", "OpenCineMedia", "OpenCineMotion",
-            "OpenCineRelay", "OpenCineRelayApple",
+            "OpenCineAppKit", "MonitorUI", "MonitorPresentation", "OpenCineApple", "OpenCineCore", "OpenCineMedia",
+            "OpenCineMotion", "OpenCineRelay", "OpenCineRelayApple",
+            // Live streaming's composition: the portable engine and its Apple shell.
+            "OpenCineStreaming", "OpenCineStreamingApple",
         ]
         let system: Set<String> = [
             "Foundation", "Observation", "Network", "SwiftUI", "UIKit", "CoreMotion", "CoreImage.CIFilterBuiltins", "os",

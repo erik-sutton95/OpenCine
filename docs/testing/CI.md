@@ -67,11 +67,6 @@ The Swift job's summary lists each run's counts and its slowest suites and tests
 are elapsed wall time that overlaps, not additive cost; XCTest suite times are serial sums. Read
 them before changing a test, a timeout or a job split.
 
-The Swift host job runs native progressive playback separately from the concurrent package
-group to reduce interference with its AVFoundation buffering observations. All eight
-tests keep their original assertions and deadlines. This required invocation, its timing summary
-and diagnostic log remain in the PR tier.
-
 XCTest reports the last Swift error it observed in a failed test, and UIKit teardown in a
 `defer` throws and swallows private framework errors (`InvalidTransition { phase: idle,
 targetPhase: failed(removedFromContainer) }` from Gestures). An event wait therefore records its
@@ -88,9 +83,11 @@ test is quarantined here, in the same pull request, with its issue.
 | --- | --- | --- |
 | Native playback labels and confirmation input (digitizer cancel, hosted Xcode 26.6) | `kit-ios` step | [#109](https://github.com/erik-sutton95/OpenCine/issues/109) |
 | Playback labels, native typed cancellation (SIMULATED) | `playback-native-ios` | [#110](https://github.com/erik-sutton95/OpenCine/issues/110) |
+| Portrait header clearance matrix (`MonitorPortraitHeaderClearanceTests`, every nightly since 2026-11-22) | `kit-ios` step `Portrait header clearance in a SIMULATED application host` | [#412](https://github.com/erik-sutton95/OpenCine/issues/412) |
 | Private simulator setup: `simctl list` timeouts | every simulator suite | [#111](https://github.com/erik-sutton95/OpenCine/issues/111) |
 | Nikon gallery projection scaling, Android (`NikonGalleryProjectionPerformanceTest`, wall-clock ratio) | `android-test` step | [#300](https://github.com/erik-sutton95/OpenCine/issues/300) |
 | Native bad-data reference loss, iOS simulator (`MonitorLiveVideoRuntimeDamageTests.nativeBadDataOnAReferencePictureIsKnownReferenceLossAtOnce`, irapAge under load) | `.disabled` trait in the test; no hosted job runs it | [#317](https://github.com/erik-sutton95/OpenCine/issues/317) |
+| Nikon multiview link reopen after the repair was given up (`NikonMultiviewLinkTests.aReopenThatReturnsAfterTheRepairWasGivenUpIsClosed`, yield-loop budget under load) | `swift` job: skipped in `Test package`, run in the nightly `Quarantined Swift tests` step | [#368](https://github.com/erik-sutton95/OpenCine/issues/368) |
 
 Quarantined tests still run every night and their failures are listed in the run summary, but
 they neither open nor keep open the nightly tracking issue: a quarantined step has

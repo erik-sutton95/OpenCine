@@ -447,6 +447,7 @@ func MonitorPlaybackPort.seek(seconds: Swift.Double, tolerance: Swift.Double, to
 func MonitorPlaybackPort.setMuted(_: Swift.Bool, token: MonitorPlaybackItemToken) -> ()
 func MonitorPlaybackSourceValues.bufferedTemporalFraction(nativeDuration: Swift.Double?) -> Swift.Double?
 func MonitorPlaybackSourceValues.headerSubtitle(facts: Swift.String) -> Swift.String
+func MonitorPlaybackSourceValues.loadError(player: Swift.String?) -> Swift.String?
 func MonitorPlaybackSourceValues.resolvedTransfer(fallback: () -> MonitorTransfer?) -> MonitorTransfer?
 func MonitorPreviewAdmission.acquire(owner: Foundation.UUID, nowNanoseconds: Swift.UInt64, minimumIntervalNanoseconds: Swift.UInt64) -> MonitorPreviewAdmission.Ticket?
 func MonitorPreviewAdmission.activate(owner: Foundation.UUID) -> ()
@@ -566,7 +567,7 @@ init MonitorPlaybackItemToken(owner: Foundation.UUID, revision: Swift.UInt64)
 init MonitorPlaybackMetadata(duration: Swift.Double?, width: Swift.Double?, height: Swift.Double?, conform: MonitorConformPreview.Source)
 init MonitorPlaybackMetadataValue(_: Swift.String, _: Swift.String)
 init MonitorPlaybackScrubToken(item: MonitorPlaybackItemToken, edit: Foundation.UUID)
-init MonitorPlaybackSourceValues(availability: MonitorPlaybackAvailability?, progress: Swift.Double?, buffered: Swift.Double?, colorLabel: Swift.String?, transfer: MonitorTransfer?, clipByte: Swift.Int?, metadata: [MonitorPlaybackMetadataValue], clockStyle: MonitorPlaybackClockStyle, bufferedThroughSeconds: Swift.Double?, allowsSignalFallback: Swift.Bool, notice: Swift.String?, transferRate: Swift.String?)
+init MonitorPlaybackSourceValues(availability: MonitorPlaybackAvailability?, progress: Swift.Double?, buffered: Swift.Double?, colorLabel: Swift.String?, transfer: MonitorTransfer?, clipByte: Swift.Int?, metadata: [MonitorPlaybackMetadataValue], clockStyle: MonitorPlaybackClockStyle, bufferedThroughSeconds: Swift.Double?, allowsSignalFallback: Swift.Bool, notice: Swift.String?, transferRate: Swift.String?, unavailableReason: Swift.String?)
 init MonitorPreviewAdmission()
 init MonitorSceneToneMap(sceneWhite: Swift.Double, contrast: Swift.Double)
 init MonitorTransferInferenceRule(fallback: MonitorTransfer, transfer: MonitorTransfer, minByte: Swift.ClosedRange<Swift.UInt8>, maxByte: Swift.ClosedRange<Swift.UInt8>)
@@ -954,6 +955,8 @@ static func ScopeDisplayScale.signalNative(monitorPercent: Swift.Double, transfe
 static func ScopeDisplayScale.waveformLevel(_: Swift.Double, anchors: ScopeAnchors) -> Swift.Double
 static func ScopeDisplayScale.waveformLevel(_: Swift.Double, transfer: MonitorTransfer, clipByte: Swift.Int) -> Swift.Double
 static func ScopeDisplayScale.zebraHighlightNative(monitorPercent: Swift.Double, transfer: MonitorTransfer, clipByte: Swift.Int) -> Swift.Double
+static func ScopeDisplayScale.zebraHighlightPercent(_: Swift.Double, transfer: MonitorTransfer, clipByte: Swift.Int) -> Swift.Double
+static func ScopeDisplayScale.zebraHighlightSignal(monitorPercent: Swift.Double, transfer: MonitorTransfer, clipByte: Swift.Int) -> Swift.Double
 static func ScopeSampler.boxBlur(_: [Swift.Float], radius: Swift.Int) -> [Swift.Float]
 static func ScopeSampler.bundle(samples: ScopeSamples, transfer: MonitorTransfer, clipByte: Swift.Int, includePoints: Swift.Bool, includeVectorPoints: Swift.Bool, look: CubeLUT?, trafficThreshold: Swift.Double, previous: ScopeAssistBundle) -> ScopeAssistBundle
 static func ScopeSampler.displayChannel(_: [Swift.Int], previous: [Swift.Float], axis: ScopeLevelAxis) -> [Swift.Float]
@@ -1102,6 +1105,7 @@ static let ScopeAnchors.clipShelfCodes: Swift.Int
 static let ScopeAssistBundle.empty: ScopeAssistBundle
 static let ScopeDisplayScale.clipLevel: Swift.Double
 static let ScopeDisplayScale.crushLevel: Swift.Double
+static let ScopeDisplayScale.zebraHighlightCeilingPercent: Swift.Double
 static let ScopeExposureCeiling.clipShelfCodes: Swift.Int
 static let ScopeHistogramDisplay.empty: ScopeHistogramDisplay
 static let ScopeLevelAxis.rawCodes: ScopeLevelAxis
@@ -1658,6 +1662,7 @@ var MonitorPlaybackSourceValues.progress: Swift.Double?
 var MonitorPlaybackSourceValues.sourceLabel: Swift.String?
 var MonitorPlaybackSourceValues.transfer: MonitorTransfer?
 var MonitorPlaybackSourceValues.transferRate: Swift.String?
+var MonitorPlaybackSourceValues.unavailableReason: Swift.String?
 var MonitorTransfer.id: Swift.String
 var MonitorTransfer.label: Swift.String
 var MonitorTransfer.middleGrayEncoded: Swift.Double

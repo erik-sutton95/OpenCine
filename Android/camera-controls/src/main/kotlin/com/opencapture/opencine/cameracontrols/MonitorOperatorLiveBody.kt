@@ -215,6 +215,8 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     transitionChanged: (MonitorInteractionTransition) -> Unit = {},
     paletteFrameChanged: (MonitorRect?) -> Unit = {},
     captureState: MonitorOperatorCaptureState<K, N>? = null,
+    /** The open zoom ruler replaces the status block; it fades out and comes back unchanged. */
+    statusHidden: Boolean = false,
     picture: @Composable BoxScope.() -> Unit,
     cameraPanel: @Composable (K, MonitorRect, Boolean, MonitorOperatorCaptureState<K, N>) -> Unit,
     photoRelease: (@Composable (Boolean, Modifier) -> Unit)? = null,
@@ -345,6 +347,8 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
         if (value.collapseAssists) paletteRevision++
         transitionChanged(value)
     }
+    // The interface lock also holds the screen's rotation (an inverted rig stays put).
+    MonitorRotationLockEffect(locked)
     // A quick preview hides its readouts in place inside the strip, preserving the held pointer.
     // A full bottom sheet still removes the capture slot from input and accessibility. The open
     // assist palette draws over the values it reaches and leaves them in place (owner 2026-10-30).
@@ -363,7 +367,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
         captureHidden = captureHidden, captureInteractive = panel == null || panel.top, locked = locked,
         popupInteractive = editing == null && interactionEnabled,
         capturePresented = panel != null || state.preview != null || inspecting, recovering = recovering,
-        statusInteractive = !assistInspectorPresented),
+        statusInteractive = !assistInspectorPresented, statusHidden = statusHidden),
         modifier, picture = picture,
         status = {
             val recording = status.recording()

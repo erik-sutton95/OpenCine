@@ -22,6 +22,9 @@
         private let subscriptionKeys: [String]
         private let stationHost: String?
         private let stationHotspot: Bool
+        /// This phone's address on the station network (`StationHostPath.address(hotspot:)`); nil
+        /// keeps the DJI module's own interface read.
+        private let stationLocalAddress: (@MainActor (Bool) -> String?)?
         #if DEBUG
             private var usesLoopbackForTesting = false
             /// Runs the real UDP handshake/recovery against a deterministic local peer.
@@ -46,7 +49,11 @@
             #endif
             return stationHost == nil
                 ? DjiAppleWiFiJoiner.isCameraPathReady()
-                : DjiAppleSharedWiFiPath.address(hotspot: stationHotspot) != nil
+                : stationAddress() != nil
+        }
+        private func stationAddress() -> String? {
+            stationLocalAddress?(stationHotspot)
+                ?? DjiAppleSharedWiFiPath.address(hotspot: stationHotspot)
         }
         private let port: UInt16
         private let tcpPoke: Bool
@@ -101,6 +108,8 @@
 
         /// Depacketize + video counters on the UDP queue. Main only hops complete AUs.
         nonisolated private let videoAssembler = SoftAPVideoAssembler()
+        /// Status datagrams for main: one hop per backlog, newest attitude push only.
+        nonisolated private let statusHops = StatusHopQueue()
         nonisolated private let ingressMetrics = OSAllocatedUnfairLock(initialState: FeedIngressMetrics())
         /// Session/socket snapshot for the 40 Hz ACK pump (UDP queue, not MainActor).
         nonisolated private let wire = OSAllocatedUnfairLock(initialState: WireState())
@@ -256,8 +265,10 @@
         public init(
             port: UInt16, tcpPoke: Bool, pairingToken: String, stationHost: String? = nil,
             stationHotspot: Bool = false, subscriptionKeys: [String] = Commands.subscriptionKeys,
-            host: DjiAppleTransportHost = .init()
+            host: DjiAppleTransportHost = .init(),
+            stationLocalAddress: (@MainActor (_ hotspot: Bool) -> String?)? = nil
         ) {
+            self.stationLocalAddress = stationLocalAddress
             self.host = host
             self.log = Logger(subsystem: host.logSubsystem, category: "datalink")
             self.subscriptionKeys = subscriptionKeys
@@ -520,7 +531,7 @@
                 return 0
             }
             lastCommandWriteLanded = nil
-            lastCommandSendAt = Date()
+            noteCommandSent(frame)
             return sendDuml(frame, trackCommand: true)
         }
 
@@ -538,9 +549,15 @@
             }
             if case .queued = result {
                 lastCommandWriteLanded = nil
-                lastCommandSendAt = Date()
+                noteCommandSent(frame)
             }
             return result
+        }
+
+        /// Starts the post-SET watchdog grace for writes only. Reads such as the tracking poll
+        /// run constantly and would otherwise hold every stall repair (OpenPocketCine#639).
+        private func noteCommandSent(_ frame: Duml.Frame) {
+            if !Duml.isLiveCameraRead(frame) { lastCommandSendAt = Date() }
         }
 
         /// GET polls (Selfie Flip). Must not latch command-write health or SET timeouts.
@@ -1640,6 +1657,7 @@
             // is scheduled on `q` immediately. `startReceiveLoop()` is MainActor-isolated - calling
             // it from the UDP callback hopped to main and froze the feed when the UI was busy.
             let assembler = videoAssembler
+            let statusHops = statusHops
             let handshake = handshakeAdmission
             let inbound = handshakeInbound
             let gate = videoGate
@@ -1790,11 +1808,10 @@
                     // Hand over the frames scanned here instead of rescanning on Main.
                     guard !frames.isEmpty || Self.carriesTelemetryCursor(bytes) else { return }
                     let mediaAdmission = self?.mediaIngress.capture()
-                    Task(priority: .high) { @MainActor in
-                        guard let self, !self.closed, self.udpGeneration == generation,
-                            self.conn === socket
-                        else { return }
-                        self.ingest(bytes, frames: frames, mediaAdmission: mediaAdmission)
+                    let hop = statusHops.offer(.init(bytes: bytes, frames: frames,
+                        mediaAdmission: mediaAdmission, generation: generation, socket: socket))
+                    if hop {
+                        Task(priority: .high) { @MainActor in self?.drainStatusHops() }
                     }
                 }
             )
@@ -1873,6 +1890,20 @@
                 if frame.cmdSet == 0, frame.cmdId == 0x27 { onMediaFrame?(frame, mediaAdmission) }
                 onStatusFrame?(frame)
             }
+        }
+
+        /// One hop drains every status datagram queued on the UDP queue, in arrival order. A
+        /// task per datagram let a backlog replay each attitude push on main.
+        private func drainStatusHops() {
+            let batch = statusHops.drain { isLiveStatus($0) }
+            // A status callback may close or replace the link; later datagrams check again.
+            for datagram in batch where isLiveStatus(datagram) {
+                ingest(datagram.bytes, frames: datagram.frames, mediaAdmission: datagram.mediaAdmission)
+            }
+        }
+
+        private func isLiveStatus(_ datagram: StatusHopQueue.Datagram) -> Bool {
+            !closed && udpGeneration == datagram.generation && conn === datagram.socket
         }
 
         /// Receive is the live-socket signal. One command write reject must not
@@ -1968,7 +1999,7 @@
                 if usesLoopbackForTesting { return }
             #endif
             if stationHost != nil {
-                cameraLocalIPv4 = DjiAppleSharedWiFiPath.address(hotspot: stationHotspot)
+                cameraLocalIPv4 = stationAddress()
                 cameraInterface = nil
                 guard cameraLocalIPv4 != nil else { throw DatalinkError.notReady }
                 return
