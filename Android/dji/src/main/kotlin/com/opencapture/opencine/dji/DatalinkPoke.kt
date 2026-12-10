@@ -29,6 +29,6 @@ internal fun <Resource : AutoCloseable> openDatalinkPoke(
         onFailure(error)
         return false
     } finally {
-        if (!transferred) runCatching { resource.close() }
+        if (!transferred) { val _ = runCatching { resource.close() } }
     }
 }

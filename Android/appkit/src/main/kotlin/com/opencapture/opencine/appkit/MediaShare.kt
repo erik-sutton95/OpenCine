@@ -129,12 +129,12 @@ public class MediaShare(
                 true
             }.getOrDefault(false)
         if (!copied) {
-            runCatching { context.contentResolver.delete(uri, null, null) }
+            val _ = runCatching { context.contentResolver.delete(uri, null, null) }
             return null
         }
         if (Build.VERSION.SDK_INT >= 29) {
             val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-            runCatching { context.contentResolver.update(uri, done, null, null) }
+            val _ = runCatching { context.contentResolver.update(uri, done, null, null) }
         }
         return uri
     }

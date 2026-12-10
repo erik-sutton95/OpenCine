@@ -211,7 +211,7 @@ open class FaceDetectionPump<F : FaceDetectionFrame>(private val backend: FaceDe
             } else {
                 stop = false
                 exec.execute {
-                    if (delay > 0) runCatching { Thread.sleep(delay) }
+                    if (delay > 0) { val _ = runCatching { Thread.sleep(delay) } }
                     pump()
                 }
             }
@@ -224,7 +224,7 @@ open class FaceDetectionPump<F : FaceDetectionFrame>(private val backend: FaceDe
             if (finished) return
             finished = true
         }
-        runCatching { backend.close() }
+        val _ = runCatching { backend.close() }
         exec.shutdown()
     }
 

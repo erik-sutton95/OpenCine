@@ -265,9 +265,9 @@ class MonitorCleanPictureTap(
     private fun fail(current: Output, error: Throwable) {
         Log.w(logTag, "clean picture failed; the monitor is unaffected", error)
         if (output.compareAndSet(current, null)) latch.close()?.let { recycle(it.frame.rgba) }
-        runCatching { renderer?.release() }
+        val _ = runCatching { renderer?.release() }
         renderer = null
-        runCatching { current.onFailed(error) }
+        val _ = runCatching { current.onFailed(error) }
     }
 
     /** EGL and GL state of one attachment. Tap thread only. */
@@ -362,16 +362,16 @@ class MonitorCleanPictureTap(
         }
 
         private fun releaseTargets() {
-            if (framebuffer != 0) runCatching { gl.deleteFramebuffer(framebuffer) }
-            if (input != 0) runCatching { gl.deleteTexture(input) }
-            if (graded != 0) runCatching { gl.deleteTexture(graded) }
+            if (framebuffer != 0) { val _ = runCatching { gl.deleteFramebuffer(framebuffer) } }
+            if (input != 0) { val _ = runCatching { gl.deleteTexture(input) } }
+            if (graded != 0) { val _ = runCatching { gl.deleteTexture(graded) } }
             framebuffer = 0; input = 0; graded = 0; width = 0; height = 0
         }
 
         fun release() {
             if (context != EGL14.EGL_NO_CONTEXT && surface != EGL14.EGL_NO_SURFACE &&
                 EGL14.eglMakeCurrent(display, surface, surface, context)) {
-                runCatching { effects?.release() }
+                val _ = runCatching { effects?.release() }
                 releaseTargets()
             }
             effects = null

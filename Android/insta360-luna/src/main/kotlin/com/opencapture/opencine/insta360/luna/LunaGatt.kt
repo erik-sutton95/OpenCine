@@ -73,5 +73,5 @@ internal class LunaGatt(private val context: Context) {
             } finally { writeDone = null }
         }
     }
-    fun close() { channel.close(); runCatching { gatt?.disconnect() }; gatt?.close(); gatt = null; writer = null }
+    fun close() { channel.close(); val _ = runCatching { gatt?.disconnect() }; gatt?.close(); gatt = null; writer = null }
 }

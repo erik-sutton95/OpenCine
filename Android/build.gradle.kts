@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.ScopedArtifact
+import com.android.build.api.dsl.LibraryExtension
 import com.android.build.api.variant.LibraryAndroidComponentsExtension
 import com.android.build.api.variant.ScopedArtifacts
 import java.net.URLClassLoader
@@ -9,6 +10,19 @@ plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.compose) apply false
+}
+
+// Every Android library compiles against one SDK: the catalog's androidCompileSdk and
+// androidCompileSdkMinor (37.1, which Compose 1.13 requires). Set here once so no module can drift;
+// an app that includes this build compiles its own modules against at least the same level.
+val androidCompileSdk: Int = libs.versions.androidCompileSdk.get().toInt()
+val androidCompileSdkMinor: Int = libs.versions.androidCompileSdkMinor.get().toInt()
+subprojects {
+    pluginManager.withPlugin("com.android.library") {
+        extensions.configure<LibraryExtension> {
+            compileSdk { version = release(androidCompileSdk) { minorApiLevel = androidCompileSdkMinor } }
+        }
+    }
 }
 
 // QUARANTINE (docs/testing/CI.md): test classes with a known hosted flake, each with its issue.

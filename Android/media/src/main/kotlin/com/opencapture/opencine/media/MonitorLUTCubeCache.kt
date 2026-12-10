@@ -31,7 +31,7 @@ class MonitorLUTCubeCache(private val maxEntries: Int = DEFAULT_ENTRIES) : AutoC
                 if (maxEntries > 0) {
                     while (cubes.size >= maxEntries) {
                         val eldest = cubes.entries.iterator()
-                        eldest.next()
+                        val _ = eldest.next()
                         eldest.remove()
                     }
                     cubes[key] = built

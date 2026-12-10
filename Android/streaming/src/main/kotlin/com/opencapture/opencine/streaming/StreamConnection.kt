@@ -62,7 +62,7 @@ class SocketStreamConnection(
 
     override fun write(bytes: ByteArray) {
         if (ended.get() || silenced.get()) return
-        runCatching {
+        val _ = runCatching {
             writer.execute {
                 val output = socket?.takeUnless { ended.get() }?.getOutputStream() ?: return@execute
                 try {
@@ -80,12 +80,12 @@ class SocketStreamConnection(
         if (!silenced.compareAndSet(false, true)) return
         // Queued writes (a polite goodbye) go out first, then the socket closes.
         val closed = runCatching {
-            writer.execute { ended.set(true); runCatching { socket?.close() } }
+            writer.execute { ended.set(true); val _ = runCatching { socket?.close() } }
             writer.shutdown()
         }
         if (closed.isFailure) {
             ended.set(true)
-            runCatching { socket?.close() }
+            val _ = runCatching { socket?.close() }
         }
     }
 
@@ -99,7 +99,7 @@ class SocketStreamConnection(
         socket = opened
         if (ended.get() || silenced.get()) {
             ended.set(true)
-            runCatching { opened.close() }
+            val _ = runCatching { opened.close() }
             return
         }
         report(StreamConnectionEvent.Opened)
@@ -135,14 +135,14 @@ class SocketStreamConnection(
             }
             return secure
         } catch (error: IOException) {
-            runCatching { plain.close() }
+            val _ = runCatching { plain.close() }
             throw error
         }
     }
 
     private fun lose() {
         if (!ended.compareAndSet(false, true)) return
-        runCatching { socket?.close() }
+        val _ = runCatching { socket?.close() }
         report(StreamConnectionEvent.Lost)
         writer.shutdown()
     }
