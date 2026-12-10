@@ -164,11 +164,29 @@ public class MonitorOperatorBodyViews(
     public val motionCluster: Boolean = motion != null,
     public val focusAccessory: MonitorOperatorFocusAccessoryViews? = null,
 )
-/** Setup and safety transport share placement while retaining native controls. */
+/**
+ * An app's on-picture focus setup and transport. The common surface places it clear of the chrome, moves
+ * it like the gimbal window and hides it with the rest of the chrome: the Focus Panel display section
+ * decides whether it shows in Live and Clean, it steps aside while the zoom ruler is open, and the chrome
+ * editor and Command hide it. A running move is the exception: its transport stays on screen and takes
+ * touches in every view until the move ends. Swift twin: `MonitorOperatorFocusAccessoryViews`.
+ */
 public class MonitorOperatorFocusAccessoryViews(
-    public val isExpanded: Boolean, public val active: Boolean,
-    public val expanded: @Composable (Float) -> Unit, public val compact: @Composable () -> Unit,
-    public val position: com.opencapture.monitorui.MonitorScopePoint? = null,
+    /** The operator opened setup. It shows expanded only in Live, unlocked and with room for it. */
+    public val isExpanded: Boolean,
+    /** A move is running: the compact transport stays reachable in every view (Clean without the Focus
+     * Panel, Command, the zoom ruler, the chrome editor, connect-tap arming). */
+    public val active: Boolean,
+    /** Setup content; it receives the height it may fill. */
+    public val expanded: @Composable (Float) -> Unit,
+    /** The transport strip; it keeps Pause and Stop reachable. */
+    public val compact: @Composable () -> Unit,
+    /** A finished drag's centre, normalized on the full canvas, and whether it was made in portrait. */
+    public val storePosition: (com.opencapture.monitorui.MonitorScopeStoredCenter, Boolean) -> Unit,
+    /** The saved landscape centre; null rests the panel in the top trailing corner of the free picture. */
+    public val position: com.opencapture.monitorui.MonitorScopeStoredCenter? = null,
+    /** The saved portrait centre; null rests the panel in the top trailing corner of the free picture. */
+    public val positionPortrait: com.opencapture.monitorui.MonitorScopeStoredCenter? = null,
 )
 public class MonitorOperatorMotionViews(
     public val controls: @Composable BoxScope.(Boolean) -> Unit,
@@ -217,6 +235,10 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     captureState: MonitorOperatorCaptureState<K, N>? = null,
     /** The open zoom ruler replaces the status block; it fades out and comes back unchanged. */
     statusHidden: Boolean = false,
+    /** The zoom ruler is open: the focus accessory steps aside unless a move is running. */
+    zoomRulerOpen: Boolean = statusHidden,
+    /** The Focus Panel display section shows in the current mode (the session's `mounts`). */
+    focusAccessoryMounted: Boolean = true,
     picture: @Composable BoxScope.() -> Unit,
     cameraPanel: @Composable (K, MonitorRect, Boolean, MonitorOperatorCaptureState<K, N>) -> Unit,
     photoRelease: (@Composable (Boolean, Modifier) -> Unit)? = null,
@@ -253,11 +275,15 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     val exposed = !covered && current(identity)
     val interactive = exposed && !locked && editing == null && interactionEnabled
     val admitted = interactive && !readOnly
+    // The Focus Panel as the operator arranged it: Live or Clean per its display section, with no chrome
+    // editor open. A running move shows its transport outside these rules too (Swift `focusAccessoryArranged`).
+    val focusAccessoryArranged = !command && editing == null && focusAccessoryMounted
     val focusAccessoryLayout = cameraViews.focusAccessory?.takeIf {
-        exposed && !command && editing == null
+        exposed && (it.active || focusAccessoryArranged)
     }?.let {
         MonitorFocusAccessoryLayout.resolve(layout, safeLeading, safeTrailing, safeBottom,
-            it.isExpanded && !clean && !locked, it.position)
+            it.isExpanded && focusAccessoryArranged && !clean && !locked,
+            if (layout.viewport.height > layout.viewport.width) it.positionPortrait else it.position)
     }
     val linkMounted = status.fpsSection == null || status.fpsSection in mounted
     val hasOptions = { item: MonitorOperatorPaletteItem -> item.hasOptions || signalOptions.offers(item.tool) }
@@ -648,15 +674,6 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
             cameraViews.motion?.editor?.invoke(this, accepts && interactive)
             cameraViews.feedback?.invoke(this)
         })
-    if (exposed && !command && editing == null) {
-        cameraViews.focusAccessory?.let { accessory -> focusAccessoryLayout?.let { placement ->
-            if (placement.frame.width > 0f && placement.frame.height > 0f) {
-                Box(Modifier.descriptorFrame(placement.frame)) {
-                    if (placement.compact) accessory.compact() else accessory.expanded(placement.frame.height)
-                }
-            }
-        } }
-    }
     editing?.let { mode ->
         Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope {
             while (true) awaitPointerEvent().changes.forEach { it.consume() }
@@ -672,6 +689,14 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
             } else Modifier.align(Alignment.TopCenter).offset(y = (layout.assists.y - 18f).dp))
         }
     }
+    // Above the editor's input shield, so a running move's transport stays reachable there too.
+    cameraViews.focusAccessory?.let { accessory -> focusAccessoryLayout?.let { placement ->
+        if (placement.frame.width > 0f && placement.frame.height > 0f) {
+            MonitorFocusAccessoryFrame(accessory, placement, movable = !locked,
+                acceptsTouches = interactionEnabled || accessory.active,
+                hidden = zoomRulerOpen && !accessory.active)
+        }
+    } }
 }
 
 /** Lets picture content that stands for a display section (a source's focus box) join the chrome editor. */
@@ -692,10 +717,10 @@ public fun Modifier.monitorOperatorChromeEditable(section: MonitorDisplaySection
 }
 
 /** Hardware slots keep their look but take no touch while commands are not admitted. */
-private fun Modifier.refusingInput(refused: Boolean): Modifier = if (!refused) this else pointerInput(Unit) {
+internal fun Modifier.refusingInput(refused: Boolean): Modifier = if (!refused) this else pointerInput(Unit) {
     awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
 }
 
 private const val FOCUS_DRIVE_WIDTH = 44f
 
-private fun Modifier.descriptorFrame(frame: MonitorRect): Modifier = offset(frame.x.dp, frame.y.dp).size(frame.width.dp, frame.height.dp)
+internal fun Modifier.descriptorFrame(frame: MonitorRect): Modifier = offset(frame.x.dp, frame.y.dp).size(frame.width.dp, frame.height.dp)

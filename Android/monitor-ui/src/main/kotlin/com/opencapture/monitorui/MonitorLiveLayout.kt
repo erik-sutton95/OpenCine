@@ -61,6 +61,10 @@ object LiveChromeMetrics {
     val STICK_GAP get() = 8f * scale
     val FOCUS_RESET get() = LiveChromeMetrics.FOCUS_RESET_DP * scale
     val FOCUS_RESET_GAP get() = 24f * scale
+    /** The on-picture focus accessory ([MonitorFocusAccessoryLayout]). Swift: `LiveChromeMetrics.focusAccessory`. */
+    val FOCUS_ACCESSORY: MonitorFocusAccessoryMetrics get() = MonitorFocusAccessoryMetrics(
+        inset = 12f * scale, topGap = 8f * scale, width = 300f * scale, compactHeight = 112f * scale,
+        expandedHeight = 420f * scale, minimumExpandedHeight = 232f * scale)
     val POPUP_GAP get() = 10f * scale
     val TOP_PICKER_GAP get() = 8f * scale
     val TOP_PICKER_WIDTH get() = LiveChromeMetrics.TOP_PICKER_WIDTH_DP * scale

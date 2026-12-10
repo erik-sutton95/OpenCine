@@ -300,19 +300,35 @@ public struct MonitorOperatorLiveAudio {
     }
 }
 
-/// Native focus setup and safety transport, positioned by the common monitor surface.
+/// An app's on-picture focus setup and transport. The common surface places it clear of the
+/// chrome, moves it like the gimbal window and hides it with the rest of the chrome: the Focus
+/// Panel display section decides whether it shows in Live and Clean, it steps aside while the zoom
+/// ruler is open, and the chrome editor and Command hide it. A running move is the exception: its
+/// transport stays on screen and takes touches in every view until the move ends.
+/// Kotlin twin: `MonitorOperatorFocusAccessoryViews`.
 @MainActor public struct MonitorOperatorFocusAccessoryViews {
+    /// The operator opened setup. It shows expanded only in Live, unlocked and with room for it.
     public let isExpanded: Bool
+    /// A move is running: the compact transport stays reachable in every view (Clean without the
+    /// Focus Panel, Command, the zoom ruler, the chrome editor, connect-tap arming).
     public let active: Bool
+    /// Setup content; it receives the height it may fill.
     public let expanded: (CGFloat) -> AnyView
+    /// The transport strip; it keeps Pause and Stop reachable.
     public let compact: AnyView
-    public let position: MonitorScopePoint?
+    /// A finished drag's centre, normalized on the full canvas, for the orientation it was made in.
+    public let storePosition: (MonitorScopeStoredCenter, MonitorScopeCanvasSlot) -> Void
+    /// The saved landscape centre; nil rests the panel in the top trailing corner of the free picture.
+    public let position: MonitorScopeStoredCenter?
+    /// The saved portrait centre; nil rests the panel in the top trailing corner of the free picture.
+    public let positionPortrait: MonitorScopeStoredCenter?
 
-    /// Expanded content receives its available height. Compact content keeps Pause/Stop reachable.
     public init(isExpanded: Bool, active: Bool, expanded: @escaping (CGFloat) -> AnyView, compact: AnyView,
-        position: MonitorScopePoint? = nil) {
+        storePosition: @escaping (MonitorScopeStoredCenter, MonitorScopeCanvasSlot) -> Void,
+        position: MonitorScopeStoredCenter? = nil, positionPortrait: MonitorScopeStoredCenter? = nil) {
         self.isExpanded = isExpanded; self.active = active
-        self.expanded = expanded; self.compact = compact; self.position = position
+        self.expanded = expanded; self.compact = compact; self.storePosition = storePosition
+        self.position = position; self.positionPortrait = positionPortrait
     }
 }
 
@@ -940,23 +956,26 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 .opacity(locked ? 0.4 : 1).allowsHitTesting(!locked).position(x: frame.midX, y: frame.midY).zIndex(6)
         }
     }
+    /// The Focus Panel as the operator arranged it: Live or Clean per its display section, with
+    /// no chrome editor open. A running move shows its transport outside these rules too.
+    private var focusAccessoryArranged: Bool {
+        !command && editing == nil && session.mounts(.focusAccessory)
+    }
     private var focusAccessoryLayout: MonitorFocusAccessoryLayout? {
-        guard exposed, !command, editing == nil else { return nil }
-        return cameraViews.focusAccessory.map {
-            .init(layout: layout, safeArea: safeArea, expanded: $0.isExpanded && session.mode != .clean && !locked,
-                position: $0.position)
-        }
+        guard exposed, let accessory = cameraViews.focusAccessory,
+            accessory.active || focusAccessoryArranged else { return nil }
+        let slot = MonitorScopeCanvasSlot.forSize(width: layout.viewport.width, height: layout.viewport.height)
+        return .init(layout: layout, safeArea: safeArea,
+            expanded: accessory.isExpanded && focusAccessoryArranged && session.mode == .live && !locked,
+            metrics: LiveChromeMetrics.focusAccessory,
+            stored: slot == .portrait ? accessory.positionPortrait : accessory.position)
     }
     @ViewBuilder private var focusAccessoryChrome: some View {
-        if exposed, !command, editing == nil, let accessory = cameraViews.focusAccessory,
-            let placement = focusAccessoryLayout, placement.frame.width > 0, placement.frame.height > 0 {
-            Group {
-                if placement.compact { accessory.compact }
-                else { accessory.expanded(placement.frame.height) }
-            }
-            .frame(width: placement.frame.width, height: placement.frame.height, alignment: .top)
-            .position(x: placement.frame.midX, y: placement.frame.midY)
-            .allowsHitTesting(session.interactive || accessory.active)
+        if let accessory = cameraViews.focusAccessory, let placement = focusAccessoryLayout,
+            placement.frame.width > 0, placement.frame.height > 0 {
+            MonitorFocusAccessoryFrame(accessory: accessory, placement: placement, movable: !locked,
+                acceptsTouches: session.interactive || accessory.active)
+                .monitorHiddenWhileZoom(zoomRulerOpen && !accessory.active)
         }
     }
     private func openOptions(_ id: String) {
