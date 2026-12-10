@@ -39,17 +39,17 @@
             let slider = inspector.sliders.firstMatch
             for _ in 0..<3 where !slider.isHittable { inspector.swipeUp() }
             XCTAssertTrue(slider.isHittable)
-            XCTAssertEqual(slider.value as? String, "100%")
+            XCTAssertEqual(percent(slider), "100%")
             slider.adjust(toNormalizedSliderPosition: 0.25)
-            let splitValue = try XCTUnwrap(slider.value as? String)
+            let splitValue = try XCTUnwrap(percent(slider))
             XCTAssertNotEqual(splitValue, "100%")
             XCTAssertNotEqual(splitValue, "50%")
 
             for _ in 0..<3 where !app.buttons["Blend"].isHittable { inspector.swipeDown() }
             app.buttons["Blend"].tap()
-            XCTAssertEqual(slider.value as? String, "50%")
+            XCTAssertEqual(percent(slider), "50%")
             app.buttons["Split"].tap()
-            XCTAssertEqual(slider.value as? String, splitValue)
+            XCTAssertEqual(percent(slider), splitValue)
             capture("SIMULATED-reference-assist-split-opacity")
             close.tap()
         }
@@ -77,7 +77,11 @@
             XCTAssertGreaterThan(moved, 55)
             XCTAssertTrue(close.isHittable)
 
-            close.tap()
+            // A tap on the picture past the divider (the landscape inspector sits on the leading
+            // side) closes the inspector; it never reaches the picture's focus or zoom gestures.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+            XCTAssertEqual(try dividerPercent(divider), moved)
             start = divider.coordinate(withNormalizedOffset: center)
             start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: -distance, dy: 0)))
             XCTAssertLessThan(try dividerPercent(divider), moved - 5)
@@ -102,6 +106,11 @@
             let close = app.buttons["monitor.reference.close"]
             XCTAssertTrue(close.waitForExistence(timeout: 5))
             return close
+        }
+
+        /// The slider's spoken percent without spaces: UIKit follows the region ("100 %" in Sweden).
+        private func percent(_ slider: XCUIElement) -> String? {
+            (slider.value as? String)?.filter { !$0.isWhitespace }
         }
 
         private func dividerPercent(_ divider: XCUIElement) throws -> Int {
