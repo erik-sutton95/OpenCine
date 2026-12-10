@@ -12,9 +12,9 @@ class MonitorDisplayPreferencesTest {
     private val identifiers = listOf(
         "statusBar", "toolBar", "cameraValues", "lockButton", "batteries", "railRecord",
         "railMedia", "railSettings", "zoomChip", "gimbalStick", "focusBox", "recReadout",
-        "timecode", "format", "codec", "color", "storage", "fps",
+        "timecode", "format", "codec", "color", "storage", "fps", "focusAccessory",
     )
-    private val legacyIdentifiers = identifiers - "codec"
+    private val legacyIdentifiers = identifiers - "codec" - "focusAccessory"
     private val keys = MonitorDisplayPreferences.Keys("legacy.live", "legacy.clean")
 
     @Test fun legacySectionOrderAndLiveCleanDefaultsStayStable() {
@@ -29,7 +29,7 @@ class MonitorDisplayPreferencesTest {
         assertEquals(listOf("lockButton", "batteries", "railRecord", "railMedia", "railSettings"),
             MonitorDisplayChrome.configurableSections(MonitorDisplayMode.COMMAND).map { it.key })
         assertTrue(MonitorDisplaySection.entries.all(MonitorDisplayChrome.liveDefaults::isVisible))
-        assertEquals(listOf("statusBar", "toolBar", "cameraValues", "lockButton"),
+        assertEquals(listOf("statusBar", "toolBar", "cameraValues", "lockButton", "focusAccessory"),
             MonitorDisplaySection.entries.filter { !MonitorDisplayChrome.cleanDefaults.isVisible(it) }.map { it.key })
     }
 
@@ -49,6 +49,20 @@ class MonitorDisplayPreferencesTest {
         memory.values[keys.clean] = JSONObject(legacyIdentifiers.associateWith { true }).put("statusBar", false).toString()
         val decoded = MonitorDisplayPreferences(memory.storage, keys).clean
         assertTrue(!decoded.statusBar && decoded.codec && decoded.focusBox && decoded.lockButton)
+    }
+
+    /** A layout saved before the Focus Panel existed takes its mode's default: on in Live, off in Clean. */
+    @Test fun layoutSavedBeforeTheFocusPanelTakesItsModeDefault() {
+        val memory = DisplayPreferencesMemory()
+        val legacy = JSONObject((legacyIdentifiers + "codec").associateWith { true }).put("statusBar", false).toString()
+        memory.values[keys.live] = legacy
+        memory.values[keys.clean] = legacy
+        val store = MonitorDisplayPreferences(memory.storage, keys)
+        assertTrue(store.live.focusAccessory)
+        assertFalse(store.clean.focusAccessory)
+        assertTrue(!store.live.statusBar && !store.clean.statusBar && store.clean.focusBox)
+        store.clean = store.clean.toggling(MonitorDisplaySection.FOCUS_ACCESSORY)
+        assertTrue(MonitorDisplayPreferences(memory.storage, keys).clean.focusAccessory)
     }
 
     @Test fun absentLayoutsReadWithoutWritingAndExplicitOffSurvivesReload() {

@@ -272,7 +272,8 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
             }
         case .displaySections:
             MonitorOperatorDisplaySections(modes: operatorSession.modes, chrome: displayValue, assist: assist,
-                available: source.display.sections, edit: editChrome(source), feedback: source.feedback)
+                available: source.display.sections, edit: editChrome(source), feedback: source.feedback,
+                focusAccessory: source.display.focusAccessory)
                 .onAppear { operatorSession.returnedMode = nil }
         case .gyroLogs:
             if let gyro = source.gyro {

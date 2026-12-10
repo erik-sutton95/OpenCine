@@ -283,17 +283,52 @@ public struct MonitorOperatorLiveAudio {
     public let feedGestures: AnyView?
     public let focusControls: AnyView?
     public let motion: MonitorOperatorMotionViews?
+    public let focusAccessory: MonitorOperatorFocusAccessoryViews?
     /// Why the picture is missing and how to recover it (a relay's refusal and retry), under
     /// the shared waiting plate while the first frame is awaited.
     public let waiting: AnyView?
     public init(focusDrive: AnyView? = nil, dashboard: AnyView? = nil, connection: AnyView? = nil,
         comparison: AnyView? = nil, resetFocus: (() -> Void)? = nil,
         feedMarks: AnyView? = nil, feedGestures: AnyView? = nil, focusControls: AnyView? = nil,
-        motion: MonitorOperatorMotionViews? = nil, waiting: AnyView? = nil) {
+        motion: MonitorOperatorMotionViews? = nil, waiting: AnyView? = nil,
+        focusAccessory: MonitorOperatorFocusAccessoryViews? = nil) {
         self.focusDrive = focusDrive; self.dashboard = dashboard; self.connection = connection
         self.comparison = comparison; self.resetFocus = resetFocus
         self.feedMarks = feedMarks; self.feedGestures = feedGestures; self.focusControls = focusControls
         self.motion = motion; self.waiting = waiting
+        self.focusAccessory = focusAccessory
+    }
+}
+
+/// An app's on-picture focus setup and transport. The common surface places it clear of the
+/// chrome, moves it like the gimbal window and hides it with the rest of the chrome: the Focus
+/// Panel display section decides whether it shows in Live and Clean, it steps aside while the zoom
+/// ruler is open, and the chrome editor and Command hide it. A running move is the exception: its
+/// transport stays on screen and takes touches in every view until the move ends.
+/// Kotlin twin: `MonitorOperatorFocusAccessoryViews`.
+@MainActor public struct MonitorOperatorFocusAccessoryViews {
+    /// The operator opened setup. It shows expanded only in Live, unlocked and with room for it.
+    public let isExpanded: Bool
+    /// A move is running: the compact transport stays reachable in every view (Clean without the
+    /// Focus Panel, Command, the zoom ruler, the chrome editor, connect-tap arming).
+    public let active: Bool
+    /// Setup content; it receives the height it may fill.
+    public let expanded: (CGFloat) -> AnyView
+    /// The transport strip; it keeps Pause and Stop reachable.
+    public let compact: AnyView
+    /// A finished drag's centre, normalized on the full canvas, for the orientation it was made in.
+    public let storePosition: (MonitorScopeStoredCenter, MonitorScopeCanvasSlot) -> Void
+    /// The saved landscape centre; nil rests the panel in the top trailing corner of the free picture.
+    public let position: MonitorScopeStoredCenter?
+    /// The saved portrait centre; nil rests the panel in the top trailing corner of the free picture.
+    public let positionPortrait: MonitorScopeStoredCenter?
+
+    public init(isExpanded: Bool, active: Bool, expanded: @escaping (CGFloat) -> AnyView, compact: AnyView,
+        storePosition: @escaping (MonitorScopeStoredCenter, MonitorScopeCanvasSlot) -> Void,
+        position: MonitorScopeStoredCenter? = nil, positionPortrait: MonitorScopeStoredCenter? = nil) {
+        self.isExpanded = isExpanded; self.active = active
+        self.expanded = expanded; self.compact = compact; self.storePosition = storePosition
+        self.position = position; self.positionPortrait = positionPortrait
     }
 }
 
@@ -556,6 +591,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                         .offset(y: layout.portrait ? 0 : layout.assists.y - 18)
                 }
             }
+            .overlay(alignment: .topLeading) { focusAccessoryChrome }
             .onChange(of: context, initial: true) { _, value in apply(lifecycle.update(value)) }
             // The interface lock also holds the screen's rotation (an inverted rig stays put).
             .monitorHoldsRotation(locked: locked)
@@ -881,7 +917,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                     .position(x: frame.midX, y: frame.midY).allowsHitTesting(admitted)
             }
             // Hidden under the lock like focus reset (pre-shared Z Android hid the MF strip there).
-            if !command, !locked, let drive = cameraViews.focusDrive {
+            if !command, !locked, cameraViews.focusAccessory == nil, let drive = cameraViews.focusDrive {
                 drive.frame(height: min(280, layout.viewport.height * 0.55))
                     .position(x: max(layout.picture.x + 30, layout.record.x - 34), y: layout.picture.midY).allowsHitTesting(admitted)
             }
@@ -918,6 +954,28 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                     else { MonitorIcon.image }
                 }.modifier(ChromeEditableModifier<Host>(section: .toolBar, mode: editing))
                 .opacity(locked ? 0.4 : 1).allowsHitTesting(!locked).position(x: frame.midX, y: frame.midY).zIndex(6)
+        }
+    }
+    /// The Focus Panel as the operator arranged it: Live or Clean per its display section, with
+    /// no chrome editor open. A running move shows its transport outside these rules too.
+    private var focusAccessoryArranged: Bool {
+        !command && editing == nil && session.mounts(.focusAccessory)
+    }
+    private var focusAccessoryLayout: MonitorFocusAccessoryLayout? {
+        guard exposed, let accessory = cameraViews.focusAccessory,
+            accessory.active || focusAccessoryArranged else { return nil }
+        let slot = MonitorScopeCanvasSlot.forSize(width: layout.viewport.width, height: layout.viewport.height)
+        return .init(layout: layout, safeArea: safeArea,
+            expanded: accessory.isExpanded && focusAccessoryArranged && session.mode == .live && !locked,
+            metrics: LiveChromeMetrics.focusAccessory,
+            stored: slot == .portrait ? accessory.positionPortrait : accessory.position)
+    }
+    @ViewBuilder private var focusAccessoryChrome: some View {
+        if let accessory = cameraViews.focusAccessory, let placement = focusAccessoryLayout,
+            placement.frame.width > 0, placement.frame.height > 0 {
+            MonitorFocusAccessoryFrame(accessory: accessory, placement: placement, movable: !locked,
+                acceptsTouches: session.interactive || accessory.active)
+                .monitorHiddenWhileZoom(zoomRulerOpen && !accessory.active)
         }
     }
     private func openOptions(_ id: String) {
@@ -985,6 +1043,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     @ViewBuilder private var scopes: some View {
         if let assistSource, let stores {
         let obstacles = layout.scopeObstacles(scopeChrome, motionCluster: cameraViews.motion != nil).map(\.cgRect)
+            + (focusAccessoryLayout.map { [$0.frame.cgRect] } ?? [])
         Group { scopePanels(assistSource, stores) }.environment(\.monitorScopeObstacles, obstacles)
         }
     }
