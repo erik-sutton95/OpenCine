@@ -2337,6 +2337,7 @@ var PeakingLongPressMenu.compact: Swift.Bool
 var PeakingLongPressMenu.haptics: OperatorHaptics
 var PeakingLongPressMenu.options: OpenCineMedia.MonitorPeakingOptions
 var PortraitAspectToggle.body: some SwiftUI.View
+var SessionRecoveryHost.recoveryCameraRecording: Swift.Bool
 var SessionRecoveryHost.recoveryDeviceName: Swift.String
 var SessionRecoveryHost.recoveryDropSuspect: OpenCineCameraVocabulary.SessionDropSuspect?
 var SessionRecoveryHost.recoveryProgressDetail: Swift.String

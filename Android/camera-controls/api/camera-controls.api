@@ -3034,7 +3034,7 @@ public final class com/opencapture/opencine/cameracontrols/MonitorOperatorRecord
 }
 
 public final class com/opencapture/opencine/cameracontrols/MonitorOperatorRecoveryCardKt {
-	public static final fun MonitorOperatorRecoveryCard (Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Lcom/opencapture/opencine/vocabulary/SessionDropSuspect;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorOperatorRecoveryCard (Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Lcom/opencapture/opencine/vocabulary/SessionDropSuspect;ZLandroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/opencapture/opencine/cameracontrols/MonitorOperatorReference {

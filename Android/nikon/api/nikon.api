@@ -48,6 +48,7 @@ public final class com/opencapture/opencine/nikon/CameraCommandAdmission {
 
 public final class com/opencapture/opencine/nikon/CameraConnectionFailure : java/lang/Enum {
 	public static final field BUSY Lcom/opencapture/opencine/nikon/CameraConnectionFailure;
+	public static final field CAMERA_RECORDING Lcom/opencapture/opencine/nikon/CameraConnectionFailure;
 	public static final field CAMERA_SILENT Lcom/opencapture/opencine/nikon/CameraConnectionFailure;
 	public static final field CONNECTION_CLOSED Lcom/opencapture/opencine/nikon/CameraConnectionFailure;
 	public static final field Companion Lcom/opencapture/opencine/nikon/CameraConnectionFailure$Companion;
@@ -2941,6 +2942,7 @@ public final class com/opencapture/opencine/nikon/OptimisticControlValueKt {
 public final class com/opencapture/opencine/nikon/PictureAwareMonitorSessionRecoveryCoordinator {
 	public fun <init> (Lcom/opencapture/opencine/nikon/CameraSession;Lcom/opencapture/opencine/nikon/MonitorPictureClock;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Lcom/opencapture/opencine/nikon/CameraSession;Lcom/opencapture/opencine/nikon/MonitorPictureClock;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getRecoveryCameraRecording ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getRecoveryState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun retry ()V
 	public final fun run (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
