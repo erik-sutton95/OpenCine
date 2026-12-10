@@ -191,7 +191,7 @@ public struct MonitorOperatorPlaybackHost<Source: MonitorPlaybackPresentationSou
             initialChromeVisible: options.initialChromeVisible,
             referenceAction: options.referenceStore.map { reference in
                 { playback in
-                    AnyView(MonitorReferenceSaveButton(store: reference, title: "Use as Reference",
+                    AnyView(MonitorReferencePlaybackChip(store: reference,
                         enabled: playback.referenceFrameReady && delivery == nil && !host.delivery.coversPlayback) {
                             let token = playback.token
                             guard owner.isCurrent(token), playback.referenceFrameReady,
@@ -202,7 +202,7 @@ public struct MonitorOperatorPlaybackHost<Source: MonitorPlaybackPresentationSou
                             let effects = presentation.projectEffects(host.assist.playbackEffects)
                             return .init(image: frame, displayAspect: referenceAspect(
                                 Double(frame.width) / Double(frame.height), effects: effects))
-                        }.buttonStyle(.bordered).tint(MonitorTheme.accent))
+                        })
                 }
             },
             picture: { playback, effects in

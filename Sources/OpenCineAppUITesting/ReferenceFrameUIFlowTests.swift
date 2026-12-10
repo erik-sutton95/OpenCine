@@ -13,7 +13,7 @@
             launch(ReviewLaunch(screen: .playback, mediaCount: 1))
             let reopened = app.buttons["monitor.reference.capture"]
             XCTAssertTrue(reopened.waitForExistence(timeout: 15))
-            XCTAssertEqual(reopened.value as? String, "Reference saved")
+            XCTAssertEqual(reopened.value as? String, MonitorReferenceCopy.saved)
             capture("SIMULATED-reference-frame-playback")
         }
         public func testReferenceOptionsInLiveAssistTray() throws {
@@ -26,7 +26,7 @@
 
             let close = try openReferenceOptions()
             XCTAssertTrue(app.buttons["monitor.reference.capture"].exists)
-            XCTAssertTrue(app.buttons["Blend"].exists)
+            XCTAssertTrue(app.buttons[MonitorReferenceCopy.blend].exists)
             app.buttons["Split"].tap()
             let right = app.buttons["Right"]
             let inspector = app.otherElements["monitor.inspector"]
@@ -52,7 +52,6 @@
             XCTAssertEqual(slider.value as? String, splitValue)
             capture("SIMULATED-reference-assist-split-opacity")
             close.tap()
-            XCTAssertFalse(app.staticTexts["Reference on"].exists)
         }
 
         public func testDragSplitDividerThroughLiveChrome() throws {
@@ -64,8 +63,8 @@
             rotate(.landscapeLeft)
 
             let close = try openReferenceOptions()
+            // A Playback save arms the reference and choosing Split shows it.
             app.buttons["Split"].tap()
-            app.buttons["monitor.reference.visible"].tap()
             let divider = app.descendants(matching: .any)["monitor.reference.divider"]
             XCTAssertTrue(divider.waitForExistence(timeout: 10))
             XCTAssertEqual(divider.value as? String, "50 percent")
@@ -121,18 +120,18 @@
                 predicate: NSPredicate(format: "enabled == true AND hittable == true"),
                 object: saveButton)
             XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed)
-            let replacing = saveButton.value as? String == "Reference saved"
+            let replacing = saveButton.value as? String == MonitorReferenceCopy.saved
             saveButton.tap()
             if replacing {
-                let replace = app.buttons["Replace Reference"]
+                let replace = app.buttons[MonitorReferenceCopy.replaceConfirm]
                 XCTAssertTrue(replace.waitForExistence(timeout: 5))
                 replace.tap()
             }
             let saved = XCTNSPredicateExpectation(
-                predicate: NSPredicate(format: "value == %@", "Reference saved"), object: saveButton
+                predicate: NSPredicate(format: "value == %@", MonitorReferenceCopy.saved), object: saveButton
             )
             XCTAssertEqual(XCTWaiter.wait(for: [saved], timeout: 10), .completed)
-            XCTAssertFalse(app.alerts["Reference"].exists)
+            XCTAssertFalse(app.alerts[MonitorReferenceCopy.unavailableTitle].exists)
 
         }
     }

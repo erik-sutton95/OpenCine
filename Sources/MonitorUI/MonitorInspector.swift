@@ -37,9 +37,8 @@
         private let navigation: Navigation
         private let content: Content
         private let footer: Footer
+        private let backgroundControls: AnyView?
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
-        @Environment(\.monitorInspectorInteractiveBackground) private var interactiveBackground
-        @Environment(\.monitorInspectorContentHeight) private var contentHeight
         @State private var revealed = false
 
         public init(
@@ -48,6 +47,7 @@
             preferredWidth: MonitorInspectorWidth? = nil,
             helpVisible: Binding<Bool>? = nil,
             scrollsContent: Bool = true, closeIdentifier: String = "", compactHeader: Bool = false,
+            backgroundControls: AnyView? = nil,
             onClose: @escaping () -> Void,
             @ViewBuilder navigation: () -> Navigation,
             @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer
@@ -66,19 +66,13 @@
             self.navigation = navigation()
             self.content = content()
             self.footer = footer()
+            self.backgroundControls = backgroundControls
         }
 
         private var portrait: Bool { viewport.height > viewport.width }
         private var width: CGFloat { preferredWidth.resolved(viewportWidth: viewport.width) }
         private var height: CGFloat {
-            if let contentHeight {
-                return min(viewport.height, contentHeight + max(4, safeArea.top) + 4)
-            }
-            return portrait && trailing ? min(viewport.height * 0.52, 620) : viewport.height
-        }
-        private var bottomInset: CGFloat {
-            if portrait && trailing || (contentHeight != nil && height < viewport.height) { return 4 }
-            return max(4, safeArea.bottom)
+            portrait && trailing ? min(viewport.height * 0.52, 620) : viewport.height
         }
 
         /// Fixed columns prevent a selected menu's ideal width from expanding
@@ -93,11 +87,12 @@
                 alignment: trailing && portrait
                     ? .trailing : (trailing ? .topTrailing : .topLeading)
             ) {
-                if !interactiveBackground {
-                    Color.black.opacity(0.14).contentShape(Rectangle()).onTapGesture(perform: onClose)
-                        .accessibilityLabel("Dismiss \(title)")
-                        .accessibilityAddTraits(.isButton)
-                }
+                Color.black.opacity(0.14).contentShape(Rectangle()).onTapGesture(perform: onClose)
+                    .accessibilityLabel("Dismiss \(title)")
+                    .accessibilityAddTraits(.isButton)
+                // A tap outside still closes the inspector; only these controls (the reference
+                // divider's drag target) sit above that layer. Compose twin: `backgroundControls`.
+                if let backgroundControls { backgroundControls }
                 VStack(spacing: 0) {
                     header.zIndex(1)
                     if portrait && hasNavigation {
@@ -132,7 +127,7 @@
                     .frame(maxHeight: .infinity)
                 }
                 .padding(.top, portrait && trailing ? 4 : max(4, safeArea.top))
-                .padding(.bottom, bottomInset)
+                .padding(.bottom, portrait && trailing ? 4 : max(4, safeArea.bottom))
                 .padding(
                     trailing ? .trailing : .leading,
                     portrait ? 0 : max(0, trailing ? safeArea.trailing : safeArea.leading)

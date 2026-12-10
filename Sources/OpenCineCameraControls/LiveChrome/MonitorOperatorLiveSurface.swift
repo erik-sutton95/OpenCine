@@ -414,7 +414,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     @State private var storageForm = 0
     @State private var expanded = false
     @State private var referenceOptions = false
-    @State private var referenceDividerHitRect: CGRect?
+    @State private var referenceDivider: MonitorReferenceDividerGeometry?
     @State private var lifecycle = MonitorInteractionLifecycle()
     @State private var captureState = MonitorOperatorCaptureState<Key, NativeIdentity>()
     @State private var compactTelemetryMinimumStatusTop: CGFloat = 0
@@ -486,9 +486,12 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         var items = tools.map { MonitorToolItem(id: $0.rawValue, title: $0.rawValue,
             enabled: assist.isOn($0), hasOptions: $0.hasConfiguration || assists.signalOptions.offers($0),
             accessibilityLabel: $0.title) }
+        // Reference is a host-owned comparison, not a `MonitorAssistTool`: it joins the tray
+        // only when the app supplies it (docs/ui/README.md, Reference).
         if let reference = cameraViews.reference {
-            items.append(.init(id: MonitorReferenceControls.toolID, title: "REF",
-                enabled: reference.isActive, hasOptions: true, accessibilityLabel: "Reference"))
+            items.append(.init(id: MonitorReferenceControls.toolID, title: MonitorReferenceCopy.chipLabel,
+                enabled: reference.isActive, hasOptions: true,
+                accessibilityLabel: MonitorReferenceCopy.title))
         }
         return items
     }
@@ -558,7 +561,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             cover: { EmptyView() }, recovery: { EmptyView() })
             .environment(host).environment(\.interfaceLocked, locked)
             .coordinateSpace(name: ChromeEditSpace.name).coordinateSpace(name: LiveCanvasSpace.name)
-            .onPreferenceChange(MonitorReferenceDividerHitRectKey.self) { referenceDividerHitRect = $0 }
+            .onPreferenceChange(MonitorReferenceDividerGeometryKey.self) { referenceDivider = $0 }
             .overlayPreferenceValue(ChromeEditSectionBoundsKey<Section>.self) { boxes in
                 if let editing {
                     ChromeEditBadges<Host>(mode: editing, boxes: boxes, viewport: CGSize(width: layout.viewport.width, height: layout.viewport.height))
@@ -892,9 +895,12 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     }
     @ViewBuilder private var toolsChrome: some View {
         ZStack(alignment: .topLeading) {
-            if let gestures = cameraViews.feedGestures {
-                gestures.environment(\.monitorReferenceDividerHitRect, referenceDividerHitRect)
-                    .allowsHitTesting(presentationAdmitted)
+            if let gestures = cameraViews.feedGestures { gestures.allowsHitTesting(presentationAdmitted) }
+            // Above the picture gestures: only the divider's band takes the touch.
+            if presentationAdmitted, !command, panel == nil, !assistInspectorPresented,
+                !referenceOptionsPresented, let handle = referenceDividerHandle
+            {
+                handle.zIndex(1)
             }
             if !command { scopes }
             if let focus = cameraViews.focusControls { focus.allowsHitTesting(admitted).zIndex(4) }
@@ -937,10 +943,18 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 usageSeed: assists.usageSeed, usage: assists.usage, expanded: $expanded,
                 onToggle: toggleTrayTool, onOptions: openOptions) { id in
                     if let tool = tools.first(where: { $0.rawValue == id })?.sharedTool { MonitorAssistToolGlyph(tool: tool, size: nil) }
+                    else if id == MonitorReferenceControls.toolID { MonitorIcon.layers }
                     else { MonitorIcon.image }
                 }.modifier(ChromeEditableModifier<Host>(section: .toolBar, mode: editing))
                 .opacity(locked ? 0.4 : 1).allowsHitTesting(!locked).position(x: frame.midX, y: frame.midY).zIndex(6)
         }
+    }
+    /// The split divider's drag target, while the comparison is shown in Split and drawn.
+    private var referenceDividerHandle: AnyView? {
+        guard let geometry = referenceDivider, let reference = cameraViews.reference,
+            reference.allowsDividerInteraction
+        else { return nil }
+        return AnyView(MonitorReferenceDividerHandle(store: reference.store, geometry: geometry))
     }
     private func toggleTrayTool(_ id: String) {
         guard presentationAdmitted else { return }
@@ -1053,16 +1067,16 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     }
     @ViewBuilder private var panelsChrome: some View {
         if referenceOptionsPresented, let reference = cameraViews.reference {
-            MonitorInspector(title: "Reference",
+            MonitorInspector(title: MonitorReferenceCopy.title,
                 viewport: CGSize(width: layout.viewport.width, height: layout.viewport.height),
                 safeArea: .init(top: safeArea.top, leading: safeArea.leading, bottom: safeArea.bottom, trailing: safeArea.trailing),
                 hasNavigation: false,
                 preferredWidth: layout.portrait ? .assist : .init(preferred: 420, fraction: 0.46),
                 closeIdentifier: "monitor.reference.close",
+                // A tap on the picture closes the inspector; only the divider stays draggable.
+                backgroundControls: referenceDividerHandle,
                 onClose: { referenceOptions = false },
                 navigation: { EmptyView() }, content: { reference }, footer: { EmptyView() })
-                .environment(\.monitorInspectorInteractiveBackground, reference.allowsDividerInteraction)
-                .environment(\.monitorInspectorContentHeight, reference.hasSavedReference ? nil : 182)
         } else if let tool = assist.configureTool, assistInspectorPresented, let assistSource, let stores {
             let transfer = assistSource.readTransfer()
             MonitorOperatorAssistInspector(tool: tool, assist: assist, stores: stores, looks: assistSource.looks,

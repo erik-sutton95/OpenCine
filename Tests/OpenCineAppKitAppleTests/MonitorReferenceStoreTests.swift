@@ -18,15 +18,27 @@
             context.fill(CGRect(x: 0, y: 0, width: 16, height: 9))
             let image = try #require(context.makeImage())
             let store = MonitorReferenceStore(directory: directory)
-            await store.save { .init(image: image, displayAspect: 9.0 / 16, orientation: .right) }
+            // A failed Playback save neither saves nor arms the comparison.
+            await store.save(arming: true) { nil }
+            #expect(store.saved == nil)
+            #expect(store.failed)
+            #expect(!store.visible)
+            store.dismissFailure()
+            // A Playback save arms the reference for Live View (Compose: `showOnSave`).
+            await store.save(arming: true) {
+                .init(image: image, displayAspect: 9.0 / 16, orientation: .right)
+            }
             let saved = try #require(store.saved)
             #expect(saved.image.width == 9)
             #expect(saved.image.height == 16)
-            store.visible = true
+            #expect(store.visible)
+            #expect(!store.failed)
+            store.visible = false
 
-            await store.save { nil }
+            await store.save(arming: true) { nil }
             #expect(store.saved?.displayAspect == 9.0 / 16)
-            #expect(store.notice != nil)
+            #expect(store.failed)
+            #expect(!store.visible)
 
             let reopened = MonitorReferenceStore(directory: directory)
             #expect(reopened.saved?.image.height == 16)

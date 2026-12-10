@@ -23,7 +23,8 @@
     public final class MonitorReferenceStore {
         public private(set) var saved: MonitorReferenceStill?
         public private(set) var saving = false
-        public private(set) var notice: String?
+        /// The last capture or write failed; the operator has not dismissed the notice yet.
+        public private(set) var failed = false
         public var visible = false
         public var mode: Mode = .blend
         public var blend = 0.5
@@ -54,17 +55,18 @@
             }
         }
 
-        /// Capture and replace once. Failures leave the saved image and its visibility available.
-        public func save(_ capture: @MainActor () async -> MonitorReferenceStill?) async {
+        /// Capture and replace once. Failures leave the saved image and its visibility as they were
+        /// and raise `failed`. With `arming`, a successful save also shows the reference: a frame
+        /// chosen in Playback is ready on the next visit to Live View (Compose: `showOnSave`).
+        public func save(
+            arming: Bool = false, _ capture: @MainActor () async -> MonitorReferenceStill?
+        ) async {
             guard !saving else { return }
             saving = true
             defer { saving = false }
-            notice = nil
+            failed = false
             guard let still = await capture(), !Task.isCancelled else {
-                if !Task.isCancelled {
-                    notice =
-                        "The current frame is unavailable. Try again when the picture is ready."
-                }
+                if !Task.isCancelled { failed = true }
                 return
             }
             let destination = file
@@ -73,13 +75,14 @@
                     try Self.write(still, to: destination)
                 }.value
                 saved = result
+                if arming { visible = true }
             } catch {
-                notice = "The reference could not be saved. Try again."
+                failed = true
             }
         }
 
-        /// Clear the capture status after it is displayed.
-        public func dismissNotice() { notice = nil }
+        /// Clear the failure after it is displayed.
+        public func dismissFailure() { failed = false }
 
         private nonisolated static func decode(_ record: Record) -> MonitorReferenceStill? {
             guard record.aspect.isFinite, record.aspect > 0,

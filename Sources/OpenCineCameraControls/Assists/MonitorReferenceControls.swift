@@ -10,13 +10,16 @@
         return effects.desqueezeHorizontal ? source * factor : source / factor
     }
 
-    /// Live continuity settings, with an explicit action to replace the saved image.
+    /// The live Reference inspector: the saved image, its capture action and the comparison
+    /// settings. Reference is an optional, host-owned comparison rather than a signal assist, so
+    /// it joins the assist tray as its own chip (`REF`) and stays out of `MonitorAssistTool`
+    /// (see `docs/ui/README.md`, Reference). Compose twin: `rememberMonitorOperatorReference`.
     public struct MonitorReferenceControls: View {
-        @Bindable private var store: MonitorReferenceStore
+        @Bindable var store: MonitorReferenceStore
         private let canCapture: Bool
         private let displayAspect: Double?
         private let capture: @MainActor () async -> MonitorReferenceStill?
-        static let toolID = "REF"
+        static let toolID = MonitorReferenceCopy.chipLabel
 
         public init(
             store: MonitorReferenceStore, canCapture: Bool, displayAspect: Double?,
@@ -28,18 +31,18 @@
             self.capture = capture
         }
 
-        private var matches: Bool {
+        /// An unknown live aspect is not compatible.
+        private var compatible: Bool {
             guard let displayAspect, let saved = store.saved else { return false }
             return MonitorReferenceLayout.matches(saved: saved.displayAspect, live: displayAspect)
         }
 
-        var isActive: Bool { store.visible && matches }
-        var hasSavedReference: Bool { store.saved != nil }
+        var isActive: Bool { store.visible && compatible && canCapture }
         var allowsDividerInteraction: Bool { isActive && store.mode == .split }
 
-        /// A configured reference toggles from the tray. First use and mismatched framing open its options.
+        /// A ready reference toggles from the tray; a missing or mismatched one opens its options.
         func toggleIfReady() -> Bool {
-            guard matches else { return false }
+            guard compatible, canCapture else { return false }
             store.visible.toggle()
             return true
         }
@@ -52,150 +55,216 @@
                             .resizable().aspectRatio(saved.displayAspect, contentMode: .fit)
                             .frame(maxWidth: .infinity, maxHeight: 100)
                             .clipShape(.rect(cornerRadius: 6))
-                            .accessibilityLabel("Saved reference")
-                        MonitorSettingsSwitchInlineRow(
-                            title: "Show Reference", showTopDivider: false, isOn: store.visible,
-                            identifier: "monitor.reference.visible"
-                        ) {
-                            store.visible.toggle()
-                        }
-                        MonitorSettingsInlineRow(
-                            title: "Comparison", showTopDivider: false, stacked: true
-                        ) {
-                            MonitorSegmentedControl(
-                                options: MonitorReferenceStore.Mode.allCases,
-                                selection: $store.mode, title: \.rawValue
-                            )
-                            .buttonStyle(MonitorSettingsButtonStyle())
-                        }
-                        if store.mode == .split {
-                            MonitorSettingsInlineRow(title: "Reference side", stacked: true) {
-                                MonitorSegmentedControl(
-                                    options: [false, true],
-                                    selection: $store.referenceOnRight,
-                                    title: { $0 ? "Right" : "Left" }
-                                )
-                                .buttonStyle(MonitorSettingsButtonStyle())
-                            }
-                        }
-                        MonitorSettingsInlineRow(title: "Reference opacity", stacked: true) {
-                            let opacity = store.mode == .blend ? $store.blend : $store.splitOpacity
-                            MonitorSettingsPercentSlider(
-                                value: Binding(
-                                    get: { Int((opacity.wrappedValue * 100).rounded()) },
-                                    set: { opacity.wrappedValue = Double($0) / 100 }),
-                                range: 0...100
-                            )
-                            .accessibilityLabel("Reference opacity")
-                        }
-                        if store.visible, canCapture, !matches {
-                            Text(
-                                "Reference framing differs. Match the source aspect and desqueeze, or replace the reference."
-                            )
-                            .font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.secondary)
-                            .padding(.bottom, 8)
-                        }
+                            .accessibilityLabel(MonitorReferenceCopy.savedReference)
                     } else {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("No reference saved")
+                            Text(MonitorReferenceCopy.noReference)
                                 .font(MonitorTheme.font(13, weight: .semibold))
                                 .foregroundStyle(MonitorTheme.text)
-                            Text("Save a live frame or use a paused clip frame from Playback.")
+                            Text(MonitorReferenceCopy.noReferenceHint)
                                 .font(MonitorTheme.font(12))
                                 .foregroundStyle(MonitorTheme.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    MonitorReferenceSaveButton(
-                        store: store,
-                        title: store.saved == nil ? "Save Live Frame" : "Replace Reference",
-                        enabled: canCapture, inInspector: true, capture: capture
-                    )
+                    MonitorReferenceSaveFlow(store: store, playback: false, capture: capture) { request in
+                        MonitorSettingsActionPill(
+                            title: store.saved == nil
+                                ? MonitorReferenceCopy.saveLiveFrame : MonitorReferenceCopy.replaceReference,
+                            action: request
+                        )
+                        .disabled(!canCapture || store.saving)
+                        .accessibilityIdentifier("monitor.reference.capture")
+                        .accessibilityValue(
+                            MonitorReferenceCopy.state(saving: store.saving, hasReference: store.saved != nil))
+                    }
                     .padding(.top, 8)
+                    if let status {
+                        Text(status)
+                            .font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 8)
+                    }
+                    if store.saved != nil, compatible { options }
                 }
                 .padding(.vertical, 12)
                 .tint(MonitorTheme.accent)
                 .environment(\.monitorSegmentedAppearance, .inspector)
             }
         }
+
+        private var status: String? {
+            guard store.saved != nil else { return nil }
+            if store.visible && !canCapture { return MonitorReferenceCopy.waitingForPicture }
+            return compatible ? nil : MonitorReferenceCopy.framingDiffers
+        }
+
+        @ViewBuilder private var options: some View {
+            MonitorSettingsSwitchInlineRow(
+                title: MonitorReferenceCopy.showReference, isOn: store.visible,
+                identifier: "monitor.reference.visible"
+            ) {
+                store.visible.toggle()
+            }
+            MonitorSettingsInlineRow(title: MonitorReferenceCopy.mode, stacked: true) {
+                // Choosing a mode also shows the comparison, as on Android.
+                MonitorSegmentedControl(
+                    options: MonitorReferenceStore.Mode.allCases,
+                    selection: Binding(
+                        get: { store.mode },
+                        set: { store.mode = $0; store.visible = true }),
+                    title: { $0 == .blend ? MonitorReferenceCopy.blend : MonitorReferenceCopy.split }
+                )
+                .buttonStyle(MonitorSettingsButtonStyle())
+            }
+            if store.mode == .split {
+                MonitorSettingsInlineRow(title: MonitorReferenceCopy.side, stacked: true) {
+                    MonitorSegmentedControl(
+                        options: [false, true],
+                        selection: $store.referenceOnRight,
+                        title: { $0 ? MonitorReferenceCopy.right : MonitorReferenceCopy.left }
+                    )
+                    .buttonStyle(MonitorSettingsButtonStyle())
+                }
+            }
+            MonitorSettingsInlineRow(title: MonitorReferenceCopy.opacity, stacked: true) {
+                let opacity = store.mode == .blend ? $store.blend : $store.splitOpacity
+                MonitorSettingsPercentSlider(
+                    value: Binding(
+                        get: { Int((opacity.wrappedValue * 100).rounded()) },
+                        set: { opacity.wrappedValue = Double($0) / 100 }),
+                    range: 0...100
+                )
+                .accessibilityLabel(MonitorReferenceCopy.opacity)
+            }
+        }
     }
 
-    /// A capture action for either a live source or a ready, paused clip.
-    public struct MonitorReferenceSaveButton: View {
-        private let store: MonitorReferenceStore
-        private let title: String
-        private let enabled: Bool
-        private let inInspector: Bool
-        private let capture: @MainActor () async -> MonitorReferenceStill?
-        @State private var confirmReplacement = false
+    /// One capture flow for the live inspector and the paused clip: save at once when nothing is
+    /// saved, otherwise ask once before replacing; a failed capture says so. A save from Playback
+    /// also shows the reference for the next visit to Live View (`arming`), as on Android.
+    struct MonitorReferenceSaveFlow<Content: View>: View {
+        let store: MonitorReferenceStore
+        let playback: Bool
+        let capture: @MainActor () async -> MonitorReferenceStill?
+        @ViewBuilder let content: (_ request: @escaping () -> Void) -> Content
+        @State private var confirming = false
 
-        public init(
-            store: MonitorReferenceStore, title: String, enabled: Bool,
-            capture: @escaping @MainActor () async -> MonitorReferenceStill?
-        ) {
-            self.init(store: store, title: title, enabled: enabled, inInspector: false, capture: capture)
+        var body: some View {
+            content(request)
+                .confirmationDialog(
+                    MonitorReferenceCopy.replaceTitle, isPresented: $confirming,
+                    titleVisibility: .visible
+                ) {
+                    Button(MonitorReferenceCopy.replaceConfirm, action: save)
+                    Button(MonitorReferenceCopy.cancel, role: .cancel) {}
+                }
+                .alert(
+                    MonitorReferenceCopy.unavailableTitle,
+                    isPresented: Binding(
+                        get: { store.failed },
+                        set: { if !$0 { store.dismissFailure() } })
+                ) {
+                    Button(MonitorReferenceCopy.ok, action: store.dismissFailure)
+                } message: {
+                    Text(
+                        playback
+                            ? MonitorReferenceCopy.unavailablePlayback : MonitorReferenceCopy.unavailableLive)
+                }
         }
 
-        init(
-            store: MonitorReferenceStore, title: String, enabled: Bool, inInspector: Bool,
-            capture: @escaping @MainActor () async -> MonitorReferenceStill?
-        ) {
-            self.store = store
-            self.title = title
-            self.enabled = enabled
-            self.inInspector = inInspector
-            self.capture = capture
-        }
-
-        public var body: some View {
-            actionButton
-            .disabled(!enabled || store.saving)
-            .accessibilityLabel(title)
-            .accessibilityIdentifier("monitor.reference.capture")
-            .accessibilityValue(
-                store.saving
-                    ? "Saving reference"
-                    : store.saved == nil ? "No saved reference" : "Reference saved"
-            )
-            .confirmationDialog(
-                "Replace the saved reference?", isPresented: $confirmReplacement,
-                titleVisibility: .visible
-            ) {
-                Button("Replace Reference", action: save)
-                Button("Cancel", role: .cancel) {}
-            }
-            .alert(
-                "Reference",
-                isPresented: Binding(
-                    get: { store.notice != nil },
-                    set: { presented in
-                        if !presented { store.dismissNotice() }
-                    })
-            ) {
-                Button("OK", action: store.dismissNotice)
-            } message: {
-                Text(store.notice ?? "")
-            }
-        }
-
-        @ViewBuilder private var actionButton: some View {
-            if inInspector {
-                MonitorSettingsActionPill(title: title, action: requestSave)
-            } else {
-                Button(title, action: requestSave)
-            }
-        }
-
-        private func requestSave() {
-            if store.saved == nil { save() } else { confirmReplacement = true }
+        private func request() {
+            if store.saved == nil { save() } else { confirming = true }
         }
 
         private func save() {
-            Task { await store.save(capture) }
+            Task { await store.save(arming: playback, capture) }
         }
     }
 
-    /// A display-only layer. Its image and drag handle are laid out in the current picture's coordinates.
+    /// Playback's paused-frame action: an icon chip in the header, beside the rating anchor.
+    /// Compose twin: the `MonitorPlaybackActionChip` in `MonitorReferencePlaybackAction`.
+    struct MonitorReferencePlaybackChip: View {
+        let store: MonitorReferenceStore
+        let enabled: Bool
+        let capture: @MainActor () async -> MonitorReferenceStill?
+
+        var body: some View {
+            MonitorReferenceSaveFlow(store: store, playback: true, capture: capture) { request in
+                Button(action: request) {
+                    MonitorPlaybackChip(active: store.saving) { MonitorIcon.layers }
+                }
+                .buttonStyle(MonitorButtonStyle())
+                .disabled(!enabled || store.saving)
+                .opacity(enabled ? 1 : 0.45)
+                .accessibilityLabel(MonitorPlaybackCopy.useAsReference)
+                .accessibilityIdentifier("monitor.reference.capture")
+                .accessibilityValue(
+                    MonitorReferenceCopy.state(saving: store.saving, hasReference: store.saved != nil))
+            }
+        }
+    }
+
+    /// Where the split divider sits, in the live canvas space, for the surface's drag target.
+    struct MonitorReferenceDividerGeometry: Equatable {
+        var visible: CGRect
+        var clockwiseTurns: Int
+    }
+
+    struct MonitorReferenceDividerGeometryKey: PreferenceKey {
+        static let defaultValue: MonitorReferenceDividerGeometry? = nil
+
+        static func reduce(
+            value: inout MonitorReferenceDividerGeometry?,
+            nextValue: () -> MonitorReferenceDividerGeometry?
+        ) {
+            value = nextValue() ?? value
+        }
+    }
+
+    /// The divider's segment across the visible picture: vertical for an upright picture,
+    /// horizontal for a quarter-turned one.
+    private func referenceDividerLine(visible: CGRect, fraction: Double, clockwiseTurns: Int)
+        -> (start: CGPoint, end: CGPoint)
+    {
+        let turn = ((clockwiseTurns % 4) + 4) % 4
+        let left = MonitorReferenceLayout.splitRect(
+            in: visible, fraction: fraction, clockwiseTurns: clockwiseTurns)
+        switch turn {
+        case 0: return (CGPoint(x: left.maxX, y: visible.minY), CGPoint(x: left.maxX, y: visible.maxY))
+        case 2: return (CGPoint(x: left.minX, y: visible.minY), CGPoint(x: left.minX, y: visible.maxY))
+        case 1: return (CGPoint(x: visible.minX, y: left.minY), CGPoint(x: visible.maxX, y: left.minY))
+        default: return (CGPoint(x: visible.minX, y: left.maxY), CGPoint(x: visible.maxX, y: left.maxY))
+        }
+    }
+
+    /// The divider drawing both platforms share: a 1 pt white line over a 3 pt dark line, and a
+    /// 12 pt white dot at its middle. Compose twin: `MonitorReferenceOverlay`'s divider.
+    private struct MonitorReferenceDividerLine: View {
+        let visible: CGRect
+        let fraction: Double
+        let clockwiseTurns: Int
+
+        var body: some View {
+            let line = referenceDividerLine(
+                visible: visible, fraction: fraction, clockwiseTurns: clockwiseTurns)
+            let segment = Path { path in
+                path.move(to: line.start)
+                path.addLine(to: line.end)
+            }
+            ZStack(alignment: .topLeading) {
+                segment.stroke(Color.black.opacity(0.75), lineWidth: 3)
+                segment.stroke(Color.white, lineWidth: 1)
+                Circle().fill(Color.white).frame(width: 12, height: 12)
+                    .position(
+                        x: (line.start.x + line.end.x) / 2, y: (line.start.y + line.end.y) / 2)
+            }
+        }
+    }
+
+    /// A display-only layer laid out in the current picture's coordinates. It takes no touches:
+    /// the surface places the divider's drag target (`MonitorReferenceDividerHandle`) above the
+    /// picture gestures, or above an open inspector's dismiss layer.
     public struct MonitorReferenceOverlay: View {
         @Bindable private var store: MonitorReferenceStore
         private let imageRect: CGRect
@@ -230,29 +299,41 @@
                     let visible = imageRect.intersection(
                         viewport ?? CGRect(origin: .zero, size: reader.size))
                     if !visible.isNull && !visible.isEmpty {
-                        let split = MonitorReferenceLayout.splitRect(
-                            in: visible, fraction: store.divider, clockwiseTurns: clockwiseTurns)
+                        let split = store.mode == .split
                         ZStack(alignment: .topLeading) {
                             raster(saved.image)
                                 .opacity(store.mode == .blend ? store.blend : store.splitOpacity)
                                 .mask {
                                     let mask =
-                                        store.mode == .blend
-                                        ? visible
-                                        : MonitorReferenceLayout.splitRect(
+                                        split
+                                        ? MonitorReferenceLayout.splitRect(
                                             in: visible, fraction: store.divider,
                                             clockwiseTurns: clockwiseTurns,
                                             referenceOnRight: store.referenceOnRight)
+                                        : visible
                                     Rectangle().frame(width: mask.width, height: mask.height)
                                         .position(x: mask.midX, y: mask.midY)
                                 }
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                            if store.mode == .split { divider(visible: visible, split: split) }
+                            if split {
+                                MonitorReferenceDividerLine(
+                                    visible: visible, fraction: store.divider,
+                                    clockwiseTurns: clockwiseTurns)
+                            }
                         }
                         .frame(width: reader.size.width, height: reader.size.height)
-                        .coordinateSpace(name: "monitor-reference-divider")
                         .clipped()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .background {
+                            if split && interactive {
+                                let origin = reader.frame(in: .named(LiveCanvasSpace.name)).origin
+                                Color.clear.preference(
+                                    key: MonitorReferenceDividerGeometryKey.self,
+                                    value: .init(
+                                        visible: visible.offsetBy(dx: origin.x, dy: origin.y),
+                                        clockwiseTurns: clockwiseTurns))
+                            }
+                        }
                     }
                 }
             }
@@ -269,84 +350,50 @@
                 .scaleEffect(x: mirrorHorizontal ? -1 : 1, y: mirrorVertical ? -1 : 1)
                 .position(x: imageRect.midX, y: imageRect.midY)
         }
+    }
 
-        private func divider(visible: CGRect, split: CGRect) -> some View {
-            let turn = ((clockwiseTurns % 4) + 4) % 4
-            let vertical = turn.isMultiple(of: 2)
-            let position = CGPoint(
-                x: vertical ? (turn == 0 ? split.maxX : split.minX) : visible.midX,
-                y: vertical ? visible.midY : (turn == 1 ? split.minY : split.maxY))
-            return Rectangle().fill(.white)
-                .frame(width: vertical ? 2 : visible.width, height: vertical ? visible.height : 2)
-                .shadow(color: .black, radius: 1)
-                .overlay {
-                    if interactive {
-                        Capsule().fill(.black.opacity(0.72))
-                            .overlay {
-                                Capsule().strokeBorder(.white, lineWidth: 1)
-                                MonitorIcon.chevronsUpDown.frame(width: 14, height: 14)
-                                    .foregroundStyle(.white)
-                                    .rotationEffect(.degrees(90))
-                            }
-                            .frame(width: 28, height: 22)
-                            .rotationEffect(vertical ? .zero : .degrees(90))
-                    }
-                }
-                .frame(width: vertical ? 44 : visible.width, height: vertical ? visible.height : 44)
-                .background {
-                    if interactive {
-                        GeometryReader { geometry in
-                            Color.clear.preference(
-                                key: MonitorReferenceDividerHitRectKey.self,
-                                value: geometry.frame(in: .named(LiveCanvasSpace.name)))
-                        }
-                        .allowsHitTesting(false)
-                    }
-                }
-                .contentShape(Rectangle())
-                .highPriorityGesture(
-                    DragGesture(
-                        minimumDistance: 4, coordinateSpace: .named("monitor-reference-divider")
+    /// The split divider's drag target and its accessibility element: a 44 pt band along the
+    /// divider, nothing else. Taps beside it reach whatever lies below (the picture gestures, or
+    /// an open inspector's dismiss layer). Compose twin: `MonitorReferenceSplitHandle`.
+    struct MonitorReferenceDividerHandle: View {
+        @Bindable var store: MonitorReferenceStore
+        let geometry: MonitorReferenceDividerGeometry
+
+        var body: some View {
+            GeometryReader { proxy in
+                let origin = proxy.frame(in: .named(LiveCanvasSpace.name)).origin
+                let visible = geometry.visible.offsetBy(dx: -origin.x, dy: -origin.y)
+                let line = referenceDividerLine(
+                    visible: visible, fraction: store.divider,
+                    clockwiseTurns: geometry.clockwiseTurns)
+                let upright = geometry.clockwiseTurns.isMultiple(of: 2)
+                Color.clear
+                    .frame(
+                        width: upright ? 44 : visible.width, height: upright ? visible.height : 44
                     )
-                    .onChanged { value in
-                        store.divider = MonitorReferenceLayout.fraction(
-                            at: value.location, in: visible, clockwiseTurns: clockwiseTurns)
+                    .contentShape(Rectangle())
+                    .highPriorityGesture(
+                        DragGesture(minimumDistance: 4, coordinateSpace: .named(LiveCanvasSpace.name))
+                            .onChanged { value in
+                                store.divider = MonitorReferenceLayout.fraction(
+                                    at: value.location, in: geometry.visible,
+                                    clockwiseTurns: geometry.clockwiseTurns)
+                            }
+                    )
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(MonitorReferenceCopy.divider)
+                    .accessibilityIdentifier("monitor.reference.divider")
+                    .accessibilityValue(MonitorReferenceCopy.dividerValue(store.divider))
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: store.divider = min(1, store.divider + 0.05)
+                        case .decrement: store.divider = max(0, store.divider - 0.05)
+                        @unknown default: break
+                        }
                     }
-                )
-                .allowsHitTesting(interactive)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Reference divider")
-                .accessibilityIdentifier("monitor.reference.divider")
-                .accessibilityValue("\(Int((store.divider * 100).rounded())) percent")
-                .accessibilityHidden(!interactive)
-                .accessibilityAdjustableAction { direction in
-                    guard interactive else { return }
-                    switch direction {
-                    case .increment: store.divider = min(1, store.divider + 0.05)
-                    case .decrement: store.divider = max(0, store.divider - 0.05)
-                    @unknown default: break
-                    }
-                }
-                .position(position)
-        }
-    }
-
-    struct MonitorReferenceDividerHitRectKey: PreferenceKey {
-        static let defaultValue: CGRect? = nil
-
-        static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
-            value = nextValue() ?? value
-        }
-    }
-
-    private struct MonitorReferenceDividerHitRectEnvironmentKey: EnvironmentKey {
-        static let defaultValue: CGRect? = nil
-    }
-
-    extension EnvironmentValues {
-        var monitorReferenceDividerHitRect: CGRect? {
-            get { self[MonitorReferenceDividerHitRectEnvironmentKey.self] }
-            set { self[MonitorReferenceDividerHitRectEnvironmentKey.self] = newValue }
+                    .position(
+                        x: (line.start.x + line.end.x) / 2, y: (line.start.y + line.end.y) / 2)
+            }
         }
     }
 #endif
