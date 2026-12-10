@@ -264,6 +264,17 @@ public final class com/opencapture/opencine/nikon/CameraControlException$Readbac
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/nikon/CameraControlException$Refused : com/opencapture/opencine/nikon/CameraControlException {
+	public fun <init> (Lcom/opencapture/opencine/vocabulary/ControlRefusal;)V
+	public final fun component1 ()Lcom/opencapture/opencine/vocabulary/ControlRefusal;
+	public final fun copy (Lcom/opencapture/opencine/vocabulary/ControlRefusal;)Lcom/opencapture/opencine/nikon/CameraControlException$Refused;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/nikon/CameraControlException$Refused;Lcom/opencapture/opencine/vocabulary/ControlRefusal;ILjava/lang/Object;)Lcom/opencapture/opencine/nikon/CameraControlException$Refused;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRefusal ()Lcom/opencapture/opencine/vocabulary/ControlRefusal;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/opencapture/opencine/nikon/CameraControlException$TransportFailed : com/opencapture/opencine/nikon/CameraControlException {
 	public static final field INSTANCE Lcom/opencapture/opencine/nikon/CameraControlException$TransportFailed;
 	public fun equals (Ljava/lang/Object;)Z
@@ -628,6 +639,7 @@ public abstract interface class com/opencapture/opencine/nikon/CameraSession {
 	public fun getReportedCameraProperties ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getReportedRecording ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun holdRemoteMode (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun initiateStillCapture (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun initiateStillCapture$default (Lcom/opencapture/opencine/nikon/CameraSession;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public fun mfDrive (ZILkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -662,6 +674,7 @@ public final class com/opencapture/opencine/nikon/CameraSession$DefaultImpls {
 	public static fun getPropertyRefreshStatus (Lcom/opencapture/opencine/nikon/CameraSession;)Lkotlinx/coroutines/flow/StateFlow;
 	public static fun getReportedCameraProperties (Lcom/opencapture/opencine/nikon/CameraSession;)Lkotlinx/coroutines/flow/StateFlow;
 	public static fun getReportedRecording (Lcom/opencapture/opencine/nikon/CameraSession;)Lkotlinx/coroutines/flow/StateFlow;
+	public static fun holdRemoteMode (Lcom/opencapture/opencine/nikon/CameraSession;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun initiateStillCapture (Lcom/opencapture/opencine/nikon/CameraSession;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun initiateStillCapture$default (Lcom/opencapture/opencine/nikon/CameraSession;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static fun mfDrive (Lcom/opencapture/opencine/nikon/CameraSession;ZILkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -893,6 +906,7 @@ public final class com/opencapture/opencine/nikon/FakeCameraSession : com/openca
 	public fun getReportedCameraProperties ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getReportedRecording ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun holdRemoteMode (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun initiateStillCapture (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun mfDrive (ZILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun pollStillRelease (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2546,6 +2560,12 @@ public final class com/opencapture/opencine/nikon/NikonNative {
 	public static final field CONTROL_COMMAND_MEDIA_BUSY I
 	public static final field CONTROL_COMMAND_NO_SESSION I
 	public static final field CONTROL_COMMAND_READBACK_MISMATCH I
+	public static final field CONTROL_COMMAND_REFUSED_BUSY I
+	public static final field CONTROL_COMMAND_REFUSED_CONTROL_LOCKED I
+	public static final field CONTROL_COMMAND_REFUSED_DIAL_OWNED I
+	public static final field CONTROL_COMMAND_REFUSED_NOT_ALLOWED I
+	public static final field CONTROL_COMMAND_REFUSED_UNSUPPORTED I
+	public static final field CONTROL_COMMAND_REFUSED_VALUE I
 	public static final field CONTROL_COMMAND_REJECTED I
 	public static final field CONTROL_COMMAND_TRANSPORT_FAILED I
 	public static final field CONTROL_COMMAND_UNSUPPORTED I
@@ -2588,6 +2608,7 @@ public final class com/opencapture/opencine/nikon/NikonNative {
 	public final fun sessionDisconnect (J)V
 	public final fun sessionDropsInStormWindow ()I
 	public final fun sessionExitMediaMode (J)V
+	public final fun sessionHoldRemoteMode (J)I
 	public final fun sessionInitiateStillCapture (JZ)I
 	public final fun sessionLatestRoundTripMilliseconds (J)D
 	public final fun sessionMFDrive (JZI)I
@@ -2698,6 +2719,12 @@ public final class com/opencapture/opencine/nikon/NikonOpenCineSession$Companion
 	public static synthetic fun writeLabel$default (Lcom/opencapture/opencine/nikon/NikonOpenCineSession$Companion;Lcom/opencapture/opencine/core/SettingValue;Lcom/opencapture/opencine/nikon/CameraPropertySnapshot;ILjava/lang/Object;)Lkotlin/Pair;
 }
 
+public final class com/opencapture/opencine/nikon/NikonPcCameraMode {
+	public static final field INSTANCE Lcom/opencapture/opencine/nikon/NikonPcCameraMode;
+	public final fun dialOwnedControls (Ljava/lang/String;)Ljava/util/Set;
+	public final fun isDialOwned (Lcom/opencapture/opencine/nikon/CameraControl;Ljava/lang/String;)Z
+}
+
 public final class com/opencapture/opencine/nikon/NikonPictureSessionRecoveryKt {
 	public static final fun getNIKON_RECOVERY_ATTEMPT_DEADLINE ()Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$AttemptDeadline;
 }
@@ -2738,6 +2765,14 @@ public final class com/opencapture/opencine/nikon/NikonRecordingFormatPresentati
 
 public final class com/opencapture/opencine/nikon/NikonRecordingFormatPresentation$Companion {
 	public final fun fromToken (Ljava/lang/String;)Lcom/opencapture/opencine/nikon/NikonRecordingFormatPresentation;
+}
+
+public final class com/opencapture/opencine/nikon/NikonRemoteModeText {
+	public static final field ACTION Ljava/lang/String;
+	public static final field HELD Ljava/lang/String;
+	public static final field INSTANCE Lcom/opencapture/opencine/nikon/NikonRemoteModeText;
+	public static final field OFFER Ljava/lang/String;
+	public static final field REFUSED Ljava/lang/String;
 }
 
 public final class com/opencapture/opencine/nikon/NikonSavedRecordsV0 : com/opencapture/opencine/core/LegacySavedCameraCodec {
@@ -3167,6 +3202,7 @@ public final class com/opencapture/opencine/nikon/SwiftCoreCameraSession : com/o
 	public fun getReportedCameraProperties ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getReportedRecording ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun holdRemoteMode (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun initiateStillCapture (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun mfDrive (ZILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun pollStillRelease (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
