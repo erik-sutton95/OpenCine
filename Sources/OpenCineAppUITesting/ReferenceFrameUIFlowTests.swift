@@ -27,6 +27,7 @@
             let close = try openReferenceOptions()
             XCTAssertTrue(app.buttons["monitor.reference.capture"].exists)
             XCTAssertTrue(app.buttons[MonitorReferenceCopy.blend].exists)
+            capture("SIMULATED-reference-inspector")
             app.buttons["Split"].tap()
             let right = app.buttons["Right"]
             let inspector = app.otherElements["monitor.inspector"]
