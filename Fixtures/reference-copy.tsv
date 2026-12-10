@@ -1,0 +1,48 @@
+# The live Reference tool's operator and accessibility copy, read by both shells.
+#
+# Swift owns it in `MonitorReferenceCopy` (`Sources/MonitorPresentation/MonitorReferenceCopy.swift`);
+# Compose keeps the twin `MonitorReferenceCopy` (`Android/monitor-ui/.../MonitorReferenceCopy.kt`).
+# `MonitorReferenceCopyVectorTests` (Swift) and `MonitorReferenceCopyVectorTest` (Kotlin) both read
+# this file: a label edited on one side only fails. Every `text` key exists on both sides (Swift
+# camelCase name; Kotlin the same name in UPPER_SNAKE_CASE), and every constant has a row.
+#
+# Rows (tab separated; 1 is true, 0 false):
+#   text     <key>                  <text>   the constant
+#   divider  <fraction>             <text>   dividerValue(_:) (nan allowed)
+#   state    <saving> <reference>   <text>   state(saving:hasReference:)
+text	title	Reference
+text	chipLabel	REF
+text	savedReference	Saved reference
+text	noReference	No reference saved
+text	noReferenceHint	Save a live frame or use a paused clip frame from Playback.
+text	saveLiveFrame	Save live frame
+text	replaceReference	Replace reference
+text	showReference	Show reference
+text	mode	Mode
+text	blend	Blend
+text	split	Split
+text	side	Reference side
+text	left	Left
+text	right	Right
+text	opacity	Opacity
+text	framingDiffers	Reference framing differs. Match the source aspect and desqueeze, or replace the reference.
+text	waitingForPicture	Waiting for live picture
+text	replaceTitle	Replace reference?
+text	replaceConfirm	Replace
+text	cancel	Cancel
+text	unavailableTitle	Reference unavailable
+text	unavailableLive	Wait for a fresh live picture and try again.
+text	unavailablePlayback	Wait for the paused frame and try again.
+text	ok	OK
+text	saving	Saving reference
+text	saved	Reference saved
+text	empty	No saved reference
+text	divider	Reference divider
+divider	0.5	50 percent
+divider	0.254	25 percent
+divider	0	0 percent
+divider	1.2	100 percent
+divider	nan	50 percent
+state	1	1	Saving reference
+state	0	1	Reference saved
+state	0	0	No saved reference

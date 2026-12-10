@@ -51,6 +51,11 @@ text	conformTitle	CONFORM PREVIEW
 text	realTime	Real time
 text	showRating	Show star rating
 text	hideRating	Hide star rating
+text	useAsReference	Use as reference
+text	replaceReferenceTitle	Replace reference?
+text	replaceReferenceConfirm	Replace
+text	referenceUnavailable	Reference unavailable
+text	referenceUnavailableMessage	Wait for the paused frame and try again.
 transport	1	0	Restart clip
 transport	1	1	Restart clip
 transport	0	1	Pause
