@@ -209,8 +209,8 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
     val boxes = remember { mutableStateMapOf<MonitorDisplaySection, MonitorRect>() }
     val chromeEdit = MonitorOperatorChromeEdit(host, session.editingMode, boxes)
     val bodyViews = MonitorOperatorBodyViews(focusDrive = views.focusDrive, dashboard = views.dashboard,
-        resetFocus = views.resetFocus, comparison = views.comparison, motionCluster = views.motionCluster,
-        focusAccessory = views.focusAccessory,
+        resetFocus = views.resetFocus, comparison = views.comparison, reference = views.reference,
+        motionCluster = views.motionCluster, focusAccessory = views.focusAccessory,
         focusMarks = views.focusMarks, feedGestures = views.feedGestures, motion = views.motion, focusControls = { enabled ->
             source.exposure?.let { read ->
                 if (assist.evMeter && mode == MonitorDisplayMode.LIVE) {

@@ -37,6 +37,7 @@
         private let navigation: Navigation
         private let content: Content
         private let footer: Footer
+        private let backgroundControls: AnyView?
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var revealed = false
 
@@ -46,6 +47,7 @@
             preferredWidth: MonitorInspectorWidth? = nil,
             helpVisible: Binding<Bool>? = nil,
             scrollsContent: Bool = true, closeIdentifier: String = "", compactHeader: Bool = false,
+            backgroundControls: AnyView? = nil,
             onClose: @escaping () -> Void,
             @ViewBuilder navigation: () -> Navigation,
             @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer
@@ -64,6 +66,7 @@
             self.navigation = navigation()
             self.content = content()
             self.footer = footer()
+            self.backgroundControls = backgroundControls
         }
 
         private var portrait: Bool { viewport.height > viewport.width }
@@ -87,6 +90,9 @@
                 Color.black.opacity(0.14).contentShape(Rectangle()).onTapGesture(perform: onClose)
                     .accessibilityLabel("Dismiss \(title)")
                     .accessibilityAddTraits(.isButton)
+                // A tap outside still closes the inspector; only these controls (the reference
+                // divider's drag target) sit above that layer. Compose twin: `backgroundControls`.
+                if let backgroundControls { backgroundControls }
                 VStack(spacing: 0) {
                     header.zIndex(1)
                     if portrait && hasNavigation {

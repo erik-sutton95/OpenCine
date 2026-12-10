@@ -67,6 +67,10 @@ public enum MonitorPlaybackCopy {
     public static let showRating = "Show star rating"
     public static let hideRating = "Hide star rating"
 
+    // Reference: the paused frame becomes the live continuity reference. Its replace prompt and
+    // failure alert use the live tool's wording (`MonitorReferenceCopy`).
+    public static let useAsReference = "Use as reference"
+
     /// The one transport button: restart after the end, else pause while playing, else play.
     public static func transport(reachedEnd: Bool, playing: Bool) -> String {
         reachedEnd ? restart : playing ? pause : play

@@ -188,8 +188,16 @@ once; the monitor keeps presenting.
 | `NativeGlesFeedSession` | After present, on a new source picture only, an OES copy at `FeedPresentPolicy.workingSize(source, maxWidth)` and one `glReadPixels` on the monitor's GL thread (the scope tap's pattern), submitted bottom row first. A failure disables only this readback |
 
 The bitmap sessions (`MonitorBitmapGlesSession`, `MonitorBitmapVulkanSession`) and playback do not
-feed the tap. Vulkan delivers pictures only while the monitor window presents (`nativeSubmit` needs
+feed the streaming tap. Vulkan delivers pictures only while the monitor window presents (`nativeSubmit` needs
 the swapchain). The operator's view flips are not applied: the stream gets the camera's orientation.
+
+The continuity reference reuses the same identity readback. A `MonitorReferenceCapture` request
+(armed only while an app asks to save a reference, so nothing extra runs otherwise) is answered by
+the live Vulkan and GLES sessions, and by GLES playback: `MonitorPlaybackFeedView(referencePicture =)`
+hands the request to its GLES session (`playback = true`), which reads back the presented picture
+even when no new source picture arrives, so a parked clip can be saved. The request accepts only a
+timestamp the caller proves (`Media3ReferenceFrames.capturePaused` checks it against Media3's
+output receipts); the picture carries no LUT, assist or overlay.
 
 App composition: `MonitorLiveFeedIntegration(cleanPicture = tap)` (default null) hands the tap to
 the live host's Vulkan or GLES session only, never playback or multiview, and keeps

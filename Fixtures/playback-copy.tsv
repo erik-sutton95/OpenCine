@@ -51,6 +51,7 @@ text	conformTitle	CONFORM PREVIEW
 text	realTime	Real time
 text	showRating	Show star rating
 text	hideRating	Hide star rating
+text	useAsReference	Use as reference
 transport	1	0	Restart clip
 transport	1	1	Restart clip
 transport	0	1	Pause

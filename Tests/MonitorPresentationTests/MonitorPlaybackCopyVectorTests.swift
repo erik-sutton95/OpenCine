@@ -56,6 +56,7 @@ import Testing
         "realTime": MonitorPlaybackCopy.realTime,
         "showRating": MonitorPlaybackCopy.showRating,
         "hideRating": MonitorPlaybackCopy.hideRating,
+        "useAsReference": MonitorPlaybackCopy.useAsReference,
     ]
 
     static func rows(_ kind: String) -> [[String]] { rows.filter { $0.first == kind } }

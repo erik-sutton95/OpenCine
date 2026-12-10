@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -104,9 +105,19 @@ fun MonitorInspector(
     onToggleHelp: () -> Unit = {},
     navigation: @Composable (portrait: Boolean) -> Unit = {},
     footer: @Composable () -> Unit = {},
+    /**
+     * Controls above the outside-tap dismissal and below the inspector itself (the reference
+     * divider's drag target): a tap elsewhere still closes the inspector. With them, a landscape
+     * inspector leaves the centre of the picture reachable. Swift twin: `backgroundControls`.
+     */
+    backgroundControls: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val frame = MonitorInspectorPolicy.frame(viewportWidth, viewportHeight, trailing)
+    val standardFrame = MonitorInspectorPolicy.frame(viewportWidth, viewportHeight, trailing)
+    // Leave the centre of the picture reachable when the split handle is in use.
+    val frame = if (backgroundControls != null && !standardFrame.portrait) {
+        standardFrame.copy(width = min(standardFrame.width, viewportWidth * .46f))
+    } else standardFrame
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val reveal by animateFloatAsState(
@@ -126,8 +137,10 @@ fun MonitorInspector(
     val edge = MonitorInspectorPolicy.edgeInset(frame.portrait, trailing, safeLeading, safeTrailing)
     val padTop = if (frame.portrait && trailing) 4f else max(4f, safeTop)
     val padBottom = if (frame.portrait && trailing) 4f else max(4f, safeBottom)
-    Box(modifier.fillMaxSize().pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
-        .semantics { contentDescription = "Dismiss $title"; role = Role.Button }) {
+    Box(modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
+            .semantics { contentDescription = "Dismiss $title"; role = Role.Button })
+        backgroundControls?.invoke(this)
         Box(
             Modifier.align(alignment).width(frame.width.dp).height(frame.height.dp)
                 .clip(GenericShape { size, _ ->
