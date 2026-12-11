@@ -110,7 +110,8 @@
             return view
         }
         func updateUIView(_ view: ScriptTextView, context: Context) {
-            view.isScrollEnabled = context.environment.isEnabled
+            // Disabling scrolling makes UITextView size itself to the entire script.
+            view.panGestureRecognizer.isEnabled = context.environment.isEnabled
             view.updateScript(text, fontSize: fontSize)
             view.transform = CGAffineTransform(scaleX: mirrored ? -1 : 1, y: 1)
             let coordinator = context.coordinator
