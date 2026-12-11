@@ -8,7 +8,9 @@ import kotlin.math.roundToInt
  * facade write path. Both suites check `label` against `Fixtures/nikon-picker-ladders.tsv`.
  *
  * Axes: x = amber(+) ↔ blue(−), y = green(+) ↔ magenta(−), cells −6…+6.
- * One A–B cell = 0.5 units; one G–M cell = 0.25 units.
+ * One A-B cell = 0.5 units; one G-M cell = 0.25 units: six steps either way is the body's whole
+ * range, B3 to A3 by G1.5 to M1.5 (Nikon ZR Reference Guide; Nikon MTP spec (ZR, Z9, Zf, Z6),
+ * "White Balance Fine Tuning Coordinates", which lists only the even columns).
  */
 object WhiteBalanceTint {
     val cellRange: IntRange = -6..6

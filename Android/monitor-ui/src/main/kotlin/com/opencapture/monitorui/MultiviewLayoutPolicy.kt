@@ -6,7 +6,38 @@ import kotlin.math.min
 // Port of Sources/MonitorPresentation/MultiviewPresentationLayout.swift.
 // Camera geometry is shared; DISP and Record reuse each platform's Live View slots.
 
-enum class MultiviewArrangement { GRID, CENTER_STAGE }
+enum class MultiviewArrangement {
+    GRID, CENTER_STAGE, SIDE_BY_SIDE, GRID_3X2, GRID_4X2;
+
+    /**
+     * How many slots the arrangement shows for a stage of [slots]. A tiled arrangement hides the
+     * slots past it; Center stage and 4 x 2 (which adds rows) show every slot.
+     */
+    fun capacity(slots: Int): Int {
+        val count = max(1, slots)
+        return when (this) {
+            GRID -> min(4, count)
+            SIDE_BY_SIDE -> min(2, count)
+            GRID_3X2 -> min(6, count)
+            GRID_4X2, CENTER_STAGE -> count
+        }
+    }
+
+    /**
+     * Columns and rows of a tiled arrangement; null for Center stage. Portrait turns the
+     * landscape grid on its side (2 x 2 keeps its single column of four feeds).
+     */
+    internal fun cells(slots: Int, portrait: Boolean): Pair<Int, Int>? {
+        val count = max(1, slots)
+        return when (this) {
+            CENTER_STAGE -> null
+            GRID -> if (portrait) 1 to 4 else 2 to 2
+            SIDE_BY_SIDE -> if (portrait) 1 to 2 else 2 to 1
+            GRID_3X2 -> if (portrait) 2 to 3 else 3 to 2
+            GRID_4X2 -> if (portrait) 2 to max(4, (count + 1) / 2) else 4 to max(2, (count + 3) / 4)
+        }
+    }
+}
 
 /** Window insets in dp, mirroring Swift `MonitorSafeArea`. */
 data class MultiviewSafeArea(
@@ -16,7 +47,10 @@ data class MultiviewSafeArea(
     val trailing: Float = 0f,
 )
 
-/** Four persistent camera owners; selection changes rectangles, never feed ownership. */
+/**
+ * Persistent camera owners (four unless the stage has more); selection, layout and drag order
+ * change rectangles, never feed ownership.
+ */
 data class MultiviewPresentationLayout(
     val tiles: List<MonitorRect>,
     val sessionControls: MonitorRect,
@@ -35,6 +69,35 @@ data class MultiviewPresentationLayout(
     val readoutsOverlay: Boolean = false,
 ) {
     companion object {
+        /** The slot at each position: [order] when it is a permutation of the slots, else slot order. */
+        fun positions(order: List<Int>, slots: Int): List<Int> {
+            val count = max(1, slots)
+            return if (order.size == count && order.toSet() == (0 until count).toSet()) order
+            else (0 until count).toList()
+        }
+
+        /**
+         * Where a tile's picture lies: inside [tile] (Fit, letterboxed) or covering it (Fill, cropped
+         * at the edges), centred, for a picture [aspect] wide. Frame guides are drawn on this rect,
+         * so a guide marks the same part of the picture in Fit and Fill.
+         */
+        fun picture(tile: MonitorRect, fill: Boolean, aspect: Float = 16f / 9f): MonitorRect {
+            if (tile.width <= 0f || tile.height <= 0f || aspect <= 0f) return MonitorRect(0f, 0f, 0f, 0f)
+            // Fit meets the tile's narrower side, Fill its wider one.
+            val matchesWidth = (tile.width / tile.height > aspect) == fill
+            val width = if (matchesWidth) tile.width else tile.height * aspect
+            val height = if (matchesWidth) tile.width / aspect else tile.height
+            return MonitorRect(
+                tile.x + (tile.width - width) / 2f, tile.y + (tile.height - height) / 2f, width, height,
+            )
+        }
+
+        /**
+         * [slots] is the stage's camera slots (`tiles` has one rectangle per slot). [order] is the
+         * slot shown at each position, the operator's drag order; anything but a permutation of
+         * the slots means slot order. A slot past the arrangement's capacity gets an empty
+         * rectangle.
+         */
         fun compute(
             width: Float,
             height: Float,
@@ -42,7 +105,11 @@ data class MultiviewPresentationLayout(
             arrangement: MultiviewArrangement,
             selected: Int,
             topControlInset: Float = 0f,
+            slots: Int = 4,
+            order: List<Int> = emptyList(),
         ): MultiviewPresentationLayout {
+            val slotCount = max(1, slots)
+            val positions = positions(order, slotCount)
             val w = max(1.0, width.finiteNonnegative())
             val h = max(1.0, height.finiteNonnegative())
             val safeTop = min(h, safeArea.top.finiteNonnegative())
@@ -51,7 +118,7 @@ data class MultiviewPresentationLayout(
             val safeTrailing = min(w, safeArea.trailing.finiteNonnegative())
             val controlInset = min(h, topControlInset.finiteNonnegative())
             val portrait = h > w
-            val tablet = min(w, h) >= 600
+            val tablet = MonitorLayoutPolicy.isLargeScreen(w.toFloat(), h.toFloat())
             val banded = tablet && !portrait
             val focusedLandscape = !portrait && arrangement == MultiviewArrangement.CENTER_STAGE
             val cell = MonitorLayoutPolicy.assistButtonSize(tablet).toDouble()
@@ -80,9 +147,10 @@ data class MultiviewPresentationLayout(
             ) else live.display
             val cutout = max(safeLeading, safeTrailing)
             val toolX = w - 14 - (live.settings.width + toolbarWidth) / 2
-            // Portrait Grid: full-width feeds; the collapsible palette mirrors DISP across Record
-            // (same gap, same row bottom) and grows upward over them.
-            val portraitGrid = portrait && arrangement == MultiviewArrangement.GRID
+            // Portrait tiled stages: full-width feeds; the collapsible palette mirrors DISP across
+            // Record (same gap, same row bottom) and grows upward over them.
+            val cells = arrangement.cells(slotCount, portrait)
+            val portraitGrid = portrait && cells != null
             val cornerPaletteX = live.record.maxX + (live.record.x - live.display.maxX).toDouble()
             val stageTop = when {
                 portrait -> close.maxY + 10.0
@@ -107,28 +175,30 @@ data class MultiviewPresentationLayout(
             val stageWidth = max(1.0, stageRight - stageLeft)
             val stageHeight = max(1.0, stageBottom - stageTop)
             val gap = if (portrait) 9.0 else if (tablet) 14.0 else 12.0
-            val focused = selected.coerceIn(0, 3)
-            val tiles = MutableList(4) { Rect(0.0, 0.0, 0.0, 0.0) }
+            val focused = selected.coerceIn(0, slotCount - 1)
+            val tiles = MutableList(slotCount) { Rect(0.0, 0.0, 0.0, 0.0) }
             var toolbarTop = stageTop
             var columnBottom: Double? = null
             var secondaryViewport: MonitorRect? = null
-            val secondaryIndices = if (focusedLandscape) (0 until 4).filter { it != focused } else emptyList()
-            if (arrangement == MultiviewArrangement.GRID) {
-                val columns = if (portrait) 1 else 2
-                val rows = 4 / columns
-                val tileWidth = if (portrait) max(1.0, w - 30) else max(1.0, (stageWidth - (columns - 1) * gap) / columns)
-                val tileHeight = max(1.0, (stageHeight - (rows - 1) * gap) / rows)
-                for (index in 0 until 4) {
-                    tiles[index] = Rect(
-                        stageLeft + (index % columns) * (tileWidth + gap),
-                        stageTop + (index / columns) * (tileHeight + gap), tileWidth, tileHeight,
-                    )
-                }
+            val secondaryIndices = if (focusedLandscape) positions.filter { it != focused } else emptyList()
+            val shown = positions.take(arrangement.capacity(slotCount))
+            if (cells != null) {
+                // A tiled stage carries the selected camera's values in its tile; a hidden
+                // selection (the stage keeps it visible) falls back to the first position.
+                val valuesSlot = if (focused in shown) focused else positions[0]
+                val frames = tiled(
+                    cells, shown.size,
+                    Rect(stageLeft, stageTop, if (portrait) max(1.0, w - 30) else stageWidth, stageHeight),
+                    gap,
+                    // Side by side keeps both feeds 16:9, so neither picture sits in a band.
+                    widescreen = arrangement == MultiviewArrangement.SIDE_BY_SIDE,
+                )
+                shown.forEachIndexed { position, slot -> tiles[slot] = frames[position] }
                 if (portrait) {
-                    val tile = tiles[focused]
+                    val tile = tiles[valuesSlot]
                     readouts = Rect(tile.x, max(tile.y, tile.maxY - 8 - GRID_READOUT_HEIGHT), tile.width, GRID_READOUT_HEIGHT)
                 } else {
-                    val tile = tiles[focused]
+                    val tile = tiles[valuesSlot]
                     val rowY = max(tile.y, tile.maxY - 8 - GRID_READOUT_HEIGHT)
                     val palette = live.assists
                     val underPalette = palette.maxX > tile.x && palette.y < rowY + GRID_READOUT_HEIGHT && palette.maxY > rowY
@@ -146,9 +216,10 @@ data class MultiviewPresentationLayout(
                 tiles[focused] = Rect((w - mainWidth) / 2, stageTop, mainWidth, mainHeight)
                 readouts = Rect(18.0, tiles[focused].maxY + 8, w - 36, 37.0)
                 toolbarTop = readouts.maxY + 12
-                val thumbHeight = max(1.0, (bottom - toolbarTop - 2 * gap) / 3)
+                val rows = max(1, slotCount - 1)
+                val thumbHeight = max(1.0, (bottom - toolbarTop - (rows - 1) * gap) / rows)
                 var row = 0
-                for (index in 0 until 4) {
+                for (index in positions) {
                     if (index == focused) continue
                     tiles[index] = Rect(stageLeft, toolbarTop + row * (thumbHeight + gap), stageWidth, thumbHeight)
                     row++
@@ -187,9 +258,14 @@ data class MultiviewPresentationLayout(
                 // Portrait Center stage: a plain column spanning the secondary feeds exactly.
                 Rect(toolX, toolbarTop, toolbarWidth, max(1.0, columnBottom - toolbarTop))
             } else Rect(cornerPaletteX, live.display.maxY - paletteHeight, toolbarWidth, paletteHeight)
+            val hidden = if (cells != null) positions.drop(shown.size).toSet() else emptySet()
             return MultiviewPresentationLayout(
                 tiles = tiles.mapIndexed { index, rect ->
-                    if (index in secondaryIndices) rect.unclamped() else rect.clamped(w, h)
+                    when (index) {
+                        in hidden -> MonitorRect(0f, 0f, 0f, 0f)
+                        in secondaryIndices -> rect.unclamped()
+                        else -> rect.clamped(w, h)
+                    }
                 }, sessionControls = close,
                 readouts = readouts.clamped(w, h),
                 assists = assists.clamped(w, h), network = network,
@@ -199,6 +275,28 @@ data class MultiviewPresentationLayout(
                 readoutsOverlay = !portrait || portraitGrid,
             )
         }
+    }
+}
+
+/**
+ * [count] cells of a columns by rows grid filling [frame], row by row. [widescreen] makes every
+ * cell 16:9 and centres the block in the frame.
+ */
+private fun tiled(cells: Pair<Int, Int>, count: Int, frame: Rect, gap: Double, widescreen: Boolean): List<Rect> {
+    val columns = cells.first.toDouble()
+    val rows = cells.second.toDouble()
+    var width = max(1.0, (frame.width - (columns - 1) * gap) / columns)
+    var height = max(1.0, (frame.height - (rows - 1) * gap) / rows)
+    var left = frame.x
+    var top = frame.y
+    if (widescreen) {
+        width = min(width, height * 16 / 9)
+        height = width * 9 / 16
+        left += (frame.width - (columns * width + (columns - 1) * gap)) / 2
+        top += (frame.height - (rows * height + (rows - 1) * gap)) / 2
+    }
+    return (0 until count).map { position ->
+        Rect(left + (position % cells.first) * (width + gap), top + (position / cells.first) * (height + gap), width, height)
     }
 }
 

@@ -25,6 +25,10 @@ import Testing
         "focus.afMode": FocusPickerPolicy.afModeOptions,
         "focus.area": FocusPickerPolicy.areaOptions,
         "focus.subject": FocusPickerPolicy.subjectOptions,
+        "focus.afSpeed": NikonMovieAutofocus.speedOptions,
+        "focus.afSpeedApply": NikonMovieAutofocus.applyOptions,
+        "focus.afTracking": NikonMovieAutofocus.trackingSensitivityOptions,
+        "focus.touchStyle": NikonTouchFocusStyle.allCases.map(\.label),
         "still.iso": StillPickerLadders.isoOptions,
         "still.shutter": StillPickerLadders.shutterOptions,
         "still.iris": StillPickerLadders.irisOptions,
@@ -49,6 +53,9 @@ import Testing
         "focus.afMode": FocusPickerPolicy.afModeBase,
         "focus.area": FocusPickerPolicy.areaBase,
         "focus.subject": FocusPickerPolicy.subjectBase,
+        "focus.afSpeed": NikonMovieAutofocus.speedBase,
+        "focus.afSpeedApply": NikonMovieAutofocus.applyBase,
+        "focus.afTracking": NikonMovieAutofocus.trackingSensitivityBase,
     ]
 
     @Test func everyLadderMatchesTheFixture() {

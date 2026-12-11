@@ -43,6 +43,8 @@ public class RelaySocketHost<State, Metadata, Command, Control, Denied>(
     private var acceptJob: Job? = null
     private var expiryJob: Job? = null
     private var latestState: ByteArray? = null
+    private data class Extension(val payload: ByteArray, val minimumRevision: Int)
+    private val extensions: MutableMap<Int, Extension> = sortedMapOf()
     public var boundPort: Int = 0
         private set
     public var watcherPasscode: String = ""
@@ -53,6 +55,7 @@ public class RelaySocketHost<State, Metadata, Command, Control, Denied>(
         val id: UUID = UUID.randomUUID()
         var hello: RelayPeerHello? = null
         var authorized: Boolean = false
+        var receivedExtensions: Boolean = false
         var closing: Boolean = false
         val commands: Channel<Packet> = Channel(policy.maximumControlQueue)
         val states: Channel<Packet> = Channel(1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -98,7 +101,8 @@ public class RelaySocketHost<State, Metadata, Command, Control, Denied>(
 
     private fun attach(peer: Peer, token: UUID): Unit {
         peer.commands.trySend(Packet(RelayStreamFraming.encode(0x01, codec.encodeHello(
-            RelayPeerHello(codec.profile.version, hostName, cameraName))), source = null))
+            RelayPeerHello(codec.profile.version, hostName, cameraName,
+                revision = codec.profile.declaredRevision))), source = null))
         peer.writer = scope.launch {
             try {
                 while (true) {
@@ -148,6 +152,7 @@ public class RelaySocketHost<State, Metadata, Command, Control, Denied>(
                             codec.encodeDenied(refusal.reason, refusal.passcodeRequired)), null))
                     } else {
                         latestState?.let { peer.states.trySend(Packet(it, control.source)) }
+                        if (!peer.receivedExtensions) sendExtensionsLocked(peer)
                         if (resumed) { expiryJob?.cancel(); expiryJob = null; sendControlLocked() }
                     }
                 }
@@ -186,6 +191,38 @@ public class RelaySocketHost<State, Metadata, Command, Control, Denied>(
         latestState = packet
         peers.values.filter { it.authorized && !it.closing }.forEach {
             it.states.trySend(Packet(packet, control.source))
+        }
+    }
+    /**
+     * Publishes the host's latest value of one extension message (a kind the profile lists beyond
+     * the core kinds). Every authorized viewer whose hello declared at least [minimumRevision]
+     * receives it now and on each later join; older viewers never do, so their framing never
+     * meets a kind it does not know. Identical bytes are not resent. The value is kept across
+     * [stop] and [start], like the passcode. Returns false, sending nothing, for a core or
+     * unlisted kind.
+     */
+    public fun publishExtension(kind: Int, payload: ByteArray, minimumRevision: Int): Boolean = synchronized(lock) {
+        if (!codec.profile.isExtensionKind(kind) || minimumRevision <= 0) return false
+        val previous = extensions[kind]
+        if (previous != null && previous.minimumRevision == minimumRevision &&
+            previous.payload.contentEquals(payload)) return true
+        val value = Extension(payload.copyOf(), minimumRevision)
+        extensions[kind] = value
+        if (!active) return true
+        val packet = RelayStreamFraming.encode(kind, value.payload)
+        peers.values.filter { admitsExtension(value, it) }.forEach {
+            it.commands.trySend(Packet(packet, source = null))
+        }
+        true
+    }
+    private fun admitsExtension(value: Extension, peer: Peer): Boolean =
+        peer.authorized && !peer.closing && (peer.hello?.declaredRevision ?: 0) >= value.minimumRevision
+    private fun sendExtensionsLocked(peer: Peer): Unit {
+        peer.receivedExtensions = true
+        for ((kind, value) in extensions) {
+            if (admitsExtension(value, peer)) {
+                peer.commands.trySend(Packet(RelayStreamFraming.encode(kind, value.payload), source = null))
+            }
         }
     }
     public suspend fun broadcastFrame(metadata: Metadata, image: ByteArray): Unit = synchronized(lock) {

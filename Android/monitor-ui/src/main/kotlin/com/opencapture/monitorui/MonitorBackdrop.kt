@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /** Reference CSS values, in density-independent pixels. Tint is applied after blur/saturation. */
 @Immutable
@@ -61,11 +62,16 @@ data class MonitorMaterial(
      * No sampled source. Default: the iOS Reduce Transparency fill, canvas `0x08090A`. With
      * [MonitorIosParity] on: the iOS compositor fallback measured over that canvas, `0x1F2021`, so
      * plates read as plates on the black stage and pages. Scope keeps its opaque tint either way.
+     * [alpha] below 1 fades it with the operator's scope opacity (#469); 1 returns it unchanged.
      */
-    fun fallbackFill(): Color = when {
-        this == Scope -> tint.copy(alpha = 1f)
-        MonitorIosParity.enabled -> COMPOSITOR_FALLBACK
-        else -> MonitorPalette.backgroundDeep
+    fun fallbackFill(alpha: Float = 1f): Color {
+        val fill = when {
+            this == Scope -> tint.copy(alpha = 1f)
+            MonitorIosParity.enabled -> COMPOSITOR_FALLBACK
+            else -> MonitorPalette.backgroundDeep
+        }
+        val fade = if (alpha.isNaN()) 1f else alpha.coerceIn(0f, 1f)
+        return if (fade >= 1f) fill else fill.copy(alpha = fill.alpha * fade)
     }
 }
 
@@ -117,10 +123,13 @@ fun Modifier.monitorBackdropSource(source: MonitorBackdropSource, imageRect: Rec
  * API 29/30, software Canvas, or an unavailable sample use [MonitorMaterial.fallbackFill]
  * (scope keeps its opaque tint). Hairline
  * width is 0.75 dp at the density alpha, drawn fully inside the clipped plate.
+ * [alpha] below 1 fades the plate (the blurred sample and its tint together, or the fallback fill)
+ * for the operator's scope opacity (#469); the content and hairline keep full strength, and 1 draws
+ * exactly as before.
  */
 @Composable
 fun Modifier.monitorMaterial(material: MonitorMaterial = MonitorMaterial.Compact,
-    shape: Shape = RectangleShape): Modifier {
+    shape: Shape = RectangleShape, alpha: Float = 1f): Modifier {
     val sources = LocalMonitorBackdrops.current
     val surround = LocalMonitorBackdropSurround.current
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -129,10 +138,16 @@ fun Modifier.monitorMaterial(material: MonitorMaterial = MonitorMaterial.Compact
     val plate = onGloballyPositioned { origin = it.positionOnScreen() }.clip(shape).drawWithContent {
         val canvas = drawContext.canvas.nativeCanvas
         val hasImage = sources.any { it.image != null && !it.bounds.isEmpty && !it.viewport.isEmpty }
+        val fade = if (alpha.isNaN()) 1f else alpha.coerceIn(0f, 1f)
+        // A faded sampled plate fades the blur and its tint as one layer, so the tint never
+        // darkens the sharp picture on its own. Full opacity skips the layer.
+        val layered = fade < 1f && renderer != null && canvas.isHardwareAccelerated && hasImage
+        val layer = if (layered) canvas.saveLayerAlpha(0f, 0f, size.width, size.height, (fade * 255).roundToInt()) else -1
         val rendered = Build.VERSION.SDK_INT >= 31 && renderer != null && canvas.isHardwareAccelerated &&
             hasImage && renderer.draw(canvas, size.width, size.height, origin, sources,
                 material.blurDp.dp.toPx(), material.saturation, surround.toArgb())
-        drawRect(if (rendered) material.tint else material.fallbackFill())
+        drawRect(if (rendered) material.tint else material.fallbackFill(if (layered) 1f else fade))
+        if (layered) canvas.restoreToCount(layer)
         drawContent()
     }
     return if (material.hairline > 0f) {

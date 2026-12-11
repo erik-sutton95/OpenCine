@@ -102,7 +102,8 @@ public enum MonitorImageCompositor {
                 applyLUT(to: input, dimension: effects.lutDimension, rgba: effects.lutRGBA) ?? input
             graded =
                 effects.appliesSplitComparison
-                ? split(lut, over: input, extent: extent, vertical: effects.splitVertical)
+                ? split(lut, over: input, extent: extent, vertical: effects.splitVertical,
+                    boundary: effects.splitBoundary)
                 : lut
         }
 
@@ -110,6 +111,9 @@ public enum MonitorImageCompositor {
         // Rec.709 / HLG identity through NSNull presents black on CIFeedView.
         var output = hasLUT ? graded : (displayed ?? measure)
         let cubeProduct = hasLUT
+        if effects.peaking && effects.peakingMonoBackground {
+            output = monochrome(output)
+        }
         if effects.falseColor {
             output = applyFalseColor(
                 over: output, codes: input, extent: extent, effects: effects)
@@ -186,6 +190,17 @@ public enum MonitorImageCompositor {
         return placed.composited(over: base.cropped(to: baseExtent))
     }
 
+    /// Peaking's mono background: every channel becomes the picture's Rec.709 luma, the same
+    /// weights the Android shells use. Alpha is untouched.
+    public static func monochrome(_ image: CIImage) -> CIImage {
+        let luma = CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0)
+        return image.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": luma, "inputGVector": luma, "inputBVector": luma,
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+            "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+        ])
+    }
+
     /// Encoded camera codes - do not let Core Image sRGB-linearize the source signal before the cubes.
     /// the original renderer `LiveFrameProcessor` marks the same way (`options: [.colorSpace: NSNull()]`).
     private static func unmanaged(_ image: CIImage) -> CIImage {
@@ -235,17 +250,24 @@ public enum MonitorImageCompositor {
         return filter.outputImage?.cropped(to: source.extent)
     }
 
-    /// the original renderer 50/50 Log-vs-LUT: graded half composited over the clean source.
-    /// Core Image y is up, so the operator's top half is the high-y half.
-    private static func split(
-        _ graded: CIImage, over source: CIImage, extent: CGRect, vertical: Bool
+    /// Log-vs-LUT split: the graded side composited over the clean source, past the divider
+    /// (`MonitorSplitComparison`). Core Image y is up, so the operator's top is the high-y side.
+    static func split(
+        _ graded: CIImage, over source: CIImage, extent: CGRect, vertical: Bool,
+        boundary: Double = MonitorSplitComparison.centered
     ) -> CIImage {
         guard extent.width > 0, extent.height > 0 else { return graded }
-        let half =
-            vertical
-            ? CGRect(x: extent.midX, y: extent.minY, width: extent.width / 2, height: extent.height)
-            : CGRect(x: extent.minX, y: extent.minY, width: extent.width, height: extent.height / 2)
-        return graded.cropped(to: half).composited(over: source.cropped(to: extent))
+        return graded.cropped(to: gradedRect(extent: extent, vertical: vertical, boundary: boundary))
+            .composited(over: source.cropped(to: extent))
+    }
+
+    /// The graded side of a Core Image extent (y up): right of the divider, or below it.
+    static func gradedRect(extent: CGRect, vertical: Bool, boundary: Double) -> CGRect {
+        let line = MonitorSplitComparison.clamped(boundary)
+        return vertical
+            ? CGRect(x: extent.minX + extent.width * line, y: extent.minY,
+                width: extent.width * (1 - line), height: extent.height)
+            : CGRect(x: extent.minX, y: extent.minY, width: extent.width, height: extent.height * (1 - line))
     }
 
     private static func desqueeze(_ image: CIImage, factor: Double, horizontal: Bool) -> CIImage {

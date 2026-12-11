@@ -12,6 +12,17 @@ public enum NikonConnectRequest: Equatable, Sendable {
     case addSetup(anchorHost: String, anchorPath: CameraPath.Kind, path: CameraPath.Kind)
 }
 
+extension NikonConnectRequest {
+    /// Over the cable: a USB-C setup, a body discovery sees on USB, or a USB-C setup being added.
+    public var isUSB: Bool {
+        switch self {
+        case .saved(_, let path): path == .usbC
+        case .discovered(let camera, _): camera.source == .usb
+        case .addSetup(_, _, let path): path == .usbC
+        }
+    }
+}
+
 /// A connected session and the setup the app saved it under.
 public struct NikonConnection: Sendable {
     public var session: any CameraSession
@@ -378,12 +389,13 @@ public final class NikonIntegration: CameraIntegration {
                 self?.connected(attempt, connection)
             } catch {
                 guard let self, self.current === attempt else { return }
-                let failure = error as? ConnectionFailure ?? Self.failure(error, message: nil)
+                let failure =
+                    error as? ConnectionFailure ?? Self.failure(error, message: nil, usb: request.isUSB)
                 if !takingOverConfirmed, case .saved = request, failure.reason == .heldElsewhere {
                     attempt.task = nil
                     self.askToTakeOver(attempt, request: request, message: failure.message)
                 } else {
-                    self.failed(attempt, error)
+                    self.failed(attempt, error, usb: request.isUSB)
                 }
             }
         }
@@ -459,11 +471,11 @@ public final class NikonIntegration: CameraIntegration {
         attempt.continuation.finish()
     }
 
-    private func failed(_ attempt: Attempt, _ error: Error) {
+    private func failed(_ attempt: Attempt, _ error: Error, usb: Bool = false) {
         guard current === attempt else { return }
         current = nil
         if !(error is CancellationError) {
-            var failure = error as? ConnectionFailure ?? Self.failure(error, message: nil)
+            var failure = error as? ConnectionFailure ?? Self.failure(error, message: nil, usb: usb)
             failure.phase = failure.phase ?? attempt.last?.phase
             attempt.continuation.yield(.failed(failure))
         }
@@ -501,31 +513,68 @@ public final class NikonIntegration: CameraIntegration {
         return camera
     }
 
-    static func failure(_ reason: ConnectionFailure.Reason, _ code: String, _ message: String) -> ConnectionFailure {
+    /// A connect failure of `reason`, headed by its cause (``headline(_:usb:)``). A permission the
+    /// phone's Settings grant (Local Network, USB camera access) offers Settings first.
+    /// `usb`: the attempt was over the cable. Kotlin `NikonIntegration.failure`.
+    public static func failure(
+        _ reason: ConnectionFailure.Reason, _ code: String, _ message: String, usb: Bool = false
+    ) -> ConnectionFailure {
         ConnectionFailure(
-            reason: reason, title: "Couldn't connect", message: message,
-            actions: reason == .permission(.localNetwork) ? [.openSettings, .retry] : [.retry],
+            reason: reason, title: headline(reason, usb: usb), message: message,
+            actions: reason == .permission(.localNetwork) || reason == .permission(.usb)
+                ? [.openSettings, .retry] : [.retry],
             code: "\(NikonCameraSession.integration.rawValue).\(code)")
     }
 
+    /// The failure card's headline: the cause at a glance, not one "Couldn't connect" for every
+    /// failure (OpenCine #477). `usb` names the cable where a missing, silent or dropped body
+    /// reads differently over it. An untyped cause stays "Couldn't connect".
+    public static func headline(_ reason: ConnectionFailure.Reason, usb: Bool = false) -> String {
+        switch reason {
+        case .permission(.localNetwork): "Local Network access is off"
+        case .permission(.usb): "USB camera access is off"
+        case .permission: "A permission is off"
+        case .radioOff(.wifi): "Wi-Fi is off"
+        case .radioOff(.bluetooth): "Bluetooth is off"
+        case .notFound: usb ? "The phone doesn't see the camera on USB" : "Camera not found"
+        case .timedOut: usb ? "The camera didn't answer over USB" : "The camera didn't answer"
+        case .notApproved: "The camera refused the pairing"
+        case .credentialsRejected: "The Wi-Fi password was refused"
+        case .heldElsewhere: "Camera in use"
+        case .wrongCamera: "A different camera answered"
+        case .joinFailed: "Couldn't join the camera's Wi-Fi"
+        case .linkLost: usb ? "The camera dropped off USB" : "The camera stopped responding"
+        case .unsupported: "This setup can't connect"
+        case .cancelled: "Connection cancelled"
+        case .other: usb ? "Couldn't open the camera over USB" : "Couldn't connect"
+        }
+    }
+
     /// A connect error, typed. `message`: the app's operator copy for it; `nil` uses the error's.
-    public static func failure(_ error: Error, message: String?) -> ConnectionFailure {
+    /// `usb`: the attempt was over the cable (``headline(_:usb:)``).
+    public static func failure(_ error: Error, message: String?, usb: Bool = false) -> ConnectionFailure {
         // A refused camera Wi-Fi join keeps the shared copy and its Settings fallback; the host's
         // message is often the platform's developer text.
         if let refusal = error as? CameraHotspotJoinRefusal {
             return refusal.failure(integration: NikonCameraSession.integration)
         }
         let text = message ?? (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-        guard let error = error as? NativeCameraSessionError else { return failure(.other, "connect.failed", text) }
+        guard let error = error as? NativeCameraSessionError else {
+            return failure(.other, "connect.failed", text, usb: usb)
+        }
         return switch error {
-        case .initFailed(.busy): failure(.heldElsewhere, "init.busy", text)
-        case .localNetworkPermissionDenied: failure(.permission(.localNetwork), "local-network.denied", text)
-        case .pairingRejected: failure(.notApproved, "pairing.rejected", text)
-        case .timeout: failure(.timedOut, "timeout", text)
-        case .noHost: failure(.notFound, "no-host", text)
-        case .connectionClosed: failure(.linkLost, "link.closed", text)
-        case .savedProfileRequired, .pairingChallengeUnavailable: failure(.notApproved, "pairing.required", text)
-        default: failure(.other, "connect.failed", text)
+        case .initFailed(.busy): failure(.heldElsewhere, "init.busy", text, usb: usb)
+        case .localNetworkPermissionDenied:
+            failure(.permission(.localNetwork), "local-network.denied", text, usb: usb)
+        case .pairingRejected: failure(.notApproved, "pairing.rejected", text, usb: usb)
+        case .timeout: failure(.timedOut, "timeout", text, usb: usb)
+        case .noHost: failure(.notFound, "no-host", text, usb: usb)
+        case .connectionClosed: failure(.linkLost, "link.closed", text, usb: usb)
+        case .savedProfileRequired, .pairingChallengeUnavailable:
+            failure(.notApproved, "pairing.required", text, usb: usb)
+        // The body is recording and opens no session until the take ends (#429).
+        case .cameraRecording: failure(.other, "camera.recording", text, usb: usb)
+        default: failure(.other, "connect.failed", text, usb: usb)
         }
     }
 }

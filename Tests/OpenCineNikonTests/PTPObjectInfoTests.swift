@@ -76,6 +76,17 @@ import Testing
     #expect(heif.isStillImage)
 }
 
+/// #440: N-RAW (`.NEV`, Nikon format 0xB201) and R3D NE (0xB202) masters enter the library as
+/// RAW video masters, never as stills.
+@Test func objectInfoListsNRawAndR3DMastersAsRawVideo() throws {
+    let nev = try PTPObjectInfo(Data(objectInfoFixture(format: 0x0000, filename: "DSC_0001.NEV")))
+    #expect(nev.isRawVideoMaster && nev.isMediaLibraryObject && !nev.isStillImage && !nev.isMovie)
+    let coded = try PTPObjectInfo(Data(objectInfoFixture(format: 0xB201, filename: "CLIP0001")))
+    #expect(coded.isRawVideoMaster && coded.isMediaLibraryObject && !coded.isStillImage)
+    let red = try PTPObjectInfo(Data(objectInfoFixture(format: 0xB202, filename: "A001.R3D")))
+    #expect(red.isRawVideoMaster && red.isMediaLibraryObject)
+}
+
 // MARK: - Fixture helpers
 
 /// Builds a minimal valid ObjectInfo dataset: the 52-byte fixed prefix (only format set) followed by

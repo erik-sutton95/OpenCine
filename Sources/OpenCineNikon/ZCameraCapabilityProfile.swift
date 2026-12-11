@@ -91,9 +91,13 @@ public struct ZCameraOperationPolicy: Equatable, Sendable {
     /// win. It exists so a failed probe cannot fall through to GetPairingInfo /
     /// ChangeApplicationMode, which is how a gen-1 body shows a wireless error (#292)
     /// and how an original Z 6 fails to connect (#348).
+    /// StartMovieRecord / EndMovieRecord (0x920A / 0x920B), AfDrive (0x90C1), MfDrive
+    /// (0x9204), ChangeAfArea (0x9205) and AfDriveCancel (0x9206) are in all four specs (Nikon
+    /// MTP spec, Z 5, Z 6, Z 7, Z 50). Movie record is allowed in movie live view only.
     public static let generation1FallbackOperations: Set<UInt16> = [
         0x90CA, 0x90C2, 0x9201, 0x9202, 0x9203, 0x9428, 0x90C7, 0x941C, 0x90C8,
         0x100E, 0x9207, 0x90C0, 0x90CB, 0x920C,
+        0x920A, 0x920B, 0x90C1, 0x9204, 0x9205, 0x9206,
     ]
 
     /// When DeviceInfo was not fetched, use a gen-1 surface if the camera name is an
@@ -152,6 +156,9 @@ public enum ZCameraBodyGeneration: Equatable, Sendable {
 
     private static let modelTokens: [(token: String, generation: ZCameraBodyGeneration)] = [
         ("Z6III", .three), ("Z7III", .three),
+        // The Z 5IIC ("Z5_2C", USB product 0x045B) is a Z 5II with film-grain controls
+        // (Nikon MTP spec, Z 5IIC); its own entry keeps its name in diagnostics.
+        ("Z5IIC", .three),
         ("Z50II", .three), ("Z5II", .three),
         ("Z6II", .two), ("Z7II", .two),
         ("ZFC", .two), ("Z30", .two),

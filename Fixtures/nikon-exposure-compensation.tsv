@@ -1,0 +1,46 @@
+# Exposure compensation on a Nikon body (NikonExposureCompensation). Photo writes
+# ExposureBiasCompensation 0x5010 (+5 to -5 EV), video MovieExposureBiasCompensation 0xD1AB (+3 to
+# -3 EV); both INT16, EV x 1000 with thirds as 333 and 666 (Nikon MTP spec (ZR)). "-" is none.
+# Swift NikonExposureCompensationVectorTests reads every row; Kotlin
+# NikonExposureCompensationVectorTest reads the stops and unavailable rows (Swift owns the encoder).
+# raw	label	INT16 written (none when the label is not a step the body lists)
+raw	+1.7	1666
+raw	−0.3	-333
+raw	-0.5	-500
+raw	0.0	0
+raw	+5.0	5000
+raw	−3.0	-3000
+raw	+0.4	-
+raw	1.0	-
+raw	+5.3	-
+# label	INT16 read	label shown (none when it is not a step)
+label	1666	+1.7
+label	-333	−0.3
+label	500	+0.5
+label	0	0.0
+label	-5000	−5.0
+label	250	-
+label	6000	-
+# stops	label	common value numerator/denominator (Multiview)
+stops	+1.7	5/3
+stops	−0.5	-1/2
+stops	+2.0	2/1
+stops	0.0	0/1
+stops	−4.3	-13/3
+stops	+0.4	-
+# ladder	side,ExposureEVStep 0xD056	count|first|last (only for a body that lists no values)
+ladder	video,2	19|−3.0|+3.0
+ladder	video,3	13|−3.0|+3.0
+ladder	video,6	19|−3.0|+3.0
+ladder	photo,3	21|−5.0|+5.0
+ladder	photo,-	31|−5.0|+5.0
+# unavailable	program,U bank program,ISO auto	reason (greyed only in M with manual ISO: no body refuses
+# it in M, and with Auto ISO the body applies it there)
+unavailable	M,-,false	noEffectInMode
+unavailable	M,-,true	-
+unavailable	M,-,-	-
+unavailable	A,-,false	-
+unavailable	Auto,-,false	-
+unavailable	U2,M,false	noEffectInMode
+unavailable	U2,A,false	-
+unavailable	-,-,false	-

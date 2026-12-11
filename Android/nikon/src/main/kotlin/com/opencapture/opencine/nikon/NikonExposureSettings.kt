@@ -92,8 +92,14 @@ public object NikonExposureSettings {
                     properties.shutterLocked == true -> Availability.Unavailable(UnavailableReason.Busy)
                     else -> Availability.Available
                 }))
+            // Outside A and M the body refuses the write and sets the iris itself.
+            val cameraOwned = NikonMovieAperture.isCameraOwned(properties.exposureMode, properties.userModeProgram)
             if (apertures.isNotEmpty() || reported[SettingKey.APERTURE] != null) add(SettingDescriptor(SettingKey.APERTURE, domain = SettingDomain(apertures),
-                availability = if (apertures.isEmpty()) Availability.Unavailable(UnavailableReason.NotReady) else Availability.Available))
+                availability = when {
+                    apertures.isEmpty() -> Availability.Unavailable(UnavailableReason.NotReady)
+                    cameraOwned -> Availability.Unavailable(UnavailableReason.Mode)
+                    else -> Availability.Available
+                }))
         }
     }
 

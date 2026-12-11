@@ -115,8 +115,29 @@ public interface MultiviewHost {
      */
     public val appliesAutoLUT: Boolean get() = false
 
+    /**
+     * The app's timecode jam (#454): the stage offers the TC tool, which opens its panel. Null (the
+     * default) offers none.
+     */
+    public val timecodeJam: MultiviewTimecodeJam? get() = null
+
     /** [slot]'s member changed its Auto LUT choice ([MultiviewMember.lutEnabled]): apply it. */
     public fun lutChanged(slot: Int) {}
+
+    /**
+     * The app paints each member's picture in false color, calibrated to its recording tone: the
+     * stage offers the FALSE tool.
+     */
+    public val rendersFalseColor: Boolean get() = false
+
+    /** The stage's false color ([MultiviewStageState.falseColor]) changed: repaint every member. */
+    public fun falseColorChanged() {}
+
+    /**
+     * The app reads live audio levels from its cameras ([MultiviewTileReadings.audio]): the stage
+     * offers the AUDIO tool and a meter on each tile that has levels.
+     */
+    public val reportsAudioLevels: Boolean get() = false
 
     /**
      * Opens the app's settings editor on [slot], closing any other. The app opens the coordinator's
@@ -276,6 +297,11 @@ public object MultiviewCopy {
         "Camera Wi-Fi could not be restored. Keep it powered on and close Multiview to retry."
     public const val CLOSE_CLEANUP_FAILED: String =
         "Some cameras could not return to their own Wi-Fi. Keep them powered on and close Multiview again to retry."
+
+    public const val RECONNECT_LAST: String = "Reconnect last cameras"
+
+    /** Reconnect last cameras' value: how many remembered cameras it would open now. */
+    public fun lastCamerasFound(count: Int): String = if (count == 1) "1 camera found" else "$count cameras found"
 
     /** The search line while the stage looks for a member on the shared network. */
     public fun finding(attempt: Int, of: Int): String = "Finding camera on Wi-Fi · $attempt of $of"
@@ -442,8 +468,18 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
     /** Layout, selection and Fit/Fill. */
     public val presentation: MultiviewStageState = MultiviewStageState(links.size)
 
-    /** Nearby cameras the Add list offers, as the scanner reported them. */
+    /**
+     * Nearby cameras the Add list offers, as the scanner reported them. Where the scanner names a
+     * [NearbyCameraScanner.sightingLifetimeMillis], a camera it stops reporting leaves the list.
+     */
     public var found: List<Camera> by mutableStateOf(emptyList())
+
+    /**
+     * The cameras on the stage when it last had any (this stage's journal, or an earlier stage's),
+     * in slot order: what Reconnect last cameras opens again.
+     */
+    public var rememberedCameras: List<MultiviewStageJournal.Camera> by mutableStateOf(emptyList())
+        private set
 
     /** A network scan holds Bluetooth. */
     public var busy: Boolean by mutableStateOf(false)
@@ -489,6 +525,9 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
     private var cleanupJournalWritten = false
     private var scanJob: Job? = null
     private var scanGeneration = 0
+
+    /** When the scanner last reported each found camera (by its stage id), on [clock]. */
+    private val sightedAt = mutableMapOf<String, Long>()
     private var networkScanJob: Deferred<Unit>? = null
     private var discovering = false
     private var monitor: Job? = null
@@ -614,6 +653,7 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
             if (usePhoneHotspot != hotspot) usePhoneHotspot = hotspot
         }
         ready = pathAddress() != null
+        ageSightings()
         for (slot in links.indices) {
             contained("keepalive") { links[slot].keepalive() }
             val member = members[slot]
@@ -662,16 +702,41 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
             if (!scanner.waitUntilReady()) return@launch
             ensureActive()
             found = emptyList()
+            sightedAt.clear()
             val scanned = contained("scan") {
                 scanner.scan { camera ->
-                    if (scanGeneration == generation && found.none { sameCamera(it, camera) }) {
-                        found = found + camera
+                    if (scanGeneration == generation) {
+                        sightedAt[describe(camera).id] = clock()
+                        val index = found.indexOfFirst { sameCamera(it, camera) }
+                        if (index < 0) {
+                            found = found + camera
+                        } else if (scanner.sightingLifetimeMillis != null && found[index] != camera) {
+                            // A scanner that repeats its sightings keeps its latest report (a saved
+                            // setup a pass now sees); one that reports a camera once keeps its first.
+                            found = found.toMutableList().also { it[index] = camera }
+                        }
                     }
                 }
             }
             // A scanner that failed is no longer discovering; the next demand starts it again.
             if (scanned == null && scanGeneration == generation) discovering = false
         }
+    }
+
+    /**
+     * Drops found cameras the scanner has not reported for its lifetime: a camera that went quiet is
+     * not offered for a tap that would end in "not found". A scanner without a lifetime keeps its
+     * cameras until the scan restarts.
+     */
+    internal fun ageSightings() {
+        val lifetime = scanner?.sightingLifetimeMillis ?: return
+        if (found.isEmpty()) return
+        val now = clock()
+        val quiet = found.filter { camera -> sightedAt[describe(camera).id]?.let { now - it > lifetime } ?: true }
+        if (quiet.isEmpty()) return
+        val ids = quiet.map { describe(it).id }.toSet()
+        found = found.filterNot { describe(it).id in ids }
+        for (id in ids) sightedAt.remove(id)
     }
 
     private fun stopDiscovery() {
@@ -853,10 +918,14 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
 
     /** Starts adding [camera] to [slot] unless that slot is busy. */
     public fun enqueueAdd(camera: Camera, slot: Int, experimental: Boolean = false) {
+        enqueueAdd(camera, slot, experimental, remembered = null)
+    }
+
+    private fun enqueueAdd(camera: Camera, slot: Int, experimental: Boolean, remembered: MultiviewStageJournal.Camera?) {
         val member = members[slot]
         if (!running || !networkConfigured || closing || member.camera != null || member.connecting) return
         connectionJobs[slot]?.cancel()
-        connectionJobs[slot] = tasks.launch { add(camera, slot, experimental) }
+        connectionJobs[slot] = tasks.launch { add(camera, slot, experimental, remembered) }
     }
 
     /**
@@ -865,6 +934,15 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
      * and identified there before its picture starts.
      */
     public suspend fun add(camera: Camera, slot: Int, experimental: Boolean = false) {
+        add(camera, slot, experimental, remembered = null)
+    }
+
+    /**
+     * [add], for a camera Reconnect last cameras reopens from its [remembered] record: its last
+     * address is tried first, its Auto LUT choice returns, and where no commissioner reads its
+     * identity again only the camera with its proven identity opens.
+     */
+    private suspend fun add(camera: Camera, slot: Int, experimental: Boolean, remembered: MultiviewStageJournal.Camera?) {
         val member = members[slot]
         val reasons = ResourceAdmission.reasons(
             ResourceRequest(member.entryID, null, emptyList()),
@@ -886,9 +964,18 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         val kept = member.removedAddress
         if (kept != null && member.address.isEmpty() && kept.first == describe(camera).id) member.address = kept.second
         member.removedAddress = null
+        if (remembered != null) {
+            if (member.address.isEmpty() && StationSubnet.validAddress(remembered.address)) {
+                member.address = remembered.address
+            }
+            member.lutEnabled = remembered.lutEnabled
+        }
         member.connecting = true
         var client: StationCommission? = null
         member.camera = camera
+        // A camera added past the layout's tiles (Reconnect into a remembered slot) is moved
+        // onto a shown tile, or the layout grows to show it.
+        revealMembers()
         member.experimental = experimental
         member.networkVerified = false
         member.status =
@@ -901,7 +988,11 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
             val commissioner = commissioner
             if (commissioner == null) {
                 stage = "LAN discovery"
-                discoverPreview(slot, camera, null)
+                // A remembered camera's proven identity is expected again (a body's serial): a
+                // different body at its address is refused, and a later Reconnect checks it too.
+                val expected = remembered?.identity
+                if (expected != null) member.identity = expected
+                discoverPreview(slot, camera, expected)
                 saveNetwork()
                 return
             }
@@ -970,6 +1061,66 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
             member.camera = null
             add(camera, slot, member.experimental)
         }
+    }
+
+    /** Keeps every member's tile on screen (see [MultiviewStageState.reveal]). */
+    internal fun revealMembers() {
+        presentation.reveal(members.indices.filter { members[it].camera != null }.toSet())
+    }
+
+    // Reconnect last cameras
+
+    /**
+     * Remembered cameras seen nearby now, qualified and not on the stage, each with the camera the
+     * scanner reported, in remembered slot order.
+     */
+    private fun reconnectable(): List<Pair<MultiviewStageJournal.Camera, Camera>> {
+        val offered = addable().filter(policy::seenNearby)
+        return rememberedCameras.mapNotNull { record ->
+            offered.firstOrNull { describe(it).id == record.id }?.let { record to it }
+        }
+    }
+
+    /**
+     * How many remembered cameras Reconnect last cameras would open now: found nearby, qualified, not
+     * on the stage, and with a free slot for each. Zero hides the action.
+     */
+    public val lastCamerasFound: Int
+        get() {
+            if (!running || !networkConfigured || closing || busy) return 0
+            val free = members.count { it.camera == null && !it.connecting }
+            return minOf(free, reconnectable().size)
+        }
+
+    /**
+     * Reconnect last cameras: opens every remembered camera found nearby now through the same add as
+     * the Add list, so the same identity checks run and a camera discovery does not offer (one
+     * another device holds) is never taken. Each goes to its remembered slot when that is free, else
+     * to the first free slot. Returns how many adds started.
+     */
+    public fun reconnectLastCameras(): Int {
+        if (lastCamerasFound == 0) return 0
+        val candidates = reconnectable()
+        // The first free tile is the first in the operator's order.
+        val free = presentation.order.filter { members[it].camera == null && !members[it].connecting }.toMutableList()
+        val plan = mutableListOf<Triple<Int, MultiviewStageJournal.Camera, Camera>>()
+        for ((record, camera) in candidates) {
+            if (record.slot in free) {
+                plan += Triple(record.slot, record, camera)
+                free.remove(record.slot)
+            }
+        }
+        for ((record, camera) in candidates) {
+            if (plan.any { it.second.id == record.id }) continue
+            val slot = free.firstOrNull() ?: break
+            plan += Triple(slot, record, camera)
+            free.removeAt(0)
+        }
+        host?.log("multiview: reconnect last cameras count=${plan.size}")
+        for ((slot, record, camera) in plan) {
+            enqueueAdd(camera, slot, record.experimental && offersExperimentalJoin, record)
+        }
+        return plan.size
     }
 
     private suspend fun readd(slot: Int) {
@@ -1328,9 +1479,12 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         )
     }
 
-    /** Writes the journal: presentation, members and cleanup; deletes it when nothing is left. */
+    /**
+     * Writes the journal: presentation, members, cleanup and the remembered cameras; deletes it when
+     * nothing is left.
+     */
     public fun persistStage(): Boolean {
-        if (!networkConfigured && pendingReset.isEmpty()) {
+        if (!networkConfigured && pendingReset.isEmpty() && rememberedCameras.isEmpty()) {
             if (!cleanupJournalWritten) return true
             val success = journal.save(null)
             if (success) cleanupJournalWritten = false
@@ -1351,6 +1505,7 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
                 },
                 returnedToCameraWiFi = !running && pendingReset.isEmpty(),
                 fill = presentation.fill,
+                remembered = rememberedCameras.ifEmpty { null },
             ),
         )
         if (!success) host?.log("multiview: could not save stage")
@@ -1365,10 +1520,15 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
 
     /**
      * A new stage always asks for a network and starts with empty slots. A saved stage supplies
-     * presentation and cleanup obligations only; it never chooses a network or reconnects cameras.
+     * presentation, cleanup obligations and the cameras Reconnect last cameras offers; it never
+     * chooses a network or reconnects cameras by itself.
      */
     public fun restoreStage(saved: MultiviewStageJournal.Stage?) {
         val stage = saved ?: return
+        rememberedCameras = MultiviewStageJournal.fitting(
+            stage.cameras.ifEmpty { stage.remembered.orEmpty() },
+            links.size,
+        ).sortedBy { it.slot }
         pendingReset = stage.pendingReset.orEmpty()
         if (stage.returnedToCameraWiFi != true) {
             pendingReset = MultiviewStageJournal.cleanupTargets(pendingReset, stage.cameras)
@@ -1376,11 +1536,8 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         cleanupJournalWritten = pendingReset.isNotEmpty()
         presentation.importLegacy(
             MultiviewStagePreferences(
-                layout = if (stage.layout == MultiviewStageLayout.GRID.rawValue) {
-                    MultiviewStageLayout.GRID
-                } else {
-                    MultiviewStageLayout.CENTER_STAGE
-                },
+                layout = MultiviewStageLayout.entries.firstOrNull { it.rawValue == stage.layout }
+                    ?: MultiviewStageLayout.CENTER_STAGE,
                 selected = stage.focusedIndex,
                 fill = stage.fill == true,
             ),
@@ -1405,7 +1562,11 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
                 job.cancel()
                 val _ = runCatching { job.join() }
             }
-            if (running) pendingReset = MultiviewStageJournal.cleanupTargets(pendingReset, savedCameras())
+            if (running) {
+                val saved = savedCameras()
+                pendingReset = MultiviewStageJournal.cleanupTargets(pendingReset, saved)
+                if (saved.isNotEmpty()) rememberedCameras = saved
+            }
             persistStage()
             stop()
             // The returns finish for a cancelled caller too (Swift awaits them the same way).

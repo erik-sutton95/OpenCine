@@ -1,4 +1,5 @@
 import Foundation
+import OpenCineMedia
 
 /// A decoded Nikon `GetLiveViewImageEx` object.
 public struct PTPLiveViewFrame: Equatable, Sendable {
@@ -6,8 +7,11 @@ public struct PTPLiveViewFrame: Equatable, Sendable {
         jpeg: Data, timecode: Timecode?, focus: PTPLiveViewFocusInfo? = nil,
         isRecording: Bool? = nil, level: PTPLevelAngles? = nil,
         sound: PTPLiveViewSoundIndicator? = nil,
-        rotation: PTPLiveViewRotation = .landscape
+        rotation: PTPLiveViewRotation = .landscape,
+        zoomWindow: PTPLiveViewZoomWindow? = nil,
+        remainingRecordTime: Duration? = nil
     ) {
+        self.zoomWindow = zoomWindow
         self.jpeg = jpeg
         self.timecode = timecode
         self.focus = focus
@@ -15,26 +19,34 @@ public struct PTPLiveViewFrame: Equatable, Sendable {
         self.level = level
         self.sound = sound
         self.rotation = rotation
+        self.remainingRecordTime = remainingRecordTime
     }
 
     public let jpeg: Data
-    /// The header's movie timecode, or `nil` when the header is too short to carry it (Gen-1
-    /// bodies: Z 5, Z 6, Z 7, Z 50). `on` is false while the body runs no timecode.
+    /// The header's movie timecode, or `nil` when a short header does not declare version 1.0.
+    /// `on` is false while the body runs no timecode (always on a Z 50, which has none).
     public let timecode: Timecode?
     /// AF / subject-detection boxes parsed from the header, for drawing the camera's focus and
     /// face/eye tracking frames over the feed. `nil` when the header is too short to parse.
     public let focus: PTPLiveViewFocusInfo?
-    /// Whether the body is recording — header byte 828 (0 = live view, 1 = recording). The camera is
-    /// the source of truth, so this catches a recording started on the body itself. `nil` when the
-    /// header is too short to carry it (Gen-1 bodies): unknown, never standby. Those bodies report
-    /// recording through their record events (0xC10A / 0xC108 / 0xC105) instead.
+    /// Whether the body is recording: header byte 828, or 392 in a version 1.0 header (0 = live
+    /// view, 1 = recording). The camera is the source of truth, so this catches a recording started
+    /// on the body itself. `nil` when a short header does not declare version 1.0: unknown, never
+    /// standby. Such a body reports recording through its record events (0xC10A / 0xC108 / 0xC105).
     public let isRecording: Bool?
     /// The camera's virtual-horizon angles (degrees), or nil when the body reports them unreliable.
     public let level: PTPLevelAngles?
-    /// The camera's stereo sound-level indicator, or nil when the header is too short to carry it.
+    /// The camera's stereo sound-level indicator, or nil when the header does not carry it.
     public let sound: PTPLiveViewSoundIndicator?
     /// How the body is held (header byte 839) — drives vertical-mode feed rotation.
     public let rotation: PTPLiveViewRotation
+    /// The camera magnifier's window when this picture shows it (Focus Punch, standby only), nil
+    /// when the picture is the whole frame. While set, `focus` is in the window's coordinates and
+    /// a point on the picture goes back to the camera through `wholePoint(x:y:)`.
+    public let zoomWindow: PTPLiveViewZoomWindow?
+    /// The body's own remaining record time, which it reports only while recording; nil in
+    /// standby and on headers without it (`PTPLiveViewObject.remainingRecordTime(from:)`).
+    public let remainingRecordTime: Duration?
 }
 
 /// The camera-body rotation from the LiveViewObject header (byte 839: 0 Off, 1 rotate
@@ -73,6 +85,33 @@ public enum PTPLiveViewRotation: UInt8, Equatable, Sendable, CaseIterable {
     /// sensor orientation even when the body is on its side or upside down.
     public func displayed(autoRotateEnabled: Bool) -> PTPLiveViewRotation {
         autoRotateEnabled ? self : .landscape
+    }
+
+    /// Rotation the monitor applies under the operator's override (#468): a held turn wins over
+    /// the body's report and the auto-rotate switch, since the report gets unreliable with the
+    /// lens near straight up or down; Auto keeps ``displayed(autoRotateEnabled:)``.
+    public func displayed(autoRotateEnabled: Bool, override: MonitorRotationOverride) -> PTPLiveViewRotation {
+        override.turn.map(Self.init(turn:)) ?? displayed(autoRotateEnabled: autoRotateEnabled)
+    }
+
+    /// The quarter turn this orientation displays at.
+    public var turn: MonitorQuarterTurn {
+        switch self {
+        case .landscape: .upright
+        case .portraitGripUp: .counterClockwise
+        case .portraitGripDown: .clockwise
+        case .upsideDown: .upsideDown
+        }
+    }
+
+    /// The orientation that displays at `turn`.
+    public init(turn: MonitorQuarterTurn) {
+        switch turn {
+        case .upright: self = .landscape
+        case .counterClockwise: self = .portraitGripUp
+        case .clockwise: self = .portraitGripDown
+        case .upsideDown: self = .upsideDown
+        }
     }
 }
 
@@ -180,7 +219,8 @@ public struct PTPLiveViewFocusInfo: Equatable, Sendable {
         subjectDetectionActive: Bool,
         trackingAFActive: Bool = false,
         selectedBoxIndex: Int?,
-        boxes: [PTPLiveViewAFBox]
+        boxes: [PTPLiveViewAFBox],
+        focusDriving: Bool? = nil
     ) {
         self.coordinateWidth = coordinateWidth
         self.coordinateHeight = coordinateHeight
@@ -189,6 +229,7 @@ public struct PTPLiveViewFocusInfo: Equatable, Sendable {
         self.trackingAFActive = trackingAFActive
         self.selectedBoxIndex = selectedBoxIndex
         self.boxes = boxes
+        self.focusDriving = focusDriving
     }
 
     /// The coordinate space `boxes` are expressed in (the header's "whole size").
@@ -206,6 +247,9 @@ public struct PTPLiveViewFocusInfo: Equatable, Sendable {
     public let selectedBoxIndex: Int?
     /// The active AF point / detected-subject boxes.
     public let boxes: [PTPLiveViewAFBox]
+    /// Whether the body's AF is moving the lens now (header byte 41 on every Z body); nil when the
+    /// byte holds neither documented value. A focus pull starts each hold when this returns false.
+    public let focusDriving: Bool?
 
     /// True when the body reports an active subject-tracking lock — header tracking status and/or
     /// face/eye box selection while subject detection is on.
@@ -389,10 +433,8 @@ public enum PTPLiveViewObject {
     /// into an array per frame. `frame(from:)` slices this **once** and derives every header field
     /// from it, so the hot path pays a single ≤1 KB copy per frame.
     ///
-    /// Gen-1 bodies (Z5/Z6/Z7/Z50) use a 512-byte header; fields at offsets 824–852 (sound,
-    /// record state, timecode, rotation, level angles) are Gen-3 additions and are not present.
-    /// Capping at 512 makes those parsers report nothing (or their safe defaults) rather than
-    /// reading JPEG data.
+    /// Gen-1 bodies (Z5/Z6/Z7/Z50) use a 512-byte header. Capping at 512 keeps every parser out
+    /// of the JPEG; the monitor fields then come from the version 1.0 layout (`MetadataLayout`).
     private static func headerBytes(from liveViewObject: Data) -> [UInt8] {
         let len =
             liveViewObject.count > headerLengthGen1 + 1
@@ -402,57 +444,114 @@ public enum PTPLiveViewObject {
         return Array(liveViewObject.prefix(len))
     }
 
-    /// Decodes movie timecode from the LiveViewObject header, or `nil` when the header is too
-    /// short to carry it (Gen-1 bodies): no timecode, never a zero clock.
+    /// Decodes movie timecode from the LiveViewObject header, or `nil` when a short header does
+    /// not declare version 1.0: no timecode, never a zero clock.
     public static func timecode(from liveViewObject: Data) -> Timecode? {
         timecode(fromHeader: headerBytes(from: liveViewObject))
     }
 
     private static func timecode(fromHeader bytes: [UInt8]) -> Timecode? {
-        guard bytes.count >= 836 else { return nil }
+        guard let layout = MetadataLayout.of(bytes), bytes.count >= layout.timecodeStatus + 5
+        else { return nil }
+        let status = layout.timecodeStatus
         return Timecode(
-            on: bytes[831] == 1,
-            hour: Int(bytes[832]),
-            minute: Int(bytes[833]),
-            second: Int(bytes[834]),
-            frame: Int(bytes[835])
+            on: bytes[status] == 1,
+            hour: Int(bytes[status + 1]),
+            minute: Int(bytes[status + 2]),
+            second: Int(bytes[status + 3]),
+            frame: Int(bytes[status + 4])
         )
+    }
+
+    /// Where the monitor fields sit in the display-info header. Generation 3 (ZR, Z 8, Z 9,
+    /// Z 6III, Z f, Z 5II, Z 50II) sends a 1024-byte header, confirmed on ZR. Generation 1 and 2
+    /// (Z 5, Z 6, Z 7, Z 50, Z 6II, Z 7II, Z 30, Z fc) send the version 1.0 header of 512 bytes,
+    /// which carries the same fields earlier: 42 AF boxes instead of 96, and no elapsed time
+    /// (Nikon MTP spec, Z 6: LiveViewObject with version). [verify-on-HW: version 1.0 offsets]
+    private struct MetadataLayout {
+        let remainingRecordTime: Int  // BE uint32 ms, valid only while recording
+        let soundPeakLeft: Int  // uint8 0 to 14; then peak R, current L, current R
+        let recordState: Int  // uint8: 0 = live view, 1 = recording
+        let timecodeStatus: Int  // uint8: 0 off, 1 on; then hour, minute, second, frame
+        let rotation: Int  // uint8: 0 off, 1 rotate CCW, 2 rotate CW, 3 upside down
+        let angleRolling: Int  // BE 16.16 fixed-point INT32; then pitch, yaw
+
+        static let generation3 = MetadataLayout(
+            remainingRecordTime: 816, soundPeakLeft: 824, recordState: 828, timecodeStatus: 831,
+            rotation: 839, angleRolling: 840)
+        static let version1 = MetadataLayout(
+            remainingRecordTime: 384, soundPeakLeft: 388, recordState: 392, timecodeStatus: 395,
+            rotation: 403, angleRolling: 404)
+
+        /// A header capped at 512 bytes reads the version 1.0 layout only when it declares
+        /// version 1 (`0x0001` at offset 0, read either way round). Any other short header,
+        /// such as the unversioned 376-byte form, carries no record state or timecode the app
+        /// can trust, so its fields stay unknown (OPENZCINE-IOS-1V).
+        static func of(_ bytes: [UInt8]) -> MetadataLayout? {
+            guard bytes.count <= headerLengthGen1 else { return generation3 }
+            guard bytes.count == headerLengthGen1,
+                (bytes[0] == 0x00 && bytes[1] == 0x01) || (bytes[0] == 0x01 && bytes[1] == 0x00)
+            else { return nil }
+            return version1
+        }
     }
 
     /// Byte offsets in the **big-endian** display-info header, confirmed against raw ZR dumps.
     private enum HeaderOffset {
         static let wholeWidth = 16  // BE uint16 — AF coordinate-space width  (e.g. 6048)
         static let wholeHeight = 18  // BE uint16 — AF coordinate-space height (e.g. 3400)
+        static let focusDriving = 41  // uint8: 0 not driving, 1 driving
+        static let displayAreaWidth = 20  // BE uint16: magnifier window width, whole coordinates
+        static let displayAreaHeight = 22  // BE uint16: magnifier window height
+        static let displayCenterX = 24  // BE uint16: magnifier window centre
+        static let displayCenterY = 26  // BE uint16
         static let focusResult = 42  // uint8 — 2 = focused, 1 = not focused
         static let subjectActive = 43  // uint8 — 1 = subject/face detection driving AF
         static let areaCount = 44  // uint8 — number of AF / subject boxes that follow
         static let trackingAFStatus = 46  // uint8 — 1 = target tracking active
         static let selectedIndex = 45  // uint8 — index of the selected box
         static let boxArray = 48  // [w, h, cx, cy] BE uint16 per box, 8 bytes each
-        static let soundPeakLeft = 824  // uint8 0–14 — sound indicator peak value, L
-        static let soundPeakRight = 825  // uint8 0–14 — sound indicator peak value, R
-        static let soundCurrentLeft = 826  // uint8 0–14 — sound indicator current value, L
-        static let soundCurrentRight = 827  // uint8 0–14 — sound indicator current value, R
-        static let recordState = 828  // uint8 — 0 = live view, 1 = recording
-        static let rotation = 839  // uint8 — 0 off, 1 rotate CCW, 2 rotate CW, 3 upside down
-        static let angleRolling = 840  // BE 16.16 fixed-point INT32 — roll (degrees = value/65536)
-        static let anglePitching = 844  // BE 16.16 — pitch
-        static let angleYawing = 848  // BE 16.16 — yaw
     }
     /// Maximum AF-frame slots in the header.
     private static let maxBoxes = 96
 
-    /// Movie-recording state from the header (byte 828): `true` while the body is recording. The
-    /// camera is the source of truth, so this reflects a recording started on the body itself.
-    /// `nil` when the header is too short to carry it (Gen-1 bodies): unknown, not standby.
+    /// Movie-recording state from the header (byte 828, or 392 in version 1.0): `true` while the
+    /// body is recording. The camera is the source of truth, so this reflects a recording started
+    /// on the body itself. `nil` when a short header does not declare version 1.0: unknown, not
+    /// standby.
     public static func recordingState(from liveViewObject: Data) -> Bool? {
         recordingState(fromHeader: headerBytes(from: liveViewObject))
     }
 
     private static func recordingState(fromHeader bytes: [UInt8]) -> Bool? {
-        guard bytes.count > HeaderOffset.recordState else { return nil }
-        return bytes[HeaderOffset.recordState] == 1
+        guard let layout = MetadataLayout.of(bytes), bytes.count > layout.recordState else {
+            return nil
+        }
+        return bytes[layout.recordState] == 1
     }
+
+    /// The body's remaining record time from the header: a big-endian count of milliseconds at
+    /// offset 816 (384 in version 1.0), up to 7,500,000 (125 minutes), valid only while the body
+    /// records (Nikon MTP spec, ZR and Z 6: the LiveViewObject with version). nil in standby, on a
+    /// short header without a version, and for a value past the documented range (the Z 6 caps
+    /// at 1,799,999, inside it), so a standby or garbage figure never
+    /// replaces the app's marked estimate. The spec does not say whether the figure follows the
+    /// card space or the clip-length limit. [verify-on-HW]
+    public static func remainingRecordTime(from liveViewObject: Data) -> Duration? {
+        remainingRecordTime(fromHeader: headerBytes(from: liveViewObject))
+    }
+
+    private static func remainingRecordTime(fromHeader bytes: [UInt8]) -> Duration? {
+        guard recordingState(fromHeader: bytes) == true, let layout = MetadataLayout.of(bytes),
+            bytes.count >= layout.remainingRecordTime + 4
+        else { return nil }
+        let milliseconds = ByteCoding.readUInt32BE(bytes, at: layout.remainingRecordTime)
+        guard milliseconds <= maxRemainingRecordMilliseconds else { return nil }
+        return .milliseconds(Int64(milliseconds))
+    }
+
+    /// The documented ceiling of the header's remaining record time: 125 minutes.
+    static let maxRemainingRecordMilliseconds: UInt32 = 7_500_000
 
     /// The body rotation from the header (byte 839). Short headers and undocumented values decode
     /// as `.landscape` so a misreported byte can never turn the feed sideways.
@@ -461,8 +560,10 @@ public enum PTPLiveViewObject {
     }
 
     private static func rotation(fromHeader bytes: [UInt8]) -> PTPLiveViewRotation {
-        guard bytes.count > HeaderOffset.rotation else { return .landscape }
-        return PTPLiveViewRotation(rawValue: bytes[HeaderOffset.rotation]) ?? .landscape
+        guard let layout = MetadataLayout.of(bytes), bytes.count > layout.rotation else {
+            return .landscape
+        }
+        return PTPLiveViewRotation(rawValue: bytes[layout.rotation]) ?? .landscape
     }
 
     /// The camera's stereo sound indicator from the header (offsets 824–827, one byte each, `0…14`
@@ -473,15 +574,15 @@ public enum PTPLiveViewObject {
     }
 
     private static func soundIndicator(fromHeader bytes: [UInt8]) -> PTPLiveViewSoundIndicator? {
-        guard bytes.count > HeaderOffset.soundCurrentRight else { return nil }
+        guard let layout = MetadataLayout.of(bytes), bytes.count > layout.soundPeakLeft + 3 else {
+            return nil
+        }
         func segment(at offset: Int) -> Int {
-            min(Int(bytes[offset]), PTPLiveViewSoundIndicator.maxSegment)
+            min(Int(bytes[layout.soundPeakLeft + offset]), PTPLiveViewSoundIndicator.maxSegment)
         }
         return PTPLiveViewSoundIndicator(
-            peakLeft: segment(at: HeaderOffset.soundPeakLeft),
-            peakRight: segment(at: HeaderOffset.soundPeakRight),
-            currentLeft: segment(at: HeaderOffset.soundCurrentLeft),
-            currentRight: segment(at: HeaderOffset.soundCurrentRight))
+            peakLeft: segment(at: 0), peakRight: segment(at: 1),
+            currentLeft: segment(at: 2), currentRight: segment(at: 3))
     }
 
     /// The camera's virtual horizon from the header — Rolling/Pitching/Yawing at 840/844/848, each a
@@ -492,15 +593,17 @@ public enum PTPLiveViewObject {
     }
 
     private static func levelAngles(fromHeader bytes: [UInt8]) -> PTPLevelAngles? {
-        guard bytes.count >= HeaderOffset.angleYawing + 4 else { return nil }
+        guard let layout = MetadataLayout.of(bytes), bytes.count >= layout.angleRolling + 12 else {
+            return nil
+        }
         func angle(at offset: Int) -> Double? {
             let raw = ByteCoding.readUInt32BE(bytes, at: offset)
             guard raw != 0xFFFF_FFFF else { return nil }
             return Double(Int32(bitPattern: raw)) / 65536.0
         }
-        guard let roll = angle(at: HeaderOffset.angleRolling) else { return nil }
-        let pitch = angle(at: HeaderOffset.anglePitching)
-        let yaw = angle(at: HeaderOffset.angleYawing)
+        guard let roll = angle(at: layout.angleRolling) else { return nil }
+        let pitch = angle(at: layout.angleRolling + 4)
+        let yaw = angle(at: layout.angleRolling + 8)
         return PTPLevelAngles(
             roll: roll,
             pitch: pitch ?? 0,
@@ -532,6 +635,12 @@ public enum PTPLiveViewObject {
             case 2: .focused
             case 1: .notFocused
             default: .unknown
+            }
+        let focusDriving: Bool? =
+            switch bytes[HeaderOffset.focusDriving] {
+            case 0: false
+            case 1: true
+            default: nil
             }
         let subjectActive = bytes[HeaderOffset.subjectActive] == 1
         let areaCount = Int(bytes[HeaderOffset.areaCount])
@@ -567,23 +676,56 @@ public enum PTPLiveViewObject {
             subjectDetectionActive: subjectActive,
             trackingAFActive: trackingAFActive,
             selectedBoxIndex: selected,
-            boxes: boxes
+            boxes: boxes,
+            focusDriving: focusDriving
         )
+    }
+
+    /// The magnifier window the header reports, enlarged or not; nil when the header is too short
+    /// or carries no display area.
+    public static func zoomWindow(from liveViewObject: Data) -> PTPLiveViewZoomWindow? {
+        zoomWindow(fromHeader: headerBytes(from: liveViewObject))
+    }
+
+    private static func zoomWindow(fromHeader bytes: [UInt8]) -> PTPLiveViewZoomWindow? {
+        guard bytes.count >= HeaderOffset.displayCenterY + 2 else { return nil }
+        let window = PTPLiveViewZoomWindow(
+            wholeWidth: Int(ByteCoding.readUInt16BE(bytes, at: HeaderOffset.wholeWidth)),
+            wholeHeight: Int(ByteCoding.readUInt16BE(bytes, at: HeaderOffset.wholeHeight)),
+            width: Int(ByteCoding.readUInt16BE(bytes, at: HeaderOffset.displayAreaWidth)),
+            height: Int(ByteCoding.readUInt16BE(bytes, at: HeaderOffset.displayAreaHeight)),
+            centerX: Int(ByteCoding.readUInt16BE(bytes, at: HeaderOffset.displayCenterX)),
+            centerY: Int(ByteCoding.readUInt16BE(bytes, at: HeaderOffset.displayCenterY)))
+        return window.width > 0 && window.height > 0 ? window : nil
     }
 
     /// Extracts the JPEG, header-derived timecode, AF/focus boxes, record state, and virtual-horizon
     /// angles — everything the camera reports per frame in the LiveViewObject header.
+    ///
+    /// While the camera magnifier is on in standby the picture is the magnified window, so the AF
+    /// boxes are re-expressed in its coordinates (`zoomWindow`). During a take the picture stays
+    /// whole-frame (Nikon MTP spec) and the boxes keep whole-size coordinates. [verify-on-HW]: with
+    /// HDMI connected in video mode the spec also keeps the picture whole-frame in standby.
     public static func frame(from liveViewObject: Data) throws -> PTPLiveViewFrame {
         // One header slice shared by every field parser — this runs ~30×/s on the frame path.
         let header = headerBytes(from: liveViewObject)
+        let isRecording = recordingState(fromHeader: header)
+        let window = zoomWindow(fromHeader: header).flatMap {
+            $0.isEnlarged && isRecording != true ? $0 : nil
+        }
+        let focus = focusInfo(fromHeader: header).map { focus in
+            window.map { $0.pictureFocus(focus) } ?? focus
+        }
         return try PTPLiveViewFrame(
             jpeg: jpeg(from: liveViewObject),
             timecode: timecode(fromHeader: header),
-            focus: focusInfo(fromHeader: header),
-            isRecording: recordingState(fromHeader: header),
+            focus: focus,
+            isRecording: isRecording,
             level: levelAngles(fromHeader: header),
             sound: soundIndicator(fromHeader: header),
-            rotation: rotation(fromHeader: header)
+            rotation: rotation(fromHeader: header),
+            zoomWindow: window,
+            remainingRecordTime: remainingRecordTime(fromHeader: header)
         )
     }
 }

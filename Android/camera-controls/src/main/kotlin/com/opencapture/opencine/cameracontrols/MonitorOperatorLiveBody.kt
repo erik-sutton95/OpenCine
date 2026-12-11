@@ -259,6 +259,12 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     zoomRulerOpen: Boolean = statusHidden,
     /** The Focus Panel display section shows in the current mode (the session's `mounts`). */
     focusAccessoryMounted: Boolean = true,
+    /** The camera's reason a start would fail now; dims the record control (see [MonitorCapturePolicy]). */
+    recordBlockedReason: String? = null,
+    /** The operator's REC border switch (the session's `recordingBorder`). */
+    recordingBorder: Boolean = true,
+    /** Hold the screen's rotation: the rotation lock or the interface lock (the session's `holdsRotation`). */
+    holdsRotation: Boolean = locked,
     picture: @Composable BoxScope.() -> Unit,
     cameraPanel: @Composable (K, MonitorRect, Boolean, MonitorOperatorCaptureState<K, N>) -> Unit,
     photoRelease: (@Composable (Boolean, Modifier) -> Unit)? = null,
@@ -407,8 +413,9 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
         if (value.collapseAssists) paletteRevision++
         transitionChanged(value)
     }
-    // The interface lock also holds the screen's rotation (an inverted rig stays put).
-    MonitorRotationLockEffect(locked)
+    // The rotation lock holds the screen's turn on its own (#474); the interface lock holds it too
+    // (an inverted rig stays put).
+    MonitorRotationLockEffect(holdsRotation)
     // A quick preview hides its readouts in place inside the strip, preserving the held pointer.
     // A full bottom sheet still removes the capture slot from input and accessibility. The open
     // assist palette draws over the values it reaches and leaves them in place (owner 2026-10-30).
@@ -427,8 +434,10 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
         captureHidden = captureHidden, captureInteractive = panel == null || panel.top, locked = locked,
         popupInteractive = editing == null && interactionEnabled,
         capturePresented = panel != null || state.preview != null || inspecting, recovering = recovering,
-        statusInteractive = !assistInspectorPresented, statusHidden = statusHidden),
+        statusInteractive = !assistInspectorPresented, statusHidden = statusHidden, recordingBorder = recordingBorder),
         modifier, picture = picture,
+        // The border follows the header's record state: a relay viewer or demo forwards it.
+        recording = { status.recording().recording },
         status = {
             val recording = status.recording()
             // Portrait never draws the mode slot, so a shooting-mode accent shows nothing there.
@@ -541,7 +550,8 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                     if (photo) photoRelease?.invoke(enabled && admitted && recordEnabled, decoration)
                     else MonitorCaptureButton(control, layout.record.width, enabled && admitted, decoration,
                         busy = !recordEnabled, confirm = confirmRecord,
-                        openMode = openMode?.let { action -> { if (admits() && recordEnabled) action() } }, onConfirmingChange = onRecordConfirming)
+                        openMode = openMode?.let { action -> { if (admits() && recordEnabled) action() } }, onConfirmingChange = onRecordConfirming,
+                        blockedReason = recordBlockedReason)
                 }, display = { enabled -> MonitorDisplayButton(displayIndex, displayCount,
                     displayTitle ?: displayIndex?.let { "DISP ${it + 1}" } ?: "Display mode unavailable",
                     layout.display.width, layout.display.height, (sections.display?.let { edit(it) } ?: Modifier).testTag("monitor.system.display"), enabled = enabled && interactive,
@@ -626,6 +636,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                     modifier = Modifier.descriptorFrame(layout.assists).then(edit(sections.assists)),
                     usageSeed = usageSeed, idOf = { it.id }, usage = usage, onUsageChange = setUsage,
                     collapseRevision = paletteRevision, accessibilityIdentifier = { it.accessibilityIdentifier },
+                    badge = { if (it.tool == MonitorAssistTool.GUIDES) assist.guideChipLabel else null },
                     // A value the open plate does not cover takes a touch, as on iOS; Back closes the plate.
                     passesOutsideTouches = true,
                     onBoundsInRootChanged = { bounds ->

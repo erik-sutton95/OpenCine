@@ -20,6 +20,9 @@ public enum MonitorReferenceCopy {
     public static let mode = "Mode"
     public static let blend = "Blend"
     public static let split = "Split"
+    /// The A/B mode: the reference and the live picture take turns (issue #466).
+    public static let blink = "Blink"
+    public static let blinkInterval = "Blink interval"
     public static let side = "Reference side"
     public static let left = "Left"
     public static let right = "Right"
@@ -49,6 +52,11 @@ public enum MonitorReferenceCopy {
     public static func dividerValue(_ fraction: Double) -> String {
         let clamped = fraction.isFinite ? min(1, max(0, fraction)) : 0.5
         return "\(Int((clamped * 100).rounded())) percent"
+    }
+
+    /// The blink interval's value, in seconds to a tenth ("1.0 s").
+    public static func intervalValue(_ seconds: Double) -> String {
+        String(format: "%.1f s", MonitorReferenceBlink.clamped(seconds))
     }
 
     /// The capture action's state value.

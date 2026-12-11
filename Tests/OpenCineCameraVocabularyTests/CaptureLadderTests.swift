@@ -17,6 +17,17 @@ import Testing
         #expect(ladder.marked.isEmpty)
     }
 
+    /// A two-value setting (wind filter, attenuator) toggles on a tap; anything else, an unknown
+    /// current value or a lock opens the picker.
+    @Test func onlyAKnownUnlockedTwoValueSettingToggles() {
+        #expect(CaptureLadder(current: "OFF", values: ["OFF", "ON"]).toggledValue == "ON")
+        #expect(CaptureLadder(current: "ON", values: ["OFF", "ON"]).toggledValue == "OFF")
+        #expect(CaptureLadder(current: nil, values: ["OFF", "ON"]).toggledValue == nil)
+        #expect(CaptureLadder(current: "AUTO", values: ["OFF", "ON"]).toggledValue == nil)
+        #expect(CaptureLadder(current: "OFF", values: ["OFF", "ON", "SPORT"]).toggledValue == nil)
+        #expect(CaptureLadder(current: "OFF", values: ["OFF", "ON"], lock: .recording).toggledValue == nil)
+    }
+
     @Test func aTintMayOmitTheAmberBlueAxis() {
         let tint = CaptureTint(greenMagenta: 2, amberBlue: nil, range: -6...6)
         #expect(tint.amberBlue == nil)
