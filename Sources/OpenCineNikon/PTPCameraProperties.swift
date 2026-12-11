@@ -2504,15 +2504,16 @@ extension CameraDisplayState {
 /// grid geometry, the wire encoding, and the operator-facing readout.
 ///
 /// Axes follow Nikon's fine-tune grid: **x = amber (+) ↔ blue (−)**, **y = green (+) ↔
-/// magenta (−)**. The camera exposes a **13×13 grid** of positions (cell index −6…+6 per axis);
-/// per Nikon's fine-tuning convention one A–B cell is **0.5** units (≈5 mired) and one G–M cell
-/// is **0.25** units — the same steps the body's own fine-tune screen uses.
+/// magenta (−)**. The camera exposes a **13×13 grid** of positions (cell index −6…+6 per axis):
+/// six steps either way from the centre, one A-B step being **0.5** units (about 5 mired) and one
+/// G-M step **0.25** units. That is the body's whole range, B3 to A3 by G1.5 to M1.5 (Nikon ZR
+/// Reference Guide, "White balance"); G6 to M6 or A6 to B6 is not a Z-body range.
 ///
-/// Wire encoding (`MovieWbTune*`, UINT16): a grid coordinate `row·100 + column·2` with rows
-/// running top (G) → bottom (M) and columns left (B) → right (A); neutral centre = **612**.
-/// The advertised 0–1224 range is sparse — only the 169 grid points are valid values.
-/// [ZR-only — value layout described in our own words from Nikon's fine-tuning coordinate
-/// documentation; not present in libgphoto2.]
+/// Wire encoding (`MovieWbTune*` and `WbTune*`, UINT16): a grid coordinate `row·100 + column·2`
+/// with rows running top (G) → bottom (M) and columns left (B) → right (A); neutral centre =
+/// **612**. The advertised 0-1224 range is sparse: only the 169 grid points are valid values, and
+/// the odd columns are not on the grid (Nikon MTP spec (ZR, Z9, Z8, Z6III, Zf, Z fc, Z6),
+/// "White Balance Fine Tuning Coordinates").
 public enum WhiteBalanceTint {
     /// Grid cell index range on each axis (13 positions per side).
     public static let cellRange: ClosedRange<Int> = -6...6
