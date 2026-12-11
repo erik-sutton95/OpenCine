@@ -156,6 +156,7 @@ case MonitorLevelStyle.horizon
 case MonitorLinkHealthBand.poor
 case MonitorLinkHealthBand.stable
 case MonitorLinkHealthBand.watch
+case MonitorLiveSwitchTool.pictureTurn
 case MonitorLiveSwitchTool.rotationLock
 case MonitorLiveSwitchTool.touchFocus
 case MonitorLiveViewGeometrySpace.fullScreen
@@ -1102,7 +1103,8 @@ static func MonitorJoystickSize.parse(_: Swift.String?) -> MonitorJoystickSize
 static func MonitorLayoutRegion.viewport(width: Swift.Double, height: Swift.Double) -> MonitorLayoutRegion
 static func MonitorLegalDocuments.bundledText(_: [Swift.String?]) -> MonitorLegalDocument
 static func MonitorLegalDocuments.resource(_: Swift.String, extension: Swift.String?, subdirectory: Swift.String?, in: Foundation.Bundle) -> Swift.String?
-static func MonitorLiveSwitchTool.offered(touchFocus: Swift.Bool, rotationLock: Swift.Bool) -> [MonitorLiveSwitchTool]
+static func MonitorLiveSwitchTool.offered(touchFocus: Swift.Bool, rotationLock: Swift.Bool, pictureTurn: Swift.Bool) -> [MonitorLiveSwitchTool]
+static func MonitorLiveSwitchTool.turnLabel(_: OpenCineMedia.MonitorRotationOverride) -> Swift.String
 static func MonitorLiveViewViewport.fullWidth(layoutWidth: Swift.Double, safeArea: MonitorEdgeInsets, screenWidth: Swift.Double?, geometrySpace: MonitorLiveViewGeometrySpace) -> Swift.Double
 static func MonitorMediaFilterPopupLayout.card(viewportWidth: Swift.Double, viewportHeight: Swift.Double, safeTop: Swift.Double, safeLeading: Swift.Double, safeBottom: Swift.Double, safeTrailing: Swift.Double, topControlInset: Swift.Double) -> MonitorRect
 static func MonitorMediaGalleryCopy.emptySubtitle(sourceAvailable: Swift.Bool, hasRecords: Swift.Bool, activeFilterCount: Swift.Int, tab: Swift.String) -> Swift.String
@@ -1372,6 +1374,7 @@ static let MonitorPlaybackCopy.position: Swift.String
 static let MonitorPlaybackCopy.previousClip: Swift.String
 static let MonitorPlaybackCopy.realTime: Swift.String
 static let MonitorPlaybackCopy.restart: Swift.String
+static let MonitorPlaybackCopy.rotatePicture: Swift.String
 static let MonitorPlaybackCopy.share: Swift.String
 static let MonitorPlaybackCopy.shareTitle: Swift.String
 static let MonitorPlaybackCopy.showControls: Swift.String

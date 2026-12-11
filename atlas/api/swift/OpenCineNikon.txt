@@ -1182,6 +1182,7 @@ func PTPIPTransport.executeTransaction(operationCode: PTPOperationCode, transact
 func PTPIPTransport.nextEvent() async throws -> PTPEvent
 func PTPLiveViewFocusInfo.boxIndex(containingX: Swift.Double, y: Swift.Double, feedWidth: Swift.Double, feedHeight: Swift.Double, padding: Swift.Double) -> Swift.Int?
 func PTPLiveViewRotation.displayed(autoRotateEnabled: Swift.Bool) -> PTPLiveViewRotation
+func PTPLiveViewRotation.displayed(autoRotateEnabled: Swift.Bool, override: OpenCineMedia.MonitorRotationOverride) -> PTPLiveViewRotation
 func PTPLiveViewZoomWindow.pictureFocus(_: PTPLiveViewFocusInfo) -> PTPLiveViewFocusInfo
 func PTPLiveViewZoomWindow.wholePoint(x: Swift.Int, y: Swift.Int) -> (x: Swift.Int, y: Swift.Int)
 func PTPObjectTransferCursor.advance(by: Swift.UInt64) throws -> ()
@@ -1366,6 +1367,7 @@ init PTPLevelAngles(roll: Swift.Double, pitch: Swift.Double, yaw: Swift.Double, 
 init PTPLiveViewAFBox(centerX: Swift.Int, centerY: Swift.Int, width: Swift.Int, height: Swift.Int)
 init PTPLiveViewFocusInfo(coordinateWidth: Swift.Int, coordinateHeight: Swift.Int, focusResult: PTPLiveViewFocusInfo.FocusResult, subjectDetectionActive: Swift.Bool, trackingAFActive: Swift.Bool, selectedBoxIndex: Swift.Int?, boxes: [PTPLiveViewAFBox], focusDriving: Swift.Bool?)
 init PTPLiveViewFrame(jpeg: Foundation.Data, timecode: Timecode?, focus: PTPLiveViewFocusInfo?, isRecording: Swift.Bool?, level: PTPLevelAngles?, sound: PTPLiveViewSoundIndicator?, rotation: PTPLiveViewRotation, zoomWindow: PTPLiveViewZoomWindow?)
+init PTPLiveViewRotation(turn: OpenCineMedia.MonitorQuarterTurn)
 init PTPLiveViewSoundIndicator(peakLeft: Swift.Int, peakRight: Swift.Int, currentLeft: Swift.Int, currentRight: Swift.Int)
 init PTPLiveViewZoomWindow(wholeWidth: Swift.Int, wholeHeight: Swift.Int, width: Swift.Int, height: Swift.Int, centerX: Swift.Int, centerY: Swift.Int)
 init PTPObjectInfo(_: Foundation.Data) throws
@@ -2937,6 +2939,7 @@ var PTPLiveViewFocusInfo.isSubjectTrackingLatched: Swift.Bool
 var PTPLiveViewObjectError.errorDescription: Swift.String?
 var PTPLiveViewRotation.displayDegreesClockwise: Swift.Double
 var PTPLiveViewRotation.isVertical: Swift.Bool
+var PTPLiveViewRotation.turn: OpenCineMedia.MonitorQuarterTurn
 var PTPLiveViewZoomWindow.isEnlarged: Swift.Bool
 var PTPLiveViewZoomWindow.originX: Swift.Int
 var PTPLiveViewZoomWindow.originY: Swift.Int

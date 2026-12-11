@@ -541,25 +541,30 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 enabled: reference.isActive, hasOptions: true,
                 accessibilityLabel: MonitorReferenceCopy.title))
         }
-        // Touch AF and the rotation lock (#474): operator switches, lit while on, no options.
+        // Touch AF and the rotation lock (#474), the picture turn (#468): operator switches, lit
+        // while on, no options. TURN reads the held angle and steps it on each tap.
         for tool in switchTools {
             let on = switchIsOn(tool)
-            items.append(.init(id: tool.id, title: tool.chipLabel, enabled: on, hasOptions: false,
-                accessibilityLabel: tool.title, accessibilityValue: tool.spokenValue(on: on),
+            let turn = tool == .pictureTurn
+            items.append(.init(id: tool.id,
+                title: turn ? MonitorLiveSwitchTool.turnLabel(session.feedRotation) : tool.chipLabel,
+                enabled: on, hasOptions: false, accessibilityLabel: tool.title,
+                accessibilityValue: turn ? session.feedRotation.spokenValue : tool.spokenValue(on: on),
                 accessibilityIdentifier: tool.accessibilityIdentifier))
         }
         return items
     }
     /// AF where the app stores the Touch AF switch; ROT where the app holds the screen's rotation,
-    /// never in a desktop window.
+    /// never in a desktop window; TURN where the app stores the picture's rotation override.
     private var switchTools: [MonitorLiveSwitchTool] {
         MonitorLiveSwitchTool.offered(touchFocus: session.offersTouchFocusSwitch,
-            rotationLock: rotationLockHost != nil && !desktop)
+            rotationLock: rotationLockHost != nil && !desktop, pictureTurn: session.offersFeedRotationSwitch)
     }
     private func switchIsOn(_ tool: MonitorLiveSwitchTool) -> Bool {
         switch tool {
         case .touchFocus: session.touchFocus
         case .rotationLock: session.rotationLocked
+        case .pictureTurn: session.feedRotation != .auto
         }
     }
     private var motionCovering: Bool { cameraViews.motion?.covering == true }
@@ -1133,7 +1138,8 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                     if let tool = tools.first(where: { $0.rawValue == id })?.sharedTool { MonitorAssistToolGlyph(tool: tool, size: nil) }
                     else if id == MonitorReferenceControls.toolID { MonitorIcon.layers }
                     else if id == MonitorLiveSwitchTool.touchFocus.id { MonitorIcon.focus }
-                    else if id == MonitorLiveSwitchTool.rotationLock.id { MonitorIcon.rotateCw }
+                    else if id == MonitorLiveSwitchTool.rotationLock.id { MonitorIcon.smartphone }
+                    else if id == MonitorLiveSwitchTool.pictureTurn.id { MonitorIcon.rotateCw }
                     else { MonitorIcon.image }
                 }.modifier(ChromeEditableModifier<Host>(section: .toolBar, mode: editing))
                 .opacity(locked ? 0.4 : 1).allowsHitTesting(!locked).position(x: frame.midX, y: frame.midY).zIndex(6)
@@ -1156,6 +1162,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             switch tool {
             case .touchFocus: session.touchFocus.toggle()
             case .rotationLock: session.rotationLocked.toggle()
+            case .pictureTurn: session.feedRotation = session.feedRotation.next
             }
         } else if let tool = tools.first(where: { $0.rawValue == id }) {
             assistSource?.haptics.selection()

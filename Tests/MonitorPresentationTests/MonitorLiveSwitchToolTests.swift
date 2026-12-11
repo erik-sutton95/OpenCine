@@ -1,4 +1,5 @@
 import MonitorPresentation
+import OpenCineMedia
 import Testing
 
 /// #474: the live tray's operator switches. Kotlin twin: `MonitorLiveSwitchToolTest`.
@@ -24,6 +25,19 @@ import Testing
         #expect(MonitorLiveSwitchTool.rotationLock.chipLabel == "ROT")
         #expect(MonitorLiveSwitchTool.touchFocus.title == "Touch AF")
         #expect(MonitorLiveSwitchTool.rotationLock.title == "Rotation Lock")
+    }
+
+    /// #468: TURN joins after AF and ROT where the app stores the rotation override. It reads
+    /// TURN while the picture follows the camera and the held angle otherwise.
+    @Test func theTurnChipShowsTheHeldAngle() {
+        #expect(MonitorLiveSwitchTool.offered(touchFocus: true, rotationLock: true, pictureTurn: true)
+            == [.touchFocus, .rotationLock, .pictureTurn])
+        #expect(MonitorLiveSwitchTool.offered(touchFocus: false, rotationLock: false, pictureTurn: true) == [.pictureTurn])
+        #expect(MonitorLiveSwitchTool.pictureTurn.title == "Picture Rotation")
+        #expect(MonitorLiveSwitchTool.pictureTurn.accessibilityIdentifier == "monitor.tool.pictureTurn")
+        #expect(MonitorLiveSwitchTool.turnLabel(.auto) == "TURN")
+        #expect(MonitorLiveSwitchTool.turnLabel(.upsideDown) == "180°")
+        #expect(MonitorLiveSwitchTool.turnLabel(.counterClockwise) == "270°")
     }
 
     /// The spoken state says what the switch does now, not just on or off.

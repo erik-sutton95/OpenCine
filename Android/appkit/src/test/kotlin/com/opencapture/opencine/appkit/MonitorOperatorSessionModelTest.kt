@@ -4,6 +4,7 @@ import com.opencapture.monitorui.settings.MonitorSettingsTab
 import com.opencapture.opencine.core.ConnectedCamera
 import com.opencapture.opencine.core.testing.FakeCameraSession
 import com.opencapture.opencine.core.testing.lunaLike
+import com.opencapture.opencine.media.MonitorRotationOverride
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -288,6 +289,21 @@ class MonitorOperatorSessionModelTest {
         model.deviceBattery = false
         val (next) = fixture(MonitorDisplayPreferences(memory.storage, keys))
         assertFalse(next.touchFocus || next.deviceBattery)
+    }
+
+    /** #468: the picture's rotation override persists through the display owner (Swift twin). */
+    @Test fun feedRotationPersistsThroughTheDisplayOwner() = runTest {
+        val memory = DisplayPreferencesMemory()
+        val keys = MonitorDisplayPreferences.Keys("z.live", "z.clean", feedRotation = "z.feedRotation")
+        val (model) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertTrue(model.offersFeedRotationSwitch)
+        assertEquals(MonitorRotationOverride.AUTO, model.feedRotation)
+        model.feedRotation = model.feedRotation.next.next
+        val (next) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertEquals(MonitorRotationOverride.CLOCKWISE, next.feedRotation)
+        val (keyless) = fixture(MonitorDisplayPreferences(memory.storage, MonitorDisplayPreferences.Keys("k.live", "k.clean")))
+        assertFalse(keyless.offersFeedRotationSwitch)
+        assertEquals(MonitorRotationOverride.AUTO, keyless.feedRotation)
     }
 
     /**

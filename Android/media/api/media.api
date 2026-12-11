@@ -3616,6 +3616,52 @@ public final class com/opencapture/opencine/media/MonitorPlaybackTransportState 
 	public static fun values ()[Lcom/opencapture/opencine/media/MonitorPlaybackTransportState;
 }
 
+public final class com/opencapture/opencine/media/MonitorQuarterTurn : java/lang/Enum {
+	public static final field CLOCKWISE Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public static final field COUNTER_CLOCKWISE Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorQuarterTurn$Companion;
+	public static final field UPRIGHT Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public static final field UPSIDE_DOWN Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public final fun displayAspect (F)F
+	public final fun getDegrees ()I
+	public final fun getDegreesClockwise ()F
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getNext ()Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public final fun getSpokenValue ()Ljava/lang/String;
+	public final fun isSideways ()Z
+	public final fun sourceOffset (FF)Lkotlin/Pair;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+}
+
+public final class com/opencapture/opencine/media/MonitorQuarterTurn$Companion {
+	public final fun of (D)Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+}
+
+public final class com/opencapture/opencine/media/MonitorRotationOverride : java/lang/Enum {
+	public static final field AUTO Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public static final field CLOCKWISE Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public static final field COUNTER_CLOCKWISE Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorRotationOverride$Companion;
+	public static final field UPRIGHT Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public static final field UPSIDE_DOWN Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getNext ()Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public final fun getSpokenValue ()Ljava/lang/String;
+	public final fun getStoredValue ()Ljava/lang/String;
+	public final fun getTurn ()Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public final fun resolved (Lcom/opencapture/opencine/media/MonitorQuarterTurn;)Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorRotationOverride;
+}
+
+public final class com/opencapture/opencine/media/MonitorRotationOverride$Companion {
+	public final fun fromStored (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public final fun of (Lcom/opencapture/opencine/media/MonitorQuarterTurn;)Lcom/opencapture/opencine/media/MonitorRotationOverride;
+}
+
 public final class com/opencapture/opencine/media/MonitorSceneToneMap {
 	public static final field Companion Lcom/opencapture/opencine/media/MonitorSceneToneMap$Companion;
 	public static final field DEFAULT_CONTRAST D
