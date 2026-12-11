@@ -467,6 +467,14 @@ init ModeBar(tabs: [Swift.String], selected: Swift.Int, enabled: Swift.Bool, upp
 init MonitorCaptureOperatorPreferences(storage: Foundation.UserDefaults, prefix: Swift.String)
 init MonitorClipDeliveryCopy(convertHelp: Swift.String, convertUnavailableHelp: Swift.String, notLog: (Swift.String) -> Swift.String)
 init MonitorClipLibrary(isCurrent: () -> Swift.Bool, connected: () -> Swift.Bool, cameraName: () -> Swift.String?, isDownloaded: (OpenCineCameraVocabulary.MediaFile) -> Swift.Bool, download: (OpenCineCameraVocabulary.MediaFile) async -> Swift.Void, downloadProgress: (OpenCineCameraVocabulary.MediaFile) -> Swift.Double?, localURL: (OpenCineCameraVocabulary.MediaFile) -> Foundation.URL?, shotColor: (OpenCineCameraVocabulary.MediaFile) -> OpenCineCameraVocabulary.ColorMode?, rememberShotColor: (OpenCineCameraVocabulary.ColorMode, OpenCineCameraVocabulary.MediaFile) -> Swift.Void, downloadRate: (OpenCineCameraVocabulary.MediaFile) -> OpenCineMedia.MediaTransferRate?)
+init MonitorFocusPullMarkBadge(number: Swift.Int, active: Swift.Bool, missed: Swift.Bool)
+init MonitorFocusPullMarks(marks: [MonitorFocusPullMarks.Placed], draggable: Swift.Bool, onMove: (Swift.Int, CoreFoundation.CGPoint) -> Swift.Void)
+init MonitorFocusPullMarks.Placed(id: Swift.Int, number: Swift.Int, point: CoreFoundation.CGPoint, active: Swift.Bool, missed: Swift.Bool)
+init MonitorFocusPullPanelActions(selectMode: (Swift.Int) -> Swift.Void, setAddingPoints: (Swift.Bool) -> Swift.Void, setHold: (Swift.Int, Swift.String) -> Swift.Void, setNewHold: (Swift.String) -> Swift.Void, remove: (Swift.Int) -> Swift.Void, clear: () -> Swift.Void, run: () -> Swift.Void, next: () -> Swift.Void, stop: () -> Swift.Void, expand: (Swift.Bool) -> Swift.Void)
+init MonitorFocusPullPanelState(modes: [Swift.String], mode: Swift.Int, marks: [MonitorFocusPullPanelState.Mark], holds: [Swift.String], newHold: Swift.String, addingPoints: Swift.Bool, running: Swift.Bool, status: Swift.String, unavailable: Swift.String?, capacity: Swift.Int)
+init MonitorFocusPullPanelState.Mark(id: Swift.Int, hold: Swift.String, active: Swift.Bool, missed: Swift.Bool)
+init MonitorFocusPullSetup(state: MonitorFocusPullPanelState, actions: MonitorFocusPullPanelActions)
+init MonitorFocusPullTransport(state: MonitorFocusPullPanelState, actions: MonitorFocusPullPanelActions)
 init MonitorHeaderCombinedCodec(codec: MonitorOperatorLiveReadout<Key, Section>, color: MonitorOperatorLiveReadout<Key, Section>)<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable>
 init MonitorHeaderReadoutPlan(format: [MonitorOperatorLiveReadout<Key, Section>], color: MonitorOperatorLiveReadout<Key, Section>?, foldedColor: MonitorOperatorLiveReadout<Key, Section>?, combined: MonitorHeaderCombinedCodec<Key, Section>?, accented: Key?)<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable>
 init MonitorIndependentSettingsPanel(rows: [IndependentSettingRow<RowID, Request>], interactionEnabled: Swift.Bool, currentSource: () -> Swift.Bool, onSelect: (Request, Swift.String) -> Swift.Void, onUnavailable: (RowID, Swift.String?) -> Swift.Void)<RowID, Request where RowID : Swift.Hashable>
@@ -549,7 +557,7 @@ init MonitorOperatorPictureNotice(title: Swift.String, detail: Swift.String?, pr
 init MonitorOperatorPlaybackHost(opening: OpenCineAppKit.MonitorMediaGalleryOpen<MonitorOperatorPlaybackHost<Source, Host, Palette, Preview, LookMenu, DeliveryPopup>.Payload>, host: Host, values: MonitorMediaPageValues<Palette>, options: MonitorPlaybackPageOptions, makeSource: () -> Source, captureSource: () -> OpenCineAppKit.MonitorPlaybackAdmission, preview: (MonitorPresentation.MonitorAssistSelection) -> Preview, lookMenu: () -> LookMenu, deliveryPopup: (Source.Delivery, @escaping () -> Swift.Void) -> DeliveryPopup)<Source, Host, Palette, Preview, LookMenu, DeliveryPopup where Source : MonitorPlaybackPresentationSource, Host : MonitorMediaHost, Palette : LiveChromePalette, Preview : SwiftUI.View, LookMenu : SwiftUI.View, DeliveryPopup : SwiftUI.View>
 init MonitorOperatorPlaybackScreen(model: OpenCineAppKit.MonitorOperatorMediaModel<Payload, Look>, initial: OpenCineAppKit.MonitorMediaGalleryOpen<Payload>, assist: OpenCineAppKit.MonitorAssistState<Looks>?, stores: AssistPanelStores?, looks: FalseColorLooks, palette: Palette.Type, haptics: OperatorHaptics, usage: SwiftUI.Binding<MonitorPresentation.MonitorToolUsage>, cacheOriginal: Swift.Bool, deliveryPresented: Swift.Bool, operations: OpenCineAppKit.MonitorOperatorPlaybackOperations<Payload, Look>, source: (OpenCineAppKit.MonitorMediaRecord<Payload>) -> OpenCineMedia.MonitorPlaybackSourceValues, nativeAssists: (OpenCineAppKit.MonitorMediaPlaybackModel<Payload, Look>) -> (any OpenCineMedia.MonitorPlaybackAssistService)?, readScopes: (() -> OpenCineMedia.ScopeAssistBundle)?, configureDisplay: (MetalKit.MTKView) -> MonitorUI.MonitorScopeDisplayOptions, sourceCurrent: () -> Swift.Bool, close: () -> Swift.Void, share: ((OpenCineAppKit.MonitorMediaRecord<Payload>) -> Swift.Void)?, onGeometry: (MonitorUI.MonitorPlaybackPictureGeometry) -> Swift.Void, onShareButtonFrame: (CoreFoundation.CGRect) -> Swift.Void, initialRatingShadeOpen: Swift.Bool, signalOptions: MonitorOperatorSignalOptions, availableAssistTools: Swift.Set<MonitorPresentation.MonitorAssistSelection>?, initialChromeVisible: Swift.Bool, loopAvailable: Swift.Bool, interaction: MonitorPresentation.MonitorPlaybackInteractionOptions, paradeIntensityScale: Swift.Double, referenceAction: ((OpenCineAppKit.MonitorMediaPlaybackModel<Payload, Look>) -> SwiftUI.AnyView)?, picture: (OpenCineAppKit.MonitorMediaPlaybackModel<Payload, Look>, OpenCineMedia.MonitorFrameEffects) -> Picture, preview: (MonitorPresentation.MonitorAssistSelection) -> Preview, lookMenu: () -> LookMenu)<Payload, Look, Looks, Palette, Picture, Preview, LookMenu where Payload : Swift.Sendable, Look : Swift.Sendable, Looks : OpenCineAppKit.MonitorLookProvider, Palette : LiveChromePalette, Picture : SwiftUI.View, Preview : SwiftUI.View, LookMenu : SwiftUI.View>
 init MonitorOperatorPowerReading(id: Swift.String, title: Swift.String, camera: Swift.Bool, percent: Swift.Int?, bars: Swift.Int?, barCount: Swift.Int, warning: Swift.Bool, exhausted: Swift.Bool, charging: Swift.Bool?, externalPower: Swift.Bool?)
-init MonitorOperatorRecordSource(photo: Swift.Bool, confirm: Swift.Bool, busy: Swift.Bool, openMode: (() -> Swift.Void)?, external: MonitorOperatorExternalRecordSource?)
+init MonitorOperatorRecordSource(photo: Swift.Bool, confirm: Swift.Bool, busy: Swift.Bool, openMode: (() -> Swift.Void)?, external: MonitorOperatorExternalRecordSource?, blockedReason: Swift.String?)
 init MonitorOperatorScene(shell: OpenCineAppKit.ShellModel, brand: OpenCineAppKit.ShellBrand, actions: OpenCineAppKit.ShellActions, operatorPreferences: OpenCineAppKit.MonitorOperatorPreferences, displayPreferences: OpenCineAppKit.MonitorDisplayPreferences, assist: OpenCineAppKit.MonitorAssistState<Looks>, media: OpenCineAppKit.MonitorOperatorMediaModel<Payload, Look>?, sourceAspect: Swift.Double, availableAssistTools: Swift.Set<MonitorPresentation.MonitorAssistSelection>, assistPanels: AssistPanelStores?, falseColorLooks: FalseColorLooks, readScopeBundle: (() -> OpenCineMedia.ScopeAssistBundle)?, assistPreview: ((MonitorPresentation.MonitorAssistSelection) -> SwiftUI.AnyView)?, lookMenu: (() -> SwiftUI.AnyView)?, playbackAssistPreview: ((OpenCineAppKit.MonitorMediaPlaybackModel<Payload, Look>, MonitorPresentation.MonitorAssistSelection) -> SwiftUI.AnyView)?, picture: (OpenCineAppKit.ShellModel.Monitor) -> Picture, thumbnail: (OpenCineAppKit.MonitorMediaRecord<Payload>) -> Thumbnail, playbackPicture: (OpenCineAppKit.MonitorMediaPlaybackModel<Payload, Look>) -> PlaybackPicture)<Payload, Look, Looks, Picture, Thumbnail, PlaybackPicture where Payload : Swift.Sendable, Look : Swift.Sendable, Looks : OpenCineAppKit.MonitorLookProvider, Picture : SwiftUI.View, Thumbnail : SwiftUI.View, PlaybackPicture : SwiftUI.View>
 init MonitorOperatorScreen(shell: OpenCineAppKit.ShellModel, operatorPreferences: OpenCineAppKit.MonitorOperatorPreferences, displayPreferences: OpenCineAppKit.MonitorDisplayPreferences, assist: OpenCineAppKit.MonitorAssistState<Looks>, sourceAspect: Swift.Double, availableAssistTools: Swift.Set<MonitorPresentation.MonitorAssistSelection>, operatorSession: OpenCineAppKit.MonitorOperatorSessionModel<Looks>?, assistPanels: AssistPanelStores?, falseColorLooks: FalseColorLooks, readScopeBundle: (() -> OpenCineMedia.ScopeAssistBundle)?, assistPreview: ((MonitorPresentation.MonitorAssistSelection) -> SwiftUI.AnyView)?, lookMenu: (() -> SwiftUI.AnyView)?, picture: () -> Picture)<Looks, Picture where Looks : OpenCineAppKit.MonitorLookProvider, Picture : SwiftUI.View>
 init MonitorOperatorSettingsConfiguration(borrowedSafeArea: SwiftUI.EdgeInsets, phase: Swift.String, isLive: Swift.Bool, sharingSubtitle: Swift.String, close: () -> Swift.Void, disconnect: () -> Swift.Void, feedback: () -> Swift.Void, link: MonitorSettingsLinkSource, sharing: MonitorSettingsSharingSource?, motion: MonitorSettingsMotionSource?, account: MonitorSettingsAccountSource?, cache: OpenCineAppKit.MonitorSettingsCacheSource?, support: MonitorSettingsSupportSource?, information: MonitorSettingsAppInformation?, recordConfirmation: SwiftUI.Binding<Swift.Bool>, haptics: SwiftUI.Binding<Swift.Bool>, keepAwake: SwiftUI.Binding<Swift.Bool>, hdrDisplay: SwiftUI.Binding<Swift.Bool>?, cacheOriginals: SwiftUI.Binding<Swift.Bool>?, hapticsHelp: Swift.String, keepAwakeHelp: Swift.String, hdrHelp: Swift.String, cacheHelp: Swift.String, clearHelp: Swift.String, exposureHelp: Swift.String, availableDisplay: Swift.Set<OpenCineAppKit.MonitorDisplayChrome.Section>?, assist: OpenCineAppKit.MonitorAssistState<Looks>, stores: AssistPanelStores, falseColorLooks: FalseColorLooks, palette: Palette.Type, operatorHaptics: OperatorHaptics, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int, lookLabel: Swift.String, lookCatalog: (() -> SwiftUI.AnyView)?, availableAssist: Swift.Set<MonitorPresentation.MonitorAssistSelection>, input: MonitorUI.MonitorSettingsInputSource?, signalOptions: MonitorOperatorSignalOptions, cacheScopeHelp: Swift.String?, cacheConfirmationMessage: Swift.String?, gyro: MonitorSettingsGyroSource?)<Looks, Palette where Looks : OpenCineAppKit.MonitorLookProvider, Palette : LiveChromePalette>
@@ -742,6 +750,35 @@ let MonitorClipLibrary.isDownloaded: (OpenCineCameraVocabulary.MediaFile) -> Swi
 let MonitorClipLibrary.localURL: (OpenCineCameraVocabulary.MediaFile) -> Foundation.URL?
 let MonitorClipLibrary.rememberShotColor: (OpenCineCameraVocabulary.ColorMode, OpenCineCameraVocabulary.MediaFile) -> Swift.Void
 let MonitorClipLibrary.shotColor: (OpenCineCameraVocabulary.MediaFile) -> OpenCineCameraVocabulary.ColorMode?
+let MonitorFocusPullMarks.Placed.active: Swift.Bool
+let MonitorFocusPullMarks.Placed.id: Swift.Int
+let MonitorFocusPullMarks.Placed.missed: Swift.Bool
+let MonitorFocusPullMarks.Placed.number: Swift.Int
+let MonitorFocusPullMarks.Placed.point: CoreFoundation.CGPoint
+let MonitorFocusPullPanelActions.clear: () -> Swift.Void
+let MonitorFocusPullPanelActions.expand: (Swift.Bool) -> Swift.Void
+let MonitorFocusPullPanelActions.next: () -> Swift.Void
+let MonitorFocusPullPanelActions.remove: (Swift.Int) -> Swift.Void
+let MonitorFocusPullPanelActions.run: () -> Swift.Void
+let MonitorFocusPullPanelActions.selectMode: (Swift.Int) -> Swift.Void
+let MonitorFocusPullPanelActions.setAddingPoints: (Swift.Bool) -> Swift.Void
+let MonitorFocusPullPanelActions.setHold: (Swift.Int, Swift.String) -> Swift.Void
+let MonitorFocusPullPanelActions.setNewHold: (Swift.String) -> Swift.Void
+let MonitorFocusPullPanelActions.stop: () -> Swift.Void
+let MonitorFocusPullPanelState.Mark.active: Swift.Bool
+let MonitorFocusPullPanelState.Mark.hold: Swift.String
+let MonitorFocusPullPanelState.Mark.id: Swift.Int
+let MonitorFocusPullPanelState.Mark.missed: Swift.Bool
+let MonitorFocusPullPanelState.addingPoints: Swift.Bool
+let MonitorFocusPullPanelState.capacity: Swift.Int
+let MonitorFocusPullPanelState.holds: [Swift.String]
+let MonitorFocusPullPanelState.marks: [MonitorFocusPullPanelState.Mark]
+let MonitorFocusPullPanelState.mode: Swift.Int
+let MonitorFocusPullPanelState.modes: [Swift.String]
+let MonitorFocusPullPanelState.newHold: Swift.String
+let MonitorFocusPullPanelState.running: Swift.Bool
+let MonitorFocusPullPanelState.status: Swift.String
+let MonitorFocusPullPanelState.unavailable: Swift.String?
 let MonitorHeaderCombinedCodec.codec: MonitorOperatorLiveReadout<Key, Section>
 let MonitorHeaderCombinedCodec.color: MonitorOperatorLiveReadout<Key, Section>
 let MonitorHeaderReadoutPlan.accented: Key?
@@ -990,6 +1027,7 @@ let MonitorOperatorPowerReading.id: Swift.String
 let MonitorOperatorPowerReading.percent: Swift.Int?
 let MonitorOperatorPowerReading.title: Swift.String
 let MonitorOperatorPowerReading.warning: Swift.Bool
+let MonitorOperatorRecordSource.blockedReason: Swift.String?
 let MonitorOperatorRecordSource.busy: Swift.Bool
 let MonitorOperatorRecordSource.confirm: Swift.Bool
 let MonitorOperatorRecordSource.external: MonitorOperatorExternalRecordSource?
@@ -1651,6 +1689,14 @@ struct ModeBar: Sendable, View
 struct MonitorClipDeliveryCopy: Sendable
 struct MonitorClipDeliveryMetadata: Decodable, Encodable, Sendable
 struct MonitorClipLibrary: Sendable
+struct MonitorFocusPullMarkBadge: Sendable, View
+struct MonitorFocusPullMarks.Placed: Equatable, Identifiable
+struct MonitorFocusPullMarks: Sendable, View
+struct MonitorFocusPullPanelActions
+struct MonitorFocusPullPanelState.Mark: Equatable, Identifiable, Sendable
+struct MonitorFocusPullPanelState: Equatable, Sendable
+struct MonitorFocusPullSetup: Sendable, View
+struct MonitorFocusPullTransport: Sendable, View
 struct MonitorHeaderCombinedCodec<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable>
 struct MonitorHeaderReadoutPlan<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable>
 struct MonitorIndependentSettingsPanel<RowID, Request where RowID : Swift.Hashable>: Sendable, View
@@ -2152,6 +2198,12 @@ var MonitorCaptureOperatorPreferences.shutterUsesAngle: Swift.Bool
 var MonitorClipDeliveryError.errorDescription: Swift.String?
 var MonitorClipLibrary.originals: OpenCineAppKit.MonitorDeliveryOriginalService<OpenCineCameraVocabulary.MediaFile>
 var MonitorFalseColorSelection.referenceScaleLabel: Swift.String
+var MonitorFocusPullMarkBadge.body: some SwiftUI.View
+var MonitorFocusPullMarks.body: some SwiftUI.View
+var MonitorFocusPullPanelState.canRun: Swift.Bool
+var MonitorFocusPullPanelState.editable: Swift.Bool
+var MonitorFocusPullSetup.body: some SwiftUI.View
+var MonitorFocusPullTransport.body: some SwiftUI.View
 var MonitorFrameEffects.falseColorOptions: FalseColorAssist.Options
 var MonitorFrameEffects.peakingOptions: OpenCineMedia.MonitorPeakingOptions
 var MonitorFrameEffects.zebraOptions: ZebraAssist.Options

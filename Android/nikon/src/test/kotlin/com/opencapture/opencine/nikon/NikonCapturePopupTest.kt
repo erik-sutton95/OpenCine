@@ -147,6 +147,35 @@ class NikonCapturePopupTest {
     }
 
     @Test
+    fun theMovieISODrumIsTheBodysListAndOnlyAZRMarksBases() {
+        val advertised = listOf("64", "100", "800", "6400", "102400")
+        val popup = state(
+            NikonCapturePopupKind.ISO,
+            listOf(
+                NikonLadderMode(index = 0, title = "Auto On", options = IsoPickerPolicy.unifiedOptions, current = "800", advertised = advertised),
+                NikonLadderMode(index = 1, title = "Auto Off", options = IsoPickerPolicy.unifiedOptions, current = "800", advertised = advertised),
+            ),
+        ).copy(codec = "H.265", cameraName = "Z 9")
+        assertTrue(popup.presentation.tabs.all { it.ladder.values == advertised })
+        assertTrue(popup.presentation.tabs.all { it.ladder.marked.isEmpty() })
+        assertEquals(setOf("800", "6400"), popup.copy(cameraName = "ZR").presentation.tabs[1].ladder.marked)
+    }
+
+    @Test
+    fun thePhotoISODrumIsTheBodysList() {
+        val listed = listOf("50", "3200", "204800")
+        val popup = state(
+            NikonCapturePopupKind.STILL_ISO,
+            listOf(
+                NikonLadderMode(index = 0, title = "Auto", options = StillPickerLadders.ISO_OPTIONS, current = "3200", advertised = listed),
+                NikonLadderMode(index = 1, title = "Manual", options = StillPickerLadders.ISO_OPTIONS, current = "3200", advertised = listed),
+            ),
+        ).copy(liveIso = 4000)
+        assertEquals(listOf("50", "3200", "4000", "204800"), popup.presentation.tabs[0].ladder.values)
+        assertEquals(listed, popup.presentation.tabs[1].ladder.values)
+    }
+
+    @Test
     fun aBaseValueIsMarkedOnItsTab() {
         val popup = state(
             NikonCapturePopupKind.SETTINGS,

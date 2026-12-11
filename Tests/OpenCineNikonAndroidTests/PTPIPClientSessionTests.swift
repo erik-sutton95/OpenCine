@@ -6,6 +6,7 @@
 // fix semantics carried over from iOS).
 
 import Foundation
+import enum OpenCineCameraVocabulary.ControlRefusal
 import OpenCineNikon
 import Testing
 
@@ -1747,6 +1748,26 @@ struct PTPIPClientSessionTests {
         #expect(server.receivedPropertyWrites().isEmpty)
     }
 
+    @Test func movieAutofocusControlsWriteTheSpecBytesWithoutADescriptor() throws {
+        let server = try FakeZRServer()
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        _ = session.refreshAndroidPropertySnapshot(.bootstrap)
+
+        try session.applyAndroidControl(.movieAFSpeed, label: "-2")
+        try session.applyAndroidControl(.movieAFSpeedApply, label: "REC only")
+        try session.applyAndroidControl(.movieAFTrackingSensitivity, label: "6")
+        #expect(
+            server.receivedPropertyWrites().map { [$0.property: $0.data] } == [
+                [0xD17C: Data([0xFE])], [0xD17D: Data([1])], [0xD17E: Data([6])],
+            ])
+        #expect(throws: PTPIPClientSessionError.self) {
+            try session.applyAndroidControl(.movieAFSpeed, label: "+6")
+        }
+        #expect(server.receivedPropertyWrites().count == 3)
+    }
+
     @Test func surfacesCameraRejectionForPropertyWrites() throws {
         var options = FakeZRServer.Options()
         options.propertyWriteResponseCode = PTPResponseCode.deviceBusy.rawValue
@@ -1765,6 +1786,36 @@ struct PTPIPClientSessionTests {
         #expect(server.receivedPropertyWrites().count == 1)
     }
 
+    @Test func namesTheRefusalAndHoldsRemoteModeThroughABurst() throws {
+        var options = FakeZRServer.Options()
+        options.model = "Z f"
+        options.propertyWriteResponseCode = PTPResponseCode.accessDenied.rawValue
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        _ = session.refreshAndroidPropertySnapshot(.bootstrap)
+
+        func refusal(_ control: PTPCameraControl, _ label: String) -> ControlRefusal? {
+            do {
+                try session.applyControl(control, label: label)
+                return nil
+            } catch {
+                return session.controlRefusal(for: error)
+            }
+        }
+        // A Zf keeps its exposure program on the mode dial in PC camera mode.
+        #expect(refusal(.exposureMode, "M") == .setOnCameraDial)
+        #expect(!session.holdsRemoteMode)
+        try session.holdRemoteMode()
+        #expect(session.holdsRemoteMode)
+        // With remote mode held the same refusal is a mode refusal, not the dial.
+        #expect(refusal(.exposureMode, "M") == .notAllowedNow)
+        // A burst bracket closing must not hand the values back to the dials.
+        try session.setStillBurstBracket(active: false)
+        #expect(server.receivedOperations().filter { $0 == .changeCameraMode }.count == 1)
+    }
+
     @Test func surfacesCameraRejectionForMovieRecordStart() throws {
         var options = FakeZRServer.Options()
         options.startRecordingResponseCode = PTPResponseCode.deviceBusy.rawValue
@@ -1780,6 +1831,30 @@ struct PTPIPClientSessionTests {
             try session.startRecording()
         }
         #expect(!server.isRecording())
+    }
+
+    @Test func aRefusedStartNamesWhyAndTheMonitorSeesItBeforeTheTap() throws {
+        var options = FakeZRServer.Options()
+        options.startRecordingResponseCode = PTPResponseCode.invalidStatus.rawValue
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        // Card full and write-protected, as the body reports during live view.
+        server.setCameraProperty(
+            .movieRecProhibitionCondition, data: Data(ByteCoding.uint32LE(1 << 3 | 1 << 11)))
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        #expect(throws: PTPIPClientSessionError.self) { try session.startRecording() }
+        #expect(session.lastRecordRefusal == [.cardWriteProtected, .cardFull])
+        #expect(!server.isRecording())
+
+        // The monitor's own poll carries the same reasons to the shell, decoded for this body.
+        var wire = ""
+        for _ in 0..<80 where !wire.contains("recordBlocks\t") {
+            wire = AndroidCameraPropertyReadbackWire.encode(
+                session.refreshAndroidPropertySnapshot(.next(isRecording: false)))
+        }
+        #expect(wire.contains("recordBlocks\tcardWriteProtected,cardFull"))
     }
 
     @Test func mfDriveCompletesWhenTheBodyBecomesReady() throws {
@@ -1827,6 +1902,25 @@ struct PTPIPClientSessionTests {
         let cancel = try #require(operations.lastIndex(of: .afDriveCancel))
         #expect(operations[cancel...].contains(.deviceReady))
         try session.changeAfArea(x: 3_024, y: 1_700)
+    }
+
+    @Test func touchFocusStyleDecidesWhetherAVideoAFCTapAlsoDrives() throws {
+        // The fake body is in video, movie AF-C: Auto and Cinematic leave the rack to the
+        // body's continuous AF, Instant half-presses as well.
+        for (style, drives) in [
+            (NikonTouchFocusStyle.auto, false), (.cinematic, false), (.instant, true),
+        ] {
+            let server = try FakeZRServer()
+            defer { server.stop() }
+            let session = try connect(to: server)
+            defer { session.disconnect() }
+            _ = session.refreshAndroidPropertySnapshot(.bootstrap)
+
+            try session.changeAfArea(x: 3_024, y: 1_700, style: style)
+            let operations = server.receivedOperations()
+            let tap = try #require(operations.lastIndex(of: .changeAfArea))
+            #expect(operations[tap...].contains(.afDrive) == drives, "\(style)")
+        }
     }
 
     @Test func changeAfAreaReadsAnUnreadDriveBackInsteadOfFailingBusy() throws {
