@@ -85,6 +85,34 @@ data class FeedIncidentSessionContext(
     var buildIdentity: String = "unknown",
 )
 
+/**
+ * Why a connect attempt failed, the `errorClass` of a [FeedIncidentKind.CONNECT_FAILED] incident.
+ * A closed vocabulary: a camera's own error text never leaves the phone. Swift twin:
+ * `FeedIncidentConnectFailure` (OpenCineMedia); the wire values match.
+ */
+enum class FeedIncidentConnectFailure(val wire: String) {
+    /** The camera refused this phone: it no longer knows it. */
+    REJECTED_INITIATOR("rejectedInitiator"),
+    /** Another device holds the camera. */
+    BUSY("busy"),
+    /** The camera hung up mid-connect. */
+    CONNECTION_CLOSED("connectionClosed"),
+    /** The camera did not answer in time. */
+    TIMEOUT("timeout"),
+    /** Pairing was needed and the camera offered no code. */
+    PAIRING_UNAVAILABLE("pairingUnavailable"),
+    /** The camera's saved connection does not admit this phone. */
+    SAVED_PROFILE_REQUIRED("savedProfileRequired"),
+    /** The network or transport failed below the camera's own answers. */
+    UNREACHABLE("unreachable"),
+    /** The camera never answered: asleep, or not on this network. */
+    CAMERA_SILENT("cameraSilent"),
+    /** The camera answered and refused a step of the connect sequence. */
+    REFUSED("refused"),
+    /** Anything else. */
+    OTHER("other"),
+}
+
 enum class FeedIncidentKind(val wire: String) {
     FRESH_INPUT_STALE_OUTPUT("freshInputStaleOutput"),
     DECODER_ERROR("decoderError"),
@@ -92,6 +120,8 @@ enum class FeedIncidentKind(val wire: String) {
     ASSIST_STALLED("assistStalled"),
     TRANSPORT_STALL("transportStall"),
     UNEXPECTED_DISCONNECT("unexpectedDisconnect"),
+    /** A connect attempt that never held the camera; its `errorClass` is a [FeedIncidentConnectFailure]. */
+    CONNECT_FAILED("connectFailed"),
     ;
 
     companion object {

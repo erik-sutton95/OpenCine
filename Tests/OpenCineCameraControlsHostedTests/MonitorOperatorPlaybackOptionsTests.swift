@@ -188,10 +188,14 @@ final class MonitorOperatorPlaybackOptionsTests: XCTestCase {
         try await fixture.dismissOptions()
 
         try await fixture.openOptions(.peaking)
-        try await fixture.activate(label: MonitorPeakingSense.high.rawValue)
-        try await fixture.activate(label: MonitorPeakingColor.blue.rawValue)
-        XCTAssertEqual(assist.peakingSensitivity, .high)
-        XCTAssertEqual(assist.peakingColor, .blue)
+        let sensitivity = try await fixture.element(label: "Peaking sensitivity", traits: .adjustable)
+        sensitivity.accessibilityIncrement()
+        try await fixture.activate(label: MonitorPeakingColor.yellow.rawValue)
+        try await fixture.activate(identifier: "peakingMonoBackground")
+        XCTAssertGreaterThan(assist.peakingSensitivityPercent, MonitorPeakingSensitivityScale.defaultPercent)
+        XCTAssertEqual(assist.peakingColor, .yellow)
+        XCTAssertTrue(assist.peakingMonoBackground)
+        XCTAssertTrue(assist.playbackEffects.peakingMonoBackground)
         try await fixture.dismissOptions()
 
         XCTAssertTrue(fixture.context.model.playback === owner)
@@ -238,8 +242,8 @@ final class MonitorOperatorPlaybackOptionsTests: XCTestCase {
             XCTAssertFalse(fixture.identifiers.contains("monitor.assist." + tool.rawValue))
         }
         try await fixture.openOptions(.peaking)
-        try await fixture.activate(label: MonitorPeakingSense.high.rawValue)
-        XCTAssertEqual(fixture.context.assist.peakingSensitivity, .high)
+        try await fixture.activate(identifier: "peakingMonoBackground")
+        XCTAssertTrue(fixture.context.assist.peakingMonoBackground)
         try await fixture.dismissOptions()
         try await fixture.openOptions(.waveform)
         _ = try await fixture.element(label: "Mode", traits: .staticText)
@@ -261,7 +265,7 @@ final class MonitorOperatorPlaybackOptionsTests: XCTestCase {
         let token = owner.token
         try await fixture.openOptions(.peaking)
 
-        for (enabled, choice) in [(false, MonitorPeakingSense.low), (true, .high), (false, .medium)] {
+        for (enabled, choice) in [(false, MonitorPeakingColor.white), (true, .yellow), (false, .green)] {
             fixture.context.preferences.haptics = enabled
             XCTAssertEqual(fixture.context.storage.object(forKey: "haptics") as? Bool, enabled)
             let element = try await fixture.element(label: choice.rawValue)
@@ -270,7 +274,7 @@ final class MonitorOperatorPlaybackOptionsTests: XCTestCase {
             XCTAssertFalse(fixture.context.hapticsReads.values.isEmpty,
                 "The actual menu feedback must read the saved preference during this action")
             XCTAssertTrue(fixture.context.hapticsReads.values.allSatisfy { $0 == enabled })
-            XCTAssertEqual(fixture.context.assist.peakingSensitivity, choice)
+            XCTAssertEqual(fixture.context.assist.peakingColor, choice)
             XCTAssertEqual(fixture.context.assist.configureTool, .peaking)
             XCTAssertTrue(fixture.context.model.playback === owner)
             XCTAssertEqual(owner.token, token)

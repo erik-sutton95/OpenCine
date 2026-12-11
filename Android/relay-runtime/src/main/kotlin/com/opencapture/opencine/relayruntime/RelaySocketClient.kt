@@ -23,6 +23,9 @@ public sealed interface RelayClientEvent<out State, out Metadata, out Control, o
     public data class ControlChanged<Control>(public val control: Control, override val source: UUID) : RelayClientEvent<Nothing, Nothing, Control, Nothing>
     public data class JoinDenied<Denied>(public val denied: Denied, override val source: UUID) : RelayClientEvent<Nothing, Nothing, Nothing, Denied>
     public data class Closed(public val reason: String?, override val source: UUID) : RelayClientEvent<Nothing, Nothing, Nothing, Nothing>
+    /** An extension message (a kind the profile lists beyond the core kinds). A host sends one
+     * only after this viewer's hello declared the revision it needs. */
+    public class ExtensionReceived(public val kind: Int, public val payload: ByteArray, override val source: UUID) : RelayClientEvent<Nothing, Nothing, Nothing, Nothing>
 }
 
 /** One bounded stream and its source/control lifetime. Pre-connection commands are refused;
@@ -113,6 +116,9 @@ public class RelaySocketClient<State, Metadata, Command, Control, Denied>(
                                 emit(window, RelayClientEvent.JoinDenied(codec.decodeDenied(message.payload), window))
                                 fail(window, null, notify = false)
                                 return@launch
+                            }
+                            else -> if (codec.profile.isExtensionKind(message.kind)) {
+                                emit(window, RelayClientEvent.ExtensionReceived(message.kind, message.payload, window))
                             }
                         }
                     }

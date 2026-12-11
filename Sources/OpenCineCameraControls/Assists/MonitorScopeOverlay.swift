@@ -46,7 +46,8 @@ public struct MonitorScopeOverlay<Looks: MonitorLookProvider>: View {
         let options = stores.waveform.options
         let size = MonitorScopePanelPlacement.size(WaveformAssist.panelSize(scale: stores.waveform.presentationScale(in: canvas)),
             canvas: canvas, clearance: clearance)
-        let plot = MonitorScopePanelPlate(title: "Wave", chip: options.mode.rawValue.uppercased(), size: size) {
+        let plot = MonitorScopePanelPlate(title: "Wave", chip: options.mode.rawValue.uppercased(), size: size,
+            opacity: assist.scopeOpacity.fraction) {
             MonitorScopeBundleContent(read: readBundle) { bundle in
                 MonitorWaveformScopePlot(samples: bundle.samples, trail: bundle.trailSamples,
                     mode: .waveform(options.mode),
@@ -64,7 +65,8 @@ public struct MonitorScopeOverlay<Looks: MonitorLookProvider>: View {
         let options = stores.parade.options
         let size = MonitorScopePanelPlacement.size(ParadeAssist.panelSize(scale: stores.parade.presentationScale(in: canvas)),
             canvas: canvas, clearance: clearance)
-        let plot = MonitorScopePanelPlate(title: "Parade", chip: ParadeAssist.chip(options.mode), size: size) {
+        let plot = MonitorScopePanelPlate(title: "Parade", chip: ParadeAssist.chip(options.mode), size: size,
+            opacity: assist.scopeOpacity.fraction) {
             MonitorScopeBundleContent(read: readBundle) { bundle in
                 MonitorWaveformScopePlot(samples: bundle.samples, trail: bundle.trailSamples,
                     mode: .parade(options.mode),
@@ -80,10 +82,13 @@ public struct MonitorScopeOverlay<Looks: MonitorLookProvider>: View {
         let options = stores.histogram.options
         let size = MonitorScopePanelPlacement.size(HistogramAssist.panelSize(scale: stores.histogram.presentationScale(in: canvas)),
             canvas: canvas, clearance: clearance)
-        let plot = MonitorScopePanelPlate(title: HistogramAssist.panelTitle, chip: HistogramAssist.chip, size: size) {
+        let plot = MonitorScopePanelPlate(title: HistogramAssist.panelTitle, chip: HistogramAssist.chip, size: size,
+            opacity: assist.scopeOpacity.fraction) {
             MonitorScopeBundleContent(read: readBundle) { bundle in
                 MonitorHistogramScopePlot(display: bundle.histogramDisplay, traffic: bundle.traffic,
-                    showTrafficLights: options.trafficLights && bundle.levelAxis?.supportsCalibratedReferences != false)
+                    showTrafficLights: options.trafficLights && bundle.levelAxis?.supportsCalibratedReferences != false,
+                    axis: bundle.levelAxis ?? ScopeLevelAxis(transfer: bundle.transfer, clipByte: bundle.clipByte),
+                    guides: options.guides)
             }
         }.accessibilityLabel("RGB histogram, scale 0 to 100")
         if hasCanvas { HistogramAssist.overlay(stores: stores, canvas: canvas, feed: feed, chromeClearance: clearance) { plot } }
@@ -93,7 +98,8 @@ public struct MonitorScopeOverlay<Looks: MonitorLookProvider>: View {
         let options = stores.vectorscope.options
         let size = MonitorScopePanelPlacement.size(VectorscopeAssist.panelSize(scale: stores.vectorscope.presentationScale(in: canvas)),
             canvas: canvas, clearance: clearance)
-        let plot = MonitorScopePanelPlate(title: "Vector", chip: VectorscopeAssist.chip(zoom: options.zoom), size: size) {
+        let plot = MonitorScopePanelPlate(title: "Vector", chip: VectorscopeAssist.chip(zoom: options.zoom), size: size,
+            opacity: assist.scopeOpacity.fraction) {
             MonitorScopeBundleContent(read: readBundle) { bundle in
                 MonitorVectorscopeScopePlot(points: bundle.vectorscopePoints, trail: bundle.trailVectorscopePoints,
                     zoom: options.zoom, brightness: options.brightness, revision: bundle.revision,
@@ -110,9 +116,18 @@ public struct MonitorScopeOverlay<Looks: MonitorLookProvider>: View {
             defaultCenter: MonitorScopePanelCentering.defaultCenter(size: size, bounds: canvas), bounds: canvas,
             placementBounds: MonitorScopePanelPlacement.bounds(in: canvas, clearance: clearance)) {
             MonitorScopeBundleContent(read: readBundle) { bundle in
-                if bundle.levelAxis?.supportsCalibratedReferences != false { MonitorTrafficLightsMeter(reading: bundle.traffic) }
+                if bundle.levelAxis?.supportsCalibratedReferences != false {
+                    MonitorTrafficLightsMeter(reading: bundle.traffic, display: store.display)
+                }
             }
         }
+    }
+}
+
+extension MonitorAssistState {
+    /// The scope plate opacity shared by the four scopes, bound for their option menus (#469).
+    public var scopeOpacityBinding: Binding<MonitorScopeOpacity> {
+        Binding(get: { self.scopeOpacity }, set: { self.setScopeOpacity($0) })
     }
 }
 

@@ -228,8 +228,9 @@ struct PeakingTests {
 
     @Test("Peaking colours are defined for every preset")
     func colors() {
-        #expect(Peaking.Color.allCases.count == 4)
+        #expect(Peaking.Color.allCases.count == 5)
         #expect(Peaking.Color.blue.rgb.2 == 1.0)
+        #expect(Peaking.Color.yellow.rgb.2 < Peaking.Color.yellow.rgb.0)
     }
 }
 

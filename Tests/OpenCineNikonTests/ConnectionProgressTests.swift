@@ -129,6 +129,38 @@ import Testing
     #expect(resolved == .confirmOnCamera)
 }
 
+/// Issue #444: the app auto-accepts the pairing request, so the body's Confirm is the real gate.
+/// The code the camera shows is on the card so the operator can check it is this phone's request
+/// when two phones pair on one set.
+@Test func thePairingCodeShowsWhileTheOperatorConfirmsOnTheCamera() {
+    for phase in [CameraConnectionPhase.pairing, .confirmOnCamera] {
+        let detail = ConnectionProgressCopy.statusDetail(
+            phase: phase, deviceName: "Nikon ZR", friendlyError: nil, pairingCode: "4821")
+        #expect(detail.contains("4821"))
+        #expect(detail.contains("Nikon ZR"))
+    }
+    #expect(
+        ConnectionProgressCopy.statusDetail(
+            phase: .confirmOnCamera, deviceName: "Nikon ZR", friendlyError: nil, pairingCode: "4821"
+        ).contains("reconnect"))
+
+    // No code read, or a blank one: the line is the one without a code.
+    let plain = ConnectionProgressCopy.statusDetail(
+        phase: .confirmOnCamera, deviceName: "Nikon ZR", friendlyError: nil)
+    for missing in [nil, "", "  "] as [String?] {
+        #expect(
+            ConnectionProgressCopy.statusDetail(
+                phase: .confirmOnCamera, deviceName: "Nikon ZR", friendlyError: nil,
+                pairingCode: missing) == plain)
+    }
+
+    // Only the pairing steps carry it.
+    #expect(
+        ConnectionProgressCopy.statusDetail(
+            phase: .handshaking, deviceName: "Nikon ZR", friendlyError: nil, pairingCode: "4821")
+            == "Establishing a secure link with Nikon ZR.")
+}
+
 @Test func connectionProgressFailureDetailUsesFriendlyError() {
     let detail = ConnectionProgressCopy.statusDetail(
         phase: .failed,
