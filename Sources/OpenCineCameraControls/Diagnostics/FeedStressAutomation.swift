@@ -747,7 +747,7 @@ struct FeedStressBaseline: Equatable {
             probe.backgroundColor = .clear
             probe.isAccessibilityElement = true
             probe.accessibilityIdentifier = "feed.stress.snapshot"
-            probe.accessibilityLabel = localized("Feed stress snapshot")
+            probe.accessibilityLabel = "Feed stress snapshot"
             probe.accessibilityValue = snapshotLine()
             window.addSubview(probe)
             self.probe = probe
