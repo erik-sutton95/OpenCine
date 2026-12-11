@@ -315,6 +315,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewStageContent(
                     toggleLut = { coordinator.toggleLUT() },
                     openSettings = onSettings,
                     feedback = { haptics.selection() },
+                    toggleFalseColor = { coordinator.toggleFalseColor() },
                 ),
                 lut = coordinator.lutOn,
                 busy = coordinator.busy,

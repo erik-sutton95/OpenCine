@@ -4654,6 +4654,7 @@ public final class com/opencapture/opencine/appkit/MultiviewCoordinatorScreenKt 
 	public static final fun pickerRows (Lcom/opencapture/opencine/appkit/MultiviewCoordinator;)Ljava/util/List;
 	public static final fun screenAppeared (Lcom/opencapture/opencine/appkit/MultiviewCoordinator;Z)Z
 	public static final fun stageTile (Lcom/opencapture/opencine/appkit/MultiviewCoordinator;I)Lcom/opencapture/opencine/appkit/MultiviewTile;
+	public static final fun toggleFalseColor (Lcom/opencapture/opencine/appkit/MultiviewCoordinator;)V
 	public static final fun toggleLUT (Lcom/opencapture/opencine/appkit/MultiviewCoordinator;)V
 	public static final fun toggleLUT (Lcom/opencapture/opencine/appkit/MultiviewCoordinator;I)V
 }
@@ -4702,10 +4703,13 @@ public abstract interface class com/opencapture/opencine/appkit/MultiviewHost {
 	public fun cameraSettings (I)Lcom/opencapture/opencine/appkit/MultiviewCameraSettingsState;
 	public fun closeEditors ()V
 	public fun closeLiveView ()V
+	public fun falseColorChanged ()V
 	public fun getAppliesAutoLUT ()Z
 	public fun getConfirmsRecord ()Z
 	public fun getEditsCameraSettings ()Z
 	public fun getPickerGuidance ()Ljava/lang/String;
+	public fun getRendersFalseColor ()Z
+	public fun getReportsAudioLevels ()Z
 	public fun log (Ljava/lang/String;)V
 	public fun lutChanged (I)V
 	public fun memberChanged (ILcom/opencapture/opencine/appkit/MultiviewMemberChange;)V
@@ -4722,10 +4726,13 @@ public final class com/opencapture/opencine/appkit/MultiviewHost$DefaultImpls {
 	public static fun cameraSettings (Lcom/opencapture/opencine/appkit/MultiviewHost;I)Lcom/opencapture/opencine/appkit/MultiviewCameraSettingsState;
 	public static fun closeEditors (Lcom/opencapture/opencine/appkit/MultiviewHost;)V
 	public static fun closeLiveView (Lcom/opencapture/opencine/appkit/MultiviewHost;)V
+	public static fun falseColorChanged (Lcom/opencapture/opencine/appkit/MultiviewHost;)V
 	public static fun getAppliesAutoLUT (Lcom/opencapture/opencine/appkit/MultiviewHost;)Z
 	public static fun getConfirmsRecord (Lcom/opencapture/opencine/appkit/MultiviewHost;)Z
 	public static fun getEditsCameraSettings (Lcom/opencapture/opencine/appkit/MultiviewHost;)Z
 	public static fun getPickerGuidance (Lcom/opencapture/opencine/appkit/MultiviewHost;)Ljava/lang/String;
+	public static fun getRendersFalseColor (Lcom/opencapture/opencine/appkit/MultiviewHost;)Z
+	public static fun getReportsAudioLevels (Lcom/opencapture/opencine/appkit/MultiviewHost;)Z
 	public static fun log (Lcom/opencapture/opencine/appkit/MultiviewHost;Ljava/lang/String;)V
 	public static fun lutChanged (Lcom/opencapture/opencine/appkit/MultiviewHost;I)V
 	public static fun memberChanged (Lcom/opencapture/opencine/appkit/MultiviewHost;ILcom/opencapture/opencine/appkit/MultiviewMemberChange;)V
@@ -4927,10 +4934,13 @@ public final class com/opencapture/opencine/appkit/MultiviewScreenHost$DefaultIm
 	public static fun cameraSettings (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;I)Lcom/opencapture/opencine/appkit/MultiviewCameraSettingsState;
 	public static fun closeEditors (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;)V
 	public static fun closeLiveView (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;)V
+	public static fun falseColorChanged (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;)V
 	public static fun getAppliesAutoLUT (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;)Z
 	public static fun getConfirmsRecord (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;)Z
 	public static fun getEditsCameraSettings (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;)Z
 	public static fun getPickerGuidance (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;)Ljava/lang/String;
+	public static fun getRendersFalseColor (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;)Z
+	public static fun getReportsAudioLevels (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;)Z
 	public static fun log (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;Ljava/lang/String;)V
 	public static fun lutChanged (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;I)V
 	public static fun memberChanged (Lcom/opencapture/opencine/appkit/MultiviewScreenHost;ILcom/opencapture/opencine/appkit/MultiviewMemberChange;)V
@@ -4974,8 +4984,8 @@ public final class com/opencapture/opencine/appkit/MultiviewSettingsCategory$Com
 
 public final class com/opencapture/opencine/appkit/MultiviewStageActions {
 	public static final field $stable I
-	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAdd ()Lkotlin/jvm/functions/Function1;
 	public final fun getArrange ()Lkotlin/jvm/functions/Function1;
 	public final fun getChoose ()Lkotlin/jvm/functions/Function3;
@@ -4989,6 +4999,7 @@ public final class com/opencapture/opencine/appkit/MultiviewStageActions {
 	public final fun getRecordContext ()Lkotlin/jvm/functions/Function1;
 	public final fun getSelect ()Lkotlin/jvm/functions/Function1;
 	public final fun getSetFill ()Lkotlin/jvm/functions/Function1;
+	public final fun getToggleFalseColor ()Lkotlin/jvm/functions/Function0;
 	public final fun getToggleLut ()Lkotlin/jvm/functions/Function0;
 }
 
@@ -5127,21 +5138,33 @@ public final class com/opencapture/opencine/appkit/MultiviewStagePreferences {
 	public static final field $stable I
 	public static final field Companion Lcom/opencapture/opencine/appkit/MultiviewStagePreferences$Companion;
 	public fun <init> ()V
-	public fun <init> (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;Ljava/util/List;)V
-	public synthetic fun <init> (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;Ljava/util/List;ZLjava/util/Set;Lcom/opencapture/monitorui/MonitorGuideFamily;ZZZ)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;Ljava/util/List;ZLjava/util/Set;Lcom/opencapture/monitorui/MonitorGuideFamily;ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
+	public final fun component10 ()Lcom/opencapture/monitorui/MonitorGuideFamily;
+	public final fun component11 ()Z
+	public final fun component12 ()Z
+	public final fun component13 ()Z
 	public final fun component2 ()I
 	public final fun component3 ()Z
 	public final fun component4 ()Z
 	public final fun component5 ()Z
 	public final fun component6 ()Lcom/opencapture/monitorui/MonitorToolUsageState;
 	public final fun component7 ()Ljava/util/List;
-	public final fun copy (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;Ljava/util/List;)Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;Ljava/util/List;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;
+	public final fun component8 ()Z
+	public final fun component9 ()Ljava/util/Set;
+	public final fun copy (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;Ljava/util/List;ZLjava/util/Set;Lcom/opencapture/monitorui/MonitorGuideFamily;ZZZ)Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;Ljava/util/List;ZLjava/util/Set;Lcom/opencapture/monitorui/MonitorGuideFamily;ZZZILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;
 	public final fun encode ()Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudioMeters ()Z
 	public final fun getClean ()Z
+	public final fun getFalseColor ()Z
 	public final fun getFill ()Z
+	public final fun getGuideFamily ()Lcom/opencapture/monitorui/MonitorGuideFamily;
+	public final fun getGuideMask ()Z
+	public final fun getGuideRatios ()Ljava/util/Set;
+	public final fun getGuides ()Z
 	public final fun getLayout ()Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
 	public final fun getOrder ()Ljava/util/List;
 	public final fun getSelected ()I
@@ -5177,8 +5200,14 @@ public final class com/opencapture/opencine/appkit/MultiviewStageState {
 	public final fun attachPersistence (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
 	public final fun choose (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;Ljava/util/Set;)V
 	public final fun fits (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;I)Z
+	public final fun getAudioMeters ()Z
 	public final fun getClean ()Z
+	public final fun getFalseColor ()Z
 	public final fun getFill ()Z
+	public final fun getGuideFamily ()Lcom/opencapture/monitorui/MonitorGuideFamily;
+	public final fun getGuideMask ()Z
+	public final fun getGuideRatios ()Ljava/util/Set;
+	public final fun getGuides ()Z
 	public final fun getLayout ()Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
 	public final fun getLayouts ()Ljava/util/List;
 	public final fun getOrder ()Ljava/util/List;
@@ -5192,12 +5221,19 @@ public final class com/opencapture/opencine/appkit/MultiviewStageState {
 	public final fun move (II)V
 	public final fun position (I)I
 	public final fun reveal (Ljava/util/Set;)V
+	public final fun setAudioMeters (Z)V
 	public final fun setClean (Z)V
+	public final fun setFalseColor (Z)V
 	public final fun setFill (Z)V
+	public final fun setGuideFamily (Lcom/opencapture/monitorui/MonitorGuideFamily;)V
+	public final fun setGuideMask (Z)V
+	public final fun setGuides (Z)V
 	public final fun setLayout (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;)V
 	public final fun setSelected (I)V
 	public final fun setToolUsage (Lcom/opencapture/monitorui/MonitorToolUsageState;)V
 	public final fun setToolsExpanded (Z)V
+	public final fun toggleGuide (Lcom/opencapture/monitorui/MonitorGuideAspect;)V
+	public final fun toggleGuides ()V
 }
 
 public final class com/opencapture/opencine/appkit/MultiviewStageStateKt {
@@ -5239,8 +5275,8 @@ public final class com/opencapture/opencine/appkit/MultiviewTally {
 public final class com/opencapture/opencine/appkit/MultiviewTile {
 	public static final field $stable I
 	public static final field Companion Lcom/opencapture/opencine/appkit/MultiviewTile$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ZLjava/lang/Integer;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/opencapture/opencine/appkit/MultiviewTileStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ZLjava/lang/Integer;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/opencapture/opencine/appkit/MultiviewTileStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ZLjava/lang/Integer;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/opencapture/opencine/appkit/MultiviewTileStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/core/AudioLevels;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ZLjava/lang/Integer;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/opencapture/opencine/appkit/MultiviewTileStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/core/AudioLevels;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Ljava/lang/String;
 	public final fun component11 ()Ljava/lang/Long;
@@ -5256,6 +5292,8 @@ public final class com/opencapture/opencine/appkit/MultiviewTile {
 	public final fun component20 ()Ljava/lang/String;
 	public final fun component21 ()Ljava/util/List;
 	public final fun component22 ()Ljava/lang/String;
+	public final fun component23 ()Ljava/lang/String;
+	public final fun component24 ()Lcom/opencapture/opencine/core/AudioLevels;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/Integer;
 	public final fun component5 ()Z
@@ -5263,11 +5301,12 @@ public final class com/opencapture/opencine/appkit/MultiviewTile {
 	public final fun component7 ()I
 	public final fun component8 ()Ljava/lang/String;
 	public final fun component9 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ZLjava/lang/Integer;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/opencapture/opencine/appkit/MultiviewTileStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MultiviewTile;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MultiviewTile;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ZLjava/lang/Integer;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/opencapture/opencine/appkit/MultiviewTileStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MultiviewTile;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ZLjava/lang/Integer;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/opencapture/opencine/appkit/MultiviewTileStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/core/AudioLevels;)Lcom/opencapture/opencine/appkit/MultiviewTile;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MultiviewTile;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ZLjava/lang/Integer;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/opencapture/opencine/appkit/MultiviewTileStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/core/AudioLevels;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MultiviewTile;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAccessibilityValue ()Ljava/lang/String;
 	public final fun getActions ()Ljava/util/List;
+	public final fun getAudio ()Lcom/opencapture/opencine/core/AudioLevels;
 	public final fun getBattery ()Ljava/lang/Integer;
 	public final fun getBatteryBarCount ()I
 	public final fun getBatteryBars ()Ljava/lang/Integer;
@@ -5276,6 +5315,7 @@ public final class com/opencapture/opencine/appkit/MultiviewTile {
 	public final fun getFailure ()Ljava/lang/String;
 	public final fun getFootnote ()Ljava/lang/String;
 	public final fun getFormat ()Ljava/lang/String;
+	public final fun getFormatLine ()Ljava/lang/String;
 	public final fun getLut ()Z
 	public final fun getModel ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
@@ -5288,6 +5328,7 @@ public final class com/opencapture/opencine/appkit/MultiviewTile {
 	public final fun getTally ()Ljava/lang/String;
 	public final fun getTileNote ()Ljava/lang/String;
 	public final fun getTimecode ()Ljava/lang/String;
+	public final fun getTone ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -5301,10 +5342,12 @@ public final class com/opencapture/opencine/appkit/MultiviewTile$Companion {
 
 public final class com/opencapture/opencine/appkit/MultiviewTileReadings {
 	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/core/PowerStatus;ZLjava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/core/PowerStatus;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/core/PowerStatus;ZLjava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/core/AudioLevels;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/core/PowerStatus;ZLjava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/core/AudioLevels;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component12 ()Lcom/opencapture/opencine/core/AudioLevels;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
@@ -5313,10 +5356,11 @@ public final class com/opencapture/opencine/appkit/MultiviewTileReadings {
 	public final fun component7 ()Ljava/lang/Integer;
 	public final fun component8 ()Lcom/opencapture/opencine/core/PowerStatus;
 	public final fun component9 ()Z
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/core/PowerStatus;ZLjava/lang/String;)Lcom/opencapture/opencine/appkit/MultiviewTileReadings;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MultiviewTileReadings;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/core/PowerStatus;ZLjava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MultiviewTileReadings;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/core/PowerStatus;ZLjava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/core/AudioLevels;)Lcom/opencapture/opencine/appkit/MultiviewTileReadings;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MultiviewTileReadings;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/core/PowerStatus;ZLjava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/core/AudioLevels;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MultiviewTileReadings;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAccessibilityValue ()Ljava/lang/String;
+	public final fun getAudio ()Lcom/opencapture/opencine/core/AudioLevels;
 	public final fun getFormat ()Ljava/lang/String;
 	public final fun getHasPicture ()Z
 	public final fun getModel ()Ljava/lang/String;
@@ -5326,6 +5370,7 @@ public final class com/opencapture/opencine/appkit/MultiviewTileReadings {
 	public final fun getRecordingSeconds ()Ljava/lang/Integer;
 	public final fun getStorage ()Ljava/lang/String;
 	public final fun getTimecode ()Ljava/lang/String;
+	public final fun getTone ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -5350,9 +5395,12 @@ public final class com/opencapture/opencine/appkit/MultiviewTileStatus {
 }
 
 public final class com/opencapture/opencine/appkit/MultiviewTool : java/lang/Enum {
+	public static final field AUDIO Lcom/opencapture/opencine/appkit/MultiviewTool;
 	public static final field CAMERA Lcom/opencapture/opencine/appkit/MultiviewTool;
 	public static final field Companion Lcom/opencapture/opencine/appkit/MultiviewTool$Companion;
+	public static final field FALSE_COLOR Lcom/opencapture/opencine/appkit/MultiviewTool;
 	public static final field FIT Lcom/opencapture/opencine/appkit/MultiviewTool;
+	public static final field GUIDES Lcom/opencapture/opencine/appkit/MultiviewTool;
 	public static final field LAYOUT Lcom/opencapture/opencine/appkit/MultiviewTool;
 	public static final field LUT Lcom/opencapture/opencine/appkit/MultiviewTool;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
@@ -5367,15 +5415,19 @@ public final class com/opencapture/opencine/appkit/MultiviewTool$Companion {
 public final class com/opencapture/opencine/appkit/MultiviewToolAvailability {
 	public static final field $stable I
 	public fun <init> ()V
-	public fun <init> (Ljava/util/Set;Ljava/util/Set;)V
-	public synthetic fun <init> (Ljava/util/Set;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;)V
+	public synthetic fun <init> (Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun cameraSettingsSlot (ILjava/util/Set;)Ljava/lang/Integer;
 	public final fun component1 ()Ljava/util/Set;
 	public final fun component2 ()Ljava/util/Set;
-	public final fun copy (Ljava/util/Set;Ljava/util/Set;)Lcom/opencapture/opencine/appkit/MultiviewToolAvailability;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MultiviewToolAvailability;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MultiviewToolAvailability;
+	public final fun component3 ()Ljava/util/Set;
+	public final fun component4 ()Ljava/util/Set;
+	public final fun copy (Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;)Lcom/opencapture/opencine/appkit/MultiviewToolAvailability;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MultiviewToolAvailability;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MultiviewToolAvailability;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudioSlots ()Ljava/util/Set;
 	public final fun getCameraSettingsSlots ()Ljava/util/Set;
+	public final fun getFalseColorSlots ()Ljava/util/Set;
 	public final fun getPictureLUTSlots ()Ljava/util/Set;
 	public fun hashCode ()I
 	public final fun offeredTools (Ljava/util/List;Ljava/util/Set;)Ljava/util/List;

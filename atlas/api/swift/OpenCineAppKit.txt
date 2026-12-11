@@ -160,8 +160,11 @@ case MultiviewStageLayout.grid
 case MultiviewStageLayout.grid3x2
 case MultiviewStageLayout.grid4x2
 case MultiviewStageLayout.sideBySide
+case MultiviewTool.audio
 case MultiviewTool.camera
+case MultiviewTool.falseColor
 case MultiviewTool.fit
+case MultiviewTool.guides
 case MultiviewTool.layout
 case MultiviewTool.lut
 case PairingNetworkStep.ask(Swift.String?)
@@ -873,6 +876,7 @@ func MultiviewCoordinator.stageTile(_: Swift.Int)<Link where Link : OpenCineCore
 func MultiviewCoordinator.start()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.stop()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.tile(_: Swift.Int, _: MultiviewTileReadings)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> MultiviewTile?
+func MultiviewCoordinator.toggleFalseColor()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.toggleLUT()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.toggleLUT(slot: Swift.Int)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.tryExperimentalNetwork(slot: Swift.Int)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> async -> ()
@@ -881,6 +885,7 @@ func MultiviewHost.applicationActivityChanged(_: Swift.Bool) -> ()
 func MultiviewHost.cameraSettings(slot: Swift.Int) -> MultiviewCameraSettingsState?
 func MultiviewHost.closeEditors() -> ()
 func MultiviewHost.closeLiveView() -> ()
+func MultiviewHost.falseColorChanged() -> ()
 func MultiviewHost.log(_: Swift.String) -> ()
 func MultiviewHost.lutChanged(slot: Swift.Int) -> ()
 func MultiviewHost.memberChanged(slot: Swift.Int, _: MultiviewMemberChange) -> ()
@@ -892,6 +897,7 @@ func MultiviewHost.stageStopped() -> ()
 func MultiviewRecordContext.question(single: Swift.Bool) -> Swift.String
 func MultiviewSettingsCategory.locked(recording: Swift.Bool) -> Swift.Bool
 func MultiviewStageJournal.Stage.validated(tileCount: Swift.Int) -> MultiviewStageJournal.Stage?
+func MultiviewStagePreferences.encode(to: any Swift.Encoder) throws -> ()
 func MultiviewStagePreferencesStore.load() -> MultiviewStagePreferences?
 func MultiviewStagePreferencesStore.save(_: MultiviewStagePreferences) -> Swift.Bool
 func MultiviewStageState.attachPersistence(load: () -> MultiviewStagePreferences?, save: (MultiviewStagePreferences) -> Swift.Bool) -> ()
@@ -902,6 +908,8 @@ func MultiviewStageState.letter(_: Swift.Int) -> Swift.String
 func MultiviewStageState.move(_: Swift.Int, to: Swift.Int) -> ()
 func MultiviewStageState.position(of: Swift.Int) -> Swift.Int
 func MultiviewStageState.reveal(occupied: Swift.Set<Swift.Int>) -> ()
+func MultiviewStageState.toggleGuide(_: MonitorPresentation.MonitorGuideAspect) -> ()
+func MultiviewStageState.toggleGuides() -> ()
 func MultiviewTile.withPower(_: OpenCineCore.PowerStatus?) -> MultiviewTile
 func MultiviewToolAvailability.cameraSettingsSlot(selected: Swift.Int, occupiedSlots: Swift.Set<Swift.Int>) -> Swift.Int?
 func MultiviewToolAvailability.offeredTools(from: [MultiviewTool], occupiedSlots: Swift.Set<Swift.Int>) -> [MultiviewTool]
@@ -1182,23 +1190,23 @@ init MultiviewRecordAction(confirmationEnabled: Swift.Bool, single: Swift.String
 init MultiviewRecordContext(plan: OpenCineMulticam.RecordPlan, busy: Swift.Bool, closing: Swift.Bool, prompt: Swift.String?)
 init MultiviewStage(tiles: [MultiviewTile?], layout: MonitorPresentation.MultiviewPresentationLayout, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, arrangement: SwiftUI.Binding<MonitorPresentation.MultiviewPresentationLayout.Arrangement>, selected: SwiftUI.Binding<Swift.Int>, fill: SwiftUI.Binding<Swift.Bool>, tools: [MultiviewTool], readouts: [MultiviewReadout]?, lut: Swift.Bool, recording: Swift.Bool, busy: Swift.Bool, groupBusy: Swift.Bool, confirmsRecord: Swift.Bool, network: MultiviewStageButton?, reconnectLast: MultiviewStageButton?, geometry: MonitorUI.MultiviewStageGeometry, actions: MultiviewStageActions, picture: (Swift.Int) -> Picture)<Picture, Backdrop where Picture : SwiftUI.View, Backdrop == SwiftUI.EmptyModifier>
 init MultiviewStage(tiles: [MultiviewTile?], layout: MonitorPresentation.MultiviewPresentationLayout, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, arrangement: SwiftUI.Binding<MonitorPresentation.MultiviewPresentationLayout.Arrangement>, selected: SwiftUI.Binding<Swift.Int>, fill: SwiftUI.Binding<Swift.Bool>, tools: [MultiviewTool], readouts: [MultiviewReadout]?, lut: Swift.Bool, recording: Swift.Bool, busy: Swift.Bool, groupBusy: Swift.Bool, confirmsRecord: Swift.Bool, network: MultiviewStageButton?, reconnectLast: MultiviewStageButton?, geometry: MonitorUI.MultiviewStageGeometry, actions: MultiviewStageActions, picture: (Swift.Int) -> Picture, backdrop: Backdrop)<Picture, Backdrop where Picture : SwiftUI.View, Backdrop : SwiftUI.ViewModifier>
-init MultiviewStageActions(openLiveView: (Swift.Int) -> Swift.Void, add: (Swift.Int) -> Swift.Void, perform: (Swift.String, Swift.Int) -> Swift.Void, choose: (Swift.Int, Swift.Int, Swift.String) -> Swift.Void, toggleLUT: () -> Swift.Void, openSettings: (Swift.Int) -> Swift.Void, close: () -> Swift.Void, recordContext: (Swift.Int?) -> MultiviewRecordContext, record: (OpenCineMulticam.RecordPlan, Swift.Int?) async -> Swift.Void, popupsClosed: () -> Swift.Void)
+init MultiviewStageActions(openLiveView: (Swift.Int) -> Swift.Void, add: (Swift.Int) -> Swift.Void, perform: (Swift.String, Swift.Int) -> Swift.Void, choose: (Swift.Int, Swift.Int, Swift.String) -> Swift.Void, toggleLUT: () -> Swift.Void, openSettings: (Swift.Int) -> Swift.Void, close: () -> Swift.Void, recordContext: (Swift.Int?) -> MultiviewRecordContext, record: (OpenCineMulticam.RecordPlan, Swift.Int?) async -> Swift.Void, popupsClosed: () -> Swift.Void, toggleFalseColor: () -> Swift.Void)
 init MultiviewStageButton(title: Swift.String, value: Swift.String, icon: MonitorUI.MonitorIcon, enabled: Swift.Bool, identifier: Swift.String, action: () -> Swift.Void)
 init MultiviewStageJournal.Camera(slot: Swift.Int, id: Foundation.UUID, name: Swift.String, modelId: Swift.Int?, identity: [Swift.UInt8]?, deviceAddress: Swift.String?, address: Swift.String, experimental: Swift.Bool, lutEnabled: Swift.Bool)
 init MultiviewStageJournal.Stage(version: Swift.Int, ssid: Swift.String, hotspot: Swift.Bool, layout: Swift.String, focusedIndex: Swift.Int, cameras: [MultiviewStageJournal.Camera], pendingReset: [MultiviewStageJournal.Camera]?, returnedToCameraWiFi: Swift.Bool?, fill: Swift.Bool?, remembered: [MultiviewStageJournal.Camera]?)
 init MultiviewStageLayout(arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement)
 init MultiviewStagePreferences(from: any Swift.Decoder) throws
-init MultiviewStagePreferences(layout: MultiviewStageLayout, selected: Swift.Int, fill: Swift.Bool, clean: Swift.Bool, toolsExpanded: Swift.Bool, toolUsage: MonitorPresentation.MonitorToolUsage, order: [Swift.Int])
+init MultiviewStagePreferences(layout: MultiviewStageLayout, selected: Swift.Int, fill: Swift.Bool, clean: Swift.Bool, toolsExpanded: Swift.Bool, toolUsage: MonitorPresentation.MonitorToolUsage, order: [Swift.Int], guides: Swift.Bool, guideRatios: Swift.Set<MonitorPresentation.MonitorGuideAspect>, guideFamily: MonitorPresentation.MonitorGuideFamily, guideMask: Swift.Bool, falseColor: Swift.Bool, audioMeters: Swift.Bool)
 init MultiviewStagePreferencesStore(storage: Foundation.UserDefaults, key: Swift.String)
 init MultiviewStageServices(availability: MultiviewToolAvailability, configureLUT: ((Swift.Int) -> Swift.Void)?, automaticLUT: Swift.Bool)
 init MultiviewStageState(slotCount: Swift.Int)
 init MultiviewStageSurface(arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement, selected: Swift.Int, slots: Swift.Int, order: [Swift.Int], content: (MultiviewStageViewport) -> Content)<Content where Content : SwiftUI.View>
 init MultiviewStageViewport(size: CoreFoundation.CGSize, reportedSafeArea: SwiftUI.EdgeInsets, window: MonitorUI.MonitorWindowGeometry, orientation: MonitorPresentation.MonitorDeviceOrientation, arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement, selected: Swift.Int, slots: Swift.Int, order: [Swift.Int])
 init MultiviewTile(_: OpenCineCore.MonitorEntryDescriptor, summary: OpenCineMulticam.EntrySummary, snapshot: OpenCineCore.CameraSnapshot?, waiting: Swift.Bool)
-init MultiviewTile(name: Swift.String, model: Swift.String, format: Swift.String, battery: Swift.Int?, charging: Swift.Bool, batteryBars: Swift.Int?, batteryBarCount: Swift.Int, storage: Swift.String, timecode: Swift.String?, tally: Swift.String, recordingSince: Foundation.Date?, recording: Swift.Bool, lut: Swift.Bool, note: Swift.String?, tileNote: Swift.String?, readouts: [MultiviewReadout], status: MultiviewTileStatus?, detail: Swift.String, failure: Swift.String?, footnote: Swift.String?, actions: [MultiviewCameraAction], accessibilityValue: Swift.String)
-init MultiviewTileReadings(name: Swift.String, model: Swift.String, format: Swift.String, storage: Swift.String, timecode: Swift.String?, readouts: [MultiviewReadout], recordingSeconds: Swift.Int?, power: OpenCineCore.PowerStatus?, hasPicture: Swift.Bool, accessibilityValue: Swift.String)
+init MultiviewTile(name: Swift.String, model: Swift.String, format: Swift.String, battery: Swift.Int?, charging: Swift.Bool, batteryBars: Swift.Int?, batteryBarCount: Swift.Int, storage: Swift.String, timecode: Swift.String?, tally: Swift.String, recordingSince: Foundation.Date?, recording: Swift.Bool, lut: Swift.Bool, note: Swift.String?, tileNote: Swift.String?, readouts: [MultiviewReadout], status: MultiviewTileStatus?, detail: Swift.String, failure: Swift.String?, footnote: Swift.String?, actions: [MultiviewCameraAction], accessibilityValue: Swift.String, tone: Swift.String?, audio: OpenCineCore.AudioLevels?)
+init MultiviewTileReadings(name: Swift.String, model: Swift.String, format: Swift.String, storage: Swift.String, timecode: Swift.String?, readouts: [MultiviewReadout], recordingSeconds: Swift.Int?, power: OpenCineCore.PowerStatus?, hasPicture: Swift.Bool, accessibilityValue: Swift.String, tone: Swift.String?, audio: OpenCineCore.AudioLevels?)
 init MultiviewTileStatus(text: Swift.String, detail: Swift.String?, inProgress: Swift.Bool, actions: [MultiviewCameraAction])
-init MultiviewToolAvailability(cameraSettingsSlots: Swift.Set<Swift.Int>, pictureLUTSlots: Swift.Set<Swift.Int>)
+init MultiviewToolAvailability(cameraSettingsSlots: Swift.Set<Swift.Int>, pictureLUTSlots: Swift.Set<Swift.Int>, falseColorSlots: Swift.Set<Swift.Int>, audioSlots: Swift.Set<Swift.Int>)
 init NearbyCardCopy(name: Swift.String, subtitle: Swift.String, status: Swift.String)
 init OperatorConsent()
 init OperatorConsentRequest(title: Swift.String, message: Swift.String, confirmTitle: Swift.String, cancelTitle: Swift.String, id: Swift.String, onConfirm: () -> Swift.Void, onCancel: () -> Swift.Void)
@@ -2773,6 +2781,8 @@ var MultiviewHost.appliesAutoLUT: Swift.Bool
 var MultiviewHost.confirmsRecord: Swift.Bool
 var MultiviewHost.editsCameraSettings: Swift.Bool
 var MultiviewHost.pickerGuidance: Swift.String?
+var MultiviewHost.rendersFalseColor: Swift.Bool
+var MultiviewHost.reportsAudioLevels: Swift.Bool
 var MultiviewJournalStorage.load: () -> MultiviewStageJournal.Stage?
 var MultiviewJournalStorage.save: (MultiviewStageJournal.Stage?) -> Swift.Bool
 var MultiviewMember.address: Swift.String
@@ -2821,6 +2831,7 @@ var MultiviewStageActions.perform: (Swift.String, Swift.Int) -> Swift.Void
 var MultiviewStageActions.popupsClosed: () -> Swift.Void
 var MultiviewStageActions.record: (OpenCineMulticam.RecordPlan, Swift.Int?) async -> Swift.Void
 var MultiviewStageActions.recordContext: (Swift.Int?) -> MultiviewRecordContext
+var MultiviewStageActions.toggleFalseColor: () -> Swift.Void
 var MultiviewStageActions.toggleLUT: () -> Swift.Void
 var MultiviewStageButton.action: () -> Swift.Void
 var MultiviewStageButton.enabled: Swift.Bool
@@ -2851,15 +2862,27 @@ var MultiviewStageJournal.Stage.version: Swift.Int
 var MultiviewStageLayout.arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement
 var MultiviewStageLayout.key: Swift.String
 var MultiviewStageLayout.title: Swift.String
+var MultiviewStagePreferences.audioMeters: Swift.Bool
 var MultiviewStagePreferences.clean: Swift.Bool
+var MultiviewStagePreferences.falseColor: Swift.Bool
 var MultiviewStagePreferences.fill: Swift.Bool
+var MultiviewStagePreferences.guideFamily: MonitorPresentation.MonitorGuideFamily
+var MultiviewStagePreferences.guideMask: Swift.Bool
+var MultiviewStagePreferences.guideRatios: Swift.Set<MonitorPresentation.MonitorGuideAspect>
+var MultiviewStagePreferences.guides: Swift.Bool
 var MultiviewStagePreferences.layout: MultiviewStageLayout
 var MultiviewStagePreferences.order: [Swift.Int]
 var MultiviewStagePreferences.selected: Swift.Int
 var MultiviewStagePreferences.toolUsage: MonitorPresentation.MonitorToolUsage
 var MultiviewStagePreferences.toolsExpanded: Swift.Bool
+var MultiviewStageState.audioMeters: Swift.Bool
 var MultiviewStageState.clean: Swift.Bool
+var MultiviewStageState.falseColor: Swift.Bool
 var MultiviewStageState.fill: Swift.Bool
+var MultiviewStageState.guideFamily: MonitorPresentation.MonitorGuideFamily
+var MultiviewStageState.guideMask: Swift.Bool
+var MultiviewStageState.guideRatios: Swift.Set<MonitorPresentation.MonitorGuideAspect>
+var MultiviewStageState.guides: Swift.Bool
 var MultiviewStageState.layout: MultiviewStageLayout
 var MultiviewStageState.layouts: [MultiviewStageLayout]
 var MultiviewStageState.order: [Swift.Int]
@@ -2871,6 +2894,7 @@ var MultiviewStageState.toolsExpanded: Swift.Bool
 var MultiviewStageSurface.body: some SwiftUI.View
 var MultiviewTile.accessibilityValue: Swift.String
 var MultiviewTile.actions: [MultiviewCameraAction]
+var MultiviewTile.audio: OpenCineCore.AudioLevels?
 var MultiviewTile.battery: Swift.Int?
 var MultiviewTile.batteryBarCount: Swift.Int
 var MultiviewTile.batteryBars: Swift.Int?
@@ -2879,6 +2903,7 @@ var MultiviewTile.detail: Swift.String
 var MultiviewTile.failure: Swift.String?
 var MultiviewTile.footnote: Swift.String?
 var MultiviewTile.format: Swift.String
+var MultiviewTile.formatLine: Swift.String
 var MultiviewTile.lut: Swift.Bool
 var MultiviewTile.model: Swift.String
 var MultiviewTile.name: Swift.String
@@ -2891,7 +2916,9 @@ var MultiviewTile.storage: Swift.String
 var MultiviewTile.tally: Swift.String
 var MultiviewTile.tileNote: Swift.String?
 var MultiviewTile.timecode: Swift.String?
+var MultiviewTile.tone: Swift.String?
 var MultiviewTileReadings.accessibilityValue: Swift.String
+var MultiviewTileReadings.audio: OpenCineCore.AudioLevels?
 var MultiviewTileReadings.format: Swift.String
 var MultiviewTileReadings.hasPicture: Swift.Bool
 var MultiviewTileReadings.model: Swift.String
@@ -2901,11 +2928,14 @@ var MultiviewTileReadings.readouts: [MultiviewReadout]
 var MultiviewTileReadings.recordingSeconds: Swift.Int?
 var MultiviewTileReadings.storage: Swift.String
 var MultiviewTileReadings.timecode: Swift.String?
+var MultiviewTileReadings.tone: Swift.String?
 var MultiviewTileStatus.actions: [MultiviewCameraAction]
 var MultiviewTileStatus.detail: Swift.String
 var MultiviewTileStatus.inProgress: Swift.Bool
 var MultiviewTileStatus.text: Swift.String
+var MultiviewToolAvailability.audioSlots: Swift.Set<Swift.Int>
 var MultiviewToolAvailability.cameraSettingsSlots: Swift.Set<Swift.Int>
+var MultiviewToolAvailability.falseColorSlots: Swift.Set<Swift.Int>
 var MultiviewToolAvailability.pictureLUTSlots: Swift.Set<Swift.Int>
 var NearbyCardCopy.name: Swift.String
 var NearbyCardCopy.status: Swift.String

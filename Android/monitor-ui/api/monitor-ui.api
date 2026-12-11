@@ -5759,6 +5759,8 @@ public final class com/opencapture/monitorui/MultiviewPresentationLayout {
 public final class com/opencapture/monitorui/MultiviewPresentationLayout$Companion {
 	public final fun compute (FFLcom/opencapture/monitorui/MultiviewSafeArea;Lcom/opencapture/monitorui/MultiviewArrangement;IFILjava/util/List;)Lcom/opencapture/monitorui/MultiviewPresentationLayout;
 	public static synthetic fun compute$default (Lcom/opencapture/monitorui/MultiviewPresentationLayout$Companion;FFLcom/opencapture/monitorui/MultiviewSafeArea;Lcom/opencapture/monitorui/MultiviewArrangement;IFILjava/util/List;ILjava/lang/Object;)Lcom/opencapture/monitorui/MultiviewPresentationLayout;
+	public final fun picture (Lcom/opencapture/monitorui/MonitorRect;ZF)Lcom/opencapture/monitorui/MonitorRect;
+	public static synthetic fun picture$default (Lcom/opencapture/monitorui/MultiviewPresentationLayout$Companion;Lcom/opencapture/monitorui/MonitorRect;ZFILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorRect;
 	public final fun positions (Ljava/util/List;I)Ljava/util/List;
 }
 

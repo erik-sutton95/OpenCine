@@ -1157,6 +1157,7 @@ static func MonitorZoomPresets.rampLabel(_: Swift.Double) -> Swift.String
 static func MonitorZoomRulerScale.readout(_: Swift.Double) -> Swift.String
 static func MonitorZoomRulerScale.tick(_: Swift.Double) -> Swift.Int
 static func MonitorZoomScale.minorTickPositions() -> [Swift.Double]
+static func MultiviewPresentationLayout.picture(in: MonitorRect, fill: Swift.Bool, aspect: Swift.Double) -> MonitorRect
 static func MultiviewPresentationLayout.positions(_: [Swift.Int], slots: Swift.Int) -> [Swift.Int]
 static func StartupContentLayout.fit(viewportWidth: Swift.Double, viewportHeight: Swift.Double, safeArea: MonitorEdgeInsets) -> StartupContentLayout
 static func StartupDiscoveryPrimaryAction.resolve(hasSelectedCamera: Swift.Bool, isBusy: Swift.Bool, isKnownCamera: Swift.Bool) -> StartupDiscoveryPrimaryAction
