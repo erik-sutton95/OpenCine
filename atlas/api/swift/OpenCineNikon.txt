@@ -167,6 +167,32 @@ case NikonDescriptorReadOutcome.unknown
 case NikonDescriptorReadOutcome.unsupported
 case NikonDialPurpose.cameraControl
 case NikonDialPurpose.presence
+case NikonFocusPullMode.pull
+case NikonFocusPullMode.sequence
+case NikonFocusPullRoute.continuous(Swift.Bool)
+case NikonFocusPullRoute.drivePerPoint
+case NikonFocusPullRoute.unavailable(Swift.String)
+case NikonFocusPullRun.Action.finished(NikonFocusPullRun.Outcome)
+case NikonFocusPullRun.Action.moveArea(Swift.Int, Swift.Double, Swift.Double, Swift.Bool)
+case NikonFocusPullRun.Action.restoreFocusMode(Swift.String)
+case NikonFocusPullRun.Action.setFocusMode(Swift.String)
+case NikonFocusPullRun.Action.wait
+case NikonFocusPullRun.Event.afResult(Swift.Bool)
+case NikonFocusPullRun.Event.cancel
+case NikonFocusPullRun.Event.commandFailed(Swift.String)
+case NikonFocusPullRun.Event.commandSucceeded
+case NikonFocusPullRun.Event.frame(Swift.Bool?)
+case NikonFocusPullRun.Event.nextMark
+case NikonFocusPullRun.Outcome.cancelled
+case NikonFocusPullRun.Outcome.completed
+case NikonFocusPullRun.Outcome.failed(Swift.String)
+case NikonFocusPullRun.Status.finished(NikonFocusPullRun.Outcome)
+case NikonFocusPullRun.Status.holding(Swift.Int)
+case NikonFocusPullRun.Status.landing(Swift.Int)
+case NikonFocusPullRun.Status.moving(Swift.Int)
+case NikonFocusPullRun.Status.preparing
+case NikonFocusPullRun.Status.restoring
+case NikonFocusPullRun.Status.waitingForNext(Swift.Int)
 case NikonFocusRackAccessError.authorityExpired
 case NikonFocusRackAccessError.safetyUnavailable
 case NikonFocusRackDriveMachine.Action.activate
@@ -692,6 +718,12 @@ enum NikonDescriptorOptionOrigin: Equatable, Hashable, RawRepresentable, Sendabl
 enum NikonDescriptorReadOutcome: Equatable, Hashable, RawRepresentable, Sendable
 enum NikonDialPurpose: Equatable, Hashable, Sendable
 enum NikonExposureSettings
+enum NikonFocusPullMode: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum NikonFocusPullRoute: Equatable, Sendable
+enum NikonFocusPullRun.Action: Equatable, Sendable
+enum NikonFocusPullRun.Event: Equatable, Sendable
+enum NikonFocusPullRun.Outcome: Equatable, Sendable
+enum NikonFocusPullRun.Status: Equatable, Sendable
 enum NikonFocusRackAccessError: Equatable, Error, Hashable, LocalizedError, Sendable
 enum NikonFocusRackDriveMachine.Action: Equatable, Sendable
 enum NikonFocusRackDriveOutcome: Equatable, Sendable
@@ -970,6 +1002,14 @@ func NikonDiscoverySources.bonjour(timeout: Swift.Duration) async -> [Discovered
 func NikonDiscoverySources.interfaces() -> [NikonLocalInterface]
 func NikonDiscoverySources.log(_: Swift.String) -> ()
 func NikonDiscoverySources.usbCameras(start: Swift.Bool) async -> [DiscoveredCamera]
+func NikonFocusPullPlan.add(x: Swift.Double, y: Swift.Double) -> NikonFocusPullPoint
+func NikonFocusPullPlan.move(_: Swift.Int, x: Swift.Double, y: Swift.Double) -> ()
+func NikonFocusPullPlan.remove(_: Swift.Int) -> ()
+func NikonFocusPullPlan.removeAll() -> ()
+func NikonFocusPullPlan.setHold(_: Swift.Double, for: Swift.Int) -> ()
+func NikonFocusPullPlan.setNewHold(_: Swift.Double) -> ()
+func NikonFocusPullRun.handle(_: NikonFocusPullRun.Event, now: Swift.Double) -> ()
+func NikonFocusPullRun.next(now: Swift.Double, focusMode: Swift.String?) -> NikonFocusPullRun.Action
 func NikonFocusRackCancellation.requestStop() -> ()
 func NikonFocusRackDriveMachine.next(stopRequested: Swift.Bool) -> NikonFocusRackDriveMachine.Action
 func NikonFocusRackDriveMachine.received(_: PTPResponseCode, rawResponseCode: Swift.UInt16?) -> ()
@@ -1204,6 +1244,8 @@ init NikonDescriptorEvidence(observation: NikonDescriptorObservation, latestAtte
 init NikonDescriptorObservation(outcome: NikonDescriptorReadOutcome, descriptor: NikonScalarPropertyDescriptor?, operation: PTPOperationCode?, response: Swift.UInt16?)
 init NikonDiscovery(dialer: any NikonDialer, sources: any NikonDiscoverySources, now: () -> Foundation.Date)
 init NikonEmbeddedPreviewRange(offset: Swift.UInt32, length: Swift.UInt32, orientation: Swift.UInt16?)
+init NikonFocusPullPlan()
+init NikonFocusPullRun(plan: NikonFocusPullPlan, route: NikonFocusPullRoute, mode: NikonFocusPullMode)
 init NikonFocusRackAccess(isCurrent: () -> Swift.Bool, prepareRun: (Swift.Int64) -> Swift.Bool, requestStop: (Swift.Int64) -> Swift.Void, driveChunk: (Swift.Int64, Swift.Bool, Swift.UInt32) async -> NikonFocusRackDriveOutcome, refreshSafety: () async throws -> NikonFocusRackSafetySnapshot)
 init NikonFocusRackCancellation()
 init NikonFocusRackDriveMachine(cadence: NikonFocusRackCadence)
@@ -1289,7 +1331,7 @@ init PTPIPTransactionCollector()
 init PTPIPTransactionResult(operationResponse: PTPOperationResponse, data: Foundation.Data)
 init PTPLevelAngles(roll: Swift.Double, pitch: Swift.Double, yaw: Swift.Double, hasPitch: Swift.Bool, hasYaw: Swift.Bool)
 init PTPLiveViewAFBox(centerX: Swift.Int, centerY: Swift.Int, width: Swift.Int, height: Swift.Int)
-init PTPLiveViewFocusInfo(coordinateWidth: Swift.Int, coordinateHeight: Swift.Int, focusResult: PTPLiveViewFocusInfo.FocusResult, subjectDetectionActive: Swift.Bool, trackingAFActive: Swift.Bool, selectedBoxIndex: Swift.Int?, boxes: [PTPLiveViewAFBox])
+init PTPLiveViewFocusInfo(coordinateWidth: Swift.Int, coordinateHeight: Swift.Int, focusResult: PTPLiveViewFocusInfo.FocusResult, subjectDetectionActive: Swift.Bool, trackingAFActive: Swift.Bool, selectedBoxIndex: Swift.Int?, boxes: [PTPLiveViewAFBox], focusDriving: Swift.Bool?)
 init PTPLiveViewFrame(jpeg: Foundation.Data, timecode: Timecode?, focus: PTPLiveViewFocusInfo?, isRecording: Swift.Bool?, level: PTPLevelAngles?, sound: PTPLiveViewSoundIndicator?, rotation: PTPLiveViewRotation)
 init PTPLiveViewSoundIndicator(peakLeft: Swift.Int, peakRight: Swift.Int, currentLeft: Swift.Int, currentRight: Swift.Int)
 init PTPObjectInfo(_: Foundation.Data) throws
@@ -1410,6 +1452,10 @@ let NikonDescriptorObservation.response: Swift.UInt16?
 let NikonEmbeddedPreviewRange.length: Swift.UInt32
 let NikonEmbeddedPreviewRange.offset: Swift.UInt32
 let NikonEmbeddedPreviewRange.orientation: Swift.UInt16?
+let NikonFocusPullPoint.id: Swift.Int
+let NikonFocusPullRun.mode: NikonFocusPullMode
+let NikonFocusPullRun.points: [NikonFocusPullPoint]
+let NikonFocusPullRun.route: NikonFocusPullRoute
 let NikonFocusRackAccess.driveChunk: (Swift.Int64, Swift.Bool, Swift.UInt32) async -> NikonFocusRackDriveOutcome
 let NikonFocusRackAccess.isCurrent: () -> Swift.Bool
 let NikonFocusRackAccess.prepareRun: (Swift.Int64) -> Swift.Bool
@@ -1693,6 +1739,7 @@ let PTPLiveViewAFBox.width: Swift.Int
 let PTPLiveViewFocusInfo.boxes: [PTPLiveViewAFBox]
 let PTPLiveViewFocusInfo.coordinateHeight: Swift.Int
 let PTPLiveViewFocusInfo.coordinateWidth: Swift.Int
+let PTPLiveViewFocusInfo.focusDriving: Swift.Bool?
 let PTPLiveViewFocusInfo.focusResult: PTPLiveViewFocusInfo.FocusResult
 let PTPLiveViewFocusInfo.selectedBoxIndex: Swift.Int?
 let PTPLiveViewFocusInfo.subjectDetectionActive: Swift.Bool
@@ -1918,6 +1965,9 @@ static func NikonExposureSettings.descriptors(_: PTPCameraPropertySnapshot, shut
 static func NikonExposureSettings.label(_: OpenCineCore.SettingValue) -> Swift.String?
 static func NikonExposureSettings.reported(_: PTPCameraPropertySnapshot) -> [OpenCineCore.SettingKey : OpenCineCore.SettingValue?]
 static func NikonExposureSettings.shutter(_: Swift.String) -> OpenCineCore.SettingValue?
+static func NikonFocusPullPlan.hold(label: Swift.String) -> Swift.Double?
+static func NikonFocusPullPlan.holdLabel(_: Swift.Double) -> Swift.String
+static func NikonFocusPullRoute.resolve(focusMode: Swift.String?, photography: Swift.Bool) -> NikonFocusPullRoute
 static func NikonGyroCamera.cameraDown(from: PTPLevelAngles?) -> OpenCineGyro.GyroVector3?
 static func NikonGyroCamera.identity(_: NativeCameraIdentity) -> OpenCineGyro.GyroCameraIdentity
 static func NikonGyroCamera.stabilization(from: PTPCameraPropertySnapshot) -> OpenCineGyro.GyroStabilizationState?
@@ -2224,6 +2274,12 @@ static let NikonCameraSession.integration: OpenCineCore.IntegrationID
 static let NikonCapturePopupState.codecStepsHint: Swift.String?
 static let NikonCapturePopupState.kelvinStepsHint: Swift.String?
 static let NikonDiscovery.presenceSweepInterval: Foundation.TimeInterval
+static let NikonFocusPullPlan.defaultHold: Swift.Double
+static let NikonFocusPullPlan.holdOptions: [Swift.Double]
+static let NikonFocusPullPlan.maxPoints: Swift.Int
+static let NikonFocusPullRoute.pullFocusMode: Swift.String
+static let NikonFocusPullRun.landingTimeout: Swift.Double
+static let NikonFocusPullRun.quietLanding: Swift.Double
 static let NikonFocusRackCadence.fastExperimental: NikonFocusRackCadence
 static let NikonFocusRackCadence.standard: NikonFocusRackCadence
 static let NikonFocusRackDriveMachine.readinessPollLimit: Swift.Int
@@ -2373,6 +2429,9 @@ struct NikonControlFacts: Equatable, Sendable
 struct NikonDescriptorEvidence: Equatable, Sendable
 struct NikonDescriptorObservation: Equatable, Sendable
 struct NikonEmbeddedPreviewRange: Equatable, Sendable
+struct NikonFocusPullPlan: Equatable, Sendable
+struct NikonFocusPullPoint: Equatable, Identifiable, Sendable
+struct NikonFocusPullRun: Equatable, Sendable
 struct NikonFocusRackAccess: Sendable
 struct NikonFocusRackCadence: Equatable, Sendable
 struct NikonFocusRackDriveMachine: Sendable
@@ -2594,6 +2653,17 @@ var NikonDescriptorEvidence.latestAttempt: NikonDescriptorObservation
 var NikonDescriptorEvidence.observation: NikonDescriptorObservation
 var NikonDescriptorEvidence.optionOrigin: NikonDescriptorOptionOrigin
 var NikonDescriptorObservation.capability: OpenCineCameraVocabulary.ControlCapability<[Swift.String]>
+var NikonFocusPullMode.label: Swift.String
+var NikonFocusPullPlan.newHold: Swift.Double
+var NikonFocusPullPlan.points: [NikonFocusPullPoint]
+var NikonFocusPullPoint.hold: Swift.Double
+var NikonFocusPullPoint.x: Swift.Double
+var NikonFocusPullPoint.y: Swift.Double
+var NikonFocusPullRoute.canRun: Swift.Bool
+var NikonFocusPullRun.activeIndex: Swift.Int?
+var NikonFocusPullRun.isRunning: Swift.Bool
+var NikonFocusPullRun.missed: [Swift.Int]
+var NikonFocusPullRun.status: NikonFocusPullRun.Status
 var NikonFocusRackAccessError.errorDescription: Swift.String?
 var NikonFocusRackCancellation.isStopRequested: Swift.Bool
 var NikonGyroCameraAdapter.stabilizationSettings: [OpenCineGyro.GyroStabilizationSetting]

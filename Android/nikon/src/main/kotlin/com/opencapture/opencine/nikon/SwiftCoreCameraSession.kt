@@ -1088,18 +1088,21 @@ class SwiftCoreCameraSession internal constructor(
      * no-op instead of replaying stale taps afterward.
      */
     override suspend fun changeAfArea(point: CameraFocusPoint): Boolean {
-        return changeAfAreaAdmitted(point, null)
+        return changeAfAreaAdmitted(point, null, touchFocusStyle)
     }
 
     override suspend fun changeAfArea(
         point: CameraFocusPoint, admission: CameraCommandAdmission,
-    ): Boolean = changeAfAreaAdmitted(point, admission)
+    ): Boolean = changeAfAreaAdmitted(point, admission, touchFocusStyle)
+
+    override suspend fun changeAfArea(point: CameraFocusPoint, style: TouchFocusStyle): Boolean =
+        changeAfAreaAdmitted(point, null, style)
 
     private fun admits(admission: CameraCommandAdmission?): Boolean =
         admission == null || admission.admits(this)
 
     private suspend fun changeAfAreaAdmitted(
-        point: CameraFocusPoint, admission: CameraCommandAdmission?,
+        point: CameraFocusPoint, admission: CameraCommandAdmission?, style: TouchFocusStyle,
     ): Boolean {
         if (!admits(admission)) throw CameraFocusException.CommandRejected
         val requestVersion = focusRequestVersion.incrementAndGet()
@@ -1117,7 +1120,7 @@ class SwiftCoreCameraSession internal constructor(
                 val nativeResult =
                     withContext(cameraCommandDispatcher + NonCancellable) {
                         if (!admits(admission)) throw CameraFocusException.CommandRejected
-                        connectionOwner?.let { core.changeAfArea(it, point, touchFocusStyle) }
+                        connectionOwner?.let { core.changeAfArea(it, point, style) }
                             ?: NikonNative.FOCUS_COMMAND_NO_SESSION
                     }
                 updateRoundTripMeasurement(force = true)
