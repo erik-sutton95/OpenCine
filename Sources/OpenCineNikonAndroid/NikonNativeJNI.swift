@@ -984,6 +984,32 @@
         }
     }
 
+    /// `NikonNative.sessionPowerZoom(direction, speed): Int`; starts the power zoom toward wide
+    /// (1) or tele (2) at a menu speed (-5 to +5), or stops it (0). Returns the focus command
+    /// result codes. OK only says a PZ lens is mounted; the shell reads `FocalLength` for motion.
+    @_cdecl("Java_com_opencapture_opencine_nikon_NikonNative_sessionPowerZoom")
+    public func swiftCoreSessionPowerZoom(
+        env _: UnsafeMutablePointer<JNIEnv?>, this _: jobject?, owner: jlong, direction: jint,
+        speed: jint
+    ) -> jint {
+        guard let session = facadeSessions.session(for: Int64(owner)) else {
+            return FocusCommandResult.noSession.rawValue
+        }
+        let drive: NikonPowerZoomDirection?
+        switch direction {
+        case 0: drive = nil
+        case 1: drive = .wide
+        case 2: drive = .tele
+        default: return FocusCommandResult.unavailable.rawValue
+        }
+        do {
+            try session.powerZoom(drive, speed: Int(speed))
+            return FocusCommandResult.accepted.rawValue
+        } catch {
+            return focusCommandResult(for: error).rawValue
+        }
+    }
+
     /// `NikonNative.sessionResetFocusPoint(): Int`; runs the shared-policy reset
     /// using camera-owned focus metadata and properties only.
     @_cdecl("Java_com_opencapture_opencine_nikon_NikonNative_sessionResetFocusPoint")

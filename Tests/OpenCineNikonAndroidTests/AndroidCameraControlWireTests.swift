@@ -60,6 +60,10 @@ struct AndroidCameraControlWireTests {
         #expect(NikonTouchFocusStyle(wireValue: 1) == .instant)
         #expect(NikonTouchFocusStyle(wireValue: 2) == .cinematic)
         #expect(NikonTouchFocusStyle(wireValue: 9) == .auto)
+        // The focus and zoom block: 65 is Hi-Res Zoom; it needs the body's own Off / On domain.
+        #expect(AndroidCameraControlWire.control(selector: 65) == .hiResZoom)
+        #expect(AndroidCameraControl.hiResZoom.sharedControl == nil)
+        #expect(!AndroidCameraControl.hiResZoom.allowsEncodeWithoutCapabilityDomain)
     }
 
     @Test func photoModeSeedsAndPollsTheStillsPropertySet() {

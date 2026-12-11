@@ -692,6 +692,22 @@
             return .refused(.deviceBusy)
         }
 
+        /// Starts the power zoom toward `direction` at a menu `speed`, or stops it when `direction`
+        /// is nil (`PowerZoomDrive` 0x9464). The body answers OK whenever a PZ lens is mounted,
+        /// moving or not, so the caller confirms motion from `FocalLength`. Throws the body's
+        /// refusal (Access_Denied without a PZ lens or during pixel shift). [verify-on-HW]
+        public func powerZoom(_ direction: NikonPowerZoomDirection?, speed: Int) async throws {
+            let result = try await transact(
+                operationCode: .powerZoomDrive,
+                parameters: NikonPowerZoom.parameters(direction, speed: speed),
+                dataPhase: .noDataOrDataIn
+            )
+            guard result.operationResponse.responseCode == .ok else {
+                throw NativeCameraSessionError.operationRejected(
+                    .powerZoomDrive, result.operationResponse.responseCode)
+            }
+        }
+
         /// Captures this established session with a thread-safe, revocable operator authority.
         /// The caller revokes authority synchronously before enqueueing lifecycle invalidation.
         public func focusRackAccess(

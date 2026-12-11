@@ -38,6 +38,8 @@ enum AndroidCameraControl: Hashable, Sendable {
     /// The camera magnifier (`NikonFocusPunch`): `Off` or a magnification from the body's own
     /// `LiveViewZoomArea` descriptor.
     case focusPunch
+    /// Video menu Hi-Res Zoom (Off / On); offered only when the body lists the property.
+    case hiResZoom
     // Stills / photo-mode controls (photography pickers; the movie controls
     // above stay untouched in photo mode; iOS `CameraPicker.isStillPicker`).
     case stillISO
@@ -93,7 +95,7 @@ enum AndroidCameraControl: Hashable, Sendable {
             // active codec is dual-base even if the MovieBaseISO descriptor has not landed.
             true
         case .whiteBalanceTint, .resolutionFrameRate, .codec, .electronicVR, .movieTone,
-            .focusPunch:
+            .focusPunch, .hiResZoom:
             false
         default:
             // Stills controls skip capability validation outright (`isStillControl`), so this
@@ -140,7 +142,7 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .stillPictureControl: .stillPictureControl
         case .baseISO, .shutterMode, .shutterLock, .whiteBalanceTint,
             .vibrationReduction, .electronicVR, .movieTone, .stillISOAuto, .stillImageArea,
-            .focusPunch:
+            .focusPunch, .hiResZoom:
             // stillISOAuto / stillImageArea are session-local byte writes (no
             // shared label encoder), mirroring iOS's raw property writes.
             nil
@@ -243,6 +245,8 @@ enum AndroidCameraControlWire {
         case 62: return .movieAFTrackingSensitivity
         // 64: Focus Punch, in the focus block that starts at 60 so parallel additions cannot collide.
         case 64: return .focusPunch
+        // 60 and up: the focus and zoom block (60 to 62 AF, 64 Punch, 65 Hi-Res Zoom).
+        case 65: return .hiResZoom
         default: return nil
         }
     }

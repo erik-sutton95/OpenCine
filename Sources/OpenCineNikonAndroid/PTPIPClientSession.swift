@@ -280,6 +280,8 @@ private struct AndroidRawControlCatalog: Sendable {
     var whiteBalanceTints: [(label: String, amberBlue: Int, greenMagenta: Int)] = []
     var vibrationReduction: [AndroidRawControlMode<UInt8>] = []
     var electronicVR: [AndroidRawControlMode<UInt8>] = []
+    /// Hi-Res Zoom Off / On from the body's descriptor; empty on bodies without it.
+    var hiResZoom: [AndroidRawControlMode<UInt8>] = []
     var stabilizationDescriptors: [PTPPropertyCode: NikonDescriptorEvidence] = [:]
     var allowsApertureFallback = false
     var apertureDescriptorProperty: PTPPropertyCode?
@@ -458,6 +460,7 @@ private struct AndroidRawControlCatalog: Sendable {
             electronicVR:
                 recognizedCodec.map(MonitorTextFormat.isRawCodec) == false
                 ? electronicVR.map(\.label) : [],
+            hiResZoom: hiResZoom.map(\.label),
             imageSizes: imageSizes,
             exposureModes: exposureModes.map(\.label),
             userModePrograms: userModePrograms.map(\.label),
@@ -1889,10 +1892,13 @@ public final class PTPIPClientSession: @unchecked Sendable {
             case .operationRejected, .unsupportedProperty:
                 // A per-codec movie tone property and the movie AF speed settings are optional:
                 // a body without one keeps it unknown and must not degrade the whole refresh. So
-                // is the magnifier, which a body refuses outside live view (Not_LiveView).
+                // is the magnifier, which a body refuses outside live view (Not_LiveView), and so
+                // are the power zoom lens flag and Hi-Res Zoom, which only some bodies and lenses
+                // answer.
                 return NikonMovieToneCapability.toneProperties.contains(property)
                     || NikonMovieAutofocus.properties.contains(property)
                     || property == .liveViewZoomArea
+                    || property == .lensTypeML || property == .hiResZoom
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
@@ -2023,6 +2029,8 @@ public final class PTPIPClientSession: @unchecked Sendable {
             refreshAndroidFocusPunchDescriptor,
             // Per-codec movie tone: bodies without these properties reject the describe.
             refreshAndroidMovieToneDescriptors,
+            // Hi-Res Zoom is a video menu item only some bodies have.
+            refreshAndroidHiResZoomDescriptor,
         ]
         var result: AndroidCameraPropertyRefreshResult = .accepted
         for refresh in refreshers {
@@ -2413,6 +2421,15 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 guard value == 0 || value == 1 else { return nil }
                 return PTPCameraPropertyDecoders.onOffLabel(value)
             }
+        }
+    }
+
+    /// Hi-Res Zoom's Off / On domain. No ZR fallback: a body that does not describe it has none.
+    private func refreshAndroidHiResZoomDescriptor() throws {
+        androidControlCatalog.hiResZoom = []
+        let raw = try descriptorEnumValues(.hiResZoom, valueByteCount: 1)
+        androidControlCatalog.hiResZoom = uniqueUInt8Modes(raw) { value in
+            value <= 1 ? NikonHiResZoom.label(raw: value) : nil
         }
     }
 
@@ -3239,6 +3256,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .focusPunch:
             return NikonFocusPunch.step(label: label, in: androidControlCatalog.focusPunchSteps)
                 .map { [NikonFocusPunch.write($0)] } ?? []
+        case .hiResZoom:
+            return uint8DescriptorWrite(
+                label: label,
+                modes: androidControlCatalog.hiResZoom,
+                property: .hiResZoom)
         case .movieTone:
             guard
                 let raw = PTPCameraPropertyDecoders.fileTypeMode(
@@ -3366,6 +3388,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .codec: androidControlCatalog.codecWriteLabels
         case .vibrationReduction: capabilities.vibrationReduction
         case .electronicVR: capabilities.electronicVR
+        case .hiResZoom: capabilities.hiResZoom
         case .movieTone: capabilities.movieToneEditable ? capabilities.movieTones : []
         case .movieAFSpeed: NikonMovieAutofocus.speedOptions
         case .movieAFSpeedApply: NikonMovieAutofocus.applyOptions
@@ -3637,6 +3660,23 @@ public final class PTPIPClientSession: @unchecked Sendable {
         _ = try? executeTransaction(.afDriveCancel)
         settleDeviceReady()
         return .refused(.deviceBusy)
+    }
+
+    /// Starts the power zoom toward `direction` at a menu `speed`, or stops it when `direction` is
+    /// nil (`PowerZoomDrive` 0x9464). OK only says a PZ lens is mounted; `FocalLength` shows the
+    /// motion. A refusal throws `operationRejected`. [verify-on-HW]
+    public func powerZoom(_ direction: NikonPowerZoomDirection?, speed: Int) throws {
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        guard !isMediaModeActive else {
+            throw PTPIPClientSessionError.mediaModeActive
+        }
+        let result = try executeTransaction(
+            .powerZoomDrive, parameters: NikonPowerZoom.parameters(direction, speed: speed))
+        guard result.operationResponse.responseCode == .ok else {
+            throw PTPIPClientSessionError.operationRejected(
+                .powerZoomDrive, result.operationResponse.responseCode)
+        }
     }
 
     /// Cancels the current prepared run before any command lock is acquired.

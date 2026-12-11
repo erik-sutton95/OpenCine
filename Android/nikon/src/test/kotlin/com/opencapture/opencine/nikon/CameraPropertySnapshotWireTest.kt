@@ -46,6 +46,20 @@ class CameraPropertySnapshotWireTest {
         assertTrue(unread.controlCapabilities.options(CameraControl.FOCUS_PUNCH).isEmpty())
     }
 
+    @Test fun powerZoomLensAndHiResZoomCarryTheReadbackAndTheBodysSwitch() {
+        val decoded = CameraPropertySnapshotWire.decode(
+            validPayload() + "\npowerZoomLens\ttrue\nhiResZoom\tOff\noptions.hiResZoom\tOff\u001FOn",
+        ).snapshot
+        assertEquals(true, decoded.powerZoomLens)
+        assertEquals("Off", decoded.hiResZoom)
+        assertEquals(listOf("Off", "On"), decoded.controlCapabilities.options(CameraControl.HI_RES_ZOOM))
+        assertEquals("On", decoded.withOptimisticControlValue(CameraControl.HI_RES_ZOOM, "On").hiResZoom)
+        val unread = CameraPropertySnapshotWire.decode(validPayload()).snapshot
+        assertNull(unread.powerZoomLens)
+        assertNull(unread.hiResZoom)
+        assertTrue(unread.controlCapabilities.options(CameraControl.HI_RES_ZOOM).isEmpty())
+    }
+
     @Test fun retainedDescriptorSurvivesTransientLatestAttemptWithoutInventingLatestMetadata() {
         val payload = validPayload() + "\n" + """
             descriptor.vibrationReduction.outcome	described
