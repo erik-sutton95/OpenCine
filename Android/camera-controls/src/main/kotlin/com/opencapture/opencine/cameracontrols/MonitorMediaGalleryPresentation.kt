@@ -48,7 +48,18 @@ public sealed interface MonitorMediaGalleryFilterAction {
     public data class DateWindow(public val id: String) : MonitorMediaGalleryFilterAction
     public data class Storage(public val id: String) : MonitorMediaGalleryFilterAction
     public data object Reset : MonitorMediaGalleryFilterAction
+    /** The tethered review session row: a scope choice, the Follow Latest switch, a new session. */
+    public data class SessionScope(public val id: String) : MonitorMediaGalleryFilterAction
+    public data object FollowLatest : MonitorMediaGalleryFilterAction
+    public data object NewSession : MonitorMediaGalleryFilterAction
 }
+/** A tethered review session row: scope choices, the selected scope and Follow Latest. */
+public data class MonitorMediaGallerySessionFilter(
+    public val choices: List<MonitorMediaFilterChoice>,
+    public val scope: String?,
+    public val followsLatest: Boolean,
+    public val offersNewSession: Boolean = true,
+)
 public data class MonitorMediaGalleryFilters(
     public val formats: List<String>, public val resolutions: List<String>,
     public val photoSizes: List<MonitorMediaFilterChoice> = emptyList(),
@@ -58,6 +69,8 @@ public data class MonitorMediaGalleryFilters(
     public val photoSizeSelection: Set<String> = emptySet(),
     public val dateWindow: String? = null, public val storageID: String? = null,
     public val dialog: Boolean = false,
+    /** The tethered review session row; null omits it. */
+    public val session: MonitorMediaGallerySessionFilter? = null,
 )
 public data class MonitorMediaGalleryStorage(public val id: String, public val title: String,
     public val summary: String, public val selected: Boolean, public val description: String? = null)
@@ -137,5 +150,15 @@ public fun MonitorMediaGalleryFilterDialog(filters: MonitorMediaGalleryFilters,
             it, filters.dateWindow, onToggle = { id -> action(MonitorMediaGalleryFilterAction.DateWindow(id)) }) },
         storage = filters.storage.takeIf { it.isNotEmpty() }?.let { com.opencapture.monitorui.MonitorMediaStorageChoices(
             it, filters.storageID, onToggle = { id -> action(MonitorMediaGalleryFilterAction.Storage(id)) }) },
-        hasActiveFilters = hasActiveFilters, dialog = true)
+        hasActiveFilters = hasActiveFilters, dialog = true,
+        session = filters.session?.sessionChoices(action))
 }
+
+/** The shared form's SESSION row for [MonitorMediaGallerySessionFilter], routed to [action]. */
+internal fun MonitorMediaGallerySessionFilter.sessionChoices(
+    action: (MonitorMediaGalleryFilterAction) -> Unit,
+): com.opencapture.monitorui.MonitorMediaSessionChoices =
+    com.opencapture.monitorui.MonitorMediaSessionChoices(choices, scope, followsLatest,
+        onSelect = { action(MonitorMediaGalleryFilterAction.SessionScope(it)) },
+        onToggleFollowLatest = { action(MonitorMediaGalleryFilterAction.FollowLatest) },
+        onNewSession = if (offersNewSession) ({ action(MonitorMediaGalleryFilterAction.NewSession) }) else null)

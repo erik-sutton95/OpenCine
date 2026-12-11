@@ -50,7 +50,8 @@ public class NikonAndroidGalleryProjectionPolicy(
                     "JPEG" -> MonitorMediaProjectionPair(pairKey(item), MonitorMediaProjectionPairRole.PREFERRED)
                     "NEF" -> MonitorMediaProjectionPair(pairKey(item), MonitorMediaProjectionPairRole.COMPANION)
                     else -> null
-                }, localEligible = null, rating = null)
+                }, localEligible = null, rating = null,
+                captureStamp = MonitorMediaCaptureStamp.normalized(clip.captureDate))
         }
         return MonitorMediaProjectionCategoryFacts(rows, offered(scoped.map { it.clip }, today))
     }

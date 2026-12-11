@@ -22,6 +22,8 @@ public data class MonitorMediaProjectionFacts(
     public val pair: MonitorMediaProjectionPair? = null,
     public val localEligible: Boolean? = null,
     public val rating: Int? = null,
+    /** Camera-clock capture time ([MonitorMediaCaptureStamp]); null when unknown. */
+    public val captureStamp: String? = null,
 )
 
 public data class MonitorMediaProjectionOffered(
@@ -51,6 +53,11 @@ public data class MonitorMediaProjectionRequest(
     public val storage: String? = null,
     public val requireLocal: Boolean = false,
     public val selectionScope: MonitorMediaProjectionSelectionScope = MonitorMediaProjectionSelectionScope.REPRESENTATIVES,
+    /**
+     * A tether session scope: only captures stamped at or after this
+     * ([MonitorMediaTetherSession.capturedSince]). Unknown capture times do not match.
+     */
+    public val capturedSince: String? = null,
 )
 
 /** Immutable source policy stages only. The projection owner performs the complete common pipeline. */
@@ -157,7 +164,8 @@ public object MonitorMediaProjection {
             matches(request.photoSizes, row.photoSize) &&
             (request.dateWindow?.let { row.dateWindows?.contains(it) == true } ?: true) &&
             (request.storage?.let { row.storageMembership?.contains(it) == true } ?: true) &&
-            (!request.requireLocal || row.localEligible == true)
+            (!request.requireLocal || row.localEligible == true) &&
+            (request.capturedSince?.let { since -> row.captureStamp?.let { it >= since } == true } ?: true)
     }
 
     private fun admitGroups(
