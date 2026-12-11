@@ -2630,6 +2630,8 @@ public final class com/opencapture/opencine/nikon/NikonMediaDeletionPlan {
 	public static synthetic fun copy$default (Lcom/opencapture/opencine/nikon/NikonMediaDeletionPlan;Ljava/util/List;IIIILjava/lang/Object;)Lcom/opencapture/opencine/nikon/NikonMediaDeletionPlan;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBackupCount ()I
+	public final fun getCaptureCount ()I
+	public final fun getFileCount ()I
 	public final fun getMasterCount ()I
 	public final fun getPairCount ()I
 	public final fun getTargets ()Ljava/util/List;
