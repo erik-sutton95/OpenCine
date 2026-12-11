@@ -3,6 +3,7 @@ package com.opencapture.opencine.media
 import java.nio.channels.ClosedChannelException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
@@ -43,6 +44,40 @@ class ProgressiveMediaCacheTest {
         partial.append(1, byteArrayOf(3)); partial.complete()
         assertContentEquals(byteArrayOf(2, 3), Files.readAllBytes(partial.finalPath))
         assertContentEquals(byteArrayOf(8), Files.readAllBytes(foreign))
+    }
+
+    @Test fun limitEvictsLeastRecentlyUsedCompletedFilesAndKeepsWhatIsInUse() = withCache { _, cache ->
+        val oldest = completed(cache, "A.MOV", 300, usedAt = 1_000)
+        val playing = completed(cache, "B.MOV", 300, usedAt = 2_000)
+        val exporting = completed(cache, "C.MOV", 300, usedAt = 3_000)
+        val newest = completed(cache, "D.MOV", 300, usedAt = 4_000)
+        val downloading = cache.openEntry("camera", ProgressiveMediaCacheIdentity("E.MOV", "E.MOV"), 400)
+        downloading.append(0, ByteArray(200))
+        val exportAddress = cache.libraryRelativeAddress("camera", ProgressiveMediaCacheIdentity("C.MOV", "C.MOV"))
+        playing.reader().use { reader ->
+            reader.openAt(0)
+            // 1400 bytes over a 900-byte limit: the playing, exporting and downloading files stay.
+            val result = cache.evictCompletedEntries(900, setOf(exportAddress))
+            assertEquals(2, result.removedCompleteEntryCount)
+            assertEquals(600L, result.removedCompleteBytes)
+            assertEquals(1, result.preservedIncompleteEntryCount)
+        }
+        assertFalse(Files.exists(oldest.finalPath))
+        assertFalse(Files.exists(newest.finalPath))
+        assertTrue(Files.exists(playing.finalPath))
+        assertTrue(Files.exists(exporting.finalPath))
+        assertTrue(Files.exists(downloading.partialPath))
+        assertNull(cache.completedEntryOrNull("camera", ProgressiveMediaCacheIdentity("A.MOV", "A.MOV"), 300))
+        assertEquals(0, cache.evictCompletedEntries(900).removedCompleteEntryCount)
+    }
+
+    @Test fun openingACachedFileCountsAsUsingIt() = withCache { _, cache ->
+        val watched = completed(cache, "A.MOV", 300, usedAt = 1_000)
+        val untouched = completed(cache, "B.MOV", 300, usedAt = 2_000)
+        watched.reader().use { it.openAt(0) }
+        cache.evictCompletedEntries(300)
+        assertTrue(Files.exists(watched.finalPath))
+        assertFalse(Files.exists(untouched.finalPath))
     }
 
     @Test fun readerCloseWakesWaitAndLeavesTransferWritable() = withCache { _, cache ->
@@ -89,6 +124,13 @@ class ProgressiveMediaCacheTest {
             repeat(10) { entry.append(1_000_000L + it * 50_000L, ByteArray(50_000)); now += 100 }
             assertEquals("500 KB/s", entry.transferRate()?.label)
         } finally { Files.walk(root).use { it.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) } }
+    }
+
+    private fun completed(cache: ProgressiveMediaCache, name: String, size: Int, usedAt: Long): ProgressiveMediaCacheEntry {
+        val entry = cache.openEntry("camera", ProgressiveMediaCacheIdentity(name, name), size.toLong())
+        entry.append(0, ByteArray(size)); entry.complete()
+        Files.setLastModifiedTime(entry.finalPath, FileTime.fromMillis(usedAt))
+        return entry
     }
 
     private fun withCache(block: (Path, ProgressiveMediaCache) -> Unit) {

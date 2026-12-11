@@ -14,8 +14,10 @@ struct MediaTransferPumpTests {
             host: "127.0.0.1", port: server.port, timeoutMilliseconds: 2_000)
     }
 
-    @Test func streamsStandardObjectIntoOrderedChunks() throws {
-        let chunkSize = Int(PTPObjectTransferCursor.defaultChunkSize)
+    /// Over Wi-Fi (PTP-IP) each read is 1 MiB, as on iOS, so one transaction stays under the
+    /// live-view deadline instead of stalling the picture behind a 4 MiB read.
+    @Test func streamsStandardObjectIntoOrderedWiFiSizedChunks() throws {
+        let chunkSize = 1 << 20
         let payload = Data((0..<(chunkSize * 2 + 37)).map { UInt8(truncatingIfNeeded: $0) })
         let object = mediaObject(handle: 0x2001, payload: payload)
         var options = FakeZRServer.Options()

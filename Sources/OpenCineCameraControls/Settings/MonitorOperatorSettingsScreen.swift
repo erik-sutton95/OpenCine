@@ -145,7 +145,24 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         }
     }
 
-    private func page(_ source: MonitorOperatorSettingsConfiguration<Looks>, safeArea: EdgeInsets) -> some View {
+    /// The display owner's REC border switch, when the app stores it.
+    private var recordingBorderToggle: MonitorSettingsToggle? {
+        guard operatorSession.offersRecordingBorderSwitch else { return nil }
+        let session = operatorSession
+        return MonitorSettingsToggle(value: Binding(get: { session.recordingBorder }, set: { session.recordingBorder = $0 }),
+            help: MonitorSettingsCopy.recordingBorder)
+    }
+
+    /// The display owner's device battery switch, when the app stores it.
+    private var deviceBatteryToggle: MonitorSettingsToggle? {
+        guard operatorSession.offersDeviceBatterySwitch else { return nil }
+        let session = operatorSession
+        return MonitorSettingsToggle(value: Binding(get: { session.deviceBattery }, set: { session.deviceBattery = $0 }),
+            help: MonitorSettingsCopy.deviceBattery)
+    }
+
+    private func page(_ configured: MonitorOperatorSettingsConfiguration<Looks>, safeArea: EdgeInsets) -> some View {
+        let source = configured.withRecordingBorder(recordingBorderToggle).withDeviceBattery(deviceBatteryToggle)
         let hasLibrary = library != nil
         return MonitorSettingsPage(safeArea: safeArea, brand: brand, selection: selectedTab,
             tabs: source.tabs(library: hasLibrary), isLive: source.isLive, phaseLabel: source.phase,
@@ -267,8 +284,12 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         _ source: MonitorOperatorSettingsConfiguration<Looks>) -> some View {
         switch row {
         case .hdrPanel:
-            if let hdr = source.display.hdr {
-                MonitorPanelSettings(hdrDisplay: hdr.value, help: hdr.help, feedback: source.feedback)
+            if source.display.hdr != nil || source.display.recordingBorder != nil || source.display.deviceBattery != nil {
+                MonitorPanelSettings(hdrDisplay: source.display.hdr?.value, help: source.display.hdr?.help ?? "",
+                    recordingBorder: source.display.recordingBorder?.value,
+                    recordingBorderHelp: source.display.recordingBorder?.help ?? "",
+                    deviceBattery: source.display.deviceBattery?.value,
+                    deviceBatteryHelp: source.display.deviceBattery?.help ?? "", feedback: source.feedback)
             }
         case .displaySections:
             MonitorOperatorDisplaySections(modes: operatorSession.modes, chrome: displayValue, assist: assist,
@@ -303,7 +324,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
             if let cache = source.cache ?? libraryCache(source) {
                 MonitorSettingsCapturedCache(source: cache.source, cacheOriginals: cache.cacheOriginals?.value,
                     cacheHelp: cache.cacheOriginals?.help ?? "", clearHelp: cache.clearHelp, feedback: source.feedback,
-                    scopeHelp: cache.scopeHelp, confirmationMessage: cache.confirmationMessage)
+                    scopeHelp: cache.scopeHelp, confirmationMessage: cache.confirmationMessage, limit: cache.limit)
             }
         }
     }
@@ -560,6 +581,7 @@ struct MonitorSettingsCapturedCache: View {
     let feedback: () -> Void
     var scopeHelp: String? = nil
     var confirmationMessage: String? = nil
+    var limit: Binding<MediaCacheLimit>? = nil
     @State private var model = MonitorSettingsCacheModel()
     private struct Request: Equatable { let identity: MonitorSettingsCacheIdentity; let revision: UInt64 }
     private var request: Request { .init(identity: source.identity, revision: source.revision) }
@@ -569,7 +591,8 @@ struct MonitorSettingsCapturedCache: View {
     var body: some View {
         MonitorCacheSettings(cacheOriginals: cacheOriginals, sizeLabel: sizeLabel, clearing: model.clearing,
             cacheHelp: cacheHelp, scopeHelp: scopeHelp ?? Self.scopeHelpText,
-            clearHelp: clearHelp, feedback: feedback, clear: model.requestClear, clearSummary: model.clearSummary)
+            clearHelp: clearHelp, feedback: feedback, clear: model.requestClear, clearSummary: model.clearSummary,
+            cacheLimit: limit)
         .confirmationDialog("Clear cache?", isPresented: confirm, titleVisibility: .visible) {
             Button("Clear", role: .destructive, action: model.clear)
             Button("Cancel", role: .cancel, action: model.cancelConfirmation)

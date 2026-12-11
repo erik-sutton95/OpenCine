@@ -28,7 +28,8 @@
                 Copy.backToMedia, Copy.favorite, Copy.clipInformation, Copy.share, Copy.delete,
                 Copy.backFifteen, Copy.transport(reachedEnd: false, playing: false),
                 Copy.forwardFifteen,
-                Copy.conformPreview, Copy.muteToggle(muted: false), Copy.loop, Copy.hideControls,
+                Copy.conformPreview, Copy.muteToggle(muted: false), Copy.loop, Copy.rotatePicture,
+                Copy.hideControls,
                 Copy.previousClip, Copy.nextClip, Copy.position,
             ] {
                 _ = try await fixture.element(label: label)
@@ -39,6 +40,14 @@
             XCTAssertEqual(position.accessibilityValue, Copy.positionValue(seconds: 7.9))
             let hide = try await fixture.element(label: Copy.hideControls)
             XCTAssertEqual(hide.accessibilityHint, Copy.hideControlsHint)
+            // #468: ROT reads the picture's turn and steps it a quarter clockwise per activation.
+            let rotate = try await fixture.element(label: Copy.rotatePicture)
+            XCTAssertEqual(rotate.accessibilityValue, MonitorQuarterTurn.upright.spokenValue)
+            try await fixture.activate(label: Copy.rotatePicture)
+            let turned = await HostedCondition.wait {
+                fixture.value(label: Copy.rotatePicture) == MonitorQuarterTurn.clockwise.spokenValue
+            }
+            XCTAssertTrue(turned, "ROT must turn the picture a quarter clockwise")
 
             try await fixture.activate(label: Copy.conformPreview)
             _ = try await fixture.element(label: Copy.conformTitle, button: false)
@@ -296,6 +305,12 @@
         var labels: [String] {
             layout()
             return Self.leaves(host.view).compactMap(\.accessibilityLabel)
+        }
+
+        /// The current accessibility value of the first element with `label`.
+        func value(label: String) -> String? {
+            layout()
+            return Self.leaves(host.view).first { $0.accessibilityLabel == label }?.accessibilityValue
         }
 
         func element(label: String, button: Bool = true) async throws -> NSObject {

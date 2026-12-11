@@ -285,6 +285,27 @@
             }
         }
 
+        @Test func heldRemoteModeSurvivesEveryReturnToPCCameraMode() async throws {
+            let transport = Transport()
+            let session = try await makeSession(transport)
+            await transport.clear()
+            try await session.changeCameraMode(remote: true)
+            try await session.changeCameraMode(remote: false)
+            #expect(await transport.calls.map(\.parameters) == [[1], [0]])
+            #expect(!session.holdsRemoteMode)
+
+            await transport.clear()
+            try await session.holdRemoteMode()
+            #expect(session.holdsRemoteMode)
+            // A burst bracket closing or a photo re-entry would hand the values back to the dials.
+            try await session.changeCameraMode(remote: false)
+            try await session.changeCameraMode(remote: true)
+            let calls = await transport.calls
+            #expect(calls.map(\.operation) == [.changeCameraMode, .changeCameraMode])
+            #expect(calls.map(\.parameters) == [[1], [1]])
+            session.close()
+        }
+
         private func makeSession(_ transport: Transport) async throws -> NativeCameraSession {
             try await NativeCameraSession.establish(
                 transport: transport, host: "usb:watch-admission", cameraName: "Same name",

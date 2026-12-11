@@ -56,7 +56,9 @@
                     case .ended: store.endDrag(bounds: canvas)
                     case .cancelled(let retiredCanvas): store.cancelDrag(bounds: retiredCanvas)
                     }
-                }, onResize: { store.setScale($0) }, onOpenOptions: onOpenOptions,
+                }, onResize: { store.setScale($0) },
+                // #469: double-tap returns to the automatic size; pinch resizes like the corner.
+                onResetSize: { store.resetScale() }, onOpenOptions: onOpenOptions,
                 onConfirm: onConfirm,
                 content: content)
         }

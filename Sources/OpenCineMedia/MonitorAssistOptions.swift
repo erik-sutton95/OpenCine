@@ -73,6 +73,49 @@ public enum MonitorZebraPaint: String, CaseIterable, Codable, Sendable, Identifi
     }
 }
 
+/// What the midtone zebra marks (#470): the operator's own level (a skin tone, say) or the
+/// source's calibrated 18% grey, which moves with the curve and the clip warning. Kotlin twin
+/// `MonitorZebraMidtoneTarget`.
+public enum MonitorZebraMidtoneTarget: String, CaseIterable, Codable, Sendable, Identifiable {
+    case level = "Level"
+    case middleGray = "Mid grey"
+    public var id: String { rawValue }
+
+    /// The stripe colour this target starts with: amber for a level, green for grey.
+    public var defaultPaint: MonitorZebraPaint { self == .level ? .amber : .green }
+
+    /// The midtone to stripe on the monitor axis: the operator's level, or the source's grey.
+    public func monitorIRE(level: Double, middleGrayIRE: Double) -> Double {
+        self == .level ? level : middleGrayIRE
+    }
+
+    /// The paint after switching to this target: a zone still on the other target's default
+    /// colour takes this target's default; an operator's own colour stays.
+    public func paint(switchingFrom current: MonitorZebraPaint) -> MonitorZebraPaint {
+        let other: Self = self == .level ? .middleGray : .level
+        return current == other.defaultPaint ? defaultPaint : current
+    }
+
+    /// 18% grey of `transfer` on the monitor axis zebras and FALSE ride (WAVE IRE for that ceiling).
+    public static func middleGrayIRE(transfer: MonitorTransfer, clipByte: Int) -> Double {
+        ScopeDisplayScale.monitorPercent(
+            transfer.middleGrayEncoded, transfer: transfer, clipByte: clipByte)
+    }
+}
+
+/// What the LIGHTS meter draws (the EXPO choice, #470): the crush and clip lamps, the balance
+/// posts between them, or both. Kotlin twin `MonitorTrafficLightsDisplay`.
+public enum MonitorTrafficLightsDisplay: String, CaseIterable, Codable, Sendable, Identifiable {
+    case both = "Both"
+    case lights = "Lights"
+    case posts = "Posts"
+    public var id: String { rawValue }
+    /// Whether the crush and clip lamps are drawn.
+    public var showsLights: Bool { self != .posts }
+    /// Whether the balance posts are drawn.
+    public var showsPosts: Bool { self != .lights }
+}
+
 /// Persisted compensation identities are shared by histogram and traffic-light meters.
 public enum MonitorCrushClipCompensation: Int, CaseIterable, Codable, Sendable, Identifiable {
     case zero = 0

@@ -75,6 +75,28 @@ class NikonMediaDeletionPlanTest {
         assertEquals(0, plan.pairCount)
     }
 
+    /** The confirmation states captures and files: a RAW+JPEG pair is one capture and two files. */
+    @Test fun countsCapturesAndTheFilesTheyRemove() {
+        val jpeg = still(1, "DSC_0001.JPG")
+        val raw = still(2, "DSC_0001.NEF")
+        val backupJpeg = still(21, "DSC_0001.JPG", storageId = 2)
+        val backupRaw = still(22, "DSC_0001.NEF", storageId = 2)
+        val proxy = still(5, "A001_0001.MP4", captureDate = "20260714T111000")
+        val master = still(6, "A001_0001.R3D", captureDate = "20260714T111000")
+        val movie = still(7, "C0001.MOV", captureDate = "20260714T112000")
+        val catalog = listOf(jpeg, raw, backupJpeg, backupRaw, proxy, master, movie)
+        val plan = NikonMediaDeletionPlan.of(catalog, listOf(jpeg, proxy, movie), oneBucket)
+        assertEquals(3, plan.captureCount)
+        assertEquals(7, plan.fileCount)
+        // Selecting a copy the plan already took along adds no capture.
+        val again = NikonMediaDeletionPlan.of(catalog, listOf(jpeg, backupJpeg, raw), oneBucket)
+        assertEquals(1, again.captureCount)
+        assertEquals(4, again.fileCount)
+        val single = NikonMediaDeletionPlan.of(catalog, listOf(movie), oneBucket)
+        assertEquals(1, single.captureCount)
+        assertEquals(1, single.fileCount)
+    }
+
     @Test fun undatedClipsNeverTwin() {
         val jpeg = still(1, "DSC_0003.JPG", captureDate = "")
         val plan = NikonMediaDeletionPlan.of(listOf(jpeg, still(2, "DSC_0003.NEF", storageId = 2, captureDate = "")),

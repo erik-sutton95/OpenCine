@@ -81,9 +81,9 @@
         @MainActor
         public static func longPressMenu(
             options: Binding<MonitorHistogramOptions>, haptics: OperatorHaptics,
-            compact: Bool = false
+            compact: Bool = false, opacity: Binding<MonitorScopeOpacity>? = nil
         ) -> HistogramLongPressMenu {
-            HistogramLongPressMenu(options: options, haptics: haptics, compact: compact)
+            HistogramLongPressMenu(options: options, haptics: haptics, compact: compact, opacity: opacity)
         }
 
         /// Binds the shared histogram store. Crush/clip compensation is also written to
@@ -105,7 +105,7 @@
                         }
                     }
                 ),
-                haptics: haptics, compact: compact
+                haptics: haptics, compact: compact, opacity: assist.scopeOpacityBinding
             )
         }
 
@@ -130,14 +130,17 @@
         @Binding public var options: MonitorHistogramOptions
         public var haptics: OperatorHaptics
         public var compact: Bool = false
+        /// The plate opacity shared by every scope (#469); nil hides the row.
+        public var opacity: Binding<MonitorScopeOpacity>?
 
         public init(
             options: Binding<MonitorHistogramOptions>, haptics: OperatorHaptics,
-            compact: Bool = false
+            compact: Bool = false, opacity: Binding<MonitorScopeOpacity>? = nil
         ) {
             _options = options
             self.haptics = haptics
             self.compact = compact
+            self.opacity = opacity
         }
         public var body: some View { assistMenu }
 
@@ -152,7 +155,8 @@
                         options.crushClipCompensation = $0
                     }), trafficHelp: HistogramAssist.trafficLightsHelp,
                 compensationHelp: HistogramAssist.compensationHelp, compact: compact,
-                trafficFeedback: { haptics.selection() })
+                trafficFeedback: { haptics.selection() }, guides: $options.guides,
+                opacity: opacity)
         }
     }
 #endif

@@ -180,6 +180,36 @@
         }
     }
 
+    extension USBEstablishSequenceTests {
+        /// #429: a body recording a movie refuses OpenSession with Access_Denied (0x200F), Nikon
+        /// MTP spec (ZR), section 6.2; establish names that refusal so the recovery waits.
+        @Test("OpenSession refused while the camera records throws the recording refusal")
+        func openSessionRefusedWhileRecording() async {
+            let transport = ScriptedUSBTransport { operation, _ in
+                if operation == .openSession {
+                    return PTPIPTransactionResult(
+                        operationResponse: try PTPOperationResponse(
+                            payloadBytes: ByteCoding.uint16LE(0x200F) + ByteCoding.uint32LE(0)),
+                        data: Data())
+                }
+                throw NativeCameraSessionError.connectionFailed("probe failed")
+            }
+
+            do {
+                _ = try await NativeCameraSession.establish(
+                    transport: transport,
+                    host: "usb:zr-handshake-tests",
+                    cameraName: "Nikon ZR",
+                    requestPairing: false
+                )
+                Issue.record("establish opened a session the camera refused")
+            } catch {
+                #expect(NativeCameraSessionError.isCameraRecording(error), "\(error)")
+            }
+            #expect(transport.didClose)
+        }
+    }
+
     private final class StageLog: @unchecked Sendable {
         private let lock = NSLock()
         private var values: [String] = []

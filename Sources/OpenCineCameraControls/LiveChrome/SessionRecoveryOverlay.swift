@@ -19,12 +19,17 @@
         var recoveryProgressDetail: String { get }
         /// The likely cause the paused card names, when the app can tell; nil names none.
         var recoveryDropSuspect: SessionDropSuspect? { get }
+        /// The camera was still rolling when the link dropped, or refused the reconnect because
+        /// it records (`SessionRecoveryEpisode.Snapshot.cameraRecording`): the card says the take
+        /// is safe (#429).
+        var recoveryCameraRecording: Bool { get }
         func retrySessionRecovery()
         func exitMonitorToOperatorMenu()
     }
 
     extension SessionRecoveryHost {
         public var recoveryDropSuspect: SessionDropSuspect? { nil }
+        public var recoveryCameraRecording: Bool { false }
     }
 
     /// Recovery card over a held live-view frame after an established session dropped. A camera
@@ -67,13 +72,16 @@
                     statusIcon(state: state)
                         .frame(width: 26)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(SessionRecoveryCopy.title(state))
+                        Text(
+                            SessionRecoveryCopy.title(
+                                state, cameraRecording: host.recoveryCameraRecording))
                             .font(MonitorTheme.font(16, weight: .semibold))
                             .foregroundStyle(Host.Palette.text)
                         Text(
                             SessionRecoveryCopy.detail(
                                 state, deviceName: host.recoveryDeviceName,
-                                dropSuspect: host.recoveryDropSuspect)
+                                dropSuspect: host.recoveryDropSuspect,
+                                cameraRecording: host.recoveryCameraRecording)
                         )
                         .font(MonitorTheme.font(12, weight: .medium))
                         .foregroundStyle(Host.Palette.muted)
