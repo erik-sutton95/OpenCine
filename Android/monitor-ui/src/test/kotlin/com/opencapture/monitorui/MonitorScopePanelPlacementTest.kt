@@ -118,4 +118,21 @@ class MonitorScopePanelPlacementTest {
             MonitorScopeRect(0f, 0f, 100f, 50f))
         assertTrue(point.x.isFinite() && point.y.isFinite())
     }
+
+    /** #469 pinch. Swift mirror: MonitorScopeSizingTests `pinchScalesFromTheStartSizeWithinTheCornerRange`. */
+    @Test fun pinchScalesFromTheStartSizeWithinTheCornerRange() {
+        assertEquals(1.25, MonitorScopePanelMath.pinchedScale(1.0, 1.25f), 1e-6)
+        assertEquals(0.72, MonitorScopePanelMath.pinchedScale(0.8, 0.9f), 1e-6)
+        assertEquals(MonitorScopePanelMath.SCALE_MAX, MonitorScopePanelMath.pinchedScale(1.2, 4f))
+        assertEquals(MonitorScopePanelMath.SCALE_MIN, MonitorScopePanelMath.pinchedScale(0.8, 0.1f))
+        assertEquals(1.1, MonitorScopePanelMath.pinchedScale(1.1, Float.NaN))
+        assertEquals(1.1, MonitorScopePanelMath.pinchedScale(1.1, 0f))
+        assertEquals(1.1, MonitorScopePanelMath.pinchedScale(1.1, Float.POSITIVE_INFINITY))
+    }
+
+    /** #469: Android has no automatic size, so double-tap returns a scope to the default scale. */
+    @Test fun doubleTapResetsToTheDefaultScale() {
+        assertEquals(1.0, MonitorScopePanelMath.DEFAULT_SCALE)
+        assertEquals(MonitorScopePanelMath.DEFAULT_SCALE, MonitorScopePanelMath.clampedScale(MonitorScopePanelMath.DEFAULT_SCALE))
+    }
 }

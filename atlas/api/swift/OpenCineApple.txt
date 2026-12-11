@@ -647,8 +647,9 @@ static func LiveViewPresentTiming.sampleTiming(frameIndex: Swift.Int64) -> CoreM
 static func MediaCellVideoFrames.durationSeconds(at: Foundation.URL) -> Swift.Double?
 static func MediaCellVideoFrames.poster(at: Foundation.URL) -> UIKit.UIImage?
 static func MonitorAssistEngine.armedCube(_: MonitorImageEffects) -> OpenCineMedia.CubeLUT?
-static func MonitorAssistEngine.minInterval(activeScopeCount: Swift.Int, thermalState: Foundation.ProcessInfo.ThermalState) -> Foundation.TimeInterval
+static func MonitorAssistEngine.minInterval(activeScopeCount: Swift.Int, thermalState: Foundation.ProcessInfo.ThermalState, lowPowerMode: Swift.Bool) -> Foundation.TimeInterval
 static func MonitorAssistEngine.thermalMultiplier(_: Foundation.ProcessInfo.ThermalState) -> Swift.Double
+static func MonitorAssistEngine.thermalMultiplier(_: Foundation.ProcessInfo.ThermalState, lowPowerMode: Swift.Bool) -> Swift.Double
 static func MonitorBlockArtifactCompositor.applyDither(to: CoreImage.CIImage, settings: OpenCineMedia.MonitorBlockDither, extent: CoreFoundation.CGRect) -> CoreImage.CIImage
 static func MonitorBlockArtifactCompositor.applyFlatSmoothing(to: CoreImage.CIImage, settings: OpenCineMedia.MonitorBlockSmoothing, extent: CoreFoundation.CGRect) -> CoreImage.CIImage
 static func MonitorFrameBaker.bakeSize(source: CoreFoundation.CGSize, drawable: CoreFoundation.CGSize) -> CoreFoundation.CGSize
@@ -941,6 +942,7 @@ var MonitorImageEffects.peaking: Swift.Bool
 var MonitorImageEffects.peakingColor: MonitorRGB
 var MonitorImageEffects.peakingGateScale: Swift.Double
 var MonitorImageEffects.peakingSensitivity: MonitorPeakingSensitivity
+var MonitorImageEffects.splitBoundary: Swift.Double
 var MonitorImageEffects.splitComparison: Swift.Bool
 var MonitorImageEffects.splitVertical: Swift.Bool
 var MonitorImageEffects.transfer: OpenCineMedia.MonitorTransfer
@@ -1106,6 +1108,7 @@ var MonitorUIImageGraph.dither: OpenCineMedia.MonitorBlockDither?
 var MonitorUIImageGraph.look: MonitorUIImageLook
 var MonitorUIImageGraph.peaking: MonitorPeakingOverlay?
 var MonitorUIImageGraph.smoothing: OpenCineMedia.MonitorBlockSmoothing?
+var MonitorUIImageGraph.splitBoundary: Swift.Double
 var MonitorUIImageGraph.zebra: MonitorCodeZebraSpec?
 var MonitorUpscaler.isSupportedOnThisDevice: Swift.Bool
 var MonitorUpscalerPreference.presentsSuperResolutionInput: Swift.Bool
