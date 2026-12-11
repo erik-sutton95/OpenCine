@@ -174,6 +174,11 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case movieFocusMeteringMode = 0xD1F8  // libgphoto2 names this `MovieAfAreaMode`
     case afSubjectDetection = 0x0001_D005
     case movieAFSubjectDetection = 0x0001_D006
+    // Movie AF speed and tracking (custom settings). Nikon MTP spec: same codes, types and ranges
+    // on every Z body; none can be written during video recording. See `NikonMovieAutofocus`.
+    case movieAFSpeed = 0xD17C  // INT8 range: -5 slow to +5 fast, default 0
+    case movieAFSpeedWhenToApply = 0xD17D  // UINT8: 0 always, 1 only while recording
+    case movieAFTrackingSensitivity = 0xD17E  // UINT8 range: 1 high to 7 low, default 4
 
     // Audio + stabilisation. Value tables are app-decoded. [verify-on-HW]
     case movMicrophone = 0xD0A2

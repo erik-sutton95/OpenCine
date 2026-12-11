@@ -964,6 +964,26 @@
         }
     }
 
+    /// `NikonNative.sessionChangeAfAreaWithStyle(owner, x, y, style): Int`; the same AF move with
+    /// the operator's touch focus style (0 Auto, 1 Instant, 2 Cinematic; anything else is Auto).
+    @_cdecl("Java_com_opencapture_opencine_nikon_NikonNative_sessionChangeAfAreaWithStyle")
+    public func swiftCoreSessionChangeAfAreaWithStyle(
+        env _: UnsafeMutablePointer<JNIEnv?>, this _: jobject?, owner: jlong, x: jint, y: jint,
+        style: jint
+    ) -> jint {
+        guard let session = facadeSessions.session(for: Int64(owner)) else {
+            return FocusCommandResult.noSession.rawValue
+        }
+        guard x >= 0, y >= 0 else { return FocusCommandResult.unavailable.rawValue }
+        do {
+            try session.changeAfArea(
+                x: UInt32(x), y: UInt32(y), style: NikonTouchFocusStyle(wireValue: Int(style)))
+            return FocusCommandResult.accepted.rawValue
+        } catch {
+            return focusCommandResult(for: error).rawValue
+        }
+    }
+
     /// `NikonNative.sessionResetFocusPoint(): Int`; runs the shared-policy reset
     /// using camera-owned focus metadata and properties only.
     @_cdecl("Java_com_opencapture_opencine_nikon_NikonNative_sessionResetFocusPoint")

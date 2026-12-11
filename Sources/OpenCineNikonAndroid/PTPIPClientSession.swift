@@ -1881,9 +1881,10 @@ public final class PTPIPClientSession: @unchecked Sendable {
             case .mediaModeActive, .mediaModeRequired:
                 return .mediaBusy
             case .operationRejected, .unsupportedProperty:
-                // A per-codec movie tone property is optional: a body without it keeps the tone
-                // unknown and must not degrade the whole refresh.
+                // A per-codec movie tone property and the movie AF speed settings are optional:
+                // a body without one keeps it unknown and must not degrade the whole refresh.
                 return NikonMovieToneCapability.toneProperties.contains(property)
+                    || NikonMovieAutofocus.properties.contains(property)
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
@@ -3208,6 +3209,10 @@ public final class PTPIPClientSession: @unchecked Sendable {
             return [write]
         case .exposureMode:
             return sharedControlWrites(control, label: label)
+        case .movieAFSpeed, .movieAFSpeedApply, .movieAFTrackingSensitivity:
+            // Fixed spec ladders on every Z body. The body refuses them during a take; the
+            // shells lock these pickers then (`NikonMovieAutofocus.isWritable`).
+            return sharedControlWrites(control, label: label)
         case .stillShutter:
             // Prefer the exact camera-advertised raw for the label (the stills
             // enum narrows by program/flash state); shared fraction-packing
@@ -3321,6 +3326,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .vibrationReduction: capabilities.vibrationReduction
         case .electronicVR: capabilities.electronicVR
         case .movieTone: capabilities.movieToneEditable ? capabilities.movieTones : []
+        case .movieAFSpeed: NikonMovieAutofocus.speedOptions
+        case .movieAFSpeedApply: NikonMovieAutofocus.applyOptions
+        case .movieAFTrackingSensitivity: NikonMovieAutofocus.trackingSensitivityOptions
         case .exposureMode: []
         case .stillISO, .stillISOAuto, .stillShutter, .stillIris, .stillDrive,
             .stillFocusMode, .stillFocusArea, .stillFocusSubject, .stillMeter,
@@ -3733,8 +3741,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
 
     /// Moves the live-view AF area through Nikon `ChangeAfArea` while keeping
     /// coordinates semantic at the JNI boundary. The operation carries exactly
-    /// two UINT32 parameters and no host-to-camera payload.
-    public func changeAfArea(x: UInt32, y: UInt32) throws {
+    /// two UINT32 parameters and no host-to-camera payload. `style` is the operator's touch
+    /// focus setting, which decides whether the tap also drives autofocus.
+    public func changeAfArea(x: UInt32, y: UInt32, style: NikonTouchFocusStyle = .auto) throws {
         commandLifecycleLock.lock()
         defer { commandLifecycleLock.unlock() }
         guard !isMediaModeActive else {
@@ -3774,7 +3783,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
             selector: androidPropertySnapshot.captureSelector)
         if StillCapturePolicy.focusPointNeedsAutofocusDrive(
             focusMode: androidPropertySnapshot.activeFocusMode(photography: photography),
-            photography: photography)
+            photography: photography, style: style)
         {
             _ = try? transactExpectingOK(.afDrive)
             for _ in 0..<4 {
