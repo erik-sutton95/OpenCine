@@ -215,7 +215,7 @@ struct FocusRackDriveTests {
             #expect(access.prepareRun(1))
             #expect(
                 await access.driveChunk(1, false, 1)
-                    == (refuses ? .activationRejected(0x2013) : .stepTooSmall))
+                    == (refuses ? .activationRejected(0x200F) : .stepTooSmall))
             #expect(server.receivedOperations().filter { $0 == .mfDrive }.count == 1)
         }
     }

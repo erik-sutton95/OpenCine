@@ -1061,11 +1061,12 @@ public final class com/opencapture/monitorui/MonitorClipValue {
 }
 
 public final class com/opencapture/monitorui/MonitorCommandDashboardKt {
-	public static final fun MonitorCommandDashboard (Ljava/util/List;Ljava/util/List;Lcom/opencapture/monitorui/MonitorCommandHealth;ZZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lcom/opencapture/monitorui/MonitorStatusPresentation;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
+	public static final fun MonitorCommandDashboard (Ljava/util/List;Ljava/util/List;Lcom/opencapture/monitorui/MonitorCommandHealth;ZZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lcom/opencapture/monitorui/MonitorStatusPresentation;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
 	public static final fun getCommandHeroAccessibilityValue (Lcom/opencapture/monitorui/MonitorStatusPresentation;)Ljava/lang/String;
 	public static final fun getCommandHeroTimecode (Lcom/opencapture/monitorui/MonitorStatusPresentation;)Lkotlin/Pair;
 	public static final fun monitorCommandTileOrder (Ljava/util/List;Ljava/util/List;)Ljava/util/List;
 	public static final fun moveMonitorCommandTile (Ljava/util/List;Ljava/lang/Object;ILjava/util/List;)Ljava/util/List;
+	public static final fun tapAction (Lcom/opencapture/monitorui/MonitorCommandTile;Z)Lcom/opencapture/monitorui/MonitorCommandTileTap;
 }
 
 public final class com/opencapture/monitorui/MonitorCommandDashboardLayout {
@@ -1139,6 +1140,41 @@ public final class com/opencapture/monitorui/MonitorCommandTile {
 	public final fun getTitle ()Ljava/lang/String;
 	public final fun getUnavailableReason ()Ljava/lang/String;
 	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/opencapture/monitorui/MonitorCommandTileTap {
+}
+
+public final class com/opencapture/monitorui/MonitorCommandTileTap$Explain : com/opencapture/monitorui/MonitorCommandTileTap {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/opencapture/monitorui/MonitorCommandTileTap$Explain;
+	public static synthetic fun copy$default (Lcom/opencapture/monitorui/MonitorCommandTileTap$Explain;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorCommandTileTap$Explain;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/monitorui/MonitorCommandTileTap$None : com/opencapture/monitorui/MonitorCommandTileTap {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/opencapture/monitorui/MonitorCommandTileTap$None;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/monitorui/MonitorCommandTileTap$Open : com/opencapture/monitorui/MonitorCommandTileTap {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/Object;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun copy (Ljava/lang/Object;)Lcom/opencapture/monitorui/MonitorCommandTileTap$Open;
+	public static synthetic fun copy$default (Lcom/opencapture/monitorui/MonitorCommandTileTap$Open;Ljava/lang/Object;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorCommandTileTap$Open;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRequest ()Ljava/lang/Object;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

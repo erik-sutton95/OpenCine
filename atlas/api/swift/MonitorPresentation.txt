@@ -87,6 +87,9 @@ case MonitorChromeStyle.desktop
 case MonitorChromeStyle.device
 case MonitorCommandHeader.hidden
 case MonitorCommandHeader.telemetry
+case MonitorCommandTileTap.explain(Swift.String)
+case MonitorCommandTileTap.none
+case MonitorCommandTileTap.open(Request)
 case MonitorDesktopStatus.Chip.Kind.battery
 case MonitorDesktopStatus.Chip.Kind.card
 case MonitorDesktopStatus.Chip.Kind.format
@@ -320,6 +323,7 @@ enum MonitorChromeStyle: Equatable, Hashable, Sendable
 enum MonitorCommandDashboardLayout
 enum MonitorCommandGridLayout
 enum MonitorCommandHeader: Equatable, Hashable, Sendable
+enum MonitorCommandTileTap<Request>: Equatable
 enum MonitorDesktopStatus.Chip.Kind: Equatable, Hashable, Sendable
 enum MonitorDesktopStatus.Tint: Equatable, Hashable, Sendable
 enum MonitorDeviceOrientation: Equatable, Hashable, Sendable
@@ -425,6 +429,7 @@ func MonitorCommandGridDrag.begin(at: CoreFoundation.CGPoint, kinds: [Kind?], ce
 func MonitorCommandGridDrag.end(at: Foundation.TimeInterval)<Kind where Kind : Swift.Hashable> -> ()
 func MonitorCommandGridDrag.move(to: CoreFoundation.CGPoint, kinds: [Kind?], cell: MonitorCommandGridCell)<Kind where Kind : Swift.Hashable> -> Swift.Int?
 func MonitorCommandTile.accessibilityHint(controlsEnabled: Swift.Bool, pending: Swift.Bool, applying: Swift.Bool, reorderable: Swift.Bool)<Kind, Request where Kind : Swift.Hashable> -> Swift.String
+func MonitorCommandTile.tapAction(controlsEnabled: Swift.Bool)<Kind, Request where Kind : Swift.Hashable> -> MonitorCommandTileTap<Request>
 func MonitorDeferredSelection.cancel()<Context where Context : Swift.Equatable> -> ()
 func MonitorDeferredSelection.consume(_: MonitorDeferredSelection<Context>.Request, context: Context, options: [Swift.String], isActive: Swift.Bool)<Context where Context : Swift.Equatable> -> Swift.String?
 func MonitorDeferredSelection.schedule(_: Swift.String, context: Context)<Context where Context : Swift.Equatable> -> MonitorDeferredSelection<Context>.Request
