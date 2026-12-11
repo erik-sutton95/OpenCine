@@ -221,6 +221,10 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case primarySlot = 0xD156
     /// Card slot the body is writing now (`ActiveSlot`). [verify-on-HW]
     case activeSlot = 0xD1F2
+    /// Card slot the body records video to (`MovieRecordDestination`, UINT8: 1 slot 1, 2 slot 2;
+    /// Get/Set, not settable while recording). Nikon MTP spec (ZR, Z9, Z8, Z6III, Zf, Z5II).
+    /// [verify-on-HW]
+    case movieRecordDestination = 0xD0A3
     /// Photo image area (`CaptureAreaCrop`, UINT8) — FX/DX/1:1/16:9 sensor crop.
     case captureAreaCrop = 0xD030
     case activePicCtrlItem = 0xD200

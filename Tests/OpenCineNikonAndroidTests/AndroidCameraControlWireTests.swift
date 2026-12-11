@@ -45,6 +45,7 @@ struct AndroidCameraControlWireTests {
         #expect(AndroidCameraControlWire.control(selector: -1) == nil)
         #expect(AndroidCameraControlWire.control(selector: 37) == .movieTone)
         #expect(AndroidCameraControlWire.control(selector: 38) == nil)
+        #expect(AndroidCameraControlWire.control(selector: 70) == .movieRecordSlot)
     }
 
     @Test func photoModeSeedsAndPollsTheStillsPropertySet() {

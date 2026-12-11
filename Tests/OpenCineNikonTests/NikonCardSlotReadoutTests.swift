@@ -147,3 +147,18 @@ private func twoCards(slot1: UInt32?, slot2: UInt32?) -> [(id: UInt32, info: PTP
     #expect(sharedSlot.cards.allSatisfy { !$0.slotIsPhysical })
     #expect(sharedSlot.stillsCardShots == nil)
 }
+
+/// The storage readout follows the card in use: the stills card in photo, the video card
+/// (`MovieRecordDestination`) in video. An absent video card leaves the caller's default.
+@Test func theReadoutFollowsTheVideoCardInVideoAndTheStillsCardInPhoto() {
+    let readout = NikonCardSlotReadout(
+        storage: twoCards(slot1: 10_141, slot2: 10_120),
+        primarySlot: slotDescriptor(.primarySlot, current: 0, values: [0, 1], writable: true))
+    #expect(readout.readoutCard(photo: true, movieRecordSlot: 2)?.slot == 1)
+    #expect(readout.readoutCard(photo: false, movieRecordSlot: 2)?.slot == 2)
+    #expect(readout.readoutCard(photo: false, movieRecordSlot: nil) == nil)
+    let oneCard = NikonCardSlotReadout(storage: [(0x0001_0001, card(freeImages: 5))])
+    #expect(oneCard.readoutCard(photo: false, movieRecordSlot: 2) == nil)
+    #expect(readout.slotCards.map(\.slot) == [1, 2])
+    #expect(readout.slotCards.first?.freeBytes == 400_000_000_000)
+}

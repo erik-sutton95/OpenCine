@@ -197,6 +197,16 @@ class CameraPropertySnapshotWireTest {
         assertTrue(invalid.snapshot.controlCapabilities.recordingFormats.isEmpty())
     }
 
+    /** The video card slot and the slots on offer cross the wire as labels (Swift `movieRecordSlot`). */
+    @Test fun movieRecordSlotAndItsOptionsDecode() {
+        val decoded = CameraPropertySnapshotWire.decode(
+            validPayload() + "\nmovieRecordSlot\tSlot 2\noptions.movieRecordSlot\tSlot 1\u001FSlot 2",
+        ).snapshot
+        assertEquals("Slot 2", decoded.movieRecordSlot)
+        assertEquals(listOf("Slot 1", "Slot 2"), decoded.controlCapabilities.options(CameraControl.MOVIE_RECORD_SLOT))
+        assertEquals(null, CameraPropertySnapshotWire.decode(validPayload()).snapshot.movieRecordSlot)
+    }
+
     @Test fun stillToneSemanticReadbackPreservesUnknown() {
         for (label in listOf("SDR", "HLG", "unknown", "1", "255", "")) {
             val decoded = CameraPropertySnapshotWire.decode(validPayload().replace("stillToneMode\tHLG", "stillToneMode\t$label"))

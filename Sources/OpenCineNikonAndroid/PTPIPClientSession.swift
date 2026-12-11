@@ -272,6 +272,7 @@ private struct AndroidRawControlCatalog: Sendable {
     var windFilters: [AndroidRawControlMode<UInt8>] = []
     var attenuators: [AndroidRawControlMode<UInt8>] = []
     var audio32BitFloat: [AndroidRawControlMode<UInt8>] = []
+    var movieRecordSlots: [AndroidRawControlMode<UInt8>] = []
     var shutterAngles: [AndroidRawControlMode<UInt32>] = []
     var shutterSpeeds: [AndroidRawControlMode<UInt32>] = []
     var baseISO: [AndroidRawControlMode<UInt8>] = []
@@ -440,6 +441,7 @@ private struct AndroidRawControlCatalog: Sendable {
             windFilters: windFilters.map(\.label),
             attenuators: attenuators.map(\.label),
             audio32BitFloat: audio32BitFloat.map(\.label),
+            movieRecordSlots: movieRecordSlots.map(\.label),
             baseISO: showsDualBaseCircuits ? baseISO.map(\.label) : [],
             shutterModes: shutterModes.map(\.label),
             shutterLocks: shutterLocks.map(\.label),
@@ -1926,10 +1928,13 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 try? writeCameraProperty(
                     PTPCameraPropertyWrite(property: .activeSlot, data: Data(value)))
             }
-            // The single-card readout is the stills card in photo mode; otherwise it keeps
-            // the camera's enumeration-first card, independent of the display sort.
+            // The single-card readout is the stills card in photo mode and the video card in
+            // video; otherwise it keeps the camera's enumeration-first card, independent of the
+            // display sort.
             androidStorageInfo =
-                (androidPropertySnapshot.captureSelector == .photo ? readout.stillsCard?.info : nil)
+                readout.readoutCard(
+                    photo: androidPropertySnapshot.captureSelector == .photo,
+                    movieRecordSlot: androidPropertySnapshot.movieRecordSlot)?.info
                 ?? enumerated.first?.info
             androidLastStorageRefreshAt = Date()
             return .accepted
@@ -2012,6 +2017,8 @@ public final class PTPIPClientSession: @unchecked Sendable {
             refreshAndroidRawCompressionDescriptor,
             // Per-codec movie tone: bodies without these properties reject the describe.
             refreshAndroidMovieToneDescriptors,
+            // The video card slot: the Z fc has no such property and rejects the describe.
+            refreshAndroidMovieRecordSlotDescriptor,
         ]
         var result: AndroidCameraPropertyRefreshResult = .accepted
         for refresh in refreshers {
@@ -2395,6 +2402,15 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 guard value == 0 || value == 1 else { return nil }
                 return PTPCameraPropertyDecoders.onOffLabel(value)
             }
+        }
+    }
+
+    /// The video slots the body offers (`MovieRecordDestination`), labelled "Slot 1" / "Slot 2".
+    private func refreshAndroidMovieRecordSlotDescriptor() throws {
+        androidControlCatalog.movieRecordSlots = []
+        let raw = try descriptorEnumValues(.movieRecordDestination, valueByteCount: 1)
+        androidControlCatalog.movieRecordSlots = uniqueUInt8Modes(raw) { value in
+            NikonCardSlots.movieRecordSlot(raw: value).map(NikonCardSlots.label(slot:))
         }
     }
 
@@ -3121,6 +3137,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 modes: androidControlCatalog.windFilters,
                 property: .movWindNoiseReduction)
             return writes.isEmpty ? sharedControlWrites(control, label: label) : writes
+        case .movieRecordSlot:
+            return uint8DescriptorWrite(
+                label: label,
+                modes: androidControlCatalog.movieRecordSlots,
+                property: .movieRecordDestination)
         case .attenuator:
             let writes = uint8DescriptorWrite(
                 label: label,
@@ -3309,6 +3330,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .windFilter: capabilities.windFilters
         case .attenuator: capabilities.attenuators
         case .audio32BitFloat: capabilities.audio32BitFloat
+        case .movieRecordSlot: capabilities.movieRecordSlots
         case .baseISO: capabilities.baseISO
         case .shutterMode: capabilities.shutterModes
         case .shutterLock: capabilities.shutterLocks

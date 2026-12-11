@@ -30,6 +30,8 @@ enum AndroidCameraControl: Hashable, Sendable {
     case electronicVR
     /// Movie tone (SDR / HLG / N-Log) of the active codec; the session picks its property.
     case movieTone
+    /// The video card slot (`MovieRecordDestination`), "Slot 1" or "Slot 2".
+    case movieRecordSlot
     // Stills / photo-mode controls (photography pickers; the movie controls
     // above stay untouched in photo mode; iOS `CameraPicker.isStillPicker`).
     case stillISO
@@ -110,6 +112,7 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .windFilter: .windFilter
         case .attenuator: .attenuator
         case .audio32BitFloat: .audio32BitFloat
+        case .movieRecordSlot: .movieRecordSlot
         case .resolutionFrameRate: .resolution
         case .codec: .codec
         case .stillISO: .stillISO
@@ -154,6 +157,7 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .windFilter: self = .windFilter
         case .attenuator: self = .attenuator
         case .audio32BitFloat: self = .audio32BitFloat
+        case .movieRecordSlot: self = .movieRecordSlot
         case .stillISO: self = .stillISO
         case .stillShutter: self = .stillShutter
         case .stillIris: self = .stillIris
@@ -220,6 +224,8 @@ enum AndroidCameraControlWire {
         case 35: return .stillUserModeProgram
         case 36: return .stillPictureControl
         case 37: return .movieTone
+        // 70 and up: lane L10 (#451). Lower numbers are taken or reserved by other open lanes.
+        case 70: return .movieRecordSlot
         default: return nil
         }
     }

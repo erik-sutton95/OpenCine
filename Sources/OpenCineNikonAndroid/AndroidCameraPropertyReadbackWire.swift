@@ -61,6 +61,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         windFilters: [String] = [],
         attenuators: [String] = [],
         audio32BitFloat: [String] = [],
+        movieRecordSlots: [String] = [],
         baseISO: [String] = [],
         shutterModes: [String] = [],
         shutterLocks: [String] = [],
@@ -102,6 +103,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         self.windFilters = windFilters
         self.attenuators = attenuators
         self.audio32BitFloat = audio32BitFloat
+        self.movieRecordSlots = movieRecordSlots
         self.baseISO = baseISO
         self.shutterModes = shutterModes
         self.shutterLocks = shutterLocks
@@ -159,6 +161,8 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
     public let attenuators: [String]
     /// 32-bit-float audio states valid on the body.
     public let audio32BitFloat: [String]
+    /// The video slots the body offers ("Slot 1", "Slot 2"), from `MovieRecordDestination`.
+    public let movieRecordSlots: [String]
     /// Dual-base circuits advertised by the camera.
     public let baseISO: [String]
     /// Shutter display modes advertised by the camera.
@@ -333,6 +337,9 @@ public enum AndroidCameraPropertyReadbackWire {
         append("audioInput", value: properties.audioInput, to: &fields)
         append("audioSensitivity", value: properties.audioSensitivity, to: &fields)
         append("audio32BitFloat", value: properties.audio32BitFloat, to: &fields)
+        append(
+            "movieRecordSlot", value: properties.movieRecordSlot.map(NikonCardSlots.label(slot:)),
+            to: &fields)
         append("vibrationReduction", value: properties.vibrationReduction, to: &fields)
         append("electronicVr", value: properties.electronicVR, to: &fields)
         append("cameraGrid", value: properties.gridDisplay, to: &fields)
@@ -376,6 +383,8 @@ public enum AndroidCameraPropertyReadbackWire {
         appendOptions("options.attenuator", values: controls.attenuators, to: &fields)
         appendOptions(
             "options.audio32BitFloat", values: controls.audio32BitFloat, to: &fields)
+        appendOptions(
+            "options.movieRecordSlot", values: controls.movieRecordSlots, to: &fields)
         appendOptions("options.baseIso", values: controls.baseISO, to: &fields)
         appendOptions("options.shutterMode", values: controls.shutterModes, to: &fields)
         appendOptions("options.shutterLock", values: controls.shutterLocks, to: &fields)

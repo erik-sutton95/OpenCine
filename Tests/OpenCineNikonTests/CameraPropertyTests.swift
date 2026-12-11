@@ -191,6 +191,21 @@ import Testing
                 property: .movie32BitFloatAudioRecording, data: Data([1])))
 }
 
+/// The video card slot reads and writes `MovieRecordDestination` (0xD0A3): 1 slot 1, 2 slot 2.
+@Test func movieRecordSlotReadsAndWritesTheDestination() {
+    #expect(
+        PTPCameraPropertyWrite.request(control: .movieRecordSlot, label: "Slot 2")
+            == PTPCameraPropertyWrite(property: .movieRecordDestination, data: Data([2])))
+    #expect(PTPCameraPropertyWrite.request(control: .movieRecordSlot, label: "Slot 3") == nil)
+    let snapshot = PTPCameraPropertySnapshot()
+    #expect(snapshot.applying(property: .movieRecordDestination, data: Data([1])).movieRecordSlot == 1)
+    #expect(snapshot.applying(property: .movieRecordDestination, data: Data([2])).movieRecordSlot == 2)
+    #expect(
+        snapshot.applying(property: .movieRecordDestination, data: Data([2]))
+            .applying(property: .movieRecordDestination, data: Data([9])).movieRecordSlot == nil)
+    #expect(PTPPropertyCode.liveMonitorPollOrder.contains(.movieRecordDestination))
+}
+
 @Test func stabilizationSummaryComposesVRAndElectronicVR() {
     #expect(
         PTPCameraPropertyDecoders.stabilizationSummary(

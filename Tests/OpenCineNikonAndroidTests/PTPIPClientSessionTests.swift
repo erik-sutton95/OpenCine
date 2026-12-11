@@ -571,6 +571,17 @@ struct PTPIPClientSessionTests {
             try session.applyAndroidControl(.resolutionFrameRate, label: "6K · 60p")
         }
         #expect(server.receivedPropertyWrites().count == rejectedBaseline)
+        // The video card slot writes MovieRecordDestination's byte; an unoffered slot is refused.
+        #expect(bootstrap.controls.movieRecordSlots == ["Slot 1", "Slot 2"])
+        try session.applyAndroidControl(.movieRecordSlot, label: "Slot 1")
+        let slotWrite = try #require(server.receivedPropertyWrites().last)
+        #expect(slotWrite.property == PTPPropertyCode.movieRecordDestination.rawValue)
+        #expect(slotWrite.data == Data([1]))
+        let slotBaseline = server.receivedPropertyWrites().count
+        #expect(throws: (any Error).self) {
+            try session.applyAndroidControl(.movieRecordSlot, label: "Slot 3")
+        }
+        #expect(server.receivedPropertyWrites().count == slotBaseline)
     }
 
     @Test func rawCodecChangesRefreshZRFrameSizeModesAndPreserveExactWrites() throws {
