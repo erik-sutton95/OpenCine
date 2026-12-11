@@ -10,6 +10,7 @@
         private let maxCardHeight: CGFloat
         private let action: (MonitorMediaDeliveryValue.Action) -> Void
         private let destinationIcon: (String) -> DestinationIcon
+        @Environment(\.monitorLargeScreen) private var largeScreen
         public init(
             value: MonitorMediaDeliveryValue, maxCardHeight: CGFloat = 520,
             action: @escaping (MonitorMediaDeliveryValue.Action) -> Void,
@@ -25,7 +26,7 @@
                 card(scrolling: false)
                 card(scrolling: true).frame(maxHeight: maxCardHeight)
             }
-            .frame(maxWidth: MonitorHostDevice.current.isLargeScreen ? 620 : 460)
+            .frame(maxWidth: MonitorHostDevice.isLargeScreen(window: largeScreen) ? 620 : 460)
             .frame(maxHeight: maxCardHeight, alignment: .bottom)
         }
         private func card(scrolling: Bool) -> some View {
@@ -118,7 +119,7 @@
                 LazyVGrid(
                     columns: Array(
                         repeating: GridItem(.flexible(), spacing: 7),
-                        count: MonitorHostDevice.current.isLargeScreen ? 2 : 1), spacing: 7
+                        count: MonitorHostDevice.isLargeScreen(window: largeScreen) ? 2 : 1), spacing: 7
                 ) {
                     ForEach(value.destinations) { destination in
                         Button {

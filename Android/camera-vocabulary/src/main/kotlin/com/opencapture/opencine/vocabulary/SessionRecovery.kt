@@ -133,6 +133,13 @@ class SessionRecoveryPolicy(
 
     companion object {
         const val AUTOMATIC_RECOVERY_BUDGET_MS = 180_000L
+
+        /**
+         * How often a recovery asks a body that refused a session because it is recording. The
+         * refusal costs the take nothing, so the episode keeps asking until the take ends; 5 s
+         * keeps the radio quiet and brings the picture back soon after the operator stops.
+         */
+        const val RECORDING_PROBE_MS = 5_000L
         const val ADVERTISEMENT_SCAN_BUDGET_MS = 30_000L
         val monitor = SessionRecoveryPolicy()
 
@@ -163,19 +170,40 @@ object SessionRecoveryCopy {
     const val OPERATOR_MENU = "Operator menu"
     const val HELD_FRAME_BADGE = "NO LINK"
 
-    fun title(state: SessionRecoveryUi): String =
+    /** [cameraRecording]: the camera is still rolling as far as the recovery knows (#429). */
+    fun title(state: SessionRecoveryUi, cameraRecording: Boolean = false): String =
         when (state) {
             SessionRecoveryUi.Idle -> ""
-            is SessionRecoveryUi.Retrying -> "Reconnecting…"
+            is SessionRecoveryUi.Retrying -> if (cameraRecording) "Connection lost while recording" else "Reconnecting…"
             is SessionRecoveryUi.WaitingForOperator -> "Camera disconnected"
             is SessionRecoveryUi.PausedAfterDrops -> "Connection keeps dropping"
             is SessionRecoveryUi.TakenOver -> "Camera taken over"
         }
 
-    /** [dropSuspect] names a likely cause for repeated drops; only the paused case reads it. */
-    fun detail(state: SessionRecoveryUi, deviceName: String, dropSuspect: SessionDropSuspect? = null): String {
+    /**
+     * [dropSuspect] names a likely cause for repeated drops; only the paused case reads it.
+     * [cameraRecording]: the camera is still rolling as far as the recovery knows (#429).
+     */
+    fun detail(
+        state: SessionRecoveryUi,
+        deviceName: String,
+        dropSuspect: SessionDropSuspect? = null,
+        cameraRecording: Boolean = false,
+    ): String {
         val name = deviceName.trim()
         val camera = if (name.isEmpty()) "The camera" else name
+        if (cameraRecording) {
+            when (state) {
+                is SessionRecoveryUi.Retrying ->
+                    return "Camera still rolling. Reconnects when the take ends. The frame below is held, not live."
+                // Never "turn the camera off and on": that would end the take.
+                is SessionRecoveryUi.WaitingForOperator -> {
+                    val tries = if (state.attemptsMade == 1) "1 try" else "${state.attemptsMade} tries"
+                    return "$camera didn't come back after $tries and may still be recording. Tap Retry when it is back in range. The frame below is held, not live."
+                }
+                else -> Unit
+            }
+        }
         return when (state) {
             SessionRecoveryUi.Idle -> ""
             // The episode ends on its time budget, usually before maxAttempts: "attempt 1 of 8"
@@ -200,6 +228,12 @@ object SessionRecoveryCopy {
             }
         }
     }
+
+    /**
+     * The in-app notice after the monitor closed or the app returned while the camera was still
+     * recording (#429): leaving never stops a take, so the operator is told it runs on.
+     */
+    fun stillRecordingNotice(deviceName: String): String = "${deviceName.trim().ifEmpty { "The camera" }} is still recording."
 }
 
 /** A handshake/status packet cannot dismiss the held-frame warning. */

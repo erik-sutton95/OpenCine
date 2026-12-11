@@ -40,11 +40,25 @@
         var isActive: Bool { store.visible && compatible && canCapture }
         var allowsDividerInteraction: Bool { isActive && store.mode == .split }
 
-        /// A ready reference toggles from the tray; a missing or mismatched one opens its options.
-        func toggleIfReady() -> Bool {
-            guard compatible, canCapture else { return false }
-            store.visible.toggle()
-            return true
+        /// A tray tap (`MonitorReferenceTapAction`): with nothing saved it captures the live frame and
+        /// shows it, a ready reference shows or hides, and a mismatched reference, or one that cannot
+        /// be captured or compared yet, opens the options. A failed capture opens them too, where the
+        /// shared flow says the reference is unavailable.
+        func tap(openOptions: @escaping @MainActor () -> Void) {
+            switch MonitorReferenceTapAction.resolve(
+                hasReference: store.saved != nil, compatible: compatible, canCapture: canCapture,
+                saving: store.saving)
+            {
+            case .toggle: store.visible.toggle()
+            case .options: openOptions()
+            case .capture:
+                let store = store
+                let capture = capture
+                Task { @MainActor in
+                    await store.save(arming: true, capture)
+                    if store.failed { openOptions() }
+                }
+            }
         }
 
         /// One card, as the other inspectors use (Compose twin: one `MonitorOptionGroup`): the saved
@@ -116,7 +130,7 @@
                     selection: Binding(
                         get: { store.mode },
                         set: { store.mode = $0; store.visible = true }),
-                    title: { $0 == .blend ? MonitorReferenceCopy.blend : MonitorReferenceCopy.split }
+                    title: Self.modeTitle
                 )
                 .buttonStyle(MonitorSettingsButtonStyle())
             }
@@ -130,15 +144,38 @@
                     .buttonStyle(MonitorSettingsButtonStyle())
                 }
             }
-            MonitorSettingsInlineRow(title: MonitorReferenceCopy.opacity, stacked: true) {
-                let opacity = store.mode == .blend ? $store.blend : $store.splitOpacity
-                MonitorSettingsPercentSlider(
-                    value: Binding(
-                        get: { Int((opacity.wrappedValue * 100).rounded()) },
-                        set: { opacity.wrappedValue = Double($0) / 100 }),
-                    range: 0...100
-                )
-                .accessibilityLabel(MonitorReferenceCopy.opacity)
+            if store.mode == .blink {
+                // Blink swaps the whole picture, so it has an interval rather than an opacity.
+                MonitorSettingsInlineRow(title: MonitorReferenceCopy.blinkInterval, stacked: true) {
+                    MonitorSettingsValueSlider(
+                        value: Binding(
+                            get: { MonitorReferenceBlink.tenths(store.blinkInterval) },
+                            set: { store.blinkInterval = MonitorReferenceBlink.seconds(tenths: $0) }),
+                        range: 1...100, label: MonitorReferenceCopy.intervalValue(store.blinkInterval),
+                        labelWidth: 48
+                    )
+                    .accessibilityLabel(MonitorReferenceCopy.blinkInterval)
+                    .accessibilityIdentifier("monitor.reference.blinkInterval")
+                }
+            } else {
+                MonitorSettingsInlineRow(title: MonitorReferenceCopy.opacity, stacked: true) {
+                    let opacity = store.mode == .blend ? $store.blend : $store.splitOpacity
+                    MonitorSettingsPercentSlider(
+                        value: Binding(
+                            get: { Int((opacity.wrappedValue * 100).rounded()) },
+                            set: { opacity.wrappedValue = Double($0) / 100 }),
+                        range: 0...100
+                    )
+                    .accessibilityLabel(MonitorReferenceCopy.opacity)
+                }
+            }
+        }
+
+        static func modeTitle(_ mode: MonitorReferenceStore.Mode) -> String {
+            switch mode {
+            case .blend: MonitorReferenceCopy.blend
+            case .split: MonitorReferenceCopy.split
+            case .blink: MonitorReferenceCopy.blink
             }
         }
     }
@@ -278,6 +315,8 @@
         private let mirrorVertical: Bool
         private let clockwiseTurns: Int
         private let interactive: Bool
+        /// When the current A/B blink began: it starts on the reference.
+        @State private var blinkStart = Date.now
 
         public init(
             store: MonitorReferenceStore, imageRect: CGRect, viewport: CGRect? = nil,
@@ -305,8 +344,7 @@
                     if !visible.isNull && !visible.isEmpty {
                         let split = store.mode == .split
                         ZStack(alignment: .topLeading) {
-                            raster(saved.image)
-                                .opacity(store.mode == .blend ? store.blend : store.splitOpacity)
+                            blinking(raster(saved.image))
                                 .mask {
                                     let mask =
                                         split
@@ -340,6 +378,24 @@
                         }
                     }
                 }
+            }
+        }
+
+        /// Blend and Split keep their own opacity. Blink shows the reference at full for one interval,
+        /// then the live picture for one, from the moment Blink or its interval was chosen.
+        @ViewBuilder private func blinking(_ raster: some View) -> some View {
+            if store.mode == .blink {
+                let interval = MonitorReferenceBlink.clamped(store.blinkInterval)
+                TimelineView(.periodic(from: blinkStart, by: interval)) { context in
+                    raster.opacity(
+                        MonitorReferenceBlink.showsReference(
+                            elapsed: context.date.timeIntervalSince(blinkStart) + interval / 2,
+                            interval: interval) ? 1 : 0)
+                }
+                .onAppear { blinkStart = .now }
+                .onChange(of: interval) { blinkStart = .now }
+            } else {
+                raster.opacity(store.mode == .blend ? store.blend : store.splitOpacity)
             }
         }
 

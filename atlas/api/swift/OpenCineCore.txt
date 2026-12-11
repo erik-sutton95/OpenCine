@@ -371,6 +371,7 @@ func MultiviewAutoLUT.caption(enabled: Swift.Bool, conversionLoaded: Swift.Bool)
 func MultiviewCameraPolicy.hasPreview(_: Camera)<Camera> -> Swift.Bool
 func MultiviewCameraPolicy.hostKey(_: Swift.String)<Camera> -> Swift.String
 func MultiviewCameraPolicy.qualification(_: Camera, experimental: Swift.Bool)<Camera> -> MulticamQualification
+func MultiviewCameraPolicy.seenNearby(_: Camera)<Camera> -> Swift.Bool
 func MultiviewMemberLink.close() -> ()
 func MultiviewMemberLink.keepalive() async -> ()
 func MultiviewMemberLink.open(_: Self.Camera, at: Swift.String, expecting: [Swift.UInt8]?, on: StationNetwork) async throws -> [Swift.UInt8]
@@ -457,7 +458,7 @@ init MonitorLayoutCapabilities(_: CapabilitySnapshot, base: MonitorLayoutCapabil
 init MonitorLayoutCapabilities(gimbal: Swift.Bool, zoom: Swift.Bool, focus: Swift.Bool, iris: Swift.Bool, audio: Swift.Bool, headTracking: Swift.Bool, clipDelete: Swift.Bool, clipStar: Swift.Bool, requiresInternetHop: Swift.Bool, timecode: Swift.Bool)
 init MonotonicInstant(_: Swift.Duration)
 init MultiviewAutoLUT(colorMode: Swift.String?, conversion: Swift.String?)
-init MultiviewCameraPolicy(discoversByProbe: Swift.Bool, hostKey: ((Swift.String) -> Swift.String)?, qualification: (Camera, Swift.Bool) -> MulticamQualification, hasPreview: (Camera) -> Swift.Bool)<Camera>
+init MultiviewCameraPolicy(discoversByProbe: Swift.Bool, hostKey: ((Swift.String) -> Swift.String)?, qualification: (Camera, Swift.Bool) -> MulticamQualification, hasPreview: (Camera) -> Swift.Bool, seenNearby: ((Camera) -> Swift.Bool)?)<Camera>
 init MultiviewRecordReport(recording: Swift.Bool, receivedAt: Foundation.Date)
 init MultiviewRepairContext(pathReady: Swift.Bool, running: (() -> Swift.Bool)?, applicationActive: (() -> Swift.Bool)?, foregroundUnchanged: (() -> Swift.Bool)?, pathAvailable: (() -> Swift.Bool)?, beginAttempt: (() -> Swift.Bool)?, observeHealth: ((Swift.Bool) -> Swift.Void)?, bluetoothTurn: (() async -> (() -> Swift.Void)?)?)
 init NearbyCamera(id: Swift.String, savedID: Swift.String?, name: Swift.String, model: Swift.String, routes: Swift.Set<RouteKind>, signalBars: Swift.Int?, availability: Availability, routeKey: Swift.String?)
@@ -865,6 +866,7 @@ var NearbyCamera.routeKey: Swift.String?
 var NearbyCamera.routes: Swift.Set<RouteKind>
 var NearbyCamera.savedID: Swift.String?
 var NearbyCamera.signalBars: Swift.Int?
+var NearbyCameraScanner.sightingLifetime: Swift.Duration?
 var ObservedValue.isKnown: Swift.Bool
 var ObservedValue.observedAt: MonotonicInstant?
 var ObservedValue.origin: ObservationOrigin

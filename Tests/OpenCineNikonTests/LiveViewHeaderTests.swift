@@ -1,4 +1,5 @@
 import Foundation
+import OpenCineMedia
 import Testing
 
 @testable import OpenCineNikon
@@ -123,6 +124,25 @@ struct LiveViewHeaderTests {
         for rotation in PTPLiveViewRotation.allCases {
             #expect(rotation.displayed(autoRotateEnabled: true) == rotation)
             #expect(rotation.displayed(autoRotateEnabled: false) == .landscape)
+        }
+    }
+
+    /// #468: each body orientation is the quarter turn it displays at, and a held override wins
+    /// over both the body's report and the auto-rotate switch; Auto keeps the old behavior.
+    @Test func rotationOverrideHoldsTheTurnWhateverTheBodyReports() {
+        #expect(PTPLiveViewRotation.allCases.map(\.turn) == [.upright, .counterClockwise, .clockwise, .upsideDown])
+        for rotation in PTPLiveViewRotation.allCases {
+            #expect(PTPLiveViewRotation(turn: rotation.turn) == rotation)
+            #expect(rotation.turn.degreesClockwise
+                == MonitorQuarterTurn(degreesClockwise: rotation.displayDegreesClockwise).degreesClockwise)
+            for auto in [true, false] {
+                #expect(rotation.displayed(autoRotateEnabled: auto, override: .auto)
+                    == rotation.displayed(autoRotateEnabled: auto))
+                #expect(rotation.displayed(autoRotateEnabled: auto, override: .upsideDown) == .upsideDown)
+                #expect(rotation.displayed(autoRotateEnabled: auto, override: .clockwise) == .portraitGripDown)
+                #expect(rotation.displayed(autoRotateEnabled: auto, override: .counterClockwise) == .portraitGripUp)
+                #expect(rotation.displayed(autoRotateEnabled: auto, override: .upright) == .landscape)
+            }
         }
     }
 

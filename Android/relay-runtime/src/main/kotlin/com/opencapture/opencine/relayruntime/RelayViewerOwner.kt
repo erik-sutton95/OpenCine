@@ -105,6 +105,8 @@ public class RelayViewerOwner<State, Metadata, Command, Control, Denied, Frame>(
     private val onPasscodeRemembered: (String) -> Unit = {},
     private val log: (String) -> Unit = {},
     makeConnection: ((CoroutineScope) -> RelayViewerConnection<State, Metadata, Command, Control, Denied>)? = null,
+    /** An extension message from the current connection's host, with that connection's source. */
+    private val onExtension: (UUID, Int, ByteArray) -> Unit = { _, _, _ -> },
 ) {
     private inner class Window(val id: UUID, val client: RelayViewerConnection<State, Metadata, Command, Control, Denied>, val passcode: String?) {
         var events: Job? = null
@@ -178,7 +180,8 @@ public class RelayViewerOwner<State, Metadata, Command, Control, Denied, Frame>(
         if (!admits(window)) return
         client.connect(configuration.host, configuration.port,
             RelayPeerHello(codec.profile.version, configuration.deviceName, passcode = code,
-                codecs = if (credentials.jpegOnly) listOf("jpeg") else null, watcherID = configuration.watcherID))
+                codecs = if (credentials.jpegOnly) listOf("jpeg") else null, watcherID = configuration.watcherID,
+                revision = codec.profile.declaredRevision))
         if (admits(window)) armStall(window)
     }
 
@@ -238,6 +241,9 @@ public class RelayViewerOwner<State, Metadata, Command, Control, Denied, Frame>(
                     else -> return
                 }
                 if (publish(window) { it.copy(phase = RelayViewerPhase.FAILED, failureReason = reason, holdsControl = false) }) armRejoin(window)
+            }
+            is RelayClientEvent.ExtensionReceived -> {
+                synchronized(lock) { if (!closed && current === window) onExtension(window.id, event.kind, event.payload) }
             }
         }
     }

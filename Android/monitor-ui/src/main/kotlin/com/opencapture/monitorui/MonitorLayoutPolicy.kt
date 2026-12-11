@@ -85,6 +85,13 @@ data class MonitorFieldLayout(
     val controlsFloor: Float,
     /** Live render bounds, independent of the retained gauges/corner contract. */
     val telemetry: MonitorRect = gauges,
+    /**
+     * The operator's camera values size (`MonitorInterfaceLayout.scale`), 0.7 to 1.6: the values
+     * band grows or shrinks by it and the strip draws scaled inside it. The record button, the
+     * system buttons, the status row and the tool palette keep their sizes. Swift
+     * `FieldMonitorLayout.interfaceScale`.
+     */
+    val interfaceScale: Float = 1f,
 ) {
     /**
      * The app status badge slot, clear of the lock, the gauges and the status row in either
@@ -237,17 +244,36 @@ enum class MonitorJoystickSize(val raw: String, val side: Float, val label: Stri
 
 /** UI 2.0 layout decisions shared by brand apps; native shells retain the feed. */
 object MonitorLayoutPolicy {
+    /** The shorter window side, in dp, from which the monitor takes its large-screen (tablet) layout. */
+    const val LARGE_SCREEN_SHORT_SIDE: Float = 600f
+
+    /**
+     * Whether a window of this size takes the large-screen (tablet) layout: its shorter side is at
+     * least [LARGE_SCREEN_SHORT_SIDE]. The window decides, not the device: a foldable takes the
+     * tablet layout open and the phone layout closed, and split screen takes the phone layout.
+     * Swift `FieldMonitorLayout.isLargeScreen`.
+     */
+    fun isLargeScreen(width: Float, height: Float): Boolean =
+        width.isFinite() && height.isFinite() && min(width, height) >= LARGE_SCREEN_SHORT_SIDE
+
     /** Reserve the portrait telemetry band independently of immersive system insets and feed framing. */
     fun portraitHeaderSafeTop(width: Float, height: Float, safeTop: Float): Float =
         if (height > width && width < 600f) max(44f, safeTop) else safeTop
 
+    /**
+     * [scale] inside the camera values size range, 0.7 to 1.6; anything not finite is 1.
+     * Swift `FieldMonitorLayout.clampedInterfaceScale`.
+     */
+    fun clampedInterfaceScale(scale: Float): Float = if (scale.isFinite()) min(1.6f, max(0.7f, scale)) else 1f
+
     fun portrait(
         width: Float, height: Float, safeTop: Float, safeBottom: Float,
         fill: Boolean, valuesVisible: Boolean, sourceAspect: Float, valueCount: Int? = null,
+        interfaceScale: Float = 1f,
     ): MonitorPortraitLayout {
         val vw = max(0f, width)
         val vh = max(0f, height)
-        val tablet = min(vw, vh) >= 600f
+        val tablet = isLargeScreen(vw, vh)
         val ratio = sourceAspect.takeIf { it.isFinite() && it > 0f } ?: 16f / 9f
         val top = max(0f, safeTop)
         val status = MonitorRect(0f, top, vw, if (tablet) 52f else 44f)
@@ -255,7 +281,11 @@ object MonitorLayoutPolicy {
         // Record still clears the navigation handle; the whole portrait stack sits low.
         val systemY = max(0f, vh - max(0f, safeBottom - 30f) - systemH)
         val system = MonitorRect(0f, systemY, vw, systemH)
-        val valuesH = if (valuesVisible) portraitValuesHeight(valueCount, tablet) else 0f
+        val valuesH = if (valuesVisible) {
+            portraitValuesHeight(valueCount, tablet) * clampedInterfaceScale(interfaceScale)
+        } else {
+            0f
+        }
         val valuesY = max(0f, systemY - 8f - valuesH)
         val floor = max(0f, valuesY - if (valuesVisible) 8f else 0f)
         val frameRatio = if (fill) min(ratio, 9f / 16f) else ratio
@@ -310,7 +340,7 @@ object MonitorLayoutPolicy {
         width: Float, height: Float, safeTop: Float, safeBottom: Float,
     ): MonitorRect {
         val portrait = height > width
-        val tablet = min(width, height) >= 600f
+        val tablet = isLargeScreen(width, height)
         return if (portrait) {
             val layout = portrait(width, height, safeTop, safeBottom, false, true, 16f / 9f)
             portraitAssists(layout.controlsFloor, tablet)
@@ -404,19 +434,21 @@ object MonitorLayoutPolicy {
         sourceAspect: Float = 16f / 9f, fill: Boolean = false, showsValues: Boolean = true,
         topControlInset: Float = 0f, hasDisplayCutout: Boolean = false,
         joystick: MonitorJoystickSize = MonitorJoystickSize.MEDIUM, valueCount: Int? = null,
+        interfaceScale: Float = 1f,
     ): MonitorFieldLayout {
+        val valuesScale = clampedInterfaceScale(interfaceScale)
         val w = max(1f, width)
         val h = max(1f, height)
         val aspect = sourceAspect.takeIf { it.isFinite() && it > 0f } ?: 16f / 9f
         val controlInset = max(0f, min(h, if (topControlInset.isFinite()) topControlInset else 0f))
         val viewport = MonitorRect(0f, 0f, w, h)
         val portrait = h > w
-        val tablet = min(w, h) >= 600f
+        val tablet = isLargeScreen(w, h)
         val rec = recordSize(tablet)
         val button = systemButtonSize(tablet)
         val edge = 8f
         if (portrait) {
-            val layout = portrait(w, h, safeTop, safeBottom, fill, showsValues, aspect, valueCount)
+            val layout = portrait(w, h, safeTop, safeBottom, fill, showsValues, aspect, valueCount, valuesScale)
             val headerLift = if (tablet) 0f else 6f
             val headerSafeTop = portraitHeaderSafeTop(w, h, safeTop)
             val headerLeading = if (tablet) edge else max(16f, safeLeading + 8f)
@@ -453,7 +485,7 @@ object MonitorLayoutPolicy {
                 viewport, layout.picture, status, layout.values, layout.system,
                 lock, gauges, settings, media, record, display, assists, stick, zoom, gimbal,
                 compass, aspectToggle, focusReset, true, tablet, fill || aspect < 1f,
-                floor, telemetry = telemetry,
+                floor, telemetry = telemetry, interfaceScale = valuesScale,
             )
         }
         val cut = max(0f, max(safeLeading, safeTrailing) - 14f)
@@ -495,7 +527,7 @@ object MonitorLayoutPolicy {
             max(0f, settings.x - statusX - 12f), if (tablet) 46f else 44f,
         )
         val side = landscapeValuesInset(rec)
-        val valuesH = if (showsValues) landscapeValuesHeight() else 0f
+        val valuesH = if (showsValues) landscapeValuesHeight() * valuesScale else 0f
         val bottomPad = landscapeBottomClearance(safeBottom)
         val valuesY = h - bottomPad - valuesH
         val values = MonitorRect(side, valuesY + 4f, max(0f, w - side * 2f), valuesH)
@@ -515,7 +547,7 @@ object MonitorLayoutPolicy {
         return MonitorFieldLayout(
             viewport, picture, status, values, system, lock, gauges, settings, media, record, display,
             assists, stick, zoom, gimbal, compass, MonitorRect(0f, 0f, 0f, 0f), focusReset,
-            false, tablet, false, floor,
+            false, tablet, false, floor, interfaceScale = valuesScale,
         )
     }
 
@@ -616,7 +648,7 @@ object MonitorLayoutPolicy {
     fun bottomPanel(panelHeight: Float, width: Float, height: Float, safeLeading: Float,
         safeTrailing: Float, safeTop: Float, safeBottom: Float, portraitFloor: Float? = null): Panel {
         val edge = max(14f, max(safeLeading, safeTrailing) + 4f)
-        val panelWidth = min(if (min(width, height) >= 600f) 620f else 480f, max(0f, width - edge * 2f))
+        val panelWidth = min(if (isLargeScreen(width, height)) 620f else 480f, max(0f, width - edge * 2f))
         val bottom = if (height > width && portraitFloor != null) min(height, portraitFloor - 12f)
             else height - max(0f, safeBottom)
         val top = popupTopMargin(safeTop)
@@ -632,7 +664,7 @@ object MonitorLayoutPolicy {
         safeTrailing: Float, safeTop: Float, safeBottom: Float, portraitCeiling: Float? = null,
         portraitFloor: Float? = null): Panel {
         val edge = max(14f, max(safeLeading, safeTrailing) + 4f)
-        val panelWidth = min(if (min(width, height) >= 600f) 620f else 480f, max(0f, width - edge * 2f))
+        val panelWidth = min(if (isLargeScreen(width, height)) 620f else 480f, max(0f, width - edge * 2f))
         val portrait = height > width
         val margin = popupTopMargin(safeTop)
         val top = if (portrait && portraitCeiling != null) min(height, max(margin, portraitCeiling + 6f))

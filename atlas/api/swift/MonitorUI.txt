@@ -250,7 +250,7 @@ func View.monitorCardSurface(radius: CoreGraphics.CGFloat) -> some SwiftUI.View
 func View.monitorChromeStyle(_: MonitorChromeStyle) -> some SwiftUI.View
 func View.monitorDesktopCommands(_: MonitorDesktopCommandSink?) -> some SwiftUI.View
 func View.monitorFullWidthCard() -> some SwiftUI.View
-func View.monitorGlass(in: some SwiftUI.Shape, density: MonitorGlassDensity) -> some SwiftUI.View
+func View.monitorGlass(in: some SwiftUI.Shape, density: MonitorGlassDensity, opacity: Swift.Double) -> some SwiftUI.View
 func View.monitorHiddenWhileZoom(_: Swift.Bool) -> some SwiftUI.View
 func View.monitorMacContextMenu(_: () -> Items)<Self, Items where Self : SwiftUI.View, Items : SwiftUI.View> -> some SwiftUI.View
 func View.monitorMenuStyle() -> some SwiftUI.View
@@ -278,7 +278,7 @@ init LiveStreamStatusReadout(status: MonitorPresentation.LiveStreamStatusState)
 init LucideIconView(name: Swift.String, filled: Swift.Bool)
 init MonitorAccountSettings(title: Swift.String, help: Swift.String, state: MonitorAccountState, signIn: (() -> Swift.Void)?, signOut: (() -> Swift.Void)?, statusLabel: Swift.String?, signInTitle: Swift.String, signOutTitle: Swift.String, busyLabel: Swift.String?, errorMessage: Swift.String?, pillActions: Swift.Bool)
 init MonitorAppInformationSettings(theme: Swift.String, protocolName: Swift.String, version: Swift.String, themeHelp: Swift.String, protocolHelp: Swift.String, versionHelp: Swift.String)
-init MonitorAspectGuideFrames(selectedRatios: Swift.Set<MonitorGuideAspect>, maskEnabled: Swift.Bool, feed: CoreFoundation.CGRect, maskPolicy: MonitorGuideMaskPolicy, safeAreas: MonitorGuideSafeAreas)
+init MonitorAspectGuideFrames(selectedRatios: Swift.Set<MonitorGuideAspect>, maskEnabled: Swift.Bool, feed: CoreFoundation.CGRect, maskPolicy: MonitorGuideMaskPolicy, safeAreas: MonitorGuideSafeAreas, primary: MonitorGuideAspect?, style: MonitorGuideStyle)
 init MonitorAssistChip(id: Swift.String, isOn: Swift.Bool, compact: Swift.Bool, icon: () -> Icon)<Icon where Icon : SwiftUI.View>
 init MonitorAssistHelp(_: Swift.String, compact: Swift.Bool)
 init MonitorAssistPalette(tools: [MonitorToolItem], layout: MonitorPresentation.MonitorAssistPaletteLayout, usageSeed: [Swift.String : Swift.Int], usage: SwiftUI.Binding<MonitorPresentation.MonitorToolUsage>, expanded: SwiftUI.Binding<Swift.Bool>, onToggle: (Swift.String) -> Swift.Void, onOptions: (Swift.String) -> Swift.Void, onExpansionActivityChange: (Swift.Bool) -> Swift.Void, accessibilityName: Swift.String, accessibilityPrefix: Swift.String, icon: (Swift.String) -> Icon)<Icon where Icon : SwiftUI.View>
@@ -295,7 +295,7 @@ init MonitorBrandLaunchSplash(_: MonitorBrandIdentity, compact: Swift.Bool)
 init MonitorBrandMark(_: MonitorBrandIdentity, size: CoreGraphics.CGFloat)
 init MonitorBrandWordmark(_: MonitorBrandIdentity, fontSize: CoreGraphics.CGFloat, subtitle: Swift.String?)
 init MonitorButtonStyle()
-init MonitorCacheSettings(cacheOriginals: SwiftUI.Binding<Swift.Bool>?, sizeLabel: Swift.String, clearing: Swift.Bool, cacheHelp: Swift.String, scopeHelp: Swift.String, clearHelp: Swift.String, feedback: () -> Swift.Void, clear: () -> Swift.Void, clearSummary: Swift.String?)
+init MonitorCacheSettings(cacheOriginals: SwiftUI.Binding<Swift.Bool>?, sizeLabel: Swift.String, clearing: Swift.Bool, cacheHelp: Swift.String, scopeHelp: Swift.String, clearHelp: Swift.String, feedback: () -> Swift.Void, clear: () -> Swift.Void, clearSummary: Swift.String?, cacheLimit: SwiftUI.Binding<OpenCineMedia.MediaCacheLimit>?, limitHelp: Swift.String)
 init MonitorCanvas(layout: MonitorPresentation.FieldMonitorLayout, sourceAspect: Swift.Double, picture: () -> Picture, assists: () -> Assists, chrome: () -> Chrome)<Picture, Assists, Chrome where Picture : SwiftUI.View, Assists : SwiftUI.View, Chrome : SwiftUI.View>
 init MonitorCapturePanel(title: Swift.String, subtitle: Swift.String, maximumHeight: CoreGraphics.CGFloat, bottomPadding: CoreGraphics.CGFloat, topPadding: CoreGraphics.CGFloat, topCornerRadius: CoreGraphics.CGFloat, bottomCornerRadius: CoreGraphics.CGFloat, kind: MonitorPresentation.MonitorCapturePopupKind, edge: MonitorPresentation.MonitorCapturePopupEdge, close: () -> Swift.Void, content: () -> Content)<Content where Content : SwiftUI.View>
 init MonitorCapturePanelHeaderValues(title: Swift.String, subtitle: Swift.String)
@@ -308,14 +308,14 @@ init MonitorCatalogFilterButton(activeCount: Swift.Int, open: Swift.Bool, action
 init MonitorChromeButton(_: Swift.String, size: CoreFoundation.CGSize, active: Swift.Bool, action: () -> Swift.Void, label: () -> Label)<Label where Label : SwiftUI.View>
 init MonitorClipInfoPanel(rows: [MonitorMetadataRow], onClose: () -> Swift.Void)
 init MonitorClock(_: Swift.String?, placeholder: Swift.String, fontSize: CoreGraphics.CGFloat)
-init MonitorCommandDashboard(tiles: [MonitorPresentation.MonitorCommandTile<Kind, Request>], sections: [MonitorPresentation.MonitorCommandSection<Kind, Request>], health: MonitorPresentation.MonitorCommandHealth, hero: MonitorPresentation.MonitorStatusPresentation?, portrait: Swift.Bool, controlsEnabled: Swift.Bool, pending: Swift.Bool, applying: (Request) -> Swift.Bool, sideColumnWidth: CoreGraphics.CGFloat?, onOpenControl: (Request) -> Swift.Void, onMoveTile: (Kind, Swift.Int) -> Swift.Void, healthTrailing: () -> HealthTrailing)<Kind, Request, HealthTrailing where Kind : Swift.Hashable, HealthTrailing : SwiftUI.View>
-init MonitorCommandGrid(tiles: [MonitorPresentation.MonitorCommandTile<Kind, Request>], controlsEnabled: Swift.Bool, pending: Swift.Bool, applying: (Request) -> Swift.Bool, onOpenControl: (Request) -> Swift.Void, onMoveTile: (Kind, Swift.Int) -> Swift.Void)<Kind, Request where Kind : Swift.Hashable>
+init MonitorCommandDashboard(tiles: [MonitorPresentation.MonitorCommandTile<Kind, Request>], sections: [MonitorPresentation.MonitorCommandSection<Kind, Request>], health: MonitorPresentation.MonitorCommandHealth, hero: MonitorPresentation.MonitorStatusPresentation?, portrait: Swift.Bool, controlsEnabled: Swift.Bool, pending: Swift.Bool, applying: (Request) -> Swift.Bool, sideColumnWidth: CoreGraphics.CGFloat?, onOpenControl: (Request) -> Swift.Void, onMoveTile: (Kind, Swift.Int) -> Swift.Void, onExplain: (Swift.String) -> Swift.Void, healthTrailing: () -> HealthTrailing)<Kind, Request, HealthTrailing where Kind : Swift.Hashable, HealthTrailing : SwiftUI.View>
+init MonitorCommandGrid(tiles: [MonitorPresentation.MonitorCommandTile<Kind, Request>], controlsEnabled: Swift.Bool, pending: Swift.Bool, applying: (Request) -> Swift.Bool, onOpenControl: (Request) -> Swift.Void, onMoveTile: (Kind, Swift.Int) -> Swift.Void, onExplain: (Swift.String) -> Swift.Void)<Kind, Request where Kind : Swift.Hashable>
 init MonitorCompactTelemetryRow(layout: MonitorPresentation.FieldMonitorLayout, safeArea: MonitorPresentation.MonitorSafeArea, metrics: MonitorPresentation.MonitorTelemetryMetrics, topCutout: MonitorPresentation.MonitorRect?, minimumStatusTop: (CoreGraphics.CGFloat) -> Swift.Void, storage: () -> Storage, link: () -> Link, power: () -> Power)<Storage, Link, Power where Storage : SwiftUI.View, Link : SwiftUI.View, Power : SwiftUI.View>
 init MonitorCompactTelemetryRow(layout: MonitorPresentation.FieldMonitorLayout, safeArea: MonitorPresentation.MonitorSafeArea, metrics: MonitorPresentation.MonitorTelemetryMetrics, topCutout: MonitorPresentation.MonitorRect?, storage: () -> Storage, link: () -> Link, power: () -> Power)<Storage, Link, Power where Storage : SwiftUI.View, Link : SwiftUI.View, Power : SwiftUI.View>
 init MonitorConnectionSettings(transport: Swift.String, transportHelp: Swift.String, phase: Swift.String, phaseHelp: Swift.String, network: Swift.String?, networkHelp: Swift.String)
 init MonitorControlGrid(columns: Swift.Int, spacing: CoreGraphics.CGFloat, equalColumns: Swift.Bool)
 init MonitorControllerSettings(stick: MonitorMotionChoiceSetting, status: Swift.String, statusHelp: Swift.String)
-init MonitorCrushClipMenu(compensation: SwiftUI.Binding<OpenCineMedia.MonitorCrushClipCompensation>, help: Swift.String, compact: Swift.Bool, showTopDivider: Swift.Bool)
+init MonitorCrushClipMenu(compensation: SwiftUI.Binding<OpenCineMedia.MonitorCrushClipCompensation>, help: Swift.String, compact: Swift.Bool, showTopDivider: Swift.Bool, display: SwiftUI.Binding<OpenCineMedia.MonitorTrafficLightsDisplay>?)
 init MonitorDesktopCommandSink(register: MonitorDesktopCommandSink.Register, unregister: MonitorDesktopCommandSink.Unregister, applyLook: MonitorDesktopCommandSink.ApplyLook)
 init MonitorDesktopStatusChip(chip: MonitorDesktopStatus.Chip)
 init MonitorDesktopStatusRow(status: MonitorDesktopStatus, audio: OpenCineMedia.MonitorAudioMeterLevels?)<Leading, ChipView where Leading == SwiftUI.EmptyView, ChipView == MonitorDesktopStatusChip>
@@ -333,9 +333,9 @@ init MonitorExposureMeterSettings(isOn: Swift.Bool, help: Swift.String, feedback
 init MonitorFalseColorMenu(scales: [Scale], scale: SwiftUI.Binding<Scale>, referenceEnabled: SwiftUI.Binding<Swift.Bool>, read709: SwiftUI.Binding<Swift.Bool>?, optionalReference: MonitorFalseColorReferenceValues?, title: (Scale) -> Swift.String, scaleHelp: Swift.String, readHelp: Swift.String, referenceHelp: Swift.String, compact: Swift.Bool, referenceDisplayAvailable: Swift.Bool, selectionFeedback: () -> Swift.Void, readFeedback: () -> Swift.Void, referenceFeedback: () -> Swift.Void, onReferenceEnabled: () -> Swift.Void)<Scale where Scale : Swift.Hashable>
 init MonitorFalseColorMenu(scales: [Scale], scale: SwiftUI.Binding<Scale>, referenceEnabled: SwiftUI.Binding<Swift.Bool>, read709: SwiftUI.Binding<Swift.Bool>?, reference: MonitorFalseColorReferenceValues, title: (Scale) -> Swift.String, scaleHelp: Swift.String, readHelp: Swift.String, referenceHelp: Swift.String, compact: Swift.Bool, referenceDisplayAvailable: Swift.Bool, selectionFeedback: () -> Swift.Void, readFeedback: () -> Swift.Void, referenceFeedback: () -> Swift.Void, onReferenceEnabled: () -> Swift.Void)<Scale where Scale : Swift.Hashable>
 init MonitorFalseColorReference(values: MonitorFalseColorReferenceValues, inspector: Swift.Bool)
-init MonitorFeedComparisonMarks(vertical: Swift.Bool, feed: CoreFoundation.CGRect, originalLabel: Swift.String, processedLabel: Swift.String)
-init MonitorFeedCrosshair(feed: CoreFoundation.CGRect)
-init MonitorFeedGrid(feed: CoreFoundation.CGRect, thirds: Swift.Bool, phi: Swift.Bool, diagonal: Swift.Bool)
+init MonitorFeedComparisonMarks(vertical: Swift.Bool, feed: CoreFoundation.CGRect, originalLabel: Swift.String, processedLabel: Swift.String, boundary: Swift.Double, onBoundary: ((Swift.Double) -> Swift.Void)?, onBoundaryEnded: (() -> Swift.Void)?)
+init MonitorFeedCrosshair(feed: CoreFoundation.CGRect, style: MonitorGuideStyle)
+init MonitorFeedGrid(feed: CoreFoundation.CGRect, thirds: Swift.Bool, phi: Swift.Bool, diagonal: Swift.Bool, fourByFour: Swift.Bool, style: MonitorGuideStyle)
 init MonitorFeedSharingHelp(sharing: Swift.String, passcode: Swift.String, controlRequests: Swift.String, priority: Swift.String, join: Swift.String)
 init MonitorFeedSharingSettings(sharing: SwiftUI.Binding<Swift.Bool>, passcode: SwiftUI.Binding<Swift.String>, controlRequests: SwiftUI.Binding<Swift.Bool>, priority: SwiftUI.Binding<Swift.String>, priorities: [Swift.String], help: MonitorFeedSharingHelp, showWiFiCode: (() -> Swift.Void)?, passcodeChanged: (Swift.String) -> Swift.Void, feedback: () -> Swift.Void)
 init MonitorFocusMark(point: CoreFoundation.CGPoint, color: SwiftUI.Color, aeLocked: Swift.Bool, focusLocked: Swift.Bool, area: CoreFoundation.CGRect?, lockProgress: Swift.Double)
@@ -344,11 +344,11 @@ init MonitorFocusResetButton(size: CoreGraphics.CGFloat, foreground: SwiftUI.Col
 init MonitorGaugeBars(filled: Swift.Int, count: Swift.Int, tint: SwiftUI.Color, barHeight: CoreGraphics.CGFloat)
 init MonitorGaugeBars(fraction: Swift.Double, count: Swift.Int, tint: SwiftUI.Color, barHeight: CoreGraphics.CGFloat)
 init MonitorGimbalSettings(sensitivity: MonitorMotionIntegerSetting, headTracking: MonitorMotionToggleSetting?)
-init MonitorGridMenu(selected: Swift.Set<MonitorGridOption>, feedback: () -> Swift.Void, onToggle: (MonitorGridOption) -> Swift.Void)
+init MonitorGridMenu(selected: Swift.Set<MonitorGridOption>, fourByFour: SwiftUI.Binding<Swift.Bool>?, feedback: () -> Swift.Void, onToggle: (MonitorGridOption) -> Swift.Void)
 init MonitorGridSegment(from: CoreFoundation.CGPoint, to: CoreFoundation.CGPoint)
-init MonitorGuidesMenu(family: SwiftUI.Binding<MonitorGuideFamily>, selected: Swift.Set<MonitorGuideAspect>, mask: SwiftUI.Binding<Swift.Bool>, safeAreas: SwiftUI.Binding<MonitorGuideSafeAreas>?, feedback: () -> Swift.Void, onToggle: (MonitorGuideAspect) -> Swift.Void)
-init MonitorHistogramMenu(trafficLights: SwiftUI.Binding<Swift.Bool>, compensation: SwiftUI.Binding<OpenCineMedia.MonitorCrushClipCompensation>, trafficHelp: Swift.String, compensationHelp: Swift.String, compact: Swift.Bool, trafficFeedback: () -> Swift.Void)
-init MonitorHistogramScopePlot(display: OpenCineMedia.ScopeHistogramDisplay, traffic: OpenCineMedia.ScopeTrafficLightsReading, showTrafficLights: Swift.Bool)
+init MonitorGuidesMenu(family: SwiftUI.Binding<MonitorGuideFamily>, selected: Swift.Set<MonitorGuideAspect>, mask: SwiftUI.Binding<Swift.Bool>, safeAreas: SwiftUI.Binding<MonitorGuideSafeAreas>?, style: SwiftUI.Binding<MonitorGuideStyle>?, feedback: () -> Swift.Void, onToggle: (MonitorGuideAspect) -> Swift.Void)
+init MonitorHistogramMenu(trafficLights: SwiftUI.Binding<Swift.Bool>, compensation: SwiftUI.Binding<OpenCineMedia.MonitorCrushClipCompensation>, trafficHelp: Swift.String, compensationHelp: Swift.String, compact: Swift.Bool, trafficFeedback: () -> Swift.Void, guides: SwiftUI.Binding<MonitorScopeGuides>?, opacity: SwiftUI.Binding<MonitorScopeOpacity>?)
+init MonitorHistogramScopePlot(display: OpenCineMedia.ScopeHistogramDisplay, traffic: OpenCineMedia.ScopeTrafficLightsReading, showTrafficLights: Swift.Bool, axis: OpenCineMedia.ScopeLevelAxis?, guides: MonitorScopeGuides)
 init MonitorIconButton(_: Swift.String, active: Swift.Bool, action: () -> Swift.Void, icon: () -> Icon)<Icon where Icon : SwiftUI.View>
 init MonitorInputOrientationSettings(remoteShutter: SwiftUI.Binding<Swift.Bool>?, remoteTitle: Swift.String, remoteHelp: Swift.String?, remoteCaption: Swift.String?, autoRotateFeed: SwiftUI.Binding<Swift.Bool>?, rotationTitle: Swift.String, rotationHelp: Swift.String, feedback: () -> Swift.Void)
 init MonitorInspector(title: Swift.String, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, trailing: Swift.Bool, hasNavigation: Swift.Bool, preferredWidth: MonitorInspectorWidth?, helpVisible: SwiftUI.Binding<Swift.Bool>?, scrollsContent: Swift.Bool, closeIdentifier: Swift.String, compactHeader: Swift.Bool, backgroundControls: SwiftUI.AnyView?, onClose: () -> Swift.Void, navigation: () -> Navigation, content: () -> Content, footer: () -> Footer)<Navigation, Content, Footer where Navigation : SwiftUI.View, Content : SwiftUI.View, Footer : SwiftUI.View>
@@ -391,7 +391,7 @@ init MonitorMotionDismissBackdrop(excluding: CoreFoundation.CGRect, onDismiss: (
 init MonitorMotionDismissBackdrop(excluding: [CoreFoundation.CGRect], onDismiss: () -> Swift.Void)
 init MonitorMotionIntegerSetting(value: SwiftUI.Binding<Swift.Int>, range: Swift.ClosedRange<Swift.Int>, help: Swift.String, suffix: Swift.String, feedback: () -> Swift.Void)
 init MonitorMotionToggleSetting(value: SwiftUI.Binding<Swift.Bool>, help: Swift.String, feedback: () -> Swift.Void)
-init MonitorMovableScopePanel(layout: MonitorScopePanelLayout, enabled: Swift.Bool, resizeLabel: Swift.String, onMove: (MonitorScopePanelMove) -> Swift.Void, onResize: ((Swift.Double) -> Swift.Void)?, onResizeEnded: () -> Swift.Void, onOpenOptions: ((CoreFoundation.CGRect) -> Swift.Void)?, onConfirm: () -> Swift.Void, content: () -> Content)<Content where Content : SwiftUI.View>
+init MonitorMovableScopePanel(layout: MonitorScopePanelLayout, enabled: Swift.Bool, resizeLabel: Swift.String, onMove: (MonitorScopePanelMove) -> Swift.Void, onResize: ((Swift.Double) -> Swift.Void)?, onResizeEnded: () -> Swift.Void, onResetSize: (() -> Swift.Void)?, onOpenOptions: ((CoreFoundation.CGRect) -> Swift.Void)?, onConfirm: () -> Swift.Void, content: () -> Content)<Content where Content : SwiftUI.View>
 init MonitorNDFilterChip(reading: OpenCineMedia.MonitorNDFilterSuggestion?, notation: OpenCineMedia.MonitorNDFilterNotation, emptyLabel: Swift.String)
 init MonitorNDMenu(notation: SwiftUI.Binding<OpenCineMedia.MonitorNDFilterNotation>, title: Swift.String, notationHelp: Swift.String, help: Swift.String, compact: Swift.Bool, selectionFeedback: () -> Swift.Void)
 init MonitorNavigationItem(_: Swift.String, subtitle: Swift.String?, count: Swift.String?, selected: Swift.Bool, separator: Swift.Bool, action: () -> Swift.Void)
@@ -399,9 +399,10 @@ init MonitorOperatorSafetySettings(recordConfirmation: SwiftUI.Binding<Swift.Boo
 init MonitorPage(safeArea: SwiftUI.EdgeInsets, navigationWidth: CoreGraphics.CGFloat, heading: MonitorPageHeading, backLabel: Swift.String, back: () -> Swift.Void, navigation: (Swift.Bool) -> Navigation, detail: (Swift.Bool) -> Detail)<Navigation, Detail where Navigation : SwiftUI.View, Detail : SwiftUI.View>
 init MonitorPageHeading(brand: Swift.String, title: Swift.String)
 init MonitorPanelSettings(hdrDisplay: SwiftUI.Binding<Swift.Bool>, help: Swift.String, feedback: () -> Swift.Void)
-init MonitorPeakingMenu(options: SwiftUI.Binding<OpenCineMedia.MonitorPeakingOptions>, colors: [MonitorSettingsColorDot<OpenCineMedia.MonitorPeakingColor>], sensitivityHelp: Swift.String, colorHelp: Swift.String, compact: Swift.Bool, feedback: () -> Swift.Void)
+init MonitorPanelSettings(hdrDisplay: SwiftUI.Binding<Swift.Bool>?, help: Swift.String, recordingBorder: SwiftUI.Binding<Swift.Bool>?, recordingBorderHelp: Swift.String, deviceBattery: SwiftUI.Binding<Swift.Bool>?, deviceBatteryHelp: Swift.String, feedback: () -> Swift.Void)
+init MonitorPeakingMenu(options: SwiftUI.Binding<OpenCineMedia.MonitorPeakingOptions>, colors: [MonitorSettingsColorDot<OpenCineMedia.MonitorPeakingColor>], sensitivityHelp: Swift.String, colorHelp: Swift.String, monoBackgroundHelp: Swift.String?, compact: Swift.Bool, feedback: () -> Swift.Void)
 init MonitorPhotoFilmstrip(items: [Item], selected: ID, keyOf: (Item) -> ID, enabled: Swift.Bool, label: (Item) -> Swift.String, select: (ID) -> Swift.Void, thumbnail: (Item) -> Thumbnail)<Item, ID, Thumbnail where ID : Swift.Hashable, Thumbnail : SwiftUI.View>
-init MonitorPictureFocusInteraction(locked: Swift.Bool, current: () -> Swift.Bool, tap: (CoreFoundation.CGPoint) -> Swift.Void, toggleLock: () -> Swift.Void)
+init MonitorPictureFocusInteraction(locked: Swift.Bool, touch: Swift.Bool, current: () -> Swift.Bool, tap: (CoreFoundation.CGPoint) -> Swift.Void, toggleLock: () -> Swift.Void)
 init MonitorPlaybackActions(back: () -> Swift.Void, play: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Bool) -> Swift.Void, restart: (OpenCineMedia.MonitorPlaybackItemToken) -> Swift.Void, seekBy: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Double) -> Swift.Void, mute: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Bool) -> Swift.Void, loop: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Bool) -> Swift.Void, conform: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Double?) -> Swift.Void, adjacent: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Int) -> Swift.Void, favorite: (OpenCineMedia.MonitorPlaybackItemToken) -> Swift.Void, share: (OpenCineMedia.MonitorPlaybackItemToken) -> Swift.Void, delete: ((OpenCineMedia.MonitorPlaybackItemToken) -> Swift.Void)?, beginScrub: (OpenCineMedia.MonitorPlaybackItemToken) -> OpenCineMedia.MonitorPlaybackScrubToken?, updateScrub: (OpenCineMedia.MonitorPlaybackScrubToken, Swift.Double) -> Swift.Void, updateFrameScrub: (OpenCineMedia.MonitorPlaybackScrubToken, Swift.Double, Swift.Double) -> Swift.Void, commitScrub: (OpenCineMedia.MonitorPlaybackScrubToken) -> Swift.Void, cancelScrub: (OpenCineMedia.MonitorPlaybackScrubToken, MonitorPresentation.MonitorEditingCancellation) -> Swift.Void)
 init MonitorPlaybackChip(title: Swift.String?, active: Swift.Bool, destructive: Swift.Bool, enabled: Swift.Bool, icon: () -> Icon)<Icon where Icon : SwiftUI.View>
 init MonitorPlaybackDeletionActions(capture: (OpenCineMedia.MonitorPlaybackItemToken) -> OpenCineMedia.MonitorPlaybackDeletionConfirmation?, isCurrent: (Foundation.UUID) -> Swift.Bool, confirm: (Foundation.UUID) -> Swift.Void, cancel: (Foundation.UUID) -> Swift.Void)
@@ -429,11 +430,13 @@ init MonitorReportStatus(label: Swift.String, detail: Swift.String, id: Swift.St
 init MonitorSavedCameraSettings(cameras: [MonitorSavedCameraSummary], emptyHelp: Swift.String)
 init MonitorSavedCameraSummary(id: Swift.String, name: Swift.String, detail: Swift.String, network: Swift.String?)
 init MonitorScopeDisplayOptions(hdr: Swift.Bool, gain: Swift.Float)
+init MonitorScopeGuideRows(guides: SwiftUI.Binding<MonitorScopeGuides>, compact: Swift.Bool, showTopDivider: Swift.Bool, feedback: () -> Swift.Void)
+init MonitorScopeOpacityRow(opacity: SwiftUI.Binding<MonitorScopeOpacity>, compact: Swift.Bool, showTopDivider: Swift.Bool, feedback: () -> Swift.Void)
 init MonitorScopePalette.TraceColor(red: Swift.Double, green: Swift.Double, blue: Swift.Double, alpha: Swift.Double)
 init MonitorScopePanelLayout(baseSize: CoreFoundation.CGSize, preferredSize: CoreFoundation.CGSize, center: CoreFoundation.CGPoint, scale: Swift.Double, canvas: CoreFoundation.CGRect, movementBounds: CoreFoundation.CGRect, resizable: Swift.Bool, obstacles: [CoreFoundation.CGRect])
-init MonitorScopePanelPlate(title: Swift.String, chip: Swift.String, size: CoreFoundation.CGSize, content: () -> Content)<Content where Content : SwiftUI.View>
+init MonitorScopePanelPlate(title: Swift.String, chip: Swift.String, size: CoreFoundation.CGSize, opacity: Swift.Double, content: () -> Content)<Content where Content : SwiftUI.View>
 init MonitorScopeStoredCenter(center: CoreFoundation.CGPoint, in: CoreFoundation.CGRect)
-init MonitorScopeTraceMenu(modes: [Mode], mode: SwiftUI.Binding<Mode>, brightness: SwiftUI.Binding<Swift.Int>, guides: SwiftUI.Binding<MonitorScopeGuides>, title: (Mode) -> Swift.String, brightnessHelp: Swift.String, brightnessRange: Swift.ClosedRange<Swift.Int>, compact: Swift.Bool, modeFeedback: () -> Swift.Void, guideFeedback: () -> Swift.Void, supportsCalibratedReferences: Swift.Bool)<Mode where Mode : Swift.Hashable>
+init MonitorScopeTraceMenu(modes: [Mode], mode: SwiftUI.Binding<Mode>, brightness: SwiftUI.Binding<Swift.Int>, guides: SwiftUI.Binding<MonitorScopeGuides>, title: (Mode) -> Swift.String, brightnessHelp: Swift.String, brightnessRange: Swift.ClosedRange<Swift.Int>, compact: Swift.Bool, modeFeedback: () -> Swift.Void, guideFeedback: () -> Swift.Void, supportsCalibratedReferences: Swift.Bool, opacity: SwiftUI.Binding<MonitorScopeOpacity>?)<Mode where Mode : Swift.Hashable>
 init MonitorScopeTraceMetal.Vertex(position: Swift.SIMD2<Swift.Float>, size: Swift.Float, color: Swift.SIMD4<Swift.Float>)
 init MonitorScopeTraceMetalView(samples: OpenCineMedia.ScopeSamples, trail: OpenCineMedia.ScopeSamples, mode: MonitorScopeTraceMetal.Mode, axis: OpenCineMedia.ScopeLevelAxis, revision: Swift.UInt64, opacity: Swift.Double, layoutSize: CoreFoundation.CGSize, configureDisplay: (MetalKit.MTKView) -> MonitorScopeDisplayOptions)
 init MonitorScopeTraceMetalView(samples: OpenCineMedia.ScopeSamples, trail: OpenCineMedia.ScopeSamples, mode: MonitorScopeTraceMetal.Mode, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int, revision: Swift.UInt64, opacity: Swift.Double, layoutSize: CoreFoundation.CGSize, configureDisplay: (MetalKit.MTKView) -> MonitorScopeDisplayOptions)
@@ -451,7 +454,7 @@ init MonitorSettingsInlineRow(title: Swift.String, help: Swift.String?, showTopD
 init MonitorSettingsInputSource(remoteShutter: MonitorSettingsRemoteShutter?, autoRotate: MonitorSettingsAutoRotate?)
 init MonitorSettingsNumberField(value: SwiftUI.Binding<Swift.Int>, maximum: Swift.Int)
 init MonitorSettingsPage(safeArea: SwiftUI.EdgeInsets, brand: Swift.String, selection: SwiftUI.Binding<MonitorPresentation.MonitorSettingsTab>, tabs: [MonitorPresentation.MonitorSettingsTab], tabSpacing: CoreGraphics.CGFloat, isLive: Swift.Bool, phaseLabel: Swift.String, sharingSubtitle: Swift.String?, sharingRail: Swift.String?, scrollOffsets: SwiftUI.Binding<[MonitorPresentation.MonitorSettingsTab : CoreGraphics.CGFloat]>?, feedback: () -> Swift.Void, onClose: () -> Swift.Void, disconnect: () -> Swift.Void, rows: (MonitorPresentation.MonitorSettingsTab) -> Rows)<Rows where Rows : SwiftUI.View>
-init MonitorSettingsPercentSlider(value: SwiftUI.Binding<Swift.Int>, range: Swift.ClosedRange<Swift.Int>, tint: SwiftUI.Color, textColor: SwiftUI.Color)
+init MonitorSettingsPercentSlider(value: SwiftUI.Binding<Swift.Int>, range: Swift.ClosedRange<Swift.Int>, tint: SwiftUI.Color, textColor: SwiftUI.Color, accessibilityLabel: Swift.String?)
 init MonitorSettingsRemoteShutter(enabled: SwiftUI.Binding<Swift.Bool>, title: Swift.String, help: Swift.String)
 init MonitorSettingsResetButton(feedback: () -> Swift.Void, action: () -> Swift.Void)
 init MonitorSettingsRowCard(title: Swift.String?, onReset: (() -> Swift.Void)?, feedback: () -> Swift.Void, content: () -> Content)<Content where Content : SwiftUI.View>
@@ -461,6 +464,7 @@ init MonitorSettingsSourceProperty(id: Swift.String, title: Swift.String, help: 
 init MonitorSettingsSwitchGraphic(isOn: Swift.Bool)
 init MonitorSettingsSwitchInlineRow(title: Swift.String, help: Swift.String?, showTopDivider: Swift.Bool, stacked: Swift.Bool, isOn: Swift.Bool, identifier: Swift.String?, feedback: () -> Swift.Void, action: () -> Swift.Void)
 init MonitorSettingsTabScrollArea(tabID: Swift.String, savedOffset: SwiftUI.Binding<CoreGraphics.CGFloat>?, content: () -> Content)<Content where Content : SwiftUI.View>
+init MonitorSettingsValueSlider(value: SwiftUI.Binding<Swift.Int>, range: Swift.ClosedRange<Swift.Int>, label: Swift.String, labelWidth: CoreGraphics.CGFloat)
 init MonitorSettingsValueText(value: Swift.String)
 init MonitorSettingsWatchersSource(watching: Swift.String, watchingHelp: Swift.String, request: MonitorSettingsWatchersSource.Request?, holder: MonitorSettingsWatchersSource.Holder?)
 init MonitorSettingsWatchersSource.Holder(name: Swift.String, help: Swift.String, reclaim: () -> Swift.Void)
@@ -481,14 +485,14 @@ init MonitorTapTargetButtonStyle(minSize: CoreGraphics.CGFloat)
 init MonitorTelemetryPill(width: CoreGraphics.CGFloat, height: CoreGraphics.CGFloat, content: () -> Content)<Content where Content : SwiftUI.View>
 init MonitorTelemetryPowerLayout()
 init MonitorToolInspector(selection: MonitorInspectorTool<Value>, tools: [MonitorInspectorTool<Value>], viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, closeIdentifier: Swift.String, onSelect: (Value) -> Swift.Void, onDismiss: () -> Swift.Void, glyph: (Value) -> Glyph, content: () -> Content, footer: () -> Footer)<Value, Glyph, Content, Footer where Value : Swift.Hashable, Glyph : SwiftUI.View, Content : SwiftUI.View, Footer : SwiftUI.View>
-init MonitorToolItem(id: Swift.String, title: Swift.String, enabled: Swift.Bool, hasOptions: Swift.Bool, available: Swift.Bool, accessibilityLabel: Swift.String?, accessibilityValue: Swift.String?, accessibilityIdentifier: Swift.String?)
+init MonitorToolItem(id: Swift.String, title: Swift.String, enabled: Swift.Bool, hasOptions: Swift.Bool, available: Swift.Bool, accessibilityLabel: Swift.String?, accessibilityValue: Swift.String?, accessibilityIdentifier: Swift.String?, badge: Swift.String?)
 init MonitorTrackingBracketValue(normalizedRect: CoreFoundation.CGRect, color: SwiftUI.Color, lineWidth: CoreGraphics.CGFloat)
 init MonitorTrackingCancelButton(color: SwiftUI.Color, ink: SwiftUI.Color, action: () -> Swift.Void)
 init MonitorTrackingLayer(brackets: [MonitorTrackingBracketValue], focus: MonitorFocusMark?, feed: CoreFoundation.CGRect, areas: [MonitorFocusMark])
-init MonitorTrafficLightsMeter(reading: OpenCineMedia.ScopeTrafficLightsReading, fillsWidth: Swift.Bool)
+init MonitorTrafficLightsMeter(reading: OpenCineMedia.ScopeTrafficLightsReading, fillsWidth: Swift.Bool, display: OpenCineMedia.MonitorTrafficLightsDisplay)
 init MonitorTransientNotice(text: Swift.String, revision: Swift.Int)
 init MonitorValueDrum(options: [Swift.String], selection: SwiftUI.Binding<Swift.String>, markedValues: Swift.Set<Swift.String>, isInteractive: Swift.Bool, haptics: Swift.Bool, previewPosition: Swift.Double?, interactionIdentity: () -> Swift.AnyHashable)
-init MonitorVectorscopeMenu(zoom: SwiftUI.Binding<MonitorVectorscopeZoom>, brightness: SwiftUI.Binding<Swift.Int>, zoomHelp: Swift.String, brightnessHelp: Swift.String, brightnessRange: Swift.ClosedRange<Swift.Int>, compact: Swift.Bool, zoomFeedback: () -> Swift.Void)
+init MonitorVectorscopeMenu(zoom: SwiftUI.Binding<MonitorVectorscopeZoom>, brightness: SwiftUI.Binding<Swift.Int>, zoomHelp: Swift.String, brightnessHelp: Swift.String, brightnessRange: Swift.ClosedRange<Swift.Int>, compact: Swift.Bool, zoomFeedback: () -> Swift.Void, opacity: SwiftUI.Binding<MonitorScopeOpacity>?)
 init MonitorVectorscopeMetalView(points: [OpenCineMedia.ScopePoint], trailPoints: [OpenCineMedia.ScopePoint], zoom: MonitorVectorscopeZoom, brightness: Swift.Int, revision: Swift.UInt64, configureDisplay: (MetalKit.MTKView) -> MonitorScopeDisplayOptions)
 init MonitorVectorscopeScopePlot(points: [OpenCineMedia.ScopePoint], trail: [OpenCineMedia.ScopePoint], zoom: MonitorVectorscopeZoom, brightness: Swift.Int, revision: Swift.UInt64, configureDisplay: (MetalKit.MTKView) -> MonitorScopeDisplayOptions)
 init MonitorViewAssistSettings(sections: [MonitorAssistSettingsSection])
@@ -496,8 +500,8 @@ init MonitorWaveformAxis.GuideStroke(ire: Swift.Double, dashed: Swift.Bool, uses
 init MonitorWaveformScopePlot(samples: OpenCineMedia.ScopeSamples, trail: OpenCineMedia.ScopeSamples, mode: MonitorScopeTraceMetal.Mode, axis: OpenCineMedia.ScopeLevelAxis, revision: Swift.UInt64, intensity: Swift.Double, guides: MonitorScopeGuides, size: CoreFoundation.CGSize, configureDisplay: (MetalKit.MTKView) -> MonitorScopeDisplayOptions)
 init MonitorWaveformScopePlot(samples: OpenCineMedia.ScopeSamples, trail: OpenCineMedia.ScopeSamples, mode: MonitorScopeTraceMetal.Mode, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int, revision: Swift.UInt64, intensity: Swift.Double, guides: MonitorScopeGuides, size: CoreFoundation.CGSize, configureDisplay: (MetalKit.MTKView) -> MonitorScopeDisplayOptions)
 init MonitorWindowGeometry(size: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, topControlInset: CoreGraphics.CGFloat)
-init MonitorZebraMenu(units: [Unit], unit: SwiftUI.Binding<Unit>, title: (Unit) -> Swift.String, unitsTitle: Swift.String, unitsHelp: Swift.String, highlightHelp: Swift.String, midtoneHelp: Swift.String, highlight: MonitorZebraNumberZone<Paint>, midtone: MonitorZebraNumberZone<Paint>, compact: Swift.Bool, selectionFeedback: () -> Swift.Void, toggleFeedback: () -> Swift.Void)<Unit, Paint where Unit : Swift.Hashable, Paint : Swift.Hashable>
-init MonitorZebraMenu(units: [Unit], unit: SwiftUI.Binding<Unit>, title: (Unit) -> Swift.String, unitsTitle: Swift.String, unitsHelp: Swift.String, highlightHelp: Swift.String, midtoneHelp: Swift.String, highlight: MonitorZebraZone<Paint>, midtone: MonitorZebraZone<Paint>, compact: Swift.Bool, selectionFeedback: () -> Swift.Void, toggleFeedback: () -> Swift.Void)<Unit, Paint where Unit : Swift.Hashable, Paint : Swift.Hashable>
+init MonitorZebraMenu(units: [Unit], unit: SwiftUI.Binding<Unit>, title: (Unit) -> Swift.String, unitsTitle: Swift.String, unitsHelp: Swift.String, highlightHelp: Swift.String, midtoneHelp: Swift.String, highlight: MonitorZebraNumberZone<Paint>, midtone: MonitorZebraNumberZone<Paint>, midtoneTarget: SwiftUI.Binding<OpenCineMedia.MonitorZebraMidtoneTarget>?, compact: Swift.Bool, selectionFeedback: () -> Swift.Void, toggleFeedback: () -> Swift.Void)<Unit, Paint where Unit : Swift.Hashable, Paint : Swift.Hashable>
+init MonitorZebraMenu(units: [Unit], unit: SwiftUI.Binding<Unit>, title: (Unit) -> Swift.String, unitsTitle: Swift.String, unitsHelp: Swift.String, highlightHelp: Swift.String, midtoneHelp: Swift.String, highlight: MonitorZebraZone<Paint>, midtone: MonitorZebraZone<Paint>, midtoneTarget: SwiftUI.Binding<OpenCineMedia.MonitorZebraMidtoneTarget>?, compact: Swift.Bool, selectionFeedback: () -> Swift.Void, toggleFeedback: () -> Swift.Void)<Unit, Paint where Unit : Swift.Hashable, Paint : Swift.Hashable>
 init MonitorZebraNumberEntry(value: SwiftUI.Binding<Swift.Int>, maximum: Swift.Int, identifier: Swift.String)
 init MonitorZebraNumberZone(enabled: SwiftUI.Binding<Swift.Bool>, entry: MonitorZebraNumberEntry?, colors: [MonitorSettingsColorDot<Paint>], paint: SwiftUI.Binding<Paint>)<Paint where Paint : Swift.Hashable>
 init MonitorZebraZone(enabled: SwiftUI.Binding<Swift.Bool>, threshold: SwiftUI.Binding<Swift.Double>, displayValue: Swift.Int, colors: [MonitorSettingsColorDot<Paint>], paint: SwiftUI.Binding<Paint>)<Paint where Paint : Swift.Hashable>
@@ -555,6 +559,7 @@ let MonitorPictureFocusInteraction.current: () -> Swift.Bool
 let MonitorPictureFocusInteraction.locked: Swift.Bool
 let MonitorPictureFocusInteraction.tap: (CoreFoundation.CGPoint) -> Swift.Void
 let MonitorPictureFocusInteraction.toggleLock: () -> Swift.Void
+let MonitorPictureFocusInteraction.touch: Swift.Bool
 let MonitorPlaybackCanvasContext.assistExpanded: Swift.Bool
 let MonitorPlaybackCanvasContext.canvas: CoreFoundation.CGSize
 let MonitorPlaybackCanvasContext.chromeVisible: Swift.Bool
@@ -638,9 +643,10 @@ let MonitorTrackingBracketValue.normalizedRect: CoreFoundation.CGRect
 let MonitorTrafficLightsGeometry.ChannelDisplay.barFill: Swift.Double
 let MonitorTrafficLightsGeometry.ChannelDisplay.side: MonitorTrafficLightsGeometry.BarSide
 let MonitorValueDrum.options: [Swift.String]
+static func HostDevice.isLargeScreen(window: Swift.Bool?) -> Swift.Bool
 static func LiveChromeMetrics.chromeScale(shortestSide: CoreGraphics.CGFloat) -> CoreGraphics.CGFloat
 static func LiveMonitorLayout.canvasSize(layoutSize: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, screenSize: CoreFoundation.CGSize?) -> CoreFoundation.CGSize
-static func LiveMonitorLayout.fieldMonitor(size: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, sourceAspect: CoreGraphics.CGFloat, fill: Swift.Bool, showsValues: Swift.Bool, showsBottomBars: Swift.Bool, topControlInset: CoreGraphics.CGFloat, joystick: MonitorPresentation.MonitorJoystickSize, valueCount: Swift.Int?, chrome: MonitorChromeStyle) -> LiveMonitorLayout
+static func LiveMonitorLayout.fieldMonitor(size: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, sourceAspect: CoreGraphics.CGFloat, fill: Swift.Bool, showsValues: Swift.Bool, showsBottomBars: Swift.Bool, topControlInset: CoreGraphics.CGFloat, joystick: MonitorPresentation.MonitorJoystickSize, valueCount: Swift.Int?, chrome: MonitorChromeStyle, interfaceScale: CoreGraphics.CGFloat) -> LiveMonitorLayout
 static func LiveMonitorLayout.monitorDeviceOrientation() -> MonitorPresentation.MonitorDeviceOrientation
 static func LiveMonitorLayout.shouldMirror(leading: CoreGraphics.CGFloat, trailing: CoreGraphics.CGFloat, orientation: MonitorPresentation.MonitorDeviceOrientation?) -> Swift.Bool
 static func LivePopupPlacement.horizontalBand(preferredWidth: CoreGraphics.CGFloat, viewportWidth: CoreGraphics.CGFloat, safeLeading: CoreGraphics.CGFloat, safeTrailing: CoreGraphics.CGFloat, margin: CoreGraphics.CGFloat) -> (minX: CoreGraphics.CGFloat, maxX: CoreGraphics.CGFloat, width: CoreGraphics.CGFloat)
@@ -659,7 +665,8 @@ static func MonitorAssistSettingsSection.zebra(_: MonitorZebraMenu<Unit, Paint>,
 static func MonitorAssistSettingsSection.zebra(_: SwiftUI.AnyView, reset: (() -> Swift.Void)?) -> MonitorAssistSettingsSection
 static func MonitorAudioMetrics.panelSize(orientation: MonitorAudioOrientation) -> CoreFoundation.CGSize
 static func MonitorGaugeBars.readoutWidth(filled: Swift.Int, count: Swift.Int, minimum: CoreGraphics.CGFloat, inset: CoreGraphics.CGFloat) -> CoreGraphics.CGFloat
-static func MonitorGridGeometry.segments(in: CoreFoundation.CGRect, thirds: Swift.Bool, phi: Swift.Bool, diagonal: Swift.Bool) -> [MonitorGridSegment]
+static func MonitorGridGeometry.segments(in: CoreFoundation.CGRect, thirds: Swift.Bool, phi: Swift.Bool, diagonal: Swift.Bool, fourByFour: Swift.Bool) -> [MonitorGridSegment]
+static func MonitorGuideGeometry.frameRect(_: CoreFoundation.CGRect, _: MonitorGuideAspect, style: MonitorGuideStyle) -> CoreFoundation.CGRect
 static func MonitorGuideGeometry.rectForRatio(_: CoreFoundation.CGRect, _: CoreGraphics.CGFloat) -> CoreFoundation.CGRect
 static func MonitorGuideGeometry.safeRect(_: CoreFoundation.CGRect, percent: Swift.Int) -> CoreFoundation.CGRect
 static func MonitorHistogramGeometry.ireX(_: Swift.Double, in: CoreFoundation.CGRect) -> CoreGraphics.CGFloat
@@ -776,7 +783,10 @@ static let LivePopupPlacement.cutoutClearance: CoreGraphics.CGFloat
 static let LivePopupPlacement.edgeMargin: CoreGraphics.CGFloat
 static let MonitorAudioMetrics.barCrossAxis: CoreGraphics.CGFloat
 static let MonitorAudioMetrics.panelSize: CoreFoundation.CGSize
+static let MonitorCacheSettings.limitHelp: Swift.String
+static let MonitorCrushClipMenu.displayHelp: Swift.String
 static let MonitorFalseColorReference.panelSize: CoreFoundation.CGSize
+static let MonitorGridGeometry.fourByFourFractions: [CoreGraphics.CGFloat]
 static let MonitorGridGeometry.phiFractions: [CoreGraphics.CGFloat]
 static let MonitorGridGeometry.thirdsFractions: [CoreGraphics.CGFloat]
 static let MonitorHistogramGeometry.clipZoneIRE: Swift.Double
@@ -826,8 +836,10 @@ static let MonitorMotion.zoomDiscOutDuration: Foundation.TimeInterval
 static let MonitorMotion.zoomDiscOutScale: CoreGraphics.CGFloat
 static let MonitorMotion.zoomDiscSlide: CoreGraphics.CGFloat
 static let MonitorScopeDisplayOptions.sdr: MonitorScopeDisplayOptions
+static let MonitorScopeOpacityRow.help: Swift.String
 static let MonitorScopePalette.boundary: SwiftUI.Color
 static let MonitorScopePalette.clip: SwiftUI.Color
+static let MonitorScopePalette.clipBand: SwiftUI.Color
 static let MonitorScopePalette.grid: SwiftUI.Color
 static let MonitorScopePalette.histogramBlueFill: SwiftUI.Color
 static let MonitorScopePalette.histogramGreenFill: SwiftUI.Color
@@ -836,6 +848,7 @@ static let MonitorScopePalette.luma: MonitorScopePalette.TraceColor
 static let MonitorScopePalette.lumaGhost: MonitorScopePalette.TraceColor
 static let MonitorScopePalette.lumaHot: MonitorScopePalette.TraceColor
 static let MonitorScopePalette.middle: SwiftUI.Color
+static let MonitorScopePalette.middleBand: SwiftUI.Color
 static let MonitorScopePalette.overlayBlue: MonitorScopePalette.TraceColor
 static let MonitorScopePalette.overlayGreen: MonitorScopePalette.TraceColor
 static let MonitorScopePalette.overlayRed: MonitorScopePalette.TraceColor
@@ -1108,6 +1121,8 @@ struct MonitorReportStatus: Equatable, Sendable
 struct MonitorSavedCameraSettings: Sendable, View
 struct MonitorSavedCameraSummary: Sendable
 struct MonitorScopeDisplayOptions: Equatable, Sendable
+struct MonitorScopeGuideRows: Sendable, View
+struct MonitorScopeOpacityRow: Sendable, View
 struct MonitorScopePalette.TraceColor: Sendable
 struct MonitorScopePanelLayout: Equatable
 struct MonitorScopePanelPlate<Content where Content : SwiftUI.View>: Sendable, View
@@ -1138,6 +1153,7 @@ struct MonitorSettingsSourceProperty: Identifiable
 struct MonitorSettingsSwitchGraphic: Sendable, View
 struct MonitorSettingsSwitchInlineRow: Sendable, View
 struct MonitorSettingsTabScrollArea<Content where Content : SwiftUI.View>: Sendable, View
+struct MonitorSettingsValueSlider: Sendable, View
 struct MonitorSettingsValueText: Sendable, View
 struct MonitorSettingsWatchersSource
 struct MonitorSettingsWatchersSource.Holder
@@ -1193,13 +1209,16 @@ typealias MonitorFalseColorReferenceValues = MonitorPresentation.MonitorFalseCol
 typealias MonitorGlassDensity = MonitorPresentation.MonitorGlassDensity
 typealias MonitorGridOption = MonitorPresentation.MonitorGridOption
 typealias MonitorGuideAspect = MonitorPresentation.MonitorGuideAspect
+typealias MonitorGuideCustomRatio = MonitorPresentation.MonitorGuideCustomRatio
 typealias MonitorGuideFamily = MonitorPresentation.MonitorGuideFamily
 typealias MonitorGuideMaskPolicy = MonitorPresentation.MonitorGuideMaskPolicy
 typealias MonitorGuideSafeAreaKind = MonitorPresentation.MonitorGuideSafeAreaKind
 typealias MonitorGuideSafeAreas = MonitorPresentation.MonitorGuideSafeAreas
+typealias MonitorGuideStyle = MonitorPresentation.MonitorGuideStyle
 typealias MonitorParadeMode = MonitorPresentation.MonitorParadeMode
 typealias MonitorScopeCanvasSlot = MonitorPresentation.MonitorScopeCanvasSlot
 typealias MonitorScopeGuides = MonitorPresentation.MonitorScopeGuides
+typealias MonitorScopeOpacity = MonitorPresentation.MonitorScopeOpacity
 typealias MonitorScopeStoredCenter = MonitorPresentation.MonitorScopeStoredCenter
 typealias MonitorVectorscopeZoom = MonitorPresentation.MonitorVectorscopeZoom
 typealias MonitorWaveformMode = MonitorPresentation.MonitorWaveformMode
@@ -1232,6 +1251,7 @@ var EnvironmentValues.monitorChromeStyle: MonitorChromeStyle
 var EnvironmentValues.monitorDesktopCommands: MonitorDesktopCommandSink?
 var EnvironmentValues.monitorHDRChromeGain: CoreGraphics.CGFloat
 var EnvironmentValues.monitorInspectorHelp: Swift.Bool?
+var EnvironmentValues.monitorLargeScreen: Swift.Bool?
 var EnvironmentValues.monitorPortraitPrimaryFit: MonitorPortraitPrimaryFit?
 var EnvironmentValues.monitorPresentationIsVisible: Swift.Bool
 var EnvironmentValues.monitorScopeObstacles: [CoreFoundation.CGRect]
@@ -1364,8 +1384,10 @@ var MonitorGridMenu.body: some SwiftUI.View
 var MonitorGuideAspect.ratio: CoreGraphics.CGFloat
 var MonitorGuidesMenu.body: some SwiftUI.View
 var MonitorHistogramMenu.body: some SwiftUI.View
+var MonitorHistogramScopePlot.axis: OpenCineMedia.ScopeLevelAxis?
 var MonitorHistogramScopePlot.body: some SwiftUI.View
 var MonitorHistogramScopePlot.display: OpenCineMedia.ScopeHistogramDisplay
+var MonitorHistogramScopePlot.guides: MonitorScopeGuides
 var MonitorHistogramScopePlot.showTrafficLights: Swift.Bool
 var MonitorHistogramScopePlot.traffic: OpenCineMedia.ScopeTrafficLightsReading
 var MonitorIcon.body: some SwiftUI.View
@@ -1446,6 +1468,7 @@ var MonitorPageHeading.body: some SwiftUI.View
 var MonitorPanelSettings.body: some SwiftUI.View
 var MonitorPeakingMenu.body: some SwiftUI.View
 var MonitorPhotoFilmstrip.body: some SwiftUI.View
+var MonitorPictureFocusInteraction.acceptsTouches: Swift.Bool
 var MonitorPlaybackActions.adjacent: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Int) -> Swift.Void
 var MonitorPlaybackActions.back: () -> Swift.Void
 var MonitorPlaybackActions.beginScrub: (OpenCineMedia.MonitorPlaybackItemToken) -> OpenCineMedia.MonitorPlaybackScrubToken?
@@ -1535,6 +1558,8 @@ var MonitorReportStatus.label: Swift.String
 var MonitorSavedCameraSettings.body: some SwiftUI.View
 var MonitorScopeDisplayOptions.gain: Swift.Float
 var MonitorScopeDisplayOptions.hdr: Swift.Bool
+var MonitorScopeGuideRows.body: some SwiftUI.View
+var MonitorScopeOpacityRow.body: some SwiftUI.View
 var MonitorScopePalette.TraceColor.color: SwiftUI.Color
 var MonitorScopePanelPlate.body: some SwiftUI.View
 var MonitorScopeTraceMenu.body: some SwiftUI.View
@@ -1558,6 +1583,7 @@ var MonitorSettingsSourceGroups.body: some SwiftUI.View
 var MonitorSettingsSwitchGraphic.body: some SwiftUI.View
 var MonitorSettingsSwitchInlineRow.body: some SwiftUI.View
 var MonitorSettingsTabScrollArea.body: some SwiftUI.View
+var MonitorSettingsValueSlider.body: some SwiftUI.View
 var MonitorSettingsValueText.body: some SwiftUI.View
 var MonitorSnapshotRows.body: some SwiftUI.View
 var MonitorStarRating.body: some SwiftUI.View
@@ -1574,6 +1600,7 @@ var MonitorToolItem.accessibilityIdentifier: Swift.String?
 var MonitorToolItem.accessibilityLabel: Swift.String?
 var MonitorToolItem.accessibilityValue: Swift.String?
 var MonitorToolItem.available: Swift.Bool
+var MonitorToolItem.badge: Swift.String?
 var MonitorToolItem.enabled: Swift.Bool
 var MonitorToolItem.hasOptions: Swift.Bool
 var MonitorToolItem.id: Swift.String

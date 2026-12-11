@@ -27,7 +27,8 @@ public enum ClockRelationship: Hashable, Sendable {
 
 /// Plan 8.3 levels of one group record, each reported on its own. There is deliberately no
 /// "synchronized" flag: a group command is coordinated best-effort dispatch with per-camera
-/// confirmation, and no integration offers a hardware trigger, genlock or jam sync.
+/// confirmation, and no integration offers a hardware trigger or genlock. The Multiview timecode
+/// jam (`TimecodeJam`) writes each camera's own origin; it is dispatch too, not a sync level.
 ///
 /// Proposed for OpenCineMulticam, which does not model synchronization levels yet (MULTI-01 notes).
 public struct GroupSyncReport: Hashable, Sendable {

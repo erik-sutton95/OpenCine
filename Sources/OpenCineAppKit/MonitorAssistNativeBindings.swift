@@ -31,7 +31,7 @@ extension MonitorScopePanelStore {
     }
     public func presentationScale(in bounds: CGRect, tablet: Bool? = nil) -> Double {
         presentationScale(width: Double(bounds.width), height: Double(bounds.height),
-            tablet: tablet ?? HostDevice.current.isLargeScreen)
+            tablet: tablet ?? FieldMonitorLayout.isLargeScreen(width: bounds.width, height: bounds.height))
     }
     public func sessionCenter(in bounds: CGRect) -> CGPoint? {
         sessionPosition(in: MonitorScopeCanvasSlot.forBounds(bounds))?.cgPoint

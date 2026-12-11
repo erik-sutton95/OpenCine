@@ -114,7 +114,10 @@ class MultiviewValuesTest {
 
     @Test fun theScreenToolbarKeepsIOSOrder() {
         assertEquals(
-            listOf(MultiviewTool.LAYOUT, MultiviewTool.CAMERA, MultiviewTool.FIT, MultiviewTool.LUT),
+            listOf(
+                MultiviewTool.LAYOUT, MultiviewTool.CAMERA, MultiviewTool.FIT, MultiviewTool.LUT,
+                MultiviewTool.GUIDES, MultiviewTool.FALSE_COLOR, MultiviewTool.AUDIO, MultiviewTool.TIMECODE,
+            ),
             MultiviewTool.SCREEN,
         )
     }

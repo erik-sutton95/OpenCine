@@ -11,11 +11,16 @@
         public var accessibilityLabel: String?
         public var accessibilityValue: String?
         public var accessibilityIdentifier: String?
+        /// A short value drawn on the chip's top edge, such as the GUIDES chip's ratio, so the
+        /// operator sees what will draw before switching the tool on.
+        public var badge: String?
         public init(
             id: String, title: String, enabled: Bool, hasOptions: Bool,
             available: Bool = true, accessibilityLabel: String? = nil,
-            accessibilityValue: String? = nil, accessibilityIdentifier: String? = nil
+            accessibilityValue: String? = nil, accessibilityIdentifier: String? = nil,
+            badge: String? = nil
         ) {
+            self.badge = badge
             self.id = id
             self.title = title
             self.enabled = enabled
@@ -358,6 +363,13 @@
                     .offset(y: full.cellHeight / 2 - 8)
                     .opacity(labelOpacity)
                     .accessibilityHidden(true)
+                if let badge = tool.badge {
+                    Text(badge).font(.system(size: 7, weight: .bold, design: .monospaced))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(maxWidth: full.cellWidth - 4)
+                        .offset(y: -(full.cellHeight / 2 - 6))
+                        .accessibilityHidden(true)
+                }
             }
             .foregroundStyle(
                 tool.enabled
@@ -397,7 +409,9 @@
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(tool.accessibilityLabel ?? tool.title)
-            .accessibilityValue(tool.accessibilityValue ?? (tool.enabled ? "On" : "Off"))
+            .accessibilityValue(
+                tool.accessibilityValue
+                    ?? [tool.enabled ? "On" : "Off", tool.badge].compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { toggle(tool) }
             .accessibilityActions {
