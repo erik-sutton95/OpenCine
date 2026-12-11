@@ -315,6 +315,16 @@ public final class com/opencapture/opencine/relay/RelayHostControl$PendingReques
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/relay/RelayHostLookAvailability : java/lang/Enum {
+	public static final field PENDING Lcom/opencapture/opencine/relay/RelayHostLookAvailability;
+	public static final field RECEIVED Lcom/opencapture/opencine/relay/RelayHostLookAvailability;
+	public static final field UNSUPPORTED Lcom/opencapture/opencine/relay/RelayHostLookAvailability;
+	public static final field UNUSABLE Lcom/opencapture/opencine/relay/RelayHostLookAvailability;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/relay/RelayHostLookAvailability;
+	public static fun values ()[Lcom/opencapture/opencine/relay/RelayHostLookAvailability;
+}
+
 public final class com/opencapture/opencine/relay/RelayJoinPolicy {
 	public static final field INSTANCE Lcom/opencapture/opencine/relay/RelayJoinPolicy;
 	public final fun normalizedPasscode (Ljava/lang/String;)Ljava/lang/String;
@@ -549,22 +559,25 @@ public final class com/opencapture/opencine/relay/RelayPeerDelivery$FrameDecisio
 }
 
 public final class com/opencapture/opencine/relay/RelayPeerHello {
-	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)V
-	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/Integer;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()Ljava/util/List;
 	public final fun component6 ()Ljava/lang/String;
-	public final fun copy (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Lcom/opencapture/opencine/relay/RelayPeerHello;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/relay/RelayPeerHello;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/relay/RelayPeerHello;
+	public final fun component7 ()Ljava/lang/Integer;
+	public final fun copy (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/Integer;)Lcom/opencapture/opencine/relay/RelayPeerHello;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/relay/RelayPeerHello;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/opencine/relay/RelayPeerHello;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAcceptsHevc ()Z
 	public final fun getCameraName ()Ljava/lang/String;
 	public final fun getCodecs ()Ljava/util/List;
+	public final fun getDeclaredRevision ()I
 	public final fun getHostName ()Ljava/lang/String;
 	public final fun getPasscode ()Ljava/lang/String;
+	public final fun getRevision ()Ljava/lang/Integer;
 	public final fun getVersion ()I
 	public final fun getWatcherID ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -761,6 +774,50 @@ public final class com/opencapture/opencine/relay/RelayVideoDescription {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/relay/RelayViewerLookChoice : java/lang/Enum {
+	public static final field Companion Lcom/opencapture/opencine/relay/RelayViewerLookChoice$Companion;
+	public static final field FOLLOW_HOST Lcom/opencapture/opencine/relay/RelayViewerLookChoice;
+	public static final field OFF Lcom/opencapture/opencine/relay/RelayViewerLookChoice;
+	public static final field OWN Lcom/opencapture/opencine/relay/RelayViewerLookChoice;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getStoredValue ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/relay/RelayViewerLookChoice;
+	public static fun values ()[Lcom/opencapture/opencine/relay/RelayViewerLookChoice;
+}
+
+public final class com/opencapture/opencine/relay/RelayViewerLookChoice$Companion {
+	public final fun fromStored (Ljava/lang/String;)Lcom/opencapture/opencine/relay/RelayViewerLookChoice;
+	public final fun getDEFAULT ()Lcom/opencapture/opencine/relay/RelayViewerLookChoice;
+}
+
+public final class com/opencapture/opencine/relay/RelayViewerLookDecision {
+	public fun <init> (Lcom/opencapture/opencine/relay/RelayViewerLookSource;Z)V
+	public final fun component1 ()Lcom/opencapture/opencine/relay/RelayViewerLookSource;
+	public final fun component2 ()Z
+	public final fun copy (Lcom/opencapture/opencine/relay/RelayViewerLookSource;Z)Lcom/opencapture/opencine/relay/RelayViewerLookDecision;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/relay/RelayViewerLookDecision;Lcom/opencapture/opencine/relay/RelayViewerLookSource;ZILjava/lang/Object;)Lcom/opencapture/opencine/relay/RelayViewerLookDecision;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHostLookUnavailable ()Z
+	public final fun getSource ()Lcom/opencapture/opencine/relay/RelayViewerLookSource;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/relay/RelayViewerLookPolicy {
+	public static final field INSTANCE Lcom/opencapture/opencine/relay/RelayViewerLookPolicy;
+	public final fun availability (Ljava/lang/Integer;IZZ)Lcom/opencapture/opencine/relay/RelayHostLookAvailability;
+	public final fun decide (Lcom/opencapture/opencine/relay/RelayViewerLookChoice;Lcom/opencapture/opencine/relay/RelayHostLookAvailability;)Lcom/opencapture/opencine/relay/RelayViewerLookDecision;
+}
+
+public final class com/opencapture/opencine/relay/RelayViewerLookSource : java/lang/Enum {
+	public static final field HOST Lcom/opencapture/opencine/relay/RelayViewerLookSource;
+	public static final field NONE Lcom/opencapture/opencine/relay/RelayViewerLookSource;
+	public static final field OWN Lcom/opencapture/opencine/relay/RelayViewerLookSource;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/relay/RelayViewerLookSource;
+	public static fun values ()[Lcom/opencapture/opencine/relay/RelayViewerLookSource;
+}
+
 public final class com/opencapture/opencine/relay/RelayWatchFrameSequence {
 	public fun <init> ()V
 	public final fun accept (J)Z
@@ -933,21 +990,25 @@ public abstract interface class com/opencapture/opencine/relay/RelayWireCodec {
 
 public final class com/opencapture/opencine/relay/RelayWireProfile {
 	public static final field Companion Lcom/opencapture/opencine/relay/RelayWireProfile$Companion;
-	public fun <init> (Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;IZLjava/util/Set;)V
-	public synthetic fun <init> (Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;IZLjava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;IZLjava/util/Set;I)V
+	public synthetic fun <init> (Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;IZLjava/util/Set;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAcceptsPeerCodecDeclaration ()Z
+	public final fun getDeclaredRevision ()Ljava/lang/Integer;
 	public final fun getHevcCodec ()I
 	public final fun getJpegCodec ()Ljava/lang/Integer;
 	public final fun getMaximumPayloadBytes ()I
 	public final fun getMessageKinds ()Ljava/util/Set;
 	public final fun getPresenceTcpPort ()Ljava/lang/Integer;
+	public final fun getRevision ()I
 	public final fun getServedCameraTXTKey ()Ljava/lang/String;
 	public final fun getServiceType ()Ljava/lang/String;
 	public final fun getVersion ()I
 	public final fun getWatchableTXTKey ()Ljava/lang/String;
+	public final fun isExtensionKind (I)Z
 }
 
 public final class com/opencapture/opencine/relay/RelayWireProfile$Companion {
+	public final fun getCORE_MESSAGE_KINDS ()Ljava/util/Set;
 	public final fun getSHARED_MONITOR ()Lcom/opencapture/opencine/relay/RelayWireProfile;
 }
 

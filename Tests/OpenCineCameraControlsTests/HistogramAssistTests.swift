@@ -1,4 +1,5 @@
 #if os(iOS)
+    import MonitorPresentation
     import MonitorUI
     import OpenCineCameraVocabulary
     import OpenCineMedia
@@ -124,5 +125,80 @@
                 "The traffic-light preference cannot change the measured signal trace")
         }
 
+        /// #469: a calibrated histogram shades the waveform's guides as faint bands (safe crush
+        /// 0 to 5, safe clip 95 to 100, middle grey), each switched by its guide; a source without
+        /// calibration, or a caller that passes no axis, draws none.
+        @MainActor
+        func testCalibratedHistogramShadesTheSwitchableGuideBands() throws {
+            let size = CGSize(width: 250, height: 77)
+            let calibrated = ScopeLevelAxis(transfer: .rec709, clipByte: 255)
+            func render(axis: ScopeLevelAxis?, guides: MonitorScopeGuides = .default) throws -> CGImage {
+                let renderer = ImageRenderer(
+                    content:
+                        MonitorHistogramScopePlot(
+                            display: .empty, showTrafficLights: false, axis: axis, guides: guides
+                        )
+                        .frame(width: size.width, height: size.height).background(Color.black))
+                renderer.scale = 1
+                return try XCTUnwrap(renderer.cgImage)
+            }
+            func brightness(_ image: CGImage, ire: ClosedRange<Double>) throws -> Int {
+                let plot = HistogramAssist.plotRect(in: size)
+                // Inner columns only: the 0 and 100 strokes sit on the band edges.
+                let minX = Int(HistogramAssist.ireX(ire.lowerBound, in: plot).rounded(.up)) + 2
+                let maxX = Int(HistogramAssist.ireX(ire.upperBound, in: plot).rounded(.down)) - 2
+                var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+                try bytes.withUnsafeMutableBytes { storage in
+                    let context = try XCTUnwrap(
+                        CGContext(
+                            data: storage.baseAddress,
+                            width: image.width, height: image.height, bitsPerComponent: 8,
+                            bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                    context.draw(
+                        image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+                }
+                var total = 0
+                for y in Int(plot.minY) + 2..<Int(plot.maxY) - 2 {
+                    for x in minX...maxX {
+                        let offset = (y * image.width + x) * 4
+                        total += Int(bytes[offset]) + Int(bytes[offset + 1]) + Int(bytes[offset + 2])
+                    }
+                }
+                return total
+            }
+            let crush = 0.0...MonitorScopeGuides.safeBorderIRE
+            let clip = (100 - MonitorScopeGuides.safeBorderIRE)...100.0
+            let grey = (calibrated.middleGrayIRE - 1.5)...(calibrated.middleGrayIRE + 1.5)
+            let plain = try render(axis: nil)
+            let banded = try render(axis: calibrated)
+            for band in [crush, clip, grey] {
+                XCTAssertGreaterThan(
+                    try brightness(banded, ire: band), try brightness(plain, ire: band) + 500,
+                    "A calibrated histogram shades the \(band) band")
+            }
+            let between = 20.0...30.0
+            XCTAssertEqual(
+                try brightness(banded, ire: between), try brightness(plain, ire: between),
+                "Nothing is shaded between the guides")
+
+            let noClip = try render(
+                axis: calibrated, guides: MonitorScopeGuides(clip: false, crush: true, middle: true))
+            XCTAssertEqual(
+                try brightness(noClip, ire: clip), try brightness(plain, ire: clip),
+                "Switching safe clip off removes its band")
+            XCTAssertGreaterThan(
+                try brightness(noClip, ire: crush), try brightness(plain, ire: crush) + 500)
+
+            let encoded = try render(axis: .rawCodes)
+            for band in [crush, clip] {
+                XCTAssertEqual(
+                    try brightness(encoded, ire: band), try brightness(plain, ire: band),
+                    "Encoded code percentages have no calibrated references to shade")
+            }
+            XCTAssertEqual(
+                try brightness(try render(axis: nil, guides: .default), ire: crush),
+                try brightness(plain, ire: crush))
+        }
     }
 #endif

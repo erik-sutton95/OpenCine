@@ -1,4 +1,5 @@
 #if os(iOS)
+import MonitorPresentation
 import OpenCineMedia
 import SwiftUI
 
@@ -25,10 +26,22 @@ public struct MonitorHistogramScopePlot: View, Equatable {
     public var display: ScopeHistogramDisplay
     public var traffic: ScopeTrafficLightsReading = .none
     public var showTrafficLights = true
+    /// The source's level axis. A calibrated one shades the switched-on ``guides`` as faint bands
+    /// (#469); nil (or encoded code percentages) shades none.
+    public var axis: ScopeLevelAxis?
+    public var guides: MonitorScopeGuides = .default
 
     public init(display: ScopeHistogramDisplay, traffic: ScopeTrafficLightsReading = .none,
-        showTrafficLights: Bool = true) {
+        showTrafficLights: Bool = true, axis: ScopeLevelAxis? = nil,
+        guides: MonitorScopeGuides = .default) {
         self.display = display; self.traffic = traffic; self.showTrafficLights = showTrafficLights
+        self.axis = axis; self.guides = guides
+    }
+
+    /// The waveform's guides as bands, only where the source supplied calibration.
+    private var calibrationBands: [MonitorScopeCalibrationBand] {
+        guard let axis, axis.supportsCalibratedReferences else { return [] }
+        return guides.calibrationBands(middleGrayIRE: axis.middleGrayIRE)
     }
 
     public var body: some View {
@@ -40,6 +53,8 @@ public struct MonitorHistogramScopePlot: View, Equatable {
                     display.red.max() ?? 0, display.green.max() ?? 0,
                     display.blue.max() ?? 0, display.luma.max() ?? 0, 1)
                 drawHistogramReferenceGrid(in: context, rect: rect)
+                drawHistogramCalibrationBands(calibrationBands, in: context, rect: rect)
+                // The clip tint stays on top of the faint band, so clipping reads stronger.
                 if showTrafficLights, traffic.anyClip {
                     let clipStart = MonitorHistogramGeometry.ireX(MonitorHistogramGeometry.clipZoneIRE, in: rect)
                     let clipEnd = MonitorHistogramGeometry.ireX(100, in: rect)
@@ -122,6 +137,21 @@ private func drawHistogramReferenceGrid(in context: GraphicsContext, rect: CGRec
         line.move(to: CGPoint(x: rect.minX, y: y))
         line.addLine(to: CGPoint(x: rect.maxX, y: y))
         context.stroke(line, with: .color(MonitorScopePalette.rgba(220, 235, 225, 0.06)), lineWidth: 1)
+    }
+}
+
+/// Faint full-height bands behind the traces: safe crush and clip in the clip colour, middle grey
+/// in the grey guide colour (#469).
+private func drawHistogramCalibrationBands(
+    _ bands: [MonitorScopeCalibrationBand], in context: GraphicsContext, rect: CGRect
+) {
+    for band in bands {
+        let start = MonitorHistogramGeometry.ireX(band.lowerIRE, in: rect)
+        let end = MonitorHistogramGeometry.ireX(band.upperIRE, in: rect)
+        let color = band.kind == .middle ? MonitorScopePalette.middleBand : MonitorScopePalette.clipBand
+        context.fill(
+            Path(CGRect(x: start, y: rect.minY, width: max(0, end - start), height: rect.height)),
+            with: .color(color))
     }
 }
 

@@ -157,7 +157,15 @@
                         assist.persist()
                         stores.trafficLights.persist()
                     }), help: TrafficLightsAssist.compensationHelp, compact: compact,
-                showTopDivider: false)
+                showTopDivider: false,
+                display: Binding(
+                    get: { stores.trafficLights.display },
+                    set: { display in
+                        guard display != stores.trafficLights.display else { return }
+                        haptics.selection()
+                        stores.trafficLights.display = display
+                        stores.trafficLights.persist()
+                    }))
         }
     }
 

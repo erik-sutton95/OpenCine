@@ -231,6 +231,9 @@ public class MonitorSettingsCachePresentation(
     public val summaryColor: Color = MonitorPalette.accent,
     public val cacheOriginals: Boolean? = null, public val setCacheOriginals: ((Boolean) -> Unit)? = null,
     public val cacheHelp: String = "Keep originals downloaded for playback.",
+    /** Shows the Cache Limit row; the host enforces the chosen size. */
+    public val cacheLimit: com.opencapture.opencine.media.MediaCacheLimit? = null,
+    public val setCacheLimit: ((com.opencapture.opencine.media.MediaCacheLimit) -> Unit)? = null,
 )
 /** Help & Feedback. Privacy and terms come from [MonitorOperatorSettingsConfiguration.legal]. */
 public class MonitorSettingsSupportSource(
@@ -688,7 +691,7 @@ internal fun SettingsStorage(configuration: MonitorOperatorSettingsConfiguration
             cacheHelp = cache.cacheHelp, scopeHelp = cache.scopeHelp, clearHelp = cache.clearHelp,
             formatBytes = cache.formatBytes, feedback = configuration.feedback, checkingLabel = cache.checking,
             readFailureLabel = cache.readFailure, clearFailureLabel = cache.clearFailure,
-            summaryColor = cache.summaryColor)
+            summaryColor = cache.summaryColor, cacheLimit = cache.cacheLimit, onCacheLimit = cache.setCacheLimit)
     }
 }
 

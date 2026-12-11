@@ -153,6 +153,19 @@ final class MonitorSettingsCompositionTests: XCTestCase {
         }
     }
 
+    /// #440: Show RAW Video follows the cache on the Storage tab only where the host supplies it.
+    func testShowRawVideoRowIsOptionalAndFollowsTheStorageRows() {
+        let gyro = MonitorSettingsGyroSource(enabled: binding, status: "SIMULATED", available: false,
+            openLogs: {}, mountName: "SIMULATED mount", configureMount: {})
+        let raw = MonitorSettingsToggle(value: binding, help: MonitorSettingsToggle.rawVideoHelp)
+        for configuration in [typed(support: nil, information: nil, gyro: gyro), published(borrowed: true, gyro: gyro)] {
+            XCTAssertFalse(configuration.rows(.storage, library: false).contains(.rawVideo))
+            XCTAssertEqual(configuration.withRawVideo(raw).rows(.storage, library: false), [.gyroLogs, .rawVideo])
+            XCTAssertFalse(configuration.withRawVideo(nil).rows(.storage, library: false).contains(.rawVideo))
+        }
+        XCTAssertTrue(MonitorSettingsToggle.rawVideoHelp.contains("N-RAW and R3D masters whose proxy"))
+    }
+
     /// Camera presets lead the Controls tab only where the host supplies them, in every call form.
     func testCameraPresetsRowIsOptionalAndLeadsTheControlsTab() {
         let presets = CameraSettingsPresetsModel(store: CameraSettingsPresetStore(storage: storage), shell: shell)
@@ -240,6 +253,32 @@ final class MonitorSettingsCompositionTests: XCTestCase {
         XCTAssertEqual(without.rows(.display, library: false), [.displaySections])
         XCTAssertEqual(published(borrowed: true).rows(.display, library: false), [.hdrPanel, .displaySections])
         XCTAssertEqual(published(borrowed: true).display.hdr?.help, "SIMULATED hdr")
+    }
+
+    /// The REC border switch shares the Panel card: an app that stores it gets the card even
+    /// without an HDR choice, and a host's own switch wins over the display owner's.
+    func testTheRecordingBorderSwitchShowsThePanelCardWithoutHDR() {
+        let toggle = MonitorSettingsToggle(value: binding, help: MonitorSettingsCopy.recordingBorder)
+        let without = published(borrowed: true, hdr: false)
+        XCTAssertEqual(without.withRecordingBorder(nil).rows(.display, library: false), [.displaySections])
+        let offered = without.withRecordingBorder(toggle)
+        XCTAssertEqual(offered.rows(.display, library: false), [.hdrPanel, .displaySections])
+        XCTAssertEqual(offered.display.recordingBorder?.help, MonitorSettingsCopy.recordingBorder)
+        let hosted = published(borrowed: true).withRecordingBorder(.init(value: binding, help: "SIMULATED host"))
+        XCTAssertEqual(hosted.withRecordingBorder(toggle).display.recordingBorder?.help, "SIMULATED host")
+    }
+
+    /// #474: the device battery switch shares the Panel card too, alone or after the REC border,
+    /// and a host's own switch wins over the display owner's.
+    func testTheDeviceBatterySwitchShowsThePanelCardOnItsOwn() {
+        let toggle = MonitorSettingsToggle(value: binding, help: MonitorSettingsCopy.deviceBattery)
+        let without = published(borrowed: true, hdr: false)
+        XCTAssertEqual(without.withDeviceBattery(nil).rows(.display, library: false), [.displaySections])
+        let offered = without.withDeviceBattery(toggle)
+        XCTAssertEqual(offered.rows(.display, library: false), [.hdrPanel, .displaySections])
+        XCTAssertEqual(offered.display.deviceBattery?.help, MonitorSettingsCopy.deviceBattery)
+        let hosted = published(borrowed: true).withDeviceBattery(.init(value: binding, help: "SIMULATED host"))
+        XCTAssertEqual(hosted.withDeviceBattery(toggle).display.deviceBattery?.help, "SIMULATED host")
     }
 
     /// The shared scene's settings are the same typed domains a host composes: connection rows,

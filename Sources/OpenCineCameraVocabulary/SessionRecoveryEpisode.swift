@@ -15,6 +15,13 @@ import Foundation
 /// `resume()`: while paused no attempt dials, an attempt that failed during a pause does not
 /// count, and the total budget's clock stops. The held episode continues when the host resumes.
 ///
+/// A body recording a movie refuses a new session until the take ends (Nikon MTP spec (ZR),
+/// section 6.2: OpenSession answers Access_Denied). The host reports that answer with
+/// `Observation.refusedWhileRecording`: the attempt does not count, the budget's clock stops, and
+/// the next attempt waits `SessionRecoveryPolicy.recordingProbeSeconds`, until the take ends and a
+/// session opens. `Observation.cameraRecording` (the record state when the link dropped) only
+/// selects the recording copy: a camera that never answers still ends at the operator.
+///
 /// Transport, credentials, decoders and presentation stay with the host behind `Port`. Each
 /// attempt has an identity: a host action that runs on a retired or replaced attempt, or after it
 /// lost the connection, cannot publish, clean up or connect for its successor.
@@ -65,17 +72,29 @@ public final class SessionRecoveryEpisode {
         /// knows a picture cannot be live yet (wrong stage, replaced source) reports `nil`.
         public var sourceAt: TimeInterval?
         public var presentedAt: TimeInterval?
+        /// The camera is recording as far as the host knows (its record state when the link
+        /// dropped). The card says the take is still rolling; the retries are unchanged.
+        public var cameraRecording: Bool
+        /// The body answered this attempt and refused a session because it is recording. The
+        /// take is safe: the attempt does not count and the episode asks again slowly.
+        public var refusedWhileRecording: Bool
 
         public init(
             ownsConnection: Bool? = nil, progress: Progress = .running, stage: Stage? = nil,
-            sourceAt: TimeInterval? = nil, presentedAt: TimeInterval? = nil
+            sourceAt: TimeInterval? = nil, presentedAt: TimeInterval? = nil,
+            cameraRecording: Bool = false, refusedWhileRecording: Bool = false
         ) {
             self.ownsConnection = ownsConnection
             self.progress = progress
             self.stage = stage
             self.sourceAt = sourceAt
             self.presentedAt = presentedAt
+            self.cameraRecording = cameraRecording
+            self.refusedWhileRecording = refusedWhileRecording
         }
+
+        /// The card's recording copy follows either reading.
+        var rolling: Bool { cameraRecording || refusedWhileRecording }
     }
 
     /// Everything the host renders: the card, the held-picture badge, the reconnect spinner.
@@ -85,16 +104,21 @@ public final class SessionRecoveryEpisode {
         public var holdsPicture: Bool
         public var cardGraceElapsed: Bool
         public var reconnecting: Bool
+        /// The camera is still rolling as far as the episode knows: the card shows the recording
+        /// copy (`SessionRecoveryCopy`), and a refusal while recording holds the episode.
+        public var cameraRecording: Bool
 
         public init(
             state: SessionRecoveryState = .idle, targetID: String? = nil,
-            holdsPicture: Bool = false, cardGraceElapsed: Bool = false, reconnecting: Bool = false
+            holdsPicture: Bool = false, cardGraceElapsed: Bool = false, reconnecting: Bool = false,
+            cameraRecording: Bool = false
         ) {
             self.state = state
             self.targetID = targetID
             self.holdsPicture = holdsPicture
             self.cardGraceElapsed = cardGraceElapsed
             self.reconnecting = reconnecting
+            self.cameraRecording = cameraRecording
         }
     }
 
@@ -187,6 +211,8 @@ public final class SessionRecoveryEpisode {
         fileprivate var budgetLeft: Duration = .seconds(
             SessionRecoveryPolicy.automaticRecoveryBudgetSeconds)
         fileprivate var budgetSegmentStart: ContinuousClock.Instant?
+        /// The body refused the last attempt because it is recording: the budget's clock stops.
+        fileprivate var recordingHold = false
 
         fileprivate init(
             owner: SessionRecoveryEpisode, runID: UUID?, targetID: String,
@@ -281,7 +307,8 @@ public final class SessionRecoveryEpisode {
             owner: self, runID: observedRun, targetID: targetID, trigger: trigger, reason: reason)
         generation &+= 1
         current = attempt
-        snapshot = .init(targetID: targetID, holdsPicture: true)
+        snapshot = .init(
+            targetID: targetID, holdsPicture: true, cameraRecording: context.cameraRecording)
         changed(snapshot, attempt.id)
         do {
             try cleanup(.initialDrop, attempt: attempt)
@@ -348,14 +375,7 @@ public final class SessionRecoveryEpisode {
         guard hostActive else { return }
         hostActive = false
         pauseEpoch &+= 1
-        guard let attempt = current, let budget = attempt.budgetTask else { return }
-        attempt.budgetTask = nil
-        budget.cancel()
-        if let started = attempt.budgetSegmentStart {
-            let left = attempt.budgetLeft - (timing.monotonicNow() - started)
-            attempt.budgetLeft = max(.zero, left)
-        }
-        attempt.budgetSegmentStart = nil
+        if let attempt = current { stopBudgetClock(attempt) }
     }
 
     /// The host can reach the camera again: a paused episode dials and its budget clock runs.
@@ -365,8 +385,26 @@ public final class SessionRecoveryEpisode {
         let waiters = resumeWaiters.values
         resumeWaiters.removeAll()
         for waiter in waiters { waiter.resume() }
-        // A finished run (operator decision, storm pause) has no budget left to spend.
-        guard let attempt = current, attempt.task != nil, attempt.budgetTask == nil else { return }
+        if let attempt = current { startBudgetClock(attempt) }
+    }
+
+    /// Stops the budget's clock and keeps what is left of it.
+    private func stopBudgetClock(_ attempt: Attempt) {
+        guard let budget = attempt.budgetTask else { return }
+        attempt.budgetTask = nil
+        budget.cancel()
+        if let started = attempt.budgetSegmentStart {
+            let left = attempt.budgetLeft - (timing.monotonicNow() - started)
+            attempt.budgetLeft = max(.zero, left)
+        }
+        attempt.budgetSegmentStart = nil
+    }
+
+    /// Runs the budget's clock again, unless the host is paused or the camera is still rolling.
+    /// A finished run (operator decision, storm pause) has no budget left to spend.
+    private func startBudgetClock(_ attempt: Attempt) {
+        guard hostActive, !attempt.recordingHold, attempt.task != nil, attempt.budgetTask == nil
+        else { return }
         attempt.budgetTask = Task { [weak self, attempt] in
             guard let self else { return }
             await self.waitForBudget(attempt)
@@ -504,6 +542,7 @@ public final class SessionRecoveryEpisode {
                     next.holdsPicture = false
                     next.reconnecting = false
                     next.cardGraceElapsed = false
+                    next.cameraRecording = false
                     try publish(next, attempt: attempt)
                     attempt.graceTask?.cancel()
                     current = nil
@@ -516,8 +555,32 @@ public final class SessionRecoveryEpisode {
                     next.cardGraceElapsed = true
                     try publish(next, attempt: attempt)
                     return
+                case .refusedWhileRecording:
+                    // The take is safe and the body opens no session until it ends: hold the
+                    // budget and ask again at the slow cadence, without counting a failure.
+                    try cleanup(.failedAttempt, attempt: attempt)
+                    attempt.recordingHold = true
+                    stopBudgetClock(attempt)
+                    next = snapshot
+                    next.reconnecting = false
+                    next.cameraRecording = true
+                    try publish(next, attempt: attempt)
+                    try await timing.sleep(.seconds(SessionRecoveryPolicy.recordingProbeSeconds))
+                    try checkContinuation(attempt)
+                    continue
                 case .failed:
                     break
+                }
+                if attempt.recordingHold {
+                    // No longer refused for recording: the remaining budget runs again.
+                    attempt.recordingHold = false
+                    startBudgetClock(attempt)
+                }
+                let rolling = try observe(attempt).rolling
+                if snapshot.cameraRecording != rolling {
+                    next = snapshot
+                    next.cameraRecording = rolling
+                    try publish(next, attempt: attempt)
                 }
                 if pauseEpoch != epoch || !hostActive {
                     // The OS, not the camera, refused this attempt: retire it without counting.
@@ -546,7 +609,7 @@ public final class SessionRecoveryEpisode {
         } catch {}
     }
 
-    private enum Outcome { case recovered, failed, superseded }
+    private enum Outcome { case recovered, failed, superseded, refusedWhileRecording }
 
     /// Holds a paused run until `resume()`, or ends it when its task is already cancelled.
     private func park(_ id: UUID, _ continuation: CheckedContinuation<Void, Error>) {
@@ -582,6 +645,11 @@ public final class SessionRecoveryEpisode {
         }
     }
 
+    /// A failed or unadmitted attempt, unless the body refused it because it is recording.
+    private func failure(_ attempt: Attempt) throws -> Outcome {
+        try observe(attempt).refusedWhileRecording ? .refusedWhileRecording : .failed
+    }
+
     private func runOneAttempt(_ attempt: Attempt) async throws -> Outcome {
         try checkContinuation(attempt)
         var next = snapshot
@@ -596,7 +664,7 @@ public final class SessionRecoveryEpisode {
             admitted = false
         }
         try checkContinuation(attempt)
-        guard admitted else { return .failed }
+        guard admitted else { return try failure(attempt) }
         let started = try wall(attempt)
         let attemptEnds = try now(attempt).advanced(by: deadline.attempt)
         var stage = try observe(attempt).stage
@@ -621,7 +689,7 @@ public final class SessionRecoveryEpisode {
             {
                 return .recovered
             }
-            if seen.progress == .failed { return .failed }
+            if seen.progress == .failed { return seen.refusedWhileRecording ? .refusedWhileRecording : .failed }
             try await timing.sleep(.milliseconds(100))
             try checkContinuation(attempt)
         }
