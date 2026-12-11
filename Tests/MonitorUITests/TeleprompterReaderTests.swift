@@ -17,6 +17,7 @@ final class TeleprompterReaderTests: XCTestCase {
                 resetID: 0, interactive: interactive, onSettings: {})
                 .frame(width: plate.width, height: plate.height)
                 .position(x: plate.midX, y: plate.midY)
+                .ignoresSafeArea()
         }
         let host = UIHostingController(rootView: reader(40, interactive: true))
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 956, height: 440))
@@ -37,9 +38,9 @@ final class TeleprompterReaderTests: XCTestCase {
         let viewport = try XCTUnwrap(scrollView(in: host.view))
         layout(40, interactive: false)
         layout(72, interactive: false)
-        XCTAssertTrue(plate.contains(viewport.convert(viewport.bounds, to: window)))
+        XCTAssertTrue(plate.contains(viewport.convert(viewport.bounds, to: window)), "Reading viewport \(viewport.convert(viewport.bounds, to: window)) must fit inside \(plate)")
         layout(72, interactive: true)
-        XCTAssertTrue(plate.contains(viewport.convert(viewport.bounds, to: window)))
+        XCTAssertTrue(plate.contains(viewport.convert(viewport.bounds, to: window)), "Reading viewport \(viewport.convert(viewport.bounds, to: window)) must fit inside \(plate)")
         viewport.setContentOffset(CGPoint(x: 0, y: 75), animated: false)
         XCTAssertEqual(position, 75, accuracy: 1)
     }
