@@ -727,6 +727,7 @@ enum NikonControlSetting: Equatable, Hashable, Sendable
 enum NikonDescriptorOptionOrigin: Equatable, Hashable, RawRepresentable, Sendable
 enum NikonDescriptorReadOutcome: Equatable, Hashable, RawRepresentable, Sendable
 enum NikonDialPurpose: Equatable, Hashable, Sendable
+enum NikonExposureProgram
 enum NikonExposureSettings
 enum NikonFocusPullMode: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum NikonFocusPullRoute: Equatable, Sendable
@@ -2001,6 +2002,10 @@ static func NikonCardSlotReadout.physicalSlot(storageID: Swift.UInt32) -> Swift.
 static func NikonCardSlotReadout.slot(selectedBy: NikonScalarPropertyDescriptor?) -> Swift.Int?
 static func NikonDescriptorObservation.rejected(operation: PTPOperationCode, response: Swift.UInt16) -> NikonDescriptorObservation
 static func NikonDiscovery.holder(of: Swift.String, in: [Swift.String : NikonPresence]) -> Swift.String?
+static func NikonExposureProgram.effective(mode: Swift.String?, userModeProgram: Swift.String?) -> Swift.String?
+static func NikonExposureProgram.isoUnavailability(codec: Swift.String, mode: Swift.String?, userModeProgram: Swift.String?) -> OpenCineCameraVocabulary.ControlUnavailability?
+static func NikonExposureProgram.modeUnavailability(isRecording: Swift.Bool) -> OpenCineCameraVocabulary.ControlUnavailability?
+static func NikonExposureProgram.showsVideoReadout(codec: Swift.String) -> Swift.Bool
 static func NikonExposureSettings.aperture(_: Swift.String) -> OpenCineCore.SettingValue?
 static func NikonExposureSettings.descriptors(_: PTPCameraPropertySnapshot, shutterLabels: [Swift.String], apertureLabels: [Swift.String]) -> [OpenCineCore.SettingDescriptor]
 static func NikonExposureSettings.label(_: OpenCineCore.SettingValue) -> Swift.String?
@@ -2338,6 +2343,7 @@ static let NikonCameraSession.integration: OpenCineCore.IntegrationID
 static let NikonCapturePopupState.codecStepsHint: Swift.String?
 static let NikonCapturePopupState.kelvinStepsHint: Swift.String?
 static let NikonDiscovery.presenceSweepInterval: Foundation.TimeInterval
+static let NikonExposureProgram.autoLabel: Swift.String
 static let NikonFocusPullPlan.defaultHold: Swift.Double
 static let NikonFocusPullPlan.holdOptions: [Swift.Double]
 static let NikonFocusPullPlan.maxPoints: Swift.Int
