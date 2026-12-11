@@ -55,7 +55,8 @@ struct MonitorSettingsCopyParityTests {
         #expect(kotlin.contains("\"\(escaped)\""))
         for part in ["Optional reliability reports\n", "through Sentry",
             "random install identifier that is created when you opt in and deleted when you opt out",
-            "Operator Setup > System", "deletes the install identifier", "exclude all images"] {
+            "Operator Setup > System", "deletes the install identifier", "exclude all images",
+            "failed-connection diagnostics (a closed failure class, never the error text)"] {
             #expect(MonitorSettingsCopy.reliabilityReportsPrivacy.contains(part), "\(part)")
         }
         #expect(!MonitorSettingsCopy.reliabilityReportsPrivacy.contains("\u{2014}"))
