@@ -37,6 +37,7 @@ hardware-qualified.
 | `ResourceAdmission`, `ResourceRequest`, `ResourceClaim`, `ResourceBudget` | Route claims (camera access point, infrastructure network, USB interface, Bluetooth commissioning, bandwidth and decoder estimates) and feasibility with reasons; the app's qualification limit is an injected budget value. The explicit `qualification` overload consumes Core `MulticamQualification`; unknown and refused verdicts block multiview admission. The resource-only overload remains available for single connection feasibility. `ResourceClaim.claims(for:)` and `ResourceRequest(entry:device:route:picture:bitsPerSecond:)` map a Core `SavedRoute` (access point, infrastructure, hotspot as `hotspot:<network>`, USB and capture interface, plus commissioning for a Bluetooth route) |
 | `RecoveryBudget`, `RecoveryLedger` | Independent bounded recovery budget per entry, restored after sustained health |
 | `MulticamLayout` | Codable slot order, names, devices, routes and stage; the app chooses storage |
+| `TimecodeJam`, `TimecodeJamTarget`, `TimecodeJamRequest`, `TimecodeJamOutcome`, `TimecodeJamReport` | Timecode jam (#454): one start (Rec Run or Free Run; a manual `HH:MM:SS:FF` or the phone's time of day) written to every ready camera together, then each camera's running timecode checked (within a second under Free Run, a frame under Rec Run). An integration supplies a target per camera (readiness, write, read-back); `Fixtures/multicam-timecode-jam.tsv` pins the rules on both platforms |
 
 ## Group record and stop (plan 8.2)
 
@@ -62,7 +63,9 @@ Partial success is not a transaction. The engine never stops a camera because an
 never sends anything on close or removal; compensation is a separate operator intent.
 
 Synchronization: a group command is coordinated best-effort dispatch with per-camera
-confirmation. It is not synchronized recording, genlock or a shared clock.
+confirmation. It is not synchronized recording, genlock or a shared clock. A timecode jam is the
+same kind of dispatch: each camera's own origin write, so the cameras agree to within their write
+latency (a few frames), checked against each camera's reported timecode.
 
 ## How apps adapt (MULTI-02)
 

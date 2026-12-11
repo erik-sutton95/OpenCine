@@ -110,7 +110,8 @@ public enum TimecodeJam {
                 } catch {
                     let message = (error as? TimecodeJamRefusal)?.message
                     return JamWrite(
-                        slot: camera.slot, value: value, refusal: message ?? TimecodeJamRefusal.generic)
+                        slot: camera.slot, value: value,
+                        refusal: message ?? TimecodeJamRefusal.generic)
                 }
             }
         }
@@ -168,7 +169,8 @@ public enum TimecodeJam {
         var seconds = secondsOfDay.truncatingRemainder(dividingBy: day)
         if seconds < 0 { seconds += day }
         let whole = Int(seconds.rounded(.down))
-        let frames = min(Int(((seconds - Double(whole)) * Double(rate) + 1e-6).rounded(.down)), rate - 1)
+        let fraction = (seconds - Double(whole)) * Double(rate) + 1e-6
+        let frames = min(Int(fraction.rounded(.down)), rate - 1)
         return CameraTimecode(
             hours: whole / 3600, minutes: whole / 60 % 60, seconds: whole % 60, frames: frames)
     }

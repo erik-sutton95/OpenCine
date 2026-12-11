@@ -209,7 +209,8 @@ import Testing
     }
 }
 
-/// One scripted camera: `<name>:<readiness>[:<fps>:<ok or refuse>[:<running tc or none>:<stored>]]`.
+/// One scripted camera:
+/// `<name>:<readiness>[:<fps>:<ok or refuse>[:<running tc or none>:<stored>]]`.
 @MainActor
 final class ScriptedJamTarget: TimecodeJamTarget {
     let slot: Int
