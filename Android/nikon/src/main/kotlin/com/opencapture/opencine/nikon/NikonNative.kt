@@ -414,6 +414,12 @@ object NikonNative {
     /** Publishes a current-run stop before record-stop or teardown waits on any command lock. */
     external fun sessionRequestActiveFocusRackStop(connectionOwner: Long)
 
+    /**
+     * Starts the power zoom toward wide (1) or tele (2) at a menu speed (-5 to +5), or stops it
+     * (0). Returns a `FOCUS_COMMAND_*` code; accepted only says a PZ lens is mounted. Blocking.
+     */
+    external fun sessionPowerZoom(connectionOwner: Long, direction: Int, speed: Int): Int
+
     /** Snapshots the card's handle sets as the instant-review diff baseline. */
     external fun sessionSeedStillReviewBaseline(connectionOwner: Long): Int
 
@@ -454,6 +460,13 @@ object NikonNative {
      * PTP-IP/USB framing. Blocking; call from an IO dispatcher.
      */
     external fun sessionChangeAfArea(connectionOwner: Long, x: Int, y: Int): Int
+
+    /**
+     * [sessionChangeAfArea] with the operator's touch focus style
+     * ([TouchFocusStyle.nativeValue]), which the shared core applies with the body's focus mode
+     * to decide whether the tap also drives autofocus. Blocking; call from an IO dispatcher.
+     */
+    external fun sessionChangeAfAreaWithStyle(connectionOwner: Long, x: Int, y: Int, style: Int): Int
 
     /**
      * Recentres the AF area from current camera headers and focus properties,

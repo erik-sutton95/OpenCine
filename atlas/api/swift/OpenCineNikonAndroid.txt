@@ -84,7 +84,7 @@ func FacadeMediaBrowseCursor.nextPage(maxObjects: Swift.Int) throws -> FacadeMed
 func PTPIPClientSession.applyControl(_: OpenCineNikon.PTPCameraControl, label: Swift.String) throws -> ()
 func PTPIPClientSession.beginMediaBrowse() throws -> FacadeMediaBrowseCursor
 func PTPIPClientSession.cancelStillReviewFetch() -> ()
-func PTPIPClientSession.changeAfArea(x: Swift.UInt32, y: Swift.UInt32) throws -> ()
+func PTPIPClientSession.changeAfArea(x: Swift.UInt32, y: Swift.UInt32, style: OpenCineNikon.NikonTouchFocusStyle) throws -> ()
 func PTPIPClientSession.configureLiveView(imageSize: Swift.UInt8, compression: Swift.UInt8, frameIntervalNanoseconds: Swift.UInt64) -> Swift.Bool
 func PTPIPClientSession.controlRefusal(for: any Swift.Error) -> OpenCineCameraVocabulary.ControlRefusal?
 func PTPIPClientSession.deleteObject(handle: Swift.UInt32) throws -> ()
@@ -102,6 +102,7 @@ func PTPIPClientSession.mfDrive(towardNear: Swift.Bool, pulses: Swift.UInt32) ->
 func PTPIPClientSession.objectRating(handle: Swift.UInt32) throws -> Swift.UInt16
 func PTPIPClientSession.pollDeviceEvents() -> [OpenCineNikon.PTPEvent]
 func PTPIPClientSession.pollStillReleaseReadiness() throws -> OpenCineNikon.StillReleaseReadiness
+func PTPIPClientSession.powerZoom(_: OpenCineNikon.NikonPowerZoomDirection?, speed: Swift.Int) throws -> ()
 func PTPIPClientSession.readAllStorageInfo() throws -> [(id: Swift.UInt32, info: OpenCineNikon.PTPStorageInfo)]
 func PTPIPClientSession.readProperty(_: OpenCineNikon.PTPPropertyCode) throws -> Foundation.Data
 func PTPIPClientSession.readPropertyDisplayValue(code: Swift.UInt32) throws -> Swift.String
@@ -125,7 +126,7 @@ func PTPIPClientSession.stopRecording() throws -> ()
 func PTPIPClientSession.terminateStillCapture() throws -> ()
 func PTPIPClientSession.thumbnail(handle: Swift.UInt32) throws -> Foundation.Data?
 func PTPIPClientSession.uprightThumbnail(handle: Swift.UInt32, filename: Swift.String) throws -> Foundation.Data?
-init AndroidCameraControlCapabilities(resolutionFrameRate: Swift.String?, codec: Swift.String?, whiteBalanceTint: Swift.String?, isoValues: [Swift.String], shutterValues: [Swift.String], irisValues: [Swift.String], whiteBalanceValues: [Swift.String], focusModes: [Swift.String], focusAreas: [Swift.String], focusSubjects: [Swift.String], audioSensitivities: [Swift.String], audioInputs: [Swift.String], windFilters: [Swift.String], attenuators: [Swift.String], audio32BitFloat: [Swift.String], baseISO: [Swift.String], shutterModes: [Swift.String], shutterLocks: [Swift.String], whiteBalanceTints: [Swift.String], resolutionFrameRates: [Swift.String], codecs: [Swift.String], vibrationReduction: [Swift.String], electronicVR: [Swift.String], imageSizes: [Swift.String], exposureModes: [Swift.String], userModePrograms: [Swift.String], driveModes: [Swift.String], meteringModes: [Swift.String], pictureControls: [Swift.String], rawCompressions: [Swift.String], codecBitDepths: [Swift.String], codecBitDepth: Swift.String?, movieTones: [Swift.String], movieTone: Swift.String?, movieToneEditable: Swift.Bool, advertisedIrisValues: [Swift.String], recordingFormats: [OpenCineNikon.NikonRecordingFormatPresentation], vibrationReductionDescriptor: OpenCineNikon.NikonDescriptorEvidence, electronicVRDescriptor: OpenCineNikon.NikonDescriptorEvidence)
+init AndroidCameraControlCapabilities(resolutionFrameRate: Swift.String?, codec: Swift.String?, whiteBalanceTint: Swift.String?, isoValues: [Swift.String], shutterValues: [Swift.String], irisValues: [Swift.String], whiteBalanceValues: [Swift.String], focusModes: [Swift.String], focusAreas: [Swift.String], focusSubjects: [Swift.String], audioSensitivities: [Swift.String], audioInputs: [Swift.String], windFilters: [Swift.String], attenuators: [Swift.String], audio32BitFloat: [Swift.String], baseISO: [Swift.String], shutterModes: [Swift.String], shutterLocks: [Swift.String], whiteBalanceTints: [Swift.String], resolutionFrameRates: [Swift.String], codecs: [Swift.String], vibrationReduction: [Swift.String], electronicVR: [Swift.String], hiResZoom: [Swift.String], imageSizes: [Swift.String], exposureModes: [Swift.String], userModePrograms: [Swift.String], driveModes: [Swift.String], meteringModes: [Swift.String], pictureControls: [Swift.String], rawCompressions: [Swift.String], focusPunchSteps: [Swift.String], codecBitDepths: [Swift.String], codecBitDepth: Swift.String?, movieTones: [Swift.String], movieTone: Swift.String?, movieToneEditable: Swift.Bool, advertisedIrisValues: [Swift.String], recordingFormats: [OpenCineNikon.NikonRecordingFormatPresentation], vibrationReductionDescriptor: OpenCineNikon.NikonDescriptorEvidence, electronicVRDescriptor: OpenCineNikon.NikonDescriptorEvidence)
 init AndroidCameraPropertyReadback(result: AndroidCameraPropertyRefreshResult, properties: OpenCineNikon.PTPCameraPropertySnapshot, storage: OpenCineNikon.PTPStorageInfo?, storageSlots: [AndroidCameraStorageSlot], controls: AndroidCameraControlCapabilities)
 init AndroidCameraStorageSlot(storageID: Swift.UInt32, slotNumber: Swift.Int, storage: OpenCineNikon.PTPStorageInfo)
 init AndroidConnectFailure(_: any Swift.Error)
@@ -151,7 +152,9 @@ let AndroidCameraControlCapabilities.electronicVRDescriptor: OpenCineNikon.Nikon
 let AndroidCameraControlCapabilities.exposureModes: [Swift.String]
 let AndroidCameraControlCapabilities.focusAreas: [Swift.String]
 let AndroidCameraControlCapabilities.focusModes: [Swift.String]
+let AndroidCameraControlCapabilities.focusPunchSteps: [Swift.String]
 let AndroidCameraControlCapabilities.focusSubjects: [Swift.String]
+let AndroidCameraControlCapabilities.hiResZoom: [Swift.String]
 let AndroidCameraControlCapabilities.imageSizes: [Swift.String]
 let AndroidCameraControlCapabilities.irisValues: [Swift.String]
 let AndroidCameraControlCapabilities.isoValues: [Swift.String]
