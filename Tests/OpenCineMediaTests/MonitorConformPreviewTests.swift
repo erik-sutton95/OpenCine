@@ -8,7 +8,7 @@ import Testing
         #expect(MonitorConformPreview.label(captureRate: 60, targetRate: 24) == "60 → 24 fps · 40%")
         #expect(MonitorConformPreview.speed(captureRate: 120, targetRate: 24) == 0.2)
         let availability = MonitorConformPreview.availability(for: MonitorConformPreview.Source(captureRate: 120))
-        #expect(availability.targets == MonitorConformPreview.targetRates)
+        #expect(availability.targets == MonitorConformPreview.targetRates + [48, 50, 59.94, 60])
         let speed = MonitorConformPreview.speed(captureRate: 60, targetRate: 24)
         #expect(MonitorConformPreview.conformedDuration(sourceSeconds: 6, speed: speed) == 15)
     }
@@ -19,6 +19,18 @@ import Testing
         let twentyFour = MonitorConformPreview.availability(for: MonitorConformPreview.Source(captureRate: 24))
         #expect(twentyFour == .notHighFrameRate)
         #expect(!twentyFour.isAvailable)
+    }
+
+    @Test func a100pOr120pClipAlsoConformsTo50pAnd60pTimelines() {
+        let hundred = MonitorConformPreview.availability(for: .init(captureRate: 100))
+        #expect(hundred.targets.suffix(4) == [48, 50, 59.94, 60])
+        let nearly120 = MonitorConformPreview.availability(for: .init(captureRate: 119.88))
+        #expect(nearly120.targets.contains(60))
+        // A 60p clip keeps the slower cinema targets only.
+        let sixty = MonitorConformPreview.availability(for: .init(captureRate: 60))
+        #expect(sixty.targets == MonitorConformPreview.targetRates)
+        #expect(MonitorConformPreview.targetLabel(captureRate: 120, targetRate: 60) == "60 fps · 50%")
+        #expect(MonitorConformPreview.targetLabel(captureRate: 100, targetRate: 50) == "50 fps · 50%")
     }
 
     @Test func refusalsExplainWhy() {
