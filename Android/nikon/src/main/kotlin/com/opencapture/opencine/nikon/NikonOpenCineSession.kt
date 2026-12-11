@@ -109,7 +109,8 @@ class NikonOpenCineSession(
             scope.launch {
                 combine(
                     session.state, session.reportedCameraProperties, session.reportedRecording, session.liveTimecode,
-                ) { _, _, _, _ -> }
+                    session.liveRemainingRecordTime,
+                ) { _, _, _, _, _ -> }
                     .collect { refresh() }
             }
     }
@@ -379,7 +380,14 @@ class NikonOpenCineSession(
                     profile = current.recordingFormat.profile.observe(properties.tone?.trim()?.takeIf { it.isNotEmpty() }, at,
                         origin = ObservationOrigin.PROTOCOL_DERIVED),
                 ),
-                storage = current.storage.observe(storageVolumes(properties, current.storage.value, at), at),
+                storage = current.storage.observe(
+                    storageVolumes(
+                        properties, current.storage.value, at,
+                        recording = reported == true,
+                        cameraRemaining = if (ready) session.liveRemainingRecordTime.value else null,
+                    ),
+                    at,
+                ),
                 settings =
                     reportedSettings(properties, photography)
                         .mapValues { (key, value) -> current.value(key).observe(value, at) }
@@ -446,22 +454,32 @@ class NikonOpenCineSession(
 
         /** Movie controls offered through the common seam; stills retain their typed adapter. */
         val CONTROLS: Set<CameraControl> =
-            setOf(CameraControl.ISO, CameraControl.WHITE_BALANCE, CameraControl.SHUTTER, CameraControl.IRIS)
+            setOf(
+                CameraControl.ISO, CameraControl.WHITE_BALANCE, CameraControl.SHUTTER, CameraControl.IRIS,
+                CameraControl.EXPOSURE_COMPENSATION,
+            )
 
         /**
          * Movie exposure, white balance and record, admitting exactly what the Swift core's
          * `androidControlWrites` encodes and the monitor offers:
-         * - ISO: the Swift-authorized ladder, the picker ladder (offered before descriptors land),
-         *   and the camera's current value (Auto can park off the ladder, e.g. 51200).
+         * - ISO: the body's list for the codec (the picker ladder while it lists none, and beside
+         *   the active circuit's list in R3D NE), and the camera's current value (Auto can park
+         *   off the list, e.g. 51200).
          * - White balance: advertised presets (the picker's list while none are advertised) and
          *   the documented Kelvin range in 10 K steps whenever the body offers Kelvin.
          * - Shutter/aperture: actual advertised values only, with known movie-mode admission.
          */
         fun descriptors(properties: CameraPropertySnapshot, reportedRecording: Boolean?): List<SettingDescriptor> {
             val codec = codec(properties)
+            // The body's list for the codec (OpenCine #433); the ladder while it lists none, and
+            // beside the active circuit's list in R3D NE as before.
+            val listed = properties.controlCapabilities.isoValues
             val isoLabels =
-                properties.controlCapabilities.isoValues + IsoPickerPolicy.unifiedOptions +
-                    listOfNotNull(properties.iso?.toString())
+                (if (listed.isEmpty() || IsoPickerPolicy.showsDualBaseCircuits(codec)) {
+                    listed + IsoPickerPolicy.unifiedOptions
+                } else {
+                    listed
+                }) + listOfNotNull(properties.iso?.toString())
             val iso = isoLabels.distinct().mapNotNull { label -> settingValue(CameraControl.ISO, label) }
             val advertised = properties.controlCapabilities.whiteBalanceValues
             val kelvinOpen = advertised.isEmpty() || advertised.any(WbPickerPolicy::isKelvinLabel)
@@ -494,7 +512,38 @@ class NikonOpenCineSession(
                 SettingDescriptor(SettingKey.RECORDING),
                 // The movie rate is a common read-only observation; the format picker stays native.
                 SettingDescriptor(SettingKey.FRAME_RATE, access = SettingAccess.READ_ONLY),
-            ) + NikonExposureSettings.descriptors(properties)
+            ) + NikonExposureSettings.descriptors(properties) + exposureCompensationDescriptors(properties, codec)
+        }
+
+        /**
+         * Video EV, once the body reports it (Swift `exposureCompensationDescriptors`): the body's
+         * list or its step ladder from the core, greyed in M with manual ISO, where it changes
+         * nothing. Photo chrome writes the stills property, which is outside this slice.
+         */
+        private fun exposureCompensationDescriptors(
+            properties: CameraPropertySnapshot,
+            codec: String,
+        ): List<SettingDescriptor> {
+            if (properties.movieExposureBias == null) return emptyList()
+            val photography = properties.captureSelector.equals("photo", ignoreCase = true)
+            val isoAutoActive = properties.isoAuto?.let { IsoPickerPolicy.isAutoISOActive(it, codec) }
+            val choices =
+                properties.controlCapabilities.exposureCompensations.mapNotNull { label ->
+                    settingValue(CameraControl.EXPOSURE_COMPENSATION, label)
+                }
+            val greyed =
+                photography ||
+                    NikonExposureCompensation.unavailability(
+                        properties.exposureMode, properties.userModeProgram, isoAutoActive,
+                    ) != null
+            return listOf(
+                SettingDescriptor(
+                    SettingKey.EXPOSURE_COMPENSATION,
+                    domain = SettingDomain(choices),
+                    availability =
+                        if (greyed) Availability.Unavailable(UnavailableReason.Mode) else Availability.Available,
+                ),
+            )
         }
 
         /** The common value for a monitor label, or `null` outside this slice. */
@@ -504,6 +553,8 @@ class NikonOpenCineSession(
                 CameraControl.WHITE_BALANCE -> SettingValue.WhiteBalance(whiteBalance(label))
                 CameraControl.SHUTTER -> NikonExposureSettings.shutter(label)
                 CameraControl.IRIS -> NikonExposureSettings.aperture(label)
+                CameraControl.EXPOSURE_COMPENSATION ->
+                    NikonExposureCompensation.stops(label)?.let { SettingValue.ExposureCompensation(it) }
                 else -> null
             }
 
@@ -522,6 +573,8 @@ class NikonOpenCineSession(
                     ?.let { CameraControl.SHUTTER to it }
                 is SettingValue.Aperture -> NikonExposureSettings.label(value, properties?.controlCapabilities?.advertisedIrisValues.orEmpty())
                     ?.let { CameraControl.IRIS to it }
+                is SettingValue.ExposureCompensation ->
+                    NikonExposureCompensation.label(value.stops)?.let { CameraControl.EXPOSURE_COMPENSATION to it }
                 else -> null
             }
 
@@ -555,10 +608,14 @@ class NikonOpenCineSession(
                 } else {
                     mode?.let { SettingValue.WhiteBalance(whiteBalance(it)) }
                 }
+            val exposureCompensation =
+                properties.movieExposureBias?.let(NikonExposureCompensation::stops)
+                    ?.let { SettingValue.ExposureCompensation(it) }
             return mapOf(
                 SettingKey.ISO to iso,
                 SettingKey.WHITE_BALANCE to whiteBalance,
                 SettingKey.FRAME_RATE to frameRate(properties)?.let { SettingValue.FrameRate(it) },
+                SettingKey.EXPOSURE_COMPENSATION to if (photography) null else exposureCompensation,
             ) + NikonExposureSettings.reported(properties)
         }
 
@@ -569,9 +626,14 @@ class NikonOpenCineSession(
                 CaptureMode(CaptureMode.Role.VIDEO, "${INTEGRATION.rawValue}.movie", "Movie")
             }
 
-        /** Exact bytes and a separately marked estimate; unknown format has no duration. */
+        /**
+         * Exact bytes and a remaining time: the body's own figure while it records and reports one,
+         * else a separately marked estimate (the body reports none in standby). Unknown format has no
+         * estimate (Swift `storageVolumes`).
+         */
         internal fun storageVolumes(
             properties: CameraPropertySnapshot, previous: List<StorageVolume>? = null, at: MonotonicInstant? = null,
+            recording: Boolean = false, cameraRemaining: Duration? = null,
         ): List<StorageVolume>? {
             val storage = properties.storage?.takeIf { it.readout != null } ?: return null
             val old = previous?.firstOrNull { it.id == "active" }
@@ -587,7 +649,12 @@ class NikonOpenCineSession(
                 id = "active",
                 freeBytes = observation(storage.freeSpaceBytes, old?.freeBytes, ObservationOrigin.CAMERA_REPORTED),
                 totalBytes = observation(storage.totalCapacityBytes.takeIf { it > 0 }, old?.totalBytes, ObservationOrigin.CAMERA_REPORTED),
-                remainingRecordingTime = observation(minutes?.let { (it.toLong() * 60).seconds }, old?.remainingRecordingTime, ObservationOrigin.ESTIMATED),
+                remainingRecordingTime =
+                    if (recording && cameraRemaining != null) {
+                        observation(cameraRemaining, old?.remainingRecordingTime, ObservationOrigin.CAMERA_REPORTED)
+                    } else {
+                        observation(minutes?.let { (it.toLong() * 60).seconds }, old?.remainingRecordingTime, ObservationOrigin.ESTIMATED)
+                    },
             ))
         }
 
@@ -609,7 +676,8 @@ class NikonOpenCineSession(
                 CameraControlException.NotConnected -> CommandStage.Rejected(CommandRejection.NotConnected)
                 CameraControlException.MediaBusy ->
                     CommandStage.Rejected(CommandRejection.Unavailable(UnavailableReason.Busy))
-                CameraControlException.CommandRejected -> CommandStage.Rejected(CommandRejection.CameraRefused)
+                CameraControlException.CommandRejected, is CameraControlException.Refused ->
+                    CommandStage.Rejected(CommandRejection.CameraRefused)
                 CameraControlException.ReadbackMismatch -> CommandStage.Failed(CommandFailure.NOT_APPLIED)
                 // The write may have reached the camera; never success.
                 CameraControlException.TransportFailed -> CommandStage.OutcomeUnknown
@@ -622,7 +690,8 @@ class NikonOpenCineSession(
                 CameraRecordingException.NotConnected -> CommandStage.Rejected(CommandRejection.NotConnected)
                 CameraRecordingException.MediaBusy ->
                     CommandStage.Rejected(CommandRejection.Unavailable(UnavailableReason.Busy))
-                CameraRecordingException.CommandRejected -> CommandStage.Rejected(CommandRejection.CameraRefused)
+                CameraRecordingException.CommandRejected, is CameraRecordingException.Refused ->
+                    CommandStage.Rejected(CommandRejection.CameraRefused)
                 CameraRecordingException.TransportFailed -> CommandStage.OutcomeUnknown
                 CameraRecordingException.CoreUnavailable, CameraRecordingException.Unsupported ->
                     CommandStage.Failed(CommandFailure.NOT_SENT)

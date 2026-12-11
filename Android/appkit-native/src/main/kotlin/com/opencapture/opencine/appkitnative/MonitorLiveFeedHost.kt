@@ -495,7 +495,8 @@ private fun <F : Any> MonitorLiveFeedBody(
                         referenceStore.opacity, referenceStore.split,
                         imageRect = referenceRect, mirrorX = liveViewFlip, mirrorY = flipV,
                         modifier = Modifier.frame(layout.onFeed).clipToBounds(),
-                        splitSide = referenceStore.splitSide, splitOpacity = referenceStore.splitOpacity)
+                        splitSide = referenceStore.splitSide, splitOpacity = referenceStore.splitOpacity,
+                        blinkInterval = referenceStore.blinkInterval)
                 }
                 // Passive source geometry; this box draws and captures nothing.
                 Box(Modifier.frame(layout.onFeed).monitorBackdropSource(backdrop.source,

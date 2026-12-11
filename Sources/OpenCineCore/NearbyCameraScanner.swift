@@ -14,4 +14,12 @@ public protocol NearbyCameraScanner<Camera>: AnyObject {
     func scan(_ found: @escaping @MainActor (Camera) -> Void) async
     /// Stops the radio scan.
     func stop()
+    /// How long a camera stays listed without being reported again: a scanner that repeats its
+    /// sightings every pass names a few passes, and a camera it stops seeing leaves the Add list.
+    /// Nil (the default) keeps every camera listed until the scan restarts.
+    var sightingLifetime: Duration? { get }
+}
+
+extension NearbyCameraScanner {
+    public var sightingLifetime: Duration? { nil }
 }

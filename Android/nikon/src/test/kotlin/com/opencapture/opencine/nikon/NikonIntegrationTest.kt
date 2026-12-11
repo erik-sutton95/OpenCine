@@ -488,4 +488,54 @@ class NikonTakeOverRecoveryTest {
         assertEquals(null, NikonTakeOverRecovery.holder(1, pause = {}) { asks += 1; null })
         assertEquals(NikonTakeOverRecovery.FIRST_ATTEMPT_ASKS, asks)
     }
+
+    /**
+     * Issue #444 (Swift twin `thePairingCodeShowsWhileTheOperatorConfirmsOnTheCamera`): the app
+     * accepts the pairing request itself, so the body's Confirm is the real gate, and the code the
+     * camera shows is on the card for the operator to match.
+     */
+    @Test
+    fun thePairingCodeShowsWhileTheOperatorConfirmsOnTheCamera() {
+        for (phase in listOf(NikonConnectionPhase.PAIRING, NikonConnectionPhase.CONFIRM_ON_CAMERA)) {
+            val detail = NikonIntegration.defaultText(phase, "Nikon ZR", pairingCode = "4821")
+            assertTrue("4821" in detail, detail)
+            assertTrue("Nikon ZR" in detail, detail)
+        }
+        assertTrue("reconnect" in NikonIntegration.defaultText(NikonConnectionPhase.CONFIRM_ON_CAMERA, "Nikon ZR", "4821"))
+
+        val plain = NikonIntegration.defaultText(NikonConnectionPhase.CONFIRM_ON_CAMERA, "Nikon ZR")
+        for (missing in listOf(null, "", "  ")) {
+            assertEquals(plain, NikonIntegration.defaultText(NikonConnectionPhase.CONFIRM_ON_CAMERA, "Nikon ZR", missing))
+        }
+        assertEquals(
+            "Establishing a secure link with Nikon ZR.",
+            NikonIntegration.defaultText(NikonConnectionPhase.HANDSHAKING, "Nikon ZR", "4821"),
+        )
+    }
+
+    /** The failure card's headline names the cause (#477), with the cable named on a USB attempt. */
+    @Test
+    fun aFailureHeadlineNamesTheCause() {
+        assertEquals("The camera refused the pairing", NikonIntegration.failure(ConnectionFailure.Reason.NotApproved, "pairing.rejected", "m").title)
+        assertEquals(
+            "Local Network access is off",
+            NikonIntegration.failure(ConnectionFailure.Reason.Permission(ConnectionFailure.Permission.LOCAL_NETWORK), "ln", "m").title,
+        )
+        assertEquals("Camera in use", NikonIntegration.failure(ConnectionFailure.Reason.HeldElsewhere, "held", "m").title)
+        assertEquals("The camera didn't answer", NikonIntegration.failure(ConnectionFailure.Reason.TimedOut, "timeout", "m").title)
+        assertEquals("The camera didn't answer over USB", NikonIntegration.failure(ConnectionFailure.Reason.TimedOut, "timeout", "m", usb = true).title)
+        assertEquals("The camera stopped responding", NikonIntegration.headline(ConnectionFailure.Reason.LinkLost))
+        assertEquals("The camera dropped off USB", NikonIntegration.headline(ConnectionFailure.Reason.LinkLost, usb = true))
+        assertEquals("The phone doesn't see the camera on USB", NikonIntegration.headline(ConnectionFailure.Reason.NotFound, usb = true))
+        assertEquals("Couldn't open the camera over USB", NikonIntegration.headline(ConnectionFailure.Reason.Other, usb = true))
+        assertEquals("Couldn't connect", NikonIntegration.headline(ConnectionFailure.Reason.Other))
+    }
+
+    /** USB access turned off is one tap from its fix: the card offers Settings first (#477). */
+    @Test
+    fun usbAccessOffOffersSettings() {
+        val failure = NikonIntegration.failure(ConnectionFailure.Reason.Permission(ConnectionFailure.Permission.USB), "usb.denied", "m")
+        assertEquals("USB camera access is off", failure.title)
+        assertEquals(listOf(RecoveryAction.OpenSettings, RecoveryAction.Retry), failure.actions)
+    }
 }

@@ -72,4 +72,11 @@ class ScopeSamplingTest {
         assertEquals(1_000_000_000L / 10, ScopeSampler.minIntervalNs(3))
         assertEquals(300_000_000L, ScopeSampler.minIntervalNs(3, 3.0))
     }
+
+    /** #474: Battery Saver counts as a hot device for scopes and analysis only (Swift twin). */
+    @Test fun lowPowerShedsScopesAsSerious() {
+        assertEquals(1.0, ScopeSampler.thermalMultiplier(0, powerSave = false))
+        assertEquals(ScopeSampler.thermalMultiplier(3), ScopeSampler.thermalMultiplier(1, powerSave = true))
+        assertEquals(ScopeSampler.thermalMultiplier(4), ScopeSampler.thermalMultiplier(4, powerSave = true))
+    }
 }

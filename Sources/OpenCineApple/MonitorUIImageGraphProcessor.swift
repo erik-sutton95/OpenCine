@@ -33,10 +33,14 @@ public struct MonitorPeakingOverlay {
     public var sensitivity: MonitorPeakingSensitivity
     public var gateScale: Double
     public var fusedWindowPolicy: MonitorPeakingFusedWindowPolicy
+    /// Greys the picture under the marks (`MonitorPeakingOptions.monoBackground`). The look stays
+    /// applied first, so turning peaking off brings back the same graded colour.
+    public var monoBackground: Bool
     public init(color: MonitorRGB, sensitivity: MonitorPeakingSensitivity, gateScale: Double = 1,
-        fusedWindowPolicy: MonitorPeakingFusedWindowPolicy = .extendedAnalysisWindow) {
+        fusedWindowPolicy: MonitorPeakingFusedWindowPolicy = .extendedAnalysisWindow,
+        monoBackground: Bool = false) {
         self.color = color; self.sensitivity = sensitivity; self.gateScale = gateScale
-        self.fusedWindowPolicy = fusedWindowPolicy
+        self.fusedWindowPolicy = fusedWindowPolicy; self.monoBackground = monoBackground
     }
 }
 
@@ -46,6 +50,8 @@ public struct MonitorUIImageGraph {
     public var dither: MonitorBlockDither?
     public var peaking: MonitorPeakingOverlay?
     public var zebra: MonitorCodeZebraSpec?
+    /// Where a graded look's split divider sits (`MonitorSplitComparison`), when it splits.
+    public var splitBoundary = MonitorSplitComparison.centered
     public init() {}
 }
 
@@ -102,15 +108,23 @@ public final class MonitorUIImageGraphProcessor<Settings: Equatable> {
             MonitorBlockArtifactCompositor.applyFlatSmoothing(to: input, settings: $0, extent: extent)
         } ?? input
         var output = display
+        // Mono background greys the graded picture and leaves false colour paint in colour, as
+        // `MonitorImageCompositor.applyProduct` does.
+        let mono = graph.peaking?.monoBackground == true
         switch graph.look {
-        case .plain: break
+        case .plain:
+            if mono { output = MonitorImageCompositor.monochrome(output) }
         case .grade(let cube, let split):
-            output = splitting(applyCube(to: display, request: cube), over: display, extent: extent, vertical: split)
+            output = splitting(applyCube(to: display, request: cube), over: display, extent: extent, vertical: split,
+                boundary: graph.splitBoundary)
+            if mono { output = MonitorImageCompositor.monochrome(output) }
         case .replacement(let cube): output = applyCube(to: input, request: cube)
         case .limits(let grade, let split, let paint, let weight):
             if let grade {
-                output = splitting(applyCube(to: display, request: grade), over: display, extent: extent, vertical: split)
+                output = splitting(applyCube(to: display, request: grade), over: display, extent: extent,
+                    vertical: split, boundary: graph.splitBoundary)
             }
+            if mono { output = MonitorImageCompositor.monochrome(output) }
             let painted = applyCube(to: input, request: paint)
             let mask = applyCube(to: input, request: weight)
             output = painted.cropped(to: extent).applyingFilter("CIBlendWithMask", parameters: [
@@ -143,14 +157,12 @@ public final class MonitorUIImageGraphProcessor<Settings: Equatable> {
         return filter.outputImage ?? input
     }
 
-    /// The graded half: the right half side by side, the bottom half top over bottom (Core Image y
-    /// points up, so the bottom half is the low-y half), as `MonitorImageCompositor` splits.
-    private func splitting(_ graded: CIImage, over source: CIImage, extent: CGRect, vertical: Bool?) -> CIImage {
+    /// The graded side: right of the divider side by side, below it top over bottom (Core Image y
+    /// points up, so below is the low-y side), as `MonitorImageCompositor` splits.
+    private func splitting(_ graded: CIImage, over source: CIImage, extent: CGRect, vertical: Bool?,
+        boundary: Double) -> CIImage {
         guard let vertical, extent.width > 0, extent.height > 0 else { return graded }
-        let half = vertical
-            ? CGRect(x: extent.midX, y: extent.minY, width: extent.width / 2, height: extent.height)
-            : CGRect(x: extent.minX, y: extent.minY, width: extent.width, height: extent.height / 2)
-        return graded.cropped(to: half).composited(over: source.cropped(to: extent))
+        return MonitorImageCompositor.split(graded, over: source, extent: extent, vertical: vertical, boundary: boundary)
     }
 }
 #endif

@@ -48,6 +48,10 @@ public final class NikonMonitorRuntime: NikonControlDriver {
     public var onReadback: (PTPCameraPropertyWrite, Data?) -> Void = { _, _ in }
     /// A record command was accepted or refused. Confirmation still waits for observation.
     public var onRecordCommand: (Bool, Bool) -> Void = { _, _ in }
+    /// The camera refused a record start: its response and MovieRecProhibitionCondition
+    /// (`0xD0A4`) read right after, nil when either is unknown. Called before the refusal reaches
+    /// the common receipt, so the shell can name the reason (`NikonRecordProhibition`).
+    public var onRecordRefused: (PTPResponseCode?, UInt32?) -> Void = { _, _ in }
     /// An admitted record target now waits for the safe point; the legacy button can show it.
     public var onRecordQueued: (Bool) -> Void = { _ in }
     /// The common session closed; the app can retire its display projections.
@@ -108,11 +112,14 @@ public final class NikonMonitorRuntime: NikonControlDriver {
         if nikonControlFacts.holdsControl, !facts.holdsControl {
             dropCommands(preservingAdmitted: true)
         }
-        // The link lifecycle and the header timecode are this runtime's own observations.
+        // The link lifecycle and the header's timecode and remaining time are this runtime's own
+        // observations.
         let timecode = nikonControlFacts.timecode
+        let remaining = nikonControlFacts.remainingRecordTime
         nikonControlFacts = facts
         nikonControlFacts.connection = connection
         nikonControlFacts.timecode = timecode
+        nikonControlFacts.remainingRecordTime = remaining
         common.refresh()
     }
 
@@ -127,6 +134,7 @@ public final class NikonMonitorRuntime: NikonControlDriver {
         nikonControlFacts.connection = .recovering(recoveryAttempt)
         nikonControlFacts.liveViewReady = false
         nikonControlFacts.timecode = nil
+        nikonControlFacts.remainingRecordTime = nil
         common.refresh()
     }
 
@@ -179,9 +187,20 @@ public final class NikonMonitorRuntime: NikonControlDriver {
                 if case NativeCameraSessionError.commandAuthorityExpired = error {
                     common.commandAdmissionExpired(request.operation)
                 } else {
-                    common.commandFailed(
-                        request.operation,
-                        cameraRefused: NativeCameraSessionError.isCameraRefusal(error))
+                    let refused = NativeCameraSessionError.isCameraRefusal(error)
+                    if request.start, refused {
+                        // The prohibition is only defined in live view, which a start needs.
+                        let raw = try? await link.readCameraProperty(.movieRecProhibitionCondition)
+                        guard generation == current, !closed else { return true }
+                        var response: PTPResponseCode?
+                        if case NativeCameraSessionError.operationRejected(_, let code) = error {
+                            response = code
+                        }
+                        onRecordRefused(
+                            response,
+                            raw.flatMap { $0.count >= 4 ? ByteCoding.readUInt32LE(Array($0), at: 0) : nil })
+                    }
+                    common.commandFailed(request.operation, cameraRefused: refused)
                 }
                 onRecordCommand(request.start, false)
             }
@@ -311,7 +330,11 @@ public final class NikonMonitorRuntime: NikonControlDriver {
                         demand: demand, isCurrent: { self.previewIsCurrent(current) },
                         consume: { frame, delivery in
                             let accepted = await consume(frame, delivery)
-                            if accepted { self.observeHeader(timecode: frame.timecode) }
+                            if accepted {
+                                self.observeHeader(
+                                    timecode: frame.timecode,
+                                    remainingRecordTime: frame.remainingRecordTime)
+                            }
                             if accepted, delivery.first {
                                 self.startFailures = 0
                                 lastGood = Date()
@@ -386,13 +409,19 @@ public final class NikonMonitorRuntime: NikonControlDriver {
         }
     }
 
-    /// Publishes the header timecode per frame (A5-04). The common model observes the counter
-    /// apart from the rest of the snapshot, so only the clock re-renders. A header without one
-    /// (Gen-1 bodies) reports none.
-    func observeHeader(timecode: Timecode?) {
+    /// Publishes the header timecode per frame (A5-04) and the body's remaining record time in
+    /// whole seconds. The common model observes them apart from the rest of the snapshot, so only
+    /// what changed re-renders. A header without them (Gen-1 bodies, or standby for the remaining
+    /// time) reports none.
+    func observeHeader(timecode: Timecode?, remainingRecordTime: Duration? = nil) {
         let running = timecode?.running
-        guard !closed, nikonControlFacts.timecode != running else { return }
+        let remaining = remainingRecordTime.map { Duration.seconds($0.components.seconds) }
+        guard !closed,
+            nikonControlFacts.timecode != running
+                || nikonControlFacts.remainingRecordTime != remaining
+        else { return }
         nikonControlFacts.timecode = running
+        nikonControlFacts.remainingRecordTime = remaining
         common.refresh()
     }
 

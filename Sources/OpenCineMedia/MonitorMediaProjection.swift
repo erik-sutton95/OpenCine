@@ -30,11 +30,16 @@ public struct MonitorMediaProjectionFacts: Equatable, Sendable {
     public let pair: MonitorMediaProjectionPair?
     public let localEligible: Bool?
     public let rating: Int?
+    /// Camera-clock capture time (``MonitorMediaCaptureStamp``); nil when unknown.
+    public let captureStamp: String?
+    /// Upright frame shape (``MonitorMediaShape`` raw value); nil leaves the row out of SHAPE.
+    public let shape: String?
     public init(
         id: MediaAssetID, format: String? = nil, resolution: String? = nil,
         photoSize: String? = nil, dateWindows: Set<String>? = nil,
         storageMembership: Set<String>? = nil, pair: MonitorMediaProjectionPair? = nil,
-        localEligible: Bool? = nil, rating: Int? = nil
+        localEligible: Bool? = nil, rating: Int? = nil, captureStamp: String? = nil,
+        shape: String? = nil
     ) {
         self.id = id
         self.format = format
@@ -45,6 +50,8 @@ public struct MonitorMediaProjectionFacts: Equatable, Sendable {
         self.pair = pair
         self.localEligible = localEligible
         self.rating = rating
+        self.captureStamp = captureStamp
+        self.shape = shape
     }
 }
 
@@ -53,14 +60,20 @@ public struct MonitorMediaProjectionOffered: Equatable, Sendable {
     public let resolutions: [String]
     public let photoSizes: [String]
     public let dateWindows: [String]
+    /// SHAPE choices; the projection derives them from the category rows.
+    public let shapes: [String]
+    /// RATING thresholds (``MonitorMediaRatingThreshold``); derived like ``shapes``.
+    public let ratings: [Int]
     public init(
         formats: [String] = [], resolutions: [String] = [], photoSizes: [String] = [],
-        dateWindows: [String] = []
+        dateWindows: [String] = [], shapes: [String] = [], ratings: [Int] = []
     ) {
         self.formats = formats
         self.resolutions = resolutions
         self.photoSizes = photoSizes
         self.dateWindows = dateWindows
+        self.shapes = shapes
+        self.ratings = ratings
     }
 }
 
@@ -94,11 +107,19 @@ public struct MonitorMediaProjectionRequest: Sendable {
     public let storage: String?
     public let requireLocal: Bool
     public let selectionScope: MonitorMediaProjectionSelectionScope
+    /// A tether session scope: only captures stamped at or after this
+    /// (``MonitorMediaTetherSession/capturedSince``). Unknown capture times do not match.
+    public let capturedSince: String?
+    /// Upright shapes to keep (``MonitorMediaShape`` raw values); empty keeps every shape.
+    public let shapes: Set<String>
+    /// Keep rows rated at least this many stars; an unknown rating is no stars.
+    public let minimumRating: Int?
     public init(
         category: MonitorMediaProjectionCategory = .all, sort: MonitorMediaProjectionSort = .newest,
         formats: Set<String> = [], resolutions: Set<String> = [], photoSizes: Set<String> = [],
         dateWindow: String? = nil, storage: String? = nil, requireLocal: Bool = false,
-        selectionScope: MonitorMediaProjectionSelectionScope = .representatives
+        selectionScope: MonitorMediaProjectionSelectionScope = .representatives,
+        capturedSince: String? = nil, shapes: Set<String> = [], minimumRating: Int? = nil
     ) {
         self.category = category
         self.sort = sort
@@ -109,6 +130,9 @@ public struct MonitorMediaProjectionRequest: Sendable {
         self.storage = storage
         self.requireLocal = requireLocal
         self.selectionScope = selectionScope
+        self.capturedSince = capturedSince
+        self.shapes = shapes
+        self.minimumRating = minimumRating
     }
 }
 
@@ -227,7 +251,12 @@ public enum MonitorMediaProjection {
         return MonitorMediaProjectionResult(
             categoryIDs: rows.map(\.id),
             displayIDs: request.selectionScope == .representatives ? grid : ordered,
-            gridIDs: grid, offered: category.offered, groups: groups)
+            gridIDs: grid,
+            offered: .init(
+                formats: category.offered.formats, resolutions: category.offered.resolutions,
+                photoSizes: category.offered.photoSizes, dateWindows: category.offered.dateWindows,
+                shapes: offeredShapes(rows), ratings: offeredRatings(rows)),
+            groups: groups)
     }
 
     /// Stable comparison preserves supplied duplicates and source order when the policy reports a tie.
@@ -256,6 +285,10 @@ public enum MonitorMediaProjection {
             && (request.dateWindow.map { row.dateWindows?.contains($0) == true } ?? true)
             && (request.storage.map { row.storageMembership?.contains($0) == true } ?? true)
             && (!request.requireLocal || row.localEligible == true)
+            && (request.capturedSince.map { since in row.captureStamp.map { $0 >= since } == true }
+                ?? true)
+            && matches(request.shapes, row.shape)
+            && (request.minimumRating.map { (row.rating ?? 0) >= $0 } ?? true)
     }
 
     private static func admitGroups(

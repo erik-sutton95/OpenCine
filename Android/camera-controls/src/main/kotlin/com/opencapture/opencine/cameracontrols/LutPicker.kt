@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -633,7 +634,10 @@ fun LUTExposureCompensationBar(stops: Double, onChange: (Double) -> Unit,
     }
 }
 
-/** 50/50 split: off by default; orientation chips only while armed. */
+/**
+ * Log-vs-LUT split: off by default; orientation chips and, with [splitBoundary], the divider's slider and
+ * Center only while armed (#474).
+ */
 @Composable
 fun LUTSplitComparisonBar(
     splitComparison: Boolean,
@@ -643,6 +647,8 @@ fun LUTSplitComparisonBar(
     onSplitVertical: (Boolean) -> Unit,
     onExposure: (Double) -> Unit = {},
     modifier: Modifier = Modifier,
+    splitBoundary: Double? = null,
+    onSplitBoundary: (Double) -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         lutExposureStops?.let { LUTExposureCompensationBar(stops = it, onChange = onExposure) }
@@ -671,7 +677,7 @@ fun LUTSplitComparisonBar(
                     modifier = Modifier.size(LutPickerMetrics.SPLIT_ICON_DP.dp),
                 )
                 Text(
-                    "50/50",
+                    "Split",
                     style = LiveType.ui(LutPickerMetrics.SPLIT_TYPE_PT, FontWeight.SemiBold),
                     color = LiveDesign.text,
                 )
@@ -684,8 +690,43 @@ fun LUTSplitComparisonBar(
             ) { label ->
                 onSplitVertical(label == "Left / Right")
             }
+            if (splitBoundary != null) LUTSplitDividerBar(splitBoundary, splitVertical, onSplitBoundary)
         }
     }
+}
+
+/** Where log ends and the LUT starts, with Center (Swift: the inspector's Divider row). */
+@Composable
+private fun LUTSplitDividerBar(boundary: Double, vertical: Boolean, onChange: (Double) -> Unit) {
+    val centered = boundary == com.opencapture.opencine.media.MonitorSplitComparison.CENTERED
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(MonitorLookSplitCopy.DIVIDER, style = LiveType.ui(11f, FontWeight.Medium), color = LiveDesign.text)
+            Spacer(Modifier.weight(1f))
+            Text(MonitorLookSplitCopy.CENTER, style = LiveType.ui(11f, FontWeight.SemiBold),
+                color = if (centered) LiveDesign.muted else LiveDesign.accent,
+                modifier = Modifier.clip(RoundedCornerShape(50))
+                    .chromeClickable(enabled = !centered) {
+                        onChange(com.opencapture.opencine.media.MonitorSplitComparison.CENTERED)
+                    }
+                    .padding(horizontal = 8.dp, vertical = 4.dp))
+        }
+        com.opencapture.monitorui.MonitorSlider(boundary.toFloat(),
+            com.opencapture.opencine.media.MonitorSplitComparison.BOUNDARY_MIN.toFloat()..
+                com.opencapture.opencine.media.MonitorSplitComparison.BOUNDARY_MAX.toFloat(),
+            Modifier.semantics {
+                contentDescription = MonitorLookSplitCopy.DIVIDER
+                stateDescription = com.opencapture.opencine.media.MonitorSplitComparison.spokenValue(boundary, vertical)
+            }) { onChange(it.toDouble()) }
+        Text(MonitorLookSplitCopy.DIVIDER_HELP, style = LiveType.ui(10f, FontWeight.Normal), color = LiveDesign.muted)
+    }
+}
+
+/** The LUT split's divider copy. Swift twin: `MonitorLookSplitCopy`. */
+internal object MonitorLookSplitCopy {
+    const val DIVIDER: String = "Divider"
+    const val DIVIDER_HELP: String = "Where log ends and the LUT starts. Drag the line on the picture or set it here."
+    const val CENTER: String = "Center"
 }
 
 @Composable

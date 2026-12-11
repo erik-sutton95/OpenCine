@@ -13,6 +13,22 @@ public enum MonitorMediaGalleryNavigation: Sendable {
 /// Source-specific filter domains use the same common form and captured action admission.
 public enum MonitorMediaGalleryFilterAction: Sendable {
     case format(String), resolution(String), photoSize(String), dateWindow(String), storage(String), reset
+    /// The tethered review session row: a scope choice, the Follow Latest switch, a new session.
+    case sessionScope(String), followLatest, newSession
+    /// A SHAPE choice (multiple) and a RATING threshold (one at a time; the source toggles it).
+    case shape(String), rating(String)
+}
+/// A tethered review session row: scope choices, the selected scope and Follow Latest.
+public struct MonitorMediaGallerySessionFilter: Sendable {
+    public let choices: [MonitorMediaFilterChoice]
+    public let scope: String?
+    public let followsLatest: Bool
+    public let offersNewSession: Bool
+    public init(choices: [MonitorMediaFilterChoice], scope: String?, followsLatest: Bool,
+        offersNewSession: Bool = true) {
+        self.choices = choices; self.scope = scope; self.followsLatest = followsLatest
+        self.offersNewSession = offersNewSession
+    }
 }
 public struct MonitorMediaGalleryFilters: Sendable {
     public let formats: [String]
@@ -25,14 +41,26 @@ public struct MonitorMediaGalleryFilters: Sendable {
     public let photoSizeSelection: Set<String>
     public let dateWindow: String?
     public let storageID: String?
+    /// The tethered review session row; nil omits it.
+    public let session: MonitorMediaGallerySessionFilter?
+    /// SHAPE choices and the selected shapes.
+    public let shapes: [MonitorMediaFilterChoice]
+    public let shapeSelection: Set<String>
+    /// RATING thresholds and the selected one.
+    public let ratings: [MonitorMediaFilterChoice]
+    public let minimumRating: String?
     public init(formats: [String], resolutions: [String], photoSizes: [MonitorMediaFilterChoice] = [],
         dateWindows: [MonitorMediaFilterChoice] = [], storage: [MonitorMediaFilterChoice] = [],
         formatSelection: Set<String>, resolutionSelection: Set<String>, photoSizeSelection: Set<String> = [],
-        dateWindow: String? = nil, storageID: String? = nil) {
+        dateWindow: String? = nil, storageID: String? = nil, session: MonitorMediaGallerySessionFilter? = nil,
+        shapes: [MonitorMediaFilterChoice] = [], shapeSelection: Set<String> = [],
+        ratings: [MonitorMediaFilterChoice] = [], minimumRating: String? = nil) {
         self.formats = formats; self.resolutions = resolutions; self.photoSizes = photoSizes
         self.dateWindows = dateWindows; self.storage = storage; self.formatSelection = formatSelection
         self.resolutionSelection = resolutionSelection; self.photoSizeSelection = photoSizeSelection
-        self.dateWindow = dateWindow; self.storageID = storageID
+        self.dateWindow = dateWindow; self.storageID = storageID; self.session = session
+        self.shapes = shapes; self.shapeSelection = shapeSelection
+        self.ratings = ratings; self.minimumRating = minimumRating
     }
 }
 public struct MonitorMediaGalleryStorage: Identifiable, Sendable {

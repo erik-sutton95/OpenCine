@@ -67,13 +67,25 @@ class MonitorFramingGeometryTest {
 
     /** Swift mirror: `MonitorGuideSafeAreasTests`. */
     @Test
-    fun safeAreasDefaultOffAtNinetyAndEightyPercent() {
+    fun safeAreasDefaultOffAtTheHDValues() {
         val standard = MonitorGuideSafeAreas.STANDARD
         assertFalse(standard.isOn(MonitorGuideSafeAreaKind.ACTION) || standard.isOn(MonitorGuideSafeAreaKind.TITLE))
-        assertEquals(90, standard.percent(MonitorGuideSafeAreaKind.ACTION))
-        assertEquals(80, standard.percent(MonitorGuideSafeAreaKind.TITLE))
+        assertEquals(93, standard.percent(MonitorGuideSafeAreaKind.ACTION))
+        assertEquals(90, standard.percent(MonitorGuideSafeAreaKind.TITLE))
         assertTrue(standard.drawn.isEmpty())
         assertEquals(listOf("Action safe", "Title safe"), MonitorGuideSafeAreaKind.entries.map { it.title })
+    }
+
+    /** Issue #465. Swift mirror: `oldDefaultSizesMoveToTheHDValuesOnce`. */
+    @Test
+    fun oldDefaultSizesMoveToTheHDValuesOnce() {
+        val legacy = MonitorGuideSafeAreas(actionSafe = true, titleSafe = false, actionPercent = 90, titlePercent = 80)
+        val moved = MonitorGuideSafeAreas.migrated(legacy, revision = 1)
+        assertEquals(MonitorGuideSafeAreas(actionSafe = true, titleSafe = false, actionPercent = 93, titlePercent = 90), moved)
+        val chosen = legacy.copy(actionPercent = 85)
+        assertEquals(85, MonitorGuideSafeAreas.migrated(chosen, revision = 1).actionPercent)
+        assertEquals(90, MonitorGuideSafeAreas.migrated(chosen, revision = 1).titlePercent)
+        assertEquals(legacy, MonitorGuideSafeAreas.migrated(legacy, revision = MonitorGuideSafeAreas.REVISION))
     }
 
     @Test
@@ -82,7 +94,7 @@ class MonitorFramingGeometryTest {
         assertEquals(listOf(MonitorGuideSafeAreaKind.ACTION), areas.drawn.map { it.kind })
         areas = areas.withOn(MonitorGuideSafeAreaKind.TITLE, true).withPercent(MonitorGuideSafeAreaKind.ACTION, 85)
         assertEquals(listOf(MonitorGuideSafeAreaKind.ACTION, MonitorGuideSafeAreaKind.TITLE), areas.drawn.map { it.kind })
-        assertEquals(listOf(85, 80), areas.drawn.map { it.percent })
+        assertEquals(listOf(85, 90), areas.drawn.map { it.percent })
         areas = areas.withPercent(MonitorGuideSafeAreaKind.TITLE, 10)
         assertEquals(50, areas.percent(MonitorGuideSafeAreaKind.TITLE))
         areas = areas.withPercent(MonitorGuideSafeAreaKind.ACTION, 140)

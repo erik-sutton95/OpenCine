@@ -10,6 +10,7 @@
 #   text     <key>                  <text>   the constant
 #   divider  <fraction>             <text>   dividerValue(_:) (nan allowed)
 #   state    <saving> <reference>   <text>   state(saving:hasReference:)
+#   interval <seconds>              <text>   intervalValue(_:) (nan allowed)
 text	title	Reference
 text	chipLabel	REF
 text	savedReference	Saved reference
@@ -21,6 +22,8 @@ text	showReference	Show reference
 text	mode	Mode
 text	blend	Blend
 text	split	Split
+text	blink	Blink
+text	blinkInterval	Blink interval
 text	side	Reference side
 text	left	Left
 text	right	Right
@@ -46,3 +49,8 @@ divider	nan	50 percent
 state	1	1	Saving reference
 state	0	1	Reference saved
 state	0	0	No saved reference
+interval	1	1.0 s
+interval	0.04	0.1 s
+interval	2.46	2.5 s
+interval	12	10.0 s
+interval	nan	1.0 s

@@ -1,0 +1,34 @@
+# Why a recording did not start or stopped, and how loud each notice is (RecordNotices.swift,
+# RecordNotices.kt). Swift and Kotlin tests read these rows, so every app on both platforms says
+# the same thing in the same colour.
+# kind	case	notice	announced
+block	noCard	Not recording: No card in the camera.	true
+block	cardError	Not recording: Card error. Check the card.	true
+block	cardUnformatted	Not recording: Format the card in the camera.	true
+block	cardWriteProtected	Not recording: The card is write-protected.	true
+block	cardFull	Not recording: The card is full.	true
+block	codecNeedsFasterCard	Not recording: This codec needs a CFexpress or exFAT card.	true
+block	photoMode	Not recording: Switch the camera to video.	true
+block	liveViewZoomed	Not recording: Exit zoom on the camera.	true
+block	remoteNotAllowed	Not recording: The camera does not allow remote recording now.	true
+block	waitingForRecorder	Not recording: Waiting for the external recorder, and no card.	true
+block	logOutputOn	Not recording: Turn off N-Log HDMI output on the camera.	true
+block	hdmiOverload	Not recording: 10-bit HDMI output at this frame size blocks card recording.	true
+block	sequenceError	Not recording: The camera reported a sequence error.	true
+block	lensError	Not recording: Lens error. Check the lens.	true
+block	stillWriting	Not recording: Still writing to the card.	false
+block	alreadyRecording	Not recording: The camera is already recording.	false
+block	cameraBusy	Not recording: Camera busy. Try again in a moment.	false
+block	liveViewOff	Not recording: Live view is off.	true
+block	notAllowedNow	Not recording: Not allowed in the camera's current mode.	true
+block	refused	Not recording: The camera refused it.	true
+interruption	cardTooSlow	Recording stopped: The card is too slow.	true
+interruption	cameraError	Recording stopped: The camera reported an error.	true
+# severity	notice	level
+severity	Not recording: The card is full.	failure
+severity	Recording stopped: The card is too slow.	failure
+severity	ISO: Camera busy. Try again in a moment.	warning
+severity	Mode: Set on the camera dial.	warning
+severity	Shutter: Locked on the camera (Control lock).	warning
+severity	ISO set to 800.	neutral
+severity	Record: the camera refused it.	neutral
