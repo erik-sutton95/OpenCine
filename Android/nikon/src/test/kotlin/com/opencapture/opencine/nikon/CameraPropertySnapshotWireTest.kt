@@ -197,6 +197,24 @@ class CameraPropertySnapshotWireTest {
         assertTrue(invalid.snapshot.controlCapabilities.recordingFormats.isEmpty())
     }
 
+    @Test fun namedPictureControlsDecodeForBothMenus() {
+        val decoded =
+            CameraPropertySnapshotWire.decode(
+                validPayload() +
+                    "\npictureControl\tMY LOOK" +
+                    "\nmoviePictureControl\tSame as photo" +
+                    "\noptions.pictureControl\tStandard\u001FMY LOOK\u001FCustom 4",
+            )
+        assertTrue(decoded.isValid)
+        assertEquals("MY LOOK", decoded.snapshot.pictureControl)
+        assertEquals("Same as photo", decoded.snapshot.moviePictureControl)
+        assertEquals(
+            listOf("Standard", "MY LOOK", "Custom 4"),
+            decoded.snapshot.controlCapabilities.options(CameraControl.STILL_PICTURE_CONTROL),
+        )
+        assertEquals(null, CameraPropertySnapshotWire.decode(validPayload()).snapshot.moviePictureControl)
+    }
+
     @Test fun stillToneSemanticReadbackPreservesUnknown() {
         for (label in listOf("SDR", "HLG", "unknown", "1", "255", "")) {
             val decoded = CameraPropertySnapshotWire.decode(validPayload().replace("stillToneMode\tHLG", "stillToneMode\t$label"))

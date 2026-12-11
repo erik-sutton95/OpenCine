@@ -103,6 +103,8 @@ final class FakeZRServer: @unchecked Sendable {
         var batteryPercent: UInt8 = 80
         /// Properties the fake rejects as unsupported for readback tests.
         var unsupportedPropertyCodes: Set<UInt32> = []
+        /// `GetPicCtrlDataList` (0x9443) reply per menu (0 photo, 1 video); nil refuses it.
+        var pictureControlLists: [UInt32: Data] = [:]
         /// Per-property descriptor enums used to prove the app never exposes values outside the
         /// connected body's current advertised domain.
         var descriptorEnumOverrides: [PTPPropertyCode: [UInt32]] = [:]
@@ -249,6 +251,7 @@ final class FakeZRServer: @unchecked Sendable {
     private var rawOperationLog: [UInt16] = []
     private var requestLog: [FakeZRRequest] = []
     private var propertyWriteLog: [FakeZRPropertyWrite] = []
+    private var pictureControlListRequests: [[UInt32]] = []
     private var propertyReadCounts: [UInt32: Int] = [:]
     private var stillCaptureRequests: [[UInt32]] = []
     private var stillReleaseBusyPollsRemaining = 0
@@ -1116,9 +1119,26 @@ final class FakeZRServer: @unchecked Sendable {
             } else {
                 sendResponse(connection, code: responseCode, transactionID: transactionID)
             }
+        case .getPicCtrlDataList:
+            let menu = parameters.count > 1 ? parameters[1] : 0
+            lock.lock()
+            pictureControlListRequests.append(parameters)
+            lock.unlock()
+            guard let list = options.pictureControlLists[menu] else {
+                sendResponse(connection, code: 0x2005, transactionID: transactionID)
+                return
+            }
+            sendDataIn(connection, data: list, transactionID: transactionID)
         default:
             sendResponse(connection, code: 0x2005, transactionID: transactionID)
         }
+    }
+
+    /// Parameters of every `GetPicCtrlDataList` request, in order.
+    func receivedPictureControlListRequests() -> [[UInt32]] {
+        lock.lock()
+        defer { lock.unlock() }
+        return pictureControlListRequests
     }
 
     /// Drains the PTP-IP host-to-camera data phase that follows a `dataOut`
@@ -1475,7 +1495,7 @@ final class FakeZRServer: @unchecked Sendable {
             1
         case .movieFileType, .movieShutterAngle, .movieShutterSpeed:
             4
-        case .primarySlot, .activeSlot:
+        case .primarySlot, .activeSlot, .activePicCtrlItem, .movieActivePicCtrlItem:
             2
         default:
             nil

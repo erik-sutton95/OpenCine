@@ -1403,7 +1403,16 @@ class SwiftCoreCameraSession internal constructor(
             // The monitor shell owns the body-capture sync (instant playback +
             // shots refresh) off the shared event flow.
             is CameraSessionEvent.StillCaptureCompleted -> Unit
-            is CameraSessionEvent.Unknown -> Unit
+            is CameraSessionEvent.Unknown ->
+                // A renamed custom Picture Control (`0xC10B`, p2 1 = video menu): re-read that
+                // menu's item; Swift fetches the stored names again before it (#455).
+                if (code == PICTURE_CONTROL_ADJUST_CHANGED) {
+                    val video = parameters.getOrNull(1) == 1L
+                    scheduleEventPropertyRefresh(
+                        attempt,
+                        if (video) MOVIE_ACTIVE_PICTURE_CONTROL else ACTIVE_PICTURE_CONTROL,
+                    )
+                }
         }
     }
 
@@ -1838,6 +1847,9 @@ class SwiftCoreCameraSession internal constructor(
         const val MOVIE_RECORD_INTERRUPTED: Int = 0xC105
         const val MOVIE_RECORD_COMPLETE: Int = 0xC108
         const val MOVIE_RECORD_STARTED: Int = 0xC10A
+        const val PICTURE_CONTROL_ADJUST_CHANGED: Int = 0xC10B
+        const val ACTIVE_PICTURE_CONTROL: Long = 0xD200L
+        const val MOVIE_ACTIVE_PICTURE_CONTROL: Long = 0xD237L
         const val INITIATOR_GUID_BYTE_COUNT: Int = 16
     }
 

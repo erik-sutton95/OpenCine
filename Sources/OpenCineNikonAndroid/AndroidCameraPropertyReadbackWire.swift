@@ -250,6 +250,11 @@ public struct AndroidCameraPropertyReadback: Equatable, Sendable {
     public let storageSlots: [AndroidCameraStorageSlot]
     /// Camera-advertised control labels backed by exact raw values retained in Swift.
     public let controls: AndroidCameraControlCapabilities
+    /// Stored custom Picture Control names of the photo menu; the wire shows them in place of
+    /// "Custom n" for `pictureControl` and its options.
+    public let pictureControlNames: NikonPictureControlNames
+    /// The same for the video menu, applied to `moviePictureControl`.
+    public let moviePictureControlNames: NikonPictureControlNames
 
     /// Creates one semantic Android property-refresh readback.
     public init(
@@ -257,13 +262,17 @@ public struct AndroidCameraPropertyReadback: Equatable, Sendable {
         properties: PTPCameraPropertySnapshot,
         storage: PTPStorageInfo?,
         storageSlots: [AndroidCameraStorageSlot] = [],
-        controls: AndroidCameraControlCapabilities = .empty
+        controls: AndroidCameraControlCapabilities = .empty,
+        pictureControlNames: NikonPictureControlNames = NikonPictureControlNames(),
+        moviePictureControlNames: NikonPictureControlNames = NikonPictureControlNames()
     ) {
         self.result = result
         self.properties = properties
         self.storage = storage
         self.storageSlots = storageSlots
         self.controls = controls
+        self.pictureControlNames = pictureControlNames
+        self.moviePictureControlNames = moviePictureControlNames
     }
 }
 
@@ -345,7 +354,13 @@ public enum AndroidCameraPropertyReadbackWire {
         append("flashMode", value: properties.flashMode, to: &fields)
         append("exposureBias", value: properties.exposureBias, to: &fields)
         append("shotsRemaining", value: properties.shotsRemaining.map(String.init), to: &fields)
-        append("pictureControl", value: properties.pictureControl, to: &fields)
+        append(
+            "pictureControl", value: readback.pictureControlNames.display(properties.pictureControl),
+            to: &fields)
+        append(
+            "moviePictureControl",
+            value: readback.moviePictureControlNames.display(properties.moviePictureControl),
+            to: &fields)
         append("imageArea", value: properties.imageArea?.label, to: &fields)
         append("rawCompression", value: properties.rawCompression, to: &fields)
         append("userModeProgram", value: properties.userModeProgram, to: &fields)
@@ -409,7 +424,9 @@ public enum AndroidCameraPropertyReadbackWire {
             "options.userModeProgram", values: controls.userModePrograms, to: &fields)
         appendOptions("options.drive", values: controls.driveModes, to: &fields)
         appendOptions("options.metering", values: controls.meteringModes, to: &fields)
-        appendOptions("options.pictureControl", values: controls.pictureControls, to: &fields)
+        appendOptions(
+            "options.pictureControl",
+            values: readback.pictureControlNames.display(controls.pictureControls), to: &fields)
         appendOptions("options.rawCompression", values: controls.rawCompressions, to: &fields)
         return fields.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n")
     }

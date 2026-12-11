@@ -1,3 +1,4 @@
+import Foundation
 import OpenCineNikon
 import Testing
 
@@ -463,6 +464,61 @@ struct AndroidCameraPropertyReadbackTests {
         let resumedAgain = session.refreshAndroidPropertySnapshot(
             .propertyChanged(PTPPropertyCode.batteryLevel.rawValue))
         #expect(resumedAgain.result == .accepted)
+    }
+
+    @Test func customPictureControlsReadByTheirStoredNamesAndWriteAsTheirSlot() throws {
+        var options = FakeZRServer.Options()
+        options.pictureControlLists = [
+            0: Self.pictureControlList([(203, "MY LOOK")]),
+            1: Self.pictureControlList([(205, "FILM")]),
+        ]
+        options.descriptorEnumOverrides[.activePicCtrlItem] = [1, 203, 204]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        server.setCameraProperty(.activePicCtrlItem, data: Data([203, 0]))
+        server.setCameraProperty(.movieActivePicCtrlItem, data: Data([205, 0]))
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        _ = session.refreshAndroidPropertySnapshot(.bootstrap)
+        let readback = session.refreshAndroidPropertySnapshot(.propertyChanged(0xD200))
+        let fields = wireFields(AndroidCameraPropertyReadbackWire.encode(readback))
+        #expect(fields["pictureControl"] == "MY LOOK")
+        #expect(fields["moviePictureControl"] == "FILM")
+        #expect(fields["options.pictureControl"] == "Standard\u{1F}MY LOOK\u{1F}Custom 4")
+        // One list call per menu per connection, not one per read.
+        #expect(
+            server.receivedPictureControlListRequests() == [[0xFFFF_FFFF, 0], [0xFFFF_FFFF, 1]])
+
+        try session.applyControl(.stillPictureControl, label: "MY LOOK")
+        #expect(
+            server.receivedPropertyWrites().last?.property
+                == PTPPropertyCode.activePicCtrlItem.rawValue)
+        #expect(server.receivedPropertyWrites().last?.data == Data([203, 0]))
+    }
+
+    @Test func aBodyWithoutTheListKeepsNumberedPictureControls() throws {
+        let server = try FakeZRServer()
+        defer { server.stop() }
+        server.setCameraProperty(.movieActivePicCtrlItem, data: Data([203, 0]))
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        let readback = session.refreshAndroidPropertySnapshot(.bootstrap)
+        let fields = wireFields(AndroidCameraPropertyReadbackWire.encode(readback))
+        #expect(fields["moviePictureControl"] == "Custom 3")
+    }
+
+    private static func pictureControlList(_ items: [(UInt16, String)]) -> Data {
+        func dataSet(_ name: String) -> [UInt8] {
+            let ascii = Array(name.utf8)
+            return ByteCoding.uint16LE(1) + ascii + [UInt8](repeating: 0, count: 34 - ascii.count)
+        }
+        var bytes = ByteCoding.uint32LE(UInt32(items.count))
+        for (item, name) in items {
+            let body = ByteCoding.uint16LE(item) + dataSet("DEFAULT") + dataSet(name)
+            bytes += ByteCoding.uint16LE(UInt16(body.count + 2)) + body
+        }
+        return Data(bytes)
     }
 
     private func wireFields(_ wire: String) -> [String: String] {

@@ -671,6 +671,11 @@ public data class CameraPropertySnapshot(
     val userModeProgram: String? = null,
     /** Active picture-control (profile) label, such as `Standard`. */
     val pictureControl: String? = null,
+    /**
+     * The video menu's Picture Control (`MovieActivePicCtrlItem`), such as `Flat` or
+     * `Same as photo`. Custom slots read by their stored names, as [pictureControl] does.
+     */
+    val moviePictureControl: String? = null,
     /** The body's exposure-indicator needle in 1/6 EV steps (±60 == ±10 EV). */
     val evIndicatorSixths: Int? = null,
     /** Whether the body reports its exposure indicator lit (value undefined while off). */
