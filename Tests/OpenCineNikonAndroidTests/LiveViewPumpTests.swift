@@ -54,6 +54,58 @@ struct LiveViewPumpTests {
         #expect(timestamps == timestamps.sorted())
     }
 
+    /// Focus Punch (#435): the ladder comes from the body's descriptor, a tap on the magnified
+    /// picture reaches the camera in whole-frame coordinates, and recording puts the magnifier
+    /// back before StartMovieRecInCard.
+    @Test func focusPunchMapsTapsThroughTheMagnifierAndExitsBeforeRecording() throws {
+        var options = FakeZRServer.Options()
+        options.focusCenterX = 3_024
+        options.focusCenterY = 1_700
+        options.zoomWindowArea = [1_512, 850, 3_024, 1_700]
+        options.descriptorEnumOverrides[.liveViewZoomArea] = [0, 300, 600, 1_200, 2_400]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        let bootstrap = session.refreshAndroidPropertySnapshot(.bootstrap)
+        #expect(bootstrap.controls.focusPunchSteps == ["Off", "50%", "100%", "200%", "400%"])
+        try session.applyAndroidControl(.focusPunch, label: "200%")
+        #expect(
+            server.receivedPropertyWrites().last
+                == FakeZRPropertyWrite(
+                    operation: .setDevicePropValue,
+                    property: PTPPropertyCode.liveViewZoomArea.rawValue,
+                    data: Data(ByteCoding.uint16LE(600))))
+
+        let collector = FrameCollector()
+        try session.startLiveView(
+            onFrame: { frame, timestampNanos in collector.record(frame, at: timestampNanos) },
+            onEnded: { collector.markEnded() })
+        try collector.waitForFrames(atLeast: 2)
+        let frame = try #require(collector.snapshot().last?.frame)
+        #expect(frame.zoomWindow?.width == 1_512)
+        #expect(frame.focus?.coordinateWidth == 1_512)
+        #expect(frame.focus?.boxes.first?.centerX == 756)
+        #expect(frame.focus?.boxes.first?.centerY == 425)
+
+        try session.changeAfArea(x: 0, y: 0)
+        let tap = try #require(server.receivedRequests().last { $0.operation == .changeAfArea })
+        #expect(tap.parameters == [3_024 - 756, 1_700 - 425])
+
+        try session.startRecording()
+        let requests = server.receivedRequests()
+        let start = try #require(requests.lastIndex { $0.operation == .startMovieRecInCard })
+        let exit = try #require(
+            requests.lastIndex {
+                $0.operation == .setDevicePropValue
+                    && $0.parameters == [PTPPropertyCode.liveViewZoomArea.rawValue]
+            })
+        #expect(exit < start)
+        #expect(requests[exit].dataOut == Data([0, 0]))
+        session.stopLiveView()
+    }
+
     @Test func disconnectMidStreamStopsPumpAndTearsDownInOrder() throws {
         let server = try FakeZRServer()
         defer { server.stop() }

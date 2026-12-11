@@ -112,6 +112,9 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case liveViewProhibitionCondition = 0xD1A4
     case liveViewImageSize = 0xD1AC
     case liveViewImageCompression = 0xD1BC
+    /// Focus Punch (`NikonFocusPunch`): UINT16 enumeration, the camera magnifier's zoom-area width;
+    /// 0 is the entire display. Values differ per body and display (Nikon MTP spec).
+    case liveViewZoomArea = 0xD1BD
     case movieRecProhibitionCondition = 0xD0A4
     case movieRecordScreenSize = 0xD0A0
     case movieFileType = 0xD0AF

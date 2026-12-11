@@ -35,6 +35,9 @@ enum AndroidCameraControl: Hashable, Sendable {
     case movieAFSpeed
     case movieAFSpeedApply
     case movieAFTrackingSensitivity
+    /// The camera magnifier (`NikonFocusPunch`): `Off` or a magnification from the body's own
+    /// `LiveViewZoomArea` descriptor.
+    case focusPunch
     // Stills / photo-mode controls (photography pickers; the movie controls
     // above stay untouched in photo mode; iOS `CameraPicker.isStillPicker`).
     case stillISO
@@ -89,7 +92,8 @@ enum AndroidCameraControl: Hashable, Sendable {
             // baseISO: the capture-bar dual-base tabs always send Low/High; encode when the
             // active codec is dual-base even if the MovieBaseISO descriptor has not landed.
             true
-        case .whiteBalanceTint, .resolutionFrameRate, .codec, .electronicVR, .movieTone:
+        case .whiteBalanceTint, .resolutionFrameRate, .codec, .electronicVR, .movieTone,
+            .focusPunch:
             false
         default:
             // Stills controls skip capability validation outright (`isStillControl`), so this
@@ -135,7 +139,8 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .stillUserModeProgram: .stillUserModeProgram
         case .stillPictureControl: .stillPictureControl
         case .baseISO, .shutterMode, .shutterLock, .whiteBalanceTint,
-            .vibrationReduction, .electronicVR, .movieTone, .stillISOAuto, .stillImageArea:
+            .vibrationReduction, .electronicVR, .movieTone, .stillISOAuto, .stillImageArea,
+            .focusPunch:
             // stillISOAuto / stillImageArea are session-local byte writes (no
             // shared label encoder), mirroring iOS's raw property writes.
             nil
@@ -236,6 +241,8 @@ enum AndroidCameraControlWire {
         case 60: return .movieAFSpeed
         case 61: return .movieAFSpeedApply
         case 62: return .movieAFTrackingSensitivity
+        // 64: Focus Punch, in the focus block that starts at 60 so parallel additions cannot collide.
+        case 64: return .focusPunch
         default: return nil
         }
     }

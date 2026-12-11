@@ -6,8 +6,10 @@ public struct PTPLiveViewFrame: Equatable, Sendable {
         jpeg: Data, timecode: Timecode?, focus: PTPLiveViewFocusInfo? = nil,
         isRecording: Bool? = nil, level: PTPLevelAngles? = nil,
         sound: PTPLiveViewSoundIndicator? = nil,
-        rotation: PTPLiveViewRotation = .landscape
+        rotation: PTPLiveViewRotation = .landscape,
+        zoomWindow: PTPLiveViewZoomWindow? = nil
     ) {
+        self.zoomWindow = zoomWindow
         self.jpeg = jpeg
         self.timecode = timecode
         self.focus = focus
@@ -35,6 +37,10 @@ public struct PTPLiveViewFrame: Equatable, Sendable {
     public let sound: PTPLiveViewSoundIndicator?
     /// How the body is held (header byte 839) — drives vertical-mode feed rotation.
     public let rotation: PTPLiveViewRotation
+    /// The camera magnifier's window when this picture shows it (Focus Punch, standby only), nil
+    /// when the picture is the whole frame. While set, `focus` is in the window's coordinates and
+    /// a point on the picture goes back to the camera through `wholePoint(x:y:)`.
+    public let zoomWindow: PTPLiveViewZoomWindow?
 }
 
 /// The camera-body rotation from the LiveViewObject header (byte 839: 0 Off, 1 rotate
@@ -429,6 +435,10 @@ public enum PTPLiveViewObject {
         static let wholeWidth = 16  // BE uint16 — AF coordinate-space width  (e.g. 6048)
         static let wholeHeight = 18  // BE uint16 — AF coordinate-space height (e.g. 3400)
         static let focusDriving = 41  // uint8: 0 not driving, 1 driving
+        static let displayAreaWidth = 20  // BE uint16: magnifier window width, whole coordinates
+        static let displayAreaHeight = 22  // BE uint16: magnifier window height
+        static let displayCenterX = 24  // BE uint16: magnifier window centre
+        static let displayCenterY = 26  // BE uint16
         static let focusResult = 42  // uint8 — 2 = focused, 1 = not focused
         static let subjectActive = 43  // uint8 — 1 = subject/face detection driving AF
         static let areaCount = 44  // uint8 — number of AF / subject boxes that follow
@@ -584,19 +594,50 @@ public enum PTPLiveViewObject {
         )
     }
 
+    /// The magnifier window the header reports, enlarged or not; nil when the header is too short
+    /// or carries no display area.
+    public static func zoomWindow(from liveViewObject: Data) -> PTPLiveViewZoomWindow? {
+        zoomWindow(fromHeader: headerBytes(from: liveViewObject))
+    }
+
+    private static func zoomWindow(fromHeader bytes: [UInt8]) -> PTPLiveViewZoomWindow? {
+        guard bytes.count >= HeaderOffset.displayCenterY + 2 else { return nil }
+        let window = PTPLiveViewZoomWindow(
+            wholeWidth: Int(ByteCoding.readUInt16BE(bytes, at: HeaderOffset.wholeWidth)),
+            wholeHeight: Int(ByteCoding.readUInt16BE(bytes, at: HeaderOffset.wholeHeight)),
+            width: Int(ByteCoding.readUInt16BE(bytes, at: HeaderOffset.displayAreaWidth)),
+            height: Int(ByteCoding.readUInt16BE(bytes, at: HeaderOffset.displayAreaHeight)),
+            centerX: Int(ByteCoding.readUInt16BE(bytes, at: HeaderOffset.displayCenterX)),
+            centerY: Int(ByteCoding.readUInt16BE(bytes, at: HeaderOffset.displayCenterY)))
+        return window.width > 0 && window.height > 0 ? window : nil
+    }
+
     /// Extracts the JPEG, header-derived timecode, AF/focus boxes, record state, and virtual-horizon
     /// angles — everything the camera reports per frame in the LiveViewObject header.
+    ///
+    /// While the camera magnifier is on in standby the picture is the magnified window, so the AF
+    /// boxes are re-expressed in its coordinates (`zoomWindow`). During a take the picture stays
+    /// whole-frame (Nikon MTP spec) and the boxes keep whole-size coordinates. [verify-on-HW]: with
+    /// HDMI connected in video mode the spec also keeps the picture whole-frame in standby.
     public static func frame(from liveViewObject: Data) throws -> PTPLiveViewFrame {
         // One header slice shared by every field parser — this runs ~30×/s on the frame path.
         let header = headerBytes(from: liveViewObject)
+        let isRecording = recordingState(fromHeader: header)
+        let window = zoomWindow(fromHeader: header).flatMap {
+            $0.isEnlarged && isRecording != true ? $0 : nil
+        }
+        let focus = focusInfo(fromHeader: header).map { focus in
+            window.map { $0.pictureFocus(focus) } ?? focus
+        }
         return try PTPLiveViewFrame(
             jpeg: jpeg(from: liveViewObject),
             timecode: timecode(fromHeader: header),
-            focus: focusInfo(fromHeader: header),
-            isRecording: recordingState(fromHeader: header),
+            focus: focus,
+            isRecording: isRecording,
             level: levelAngles(fromHeader: header),
             sound: soundIndicator(fromHeader: header),
-            rotation: rotation(fromHeader: header)
+            rotation: rotation(fromHeader: header),
+            zoomWindow: window
         )
     }
 }

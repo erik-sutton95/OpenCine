@@ -87,6 +87,9 @@ extension PTPPropertyCode {
         .movieAFSpeed,
         .movieAFSpeedWhenToApply,
         .movieAFTrackingSensitivity,
+        // Focus Punch: the camera magnifier's state (`NikonFocusPunch`). Standby only: during a
+        // take the recording set below runs instead.
+        .liveViewZoomArea,
         // Command-monitor extras (audio / stabilisation). The ZR-documented sound properties are
         // written by the command Audio tiles; the libgphoto2-era mic codes stay as read fallbacks.
         .movMicrophone,
@@ -1849,11 +1852,13 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         evIndicatorLit: Bool? = nil,
         movieTones: [PTPPropertyCode: NikonMovieTone] = [:],
         stillsCardShots: Int? = nil,
-        movieAutofocus: NikonMovieAutofocus = .init()
+        movieAutofocus: NikonMovieAutofocus = .init(),
+        focusPunch: String? = nil
     ) {
         self.movieTones = movieTones
         self.movieAutofocus = movieAutofocus
         self.stillsCardShots = stillsCardShots
+        self.focusPunch = focusPunch
         self.iso = iso
         self.baseISO = baseISO
         self.isoAuto = isoAuto
@@ -2012,6 +2017,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     public let cameraShotsRemaining: Int?
     /// Frames left on the stills card alone (``NikonCardSlotReadout/stillsCardShots``).
     public let stillsCardShots: Int?
+    /// The camera magnifier (`LiveViewZoomArea`): `Off`, a magnification such as `200%`, or `On`
+    /// for a value no spec lists (``NikonFocusPunch``); nil until read.
+    public let focusPunch: String?
     /// Photo image area (sensor crop) from `CaptureAreaCrop`.
     public let imageArea: StillImageArea?
     /// NEF (RAW) recording compression from `RawCompressionType`.
@@ -2235,6 +2243,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
                     Int16(bitPattern: ByteCoding.readUInt16LE(bytes, at: 0))))
         case .stillISOAutoControl where bytes.count >= 1:
             return replacing(isoAuto: bytes[0] != 0)
+        case .liveViewZoomArea where bytes.count >= 2:
+            return replacing(
+                focusPunch: NikonFocusPunch.label(zoomArea: ByteCoding.readUInt16LE(bytes, at: 0)))
         case .exposureRemaining where bytes.count >= 4:
             let reported = Int(ByteCoding.readUInt32LE(bytes, at: 0))
             return replacing(
@@ -2328,7 +2339,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         clearsStillToneMode: Bool = false,
         movieTone: (property: PTPPropertyCode, tone: NikonMovieTone?)? = nil,
         stillsCardShots: Int?? = nil,
-        movieAutofocus: NikonMovieAutofocus? = nil
+        movieAutofocus: NikonMovieAutofocus? = nil,
+        focusPunch: String? = nil
     ) -> PTPCameraPropertySnapshot {
         var tones = movieTones
         if let movieTone { tones[movieTone.property] = movieTone.tone }
@@ -2387,7 +2399,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             evIndicatorLit: evIndicatorLit ?? self.evIndicatorLit,
             movieTones: tones,
             stillsCardShots: stillsCardShots ?? self.stillsCardShots,
-            movieAutofocus: movieAutofocus ?? self.movieAutofocus
+            movieAutofocus: movieAutofocus ?? self.movieAutofocus,
+            focusPunch: focusPunch ?? self.focusPunch
         )
     }
 
