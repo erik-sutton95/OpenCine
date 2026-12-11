@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
+import androidx.annotation.XmlRes
+import org.xmlpull.v1.XmlPullParser
 import com.opencapture.monitorui.language.AppLanguageChoice
 import com.opencapture.monitorui.language.AppLanguageOption
 import com.opencapture.monitorui.language.AppLanguageOptions
@@ -62,6 +64,24 @@ public class AppLanguageStore(context: Context, public val shipped: List<String>
             configuration.setLocales(LocaleList.forLanguageTags(tags))
             return base.createConfigurationContext(configuration)
         }
+
+        /**
+         * The language tags an app's `locale-config` resource lists ([xml], such as
+         * `R.xml.locales_config`, the file `android:localeConfig` names): the languages it ships,
+         * so the picker and Android Settings offer the same list.
+         */
+        public fun localeConfigTags(context: Context, @XmlRes xml: Int): List<String> {
+            val tags = mutableListOf<String>()
+            context.resources.getXml(xml).use { parser ->
+                while (parser.next() != XmlPullParser.END_DOCUMENT) {
+                    if (parser.eventType != XmlPullParser.START_TAG || parser.name != "locale") continue
+                    parser.getAttributeValue(ANDROID_NAMESPACE, "name")?.let(tags::add)
+                }
+            }
+            return tags
+        }
+
+        private const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
 
         private fun preferences(context: Context) =
             context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)

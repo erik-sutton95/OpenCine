@@ -102,6 +102,7 @@ public final class com/opencapture/opencine/appkit/AppLanguageStore {
 }
 
 public final class com/opencapture/opencine/appkit/AppLanguageStore$Companion {
+	public final fun localeConfigTags (Landroid/content/Context;I)Ljava/util/List;
 	public final fun wrap (Landroid/content/Context;)Landroid/content/Context;
 }
 
