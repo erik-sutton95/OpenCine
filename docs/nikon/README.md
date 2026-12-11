@@ -63,6 +63,26 @@ swift test --filter OpenCineNikonAndroidTests          # from the repository roo
 (cd Android && ./gradlew :nikon:test)
 ```
 
+## Live-view quality and poll pacing
+
+The same rules run in both sessions, from `OpenCineNikon`:
+
+- **Starting quality per path.** `SetupStreamSettings.qualityBias` gives a setup the operator has
+  not tuned its starting compression. The camera access point starts Fast (Basic), USB-C starts
+  Quality (Fine, quality priority), and a router or hotspot starts from the app-wide seed. The frame
+  size stays XGA on every path, because peaking and the focus and exposure assists read that frame.
+  Both properties lock while recording, so they are set at connect, before a take.
+- **Compression the body refuses.** Nikon MTP spec (Z50): LiveViewImageCompression (0xD1BC) there
+  is 0 Basic, 2 Normal and 4 Fine, so the quality-priority bytes 1, 3 and 5 are refused.
+  `configureLiveView` then writes `LiveViewQualityBias.compressionFallback(afterRefusing:)` once:
+  the size-priority byte of the same grade. A refused size, or a write the link lost, is not
+  retried.
+- **Body-event polls between frames.** Each `GetEventEx` is a round trip the next frame queues
+  behind. iOS scales the poll stride by the session's measured round trip. The Android pump runs
+  `LiveViewEventPollCadence`, which measures the poll's own round trip and the gap between
+  delivered frames, and asks `LiveViewPollPacing` for the stride: 4 frames on a quick link, up to
+  20 when one poll costs two or more frame slots.
+
 ## Focus-rack execution
 
 Owner-bound `NikonFocusRackAccess` executes bounded relative chunks without retries. The portable

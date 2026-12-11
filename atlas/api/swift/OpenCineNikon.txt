@@ -807,6 +807,8 @@ func InfrastructureSweepTally.merging(_: InfrastructureSweepTally) -> Infrastruc
 func LinkThroughputSampler.record(bytes: Swift.Int, seconds: Swift.Double) -> ()
 func LinkThroughputSampler.reset() -> ()
 func LinkThroughputSampler.sustainableFramesPerSecond(atFrameBytes: Swift.Int) -> Swift.Double?
+func LiveViewEventPollCadence.frameDelivered(atMilliseconds: Swift.Double) -> Swift.Bool
+func LiveViewEventPollCadence.pollCompleted(roundTripMilliseconds: Swift.Double) -> ()
 func LiveViewWatchdog.check(at: Foundation.Date) -> ()
 func LiveViewWatchdog.prepareForRestart() -> ()
 func LiveViewWatchdog.recordBadFrame() -> ()
@@ -1168,6 +1170,7 @@ init ISOPickerMode(title: Swift.String, detail: Swift.String?, options: [Swift.S
 init InfrastructureSearchReport(cameras: [DiscoveredCamera], miss: InfrastructureMissReason?, occupiedHosts: [Swift.String], openPTPHosts: [Swift.String], localSubnets: [Swift.String], directedHosts: [Swift.String])
 init InfrastructureSweepTally(openCount: Swift.Int, occupiedCount: Swift.Int, timeoutCount: Swift.Int, refusedCount: Swift.Int, noRouteCount: Swift.Int, deniedCount: Swift.Int, otherCount: Swift.Int, hostsProbed: Swift.Int, occupiedHosts: [Swift.String], openHosts: [Swift.String])
 init LinkThroughputSampler()
+init LiveViewEventPollCadence(configuredFramePeriodMilliseconds: Swift.Double)
 init LiveViewWatchdog(stallTimeoutSeconds: Foundation.TimeInterval, maxConsecutiveBadFrames: Swift.Int, repeatedFrameTimeoutSeconds: Foundation.TimeInterval)
 init LocalIPv4Interface(name: Swift.String, address: Swift.String, netmask: Swift.String?)
 init MediaClipDiscoveryDelta(reuseHandles: Swift.Set<MediaObjectHandle>, fetchHandles: Swift.Set<MediaObjectHandle>, removedHandles: Swift.Set<MediaObjectHandle>, supersededHandles: Swift.Set<MediaObjectHandle>)
@@ -1344,6 +1347,7 @@ let ISOPickerMode.base: Swift.String
 let ISOPickerMode.detail: Swift.String?
 let ISOPickerMode.options: [Swift.String]
 let ISOPickerMode.title: Swift.String
+let LiveViewEventPollCadence.configuredFramePeriodMilliseconds: Swift.Double
 let LocalIPv4Interface.address: Swift.String
 let LocalIPv4Interface.name: Swift.String
 let LocalIPv4Interface.netmask: Swift.String?
@@ -1846,6 +1850,7 @@ static func InfrastructureSweepTally.from(verdicts: [Swift.String : HostProbeVer
 static func LiveFrameSignature.of(_: Foundation.Data) -> Swift.UInt64
 static func LiveViewPollPacing.eventPollStride(roundTripMilliseconds: Swift.Double?, framePeriodMilliseconds: Swift.Double) -> Swift.Int
 static func LiveViewPollPacing.idlePollStrideMultiplier(roundTripMilliseconds: Swift.Double?, framePeriodMilliseconds: Swift.Double) -> Swift.Int
+static func LiveViewQualityBias.compressionFallback(afterRefusing: Swift.UInt8) -> Swift.UInt8?
 static func MFDriveChannelBudget.shouldRetryRefusal(elapsedSeconds: Swift.Double) -> Swift.Bool
 static func MFDriveEligibility.resolve(focusMode: Swift.String?) -> MFDriveEligibility
 static func MediaClipDiscoveryDelta.compute(cachedHandles: Swift.Set<MediaObjectHandle>, cameraHandles: [MediaObjectHandle]) -> MediaClipDiscoveryDelta
@@ -2186,6 +2191,8 @@ static let InfrastructureDiscovery.localSweepPasses: Swift.Int
 static let InfrastructureDiscovery.sweepConcurrency: Swift.Int
 static let LinkThroughputSampler.minimumSampleSeconds: Swift.Double
 static let LinkThroughputSampler.smoothingFactor: Swift.Double
+static let LiveViewEventPollCadence.longestFramePeriodSampleMilliseconds: Swift.Double
+static let LiveViewEventPollCadence.smoothing: Swift.Double
 static let LiveViewPollPacing.baseEventPollStride: Swift.Int
 static let MFDriveChannelBudget.readinessPollIntervalSeconds: Swift.Double
 static let MFDriveChannelBudget.readinessPollLimit: Swift.Int
@@ -2324,6 +2331,7 @@ struct ISOPickerMode: Equatable, Sendable
 struct InfrastructureSearchReport: Equatable, Sendable
 struct InfrastructureSweepTally: Equatable, Sendable
 struct LinkThroughputSampler: Equatable, Sendable
+struct LiveViewEventPollCadence: Equatable, Sendable
 struct LiveViewWatchdog: Sendable
 struct LocalIPv4Interface: Equatable, Sendable
 struct MediaClipDiscoveryDelta: Equatable, Sendable
@@ -2483,6 +2491,9 @@ var InfrastructureSweepTally.refusedCount: Swift.Int
 var InfrastructureSweepTally.timeoutCount: Swift.Int
 var LinkThroughputSampler.formatted: Swift.String?
 var LinkThroughputSampler.megabitsPerSecond: Swift.Double?
+var LiveViewEventPollCadence.framePeriodMilliseconds: Swift.Double
+var LiveViewEventPollCadence.roundTripMilliseconds: Swift.Double?
+var LiveViewEventPollCadence.stride: Swift.Int
 var LiveViewQualityBias.liveViewImageCompression: Swift.UInt8
 var LiveViewQualityBias.settingsLabel: Swift.String
 var LiveViewStreamPreset.liveViewImageSize: Swift.UInt8

@@ -130,6 +130,13 @@ final class FakeZRServer: @unchecked Sendable {
         var shortPropertyCodesAfterFirstRead: Set<UInt32> = []
         /// Deterministic command-response latency used to prove RTT is measured, not synthesized.
         var commandResponseDelayMilliseconds: UInt64 = 0
+        /// Latency added to `GetEventEx` alone: a router path where the between-frames poll
+        /// costs whole frame slots while the frame fetch itself stays quick.
+        var getEventExResponseDelayMilliseconds: UInt64 = 0
+        /// Property values the body answers with Invalid_DeviceProp_Value (0x201C), keyed by
+        /// property code. Nikon MTP spec (Z50): its LiveViewImageCompression enum is 0, 2 and 4,
+        /// so `[0xD1BC: [1, 3, 5]]` is a Z50.
+        var refusedPropertyValues: [UInt32: Set<UInt8>] = [:]
         /// Slot properties described with their current value, keyed by property code.
         var slotDescriptors: [UInt32: FakeZRSlotDescriptor] = [:]
         /// Ordered recording cards exposed by both storage-ID operations.
@@ -718,6 +725,10 @@ final class FakeZRServer: @unchecked Sendable {
         case .getDeviceInfo:
             sendDataIn(connection, data: deviceInfoDataset(), transactionID: transactionID)
         case .getEventEx:
+            if options.getEventExResponseDelayMilliseconds > 0 {
+                Thread.sleep(
+                    forTimeInterval: Double(options.getEventExResponseDelayMilliseconds) / 1_000)
+            }
             // Parameter1 = 0 tells the body to clear the queue after the read (the production
             // poll always does), so the same events are never handed out twice.
             lock.lock()
@@ -1098,7 +1109,9 @@ final class FakeZRServer: @unchecked Sendable {
             lock.lock()
             propertyWriteLog.append(
                 FakeZRPropertyWrite(operation: operation, property: property, data: dataOut))
-            let responseCode = options.propertyWriteResponseCode
+            let refused =
+                options.refusedPropertyValues[property]?.contains(dataOut.first ?? 0) == true
+            let responseCode: UInt16 = refused ? 0x201C : options.propertyWriteResponseCode
             if responseCode == PTPResponseCode.ok.rawValue,
                 !options.ignoredPropertyWrites.contains(property)
             {

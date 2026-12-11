@@ -421,6 +421,41 @@ struct PTPIPClientSessionTests {
         #expect(!operations.contains(.endMovieRec))
     }
 
+    /// Nikon MTP spec (Z50): LiveViewImageCompression is 0, 2 and 4 there, so the Fine
+    /// quality-priority byte is refused and the session steps to Fine size priority.
+    @Test func aRefusedCompressionByteFallsBackToTheSameGrade() throws {
+        var options = FakeZRServer.Options()
+        options.refusedPropertyValues = [PTPPropertyCode.liveViewImageCompression.rawValue: [1, 3, 5]]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        #expect(
+            session.configureLiveView(
+                imageSize: 3, compression: 5, frameIntervalNanoseconds: 1_000_000_000 / 60))
+        let compressionWrites = server.receivedPropertyWrites()
+            .filter { $0.property == PTPPropertyCode.liveViewImageCompression.rawValue }
+            .map(\.data)
+        #expect(compressionWrites == [Data([5]), Data([4])])
+    }
+
+    /// The step answers the Z50's enum and nothing else: a refused size is not retried, and a
+    /// byte the body accepts is written once.
+    @Test func onlyARefusedCompressionByteIsRetried() throws {
+        var options = FakeZRServer.Options()
+        options.refusedPropertyValues = [PTPPropertyCode.liveViewImageSize.rawValue: [3]]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        #expect(
+            !session.configureLiveView(
+                imageSize: 3, compression: 5, frameIntervalNanoseconds: 1_000_000_000 / 60))
+        #expect(server.receivedPropertyWrites().map(\.data) == [Data([3]), Data([5])])
+    }
+
     @Test func rejectsRecordingWhileMediaOwnsTheCommandChannel() throws {
         let server = try FakeZRServer()
         defer { server.stop() }

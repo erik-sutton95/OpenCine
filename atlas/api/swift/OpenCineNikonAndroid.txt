@@ -240,7 +240,6 @@ static let AndroidSessionRecoveryWire.stopSentinel: Swift.Int64
 static let FacadeMediaBrowseCursor.supportedPageSizes: Swift.ClosedRange<Swift.Int>
 static let MediaBrowsePageWire.version: Swift.String
 static let MediaBrowseStartWire.version: Swift.String
-static let PTPIPClientSession.deviceEventPollFrameStride: Swift.Int
 static let PTPIPClientSession.liveViewFrameIntervalNanoseconds: Swift.UInt64
 static let PTPIPClientSession.maximumLiveViewFrameIntervalNanoseconds: Swift.UInt64
 static let PTPIPClientSession.minimumLiveViewFrameIntervalNanoseconds: Swift.UInt64
