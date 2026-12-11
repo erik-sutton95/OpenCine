@@ -5,13 +5,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.opencapture.monitorui.MonitorPalette
+import com.opencapture.opencine.media.MediaCacheLimit
 
-/** The host supplies cache scope, current IO state and actions. */
+/** What the Cache Limit row explains, the same on every app (Swift `MonitorCacheSettings.limitHelp`). */
+public const val MONITOR_CACHE_LIMIT_HELP: String =
+    "When the cache reaches this size, the clips used longest ago are removed from this phone. Clips playing, exporting or downloading are kept, and the camera card is never touched."
+
+/** The host supplies cache scope, current IO state and actions. A null [cacheLimit] leaves the Cache Limit row out. */
 @Composable
 public fun MonitorCacheSettings(
     cacheOriginals: Boolean? = null, sizeLabel: String, clearing: Boolean = false,
     cacheHelp: String = "", scopeHelp: String, clearHelp: String,
     onCacheOriginals: ((Boolean) -> Unit)? = null, clear: () -> Unit, feedback: () -> Unit = {},
+    cacheLimit: MediaCacheLimit? = null, onCacheLimit: ((MediaCacheLimit) -> Unit)? = null,
+    limitHelp: String = MONITOR_CACHE_LIMIT_HELP,
 ) {
     MonitorSettingsRowCard {
         if (cacheOriginals != null && onCacheOriginals != null) {
@@ -23,6 +30,14 @@ public fun MonitorCacheSettings(
         MonitorSettingsInlineRow("Local Media Cache", scopeHelp,
             showTopDivider = cacheOriginals != null && onCacheOriginals != null) {
             MonitorSettingsValueText(sizeLabel)
+        }
+        if (cacheLimit != null && onCacheLimit != null) {
+            MonitorSettingsInlineRow("Cache Limit", limitHelp, stacked = true) {
+                MonitorSettingsChoices(MediaCacheLimit.choices, cacheLimit, testTag = "monitor.cache.limit",
+                    title = { it.label }) { choice ->
+                    if (choice != cacheLimit) { feedback(); onCacheLimit(choice) }
+                }
+            }
         }
         MonitorSettingsInlineRow("Clear Cache", clearHelp) {
             if (clearing) MonitorSettingsValueText("Clearing…")

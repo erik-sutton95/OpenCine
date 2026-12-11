@@ -1,5 +1,6 @@
 package com.opencapture.opencine.appkit
 
+import com.opencapture.opencine.core.AudioLevels
 import com.opencapture.opencine.core.MonotonicInstant
 import com.opencapture.opencine.core.MulticamQualification
 import com.opencapture.opencine.core.MulticamQualificationRefusal
@@ -723,6 +724,224 @@ class MultiviewCoordinatorTest {
     }
 
     @Test
+    fun aCameraTheScannerStopsReportingLeavesTheAddList() = runTest {
+        val stage = Fixture(this)
+        stage.scanner.sightingLifetimeMillis = 10_000
+        stage.configure()
+        val c = stage.coordinator
+        runCurrent()
+        assertTrue(stage.scanner.scanning)
+        val quiet = FakeStationCamera("Camera Quiet")
+        val steady = FakeStationCamera("Camera Steady")
+        stage.scanner.see(quiet)
+        stage.scanner.see(steady)
+        stage.tick(6.seconds)
+        stage.scanner.see(steady)
+        assertEquals(listOf(quiet, steady), c.found, "inside its lifetime a sighting stays listed")
+        stage.tick(5.seconds)
+        assertEquals(listOf(steady), c.found)
+        assertEquals(listOf("Camera Steady"), c.pickerRows().map { it.title }, "no row for a quiet camera")
+        stage.scanner.see(quiet)
+        assertEquals(listOf(steady, quiet), c.found, "a camera seen again comes back")
+        c.stop()
+    }
+
+    @Test
+    fun aScannerWithoutALifetimeKeepsItsCamerasListed() = runTest {
+        val stage = Fixture(this)
+        stage.configure()
+        runCurrent()
+        val camera = FakeStationCamera("Camera A")
+        stage.scanner.see(camera)
+        stage.tick(61.seconds)
+        assertEquals(listOf(camera), stage.coordinator.found)
+        stage.coordinator.stop()
+    }
+
+    @Test
+    fun reconnectLastCamerasReopensTheClosedStagesCamerasFoundNearby() = runTest {
+        val first = Fixture(this)
+        first.configure()
+        val a = FakeStationCamera("Camera A")
+        val b = FakeStationCamera("Camera B")
+        first.links[0].place(a, "192.168.1.12")
+        first.links[2].place(b, "192.168.1.13")
+        first.coordinator.add(a, 0)
+        first.coordinator.add(b, 2)
+        first.coordinator.toggleLUT(2)
+        assertTrue(first.coordinator.closeStage())
+
+        val second = Fixture(this, saved = first.journal)
+        second.configure()
+        val c = second.coordinator
+        assertTrue(c.members.all { it.camera == null }, "the stage still opens empty")
+        assertEquals(0, c.lastCamerasFound, "nothing to reconnect before discovery finds it")
+        runCurrent()
+        second.scanner.see(FakeStationCamera("Camera C"))
+        second.scanner.see(b)
+        assertEquals(1, c.lastCamerasFound)
+        second.scanner.see(a)
+        assertEquals(2, c.lastCamerasFound, "only remembered cameras count")
+        second.links[0].place(a, "192.168.1.12")
+        second.links[2].place(b, "192.168.1.13")
+        assertEquals(2, c.reconnectLastCameras())
+        runCurrent()
+        assertTrue(c.members[0].publishing && c.members[2].publishing)
+        assertEquals(a, c.members[0].camera, "each in its remembered slot")
+        assertEquals(b, c.members[2].camera)
+        assertEquals("192.168.1.13", second.links[2].opens.first().first, "its last address first")
+        assertTrue(c.members[0].lutEnabled && !c.members[2].lutEnabled, "Auto LUT choices come back")
+        assertEquals(2, second.commissioner.connects.size, "through the same add as the Add list")
+        assertEquals(0, c.lastCamerasFound)
+        c.stop()
+    }
+
+    @Test
+    fun reconnectLastCamerasIntoSideBySideKeepsEveryCameraOnATile() = runTest {
+        val slots = listOf(0, 2, 3)
+        val bodies = slots.map { FakeStationCamera("Body $it") }
+        val remembered = slots.zip(bodies).map { (slot, body) ->
+            MultiviewStageJournal.Camera(
+                slot = slot, id = body.id, name = body.name, address = "192.168.1.2$slot",
+                experimental = false, lutEnabled = false,
+            )
+        }
+        val stage = Fixture(
+            this,
+            saved = MultiviewStageJournal.Stage(
+                ssid = "Previous network", hotspot = false, layout = "Side by side", focusedIndex = 0,
+                cameras = remembered, returnedToCameraWiFi = true,
+            ),
+        )
+        stage.configure()
+        val c = stage.coordinator
+        assertEquals(MultiviewStageLayout.SIDE_BY_SIDE, c.presentation.layout)
+        runCurrent()
+        for ((slot, body) in slots.zip(bodies)) {
+            stage.scanner.see(body)
+            stage.links[slot].place(body, "192.168.1.2$slot")
+        }
+        assertEquals(3, c.reconnectLastCameras())
+        runCurrent()
+        assertTrue(slots.all { c.members[it].publishing })
+        assertEquals(MultiviewStageLayout.GRID, c.presentation.layout, "three cameras do not fit side by side")
+        assertTrue(c.presentation.shownSlots.containsAll(slots))
+        c.stop()
+    }
+
+    @Test
+    fun reconnectLastCamerasTakesTheFirstFreeTileInTheOperatorsOrder() = runTest {
+        val body = FakeStationCamera("Body A")
+        val other = FakeStationCamera("Body C")
+        val stage = Fixture(
+            this,
+            saved = MultiviewStageJournal.Stage(
+                ssid = "Previous network", hotspot = false, layout = "2 × 2 grid", focusedIndex = 0,
+                cameras = listOf(
+                    MultiviewStageJournal.Camera(
+                        slot = 0, id = body.id, name = body.name, address = "192.168.1.12",
+                        experimental = false, lutEnabled = false,
+                    ),
+                ),
+                returnedToCameraWiFi = true,
+            ),
+        )
+        stage.configure()
+        val c = stage.coordinator
+        c.presentation.move(3, 0)
+        assertEquals(listOf(3, 1, 2, 0), c.presentation.order)
+        // Its remembered slot is taken by a camera added by hand.
+        stage.links[0].place(other, "192.168.1.14")
+        c.add(other, 0)
+        runCurrent()
+        stage.scanner.see(body)
+        stage.links[3].place(body, "192.168.1.12")
+        assertEquals(1, c.reconnectLastCameras())
+        runCurrent()
+        assertTrue(c.members[3].publishing)
+        assertEquals(body, c.members[3].camera, "the first tile is slot 3 now")
+        c.stop()
+    }
+
+    @Test
+    fun reconnectLastCamerasWaitsUntilARememberedCameraIsSeenNotOnlyListed() = runTest {
+        val body = FakeStationCamera("Body A")
+        val remembered = MultiviewStageJournal.Camera(
+            slot = 0, id = body.id, name = body.name, address = "", experimental = false, lutEnabled = true,
+        )
+        val stage = Fixture(
+            this,
+            saved = MultiviewStageJournal.Stage(
+                ssid = "Previous network", hotspot = false, layout = "Grid", focusedIndex = 0,
+                cameras = listOf(remembered), returnedToCameraWiFi = true,
+            ),
+        )
+        stage.scanner.sightingLifetimeMillis = 20_000
+        stage.configure()
+        val c = stage.coordinator
+        runCurrent()
+        stage.scanner.see(FakeStationCamera("Saved Body A", id = body.id))
+        assertEquals(1, c.pickerRows().size, "a saved setup is listed")
+        assertEquals(0, c.lastCamerasFound, "but it may be off: nothing to reconnect yet")
+        stage.scanner.see(body)
+        assertEquals(listOf(body), c.found, "a repeating scanner keeps its latest report")
+        assertEquals(1, c.lastCamerasFound)
+        c.stop()
+    }
+
+    @Test
+    fun reconnectLastCamerasRemembersThroughAStageThatAddedNone() = runTest {
+        val remembered = journalCamera(1)
+        val stage = Fixture(
+            this,
+            saved = MultiviewStageJournal.Stage(
+                ssid = "Previous network", hotspot = false, layout = "Grid", focusedIndex = 0,
+                cameras = listOf(remembered), returnedToCameraWiFi = true,
+            ),
+        )
+        stage.configure()
+        assertEquals(emptyList(), stage.journal?.cameras, "this stage has no cameras yet")
+        assertEquals(listOf(remembered), stage.journal?.remembered)
+        assertTrue(stage.coordinator.closeStage())
+        val next = Fixture(this, saved = stage.journal)
+        next.coordinator.start()
+        assertEquals(listOf(remembered), next.coordinator.rememberedCameras)
+        next.coordinator.stop()
+    }
+
+    @Test
+    fun reconnectLastCamerasWithoutACommissionerExpectsTheProvenIdentity() = runTest {
+        val body = FakeStationCamera("Body A", sightedAt = "192.168.1.13")
+        val remembered = MultiviewStageJournal.Camera(
+            slot = 1, id = body.id, name = body.name, identity = body.identity, address = "192.168.1.13",
+            experimental = false, lutEnabled = true,
+        )
+        val stage = Fixture(
+            this,
+            saved = MultiviewStageJournal.Stage(
+                ssid = "Previous network", hotspot = false, layout = "Grid", focusedIndex = 0,
+                cameras = listOf(remembered), returnedToCameraWiFi = true,
+            ),
+            commissioner = false, discoversByProbe = false,
+        )
+        stage.configure()
+        val c = stage.coordinator
+        runCurrent()
+        stage.scanner.see(body)
+        stage.links[1].place(FakeStationCamera("Body Z"), "192.168.1.13")
+        assertEquals(1, c.reconnectLastCameras())
+        runCurrent()
+        assertNotNull(c.members[1].failureMessage)
+        assertContentEquals(body.identity, stage.links[1].opens.first().second, "only Body A opens there")
+        assertFalse(c.members[1].publishing)
+        stage.links[1].place(body, "192.168.1.13")
+        c.reconnect(1)
+        assertTrue(c.members[1].publishing)
+        assertTrue(stage.links[1].opens.all { it.second.contentEquals(body.identity) }, "Reconnect checks it too")
+        c.stop()
+    }
+
+    @Test
     fun withoutACommissionerTheCameraOpensAtItsSightingAndKeepsItsProvenIdentity() = runTest {
         val stage = Fixture(this, commissioner = false, discoversByProbe = false)
         stage.configure()
@@ -1186,6 +1405,44 @@ class MultiviewCoordinatorTest {
     }
 
     @Test
+    fun aTileCarriesItsRecordingToneAndAudioAndTheToolsFollowTheHost() = runTest {
+        val stage = Fixture(this)
+        val c = stage.coordinator
+        c.members[0].camera = FakeStationCamera("Camera A")
+        c.members[1].camera = FakeStationCamera("Camera B")
+        val levels = AudioLevels(AudioLevels.Channel(-12.0, peak = -6.0), AudioLevels.Channel(-40.0))
+        stage.host.readings[0] = MultiviewTileReadings(
+            "Wide", format = "3840×2160 · 25p · N-RAW", hasPicture = true, tone = "N-Log", audio = levels)
+        stage.host.readings[1] = MultiviewTileReadings("Close", hasPicture = true, tone = "SDR")
+        assertEquals("3840×2160 · 25p · N-RAW · N-Log", c.stageTile(0)?.formatLine)
+        assertEquals(levels, c.stageTile(0)?.audio)
+        assertEquals("SDR", c.stageTile(1)?.formatLine, "a tone alone still shows")
+        assertNull(c.stageTile(1)?.audio, "no levels, no meter")
+        assertEquals(MultiviewToolAvailability(), c.toolAvailability, "FALSE and AUDIO need the app")
+        stage.host.falseColor = true
+        stage.host.audio = true
+        assertEquals(
+            MultiviewToolAvailability(falseColorSlots = setOf(0, 1), audioSlots = setOf(0, 1)),
+            c.toolAvailability,
+        )
+    }
+
+    @Test
+    fun falseColorIsOneStageSwitchTheAppRepaints() = runTest {
+        val stage = Fixture(this)
+        val c = stage.coordinator
+        var saved: MultiviewStagePreferences? = null
+        c.presentation.attachPersistence(load = { null }, save = { saved = it; true })
+        assertFalse(c.presentation.falseColor)
+        c.toggleFalseColor()
+        assertTrue(c.presentation.falseColor && saved?.falseColor == true)
+        assertEquals(1, stage.host.falseColorChanges)
+        c.toggleFalseColor()
+        assertTrue(!c.presentation.falseColor && saved?.falseColor == false)
+        assertEquals(2, stage.host.falseColorChanges)
+    }
+
+    @Test
     fun controlsWaitForWhatOnlyTheAppAdmits() = runTest {
         val stage = Fixture(this)
         val (c, _, member) = stage.liveMember()
@@ -1348,9 +1605,18 @@ private class RecordingHost : MultiviewHost {
     var edits = false
     var admits = true
     var guidance: String? = null
+    var falseColor = false
+    var audio = false
+    var falseColorChanges = 0
 
     override val pickerGuidance: String? get() = guidance
     override val appliesAutoLUT: Boolean get() = autoLUT
+    override val rendersFalseColor: Boolean get() = falseColor
+    override val reportsAudioLevels: Boolean get() = audio
+
+    override fun falseColorChanged() {
+        falseColorChanges += 1
+    }
     override val editsCameraSettings: Boolean get() = edits
 
     override fun readings(slot: Int): MultiviewTileReadings? = readings[slot]
@@ -1417,6 +1683,7 @@ private class Fixture(
                 }
             },
             hasPreview = { !it.name.startsWith("NoPreview") },
+            seenNearby = { !it.name.startsWith("Saved") },
         ),
         commissioner = if (commissioner) this.commissioner else null,
         scanner = scanner,

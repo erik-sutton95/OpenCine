@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OpenCineMedia
 
 /// The cache namespace and the shell lifetime are independent of cache content revisions.
 public struct MonitorSettingsCacheIdentity: Equatable, Sendable {
@@ -87,6 +88,9 @@ public final class MonitorSettingsCacheModel {
     @ObservationIgnored private var clearTask: Task<Void, Never>?
     @ObservationIgnored private var countOwner: UUID?
     @ObservationIgnored private var clearOwner: UUID?
+    /// The size shown when a clear without a host summary succeeded; the next count of the same
+    /// cache states the space it freed.
+    @ObservationIgnored private var freedBaseline: (identity: MonitorSettingsCacheIdentity, bytes: UInt64)?
     @ObservationIgnored private var notifying = false
     @ObservationIgnored private var pendingNotifications: [Field] = []
 
@@ -98,7 +102,7 @@ public final class MonitorSettingsCacheModel {
         source = next
         let outgoingCount = countTask
         let outgoingClear = replaced ? clearTask : nil
-        if replaced { clearTask = nil; clearOwner = nil; confirmation = nil }
+        if replaced { clearTask = nil; clearOwner = nil; confirmation = nil; freedBaseline = nil }
         let owner = UUID(); countOwner = owner
         countTask = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -110,6 +114,14 @@ public final class MonitorSettingsCacheModel {
                 else { bytes = await next.count() }
                 guard !Task.isCancelled, self.admitsCount(next, owner) else { return }
                 var value = self.snapshot; value.bytes = bytes
+                if let baseline = self.freedBaseline, baseline.identity == next.identity, let bytes {
+                    self.freedBaseline = nil
+                    // A cache that grew meanwhile (a download landed) freed an unknown amount.
+                    if bytes <= baseline.bytes {
+                        value.clearSummary = MediaCacheLimit.clearedSummary(
+                            freedBytes: baseline.bytes - bytes)
+                    }
+                }
                 self.publish(value)
             } catch {
                 if !Task.isCancelled, self.admitsCount(next, owner) {
@@ -139,6 +151,7 @@ public final class MonitorSettingsCacheModel {
         let captured = confirmation
         cancelConfirmation()
         guard !clearing, let captured, admits(captured) else { return }
+        let shownBytes = snapshot.bytes
         let owner = UUID(); clearOwner = owner
         clearTask = Task { @MainActor [weak self] in
             guard !Task.isCancelled, let self, self.admitsClear(captured, owner) else {
@@ -155,6 +168,11 @@ public final class MonitorSettingsCacheModel {
             let completionRevision = self.sourceRevision
             let stillOwned = !Task.isCancelled && self.admitsClear(captured, owner)
             if succeeded, stillOwned {
+                // A host without its own summary gets the shared one: the space freed, stated
+                // once the cache is counted again (the same words on every app and platform).
+                if captured.clearSummary == nil, let shownBytes {
+                    self.freedBaseline = (captured.identity, shownBytes)
+                }
                 let summary = captured.clearSummary?()
                 if self.clearOwner == owner, self.sourceRevision == completionRevision {
                     var value = self.snapshot; value.clearSummary = summary; self.publish(value)
@@ -174,6 +192,7 @@ public final class MonitorSettingsCacheModel {
     }
     public func retire() {
         countOwner = nil; clearOwner = nil; source = nil; confirmation = nil; sourceRevision &+= 1
+        freedBaseline = nil
         let count = countTask; let clear = clearTask; countTask = nil; clearTask = nil
         count?.cancel(); clear?.cancel()
         if source == nil { publish(State()) }

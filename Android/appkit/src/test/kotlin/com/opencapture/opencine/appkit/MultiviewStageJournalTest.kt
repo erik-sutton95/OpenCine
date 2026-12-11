@@ -63,6 +63,7 @@ class MultiviewStageJournalTest {
         val original = MultiviewStageJournal.Stage(
             ssid = "Test network", hotspot = true, layout = "Grid", focusedIndex = 2,
             cameras = listOf(full), pendingReset = listOf(full), returnedToCameraWiFi = false, fill = true,
+            remembered = listOf(full),
         )
         assertEquals(original, MultiviewStageJournal.decode(MultiviewStageJournal.encode(original)))
         assertFalse(MultiviewStageJournal.encode(original).contains("password"))
@@ -72,6 +73,20 @@ class MultiviewStageJournalTest {
         val text = MultiviewStageJournal.encode(stage(cameras = listOf(camera())))
         assertFalse(text.contains("fill") || text.contains("pendingReset") || text.contains("bleAddress"))
         assertNull(MultiviewStageJournal.decode(text)!!.fill)
+    }
+
+    @Test fun rememberedCamerasKeepAStageWithoutANetworkAndDropWhatDoesNotFit() {
+        val remembered = listOf(
+            camera(slot = 0, id = "a", name = "A"), camera(slot = 5, id = "six", name = "Six"),
+            camera(slot = 1, id = "unnamed", name = ""),
+        )
+        val valid = stage(ssid = "").copy(remembered = remembered).validated(tileCount = 4)
+        assertNotNull(valid, "remembered cameras alone are worth keeping")
+        assertEquals(listOf(remembered[0]), valid.remembered, "an unnamed or out-of-range camera is dropped")
+        assertNull(
+            stage(ssid = "").copy(remembered = listOf(camera(slot = 7, id = "eight", name = "Eight"))).validated(4),
+            "nothing left to keep",
+        )
     }
 
     @Test fun moreCamerasThanTilesIsInvalid() {

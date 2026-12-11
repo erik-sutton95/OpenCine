@@ -9,6 +9,14 @@ public object MonitorSettingsCopy {
     public const val keepScreenAwake: String =
         "Keeps the screen awake while this app is active. Turn off to use the device's normal auto-lock setting. The system may still dim the screen when the device is hot."
 
+    /** The REC border switch's help (Settings > Display). Swift `MonitorSettingsCopy.recordingBorder`. */
+    public const val recordingBorder: String =
+        "A red frame around the screen while the camera records, readable from across the set. Display only."
+
+    /** The device battery switch's help (Settings > Display). Swift `MonitorSettingsCopy.deviceBattery`. */
+    public const val deviceBattery: String =
+        "This phone's or tablet's own battery beside the camera's, since the system status bar is hidden on the monitor. Off keeps only the camera battery."
+
     /**
      * Automatic reports, one disclosure on every platform (A2-37). It states what the shared
      * reporter sends: crashes and hangs, live-feed reports and session health counts, with no
@@ -29,5 +37,5 @@ public object MonitorSettingsCopy {
      * websites: the random install identifier made on opt-in and deleted on opt-out, and the toggle's place.
      */
     public const val reliabilityReportsPrivacy: String =
-        "Optional reliability reports\nWith your consent, configured builds send crash, hang and feed diagnostics, app/OS/device versions and session health counts through Sentry, with a random install identifier that is created when you opt in and deleted when you opt out. Automatic reports exclude all images. No footage, screenshots, raw camera packets or GPS location are included. Sentry receives the connection IP. Event storage uses Germany. Some provider processing may occur internationally.\nTurn reporting off in Operator Setup > System at any time without losing app features. This clears pending SDK uploads and deletes the install identifier, but does not delete reports already received. Contact us privately to request deletion. The website policy explains retention, transfers and your rights."
+        "Optional reliability reports\nWith your consent, configured builds send crash, hang, feed and failed-connection diagnostics (a closed failure class, never the error text), app/OS/device versions and session health counts through Sentry, with a random install identifier that is created when you opt in and deleted when you opt out. Automatic reports exclude all images. No footage, screenshots, raw camera packets or GPS location are included. Sentry receives the connection IP. Event storage uses Germany. Some provider processing may occur internationally.\nTurn reporting off in Operator Setup > System at any time without losing app features. This clears pending SDK uploads and deletes the install identifier, but does not delete reports already received. Contact us privately to request deletion. The website policy explains retention, transfers and your rights."
 }

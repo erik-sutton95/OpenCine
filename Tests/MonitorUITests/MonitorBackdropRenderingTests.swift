@@ -126,9 +126,43 @@ final class MonitorBackdropRenderingTests: XCTestCase {
         XCTAssertNil(renderer.render(canvasSize: .zero, layers: []))
     }
 
+    /// #469: scope opacity fades the plate (blur and tint together) toward the sharp picture,
+    /// leaving the panel's content at full strength. 100% renders exactly as before, and Reduce
+    /// Transparency fades its opaque fill by the same fraction.
+    func testScopeOpacityFadesOnlyThePlateAndFullOpacityIsUnchanged() throws {
+        let source = makeSource()
+        let bounds = CGRect(origin: .zero, size: size)
+        let snapshot = try XCTUnwrap(
+            MonitorBackdropRenderer().render(
+                canvasSize: size, layers: [.init(image: source, frame: bounds, clip: bounds)]))
+        let before = try Raster(render(source: source, snapshot: snapshot, density: .scope))
+        let full = try Raster(
+            render(source: source, snapshot: snapshot, density: .scope, opacity: 1))
+        XCTAssertEqual(full.data, before.data, "100% draws the plate exactly as before")
+
+        let faded = try Raster(
+            render(source: source, snapshot: snapshot, density: .scope, opacity: 0.35))
+        let plate = before.rgb(x: 670, y: 200)
+        let shown = faded.rgb(x: 670, y: 200)
+        for channel in 0..<3 {
+            XCTAssertEqual(
+                Double(shown[channel]), 255 - 0.35 * (255 - Double(plate[channel])), accuracy: 4,
+                "Over white picture, a 35% plate sits 35% of the way from the picture to the plate")
+        }
+        XCTAssertEqual(faded.rgb(x: 450, y: 295), [255, 255, 255], "Content stays at full strength")
+
+        let reduced = try Raster(
+            render(
+                source: source, snapshot: snapshot, density: .scope, reduceTransparency: true,
+                opacity: 0.35))
+        let tint = Double((MonitorGlassDensity.scope.tintRGB >> 16) & 255)
+        XCTAssertEqual(Double(reduced.rgb(x: 670, y: 200)[0]), 255 * 0.65 + tint * 0.35, accuracy: 4)
+        XCTAssertEqual(Double(reduced.rgb(x: 230, y: 200)[0]), tint * 0.35, accuracy: 4)
+    }
+
     private func render(
         source: CGImage, snapshot: MonitorBackdropSnapshot, density: MonitorGlassDensity,
-        reduceTransparency: Bool = false
+        reduceTransparency: Bool = false, opacity: Double? = nil
     ) throws -> CGImage {
         let fixture = ZStack(alignment: .topLeading) {
             Image(decorative: source, scale: 1).resizable().frame(
@@ -140,9 +174,14 @@ final class MonitorBackdropRenderingTests: XCTestCase {
             }
             .frame(width: 600, height: 400)
             .modifier(
-                MonitorGlassSurface(
-                    shape: RoundedRectangle(cornerRadius: 16), density: density,
-                    reduceTransparencyOverride: reduceTransparency ? true : nil)
+                opacity.map {
+                    MonitorGlassSurface(
+                        shape: RoundedRectangle(cornerRadius: 16), density: density,
+                        reduceTransparencyOverride: reduceTransparency ? true : nil, opacity: $0)
+                }
+                    ?? MonitorGlassSurface(
+                        shape: RoundedRectangle(cornerRadius: 16), density: density,
+                        reduceTransparencyOverride: reduceTransparency ? true : nil)
             )
             .offset(x: 150, y: 100)
         }

@@ -8,8 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -32,11 +36,23 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+import kotlinx.coroutines.delay
 
-enum class MonitorReferenceMode { BLEND, SPLIT }
+enum class MonitorReferenceMode {
+    BLEND,
+    SPLIT,
 
-internal fun MonitorReferenceMode.rasterOpacity(blend: Float, split: Float): Float =
-    (if (this == MonitorReferenceMode.SPLIT) split else blend).coerceIn(0f, 1f)
+    /** The reference and the live picture take turns ([MonitorReferenceBlink], issue #466). */
+    BLINK,
+}
+
+/** Blend and Split keep their own opacity; Blink swaps the whole picture, so it shows at full. */
+internal fun MonitorReferenceMode.rasterOpacity(blend: Float, split: Float): Float = when (this) {
+    MonitorReferenceMode.BLEND -> blend.coerceIn(0f, 1f)
+    MonitorReferenceMode.SPLIT -> split.coerceIn(0f, 1f)
+    MonitorReferenceMode.BLINK -> 1f
+}
 
 enum class MonitorReferenceSide { LEFT, RIGHT }
 
@@ -81,7 +97,23 @@ fun MonitorReferenceOverlay(
     modifier: Modifier = Modifier,
     splitSide: MonitorReferenceSide = MonitorReferenceSide.LEFT,
     splitOpacity: Float = 1f,
+    blinkInterval: Double = MonitorReferenceBlink.STANDARD,
 ) {
+    // Blink starts on the reference and flips every interval; another mode always shows it.
+    var blinkShowsReference by remember { mutableStateOf(true) }
+    LaunchedEffect(mode, blinkInterval) {
+        blinkShowsReference = true
+        if (mode != MonitorReferenceMode.BLINK) return@LaunchedEffect
+        val interval = MonitorReferenceBlink.clamped(blinkInterval)
+        var elapsed = 0.0
+        while (true) {
+            delay((interval * 1000).roundToLong())
+            elapsed += interval
+            blinkShowsReference = MonitorReferenceBlink.showsReference(elapsed + interval / 2, interval)
+        }
+    }
+    val alpha = if (mode == MonitorReferenceMode.BLINK && !blinkShowsReference) 0f
+        else mode.rasterOpacity(opacity, splitOpacity)
     BoxWithConstraints(modifier) {
         val well = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         val imagePlacement = imageRect(well) ?: return@BoxWithConstraints
@@ -95,7 +127,7 @@ fun MonitorReferenceOverlay(
                     drawImage(image,
                         dstOffset = IntOffset(imagePlacement.left.roundToInt(), imagePlacement.top.roundToInt()),
                         dstSize = IntSize(imagePlacement.width.roundToInt(), imagePlacement.height.roundToInt()),
-                        alpha = mode.rasterOpacity(opacity, splitOpacity))
+                        alpha = alpha)
                 }
             }
             if (mode == MonitorReferenceMode.SPLIT) {

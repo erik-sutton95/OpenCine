@@ -40,6 +40,18 @@ class MonitorCommandDashboardTest {
         assertNull(readOnly.request)
     }
 
+    @Test fun aGreyedTileExplainsItselfInsteadOfIgnoringTheTap() {
+        val writable = MonitorCommandTile(Tile.A, "ISO", "800", Write("iso"))
+        assertEquals(MonitorCommandTileTap.Open(Write("iso")), writable.tapAction(controlsEnabled = true))
+        val greyed = MonitorCommandTile<Tile, Write>(Tile.B, "Mode", "M", unavailableReason = "Mode: Set on the camera dial.")
+        assertEquals(MonitorCommandTileTap.Explain("Mode: Set on the camera dial."), greyed.tapAction(controlsEnabled = true))
+        // A placeholder with no reason, and every tile under the interface lock, stay silent.
+        val placeholder = MonitorCommandTile<Tile, Write>(title = "Picture Profile", value = "-", muted = true)
+        assertEquals(MonitorCommandTileTap.None, placeholder.tapAction(controlsEnabled = true))
+        assertEquals(MonitorCommandTileTap.None, writable.tapAction(controlsEnabled = false))
+        assertEquals(MonitorCommandTileTap.None, greyed.tapAction(controlsEnabled = false))
+    }
+
     @Test fun gridRowsAndPortraitHeight() {
         assertEquals(1, commandGridRows(tileCount = 0))
         assertEquals(1, commandGridRows(tileCount = 1))

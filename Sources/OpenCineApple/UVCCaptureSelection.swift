@@ -19,7 +19,7 @@
     }
 
     /// One requested native capture mode. The device must advertise the complete request.
-    public struct UVCCaptureMode: Equatable, Sendable {
+    public struct UVCCaptureMode: Hashable, Sendable {
         public let width: Int
         public let height: Int
         public let framesPerSecond: Double

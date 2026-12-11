@@ -123,6 +123,23 @@ public struct FeedIncidentRecorder: Sendable {
         return startIncident(snapshot, kind: .unexpectedDisconnect, stage: .packet)
     }
 
+    /// A connect attempt that never held the camera: one `connectFailed` incident, ended as
+    /// `exhausted` at once, since there is no outage to wait out and no recovery to observe.
+    /// Needs a session and no open incident; the runtime gives each attempt a recorder of its own.
+    public mutating func noteConnectFailure(
+        now: TimeInterval, wallClock: Date = Date(), failure: FeedIncidentConnectFailure
+    ) -> FeedIncidentPersistenceJob? {
+        guard session != nil, open == nil else { return nil }
+        let snapshot = FeedIncidentSnapshot(
+            monotonicNow: now, wallClock: wallClock,
+            decoder: FeedIncidentDecoder(codec: "none", errorClass: failure.rawValue),
+            lifecycle: FeedIncidentLifecycle(connected: false, liveEstablished: false))
+        guard startIncident(snapshot, kind: .connectFailed, stage: .packet) != nil else {
+            return nil
+        }
+        return noteExhausted(now: now)
+    }
+
     /// Ingest a 1 Hz snapshot. Returns a persistence job on start, repair, checkpoint, or outcome.
     public mutating func recordSnapshot(_ snapshot: FeedIncidentSnapshot)
         -> FeedIncidentPersistenceJob?
