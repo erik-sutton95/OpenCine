@@ -4399,6 +4399,28 @@ public final class com/opencapture/opencine/appkit/MonitorSystemBarsKt {
 	public static synthetic fun applyMonitorSystemBars$default (Landroid/view/Window;ZILjava/lang/Object;)V
 }
 
+public final class com/opencapture/opencine/appkit/MonitorTimelapseAssembler {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/opencapture/opencine/appkit/MonitorTimelapseAssembler;
+	public final fun assemble (Ljava/util/List;Lcom/opencapture/opencine/media/MonitorTimelapseSettings;Ljava/io/File;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)I
+	public static synthetic fun assemble$default (Lcom/opencapture/opencine/appkit/MonitorTimelapseAssembler;Ljava/util/List;Lcom/opencapture/opencine/media/MonitorTimelapseSettings;Ljava/io/File;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)I
+}
+
+public final class com/opencapture/opencine/appkit/MonitorTimelapseException : java/lang/IllegalStateException {
+	public static final field $stable I
+	public fun <init> (Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;Ljava/lang/String;)V
+	public final fun getFailure ()Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorTimelapseException$Failure : java/lang/Enum {
+	public static final field CANCELLED Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;
+	public static final field NO_FRAMES Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;
+	public static final field WRITER Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;
+	public static fun values ()[Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;
+}
+
 public final class com/opencapture/opencine/appkit/MonitorToolUsagePreferences {
 	public static final field $stable I
 	public fun <init> (Landroid/content/SharedPreferences;Ljava/lang/String;)V

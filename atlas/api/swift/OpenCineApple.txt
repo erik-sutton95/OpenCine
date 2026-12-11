@@ -39,6 +39,8 @@ case MonitorPlaybackAudioSession.Failure.activation(Swift.String)
 case MonitorPlaybackAudioSession.Failure.deactivation(Swift.String)
 case MonitorPresentationResampling.bilinear
 case MonitorPresentationResampling.selectedUpscaler
+case MonitorTimelapseAssembler.Failure.noFrames
+case MonitorTimelapseAssembler.Failure.writer(Swift.String)
 case MonitorUIImageLook.grade(MonitorNativeCubeRequest, Swift.Bool?)
 case MonitorUIImageLook.limits(MonitorNativeCubeRequest?, Swift.Bool?, MonitorNativeCubeRequest, MonitorNativeCubeRequest)
 case MonitorUIImageLook.plain
@@ -149,6 +151,8 @@ enum MonitorPlaybackPixelCopy
 enum MonitorPlaybackVideoOutput
 enum MonitorPresentationResampling: Equatable, Hashable, Sendable
 enum MonitorReaderWriterMediaExporter
+enum MonitorTimelapseAssembler
+enum MonitorTimelapseAssembler.Failure: Equatable, Error, Sendable
 enum MonitorUIImageLook
 enum MonitorUpscaler: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorWebDownloadView.Failure
@@ -661,6 +665,7 @@ static func MonitorReaderWriterMediaExporter.audioVisualExportAsset(from: AVFoun
 static func MonitorReaderWriterMediaExporter.export(sourceURL: Foundation.URL, outputURL: Foundation.URL, format: MonitorReaderWriterMediaExporter.Format, cube: OpenCineMedia.CubeLUT?, metadata: Metadata?, diagnostics: (Swift.String) -> Swift.Void, timecodeDiagnostics: ((MonitorMovieTimecode.Diagnostic) -> Swift.Void)?, progress: (Swift.Double) -> Swift.Void)<Metadata where Metadata : Swift.Encodable, Metadata : Swift.Sendable> throws -> MonitorReaderWriterMediaExporter.ExportResult
 static func MonitorStillLookRenderer.paints(_: OpenCineMedia.MonitorFrameEffects) -> Swift.Bool
 static func MonitorTemporalNoiseFilter.canRun(past: Swift.Int, previousWanted: Swift.Int, futures: Swift.Int, futureWanted: Swift.Int) -> Swift.Bool
+static func MonitorTimelapseAssembler.assemble(frames: [OpenCineMedia.MonitorTimelapseFrame], settings: OpenCineMedia.MonitorTimelapseSettings, to: Foundation.URL, progress: (Swift.Double) -> Swift.Void) throws -> Swift.Int
 static func MonitorUpscaler.superResolutionInputSize(source: (width: Swift.Int, height: Swift.Int), target: (width: Swift.Int, height: Swift.Int), scale: Swift.Float, maximum: (width: Swift.Int, height: Swift.Int)) -> (width: Swift.Int, height: Swift.Int)
 static func MonitorUpscaler.superResolutionScale(offered: [Swift.Float], ratio: Swift.Double, held: Swift.Float?) -> Swift.Float?
 static func MonitorUpscaler.supported(or: MonitorUpscaler?) -> MonitorUpscaler

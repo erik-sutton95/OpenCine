@@ -216,6 +216,16 @@ case MonitorPlaybackTransportState.playing
 case MonitorPlaybackTransportState.waiting
 case MonitorScopeByteLayout.bgra
 case MonitorScopeByteLayout.rgba
+case MonitorTimelapseAspect.landscape
+case MonitorTimelapseAspect.portrait
+case MonitorTimelapseAspect.square
+case MonitorTimelapseCodec.h264
+case MonitorTimelapseCodec.hevc
+case MonitorTimelapseFraming.fill
+case MonitorTimelapseFraming.fit
+case MonitorTimelapseSource.originalJPEG
+case MonitorTimelapseSource.quickStitch
+case MonitorTimelapseSource.rawOriginals
 case MonitorTransfer.dlog
 case MonitorTransfer.dlog2
 case MonitorTransfer.dlogm
@@ -340,6 +350,11 @@ enum MonitorPlaybackStartTiming: Equatable, Hashable, Sendable
 enum MonitorPlaybackTransportState: Equatable, Hashable, Sendable
 enum MonitorScopeByteLayout: Equatable, Hashable, Sendable
 enum MonitorTimecodeFormat
+enum MonitorTimelapseAspect: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MonitorTimelapseCodec: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MonitorTimelapseFraming: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MonitorTimelapseGeometry
+enum MonitorTimelapseSource: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorTransfer: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorZebraMaskPolicy.HighlightMeasure: Equatable, Hashable, Sendable
 enum MonitorZebraPaint: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
@@ -458,6 +473,7 @@ func MonitorPreviewAdmission.isCurrent(_: MonitorPreviewAdmission.Ticket) -> Swi
 func MonitorSceneToneMap.displayCode(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorSceneToneMap.displayLinear(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorSceneToneMap.ire(sceneLinear: Swift.Double) -> Swift.Double
+func MonitorTimelapseSource.candidates(_: MonitorTimelapseFrame) -> [Foundation.URL]
 func MonitorTransfer.encodeLinear(_: Swift.Double) -> Swift.Double
 func MonitorTransfer.linearize(_: Swift.Double) -> Swift.Double
 func ReviewCard.delete(where: (Clip) -> Swift.Bool)<Clip> -> Swift.Bool
@@ -570,6 +586,11 @@ init MonitorPlaybackScrubToken(item: MonitorPlaybackItemToken, edit: Foundation.
 init MonitorPlaybackSourceValues(availability: MonitorPlaybackAvailability?, progress: Swift.Double?, buffered: Swift.Double?, colorLabel: Swift.String?, transfer: MonitorTransfer?, clipByte: Swift.Int?, metadata: [MonitorPlaybackMetadataValue], clockStyle: MonitorPlaybackClockStyle, bufferedThroughSeconds: Swift.Double?, allowsSignalFallback: Swift.Bool, notice: Swift.String?, transferRate: Swift.String?, unavailableReason: Swift.String?)
 init MonitorPreviewAdmission()
 init MonitorSceneToneMap(sceneWhite: Swift.Double, contrast: Swift.Double)
+init MonitorTimelapseFrame(preview: Foundation.URL?, jpeg: Foundation.URL?, raw: Foundation.URL?)
+init MonitorTimelapseGeometry.Rect(x: Swift.Double, y: Swift.Double, width: Swift.Double, height: Swift.Double)
+init MonitorTimelapseGeometry.Size(width: Swift.Int, height: Swift.Int)
+init MonitorTimelapseSettings(createAfterCapture: Swift.Bool, source: MonitorTimelapseSource, frameRate: Swift.Int, longEdge: Swift.Int, aspect: MonitorTimelapseAspect, framing: MonitorTimelapseFraming, codec: MonitorTimelapseCodec, bitrateMbps: Swift.Int)
+init MonitorTimelapseSettings(from: any Swift.Decoder) throws
 init MonitorTransferInferenceRule(fallback: MonitorTransfer, transfer: MonitorTransfer, minByte: Swift.ClosedRange<Swift.UInt8>, maxByte: Swift.ClosedRange<Swift.UInt8>)
 init MonitorZebraCodeThresholds(highlight: Swift.Double?, midtoneLower: Swift.Double?, midtoneUpper: Swift.Double?)
 init MonitorZebraMaskPolicy(highlightMeasure: MonitorZebraMaskPolicy.HighlightMeasure, rampBias: Swift.Double)
@@ -731,6 +752,12 @@ let MonitorPlaybackScrubToken.edit: Foundation.UUID
 let MonitorPlaybackScrubToken.item: MonitorPlaybackItemToken
 let MonitorSceneToneMap.contrast: Swift.Double
 let MonitorSceneToneMap.whitePoint: Swift.Double
+let MonitorTimelapseGeometry.Rect.height: Swift.Double
+let MonitorTimelapseGeometry.Rect.width: Swift.Double
+let MonitorTimelapseGeometry.Rect.x: Swift.Double
+let MonitorTimelapseGeometry.Rect.y: Swift.Double
+let MonitorTimelapseGeometry.Size.height: Swift.Int
+let MonitorTimelapseGeometry.Size.width: Swift.Int
 let MonitorTransferInferenceRule.fallback: MonitorTransfer
 let MonitorTransferInferenceRule.maxByte: Swift.ClosedRange<Swift.UInt8>
 let MonitorTransferInferenceRule.minByte: Swift.ClosedRange<Swift.UInt8>
@@ -924,6 +951,9 @@ static func MonitorNDFilterRecommendation.suggestion(pictureStops: Swift.Double,
 static func MonitorTimecodeFormat.accentComponents(in: Swift.String) -> (base: Swift.String, accent: Swift.String)
 static func MonitorTimecodeFormat.label(hours: Swift.Int, minutes: Swift.Int, seconds: Swift.Int, frames: Swift.Int?, dropFrame: Swift.Bool?) -> Swift.String?
 static func MonitorTimecodeFormat.placeholder(frames: Swift.Bool) -> Swift.String
+static func MonitorTimelapseGeometry.duration(frames: Swift.Int, frameRate: Swift.Int) -> Swift.Double
+static func MonitorTimelapseGeometry.outputSize(longEdge: Swift.Int, aspect: MonitorTimelapseAspect) -> MonitorTimelapseGeometry.Size
+static func MonitorTimelapseGeometry.placement(source: MonitorTimelapseGeometry.Size, output: MonitorTimelapseGeometry.Size, framing: MonitorTimelapseFraming) -> MonitorTimelapseGeometry.Rect
 static func NLog.decode(_: Swift.Double) -> Swift.Double
 static func NLog.encode(_: Swift.Double) -> Swift.Double
 static func Peaking.gateOpacity(coarse: Swift.Double, gate: Swift.Double) -> Swift.Double
@@ -1088,6 +1118,9 @@ static let MonitorPeakingOptions.default: MonitorPeakingOptions
 static let MonitorPreviewAdmission.minimumIntervalNanoseconds: Swift.UInt64
 static let MonitorSceneToneMap.defaultContrast: Swift.Double
 static let MonitorSceneToneMap.middleGrayDisplayLinear: Swift.Double
+static let MonitorTimelapseSettings.bitrateRange: Swift.ClosedRange<Swift.Int>
+static let MonitorTimelapseSettings.frameRateRange: Swift.ClosedRange<Swift.Int>
+static let MonitorTimelapseSettings.longEdges: [Swift.Int]
 static let Peaking.antialiasWidth: Swift.Double
 static let Peaking.closingOffsets: [(Swift.Int, Swift.Int)]
 static let Peaking.displayReferredGradientScale: Swift.Double
@@ -1221,6 +1254,10 @@ struct MonitorPlaybackSourceValues: Sendable
 struct MonitorPreviewAdmission.Ticket: Equatable, Sendable
 struct MonitorPreviewAdmission: Sendable
 struct MonitorSceneToneMap: Equatable, Sendable
+struct MonitorTimelapseFrame: Equatable, Sendable
+struct MonitorTimelapseGeometry.Rect: Equatable, Sendable
+struct MonitorTimelapseGeometry.Size: Equatable, Sendable
+struct MonitorTimelapseSettings: Decodable, Encodable, Equatable, Sendable
 struct MonitorTransferInferenceRule: Equatable, Sendable
 struct MonitorZebraCodeThresholds: Equatable, Sendable
 struct MonitorZebraMaskPolicy: Equatable, Sendable
@@ -1663,6 +1700,21 @@ var MonitorPlaybackSourceValues.sourceLabel: Swift.String?
 var MonitorPlaybackSourceValues.transfer: MonitorTransfer?
 var MonitorPlaybackSourceValues.transferRate: Swift.String?
 var MonitorPlaybackSourceValues.unavailableReason: Swift.String?
+var MonitorTimelapseAspect.ratio: Swift.Double
+var MonitorTimelapseFrame.jpeg: Foundation.URL?
+var MonitorTimelapseFrame.preview: Foundation.URL?
+var MonitorTimelapseFrame.raw: Foundation.URL?
+var MonitorTimelapseSettings.aspect: MonitorTimelapseAspect
+var MonitorTimelapseSettings.bitrateMbps: Swift.Int
+var MonitorTimelapseSettings.bitsPerSecond: Swift.Int
+var MonitorTimelapseSettings.codec: MonitorTimelapseCodec
+var MonitorTimelapseSettings.createAfterCapture: Swift.Bool
+var MonitorTimelapseSettings.frameRate: Swift.Int
+var MonitorTimelapseSettings.framing: MonitorTimelapseFraming
+var MonitorTimelapseSettings.longEdge: Swift.Int
+var MonitorTimelapseSettings.outputSize: MonitorTimelapseGeometry.Size
+var MonitorTimelapseSettings.source: MonitorTimelapseSource
+var MonitorTimelapseSource.title: Swift.String
 var MonitorTransfer.id: Swift.String
 var MonitorTransfer.label: Swift.String
 var MonitorTransfer.middleGrayEncoded: Swift.Double
