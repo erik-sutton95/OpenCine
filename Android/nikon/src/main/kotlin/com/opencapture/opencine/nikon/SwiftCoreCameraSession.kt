@@ -1,6 +1,8 @@
 package com.opencapture.opencine.nikon
 
 import com.opencapture.opencine.core.CameraTimecode
+import com.opencapture.opencine.vocabulary.ControlRefusal
+import com.opencapture.opencine.vocabulary.RecordBlock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -93,6 +95,9 @@ internal interface SwiftCoreSessionBridge {
 
     fun readProperty(connectionOwner: Long, code: Int): String?
 
+    /** The read-only capability scan as text; null when unavailable. */
+    fun capabilityScan(connectionOwner: Long, recording: Boolean): String? = null
+
     fun refreshPropertySnapshot(
         connectionOwner: Long,
         request: Int,
@@ -104,6 +109,9 @@ internal interface SwiftCoreSessionBridge {
     fun latestRoundTripMilliseconds(connectionOwner: Long): Double? = null
 
     fun setRecording(connectionOwner: Long, recording: Boolean): Int
+
+    /** Raw `sessionRecordRefusal` wire for the last refused start; null when unknown. */
+    fun recordRefusal(connectionOwner: Long): String? = null
 
     fun applyControl(connectionOwner: Long, control: CameraControl, label: String): Int
 
@@ -118,15 +126,32 @@ internal interface SwiftCoreSessionBridge {
     fun setStillBurstBracket(connectionOwner: Long, active: Boolean): Int =
         NikonNative.RECORDING_COMMAND_TRANSPORT_FAILED
 
+    /** Raw `sessionHoldRemoteMode` result, in the `sessionApplyControl` codes. */
+    fun holdRemoteMode(connectionOwner: Long): Int = NikonNative.CONTROL_COMMAND_UNSUPPORTED
+
     /** Raw `sessionMFDrive` outcome; -1 is the native no-session sentinel. */
     fun mfDrive(connectionOwner: Long, towardNear: Boolean, pulses: Int): Int = -1
 
+    /** Raw `sessionStartOpenCapture` answer; -1 is the native no-session sentinel. */
+    fun startOpenCapture(connectionOwner: Long, sort: Int): Long = -1L
+
+    /** Raw `sessionStopOpenCapture` answer; -1 is the native no-session sentinel. */
+    fun stopOpenCapture(connectionOwner: Long): Int = -1
+
+    /** Native `"<condition> <shots> <seconds>"` wire, or null. */
+    fun openCaptureInfo(connectionOwner: Long, sort: Int): String? = null
+
     fun requestActiveFocusRackStop(connectionOwner: Long) = Unit
 
-    fun changeAfArea(connectionOwner: Long, point: CameraFocusPoint): Int =
+    /** Moves the AF area; [style] decides whether the tap also drives autofocus. */
+    fun changeAfArea(connectionOwner: Long, point: CameraFocusPoint, style: TouchFocusStyle): Int =
         NikonNative.FOCUS_COMMAND_UNAVAILABLE
 
     fun resetFocusPoint(connectionOwner: Long): Int = NikonNative.FOCUS_COMMAND_UNAVAILABLE
+
+    /** Raw `sessionPowerZoom` result: direction 0 stop, 1 wide, 2 tele. */
+    fun powerZoom(connectionOwner: Long, direction: Int, speed: Int): Int =
+        NikonNative.FOCUS_COMMAND_UNAVAILABLE
 
     fun seedStillReviewBaseline(connectionOwner: Long): Int = -1
 
@@ -230,6 +255,9 @@ internal interface SwiftCoreSessionBridge {
         override fun readProperty(connectionOwner: Long, code: Int): String? =
             NikonNative.sessionReadProperty(connectionOwner, code)
 
+        override fun capabilityScan(connectionOwner: Long, recording: Boolean): String? =
+            NikonNative.sessionCapabilityScan(connectionOwner, recording)
+
         override fun refreshPropertySnapshot(
             connectionOwner: Long,
             request: Int,
@@ -250,6 +278,9 @@ internal interface SwiftCoreSessionBridge {
         override fun setRecording(connectionOwner: Long, recording: Boolean): Int =
             NikonNative.sessionSetRecording(connectionOwner, recording)
 
+        override fun recordRefusal(connectionOwner: Long): String? =
+            NikonNative.sessionRecordRefusal(connectionOwner)
+
         override fun applyControl(
             connectionOwner: Long,
             control: CameraControl,
@@ -268,18 +299,37 @@ internal interface SwiftCoreSessionBridge {
         override fun setStillBurstBracket(connectionOwner: Long, active: Boolean): Int =
             NikonNative.sessionSetStillBurstBracket(connectionOwner, active)
 
+        override fun holdRemoteMode(connectionOwner: Long): Int =
+            NikonNative.sessionHoldRemoteMode(connectionOwner)
+
         override fun mfDrive(connectionOwner: Long, towardNear: Boolean, pulses: Int): Int =
             NikonNative.sessionMFDrive(connectionOwner, towardNear, pulses)
+
+        override fun startOpenCapture(connectionOwner: Long, sort: Int): Long =
+            NikonNative.sessionStartOpenCapture(connectionOwner, sort)
+
+        override fun stopOpenCapture(connectionOwner: Long): Int =
+            NikonNative.sessionStopOpenCapture(connectionOwner)
+
+        override fun openCaptureInfo(connectionOwner: Long, sort: Int): String? =
+            NikonNative.sessionOpenCaptureInfo(connectionOwner, sort)
 
         override fun requestActiveFocusRackStop(connectionOwner: Long) {
             NikonNative.sessionRequestActiveFocusRackStop(connectionOwner)
         }
 
-        override fun changeAfArea(connectionOwner: Long, point: CameraFocusPoint): Int =
-            NikonNative.sessionChangeAfArea(connectionOwner, point.x, point.y)
+        override fun changeAfArea(
+            connectionOwner: Long, point: CameraFocusPoint, style: TouchFocusStyle,
+        ): Int =
+            NikonNative.sessionChangeAfAreaWithStyle(
+                connectionOwner, point.x, point.y, style.nativeValue,
+            )
 
         override fun resetFocusPoint(connectionOwner: Long): Int =
             NikonNative.sessionResetFocusPoint(connectionOwner)
+
+        override fun powerZoom(connectionOwner: Long, direction: Int, speed: Int): Int =
+            NikonNative.sessionPowerZoom(connectionOwner, direction, speed)
 
         override fun seedStillReviewBaseline(connectionOwner: Long): Int =
             NikonNative.sessionSeedStillReviewBaseline(connectionOwner)
@@ -368,6 +418,21 @@ private val CameraControl.nativeSelector: Int
             CameraControl.STILL_USER_MODE_PROGRAM -> 35
             CameraControl.STILL_PICTURE_CONTROL -> 36
             CameraControl.MOVIE_TONE -> 37
+            // 60 onward: the movie AF block (Swift `AndroidCameraControlWire`).
+            CameraControl.MOVIE_AF_SPEED -> 60
+            CameraControl.MOVIE_AF_SPEED_APPLY -> 61
+            CameraControl.MOVIE_AF_TRACKING_SENSITIVITY -> 62
+            // 64: Focus Punch, in the focus block from 60 (Swift `AndroidCameraControlWire`).
+            CameraControl.FOCUS_PUNCH -> 64
+            // 65: Hi-Res Zoom, in the focus and zoom block from 60 (Swift `AndroidCameraControlWire`).
+            CameraControl.HI_RES_ZOOM -> 65
+            CameraControl.EXPOSURE_COMPENSATION -> 38
+            CameraControl.STILL_EXPOSURE_COMPENSATION -> 39
+            // 80 onward: the timecode block (Swift `AndroidCameraControlWire`).
+            CameraControl.RECORD_TIMECODE -> 80
+            CameraControl.TIMECODE_COUNT_UP -> 81
+            CameraControl.TIMECODE_DROP_FRAME -> 82
+            CameraControl.TIMECODE_ORIGIN -> 83
         }
 
 /**
@@ -547,6 +612,9 @@ class SwiftCoreCameraSession internal constructor(
 
     /** Newer tap generations invalidate coordinates still waiting for native work. */
     private val focusRequestVersion = AtomicLong()
+
+    /** The operator's touch focus style, sent with every AF tap; survives reconnects. */
+    @Volatile private var touchFocusStyle: TouchFocusStyle = TouchFocusStyle.AUTO
 
     /**
      * The iOS shell defers camera-header readback for 1.5 seconds after an app
@@ -758,6 +826,20 @@ class SwiftCoreCameraSession internal constructor(
         }
 
     /**
+     * Runs the read-only capability scan of the connected camera for a diagnostics export:
+     * DeviceInfo, the vendor operation and property lists and one descriptor per property, as
+     * text. Reads nothing while [recording] (the report says so). Null until connected.
+     */
+    suspend fun capabilityScan(recording: Boolean): String? =
+        if (_state.value is CameraSessionState.Connected) {
+            connectionOwner?.let { owner ->
+                withContext(Dispatchers.IO) { core.capabilityScan(owner, recording) }
+            }
+        } else {
+            null
+        }
+
+    /**
      * Requests a bounded immediate semantic camera-property refresh. Existing
      * values survive a body-specific unsupported field; inspect
      * [propertyRefreshStatus] for that non-terminal result.
@@ -783,6 +865,11 @@ class SwiftCoreCameraSession internal constructor(
      * cannot leave the shell reporting an old state after a native operation
      * already reached the body.
      */
+    @Volatile private var _recordRefusal: List<RecordBlock> = emptyList()
+
+    override val recordRefusal: List<RecordBlock>
+        get() = _recordRefusal
+
     override suspend fun setRecording(recording: Boolean) {
         setRecordingAdmitted(recording, null)
     }
@@ -820,13 +907,25 @@ class SwiftCoreCameraSession internal constructor(
             ignoreLiveRecordingStateUntilNanos = Long.MAX_VALUE
 
             try {
+                var refusal: List<RecordBlock> = emptyList()
                 val nativeResult =
                     withContext(cameraCommandDispatcher + NonCancellable) {
                         if (!admits(admission)) throw CameraRecordingException.CommandRejected
-                        connectionOwner?.let { core.setRecording(it, recording) }
+                        val owner = connectionOwner
+                        val result = owner?.let { core.setRecording(it, recording) }
                             ?: NikonNative.RECORDING_COMMAND_NO_SESSION
+                        // Swift read the reason during the refused start; fetch it on the same
+                        // serialized channel before another command can replace it.
+                        if (recording && owner != null && result == NikonNative.RECORDING_COMMAND_REJECTED) {
+                            refusal = core.recordRefusal(owner)
+                                ?.let(CameraPropertySnapshotWire::recordBlocks)
+                                .orEmpty()
+                        }
+                        result
                     }
                 updateRoundTripMeasurement(force = true)
+                if (recording) _recordRefusal = refusal
+                if (refusal.isNotEmpty()) throw CameraRecordingException.Refused(refusal)
                 nativeResult.throwIfRecordingCommandFailed()
                 if (
                     cameraRecordingEventVersion == eventVersionAtCommandStart &&
@@ -975,6 +1074,27 @@ class SwiftCoreCameraSession internal constructor(
         runStillCommand { owner -> core.setStillBurstBracket(owner, active) }
     }
 
+    override suspend fun holdRemoteMode() {
+        cameraCommandMutex.withLock {
+            if (_state.value !is CameraSessionState.Connected) {
+                throw CameraControlException.NotConnected
+            }
+            if (!core.isAvailable) {
+                throw CameraControlException.CoreUnavailable
+            }
+            val nativeResult =
+                try {
+                    withContext(cameraCommandDispatcher + NonCancellable) {
+                        connectionOwner?.let(core::holdRemoteMode) ?: NikonNative.CONTROL_COMMAND_NO_SESSION
+                    }
+                } catch (_: Throwable) {
+                    throw CameraControlException.TransportFailed
+                }
+            updateRoundTripMeasurement(force = true)
+            nativeResult.throwIfControlCommandFailed()
+        }
+    }
+
     override suspend fun mfDrive(towardNear: Boolean, pulses: Int): MFDriveOutcome {
         cameraCommandMutex.withLock {
             if (_state.value !is CameraSessionState.Connected || !core.isAvailable) {
@@ -995,6 +1115,59 @@ class SwiftCoreCameraSession internal constructor(
                 raw == 2 -> MFDriveOutcome.StepTooSmall
                 raw >= 0x10000 -> MFDriveOutcome.Refused(rawResponseCode = raw and 0xFFFF)
                 else -> MFDriveOutcome.Refused(rawResponseCode = 0)
+            }
+        }
+    }
+
+    override suspend fun openCaptureInfo(sort: NikonOpenCaptureSort): NikonOpenCaptureInfo? {
+        cameraCommandMutex.withLock {
+            if (_state.value !is CameraSessionState.Connected || !core.isAvailable) return null
+            val wire =
+                try {
+                    withContext(Dispatchers.IO + NonCancellable) {
+                        connectionOwner?.let { core.openCaptureInfo(it, sort.rawValue) }
+                    }
+                } catch (_: Throwable) {
+                    return null
+                }
+            return NikonOpenCaptureInfo.fromWire(wire)
+        }
+    }
+
+    override suspend fun startOpenCapture(sort: NikonOpenCaptureSort): NikonOpenCaptureStart {
+        cameraCommandMutex.withLock {
+            if (_state.value !is CameraSessionState.Connected || !core.isAvailable) {
+                throw NikonOpenCaptureRefusal(null)
+            }
+            val raw =
+                try {
+                    withContext(Dispatchers.IO + NonCancellable) {
+                        connectionOwner?.let { core.startOpenCapture(it, sort.rawValue) } ?: -1L
+                    }
+                } catch (_: Throwable) {
+                    throw NikonOpenCaptureRefusal(null)
+                }
+            return openCaptureStart(sort, raw)
+        }
+    }
+
+    override suspend fun stopOpenCapture() {
+        cameraCommandMutex.withLock {
+            if (_state.value !is CameraSessionState.Connected || !core.isAvailable) {
+                throw NikonOpenCaptureRefusal(null)
+            }
+            val raw =
+                try {
+                    withContext(Dispatchers.IO + NonCancellable) {
+                        connectionOwner?.let(core::stopOpenCapture) ?: -1
+                    }
+                } catch (_: Throwable) {
+                    throw NikonOpenCaptureRefusal(null)
+                }
+            when {
+                raw == 0 -> Unit
+                raw > 0 -> throw NikonOpenCaptureRefusal(raw)
+                else -> throw NikonOpenCaptureRefusal(null)
             }
         }
     }
@@ -1076,18 +1249,21 @@ class SwiftCoreCameraSession internal constructor(
      * no-op instead of replaying stale taps afterward.
      */
     override suspend fun changeAfArea(point: CameraFocusPoint): Boolean {
-        return changeAfAreaAdmitted(point, null)
+        return changeAfAreaAdmitted(point, null, touchFocusStyle)
     }
 
     override suspend fun changeAfArea(
         point: CameraFocusPoint, admission: CameraCommandAdmission,
-    ): Boolean = changeAfAreaAdmitted(point, admission)
+    ): Boolean = changeAfAreaAdmitted(point, admission, touchFocusStyle)
+
+    override suspend fun changeAfArea(point: CameraFocusPoint, style: TouchFocusStyle): Boolean =
+        changeAfAreaAdmitted(point, null, style)
 
     private fun admits(admission: CameraCommandAdmission?): Boolean =
         admission == null || admission.admits(this)
 
     private suspend fun changeAfAreaAdmitted(
-        point: CameraFocusPoint, admission: CameraCommandAdmission?,
+        point: CameraFocusPoint, admission: CameraCommandAdmission?, style: TouchFocusStyle,
     ): Boolean {
         if (!admits(admission)) throw CameraFocusException.CommandRejected
         val requestVersion = focusRequestVersion.incrementAndGet()
@@ -1105,7 +1281,7 @@ class SwiftCoreCameraSession internal constructor(
                 val nativeResult =
                     withContext(cameraCommandDispatcher + NonCancellable) {
                         if (!admits(admission)) throw CameraFocusException.CommandRejected
-                        connectionOwner?.let { core.changeAfArea(it, point) }
+                        connectionOwner?.let { core.changeAfArea(it, point, style) }
                             ?: NikonNative.FOCUS_COMMAND_NO_SESSION
                     }
                 updateRoundTripMeasurement(force = true)
@@ -1119,7 +1295,36 @@ class SwiftCoreCameraSession internal constructor(
         }
     }
 
+    override fun setTouchFocusStyle(style: TouchFocusStyle) {
+        touchFocusStyle = style
+    }
+
     /** Runs the shared camera-authoritative recenter sequence on native I/O. */
+    override suspend fun powerZoom(direction: PowerZoomDirection?, speed: Int) {
+        cameraCommandMutex.withLock {
+            if (_state.value !is CameraSessionState.Connected) {
+                throw CameraFocusException.NotConnected
+            }
+            if (!core.isAvailable) {
+                throw CameraFocusException.CoreUnavailable
+            }
+            try {
+                val nativeResult =
+                    withContext(cameraCommandDispatcher + NonCancellable) {
+                        connectionOwner?.let {
+                            core.powerZoom(it, direction?.parameter ?: 0, NikonPowerZoom.clampedSpeed(speed))
+                        } ?: NikonNative.FOCUS_COMMAND_NO_SESSION
+                    }
+                updateRoundTripMeasurement(force = true)
+                nativeResult.throwIfFocusCommandFailed()
+            } catch (error: CameraFocusException) {
+                throw error
+            } catch (_: Throwable) {
+                throw CameraFocusException.TransportFailed
+            }
+        }
+    }
+
     override suspend fun resetFocusPoint() {
         focusRequestVersion.incrementAndGet()
         cameraCommandMutex.withLock {
@@ -1728,6 +1933,18 @@ class SwiftCoreCameraSession internal constructor(
             NikonNative.CONTROL_COMMAND_REJECTED -> throw CameraControlException.CommandRejected
             NikonNative.CONTROL_COMMAND_READBACK_MISMATCH ->
                 throw CameraControlException.ReadbackMismatch
+            NikonNative.CONTROL_COMMAND_REFUSED_BUSY ->
+                throw CameraControlException.Refused(ControlRefusal.CAMERA_BUSY)
+            NikonNative.CONTROL_COMMAND_REFUSED_NOT_ALLOWED ->
+                throw CameraControlException.Refused(ControlRefusal.NOT_ALLOWED_NOW)
+            NikonNative.CONTROL_COMMAND_REFUSED_CONTROL_LOCKED ->
+                throw CameraControlException.Refused(ControlRefusal.CONTROL_LOCKED)
+            NikonNative.CONTROL_COMMAND_REFUSED_VALUE ->
+                throw CameraControlException.Refused(ControlRefusal.VALUE_NOT_ACCEPTED)
+            NikonNative.CONTROL_COMMAND_REFUSED_UNSUPPORTED ->
+                throw CameraControlException.Refused(ControlRefusal.NOT_SUPPORTED)
+            NikonNative.CONTROL_COMMAND_REFUSED_DIAL_OWNED ->
+                throw CameraControlException.Refused(ControlRefusal.SET_ON_CAMERA_DIAL)
             NikonNative.CONTROL_COMMAND_TRANSPORT_FAILED ->
                 throw CameraControlException.TransportFailed
             else -> throw CameraControlException.TransportFailed
@@ -1952,3 +2169,14 @@ class SwiftCoreCameraSession internal constructor(
         phaseLogger(phase, detail)
     }
 }
+
+/**
+ * Decodes the native `sessionStartOpenCapture` answer: shots in the low 32 bits and seconds above
+ * on success, `-(0x10000 + code)` for a body refusal, other negatives for no answer.
+ */
+internal fun openCaptureStart(sort: NikonOpenCaptureSort, raw: Long): NikonOpenCaptureStart =
+    when {
+        raw >= 0L -> NikonOpenCaptureStart(sort, raw and 0xFFFF_FFFFL, raw ushr 32)
+        raw <= -0x10000L -> throw NikonOpenCaptureRefusal((-raw - 0x10000L).toInt())
+        else -> throw NikonOpenCaptureRefusal(null)
+    }

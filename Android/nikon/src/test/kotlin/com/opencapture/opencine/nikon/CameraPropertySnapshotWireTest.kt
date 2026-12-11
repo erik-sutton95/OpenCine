@@ -32,6 +32,49 @@ class CameraPropertySnapshotWireTest {
         }
     }
 
+    @Test fun focusPunchCarriesTheReadbackAndTheBodysLadder() {
+        val decoded = CameraPropertySnapshotWire.decode(
+            validPayload() + "\nfocusPunch\t200%\noptions.focusPunch\tOff\u001F50%\u001F100%\u001F200%\u001F400%",
+        ).snapshot
+        assertEquals("200%", decoded.focusPunch)
+        assertEquals(listOf("Off", "50%", "100%", "200%", "400%"), decoded.controlCapabilities.focusPunchSteps)
+        assertEquals(decoded.controlCapabilities.focusPunchSteps,
+            decoded.controlCapabilities.options(CameraControl.FOCUS_PUNCH))
+        assertEquals("Off", decoded.withOptimisticControlValue(CameraControl.FOCUS_PUNCH, "Off").focusPunch)
+        val unread = CameraPropertySnapshotWire.decode(validPayload()).snapshot
+        assertNull(unread.focusPunch)
+        assertTrue(unread.controlCapabilities.options(CameraControl.FOCUS_PUNCH).isEmpty())
+    }
+
+    @Test fun powerZoomLensAndHiResZoomCarryTheReadbackAndTheBodysSwitch() {
+        val decoded = CameraPropertySnapshotWire.decode(
+            validPayload() + "\npowerZoomLens\ttrue\nhiResZoom\tOff\noptions.hiResZoom\tOff\u001FOn",
+        ).snapshot
+        assertEquals(true, decoded.powerZoomLens)
+        assertEquals("Off", decoded.hiResZoom)
+        assertEquals(listOf("Off", "On"), decoded.controlCapabilities.options(CameraControl.HI_RES_ZOOM))
+        assertEquals("On", decoded.withOptimisticControlValue(CameraControl.HI_RES_ZOOM, "On").hiResZoom)
+        val unread = CameraPropertySnapshotWire.decode(validPayload()).snapshot
+        assertNull(unread.powerZoomLens)
+        assertNull(unread.hiResZoom)
+        assertTrue(unread.controlCapabilities.options(CameraControl.HI_RES_ZOOM).isEmpty())
+    }
+
+    @Test fun timecodeSettingsDecodeAsLabelsAndStayUnknownWhenAbsent() {
+        val payload = validPayload() + "\n" + listOf(
+            "recordTimecode\tOn + HDMI", "timecodeCountUp\tFree Run",
+            "timecodeDropFrame\tOff", "timecodeOrigin\t10:00:00:00",
+        ).joinToString("\n")
+        val snapshot = CameraPropertySnapshotWire.decode(payload).snapshot
+        assertEquals("On + HDMI", snapshot.recordTimecode)
+        assertEquals("Free Run", snapshot.timecodeCountUp)
+        assertEquals("Off", snapshot.timecodeDropFrame)
+        assertEquals("10:00:00:00", snapshot.timecodeOrigin)
+        val absent = CameraPropertySnapshotWire.decode(validPayload()).snapshot
+        assertNull(absent.recordTimecode)
+        assertNull(absent.timecodeOrigin)
+    }
+
     @Test fun retainedDescriptorSurvivesTransientLatestAttemptWithoutInventingLatestMetadata() {
         val payload = validPayload() + "\n" + """
             descriptor.vibrationReduction.outcome	described
@@ -199,6 +242,26 @@ class CameraPropertySnapshotWireTest {
             "\noptions.recordingFormat\t$token\u001E\u001E4K\u001E30p \u00D74\u001E1920\u00D71080")
         assertEquals(listOf(NikonRecordingFormatPresentation(token, null, "4K", "30p \u00D74", "1920\u00D71080")),
             sized.snapshot.controlCapabilities.recordingFormats)
+    }
+
+    @Test fun movieAutofocusReadbackDecodesAndStaysUnknownWhenAbsent() {
+        val absent = CameraPropertySnapshotWire.decode(validPayload())
+        assertTrue(absent.isValid)
+        assertEquals(null, absent.snapshot.movieAfSpeed)
+        assertEquals(null, absent.snapshot.movieAfSpeedApply)
+        assertEquals(null, absent.snapshot.movieAfTrackingSensitivity)
+
+        val read = CameraPropertySnapshotWire.decode(
+            validPayload() + "\nmovieAfSpeed\t-3\nmovieAfSpeedApply\tREC only\nmovieAfTrackingSensitivity\t2",
+        )
+        assertTrue(read.isValid)
+        assertEquals("-3", read.snapshot.movieAfSpeed)
+        assertEquals("REC only", read.snapshot.movieAfSpeedApply)
+        assertEquals("2", read.snapshot.movieAfTrackingSensitivity)
+        // The fixed ladders are the write domain on every body.
+        val caps = read.snapshot.controlCapabilities
+        assertEquals(NikonMovieAutofocus.speedOptions, caps.options(CameraControl.MOVIE_AF_SPEED))
+        assertEquals(NikonMovieAutofocus.applyOptions, caps.options(CameraControl.MOVIE_AF_SPEED_APPLY))
     }
 
     @Test fun stillToneSemanticReadbackPreservesUnknown() {

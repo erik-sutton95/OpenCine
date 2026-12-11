@@ -3,6 +3,7 @@ package com.opencapture.opencine.nikon
 import com.opencapture.opencine.vocabulary.SessionRecoveryUi
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -209,6 +210,57 @@ class MonitorSessionRecoveryTest {
     }
 
     /** Connect outcomes in order, then [succeedNext] for every later attempt. */
+    /**
+     * #429: the body refuses OpenSession while it records (Nikon MTP spec (ZR), section 6.2). The
+     * take is safe: the coordinator holds the episode, asks every 5 s and never spends the budget.
+     */
+    @Test
+    fun `a camera refusing the session while it records holds recovery until the take ends`() = runTest {
+        val session = RecoverySession(true)
+        val pictures = pictures()
+        val coordinator = coordinator(session, pictures)
+        backgroundScope.launch { coordinator.run() }
+        runCurrent()
+        pictures.present()
+        session.reportRecording(true)
+        runCurrent()
+        assertFalse(coordinator.recoveryCameraRecording.value)
+
+        session.refuseWhileRecording = true
+        session.loseConnection()
+        runCurrent()
+        assertTrue(coordinator.recoveryCameraRecording.value, "the drop mid-take shows the recording copy")
+        advanceTimeBy(600_000)
+        runCurrent()
+        assertEquals(SessionRecoveryUi.Retrying(attempt = 1, maxAttempts = 8), coordinator.recoveryState.value)
+        assertTrue(session.connectCount in 110..125, "one ask every 5 s: ${session.connectCount}")
+
+        // The take ends: the next ask opens the session and the picture returns.
+        session.refuseWhileRecording = false
+        session.succeedNext = true
+        advanceTimeBy(5_000)
+        runCurrent()
+        pictures.present()
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals(SessionRecoveryUi.Idle, coordinator.recoveryState.value)
+        assertFalse(coordinator.recoveryCameraRecording.value)
+    }
+
+    @Test
+    fun `a drop while standing by keeps the ordinary copy`() = runTest {
+        val session = RecoverySession(true)
+        val pictures = pictures()
+        val coordinator = coordinator(session, pictures)
+        backgroundScope.launch { coordinator.run() }
+        runCurrent()
+        session.reportRecording(false)
+        session.loseConnection()
+        runCurrent()
+        assertIs<SessionRecoveryUi.Retrying>(coordinator.recoveryState.value)
+        assertFalse(coordinator.recoveryCameraRecording.value)
+    }
+
     private class RecoverySession(vararg outcomes: Boolean) : CameraSession {
         private val remainingOutcomes = ArrayDeque(outcomes.toList())
         private val mutableState =
@@ -219,6 +271,17 @@ class MonitorSessionRecoveryTest {
         override val state: StateFlow<CameraSessionState> = mutableState
         override val recordingState: StateFlow<CameraRecordingState> = mutableRecordingState
         override val cameraProperties: StateFlow<CameraPropertySnapshot> = mutableCameraProperties
+        private val mutableProgress = MutableStateFlow(CameraConnectionProgress())
+        override val connectionProgress: StateFlow<CameraConnectionProgress> = mutableProgress
+        private val mutableReported = MutableStateFlow<Boolean?>(null)
+        override val reportedRecording: StateFlow<Boolean?> = mutableReported
+
+        /** The body answers OpenSession with Access_Denied: it is recording. */
+        var refuseWhileRecording = false
+
+        fun reportRecording(recording: Boolean) {
+            mutableReported.value = recording
+        }
 
         var succeedNext = false
         var connectCount: Int = 0
@@ -227,6 +290,14 @@ class MonitorSessionRecoveryTest {
         override suspend fun connect() {
             connectCount += 1
             mutableState.value = CameraSessionState.Connecting
+            mutableProgress.value = CameraConnectionProgress(CameraConnectionPhase.DISCOVERING)
+            if (refuseWhileRecording) {
+                clearReadback()
+                mutableProgress.value =
+                    CameraConnectionProgress(CameraConnectionPhase.FAILED, failure = CameraConnectionFailure.CAMERA_RECORDING)
+                mutableState.value = CameraSessionState.Disconnected
+                return
+            }
             if (!(remainingOutcomes.removeFirstOrNull() ?: succeedNext)) {
                 clearReadback()
                 mutableState.value = CameraSessionState.Disconnected
@@ -256,6 +327,7 @@ class MonitorSessionRecoveryTest {
         private fun clearReadback() {
             mutableCameraProperties.value = CameraPropertySnapshot()
             mutableRecordingState.value = CameraRecordingState.STANDBY
+            mutableReported.value = null
         }
 
         private fun connectedState(): CameraSessionState.Connected =

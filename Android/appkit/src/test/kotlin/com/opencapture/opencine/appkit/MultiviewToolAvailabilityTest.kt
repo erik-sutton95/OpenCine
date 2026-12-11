@@ -38,4 +38,13 @@ class MultiviewToolAvailabilityTest {
         assertEquals(1, availability.cameraSettingsSlot(3, setOf(0, 1, 2)))
         assertEquals(2, availability.pictureLUTSlot(0, setOf(0, 1, 2)))
     }
+
+    @Test fun falseColorAndAudioNeedACameraThatHasThemWhileGuidesAlwaysShow() {
+        val tools = listOf(MultiviewTool.FALSE_COLOR, MultiviewTool.AUDIO, MultiviewTool.GUIDES)
+        assertEquals(listOf(MultiviewTool.GUIDES), MultiviewToolAvailability().offeredTools(tools, setOf(0)))
+        val mixed = MultiviewToolAvailability(falseColorSlots = setOf(1), audioSlots = setOf(0))
+        assertEquals(listOf(MultiviewTool.AUDIO, MultiviewTool.GUIDES), mixed.offeredTools(tools, setOf(0)))
+        assertEquals(tools, mixed.offeredTools(tools, setOf(0, 1)))
+        assertEquals(listOf(MultiviewTool.GUIDES), mixed.offeredTools(tools, setOf(2)), "a gone camera offers nothing")
+    }
 }

@@ -8,10 +8,12 @@ public struct AddSetupOption: Equatable, Identifiable, Sendable {
     public var detail: String
     public var actionTitle: String
     public var enabled: Bool
+    /// A short word beside the title ("Best", "Suggested"): `RouteBadges`.
+    public var badge: String?
 
     public init(
         id: String, kind: RouteKind, title: String, detail: String, actionTitle: String,
-        enabled: Bool = true
+        enabled: Bool = true, badge: String? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -19,6 +21,7 @@ public struct AddSetupOption: Equatable, Identifiable, Sendable {
         self.detail = detail
         self.actionTitle = actionTitle
         self.enabled = enabled
+        self.badge = badge
     }
 }
 

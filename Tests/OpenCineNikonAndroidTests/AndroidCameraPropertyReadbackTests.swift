@@ -1,3 +1,4 @@
+import Foundation
 import OpenCineNikon
 import Testing
 
@@ -137,6 +138,23 @@ struct AndroidCameraPropertyReadbackTests {
         #expect(fields["options.iris"] != nil)
         #expect(fields["options.advertisedIris"] == nil)
         #expect(server.receivedPropertyWrites().isEmpty)
+    }
+
+    @Test func timecodeSettingsCrossToKotlinAsLabels() throws {
+        let server = try FakeZRServer()
+        defer { server.stop() }
+        server.setCameraProperty(.recordTimeCodes, data: Data([2]))
+        server.setCameraProperty(.countUpMethod, data: Data([1]))
+        server.setCameraProperty(.dropFrame, data: Data([0]))
+        server.setCameraProperty(.timeCodeOrigin, data: Data([5, 0, 0, 0, 1, 10, 0, 0, 0]))
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        let readback = session.refreshAndroidPropertySnapshot(.bootstrap)
+        let fields = wireFields(AndroidCameraPropertyReadbackWire.encode(readback))
+        #expect(fields["recordTimecode"] == "On + HDMI")
+        #expect(fields["timecodeCountUp"] == "Free Run")
+        #expect(fields["timecodeDropFrame"] == "Off")
+        #expect(fields["timecodeOrigin"] == "10:00:00:00")
     }
 
     @Test func storageInfoResponseUsesOneCardSnapshotAcrossACardSwap() throws {

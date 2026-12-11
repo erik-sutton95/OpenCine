@@ -1,7 +1,11 @@
-/// ISO picker layout and recording-lock rules for Nikon ZR dual-base sensitivity.
+/// ISO picker layout and recording-lock rules for Nikon movie sensitivity.
 ///
-/// R3D NE exposes separate low/high base ISO circuits in the UI; other codecs keep dual-base
-/// hardware but auto-switch the circuit, so the operator sees one drum with native-base markers.
+/// The drum is the body's own list for the codec (OpenCine #433): its MovieExposureIndex 0xD1AA
+/// descriptor in every codec but R3D NE, and in R3D NE (ZR only) the dual-base MovieISOSensitivity
+/// 0x0001D09E descriptor, which describes only the active base circuit. Both follow the codec, tone
+/// and ISO step (Nikon MTP spec (ZR)). The ZR-shaped ladders below stand in while the body lists
+/// none. R3D NE shows separate low/high base circuits; other codecs auto-switch the circuit, so a ZR
+/// sees one drum with both native bases marked and other bodies see no marks.
 public enum ISOPickerPolicy: Sendable {
     /// Low-base ISO steps (200–3200).
     public static let lowBaseOptions: [String] = [
@@ -104,14 +108,49 @@ public enum ISOPickerPolicy: Sendable {
         isR3DNECodec(codec) && isRecording
     }
 
-    /// Star markers for the active layout. Dual-base marks one native base per circuit tab;
-    /// unified / Auto ISO marks both native bases on the single drum.
-    public static func markedValues(codec: String, modeIndex: Int) -> Set<String> {
+    /// Star markers for the active layout. Dual-base (a ZR in R3D NE) marks one native base per
+    /// circuit tab; the single drum marks both native bases only on a ZR, since 800 and 6400 are
+    /// the ZR's and no other body's.
+    public static func markedValues(codec: String, modeIndex: Int, cameraName: String?)
+        -> Set<String>
+    {
         if showsDualBaseCircuits(codec: codec) {
             guard modeIndex == 0 || modeIndex == 1 else { return [] }
             return [modeIndex == 0 ? lowBaseMarker : highBaseMarker]
         }
-        return [lowBaseMarker, highBaseMarker]
+        return marksNativeBases(cameraName: cameraName) ? [lowBaseMarker, highBaseMarker] : []
+    }
+
+    /// True for a ZR, the only body whose native bases (800 and 6400) the drum marks.
+    public static func marksNativeBases(cameraName: String?) -> Bool {
+        guard let cameraName else { return false }
+        return ZCameraBodyGeneration.matchedToken(fromCameraName: cameraName)?.token == "ZR"
+    }
+
+    /// The descriptor that lists the codec's movie ISO values: dual-base MovieISOSensitivity in
+    /// R3D NE, MovieExposureIndex otherwise (the body refuses each in the other's codecs).
+    public static func descriptorProperty(codec: String) -> PTPPropertyCode {
+        showsDualBaseCircuits(codec: codec) ? .movieISOSensitivity : .movieExposureIndex
+    }
+
+    /// The body's ISO list (a 0xD1AA, 0x0001D09E or ExposureIndexEx 0xD0B4 descriptor) as drum
+    /// labels: whole ISO values, low to high, each once. The descriptor already follows the codec,
+    /// tone and step, so nothing is trimmed to a range.
+    public static func labels(advertised raw: [UInt32]) -> [String] {
+        Set(raw.filter { $0 > 0 }).sorted().map(String.init)
+    }
+
+    /// The body's list for a tab, or nil when it lists none. A dual-base tab takes it only when
+    /// every value sits inside that circuit's ladder range: the body describes only its active
+    /// circuit, so a list read before a base switch belongs to the other tab.
+    static func bodyList(_ advertised: [String]?, circuit: [String]?) -> [String]? {
+        guard let advertised, !advertised.isEmpty else { return nil }
+        guard let circuit,
+            let low = circuit.first.flatMap({ UInt32($0) }),
+            let high = circuit.last.flatMap({ UInt32($0) })
+        else { return advertised }
+        let fits = advertised.allSatisfy { UInt32($0).map { (low...high).contains($0) } ?? false }
+        return fits ? advertised : nil
     }
 
     /// Subtitle shown under the ISO picker header.
@@ -172,19 +211,24 @@ public enum ISOPickerPolicy: Sendable {
         return []
     }
 
-    /// Options for the active ISO layout and mode tab.
+    /// Options for the active ISO layout and mode tab: the body's list for the codec
+    /// (`advertised`), else the tab's ladder.
     ///
-    /// When Auto is driving a value outside the fixed ladder (e.g. 51200), `includingLiveISO`
-    /// injects it so the locked drum can centre on the body's working sensitivity.
+    /// When Auto is driving a value outside the list (e.g. 51200), `includingLiveISO` injects it
+    /// so the locked drum can centre on the body's working sensitivity.
     public static func options(
         codec: String,
         modeIndex: Int,
-        includingLiveISO: String? = nil
+        includingLiveISO: String? = nil,
+        advertised: [String]? = nil
     ) -> [String] {
         let modes = pickerModes(codec: codec)
-        var base =
+        let ladder =
             (!modes.isEmpty && modes.indices.contains(modeIndex))
             ? modes[modeIndex].options : unifiedOptions
+        var base =
+            bodyList(advertised, circuit: showsDualBaseCircuits(codec: codec) ? ladder : nil)
+            ?? ladder
         if let live = includingLiveISO?.trimmingCharacters(in: .whitespacesAndNewlines),
             !live.isEmpty,
             live.allSatisfy(\.isNumber),

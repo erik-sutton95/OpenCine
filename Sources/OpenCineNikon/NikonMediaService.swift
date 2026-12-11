@@ -519,7 +519,8 @@ import OpenCineMedia
         let proxies = MediaClipFilename.playableProxyStems(in: filenames)
         guard
             filenames.contains(where: {
-                MediaClipFilename.isR3D($0) && !proxies.contains(MediaClipFilename.stem(of: $0))
+                MediaClipFilename.isRawVideoMaster($0)
+                    && !proxies.contains(MediaClipFilename.stem(of: $0))
             }),
             let videos = try await owner.handles(formats: MediaObjectFormats.video, cursor: self)
         else {

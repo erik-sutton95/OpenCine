@@ -1827,12 +1827,13 @@ public final class com/opencapture/opencine/core/MultiviewAutoLUT {
 
 public final class com/opencapture/opencine/core/MultiviewCameraPolicy {
 	public static final field Companion Lcom/opencapture/opencine/core/MultiviewCameraPolicy$Companion;
-	public fun <init> (ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getDiscoversByProbe ()Z
 	public final fun hasPreview (Ljava/lang/Object;)Z
 	public final fun hostKey (Ljava/lang/String;)Ljava/lang/String;
 	public final fun qualification (Ljava/lang/Object;Z)Lcom/opencapture/opencine/core/MulticamQualification;
+	public final fun seenNearby (Ljava/lang/Object;)Z
 }
 
 public final class com/opencapture/opencine/core/MultiviewCameraPolicy$Companion {
@@ -1988,9 +1989,14 @@ public final class com/opencapture/opencine/core/NearbyCamera {
 }
 
 public abstract interface class com/opencapture/opencine/core/NearbyCameraScanner {
+	public fun getSightingLifetimeMillis ()Ljava/lang/Long;
 	public abstract fun scan (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun stop ()V
 	public abstract fun waitUntilReady (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/opencapture/opencine/core/NearbyCameraScanner$DefaultImpls {
+	public static fun getSightingLifetimeMillis (Lcom/opencapture/opencine/core/NearbyCameraScanner;)Ljava/lang/Long;
 }
 
 public final class com/opencapture/opencine/core/ObservationOrigin : java/lang/Enum {
@@ -3212,6 +3218,7 @@ public final class com/opencapture/opencine/motion/LevelReading {
 	public static final field SMOOTHING D
 	public static final field STALE_AFTER D
 	public fun <init> ()V
+	public final fun ingest (DDD)V
 	public final fun ingest (Lcom/opencapture/opencine/motion/WorldLevel$Quat;D)V
 	public final fun mode (DZ)Lcom/opencapture/opencine/motion/LevelMode;
 	public final fun pitchDeg (D)Ljava/lang/Double;
@@ -3406,6 +3413,7 @@ public final class com/opencapture/opencine/motion/SnapOutcome$Pending : com/ope
 
 public final class com/opencapture/opencine/motion/WorldLevel {
 	public static final field INSTANCE Lcom/opencapture/opencine/motion/WorldLevel;
+	public final fun gravity (DD)Lcom/opencapture/opencine/motion/WorldLevel$Vec;
 	public final fun gravity (Lcom/opencapture/opencine/motion/WorldLevel$Quat;)Lcom/opencapture/opencine/motion/WorldLevel$Vec;
 }
 

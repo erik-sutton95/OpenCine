@@ -40,11 +40,13 @@ public struct MonitorAssistPolicy: Equatable, Sendable {
         image.peaking || image.zebra || image.falseColor
             || image.lutDimension >= 2 || image.desqueezeFactor > 1.001
     }
+    /// Peaking's mono background greys the picture itself, so it replaces the identity like a LUT.
     public var replacesIdentityFeed: Bool {
         image.lutDimension >= 2 || image.desqueezeFactor > 1.001
+            || (image.peaking && image.peakingMonoBackground)
     }
     public var needsOverlayFeed: Bool {
-        needsGPUFeed && image.lutDimension < 2 && image.desqueezeFactor <= 1.001
+        needsGPUFeed && !replacesIdentityFeed
     }
     public var needsScopes: Bool {
         histogram || waveform || parade || vectorscope || trafficLights || ndMeter || evMeter
