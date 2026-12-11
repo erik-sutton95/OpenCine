@@ -22,7 +22,6 @@ import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.MonitorZebraPaint
 import com.opencapture.opencine.media.MonitorZebraMidtoneTarget
 import com.opencapture.opencine.media.MonitorTrafficLightsDisplay
-import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.ScopeDisplayScale
 import kotlin.test.Test
 import kotlin.test.assertEquals
