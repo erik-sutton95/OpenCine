@@ -35,6 +35,33 @@ public struct MonitorSettingsProcessingSource {
     }
 }
 
+/// The Link tab's Link Speed card (#464, Kotlin `MonitorSettingsLinkSpeedSource`): the session's
+/// card read speed (`MediaReadSpeedLog.readout`) and the Test Link Speed button. The app owns
+/// the reads; this only shows them.
+public struct MonitorSettingsLinkSpeedSource {
+    let readout: String?
+    let status: String?
+    let isTesting: Bool
+    let canTest: Bool
+    let test: () -> Void
+    /// - Parameters:
+    ///   - readout: the measured reading, nil until a read counted.
+    ///   - status: why the last test gave no reading (no clip, a failed read); shown over `readout`.
+    ///   - canTest: false while the link cannot read the card (no camera, recording, transfers).
+    public init(readout: String?, status: String? = nil, isTesting: Bool, canTest: Bool,
+        test: @escaping () -> Void) {
+        self.readout = readout; self.status = status; self.isTesting = isTesting; self.canTest = canTest
+        self.test = test
+    }
+
+    /// What the Card Read Speed row shows, the same on every app.
+    public var value: String { isTesting ? "Testing…" : status ?? readout ?? "Not measured" }
+
+    /// Card Read Speed help, the same on every app (Kotlin `MONITOR_LINK_SPEED_HELP`).
+    public static let help =
+        "Card reads over this link: the latest, its class and the session peak. Test reads the start of the largest clip on the card; downloads update it too. USB 3 reads 45 MB/s or more. Wi-Fi is fast from 8 MB/s and constrained under 3 MB/s."
+}
+
 /// Connection facts and the optional processing card, with no transport ownership.
 public struct MonitorSettingsLinkSource {
     let transport: String, transportHelp: String, phase: String, phaseHelp: String
@@ -47,6 +74,7 @@ public struct MonitorSettingsLinkSource {
     let sourceGroups: [MonitorSettingsSourceGroup]
     let healthScore: Int?
     let healthCaption: String?
+    private(set) var linkSpeed: MonitorSettingsLinkSpeedSource?
     public init(transport: String, transportHelp: String, phase: String, phaseHelp: String,
         network: String?, networkHelp: String, signalBars: Int?, saved: [MonitorSavedCameraSummary],
         savedHelp: String, processing: MonitorSettingsProcessingSource? = nil,
@@ -63,6 +91,13 @@ public struct MonitorSettingsLinkSource {
         self.network = network; self.networkHelp = networkHelp; self.signalBars = signalBars
         self.saved = nil; self.savedHelp = ""; self.processing = nil
         self.sourceGroups = []; self.healthScore = nil; self.healthCaption = nil
+    }
+
+    /// This link with the Link Speed card after the connection facts (`nil` leaves it out).
+    public func withLinkSpeed(_ source: MonitorSettingsLinkSpeedSource?) -> Self {
+        var copy = self
+        copy.linkSpeed = source
+        return copy
     }
 }
 
@@ -467,7 +502,7 @@ public struct MonitorSettingsAssistSource<Looks: MonitorLookProvider> {
 /// Every row the one settings body draws (A2-35). Each tab lists its rows from the configured
 /// domains, so every call form and the shared scene render the same rows for the same values.
 enum MonitorSettingsRow: String, Hashable, Sendable {
-    case linkHealth, connection, processing, savedCameras, sourceGroups
+    case linkHealth, connection, linkSpeed, processing, savedCameras, sourceGroups
     case sharingUnavailable, sharing, watchers, watchFeed, liveStream
     case assistTools, assistPanels, exposureMeter, look
     case cameraPresets, gyro, safety, input, gimbal, joystick, controller
@@ -646,7 +681,8 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     func rows(_ tab: MonitorSettingsTab, library: Bool) -> [MonitorSettingsRow] {
         switch tab {
         case .link:
-            return [.linkHealth, .connection] + (link.processing?.group == nil ? [] : [.processing])
+            return [.linkHealth, .connection] + (link.linkSpeed == nil ? [] : [.linkSpeed])
+                + (link.processing?.group == nil ? [] : [.processing])
                 + (link.saved == nil ? [] : [.savedCameras]) + (link.sourceGroups.isEmpty ? [] : [.sourceGroups])
         case .sharing:
             let stream: [MonitorSettingsRow] = liveStream == nil ? [] : [.liveStream]

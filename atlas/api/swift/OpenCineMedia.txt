@@ -113,6 +113,11 @@ case MediaDeleteOutcome.accepted
 case MediaDeleteOutcome.refused
 case MediaDeleteOutcome.unknown
 case MediaDeleteOutcome.unsupported
+case MediaLinkClass.constrainedWiFi
+case MediaLinkClass.fastWiFi
+case MediaLinkClass.typicalWiFi
+case MediaLinkClass.usb2
+case MediaLinkClass.usb3
 case MediaRepresentationRole.original
 case MediaRepresentationRole.proxy
 case MediaServiceError.refused
@@ -313,6 +318,8 @@ enum Log3G10
 enum MediaAssetKind: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MediaCacheEviction
 enum MediaDeleteOutcome: Equatable, Hashable, Sendable
+enum MediaLinkClass: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum MediaLinkSpeedTest
 enum MediaRepresentationRole: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MediaServiceError: Equatable, Error, Hashable, Sendable
 enum MediaTransferRate: Equatable, Sendable
@@ -424,6 +431,8 @@ func MediaByteSink.write(_: Foundation.Data) async throws -> ()
 func MediaCatalog.applying(_: MediaCatalogDelta) -> MediaCatalog
 func MediaCatalogCursor.close() -> ()
 func MediaCatalogCursor.next() async throws -> MediaCatalogDelta?
+func MediaReadSpeedLog.record(bytes: Swift.UInt64, seconds: Swift.Double, overUSB: Swift.Bool) -> Swift.UInt64?
+func MediaReadSpeedLog.reset() -> ()
 func MediaTransferProgressSink.expectedByteCount(_: Swift.UInt64?) async throws -> ()
 func MediaTransferRateEstimator.rate(at: OpenCineCore.MonotonicInstant) -> MediaTransferRate
 func MediaTransferRateEstimator.record(totalBytes: Swift.UInt64, at: OpenCineCore.MonotonicInstant) -> ()
@@ -557,6 +566,7 @@ init MediaCatalog(assets: [MediaAsset], volumes: [OpenCineCore.StorageVolume]?, 
 init MediaCatalogDelta(reset: Swift.Bool, upserts: [MediaAsset], removed: [MediaAssetID], volumes: [OpenCineCore.StorageVolume]?, complete: Swift.Bool)
 init MediaDeleteResult(asset: MediaAssetID, outcome: MediaDeleteOutcome)
 init MediaPixelSize(width: Swift.Int, height: Swift.Int)
+init MediaReadSpeedLog()
 init MediaRepresentation(id: MediaRepresentationID, role: MediaRepresentationRole, byteCount: Swift.UInt64?)
 init MediaRepresentationID(_: Swift.String)
 init MediaRepresentationID(rawValue: Swift.String)
@@ -918,6 +928,10 @@ static func Log3G10.decode(_: Swift.Double) -> Swift.Double
 static func Log3G10.encode(_: Swift.Double) -> Swift.Double
 static func MediaCacheEviction.victims(_: [MediaCacheEvictionEntry<Key>], limitBytes: Swift.UInt64)<Key where Key : Swift.Hashable, Key : Swift.Sendable> -> [Key]
 static func MediaCacheLimit.clearedSummary(freedBytes: Swift.UInt64) -> Swift.String
+static func MediaLinkClass.classify(bytesPerSecond: Swift.UInt64, overUSB: Swift.Bool) -> MediaLinkClass
+static func MediaLinkSpeedTest.readLength(objectBytes: Swift.UInt64, overUSB: Swift.Bool) -> Swift.UInt64
+static func MediaLinkSpeedTest.sampleBytes(overUSB: Swift.Bool) -> Swift.UInt64
+static func MediaLinkSpeedTest.sourceIndex(sizes: [Swift.UInt64]) -> Swift.Int?
 static func MediaTransferRate.caption(fraction: Swift.Double?, rate: Swift.String?) -> Swift.String?
 static func MediaTransferRate.label(bytesPerSecond: Swift.UInt64) -> Swift.String
 static func MonitorAnamorphicDesqueeze.aspect(sourceAspect: Swift.Double?, enabled: Swift.Bool, factor: Swift.Double, direction: MonitorDesqueezeDirection) -> Swift.Double?
@@ -1098,6 +1112,16 @@ static let LiveZebra.midtoneHalfWidthIRE: Swift.Double
 static let LiveZebra.midtoneIRE: Swift.Double
 static let MediaCacheLimit.choices: [MediaCacheLimit]
 static let MediaCacheLimit.standard: MediaCacheLimit
+static let MediaLinkClass.fastWiFiFloor: Swift.UInt64
+static let MediaLinkClass.typicalWiFiFloor: Swift.UInt64
+static let MediaLinkClass.usb3Floor: Swift.UInt64
+static let MediaLinkSpeedTest.needsLargerClip: Swift.String
+static let MediaLinkSpeedTest.needsListing: Swift.String
+static let MediaLinkSpeedTest.readFailed: Swift.String
+static let MediaLinkSpeedTest.readTooShort: Swift.String
+static let MediaLinkSpeedTest.timeLimit: Swift.Duration
+static let MediaReadSpeedLog.minimumBytes: Swift.UInt64
+static let MediaReadSpeedLog.minimumSeconds: Swift.Double
 static let MediaTransferRateEstimator.earlyTime: Swift.Duration
 static let MediaTransferRateEstimator.settleBytes: Swift.UInt64
 static let MediaTransferRateEstimator.settleTime: Swift.Duration
@@ -1228,6 +1252,7 @@ struct MediaCatalog: Equatable, Sendable
 struct MediaCatalogDelta: Equatable, Sendable
 struct MediaDeleteResult: Equatable, Sendable
 struct MediaPixelSize: Decodable, Encodable, Equatable, Sendable
+struct MediaReadSpeedLog: Equatable, Sendable
 struct MediaRepresentation: Decodable, Encodable, Equatable, Sendable
 struct MediaRepresentationID: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 struct MediaTransferPlan: Sendable
@@ -1596,6 +1621,12 @@ var LiveFalseColorScale.edgeSoftness: Swift.Double
 var LiveFalseColorScale.usesSceneStops: Swift.Bool
 var MediaCacheLimit.bytes: Swift.UInt64
 var MediaCacheLimit.label: Swift.String
+var MediaLinkClass.label: Swift.String
+var MediaReadSpeedLog.latest: Swift.UInt64?
+var MediaReadSpeedLog.linkClass: MediaLinkClass?
+var MediaReadSpeedLog.overUSB: Swift.Bool?
+var MediaReadSpeedLog.peak: Swift.UInt64?
+var MediaReadSpeedLog.readout: Swift.String?
 var MediaTransferRate.label: Swift.String?
 var MonitorAudioMeterChannel.levelDB: Swift.Double
 var MonitorAudioMeterChannel.peakAge: Swift.Double
