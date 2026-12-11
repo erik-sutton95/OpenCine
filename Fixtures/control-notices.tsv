@@ -14,3 +14,4 @@ unavailable	cameraControlled	Shutter	Shutter: Controlled by the camera in this m
 unavailable	readOnlyInMode	Iris	Iris: Read-only in the camera's current mode.	
 unavailable	setOnCameraDial	Mode	Mode: Set on the camera dial.	
 unavailable	lockedWhileRecording	ISO	ISO: Locked while recording.	
+unavailable	noEffectInMode	EV	EV: No effect in the camera's current mode.	
