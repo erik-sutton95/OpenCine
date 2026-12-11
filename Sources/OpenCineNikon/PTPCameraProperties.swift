@@ -837,10 +837,12 @@ public enum PTPCameraPropertyDecoders {
         }
     }
 
-    /// Inverse of `stillShutterLabel` for the SHUTTER picker's writable forms: `"Bulb"`, whole
-    /// seconds (`"30s"` → 30 « 16 | 1), and fractions (`"1/250"` → 1 « 16 | 250).
+    /// Inverse of `stillShutterLabel` for the SHUTTER picker's writable forms: `"Bulb"`, `"Time"`
+    /// (offered in M where the body lists it, #459), whole seconds (`"30s"` → 30 « 16 | 1), and
+    /// fractions (`"1/250"` → 1 « 16 | 250).
     public static func stillShutterRaw(for label: String) -> UInt32? {
         if label == "Bulb" { return 0xFFFF_FFFF }
+        if label == "Time" { return 0xFFFF_FFFD }
         if label.hasSuffix("s"), let seconds = UInt32(label.dropLast()),
             seconds <= UInt32(UInt16.max)
         {
