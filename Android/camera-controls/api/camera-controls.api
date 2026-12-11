@@ -1563,8 +1563,8 @@ public final class com/opencapture/opencine/cameracontrols/MirrorAssist {
 }
 
 public final class com/opencapture/opencine/cameracontrols/MonitorAssistClusterKt {
-	public static final fun MonitorAssistCluster (Lcom/opencapture/opencine/appkit/MonitorToolUsagePreferences;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function0;ZZZLkotlin/jvm/functions/Function1;JLjava/util/Set;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;III)V
-	public static final fun MonitorAssistCluster (Lcom/opencapture/opencine/cameracontrols/OperatorPreferenceStore;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function0;ZZZLkotlin/jvm/functions/Function1;JLjava/util/Set;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;III)V
+	public static final fun MonitorAssistCluster (Lcom/opencapture/opencine/appkit/MonitorToolUsagePreferences;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function0;ZZZLkotlin/jvm/functions/Function1;JLjava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;III)V
+	public static final fun MonitorAssistCluster (Lcom/opencapture/opencine/cameracontrols/OperatorPreferenceStore;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function0;ZZZLkotlin/jvm/functions/Function1;JLjava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class com/opencapture/opencine/cameracontrols/MonitorAssistPanelPlacement {

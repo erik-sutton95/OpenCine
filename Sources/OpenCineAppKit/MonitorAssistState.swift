@@ -97,9 +97,13 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
     public var guideMask = false
     /// Action safe and title safe lines inside each frame line (GUIDES options).
     public var guideSafeAreas = MonitorGuideSafeAreas.standard
+    /// Guide opacity, matte opacity, frame scale and the custom ratio (GUIDES options).
+    public var guideStyle = MonitorGuideStyle.standard
     public var gridThirds = true
     public var gridPhi = false
     public var gridDiagonal = false
+    /// The 4x4 grid row (`MonitorGridOption.fourByFourTitle`).
+    public var gridFourByFour = false
     public var peakingColor: MonitorPeakingColor = .red
     public var peakingSensitivity: MonitorPeakingSense = .medium
     public var falseColorScale: MonitorFalseColorSelection = .sceneStops

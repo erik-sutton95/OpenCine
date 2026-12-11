@@ -111,6 +111,38 @@ import Testing
         #expect(older.guideSafeAreas == .standard)
     }
 
+    /// Issue #465. Kotlin mirror: MonitorAssistStateBehaviorTest `guideStyleAndFourByFourPersistAndOldSizesMove`.
+    @Test func guideStyleAndFourByFourPersistAndOldSizesMove() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let state = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(state.guideStyle == .standard && !state.gridFourByFour)
+        state.guideStyle = MonitorGuideStyle(opacity: 50, maskOpacity: 75, frameScale: 90, customRatio: 2.2)
+        state.gridFourByFour = true
+        state.toggleGuide(.cinema)
+        state.toggleGuide(.custom)
+        state.toggleGuide(.hd)
+        let restored = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(restored.guideStyle == MonitorGuideStyle(opacity: 50, maskOpacity: 75, frameScale: 90, customRatio: 2.2))
+        #expect(restored.gridFourByFour)
+        #expect(restored.selectedGuides == [.custom, .hd] && restored.guideAspect == .hd)
+
+        // Settings saved before #465 keep the standard style, no 4x4, and move untouched sizes.
+        let stored = try #require(defaults.data(forKey: "assist"))
+        var object = try #require(try JSONSerialization.jsonObject(with: stored) as? [String: Any])
+        object["guideStyle"] = nil
+        object["gridFourByFour"] = nil
+        object["guideSafeAreas"] = ["actionSafe": false, "actionPercent": 90, "titleSafe": false, "titlePercent": 80]
+        defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
+        let older = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(older.guideStyle == .standard && !older.gridFourByFour)
+        #expect(older.guideSafeAreas == .standard)
+    }
+
     @Test func legacySelectionsDoNotExpandTheCurrentCatalog() throws {
         guard #available(macOS 14, *) else { return }
         #expect(MonitorAssistTool.allCases.count == 18)

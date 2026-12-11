@@ -1094,7 +1094,7 @@ static func CaptureReadoutAdmission.retainedDrum(_: CaptureSheet?, isPhoto: Swif
 static func CaptureVideoFormatChoices.make(available: [OpenCineCameraVocabulary.VideoFormat], current: OpenCineCameraVocabulary.VideoFormat?) -> [CaptureFormatChoice<OpenCineCameraVocabulary.VideoFormat>]
 static func ChromeEditSectionBoundsKey.reduce(value: [Section : CoreFoundation.CGRect], nextValue: () -> [Section : CoreFoundation.CGRect])<Section where Section : Swift.Hashable> -> ()
 static func CrosshairAssist.longPressMenu(assist: OpenCineAppKit.MonitorAssistState<Looks>, compact: Swift.Bool)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> CrosshairLongPressMenu
-static func CrosshairAssist.overlay(feed: CoreFoundation.CGRect) -> MonitorUI.MonitorFeedCrosshair
+static func CrosshairAssist.overlay(feed: CoreFoundation.CGRect, style: MonitorPresentation.MonitorGuideStyle) -> MonitorUI.MonitorFeedCrosshair
 static func DesqueezeAssist.longPressMenu(assist: OpenCineAppKit.MonitorAssistState<Looks>, haptics: OperatorHaptics)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> some SwiftUI.View
 static func DesqueezeAssist.presentationRect(sourceSize: CoreFoundation.CGSize, in: CoreFoundation.CGRect, effects: OpenCineMedia.MonitorFrameEffects) -> CoreFoundation.CGRect
 static func DesqueezeAssist.snap(_: Swift.Double) -> Swift.Double
@@ -1127,11 +1127,13 @@ static func FeedStressReconnect.observed(isLive: Swift.Bool) -> FeedStressReconn
 static func GimbalStick.chromeSampleRegion(stick: MonitorPresentation.MonitorLayoutRegion, feed: MonitorPresentation.MonitorLayoutRegion) -> MonitorPresentation.MonitorLayoutRegion?
 static func GimbalStickLuma.mean(_: CoreVideo.CVPixelBuffer, region: MonitorPresentation.MonitorLayoutRegion) -> Swift.Double?
 static func GridAssist.longPressMenu(assist: OpenCineAppKit.MonitorAssistState<Looks>, haptics: OperatorHaptics)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> some SwiftUI.View
-static func GridAssist.overlay(feed: CoreFoundation.CGRect, thirds: Swift.Bool, phi: Swift.Bool, diagonal: Swift.Bool) -> some SwiftUI.View
+static func GridAssist.overlay(feed: CoreFoundation.CGRect, thirds: Swift.Bool, phi: Swift.Bool, diagonal: Swift.Bool, fourByFour: Swift.Bool, style: MonitorPresentation.MonitorGuideStyle) -> some SwiftUI.View
 static func GridAssist.segments(in: CoreFoundation.CGRect, thirds: Swift.Bool, phi: Swift.Bool, diagonal: Swift.Bool) -> [MonitorUI.MonitorGridSegment]
+static func GuidesAssist.chipBadge(_: OpenCineAppKit.MonitorAssistState<Looks>)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> Swift.String
 static func GuidesAssist.longPressMenu(_: OpenCineAppKit.MonitorAssistState<Looks>, haptics: OperatorHaptics)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> some SwiftUI.View
 static func GuidesAssist.longPressMenu(assist: OpenCineAppKit.MonitorAssistState<Looks>, haptics: OperatorHaptics)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> some SwiftUI.View
 static func GuidesAssist.overlay(feed: CoreFoundation.CGRect, assist: OpenCineAppKit.MonitorAssistState<Looks>, fallback: MonitorPresentation.MonitorGuideAspect)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> some SwiftUI.View
+static func GuidesAssist.primary(_: OpenCineAppKit.MonitorAssistState<Looks>)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorPresentation.MonitorGuideAspect
 static func GuidesAssist.rectForRatio(_: CoreFoundation.CGRect, _: CoreGraphics.CGFloat) -> CoreFoundation.CGRect
 static func GuidesAssist.summaryLabel(for: Swift.Set<MonitorPresentation.MonitorGuideAspect>) -> Swift.String
 static func GyroCopy.block(_: OpenCineGyro.GyroCalibrationBlock) -> Swift.String

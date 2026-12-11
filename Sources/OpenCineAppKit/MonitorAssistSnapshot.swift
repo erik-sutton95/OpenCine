@@ -10,9 +10,11 @@ public struct MonitorAssistSnapshot: Codable {
     public var guideMask: Bool
     /// Optional so settings saved before safe areas still decode (both off).
     public var guideSafeAreas: MonitorGuideSafeAreas?
+    public var guideStyle: MonitorGuideStyle?
     public var gridThirds: Bool
     public var gridPhi: Bool
     public var gridDiagonal: Bool
+    public var gridFourByFour: Bool?
     public var peakingColor: String
     public var peakingSensitivity: String
     public var falseColorScale: String
@@ -45,9 +47,11 @@ public struct MonitorAssistSnapshot: Codable {
         selectedGuides = s.selectedGuides.map(\.rawValue)
         guideMask = s.guideMask
         guideSafeAreas = s.guideSafeAreas
+        guideStyle = s.guideStyle
         gridThirds = s.gridThirds
         gridPhi = s.gridPhi
         gridDiagonal = s.gridDiagonal
+        gridFourByFour = s.gridFourByFour
         peakingColor = s.peakingColor.rawValue
         peakingSensitivity = s.peakingSensitivity.rawValue
         falseColorScale = s.falseColorScale.rawValue
@@ -99,9 +103,11 @@ public struct MonitorAssistSnapshot: Codable {
         s.selectedGuides = restored.isEmpty ? [s.guideAspect] : restored
         s.guideMask = guideMask
         s.guideSafeAreas = guideSafeAreas ?? .standard
+        s.guideStyle = guideStyle ?? .standard
         s.gridThirds = gridThirds
         s.gridPhi = gridPhi
         s.gridDiagonal = gridDiagonal
+        s.gridFourByFour = gridFourByFour ?? false
         s.peakingColor = MonitorPeakingColor(rawValue: peakingColor) ?? .red
         s.peakingSensitivity = MonitorPeakingSense(rawValue: peakingSensitivity) ?? .medium
         s.falseColorScale = MonitorFalseColorSelection(rawValue: falseColorScale) ?? .sceneStops

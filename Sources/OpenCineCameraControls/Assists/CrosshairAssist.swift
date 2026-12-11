@@ -34,8 +34,8 @@
 
         /// Reference monitor `FeedCrosshairView` - two 40×1.4 rectangles, white 65%, feed centre.
         @MainActor
-        public static func overlay(feed: CGRect) -> MonitorFeedCrosshair {
-            MonitorFeedCrosshair(feed: feed)
+        public static func overlay(feed: CGRect, style: MonitorGuideStyle = .standard) -> MonitorFeedCrosshair {
+            MonitorFeedCrosshair(feed: feed, style: style)
         }
     }
 

@@ -529,7 +529,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     private var trayTools: [MonitorToolItem] {
         var items = tools.map { MonitorToolItem(id: $0.rawValue, title: $0.rawValue,
             enabled: assist.isOn($0), hasOptions: $0.hasConfiguration || assists.signalOptions.offers($0),
-            accessibilityLabel: $0.title) }
+            accessibilityLabel: $0.title, badge: $0 == .guides ? GuidesAssist.chipBadge(assist) : nil) }
         // Reference is a host-owned comparison, not a `MonitorAssistTool`: it joins the tray
         // only when the app supplies it (docs/ui/README.md, Reference).
         if let reference = cameraViews.reference {

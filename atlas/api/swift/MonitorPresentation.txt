@@ -120,6 +120,7 @@ case MonitorGuideAspect.academy
 case MonitorGuideAspect.cinema
 case MonitorGuideAspect.cinema235
 case MonitorGuideAspect.cinema276
+case MonitorGuideAspect.custom
 case MonitorGuideAspect.euro
 case MonitorGuideAspect.feed
 case MonitorGuideAspect.hd
@@ -127,6 +128,7 @@ case MonitorGuideAspect.imax
 case MonitorGuideAspect.portrait
 case MonitorGuideAspect.social
 case MonitorGuideAspect.square
+case MonitorGuideAspect.threeTwo
 case MonitorGuideAspect.twoK
 case MonitorGuideAspect.vertical
 case MonitorGuideAspect.wide
@@ -331,6 +333,7 @@ enum MonitorFeedLayout
 enum MonitorGlassDensity: CaseIterable, Equatable, Hashable, Sendable
 enum MonitorGridOption: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorGuideAspect: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
+enum MonitorGuideCustomRatio
 enum MonitorGuideFamily: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorGuideMaskPolicy: Equatable, Hashable, Sendable
 enum MonitorGuideSafeAreaKind: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
@@ -442,10 +445,20 @@ func MonitorFloatingDrag.move(to: Position)<Position where Position : Swift.Equa
 func MonitorFocusAccessoryLayout.frame(center: MonitorScopePoint) -> MonitorRect
 func MonitorFocusAccessoryLayout.stored(center: MonitorScopePoint) -> MonitorScopeStoredCenter
 func MonitorFrameEffects.withInspectorDemand(_: MonitorAssistSelection?) -> OpenCineMedia.MonitorFrameEffects
+func MonitorGuideAspect.aspectRatio(custom: Swift.Double) -> Swift.Double
+func MonitorGuideAspect.label(custom: Swift.Double) -> Swift.String
+func MonitorGuideAspect.shortLabel(custom: Swift.Double) -> Swift.String
+func MonitorGuideSafeAreas.encode(to: any Swift.Encoder) throws -> ()
 func MonitorGuideSafeAreas.isOn(_: MonitorGuideSafeAreaKind) -> Swift.Bool
 func MonitorGuideSafeAreas.percent(_: MonitorGuideSafeAreaKind) -> Swift.Int
 func MonitorGuideSafeAreas.set(_: MonitorGuideSafeAreaKind, on: Swift.Bool) -> ()
 func MonitorGuideSafeAreas.set(_: MonitorGuideSafeAreaKind, percent: Swift.Int) -> ()
+func MonitorGuideStyle.alpha(_: Swift.Double) -> Swift.Double
+func MonitorGuideStyle.scaled(_: MonitorRect) -> MonitorRect
+func MonitorGuideStyle.setCustomRatio(_: Swift.Double) -> ()
+func MonitorGuideStyle.setFrameScale(_: Swift.Int) -> ()
+func MonitorGuideStyle.setMaskOpacity(_: Swift.Int) -> ()
+func MonitorGuideStyle.setOpacity(_: Swift.Int) -> ()
 func MonitorLayoutRegion.inset(_: MonitorEdgeInsets) -> MonitorLayoutRegion
 func MonitorLayoutRegion.insetBy(dx: Swift.Double, dy: Swift.Double) -> MonitorLayoutRegion
 func MonitorLayoutRegion.intersects(_: MonitorLayoutRegion) -> Swift.Bool
@@ -593,6 +606,8 @@ init MonitorFocusAccessoryMetrics(inset: Swift.Double, topGap: Swift.Double, wid
 init MonitorGuideSafeArea(kind: MonitorGuideSafeAreaKind, percent: Swift.Int)
 init MonitorGuideSafeAreas(actionSafe: Swift.Bool, actionPercent: Swift.Int, titleSafe: Swift.Bool, titlePercent: Swift.Int)
 init MonitorGuideSafeAreas(from: any Swift.Decoder) throws
+init MonitorGuideStyle(from: any Swift.Decoder) throws
+init MonitorGuideStyle(opacity: Swift.Int, maskOpacity: Swift.Int, frameScale: Swift.Int, customRatio: Swift.Double)
 init MonitorHistogramOptions(from: any Swift.Decoder) throws
 init MonitorHistogramOptions(trafficLights: Swift.Bool, crushClipCompensation: OpenCineMedia.MonitorCrushClipCompensation, scale: Swift.Double, hasCustomScale: Swift.Bool, storedCenter: MonitorScopeStoredCenter?, storedCenterPortrait: MonitorScopeStoredCenter?)
 init MonitorLaunchLayout(width: Swift.Double, height: Swift.Double, compact: Swift.Bool)
@@ -1064,10 +1079,16 @@ static func MonitorDrumSelection.position(origin: Swift.Int, translation: Swift.
 static func MonitorDrumSelection.settledIndex(origin: Swift.Int, translation: Swift.Double, count: Swift.Int) -> Swift.Int?
 static func MonitorEdgeInsets.chrome(for: MonitorEdgeInsets) -> MonitorEdgeInsets
 static func MonitorExposureReadout.autoEvCaption(shutterDenom: Swift.Int) -> Swift.String
+static func MonitorGuideAspect.chipLabel(primary: MonitorGuideAspect, selected: Swift.Set<MonitorGuideAspect>, custom: Swift.Double) -> Swift.String
+static func MonitorGuideAspect.primary(last: MonitorGuideAspect, selected: Swift.Set<MonitorGuideAspect>, custom: Swift.Double) -> MonitorGuideAspect
 static func MonitorGuideAspect.ratios(for: MonitorGuideFamily) -> [MonitorGuideAspect]
+static func MonitorGuideCustomRatio.clamped(_: Swift.Double) -> Swift.Double
+static func MonitorGuideCustomRatio.label(_: Swift.Double) -> Swift.String
+static func MonitorGuideCustomRatio.parse(_: Swift.String) -> Swift.Double?
 static func MonitorGuideSafeAreas.clamped(_: Swift.Int) -> Swift.Int
 static func MonitorGuideSafeAreas.inset(_: MonitorRect, percent: Swift.Int) -> MonitorRect
 static func MonitorGuideSafeAreas.label(_: Swift.Int) -> Swift.String
+static func MonitorGuideStyle.label(_: Swift.Int) -> Swift.String
 static func MonitorHistogramOptions.clampedScale(_: Swift.Double) -> Swift.Double
 static func MonitorHorizontalLayoutDirection.resolve(deviceOrientation: MonitorDeviceOrientation, safeArea: MonitorEdgeInsets) -> MonitorHorizontalLayoutDirection
 static func MonitorHorizontalLayoutDirection.resolve(for: MonitorEdgeInsets) -> MonitorHorizontalLayoutDirection
@@ -1257,11 +1278,29 @@ static let MonitorDialHaptic.coarseLimit: Swift.Int
 static let MonitorDrumSelection.pointsPerValue: Swift.Double
 static let MonitorEdgeInsets.zero: MonitorEdgeInsets
 static let MonitorFeedLayout.aspectRatio: Swift.Double
+static let MonitorGridOption.fourByFourFractions: [Swift.Double]
+static let MonitorGridOption.fourByFourTitle: Swift.String
+static let MonitorGuideCustomRatio.help: Swift.String
+static let MonitorGuideCustomRatio.range: Swift.ClosedRange<Swift.Double>
+static let MonitorGuideCustomRatio.standard: Swift.Double
+static let MonitorGuideSafeAreas.legacyActionPercent: Swift.Int
+static let MonitorGuideSafeAreas.legacyTitlePercent: Swift.Int
 static let MonitorGuideSafeAreas.percentRange: Swift.ClosedRange<Swift.Int>
+static let MonitorGuideSafeAreas.revision: Swift.Int
 static let MonitorGuideSafeAreas.sizeHelp: Swift.String
 static let MonitorGuideSafeAreas.standard: MonitorGuideSafeAreas
 static let MonitorGuideSafeAreas.standardActionPercent: Swift.Int
 static let MonitorGuideSafeAreas.standardTitlePercent: Swift.Int
+static let MonitorGuideStyle.frameScaleHelp: Swift.String
+static let MonitorGuideStyle.frameScaleSteps: [Swift.Int]
+static let MonitorGuideStyle.maskOpacityHelp: Swift.String
+static let MonitorGuideStyle.maskOpacitySteps: [Swift.Int]
+static let MonitorGuideStyle.opacityHelp: Swift.String
+static let MonitorGuideStyle.opacitySteps: [Swift.Int]
+static let MonitorGuideStyle.standard: MonitorGuideStyle
+static let MonitorGuideStyle.standardFrameScale: Swift.Int
+static let MonitorGuideStyle.standardMaskOpacity: Swift.Int
+static let MonitorGuideStyle.standardOpacity: Swift.Int
 static let MonitorHistogramOptions.brightnessRange: Swift.ClosedRange<Swift.Int>
 static let MonitorHistogramOptions.default: MonitorHistogramOptions
 static let MonitorHistogramOptions.defaultBrightness: Swift.Int
@@ -1519,6 +1558,7 @@ struct MonitorFocusAccessoryLayout: Equatable, Sendable
 struct MonitorFocusAccessoryMetrics: Equatable, Sendable
 struct MonitorGuideSafeArea: Equatable, Identifiable, Sendable
 struct MonitorGuideSafeAreas: Decodable, Encodable, Equatable, Sendable
+struct MonitorGuideStyle: Decodable, Encodable, Equatable, Sendable
 struct MonitorHistogramOptions: Decodable, Encodable, Equatable, MonitorScopePanelOptions, Sendable
 struct MonitorLaunchLayout: Equatable, Sendable
 struct MonitorLayoutRegion: Equatable, Sendable
@@ -1862,6 +1902,11 @@ var MonitorGuideSafeAreas.actionSafe: Swift.Bool
 var MonitorGuideSafeAreas.drawn: [MonitorGuideSafeArea]
 var MonitorGuideSafeAreas.titlePercent: Swift.Int
 var MonitorGuideSafeAreas.titleSafe: Swift.Bool
+var MonitorGuideStyle.customRatio: Swift.Double
+var MonitorGuideStyle.frameScale: Swift.Int
+var MonitorGuideStyle.maskAlpha: Swift.Double
+var MonitorGuideStyle.maskOpacity: Swift.Int
+var MonitorGuideStyle.opacity: Swift.Int
 var MonitorHistogramOptions.crushClipCompensation: OpenCineMedia.MonitorCrushClipCompensation
 var MonitorHistogramOptions.hasCustomScale: Swift.Bool
 var MonitorHistogramOptions.scale: Swift.Double

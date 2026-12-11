@@ -6,6 +6,7 @@ import com.opencapture.monitorui.MonitorGuideAspect
 import com.opencapture.monitorui.MonitorGuideSafeArea
 import com.opencapture.monitorui.MonitorGuideSafeAreaKind
 import com.opencapture.monitorui.MonitorGuideSafeAreas
+import com.opencapture.monitorui.MonitorGuideStyle
 import com.opencapture.monitorui.MonitorParadeMode
 import com.opencapture.monitorui.MonitorScopeGuides
 import com.opencapture.monitorui.MonitorScopeStoredCenter
@@ -196,6 +197,38 @@ class MonitorAssistStateBehaviorTest {
         assertEquals(MonitorGuideSafeAreas.STANDARD, MonitorAssistState(encoded = older).guideSafeAreas)
         val outOfRange = """{"guideSafeAreas":{"titleSafe":true,"titlePercent":5}}"""
         assertEquals(50, MonitorAssistState(encoded = outOfRange).guideSafeAreas.titlePercent)
+    }
+
+    /** Issue #465. Swift mirror: MonitorAssistStateTests `guideStyleAndFourByFourPersistAndOldSizesMove`. */
+    @Test
+    fun guideStyleAndFourByFourPersistAndOldSizesMove() {
+        var saved: String? = null
+        val state = MonitorAssistState(onPersist = { saved = it })
+        assertEquals(MonitorGuideStyle.STANDARD, state.guideStyle)
+        assertFalse(state.gridFourByFour)
+        state.updateGuideStyle(MonitorGuideStyle(opacity = 50, maskOpacity = 75, frameScale = 90, customRatio = 2.2))
+        state.updateGridFourByFour(true)
+        state.toggleGuide(MonitorGuideAspect.CINEMA)
+        state.toggleGuide(MonitorGuideAspect.CUSTOM)
+        assertEquals(MonitorGuideAspect.CUSTOM, state.primaryGuide)
+        assertEquals("2.20", state.guideChipLabel)
+        state.toggleGuide(MonitorGuideAspect.HD)
+        assertEquals("16:9+1", state.guideChipLabel)
+
+        val restored = MonitorAssistState(encoded = saved)
+        assertEquals(MonitorGuideStyle(opacity = 50, maskOpacity = 75, frameScale = 90, customRatio = 2.2), restored.guideStyle)
+        assertTrue(restored.gridFourByFour)
+        assertEquals(MonitorGuideAspect.HD, restored.primaryGuide)
+
+        val older = org.json.JSONObject(saved!!).apply {
+            remove("guideStyle")
+            remove("gridFourByFour")
+            put("guideSafeAreas", org.json.JSONObject("{\"actionPercent\":90,\"titlePercent\":80}"))
+        }.toString()
+        val old = MonitorAssistState(encoded = older)
+        assertEquals(MonitorGuideStyle.STANDARD, old.guideStyle)
+        assertFalse(old.gridFourByFour)
+        assertEquals(MonitorGuideSafeAreas.STANDARD, old.guideSafeAreas)
     }
 
     @Test

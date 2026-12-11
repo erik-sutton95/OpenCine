@@ -2635,6 +2635,7 @@ public final class com/opencapture/opencine/media/MonitorDesqueezePreset : java/
 	public static final field Companion Lcom/opencapture/opencine/media/MonitorDesqueezePreset$Companion;
 	public static final field X110 Lcom/opencapture/opencine/media/MonitorDesqueezePreset;
 	public static final field X120 Lcom/opencapture/opencine/media/MonitorDesqueezePreset;
+	public static final field X125 Lcom/opencapture/opencine/media/MonitorDesqueezePreset;
 	public static final field X133 Lcom/opencapture/opencine/media/MonitorDesqueezePreset;
 	public static final field X150 Lcom/opencapture/opencine/media/MonitorDesqueezePreset;
 	public static final field X160 Lcom/opencapture/opencine/media/MonitorDesqueezePreset;

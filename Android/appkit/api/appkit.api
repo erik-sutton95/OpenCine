@@ -637,12 +637,15 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getFlipsVertically ()Z
 	public final fun getGrid ()Z
 	public final fun getGridDiagonal ()Z
+	public final fun getGridFourByFour ()Z
 	public final fun getGridPhi ()Z
 	public final fun getGridThirds ()Z
 	public final fun getGuideAspect ()Lcom/opencapture/monitorui/MonitorGuideAspect;
+	public final fun getGuideChipLabel ()Ljava/lang/String;
 	public final fun getGuideFamily ()Lcom/opencapture/monitorui/MonitorGuideFamily;
 	public final fun getGuideMask ()Z
 	public final fun getGuideSafeAreas ()Lcom/opencapture/monitorui/MonitorGuideSafeAreas;
+	public final fun getGuideStyle ()Lcom/opencapture/monitorui/MonitorGuideStyle;
 	public final fun getGuides ()Z
 	public final fun getHistoCenter ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
 	public final fun getHistoCenterPortrait ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
@@ -678,6 +681,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getPeakingSensitivity ()Lcom/opencapture/opencine/media/MonitorPeakingSense;
 	public final fun getPinned ()Ljava/util/Set;
 	public final fun getPlaybackVisibleTools ()Ljava/util/Set;
+	public final fun getPrimaryGuide ()Lcom/opencapture/monitorui/MonitorGuideAspect;
 	public final fun getScopeBundle ()Lcom/opencapture/opencine/media/ScopeAssistBundle;
 	public final fun getScopeCeiling ()Lcom/opencapture/opencine/media/ScopeClipSource;
 	public final fun getScopeStack ()Ljava/util/List;
@@ -729,6 +733,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun setFalseColorReferenceCenterPortrait (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
 	public final fun setFalseColorScale (Lcom/opencapture/monitorui/MonitorFalseColorSelection;)V
 	public final fun setGridDiagonal (Z)V
+	public final fun setGridFourByFour (Z)V
 	public final fun setGridOption (ZZZ)V
 	public static synthetic fun setGridOption$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;ZZZILjava/lang/Object;)V
 	public final fun setGridPhi (Z)V
@@ -737,6 +742,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun setGuideFamily (Lcom/opencapture/monitorui/MonitorGuideFamily;)V
 	public final fun setGuideMask (Z)V
 	public final fun setGuideSafeAreas (Lcom/opencapture/monitorui/MonitorGuideSafeAreas;)V
+	public final fun setGuideStyle (Lcom/opencapture/monitorui/MonitorGuideStyle;)V
 	public final fun setHistoCenter (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
 	public final fun setHistoCenterPortrait (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
 	public final fun setHistoScale (D)V
@@ -811,9 +817,11 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun updateAudioShowDB (Z)V
 	public final fun updateDesqueezeDirection (Lcom/opencapture/opencine/media/MonitorDesqueezeDirection;)V
 	public final fun updateDesqueezeFactor (D)V
+	public final fun updateGridFourByFour (Z)V
 	public final fun updateGuideFamily (Lcom/opencapture/monitorui/MonitorGuideFamily;)V
 	public final fun updateGuideMask (Z)V
 	public final fun updateGuideSafeAreas (Lcom/opencapture/monitorui/MonitorGuideSafeAreas;)V
+	public final fun updateGuideStyle (Lcom/opencapture/monitorui/MonitorGuideStyle;)V
 	public final fun updateLutExposure (D)V
 	public final fun updateZebraUnit (Lcom/opencapture/monitorui/MonitorZebraUnit;)V
 }

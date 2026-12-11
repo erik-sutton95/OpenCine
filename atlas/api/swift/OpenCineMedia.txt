@@ -138,6 +138,7 @@ case MonitorDesqueezeDirection.horizontal
 case MonitorDesqueezeDirection.vertical
 case MonitorDesqueezePreset.x11
 case MonitorDesqueezePreset.x12
+case MonitorDesqueezePreset.x125
 case MonitorDesqueezePreset.x133
 case MonitorDesqueezePreset.x15
 case MonitorDesqueezePreset.x16
