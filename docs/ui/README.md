@@ -161,6 +161,23 @@ and landscape compositions retain their existing arrangement.
 platforms. Legacy and canonical live surfaces delegate to it; apps supply visibility
 and reset actions.
 
+### Phone or tablet: the window decides
+
+A window whose shorter side is at least 600 points/dp takes the large-screen (tablet)
+layout: `FieldMonitorLayout.isLargeScreen` (Swift) and `MonitorLayoutPolicy.isLargeScreen`
+(Kotlin). The device does not decide. A book-style foldable takes the tablet layout on its
+open screen and the phone layout on its cover screen, and an iPad in Slide Over or a narrow
+Split View takes the phone layout. The live view (`MonitorScreen`) and the multiview stage
+set `EnvironmentValues.monitorLargeScreen` from their layout, so the camera values font,
+the telemetry pills and the sheets opened from them follow the window. Pages with their own
+geometry (playback, the media catalog, the capture popups, the scope panels) ask the rule
+with their size. A view outside a monitor screen reads
+`MonitorHostDevice.isLargeScreen(window:)`, which falls back to the device. Only
+`MonitorRotationHold` keeps the device idiom: it reads the orientation keys Info.plist
+declares per idiom. Compose reads `LocalConfiguration` window sizes throughout, and every
+monitor activity declares `MonitorActivityConfigChanges.REQUIRED`, so folding or unfolding
+redraws the layout without recreating the activity or dropping the camera session.
+
 ## Reference
 
 The continuity reference saves one clean frame (live or a paused clip) and compares the live

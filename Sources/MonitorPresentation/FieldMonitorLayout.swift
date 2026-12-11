@@ -178,6 +178,19 @@ public struct FieldMonitorLayout: Equatable, Sendable {
         height > width && width < 600 ? max(44, safeTop) : safeTop
     }
 
+    /// The shorter window side, in points, from which the monitor takes its large-screen (tablet)
+    /// layout.
+    public static let largeScreenShortSide = 600.0
+
+    /// Whether a window of this size takes the large-screen (tablet) layout: its shorter side is at
+    /// least `largeScreenShortSide`. The window decides, not the device: a folding phone takes the
+    /// tablet layout open and the phone layout closed, and an iPad in Split View or Slide Over takes
+    /// the phone layout. Kotlin `MonitorLayoutPolicy.isLargeScreen`.
+    public static func isLargeScreen(width: Double, height: Double) -> Bool {
+        guard width.isFinite, height.isFinite else { return false }
+        return min(width, height) >= largeScreenShortSide
+    }
+
     public init(
         width: Double, height: Double, safeArea: MonitorSafeArea = .init(),
         sourceAspect: Double = 16 / 9, fill: Bool = false, showsValues: Bool = true,
@@ -199,7 +212,7 @@ public struct FieldMonitorLayout: Equatable, Sendable {
         self.interfaceScale = valuesScale
         viewport = .init(width: w, height: h)
         portrait = !desktop && h > w
-        tablet = min(w, h) >= 600
+        tablet = Self.isLargeScreen(width: w, height: h)
         let rec = tablet ? 84.0 : 70.0
         let button = MonitorSystemButtonMetrics.side(tablet: tablet)
         let hasHome = safeArea.bottom > 0

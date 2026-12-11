@@ -244,6 +244,18 @@ enum class MonitorJoystickSize(val raw: String, val side: Float, val label: Stri
 
 /** UI 2.0 layout decisions shared by brand apps; native shells retain the feed. */
 object MonitorLayoutPolicy {
+    /** The shorter window side, in dp, from which the monitor takes its large-screen (tablet) layout. */
+    const val LARGE_SCREEN_SHORT_SIDE: Float = 600f
+
+    /**
+     * Whether a window of this size takes the large-screen (tablet) layout: its shorter side is at
+     * least [LARGE_SCREEN_SHORT_SIDE]. The window decides, not the device: a foldable takes the
+     * tablet layout open and the phone layout closed, and split screen takes the phone layout.
+     * Swift `FieldMonitorLayout.isLargeScreen`.
+     */
+    fun isLargeScreen(width: Float, height: Float): Boolean =
+        width.isFinite() && height.isFinite() && min(width, height) >= LARGE_SCREEN_SHORT_SIDE
+
     /** Reserve the portrait telemetry band independently of immersive system insets and feed framing. */
     fun portraitHeaderSafeTop(width: Float, height: Float, safeTop: Float): Float =
         if (height > width && width < 600f) max(44f, safeTop) else safeTop
@@ -261,7 +273,7 @@ object MonitorLayoutPolicy {
     ): MonitorPortraitLayout {
         val vw = max(0f, width)
         val vh = max(0f, height)
-        val tablet = min(vw, vh) >= 600f
+        val tablet = isLargeScreen(vw, vh)
         val ratio = sourceAspect.takeIf { it.isFinite() && it > 0f } ?: 16f / 9f
         val top = max(0f, safeTop)
         val status = MonitorRect(0f, top, vw, if (tablet) 52f else 44f)
@@ -328,7 +340,7 @@ object MonitorLayoutPolicy {
         width: Float, height: Float, safeTop: Float, safeBottom: Float,
     ): MonitorRect {
         val portrait = height > width
-        val tablet = min(width, height) >= 600f
+        val tablet = isLargeScreen(width, height)
         return if (portrait) {
             val layout = portrait(width, height, safeTop, safeBottom, false, true, 16f / 9f)
             portraitAssists(layout.controlsFloor, tablet)
@@ -431,7 +443,7 @@ object MonitorLayoutPolicy {
         val controlInset = max(0f, min(h, if (topControlInset.isFinite()) topControlInset else 0f))
         val viewport = MonitorRect(0f, 0f, w, h)
         val portrait = h > w
-        val tablet = min(w, h) >= 600f
+        val tablet = isLargeScreen(w, h)
         val rec = recordSize(tablet)
         val button = systemButtonSize(tablet)
         val edge = 8f
@@ -636,7 +648,7 @@ object MonitorLayoutPolicy {
     fun bottomPanel(panelHeight: Float, width: Float, height: Float, safeLeading: Float,
         safeTrailing: Float, safeTop: Float, safeBottom: Float, portraitFloor: Float? = null): Panel {
         val edge = max(14f, max(safeLeading, safeTrailing) + 4f)
-        val panelWidth = min(if (min(width, height) >= 600f) 620f else 480f, max(0f, width - edge * 2f))
+        val panelWidth = min(if (isLargeScreen(width, height)) 620f else 480f, max(0f, width - edge * 2f))
         val bottom = if (height > width && portraitFloor != null) min(height, portraitFloor - 12f)
             else height - max(0f, safeBottom)
         val top = popupTopMargin(safeTop)
@@ -652,7 +664,7 @@ object MonitorLayoutPolicy {
         safeTrailing: Float, safeTop: Float, safeBottom: Float, portraitCeiling: Float? = null,
         portraitFloor: Float? = null): Panel {
         val edge = max(14f, max(safeLeading, safeTrailing) + 4f)
-        val panelWidth = min(if (min(width, height) >= 600f) 620f else 480f, max(0f, width - edge * 2f))
+        val panelWidth = min(if (isLargeScreen(width, height)) 620f else 480f, max(0f, width - edge * 2f))
         val portrait = height > width
         val margin = popupTopMargin(safeTop)
         val top = if (portrait && portraitCeiling != null) min(height, max(margin, portraitCeiling + 6f))

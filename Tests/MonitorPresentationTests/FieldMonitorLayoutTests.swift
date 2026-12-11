@@ -39,6 +39,41 @@ struct FieldMonitorLayoutTests {
 
     /// Six or fewer values keep the two-row band, so the apps that show them lay out as before.
     /// Tablets and landscape keep one row at any count.
+    /// S15-001 (#476): the window decides phone or tablet, never the device. A book-style foldable
+    /// takes the tablet layout on its open screen and the phone layout on its narrow cover screen;
+    /// an iPad in Slide Over or a narrow Split View takes the phone layout. Folding and unfolding
+    /// give the same layout every time for the same window. Same table as Kotlin
+    /// `MonitorLayoutPolicyTest`.
+    @Test func aFoldableTakesTheLayoutOfTheWindowItHas() {
+        let windows: [(width: Double, height: Double, tablet: Bool)] = [
+            (360, 780, false), (780, 360, false),  // a narrow cover screen
+            (412, 915, false), (915, 412, false),  // a wide cover screen
+            (673, 841, true), (841, 673, true),  // an open inner screen
+            (884, 1104, true), (1104, 884, true),  // a larger open inner screen
+            (320, 1180, false), (590, 820, false),  // iPad Slide Over, half Split View
+            (678, 820, true), (820, 1180, true),  // iPad two-thirds Split View, full screen
+            (600, 600, true), (599, 900, false),
+        ]
+        for window in windows {
+            let label = "\(window.width)x\(window.height)"
+            #expect(FieldMonitorLayout.isLargeScreen(width: window.width, height: window.height) == window.tablet, "\(label)")
+            let layout = FieldMonitorLayout(width: window.width, height: window.height, safeArea: .init(top: 24, bottom: 20))
+            #expect(layout.tablet == window.tablet, "\(label)")
+            #expect(layout.record.width == (window.tablet ? 84 : 70), "\(label)")
+            let multiview = MultiviewPresentationLayout(
+                width: window.width, height: window.height, arrangement: .grid, selected: 0)
+            #expect(multiview.tablet == window.tablet, "\(label)")
+        }
+        let closed = FieldMonitorLayout(width: 412, height: 915, safeArea: .init(top: 24, bottom: 20))
+        let open = FieldMonitorLayout(width: 673, height: 841, safeArea: .init(top: 24, bottom: 20))
+        for _ in 0..<2 {
+            #expect(FieldMonitorLayout(width: 673, height: 841, safeArea: .init(top: 24, bottom: 20)) == open)
+            #expect(FieldMonitorLayout(width: 412, height: 915, safeArea: .init(top: 24, bottom: 20)) == closed)
+        }
+        #expect(!FieldMonitorLayout.isLargeScreen(width: .nan, height: 900))
+        #expect(!FieldMonitorLayout.isLargeScreen(width: .infinity, height: 900))
+    }
+
     @Test func valueCountChangesOnlyAPortraitPhoneWithMoreThanTwoRows() {
         for (width, height) in [(393.0, 852.0), (852, 393), (820, 1180), (1180, 820)] {
             let base = FieldMonitorLayout(

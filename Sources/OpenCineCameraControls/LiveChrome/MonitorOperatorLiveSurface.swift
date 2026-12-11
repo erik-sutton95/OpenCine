@@ -488,7 +488,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     }
     private var usesCompactTelemetry: Bool { layout.portrait && !layout.tablet }
     private var resolvedTelemetryMetrics: MonitorTelemetryMetrics {
-        telemetryMetrics ?? MonitorOperatorTelemetry<Host.Palette>.nativeMetrics
+        telemetryMetrics ?? (layout.tablet ? .tablet : .phone)
     }
     private var identity: MonitorOperatorLiveIdentity { facts.identity }
     private func current(_ value: MonitorOperatorLiveIdentity) -> Bool { source.identity() == value }

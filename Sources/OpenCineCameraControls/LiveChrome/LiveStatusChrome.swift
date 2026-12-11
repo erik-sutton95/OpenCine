@@ -326,7 +326,8 @@
                 return MonitorAssistPaletteLayout.fieldMonitor(
                     presentation, toolCount: toolCount, safeTop: layout.safeArea.top)
             }
-            let tablet = HostDevice.current.isLargeScreen
+            let tablet = FieldMonitorLayout.isLargeScreen(
+                width: layout.viewport.width, height: layout.viewport.height)
             let portrait = layout.viewport.height > layout.viewport.width
             let maximumWidth =
                 portrait

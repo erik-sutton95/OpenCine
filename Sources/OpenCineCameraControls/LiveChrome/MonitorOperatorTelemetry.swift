@@ -36,11 +36,14 @@ struct MonitorOperatorTelemetry<Palette: LiveChromePalette>: View {
     var metrics: MonitorTelemetryMetrics? = nil
     @State private var showsFPS = false
     @Environment(\.monitorAdaptiveTelemetryPadding) private var adaptivePadding
+    @Environment(\.monitorLargeScreen) private var largeScreen
     @State private var phone = MonitorOperatorPowerReading(id: "phone", title: "Phone battery", camera: false)
     static var nativeMetrics: MonitorTelemetryMetrics {
         HostDevice.current.isLargeScreen ? .tablet : .phone
     }
-    private var resolvedMetrics: MonitorTelemetryMetrics { metrics ?? Self.nativeMetrics }
+    private var resolvedMetrics: MonitorTelemetryMetrics {
+        metrics ?? (MonitorHostDevice.isLargeScreen(window: largeScreen) ? .tablet : .phone)
+    }
 
     var body: some View {
         let axis = horizontal
