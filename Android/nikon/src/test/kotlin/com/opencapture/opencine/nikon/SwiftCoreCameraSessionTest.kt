@@ -5,6 +5,7 @@ import com.opencapture.opencine.core.ISOValue
 import com.opencapture.opencine.core.SessionCloseReason
 import com.opencapture.opencine.core.SettingKey
 import com.opencapture.opencine.core.SettingValue
+import com.opencapture.opencine.vocabulary.ControlRefusal
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -570,6 +571,40 @@ class SwiftCoreCameraSessionTest {
 
         bridge.controlResult = NikonNative.CONTROL_COMMAND_TRANSPORT_FAILED
         assertControlFailure(session, CameraControlException.TransportFailed)
+
+        // The camera's own refusals carry the shared reason, so busy never reads as locked.
+        for ((result, refusal) in listOf(
+            NikonNative.CONTROL_COMMAND_REFUSED_BUSY to ControlRefusal.CAMERA_BUSY,
+            NikonNative.CONTROL_COMMAND_REFUSED_NOT_ALLOWED to ControlRefusal.NOT_ALLOWED_NOW,
+            NikonNative.CONTROL_COMMAND_REFUSED_CONTROL_LOCKED to ControlRefusal.CONTROL_LOCKED,
+            NikonNative.CONTROL_COMMAND_REFUSED_VALUE to ControlRefusal.VALUE_NOT_ACCEPTED,
+            NikonNative.CONTROL_COMMAND_REFUSED_UNSUPPORTED to ControlRefusal.NOT_SUPPORTED,
+            NikonNative.CONTROL_COMMAND_REFUSED_DIAL_OWNED to ControlRefusal.SET_ON_CAMERA_DIAL,
+        )) {
+            bridge.controlResult = result
+            assertControlFailure(session, CameraControlException.Refused(refusal))
+        }
+        assertEquals(ControlRefusal.NOT_APPLIED.detail, CameraControlException.ReadbackMismatch.message)
+    }
+
+    @Test
+    fun `remote mode hold reports the camera's refusal and its acceptance`() = runTest {
+        val bridge = FakeBridge()
+        val session = SwiftCoreCameraSession("192.168.1.1", { _, _ -> }, bridge)
+        assertFailsWith<CameraControlException.NotConnected> { session.holdRemoteMode() }
+        val connecting = async { session.connect() }
+        runCurrent()
+        bridge.listeners.single().onConnected("Z f", "NIKON Z f", "6001234")
+        connecting.await()
+
+        bridge.remoteModeResult = NikonNative.CONTROL_COMMAND_REFUSED_BUSY
+        assertEquals(
+            CameraControlException.Refused(ControlRefusal.CAMERA_BUSY),
+            assertFailsWith<CameraControlException.Refused> { session.holdRemoteMode() },
+        )
+        bridge.remoteModeResult = NikonNative.CONTROL_COMMAND_ACCEPTED
+        session.holdRemoteMode()
+        assertEquals(2, bridge.remoteModeHolds)
     }
 
     @Test
@@ -2030,6 +2065,15 @@ class SwiftCoreCameraSessionTest {
         override fun setStillBurstBracket(connectionOwner: Long, active: Boolean): Int {
             owned("setStillBurstBracket", connectionOwner)
             return NikonNative.RECORDING_COMMAND_ACCEPTED
+        }
+
+        var remoteModeResult = NikonNative.CONTROL_COMMAND_ACCEPTED
+        var remoteModeHolds = 0
+
+        override fun holdRemoteMode(connectionOwner: Long): Int {
+            owned("holdRemoteMode", connectionOwner)
+            remoteModeHolds += 1
+            return remoteModeResult
         }
 
         override fun mfDrive(connectionOwner: Long, towardNear: Boolean, pulses: Int): Int {

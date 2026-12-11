@@ -6,6 +6,7 @@
 // fix semantics carried over from iOS).
 
 import Foundation
+import enum OpenCineCameraVocabulary.ControlRefusal
 import OpenCineNikon
 import Testing
 
@@ -1783,6 +1784,36 @@ struct PTPIPClientSessionTests {
             try session.applyControl(.focusMode, label: "AF-C")
         }
         #expect(server.receivedPropertyWrites().count == 1)
+    }
+
+    @Test func namesTheRefusalAndHoldsRemoteModeThroughABurst() throws {
+        var options = FakeZRServer.Options()
+        options.model = "Z f"
+        options.propertyWriteResponseCode = PTPResponseCode.accessDenied.rawValue
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        _ = session.refreshAndroidPropertySnapshot(.bootstrap)
+
+        func refusal(_ control: PTPCameraControl, _ label: String) -> ControlRefusal? {
+            do {
+                try session.applyControl(control, label: label)
+                return nil
+            } catch {
+                return session.controlRefusal(for: error)
+            }
+        }
+        // A Zf keeps its exposure program on the mode dial in PC camera mode.
+        #expect(refusal(.exposureMode, "M") == .setOnCameraDial)
+        #expect(!session.holdsRemoteMode)
+        try session.holdRemoteMode()
+        #expect(session.holdsRemoteMode)
+        // With remote mode held the same refusal is a mode refusal, not the dial.
+        #expect(refusal(.exposureMode, "M") == .notAllowedNow)
+        // A burst bracket closing must not hand the values back to the dials.
+        try session.setStillBurstBracket(active: false)
+        #expect(server.receivedOperations().filter { $0 == .changeCameraMode }.count == 1)
     }
 
     @Test func surfacesCameraRejectionForMovieRecordStart() throws {

@@ -1,0 +1,16 @@
+# The shared control notices (ControlNotices.swift, ControlNotices.kt). Swift and Kotlin tests read
+# these rows, so a refused change or a greyed tile reads the same in every app on both platforms.
+# kind	case	setting	notice	transient
+refusal	cameraBusy	ISO	ISO: Camera busy. Try again in a moment.	true
+refusal	notAllowedNow	Mode	Mode: Not allowed in the camera's current mode.	false
+refusal	controlLocked	Shutter	Shutter: Locked on the camera (Control lock).	false
+refusal	valueNotAccepted	Iris	Iris: The camera does not accept that value.	false
+refusal	notSupported	White Bal	White Bal: Not supported by this camera.	false
+refusal	notApplied	Codec	Codec: The camera did not apply the change.	false
+refusal	setOnCameraDial	Shutter	Shutter: Set on the camera dial.	false
+refusal	refused	Grid	Grid: The camera refused the change.	false
+unavailable	notReported	ISO	ISO: Not reported by the camera.	
+unavailable	cameraControlled	Shutter	Shutter: Controlled by the camera in this mode.	
+unavailable	readOnlyInMode	Iris	Iris: Read-only in the camera's current mode.	
+unavailable	setOnCameraDial	Mode	Mode: Set on the camera dial.	
+unavailable	lockedWhileRecording	ISO	ISO: Locked while recording.	

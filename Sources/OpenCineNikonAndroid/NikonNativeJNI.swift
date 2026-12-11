@@ -12,6 +12,7 @@
     import Foundation
     import OpenCineJNISupport
     import OpenCineNikon
+    import enum OpenCineCameraVocabulary.ControlRefusal
 
     // MARK: - JNI plumbing
 
@@ -764,6 +765,26 @@
         case rejected = 4
         case transportFailed = 5
         case readbackMismatch = 6
+        // The camera's refusal, classified by the shared Nikon rule (`ControlRefusal`).
+        case refusedBusy = 7
+        case refusedNotAllowed = 8
+        case refusedControlLocked = 9
+        case refusedValue = 10
+        case refusedUnsupported = 11
+        case refusedDialOwned = 12
+
+        init(refusal: ControlRefusal?) {
+            switch refusal {
+            case .cameraBusy: self = .refusedBusy
+            case .notAllowedNow: self = .refusedNotAllowed
+            case .controlLocked: self = .refusedControlLocked
+            case .valueNotAccepted: self = .refusedValue
+            case .notSupported: self = .refusedUnsupported
+            case .setOnCameraDial: self = .refusedDialOwned
+            case .notApplied: self = .readbackMismatch
+            case .refused, nil: self = .rejected
+            }
+        }
     }
 
     /// Stable scalar results for direct AF-area moves and authoritative resets.
@@ -908,7 +929,34 @@
             case .controlReadbackMismatch:
                 return ControlCommandResult.readbackMismatch.rawValue
             case .operationRejected:
-                return ControlCommandResult.rejected.rawValue
+                return ControlCommandResult(refusal: session.controlRefusal(for: error)).rawValue
+            default:
+                return ControlCommandResult.transportFailed.rawValue
+            }
+        } catch {
+            return ControlCommandResult.transportFailed.rawValue
+        }
+    }
+
+    /// `NikonNative.sessionHoldRemoteMode(owner): Int`; enters remote mode and holds it for the
+    /// session (`PTPIPClientSession.holdRemoteMode`). Returns the `sessionApplyControl` results:
+    /// accepted, no session, media busy, a classified refusal, or transport failed.
+    @_cdecl("Java_com_opencapture_opencine_nikon_NikonNative_sessionHoldRemoteMode")
+    public func swiftCoreSessionHoldRemoteMode(
+        env _: UnsafeMutablePointer<JNIEnv?>, this _: jobject?, owner: jlong
+    ) -> jint {
+        guard let session = facadeSessions.session(for: Int64(owner)) else {
+            return ControlCommandResult.noSession.rawValue
+        }
+        do {
+            try session.holdRemoteMode()
+            return ControlCommandResult.accepted.rawValue
+        } catch let error as PTPIPClientSessionError {
+            switch error {
+            case .mediaModeActive, .mediaModeRequired:
+                return ControlCommandResult.mediaBusy.rawValue
+            case .operationRejected(_, let response):
+                return ControlCommandResult(refusal: ControlRefusal(nikonResponse: response)).rawValue
             default:
                 return ControlCommandResult.transportFailed.rawValue
             }
@@ -1545,7 +1593,7 @@
     /// star rating and confirms with a readback (the body rounds off-step
     /// values down). Returns the confirmed star count (0–5); `-1` when the
     /// write can't be attempted (no session / bad input) or a non-response
-    /// failure; or the NEGATED raw PTP response code (e.g. `-0x2013` for a
+    /// failure; or the NEGATED raw PTP response code (e.g. `-0x200F` for a
     /// state-based Access Denied) when the body refuses the write, so the
     /// caller can name the refusal instead of rolling back silently.
     /// Blocking; Kotlin calls it from `Dispatchers.IO`. [verify-on-HW]

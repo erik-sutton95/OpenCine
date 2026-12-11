@@ -609,7 +609,8 @@ class NikonOpenCineSession(
                 CameraControlException.NotConnected -> CommandStage.Rejected(CommandRejection.NotConnected)
                 CameraControlException.MediaBusy ->
                     CommandStage.Rejected(CommandRejection.Unavailable(UnavailableReason.Busy))
-                CameraControlException.CommandRejected -> CommandStage.Rejected(CommandRejection.CameraRefused)
+                CameraControlException.CommandRejected, is CameraControlException.Refused ->
+                    CommandStage.Rejected(CommandRejection.CameraRefused)
                 CameraControlException.ReadbackMismatch -> CommandStage.Failed(CommandFailure.NOT_APPLIED)
                 // The write may have reached the camera; never success.
                 CameraControlException.TransportFailed -> CommandStage.OutcomeUnknown

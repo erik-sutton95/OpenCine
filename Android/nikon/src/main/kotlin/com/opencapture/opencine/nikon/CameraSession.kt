@@ -1,6 +1,7 @@
 package com.opencapture.opencine.nikon
 
 import com.opencapture.opencine.core.CameraTimecode
+import com.opencapture.opencine.vocabulary.ControlRefusal
 import com.opencapture.opencine.vocabulary.StorageReadout
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -923,9 +924,15 @@ public sealed class CameraControlException(message: String) : Exception(message)
 
     /** The camera accepted the write response but did not confirm the requested value. */
     public data object ReadbackMismatch :
-        CameraControlException(
-            "The camera did not keep that control value. Check its recording mode and try again.",
-        )
+        CameraControlException(ControlRefusal.NOT_APPLIED.detail)
+
+    /**
+     * The camera refused the write and said why, in the shared operator words of [refusal]
+     * ([ControlRefusal.detail] is the message). A [ControlRefusal.SET_ON_CAMERA_DIAL] refusal is
+     * the cue to offer [CameraSession.holdRemoteMode].
+     */
+    public data class Refused(public val refusal: ControlRefusal) :
+        CameraControlException(refusal.detail)
 
     /** The command channel failed before the camera confirmed the write. */
     public data object TransportFailed :
@@ -1151,6 +1158,18 @@ public interface CameraSession {
      */
     @Throws(CameraControlException::class)
     public suspend fun setStillBurstBracket(active: Boolean) {
+        throw CameraControlException.UnsupportedSelection
+    }
+
+    /**
+     * Enters remote mode and holds it until the session closes, so a dial body hands the values
+     * its dials keep in PC camera mode ([NikonPcCameraMode]) to the app. Leaving remote mode
+     * returns every app-set value to the dial positions, so the session never leaves it on its
+     * own. Throws [CameraControlException.Refused] when the camera refuses (busy releasing,
+     * focusing or recording).
+     */
+    @Throws(CameraControlException::class)
+    public suspend fun holdRemoteMode() {
         throw CameraControlException.UnsupportedSelection
     }
 
