@@ -341,6 +341,10 @@ public class MonitorOperatorSettingsConfiguration(
     public val liveStream: MonitorSettingsLiveStreamSource? = null,
     /** The monitor presets card, first on the Display tab, when the app composes it. */
     public val monitorPresets: com.opencapture.opencine.appkit.MonitorSetupPresetsModel? = null,
+    /** The readouts and layout card after the presets on the Display tab: camera values size and readout switches. */
+    public val interfaceLayout: com.opencapture.opencine.appkit.MonitorInterfaceLayoutModel? = null,
+    /** Reset On-Screen Tool Positions in that card, for example [com.opencapture.opencine.appkit.MonitorAssistState.resetPanelPositions]. */
+    public val resetPositions: (() -> Unit)? = null,
 ) {
     /** Explicit tab lists keep their order; the default includes each supplied optional domain. */
     public val tabs: List<MonitorSettingsTab> =

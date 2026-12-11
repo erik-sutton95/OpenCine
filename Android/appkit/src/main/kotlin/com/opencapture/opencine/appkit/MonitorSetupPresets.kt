@@ -46,6 +46,8 @@ public object MonitorSetupPartKeys {
     public const val PANELS: String = "panels"
     public const val TOOL_BAR: String = "toolBar"
     public const val LOOK: String = "look"
+    /** [MonitorInterfaceLayoutModel]: the readout tiles shown and the camera values size. */
+    public const val INTERFACE: String = "interface"
     public fun display(mode: MonitorDisplayMode): String = "display.${mode.name.lowercase()}"
 }
 

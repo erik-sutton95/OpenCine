@@ -525,6 +525,23 @@ public class MonitorAssistState(
         persist()
     }
 
+    /**
+     * Reset On-Screen Tool Positions: every scope, meter and the false colour key opens where it
+     * starts again, in both orientations. Sizes and options stay. Swift twin:
+     * `AssistPanelStores.resetPositions`.
+     */
+    public fun resetPanelPositions(): Unit {
+        waveCenter = null; waveCenterPortrait = null
+        paradeCenter = null; paradeCenterPortrait = null
+        histoCenter = null; histoCenterPortrait = null
+        vectorCenter = null; vectorCenterPortrait = null
+        lightsCenter = null; lightsCenterPortrait = null
+        ndCenter = null; ndCenterPortrait = null
+        audioCenter = null; audioPortraitCenter = null; audioLandscapeCenter = null
+        falseColorReferenceCenter = null; falseColorReferenceCenterPortrait = null
+        persist()
+    }
+
     public fun centerFor(tool: MonitorAssistTool, portrait: Boolean): MonitorScopeStoredCenter? =
         when (tool) {
             MonitorAssistTool.WAVE -> if (portrait) waveCenterPortrait else waveCenter

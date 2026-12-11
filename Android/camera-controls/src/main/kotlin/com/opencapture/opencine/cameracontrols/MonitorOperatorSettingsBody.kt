@@ -142,6 +142,7 @@ private fun MonitorOperatorSettingsRows(
     val configuration = inputs.configuration
     val picture = inputs.picture
     if (tab == MonitorSettingsTab.DISPLAY) SettingsMonitorPresets(configuration.monitorPresets, configuration.feedback)
+    if (tab == MonitorSettingsTab.DISPLAY) SettingsInterfaceLayout(configuration.interfaceLayout, configuration.resetPositions, configuration.feedback)
     when (tab) {
         MonitorSettingsTab.LINK -> SettingsLink(configuration.link)
         MonitorSettingsTab.SHARING -> SettingsSharing(configuration.sharing, configuration.feedback, configuration.liveStream)

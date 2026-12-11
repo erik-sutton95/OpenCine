@@ -300,6 +300,17 @@ layout; on Android the assist state also holds the panels' sizes and places), Sw
 selection. No part holds a camera value or the recording format, so applying a preset never writes
 to the camera. Presets are stored as one JSON list under the app's key.
 
+The Readouts and Layout card follows the presets on the Display tab where the app composes it
+(`withInterfaceLayout(_:resetPositions:)` in SwiftUI, `interfaceLayout` and `resetPositions` in
+Compose). `MonitorInterfaceLayoutModel` (OpenCineAppKit and `:appkit`) holds one Camera Values Size,
+70 to 160% in 5% steps, and a switch for each `MonitorReadoutTile` the app's sources report, kept
+apart for video and photo. Kelvin and tint stay inside White Balance and dual base inside ISO. The
+app passes the tiles it offers and filters its own strip with `shown(_:photo:tile:)`, so the layout
+counts only the tiles that show. The model is also a preset part. Reset On-Screen Tool Positions
+runs the app's reset: `AssistPanelStores.resetPositions()` in SwiftUI and
+`MonitorAssistState.resetPanelPositions()` in Compose put every scope, meter and the false colour
+key back where it starts in both orientations, keeping sizes and options.
+
 `MonitorViewAssistSettings` owns the ordered common assist cards, reset headers and measured
 column admission. Sections accept finite typed common menus or their facts/actions; unsupported
 tools are omitted and unavailable sections expose no editor or reset. Apps resolve source
