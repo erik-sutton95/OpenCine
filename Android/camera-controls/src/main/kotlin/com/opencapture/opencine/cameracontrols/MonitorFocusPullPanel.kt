@@ -172,7 +172,7 @@ public fun MonitorFocusPullSetup(state: MonitorFocusPullPanelState, actions: Mon
             state.marks.forEachIndexed { index, mark ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MonitorFocusPullMarkBadge(index + 1, mark.active, mark.missed)
-                    HoldRow(null, state.holds, mark.hold, state.editable, stringResource(R.string.controls_focuspull_hold_x, index + 1), Modifier.weight(1f)) {
+                    HoldRow(null, state.holds, mark.hold, state.editable, "focusPull.hold.${index + 1}", Modifier.weight(1f)) {
                         actions.setHold(mark.id, it)
                     }
                     Text(

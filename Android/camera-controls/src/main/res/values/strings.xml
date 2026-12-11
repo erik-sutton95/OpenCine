@@ -57,7 +57,7 @@
     <string name="controls_cancel">Cancel</string>
     <string name="controls_import_cube">Import .cube</string>
     <string name="controls_exposure">Exposure</string>
-    <string name="controls_ev"> EV</string>
+    <string name="controls_ev">" EV"</string>
     <string name="controls_split_comparison">Split comparison</string>
     <string name="controls_split">Split</string>
     <string name="controls_left_right">Left / Right</string>
@@ -78,7 +78,6 @@
     <string name="controls_next">Next</string>
     <string name="controls_run">Run</string>
     <string name="controls_add_points">Add points</string>
-    <string name="controls_focuspull_hold_x">focusPull.hold.%1$s</string>
     <string name="controls_no_marks_yet">No marks yet.</string>
     <string name="controls_new_hold">NEW HOLD</string>
     <string name="controls_deleting_x_x">Deleting %1$s %2$s…</string>
