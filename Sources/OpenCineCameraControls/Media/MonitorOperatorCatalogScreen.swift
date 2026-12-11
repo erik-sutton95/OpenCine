@@ -233,10 +233,11 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
             filters: [library.formats, library.resolutions, library.colors,
                 presentation?.filters.formatSelection ?? [],
                 presentation?.filters.resolutionSelection ?? [],
-                presentation?.filters.photoSizeSelection ?? []],
+                presentation?.filters.photoSizeSelection ?? [],
+                presentation?.filters.shapeSelection ?? []],
             dates: [library.dateStart, library.dateEnd,
                 presentation?.filters.dateWindow, presentation?.filters.storageID,
-                presentation?.filters.session?.scope])
+                presentation?.filters.session?.scope, presentation?.filters.minimumRating])
     }
 
     private func item(_ record: MonitorMediaRecord<Payload>) -> MonitorMediaItem {
@@ -497,7 +498,12 @@ extension MonitorMediaFilterForm {
                     onSelect: { onAction(.sessionScope($0)) },
                     onToggleFollowLatest: { onAction(.followLatest) },
                     onNewSession: session.offersNewSession ? { onAction(.newSession) } : nil)
-            })
+            },
+            shapes: filters.shapes.isEmpty ? nil : .init(options: filters.shapes,
+                selectedIds: filters.shapeSelection, onToggle: { onAction(.shape($0)) }),
+            ratings: filters.ratings.isEmpty ? nil : .init(options: filters.ratings,
+                selectedIds: Set(filters.minimumRating.map { [$0] } ?? []),
+                onToggle: { onAction(.rating($0)) }))
     }
 }
 

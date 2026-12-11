@@ -174,6 +174,10 @@ case MonitorMediaProjectionSort.name
 case MonitorMediaProjectionSort.newest
 case MonitorMediaProjectionSort.oldest
 case MonitorMediaProjectionSort.rating
+case MonitorMediaShape.square
+case MonitorMediaShape.tall
+case MonitorMediaShape.unknown
+case MonitorMediaShape.wide
 case MonitorMediaShareStaging.StagingError.copyFailed(Swift.String, any Swift.Error)
 case MonitorMediaShareStaging.StagingError.fileEmpty(Swift.String)
 case MonitorMediaShareStaging.StagingError.fileMissing(Swift.String)
@@ -325,6 +329,8 @@ enum MonitorMediaProjectionGroupStage: Equatable, Hashable, Sendable
 enum MonitorMediaProjectionPairRole: Equatable, Hashable, Sendable
 enum MonitorMediaProjectionSelectionScope: Equatable, Hashable, Sendable
 enum MonitorMediaProjectionSort: Equatable, Hashable, Sendable
+enum MonitorMediaRatingThreshold
+enum MonitorMediaShape: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorMediaShareStaging
 enum MonitorMediaShareStaging.StagingError: Error, LocalizedError, Sendable
 enum MonitorNDFilterNotation: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
@@ -556,11 +562,11 @@ init MonitorMediaFollowLatest(isOn: Swift.Bool)
 init MonitorMediaFollowLatest.Entry(id: MediaAssetID, captureStamp: Swift.String?)
 init MonitorMediaPreparedShare(urls: [Foundation.URL], stagingCleanupURL: Foundation.URL?)
 init MonitorMediaProjectionCategoryFacts(rows: [MonitorMediaProjectionFacts], offered: MonitorMediaProjectionOffered)
-init MonitorMediaProjectionFacts(id: MediaAssetID, format: Swift.String?, resolution: Swift.String?, photoSize: Swift.String?, dateWindows: Swift.Set<Swift.String>?, storageMembership: Swift.Set<Swift.String>?, pair: MonitorMediaProjectionPair?, localEligible: Swift.Bool?, rating: Swift.Int?, captureStamp: Swift.String?)
+init MonitorMediaProjectionFacts(id: MediaAssetID, format: Swift.String?, resolution: Swift.String?, photoSize: Swift.String?, dateWindows: Swift.Set<Swift.String>?, storageMembership: Swift.Set<Swift.String>?, pair: MonitorMediaProjectionPair?, localEligible: Swift.Bool?, rating: Swift.Int?, captureStamp: Swift.String?, shape: Swift.String?)
 init MonitorMediaProjectionGroup(representative: MediaAssetID, members: [MediaAssetID])
-init MonitorMediaProjectionOffered(formats: [Swift.String], resolutions: [Swift.String], photoSizes: [Swift.String], dateWindows: [Swift.String])
+init MonitorMediaProjectionOffered(formats: [Swift.String], resolutions: [Swift.String], photoSizes: [Swift.String], dateWindows: [Swift.String], shapes: [Swift.String], ratings: [Swift.Int])
 init MonitorMediaProjectionPair(identity: Swift.String, role: MonitorMediaProjectionPairRole)
-init MonitorMediaProjectionRequest(category: MonitorMediaProjectionCategory, sort: MonitorMediaProjectionSort, formats: Swift.Set<Swift.String>, resolutions: Swift.Set<Swift.String>, photoSizes: Swift.Set<Swift.String>, dateWindow: Swift.String?, storage: Swift.String?, requireLocal: Swift.Bool, selectionScope: MonitorMediaProjectionSelectionScope, capturedSince: Swift.String?)
+init MonitorMediaProjectionRequest(category: MonitorMediaProjectionCategory, sort: MonitorMediaProjectionSort, formats: Swift.Set<Swift.String>, resolutions: Swift.Set<Swift.String>, photoSizes: Swift.Set<Swift.String>, dateWindow: Swift.String?, storage: Swift.String?, requireLocal: Swift.Bool, selectionScope: MonitorMediaProjectionSelectionScope, capturedSince: Swift.String?, shapes: Swift.Set<Swift.String>, minimumRating: Swift.Int?)
 init MonitorMediaReturnSession()
 init MonitorMediaTetherSession(started: Foundation.Date, timeZone: Foundation.TimeZone)
 init MonitorNDFilterSuggestion(pictureStops: Swift.Double, ndStops: Swift.Int, opticalFactor: Swift.Int, ndLabel: Swift.String, stopsLabel: Swift.String)
@@ -700,23 +706,28 @@ let MonitorMediaProjectionFacts.pair: MonitorMediaProjectionPair?
 let MonitorMediaProjectionFacts.photoSize: Swift.String?
 let MonitorMediaProjectionFacts.rating: Swift.Int?
 let MonitorMediaProjectionFacts.resolution: Swift.String?
+let MonitorMediaProjectionFacts.shape: Swift.String?
 let MonitorMediaProjectionFacts.storageMembership: Swift.Set<Swift.String>?
 let MonitorMediaProjectionGroup.members: [MediaAssetID]
 let MonitorMediaProjectionGroup.representative: MediaAssetID
 let MonitorMediaProjectionOffered.dateWindows: [Swift.String]
 let MonitorMediaProjectionOffered.formats: [Swift.String]
 let MonitorMediaProjectionOffered.photoSizes: [Swift.String]
+let MonitorMediaProjectionOffered.ratings: [Swift.Int]
 let MonitorMediaProjectionOffered.resolutions: [Swift.String]
+let MonitorMediaProjectionOffered.shapes: [Swift.String]
 let MonitorMediaProjectionPair.identity: Swift.String
 let MonitorMediaProjectionPair.role: MonitorMediaProjectionPairRole
 let MonitorMediaProjectionRequest.capturedSince: Swift.String?
 let MonitorMediaProjectionRequest.category: MonitorMediaProjectionCategory
 let MonitorMediaProjectionRequest.dateWindow: Swift.String?
 let MonitorMediaProjectionRequest.formats: Swift.Set<Swift.String>
+let MonitorMediaProjectionRequest.minimumRating: Swift.Int?
 let MonitorMediaProjectionRequest.photoSizes: Swift.Set<Swift.String>
 let MonitorMediaProjectionRequest.requireLocal: Swift.Bool
 let MonitorMediaProjectionRequest.resolutions: Swift.Set<Swift.String>
 let MonitorMediaProjectionRequest.selectionScope: MonitorMediaProjectionSelectionScope
+let MonitorMediaProjectionRequest.shapes: Swift.Set<Swift.String>
 let MonitorMediaProjectionRequest.sort: MonitorMediaProjectionSort
 let MonitorMediaProjectionRequest.storage: Swift.String?
 let MonitorMediaProjectionResult.categoryIDs: [MediaAssetID]
@@ -917,10 +928,14 @@ static func MonitorCrushClipCompensation.fromRaw(_: Swift.Int) -> MonitorCrushCl
 static func MonitorDesqueezePreset.matching(_: Swift.Double) -> MonitorDesqueezePreset?
 static func MonitorFalseColorLattice.sceneLinear(decodedChannels: [Swift.Double], luminanceCoefficients: (red: Swift.Double, green: Swift.Double, blue: Swift.Double), tone: MonitorSceneToneMap, painting: MonitorFalseColorPainting) -> MonitorFalseColorLattice
 static func MonitorFalseColorLattice.signal(scale: LiveFalseColorScale, transfer: MonitorTransfer, clipByte: Swift.Int, rec709ClipByte: Swift.Int, lookCurve: [Swift.Double]?, readThroughLook: Swift.Bool, size: Swift.Int) -> MonitorFalseColorLattice
+static func MonitorMediaCaptureStamp.day(_: Swift.String) -> Swift.String?
+static func MonitorMediaCaptureStamp.dayLabel(_: Swift.String, currentYear: Swift.Int) -> Swift.String
 static func MonitorMediaCaptureStamp.normalized(_: Swift.String) -> Swift.String?
 static func MonitorMediaCaptureStamp.stamp(for: Foundation.Date, timeZone: Foundation.TimeZone) -> Swift.String
 static func MonitorMediaProjection.project(_: [MediaAssetID], request: MonitorMediaProjectionRequest, policy: some MonitorMediaProjectionPolicy) -> MonitorMediaProjectionResult
 static func MonitorMediaProjection.sorted(_: [MediaAssetID], sort: MonitorMediaProjectionSort, policy: some MonitorMediaProjectionPolicy) -> [MediaAssetID]
+static func MonitorMediaRatingThreshold.label(_: Swift.Int) -> Swift.String
+static func MonitorMediaShape.classify(width: Swift.Int?, height: Swift.Int?, exifOrientation: Swift.Int?) -> MonitorMediaShape
 static func MonitorMediaShareStaging.cleanupStaging(at: Foundation.URL?, stagingDirectory: Foundation.URL) -> ()
 static func MonitorMediaShareStaging.filterShareableVideos(_: [Foundation.URL], extensions: Swift.Set<Swift.String>) -> [Foundation.URL]
 static func MonitorMediaShareStaging.isShareableVideo(_: Foundation.URL, extensions: Swift.Set<Swift.String>) -> Swift.Bool
@@ -1091,6 +1106,8 @@ static let MonitorConformPreview.rateTolerance: Swift.Double
 static let MonitorConformPreview.targetRates: [Swift.Double]
 static let MonitorDeliveryExportStore.shared: MonitorDeliveryExportStore
 static let MonitorInspectorImageSizing.maximumDimension: Swift.Double
+static let MonitorMediaRatingThreshold.all: [Swift.Int]
+static let MonitorMediaShape.squareTolerance: Swift.Double
 static let MonitorMediaShareStaging.stillExtensions: Swift.Set<Swift.String>
 static let MonitorMediaShareStaging.videoExtensions: Swift.Set<Swift.String>
 static let MonitorMediaTetherSession.allScopeID: Swift.String

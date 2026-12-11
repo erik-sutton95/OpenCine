@@ -18,11 +18,13 @@ public struct NikonGallerySourceItem: Sendable {
     public let favorite: Bool
     public let rating: Int?
     public let localEligible: Bool?
+    /// EXIF orientation (1 to 8) learned from the file, for the upright SHAPE; nil when unread.
+    public let exifOrientation: Int?
     public init(
         id: MediaAssetID, legacyID: String, namespace: String, filename: String,
         captureDate: String, pixelWidth: UInt32?, pixelHeight: UInt32?, sourcePixelWidth: UInt32?,
         storageID: UInt32?, storageMembership: Set<UInt32>?, handle: UInt32?, favorite: Bool,
-        rating: Int?, localEligible: Bool?
+        rating: Int?, localEligible: Bool?, exifOrientation: Int? = nil
     ) {
         self.id = id
         self.legacyID = legacyID
@@ -38,6 +40,7 @@ public struct NikonGallerySourceItem: Sendable {
         self.favorite = favorite
         self.rating = rating
         self.localEligible = localEligible
+        self.exifOrientation = exifOrientation
     }
     fileprivate var pairKey: String {
         "\(namespace)/\(storageID.map(String.init) ?? "-")/\(MediaClipFilename.stem(of: filename))"
@@ -96,25 +99,28 @@ public struct NikonAppleGalleryProjectionPolicy: MonitorMediaProjectionPolicy {
         let widths = scoped.compactMap {
             MediaClipFilename.isPhoto($0.filename) ? $0.pixelWidth : nil
         }
-        // One ranking and one date classification per listing, not per photo.
+        // One ranking per listing, not per photo.
         let ranking = NikonMediaPhotoSizeClass.ranking(among: widths)
-        var classifier = NikonMediaDateWindowClassifier(now: now, calendar: calendar)
-        let rows = scoped.map { item -> MonitorMediaProjectionFacts in
+        let days = scoped.map { MonitorMediaCaptureStamp.day($0.captureDate) }
+        let rows = zip(scoped, days).map { item, day -> MonitorMediaProjectionFacts in
             let photo = MediaClipFilename.isPhoto(item.filename)
             let photoSize = photo ? item.pixelWidth.flatMap { $0 > 0 ? ranking[$0] : nil } : nil
-            let windows = classifier.windows(item.captureDate).map { Set($0.map(\.rawValue)) }
             return .init(
                 id: item.id, format: MediaClipFilename.formatChip(for: item.filename)?.rawValue,
                 resolution: NikonMediaResolutionBucket.classify(
                     filename: item.filename,
                     pixelWidth: item.pixelWidth, sourcePixelWidth: item.sourcePixelWidth)?.rawValue,
-                photoSize: photoSize?.rawValue, dateWindows: windows,
+                photoSize: photoSize?.rawValue, dateWindows: day.map { [$0] },
                 storageMembership: item.storageMembership.map { Set($0.map(String.init)) },
                 pair: item.jpeg
                     ? .init(identity: item.pairKey, role: .preferred)
                     : (item.raw ? .init(identity: item.pairKey, role: .companion) : nil),
                 localEligible: item.localEligible, rating: item.rating,
-                captureStamp: MonitorMediaCaptureStamp.normalized(item.captureDate))
+                captureStamp: MonitorMediaCaptureStamp.normalized(item.captureDate),
+                shape: MonitorMediaShape.classify(
+                    width: item.pixelWidth.map(Int.init), height: item.pixelHeight.map(Int.init),
+                    exifOrientation: item.exifOrientation
+                ).rawValue)
         }
         let offered = NikonMediaFilterDerivation.options(
             for: scoped.map {
@@ -128,7 +134,14 @@ public struct NikonAppleGalleryProjectionPolicy: MonitorMediaProjectionPolicy {
                 formats: offered.formats.map(\.rawValue),
                 resolutions: offered.resolutions.map(\.rawValue),
                 photoSizes: offered.photoSizes.map(\.rawValue),
-                dateWindows: offered.dateWindows.map(\.rawValue)))
+                dateWindows: Self.captureDays(days)))
+    }
+    /// One DATE choice per capture day (camera clock), newest first, offered when the day
+    /// splits the listing: a single-day card has nothing to filter by date.
+    static func captureDays(_ days: [String?]) -> [String] {
+        var counts: [String: Int] = [:]
+        for day in days.compactMap({ $0 }) { counts[day, default: 0] += 1 }
+        return counts.filter { $0.value < days.count }.keys.sorted(by: >)
     }
     public func compare(_ lhs: MediaAssetID, _ rhs: MediaAssetID, sort: MonitorMediaProjectionSort)
         -> ComparisonResult

@@ -1199,7 +1199,7 @@ init NikonFocusRackCancellation()
 init NikonFocusRackDriveMachine(cadence: NikonFocusRackCadence)
 init NikonFocusRackRunRegistry()
 init NikonFocusRackSafetySnapshot(reported: PTPCameraPropertySnapshot) throws
-init NikonGallerySourceItem(id: OpenCineMedia.MediaAssetID, legacyID: Swift.String, namespace: Swift.String, filename: Swift.String, captureDate: Swift.String, pixelWidth: Swift.UInt32?, pixelHeight: Swift.UInt32?, sourcePixelWidth: Swift.UInt32?, storageID: Swift.UInt32?, storageMembership: Swift.Set<Swift.UInt32>?, handle: Swift.UInt32?, favorite: Swift.Bool, rating: Swift.Int?, localEligible: Swift.Bool?)
+init NikonGallerySourceItem(id: OpenCineMedia.MediaAssetID, legacyID: Swift.String, namespace: Swift.String, filename: Swift.String, captureDate: Swift.String, pixelWidth: Swift.UInt32?, pixelHeight: Swift.UInt32?, sourcePixelWidth: Swift.UInt32?, storageID: Swift.UInt32?, storageMembership: Swift.Set<Swift.UInt32>?, handle: Swift.UInt32?, favorite: Swift.Bool, rating: Swift.Int?, localEligible: Swift.Bool?, exifOrientation: Swift.Int?)
 init NikonGyroCameraAdapter(write: ([PTPCameraPropertyWrite]) async -> Swift.Bool)
 init NikonIntegration(port: any NikonConnectPort)
 init NikonLadderMode(index: Swift.Int, title: Swift.String, detail: Swift.String?, options: [Swift.String], base: Swift.String, current: Swift.String, disabled: Swift.Bool, advertised: [Swift.String]?)
@@ -1410,6 +1410,7 @@ let NikonFocusRackSafetySnapshot.focusSubject: Swift.String
 let NikonFocusRackSafetySnapshot.lens: Swift.String
 let NikonFocusRackSafetySnapshot.movieMode: Swift.Bool
 let NikonGallerySourceItem.captureDate: Swift.String
+let NikonGallerySourceItem.exifOrientation: Swift.Int?
 let NikonGallerySourceItem.favorite: Swift.Bool
 let NikonGallerySourceItem.filename: Swift.String
 let NikonGallerySourceItem.handle: Swift.UInt32?

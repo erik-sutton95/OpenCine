@@ -377,7 +377,8 @@ init MonitorMediaDeliveryPanel(value: MonitorPresentation.MonitorMediaDeliveryVa
 init MonitorMediaDeliveryProgress(value: MonitorPresentation.MonitorMediaDeliveryProgressValue, onCancel: (() -> Swift.Void)?, onExpand: (() -> Swift.Void)?, destinationIcon: () -> DestinationIcon)<DestinationIcon where DestinationIcon : SwiftUI.View>
 init MonitorMediaDeliveryProgressPanel(value: MonitorPresentation.MonitorMediaDeliveryProgressValue, details: MonitorPresentation.MonitorMediaDeliveryProgressDetailsValue, onCancel: (() -> Swift.Void)?, onCollapse: (() -> Swift.Void)?, destinationIcon: () -> DestinationIcon)<DestinationIcon where DestinationIcon : SwiftUI.View>
 init MonitorMediaFilterChoice(id: Swift.String, label: Swift.String)
-init MonitorMediaFilterForm(formats: [Swift.String], resolutions: [Swift.String], colors: [MonitorMediaFilterForm.ColorOption], formatSelection: Swift.Set<Swift.String>, resolutionSelection: Swift.Set<Swift.String>, colorSelection: Swift.Set<Swift.UInt8>, dateStartLabel: Swift.String?, dateEndLabel: Swift.String?, hasDates: Swift.Bool, onToggleFormat: (Swift.String) -> Swift.Void, onToggleResolution: (Swift.String) -> Swift.Void, onToggleColor: (Swift.UInt8) -> Swift.Void, onPickStart: () -> Swift.Void, onPickEnd: () -> Swift.Void, onClear: () -> Swift.Void, photoSizes: MonitorMediaPhotoSizeChoices?, dateWindows: MonitorMediaDateWindowChoices?, storage: MonitorMediaStorageChoices?, chipLayout: MonitorMediaFilterChipLayout, showsInlineClear: Swift.Bool, hasActiveFilters: Swift.Bool?, colorChoices: [MonitorMediaFilterChoice]?, colorIDs: Swift.Set<Swift.String>, onToggleColorID: ((Swift.String) -> Swift.Void)?, session: MonitorMediaSessionChoices?)
+init MonitorMediaFilterChoiceSet(options: [MonitorMediaFilterChoice], selectedIds: Swift.Set<Swift.String>, onToggle: (Swift.String) -> Swift.Void)
+init MonitorMediaFilterForm(formats: [Swift.String], resolutions: [Swift.String], colors: [MonitorMediaFilterForm.ColorOption], formatSelection: Swift.Set<Swift.String>, resolutionSelection: Swift.Set<Swift.String>, colorSelection: Swift.Set<Swift.UInt8>, dateStartLabel: Swift.String?, dateEndLabel: Swift.String?, hasDates: Swift.Bool, onToggleFormat: (Swift.String) -> Swift.Void, onToggleResolution: (Swift.String) -> Swift.Void, onToggleColor: (Swift.UInt8) -> Swift.Void, onPickStart: () -> Swift.Void, onPickEnd: () -> Swift.Void, onClear: () -> Swift.Void, photoSizes: MonitorMediaPhotoSizeChoices?, dateWindows: MonitorMediaDateWindowChoices?, storage: MonitorMediaStorageChoices?, chipLayout: MonitorMediaFilterChipLayout, showsInlineClear: Swift.Bool, hasActiveFilters: Swift.Bool?, colorChoices: [MonitorMediaFilterChoice]?, colorIDs: Swift.Set<Swift.String>, onToggleColorID: ((Swift.String) -> Swift.Void)?, session: MonitorMediaSessionChoices?, shapes: MonitorMediaFilterChoiceSet?, ratings: MonitorMediaFilterChoiceSet?)
 init MonitorMediaFilterForm.ColorOption(id: Swift.UInt8, label: Swift.String)
 init MonitorMediaNavigation(categories: [MonitorMediaNavigationCategory], selectedID: Swift.String, vertical: Swift.Bool, onSelect: (Swift.String) -> Swift.Void)
 init MonitorMediaNavigationCategory(id: Swift.String, title: Swift.String, count: Swift.Int?)
@@ -1057,6 +1058,7 @@ struct MonitorMediaDeliveryPanel<DestinationIcon where DestinationIcon : SwiftUI
 struct MonitorMediaDeliveryProgress<DestinationIcon where DestinationIcon : SwiftUI.View>: Sendable, View
 struct MonitorMediaDeliveryProgressPanel<DestinationIcon where DestinationIcon : SwiftUI.View>: Sendable, View
 struct MonitorMediaFilterChoice: Equatable, Identifiable, Sendable
+struct MonitorMediaFilterChoiceSet
 struct MonitorMediaFilterForm.ColorOption: Equatable, Identifiable, Sendable
 struct MonitorMediaFilterForm: Sendable, View
 struct MonitorMediaNavigation: Sendable, View
@@ -1401,6 +1403,9 @@ var MonitorMediaDeliveryProgress.body: some SwiftUI.View
 var MonitorMediaDeliveryProgressPanel.body: some SwiftUI.View
 var MonitorMediaFilterChoice.id: Swift.String
 var MonitorMediaFilterChoice.label: Swift.String
+var MonitorMediaFilterChoiceSet.onToggle: (Swift.String) -> Swift.Void
+var MonitorMediaFilterChoiceSet.options: [MonitorMediaFilterChoice]
+var MonitorMediaFilterChoiceSet.selectedIds: Swift.Set<Swift.String>
 var MonitorMediaFilterForm.ColorOption.id: Swift.UInt8
 var MonitorMediaFilterForm.ColorOption.label: Swift.String
 var MonitorMediaFilterForm.body: some SwiftUI.View
@@ -1424,9 +1429,11 @@ var MonitorMediaFilterForm.onToggleColorID: ((Swift.String) -> Swift.Void)?
 var MonitorMediaFilterForm.onToggleFormat: (Swift.String) -> Swift.Void
 var MonitorMediaFilterForm.onToggleResolution: (Swift.String) -> Swift.Void
 var MonitorMediaFilterForm.photoSizes: MonitorMediaPhotoSizeChoices?
+var MonitorMediaFilterForm.ratings: MonitorMediaFilterChoiceSet?
 var MonitorMediaFilterForm.resolutionSelection: Swift.Set<Swift.String>
 var MonitorMediaFilterForm.resolutions: [Swift.String]
 var MonitorMediaFilterForm.session: MonitorMediaSessionChoices?
+var MonitorMediaFilterForm.shapes: MonitorMediaFilterChoiceSet?
 var MonitorMediaFilterForm.showsInlineClear: Swift.Bool
 var MonitorMediaFilterForm.storage: MonitorMediaStorageChoices?
 var MonitorMediaNavigation.body: some SwiftUI.View

@@ -1405,6 +1405,7 @@ public final class com/opencapture/opencine/nikon/NikonAndroidGalleryProjectionP
 }
 
 public final class com/opencapture/opencine/nikon/NikonAndroidGalleryProjectionPolicy$Companion {
+	public final fun captureDays (Ljava/util/List;)Ljava/util/List;
 	public final fun compareClips (Lcom/opencapture/opencine/nikon/NikonMediaClipRecord;Lcom/opencapture/opencine/nikon/NikonMediaClipRecord;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;)I
 	public final fun formatKey (Lcom/opencapture/opencine/nikon/NikonMediaClipRecord;)Ljava/lang/String;
 	public final fun offered (Ljava/util/List;Ljava/time/LocalDate;)Lcom/opencapture/opencine/media/MonitorMediaProjectionOffered;
@@ -1843,20 +1844,25 @@ public final class com/opencapture/opencine/nikon/NikonExposureSettings {
 }
 
 public final class com/opencapture/opencine/nikon/NikonGallerySourceItem {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/nikon/NikonMediaClipRecord;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/nikon/NikonMediaClipRecord;ZLjava/lang/Integer;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/nikon/NikonMediaClipRecord;ZLjava/lang/Integer;Ljava/lang/Integer;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-eCAwNfc ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Lcom/opencapture/opencine/nikon/NikonMediaClipRecord;
 	public final fun component5 ()Z
-	public final fun copy-noDQGjw (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/nikon/NikonMediaClipRecord;Z)Lcom/opencapture/opencine/nikon/NikonGallerySourceItem;
-	public static synthetic fun copy-noDQGjw$default (Lcom/opencapture/opencine/nikon/NikonGallerySourceItem;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/nikon/NikonMediaClipRecord;ZILjava/lang/Object;)Lcom/opencapture/opencine/nikon/NikonGallerySourceItem;
+	public final fun component6 ()Ljava/lang/Integer;
+	public final fun component7 ()Ljava/lang/Integer;
+	public final fun copy-s2q90HE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/nikon/NikonMediaClipRecord;ZLjava/lang/Integer;Ljava/lang/Integer;)Lcom/opencapture/opencine/nikon/NikonGallerySourceItem;
+	public static synthetic fun copy-s2q90HE$default (Lcom/opencapture/opencine/nikon/NikonGallerySourceItem;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/nikon/NikonMediaClipRecord;ZLjava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/opencine/nikon/NikonGallerySourceItem;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getClip ()Lcom/opencapture/opencine/nikon/NikonMediaClipRecord;
+	public final fun getExifOrientation ()Ljava/lang/Integer;
 	public final fun getFavorite ()Z
 	public final fun getId-eCAwNfc ()Ljava/lang/String;
 	public final fun getLegacyID ()Ljava/lang/String;
 	public final fun getNamespace ()Ljava/lang/String;
+	public final fun getRating ()Ljava/lang/Integer;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

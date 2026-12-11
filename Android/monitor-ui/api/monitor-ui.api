@@ -3125,8 +3125,24 @@ public final class com/opencapture/monitorui/MonitorMediaFilterChoice {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/monitorui/MonitorMediaFilterChoiceSet {
+	public static final field $stable I
+	public fun <init> (Ljava/util/List;Ljava/util/Set;Lkotlin/jvm/functions/Function1;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/Set;
+	public final fun component3 ()Lkotlin/jvm/functions/Function1;
+	public final fun copy (Ljava/util/List;Ljava/util/Set;Lkotlin/jvm/functions/Function1;)Lcom/opencapture/monitorui/MonitorMediaFilterChoiceSet;
+	public static synthetic fun copy$default (Lcom/opencapture/monitorui/MonitorMediaFilterChoiceSet;Ljava/util/List;Ljava/util/Set;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorMediaFilterChoiceSet;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOnToggle ()Lkotlin/jvm/functions/Function1;
+	public final fun getOptions ()Ljava/util/List;
+	public final fun getSelectedIds ()Ljava/util/Set;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/opencapture/monitorui/MonitorMediaFilterFormKt {
-	public static final fun MonitorMediaFilterForm (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorMediaPhotoSizeChoices;Lcom/opencapture/monitorui/MonitorMediaDateWindowChoices;Lcom/opencapture/monitorui/MonitorMediaStorageChoices;Lcom/opencapture/monitorui/MonitorMediaFilterChipLayout;ZLjava/lang/Boolean;Lcom/opencapture/monitorui/MonitorMediaSessionChoices;Landroidx/compose/runtime/Composer;IIII)V
+	public static final fun MonitorMediaFilterForm (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorMediaPhotoSizeChoices;Lcom/opencapture/monitorui/MonitorMediaDateWindowChoices;Lcom/opencapture/monitorui/MonitorMediaStorageChoices;Lcom/opencapture/monitorui/MonitorMediaFilterChipLayout;ZLjava/lang/Boolean;Lcom/opencapture/monitorui/MonitorMediaSessionChoices;Lcom/opencapture/monitorui/MonitorMediaFilterChoiceSet;Lcom/opencapture/monitorui/MonitorMediaFilterChoiceSet;Landroidx/compose/runtime/Composer;IIII)V
 }
 
 public final class com/opencapture/monitorui/MonitorMediaHitRegistry {

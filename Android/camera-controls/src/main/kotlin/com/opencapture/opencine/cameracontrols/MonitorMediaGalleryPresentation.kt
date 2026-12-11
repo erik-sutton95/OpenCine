@@ -52,6 +52,10 @@ public sealed interface MonitorMediaGalleryFilterAction {
     public data class SessionScope(public val id: String) : MonitorMediaGalleryFilterAction
     public data object FollowLatest : MonitorMediaGalleryFilterAction
     public data object NewSession : MonitorMediaGalleryFilterAction
+    /** A SHAPE choice (multiple). */
+    public data class Shape(public val id: String) : MonitorMediaGalleryFilterAction
+    /** A RATING threshold (one at a time; the source toggles it). */
+    public data class Rating(public val id: String) : MonitorMediaGalleryFilterAction
 }
 /** A tethered review session row: scope choices, the selected scope and Follow Latest. */
 public data class MonitorMediaGallerySessionFilter(
@@ -71,6 +75,12 @@ public data class MonitorMediaGalleryFilters(
     public val dialog: Boolean = false,
     /** The tethered review session row; null omits it. */
     public val session: MonitorMediaGallerySessionFilter? = null,
+    /** SHAPE choices and the selected shapes. */
+    public val shapes: List<MonitorMediaFilterChoice> = emptyList(),
+    public val shapeSelection: Set<String> = emptySet(),
+    /** RATING thresholds and the selected one. */
+    public val ratings: List<MonitorMediaFilterChoice> = emptyList(),
+    public val minimumRating: String? = null,
 )
 public data class MonitorMediaGalleryStorage(public val id: String, public val title: String,
     public val summary: String, public val selected: Boolean, public val description: String? = null)
@@ -151,7 +161,24 @@ public fun MonitorMediaGalleryFilterDialog(filters: MonitorMediaGalleryFilters,
         storage = filters.storage.takeIf { it.isNotEmpty() }?.let { com.opencapture.monitorui.MonitorMediaStorageChoices(
             it, filters.storageID, onToggle = { id -> action(MonitorMediaGalleryFilterAction.Storage(id)) }) },
         hasActiveFilters = hasActiveFilters, dialog = true,
-        session = filters.session?.sessionChoices(action))
+        session = filters.session?.sessionChoices(action),
+        shapes = filters.shapeChoices(action), ratings = filters.ratingChoices(action))
+}
+
+/** The shared form's SHAPE row, routed to [action]; null when nothing splits the listing. */
+internal fun MonitorMediaGalleryFilters.shapeChoices(
+    action: (MonitorMediaGalleryFilterAction) -> Unit,
+): com.opencapture.monitorui.MonitorMediaFilterChoiceSet? = shapes.takeIf { it.isNotEmpty() }?.let {
+    com.opencapture.monitorui.MonitorMediaFilterChoiceSet(it, shapeSelection,
+        onToggle = { id -> action(MonitorMediaGalleryFilterAction.Shape(id)) })
+}
+
+/** The shared form's RATING row, routed to [action]; null when nothing splits the listing. */
+internal fun MonitorMediaGalleryFilters.ratingChoices(
+    action: (MonitorMediaGalleryFilterAction) -> Unit,
+): com.opencapture.monitorui.MonitorMediaFilterChoiceSet? = ratings.takeIf { it.isNotEmpty() }?.let {
+    com.opencapture.monitorui.MonitorMediaFilterChoiceSet(it, setOfNotNull(minimumRating),
+        onToggle = { id -> action(MonitorMediaGalleryFilterAction.Rating(id)) })
 }
 
 /** The shared form's SESSION row for [MonitorMediaGallerySessionFilter], routed to [action]. */

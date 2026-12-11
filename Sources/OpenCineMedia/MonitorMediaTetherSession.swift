@@ -21,6 +21,34 @@ public enum MonitorMediaCaptureStamp {
         formatter("yyyyMMdd'T'HHmmss", timeZone: timeZone).string(from: date)
     }
 
+    /// The camera-clock capture day `YYYYMMDD` of a capture date; nil when its first eight
+    /// characters are not a calendar day. A shoot day is the camera's, so no zone applies.
+    public static func day(_ captureDate: String) -> String? {
+        let head = Array(captureDate.utf8.prefix(8))
+        guard head.count == 8,
+            head.allSatisfy({ $0 >= UInt8(ascii: "0") && $0 <= UInt8(ascii: "9") })
+        else { return nil }
+        let value = head.map { Int($0 - UInt8(ascii: "0")) }
+        let month = value[4] * 10 + value[5]
+        let date = value[6] * 10 + value[7]
+        guard (1...12).contains(month), (1...31).contains(date) else { return nil }
+        return String(decoding: head, as: UTF8.self)
+    }
+
+    /// A DATE choice label for a capture day: `11 DEC`, with the year (`11 DEC 2025`) when it is
+    /// not `currentYear`. The day string itself when it is not a capture day.
+    public static func dayLabel(_ day: String, currentYear: Int) -> String {
+        guard let day = Self.day(day), let year = Int(day.prefix(4)),
+            let month = Int(day.dropFirst(4).prefix(2)), let date = Int(day.suffix(2))
+        else { return day }
+        let label = "\(date) \(monthNames[month - 1])"
+        return year == currentYear ? label : "\(label) \(year)"
+    }
+
+    private static let monthNames = [
+        "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+    ]
+
     static func formatter(_ format: String, timeZone: TimeZone) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
