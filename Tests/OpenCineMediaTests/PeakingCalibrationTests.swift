@@ -4,7 +4,8 @@ import Testing
 
 struct PeakingCalibrationTests {
     @Test func persistedOptionsKeepTheirDetectorValues() {
-        #expect(Peaking.Color.allCases.map(\.rawValue) == ["White", "Blue", "Red", "Green"])
+        // Yellow is appended (OpenCine#438): saved names and ordinals keep their places.
+        #expect(Peaking.Color.allCases.map(\.rawValue) == ["White", "Blue", "Red", "Green", "Yellow"])
         #expect(Peaking.Sensitivity.allCases.map(\.rawValue) == ["Low", "Med", "High"])
         #expect(Peaking.Sensitivity.allCases.map(\.ratioThreshold) == [2.30, 2.10, 1.90])
         #expect(Peaking.Sensitivity.allCases.map(\.noiseGate) == [0.00522, 0.00174, 0.00058])
