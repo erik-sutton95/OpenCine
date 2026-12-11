@@ -149,8 +149,8 @@ public final class com/opencapture/opencine/nikon/CameraControl : java/lang/Enum
 
 public final class com/opencapture/opencine/nikon/CameraControlCapabilities {
 	public fun <init> ()V
-	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ZLjava/util/List;Ljava/util/List;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;)V
-	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ZLjava/util/List;Ljava/util/List;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ZLjava/util/List;Ljava/util/List;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ZLjava/util/List;Ljava/util/List;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
 	public final fun component10 ()Ljava/util/List;
 	public final fun component11 ()Ljava/util/List;
@@ -176,19 +176,20 @@ public final class com/opencapture/opencine/nikon/CameraControlCapabilities {
 	public final fun component3 ()Ljava/util/List;
 	public final fun component30 ()Ljava/util/List;
 	public final fun component31 ()Ljava/util/List;
-	public final fun component32 ()Z
-	public final fun component33 ()Ljava/util/List;
+	public final fun component32 ()Ljava/util/List;
+	public final fun component33 ()Z
 	public final fun component34 ()Ljava/util/List;
-	public final fun component35 ()Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;
+	public final fun component35 ()Ljava/util/List;
 	public final fun component36 ()Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;
+	public final fun component37 ()Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;
 	public final fun component4 ()Ljava/util/List;
 	public final fun component5 ()Ljava/util/List;
 	public final fun component6 ()Ljava/util/List;
 	public final fun component7 ()Ljava/util/List;
 	public final fun component8 ()Ljava/util/List;
 	public final fun component9 ()Ljava/util/List;
-	public final fun copy (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ZLjava/util/List;Ljava/util/List;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;)Lcom/opencapture/opencine/nikon/CameraControlCapabilities;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/nikon/CameraControlCapabilities;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ZLjava/util/List;Ljava/util/List;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;IILjava/lang/Object;)Lcom/opencapture/opencine/nikon/CameraControlCapabilities;
+	public final fun copy (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ZLjava/util/List;Ljava/util/List;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;)Lcom/opencapture/opencine/nikon/CameraControlCapabilities;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/nikon/CameraControlCapabilities;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ZLjava/util/List;Ljava/util/List;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;IILjava/lang/Object;)Lcom/opencapture/opencine/nikon/CameraControlCapabilities;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAdvertisedIrisValues ()Ljava/util/List;
 	public final fun getAttenuators ()Ljava/util/List;
@@ -220,6 +221,7 @@ public final class com/opencapture/opencine/nikon/CameraControlCapabilities {
 	public final fun getShutterModes ()Ljava/util/List;
 	public final fun getShutterValues ()Ljava/util/List;
 	public final fun getStillExposureCompensations ()Ljava/util/List;
+	public final fun getStillIsoValues ()Ljava/util/List;
 	public final fun getUserModePrograms ()Ljava/util/List;
 	public final fun getVibrationReduction ()Ljava/util/List;
 	public final fun getVibrationReductionDescriptor ()Lcom/opencapture/opencine/nikon/NikonDescriptorEvidence;
@@ -1151,9 +1153,10 @@ public final class com/opencapture/opencine/nikon/IsoPickerPolicy {
 	public final fun isAutoISOActive (Ljava/lang/Boolean;Ljava/lang/String;)Z
 	public final fun isISOValueCameraOwned (Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/String;)Z
 	public final fun isR3DNECodec (Ljava/lang/String;)Z
-	public final fun markedValues (Ljava/lang/String;I)Ljava/util/Set;
-	public final fun options (Ljava/lang/String;ILjava/lang/String;)Ljava/util/List;
-	public static synthetic fun options$default (Lcom/opencapture/opencine/nikon/IsoPickerPolicy;Ljava/lang/String;ILjava/lang/String;ILjava/lang/Object;)Ljava/util/List;
+	public final fun markedValues (Ljava/lang/String;ILjava/lang/String;)Ljava/util/Set;
+	public final fun marksNativeBases (Ljava/lang/String;)Z
+	public final fun options (Ljava/lang/String;ILjava/lang/String;Ljava/util/List;)Ljava/util/List;
+	public static synthetic fun options$default (Lcom/opencapture/opencine/nikon/IsoPickerPolicy;Ljava/lang/String;ILjava/lang/String;Ljava/util/List;ILjava/lang/Object;)Ljava/util/List;
 	public final fun pickerModes (Ljava/lang/String;Ljava/lang/String;)Ljava/util/List;
 	public static synthetic fun pickerModes$default (Lcom/opencapture/opencine/nikon/IsoPickerPolicy;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
 	public final fun pickerSubtitle (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -1573,39 +1576,41 @@ public final class com/opencapture/opencine/nikon/NikonCapturePopupState {
 	public static final field KELVIN_TAB Ljava/lang/String;
 	public static final field PRESET_TAB Ljava/lang/String;
 	public static final field TINT_TAB Ljava/lang/String;
-	public fun <init> (Lcom/opencapture/opencine/nikon/NikonCapturePopupKind;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;ZZZZZZZLkotlin/Pair;ZLjava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/nikon/NikonControlSetting;)V
-	public synthetic fun <init> (Lcom/opencapture/opencine/nikon/NikonCapturePopupKind;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;ZZZZZZZLkotlin/Pair;ZLjava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/nikon/NikonControlSetting;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/opencine/nikon/NikonCapturePopupKind;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;ZZZZZZZLkotlin/Pair;ZLjava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/nikon/NikonControlSetting;)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/nikon/NikonCapturePopupKind;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;ZZZZZZZLkotlin/Pair;ZLjava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/nikon/NikonControlSetting;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/opencapture/opencine/nikon/NikonCapturePopupKind;
-	public final fun component10 ()Ljava/lang/String;
-	public final fun component11 ()Ljava/lang/Integer;
-	public final fun component12 ()Z
+	public final fun component10 ()Z
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component12 ()Ljava/lang/Integer;
 	public final fun component13 ()Z
 	public final fun component14 ()Z
 	public final fun component15 ()Z
 	public final fun component16 ()Z
 	public final fun component17 ()Z
 	public final fun component18 ()Z
-	public final fun component19 ()Lkotlin/Pair;
+	public final fun component19 ()Z
 	public final fun component2 ()Ljava/lang/String;
-	public final fun component20 ()Z
-	public final fun component21 ()Ljava/util/List;
+	public final fun component20 ()Lkotlin/Pair;
+	public final fun component21 ()Z
 	public final fun component22 ()Ljava/util/List;
 	public final fun component23 ()Ljava/util/List;
-	public final fun component24 ()Ljava/lang/Integer;
-	public final fun component25 ()Lcom/opencapture/opencine/nikon/NikonControlSetting;
+	public final fun component24 ()Ljava/util/List;
+	public final fun component25 ()Ljava/lang/Integer;
+	public final fun component26 ()Lcom/opencapture/opencine/nikon/NikonControlSetting;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/util/List;
 	public final fun component5 ()Ljava/lang/String;
 	public final fun component6 ()Ljava/lang/Integer;
 	public final fun component7 ()Ljava/lang/Integer;
 	public final fun component8 ()Ljava/lang/String;
-	public final fun component9 ()Z
-	public final fun copy (Lcom/opencapture/opencine/nikon/NikonCapturePopupKind;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;ZZZZZZZLkotlin/Pair;ZLjava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/nikon/NikonControlSetting;)Lcom/opencapture/opencine/nikon/NikonCapturePopupState;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/nikon/NikonCapturePopupState;Lcom/opencapture/opencine/nikon/NikonCapturePopupKind;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;ZZZZZZZLkotlin/Pair;ZLjava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/nikon/NikonControlSetting;ILjava/lang/Object;)Lcom/opencapture/opencine/nikon/NikonCapturePopupState;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Lcom/opencapture/opencine/nikon/NikonCapturePopupKind;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;ZZZZZZZLkotlin/Pair;ZLjava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/nikon/NikonControlSetting;)Lcom/opencapture/opencine/nikon/NikonCapturePopupState;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/nikon/NikonCapturePopupState;Lcom/opencapture/opencine/nikon/NikonCapturePopupKind;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;ZZZZZZZLkotlin/Pair;ZLjava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/Integer;Lcom/opencapture/opencine/nikon/NikonControlSetting;ILjava/lang/Object;)Lcom/opencapture/opencine/nikon/NikonCapturePopupState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getActiveCodecDepth ()Ljava/lang/Integer;
 	public final fun getAllowsManualIso ()Z
 	public final fun getAutoIso ()Z
+	public final fun getCameraName ()Ljava/lang/String;
 	public final fun getCameraValue ()Ljava/lang/String;
 	public final fun getCircuitIndex ()Ljava/lang/Integer;
 	public final fun getCodec ()Ljava/lang/String;
