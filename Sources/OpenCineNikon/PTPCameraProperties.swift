@@ -71,6 +71,9 @@ extension PTPPropertyCode {
         .movieNRawToneMode,
         .movieProResRawToneMode,
         .exposureProgramMode,
+        // The program a U bank runs: it decides who owns ISO, shutter and iris in video too
+        // (`NikonExposureProgram.effective`). Bodies without U banks do not advertise it.
+        .userMode,
         .exposureIndicateStatus,
         .exposureIndicateLightup,
         .batteryLevel,

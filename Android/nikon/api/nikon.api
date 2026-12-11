@@ -1896,6 +1896,15 @@ public final class com/opencapture/opencine/nikon/NikonDiscovery$Companion {
 	public final fun holder (Ljava/lang/String;Ljava/util/Map;)Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/nikon/NikonExposureProgram {
+	public static final field AUTO_LABEL Ljava/lang/String;
+	public static final field INSTANCE Lcom/opencapture/opencine/nikon/NikonExposureProgram;
+	public final fun effective (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public final fun isoUnavailability (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
+	public final fun modeUnavailability (Z)Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
+	public final fun showsVideoReadout (Ljava/lang/String;)Z
+}
+
 public final class com/opencapture/opencine/nikon/NikonExposureSettings {
 	public static final field INSTANCE Lcom/opencapture/opencine/nikon/NikonExposureSettings;
 	public final fun aperture (Ljava/lang/String;)Lcom/opencapture/opencine/core/SettingValue;

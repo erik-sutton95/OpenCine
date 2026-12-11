@@ -1899,15 +1899,16 @@ public final class PTPIPClientSession: @unchecked Sendable {
             case .mediaModeActive, .mediaModeRequired:
                 return .mediaBusy
             case .operationRejected, .unsupportedProperty:
-                // A per-codec movie tone property and the movie AF speed settings are optional:
-                // a body without one keeps it unknown and must not degrade the whole refresh. So
-                // is the magnifier, which a body refuses outside live view (Not_LiveView), and so
-                // are the power zoom lens flag and Hi-Res Zoom, which only some bodies and lenses
-                // answer.
+                // Optional reads: a body without one keeps it unknown and must not degrade the
+                // whole refresh. They are a per-codec movie tone property, the movie AF speed
+                // settings, the magnifier (refused outside live view, Not_LiveView), the power
+                // zoom lens flag and Hi-Res Zoom (only some bodies and lenses answer), and
+                // UserMode (only a body with U banks has it).
                 return NikonMovieToneCapability.toneProperties.contains(property)
                     || NikonMovieAutofocus.properties.contains(property)
                     || property == .liveViewZoomArea
                     || property == .lensTypeML || property == .hiResZoom
+                    || property == .userMode
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
