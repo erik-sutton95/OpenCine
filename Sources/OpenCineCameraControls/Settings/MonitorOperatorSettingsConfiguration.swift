@@ -511,7 +511,7 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
 
     /// This configuration with the Storage tab's Show RAW video switch (`nil` leaves it out): on,
     /// the gallery also lists RAW video masters (R3D, N-RAW) whose proxy is on the card. Help text:
-    /// ``MonitorSettingsToggle/rawVideoHelp``. No Kotlin twin yet: the Android Nikon browse drops
+    /// ``MonitorSettingsToggle/rawVideoHelp``. No Kotlin twin yet: the Android camera browse drops
     /// masters behind a proxy before the gallery sees them.
     public func withRawVideo(_ toggle: MonitorSettingsToggle?) -> Self {
         var copy = self
