@@ -141,7 +141,7 @@
             .opacity(usable ? 1 : 0)
             .allowsHitTesting(hittable)
             .accessibilityIdentifier("monitor.audio.meter")
-            .accessibilityAction(named: "Audio options") {
+            .accessibilityAction(named: localized("Audio options")) {
                 guard hittable else { return }
                 onConfigure()
             }

@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import com.opencapture.monitorui.MonitorPalette
 import com.opencapture.monitorui.settings.MonitorCacheSettings
 import com.opencapture.opencine.appkit.MonitorMediaLibraryModel
@@ -58,14 +59,14 @@ public fun MonitorOperatorCacheSettings(
     source: MonitorSettingsCacheSource,
     cacheOriginals: Boolean? = null,
     onCacheOriginals: ((Boolean) -> Unit)? = null,
-    cacheHelp: String = "Keep originals downloaded for playback.",
-    scopeHelp: String = "Originals and playback proxies downloaded from the camera.",
-    clearHelp: String = "Remove downloaded picture files while keeping the clip list.",
+    cacheHelp: String = stringResource(R.string.controls_keep_originals_downloaded_for_playback),
+    scopeHelp: String = stringResource(R.string.controls_originals_and_playback_proxies_downloaded_from),
+    clearHelp: String = stringResource(R.string.controls_remove_downloaded_picture_files_while_keeping),
     formatBytes: ((Long) -> String)? = null,
     feedback: () -> Unit = {},
-    checkingLabel: String = "Checking…",
-    readFailureLabel: String = "Could not read the cache.",
-    clearFailureLabel: String = "Could not clear the cache. Try again.",
+    checkingLabel: String = stringResource(R.string.controls_checking),
+    readFailureLabel: String = stringResource(R.string.controls_could_not_read_the_cache),
+    clearFailureLabel: String = stringResource(R.string.controls_could_not_clear_the_cache_try),
     summaryColor: Color = MonitorPalette.accent,
     cacheLimit: MediaCacheLimit? = null,
     onCacheLimit: ((MediaCacheLimit) -> Unit)? = null,
@@ -87,13 +88,13 @@ public fun MonitorOperatorCacheSettings(
         color = MonitorPalette.accent)
     if (value.confirmationPresented) AlertDialog(
         onDismissRequest = model::cancelConfirmation,
-        title = { Text("Clear cache?", color = LiveDesign.text) },
+        title = { Text(stringResource(R.string.controls_clear_cache), color = LiveDesign.text) },
         text = { Text(clearHelp, color = LiveDesign.muted) },
-        confirmButton = { TextButton(onClick = model::clear) { Text("Clear", color = MonitorPalette.recording) } },
-        dismissButton = { TextButton(onClick = model::cancelConfirmation) { Text("Cancel", color = LiveDesign.muted) } },
+        confirmButton = { TextButton(onClick = model::clear) { Text(stringResource(R.string.controls_clear), color = MonitorPalette.recording) } },
+        dismissButton = { TextButton(onClick = model::cancelConfirmation) { Text(stringResource(R.string.controls_cancel), color = LiveDesign.muted) } },
         containerColor = LiveDesign.surface,
     )
     if (value.clearFailed) AlertDialog(onDismissRequest = model::dismissError,
         title = { Text(value.failure ?: clearFailureLabel) },
-        confirmButton = { TextButton(onClick = model::dismissError) { Text("OK") } })
+        confirmButton = { TextButton(onClick = model::dismissError) { Text(stringResource(R.string.controls_ok)) } })
 }

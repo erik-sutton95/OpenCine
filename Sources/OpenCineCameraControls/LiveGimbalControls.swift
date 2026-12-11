@@ -69,7 +69,7 @@
                     .glassCircle(interactive: true)
             }
             .buttonStyle(.monitorTapTarget)
-            .accessibilityLabel("Close")
+            .accessibilityLabel(localized("Close"))
         }
     }
 
@@ -117,14 +117,14 @@
         public static let mode = "Mode"
         public static let speed = "Speed"
         public static let ramp = "Ramp"
-        public static let programmedMove = "Motion Control"
+        public static let programmedMove = localized("Motion Control")
         public static let runMove = "Start"
         public static let stopMove = "Stop"
         public static let set = "Set"
         public static let update = "Update"
         public static let clear = "Clear"
-        public static let accessibilityButton = "Gimbal controls"
-        public static let accessibilityHint = "Opens follow, speed, ramp, and motion control"
+        public static let accessibilityButton = localized("Gimbal controls")
+        public static let accessibilityHint = localized("Opens follow, speed, ramp, and motion control")
         public static let holdDuration: TimeInterval = 0.3
         public static let dragSlop: CGFloat = 8
     }
@@ -246,7 +246,7 @@
                     MonitorMotionDismissBackdrop(excluding: [joystickBounds, zoomBounds]) {
                         model.liveGimbalPanel = .runPill
                     }
-                    .accessibilityLabel("Minimize motion control")
+                    .accessibilityLabel(localized("Minimize motion control"))
                     .accessibilityIdentifier("motion.minimizeBackdrop")
                     // The card's explicit Minimize button serves VoiceOver. An
                     // accessible full-screen backdrop masks the controls in its holes.
@@ -519,7 +519,7 @@
                     }
                 }
                 .accessibilityIdentifier("motion.editor.scroll")
-                .accessibilityValue(canScrollFurther ? "More settings below" : "End of settings")
+                .accessibilityValue(canScrollFurther ? localized("More settings below") : localized("End of settings"))
 
                 if let reason = model.programmedZoomUnavailableReason {
                     Text(reason)
@@ -563,7 +563,7 @@
                         .frame(width: 30, height: 30)
                 }
                 .buttonStyle(.monitorTapTarget)
-                .accessibilityLabel("Minimize")
+                .accessibilityLabel(localized("Minimize"))
                 .accessibilityIdentifier("motion.minimize")
                 LiveCloseButton<Palette>(
                     action: {
@@ -592,9 +592,9 @@
                 if model.gimbalProgram.b != nil, model.gimbalProgram.c != nil {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text("Smoothness")
+                            Text("Smoothness", bundle: .module)
                             Spacer()
-                            Text("\(Int((model.gimbalProgram.smoothness * 100).rounded()))%")
+                            Text("\(Int((model.gimbalProgram.smoothness * 100).rounded()))%", bundle: .module)
                         }
                         Slider(
                             value: Binding(
@@ -603,14 +603,14 @@
                             in: 0...1, step: 0.05
                         )
                         .tint(Palette.accent)
-                        .accessibilityLabel("Path smoothness")
+                        .accessibilityLabel(localized("Path smoothness"))
                     }
                     .font(MonitorTheme.font(12, weight: .regular))
                     .foregroundStyle(Palette.text)
                 }
 
                 MonitorCaptureToggle(
-                    "Loop", help: "Repeat back and forth until Stop.",
+                    "Loop", help: localized("Repeat back and forth until Stop."),
                     helpColor: MonitorTheme.secondary,
                     isOn: Binding(
                         get: { model.gimbalProgram.loop },
@@ -631,7 +631,7 @@
                         model.clearGimbalProgram()
                     }
                 } label: {
-                    Text(model.gimbalMovePaused ? "Restart" : LiveGimbalCopy.clear)
+                    Text(model.gimbalMovePaused ? localized("Restart") : LiveGimbalCopy.clear)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.monitorTapTarget)
@@ -640,7 +640,7 @@
                 .background(Palette.glassBright, in: Capsule())
 
                 if model.gimbalMoveCanPause {
-                    Button(model.gimbalMovePaused ? "Resume" : "Pause") {
+                    Button(model.gimbalMovePaused ? localized("Resume") : localized("Pause")) {
                         guard canInteract() else { return }
                         model.pauseOrResumeProgrammedMove()
                     }
@@ -706,7 +706,7 @@
                         guard canInteract() else { return }
                         model.setGimbalWaypoint(slot)
                     } label: {
-                        Text(set ? "RESET" : "SET")
+                        Text(set ? localized("RESET") : localized("SET"))
                             .font(MonitorTheme.font(10, weight: .bold)).tracking(0.6)
                             .foregroundStyle(set ? Palette.text : Palette.background)
                             .padding(.horizontal, 11).padding(.vertical, 7)
@@ -732,12 +732,12 @@
                                 .frame(width: 26, height: 26)
                         }
                         .buttonStyle(.monitorTapTarget)
-                        .accessibilityLabel("Clear \(slot.letter)")
+                        .accessibilityLabel(localized("Clear \(slot.letter)"))
                     }
                 }
                 if set, let duration, let onDuration, let floor {
                     HStack(spacing: 6) {
-                        Text(slot == .b ? "A → B duration" : "B → C duration")
+                        Text(slot == .b ? localized("A → B duration") : localized("B → C duration"))
                             .font(MonitorTheme.font(8.5)).tracking(0.7)
                             .foregroundStyle(Palette.muted)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -790,12 +790,12 @@
                     onChange(next)
                 }
             )
-            .accessibilityLabel(slot == .b ? "A to B duration" : "B to C duration")
+            .accessibilityLabel(slot == .b ? localized("A to B duration") : localized("B to C duration"))
             .accessibilityIdentifier("motion.duration.\(slot.letter)")
         }
 
         private func readout(_ point: GimbalWaypoint?) -> String {
-            guard let point else { return "Not set" }
+            guard let point else { return localized("Not set") }
             return String(
                 format: "PAN %+.0f°  TILT %+.0f°  %.1f×", point.yawDeg, point.pitchDeg, point.zoom)
         }
@@ -810,7 +810,7 @@
         var body: some View {
             HStack(spacing: 0) {
                 if model.gimbalMoveCanPause {
-                    Button(model.gimbalMovePaused ? "Resume" : "Pause") {
+                    Button(model.gimbalMovePaused ? localized("Resume") : localized("Pause")) {
                         guard canInteract() else { return }
                         model.pauseOrResumeProgrammedMove()
                     }
@@ -855,7 +855,7 @@
                         .frame(width: 44, height: 40)
                 }
                 .buttonStyle(.monitorTapTarget)
-                .accessibilityLabel("Expand motion control")
+                .accessibilityLabel(localized("Expand motion control"))
                 .accessibilityIdentifier("motion.expand")
             }
             .frame(minWidth: 172)

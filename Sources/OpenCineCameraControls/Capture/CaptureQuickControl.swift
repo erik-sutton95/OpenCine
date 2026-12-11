@@ -61,7 +61,7 @@
         public var index: Int {
             if let exact = options.firstIndex(of: selection) { return exact }
             switch kind {
-            case .kelvin: return options.firstIndex(of: "5600K") ?? 0
+            case .kelvin: return options.firstIndex(of: localized("5600K")) ?? 0
             case .ev: return options.firstIndex(of: "0.0") ?? 0
             case .shutter:
                 guard let current = CamCapShutter.denom(from: selection),
@@ -162,18 +162,18 @@
                     let choices = CaptureLists.isoAutoLabels(
                         from: status, model: cameraModel)
                     return Self(
-                        kind: .isoLimit, title: "ISO", options: choices,
+                        kind: .isoLimit, title: localized("ISO"), options: choices,
                         selection: CaptureLists.isoAutoLabel(
                             from: status, model: cameraModel))
                 }
                 return Self(
-                    kind: .iso, title: "ISO", options: CaptureLists.isoDrumLabels(from: status),
+                    kind: .iso, title: localized("ISO"), options: CaptureLists.isoDrumLabels(from: status),
                     selection: status.isoIndex?.label ?? (status.iso > 0 ? String(status.iso) : ""),
                     marked: CaptureLists.isoMarkedLabels(from: status))
             case .shutter:
                 if status.expoMode == .auto {
                     return Self(
-                        kind: .ev, title: "EV", options: CaptureLists.evLabels,
+                        kind: .ev, title: localized("EV"), options: CaptureLists.evLabels,
                         selection: status.evComp?.label ?? "",
                         enabled: !facePriorityExposureEnabled)
                 }
@@ -183,7 +183,7 @@
                         degrees: preferred, fps: status.fps,
                         available: CaptureLists.shutterDenoms(from: status))
                     return Self(
-                        kind: .angle, title: "SHUTTER", options: ShutterAngle.labels,
+                        kind: .angle, title: localized("SHUTTER"), options: ShutterAngle.labels,
                         selection: status.shutterDenom <= 0
                             ? ""
                             : mapped == status.shutterDenom
@@ -193,7 +193,7 @@
                         context: "\(status.fps):\(CaptureLists.shutterDenoms(from: status))")
                 }
                 return Self(
-                    kind: .shutter, title: "SHUTTER",
+                    kind: .shutter, title: localized("SHUTTER"),
                     options: CaptureLists.shutterLabels(from: status),
                     selection: status.shutterDenom > 0
                         ? CamCapShutter.label(status.shutterDenom) : "",
@@ -201,12 +201,12 @@
             case .wb:
                 if status.whiteBalance?.mode == .custom, !awbLocked {
                     return Self(
-                        kind: .kelvin, title: "WB", options: CaptureLists.kelvinLabels,
+                        kind: .kelvin, title: localized("WB"), options: CaptureLists.kelvinLabels,
                         selection: "\(status.whiteBalanceKelvin)K",
                         context: String(status.whiteBalanceTint ?? 0))
                 }
                 return Self(
-                    kind: .whiteBalanceMode, title: "WB",
+                    kind: .whiteBalanceMode, title: localized("WB"),
                     options: CaptureLists.whiteBalanceModeLabels(
                         offersLock: awbLocked || offersAwbLock),
                     selection: CaptureLists.whiteBalanceModeSelection(
@@ -214,33 +214,33 @@
             case .focus:
                 guard supportsFocusMode else { return nil }
                 return Self(
-                    kind: .focus, title: "FOCUS", options: focusOptions.map(\.chip),
+                    kind: .focus, title: localized("FOCUS"), options: focusOptions.map(\.chip),
                     selection: CaptureLists.focusOption(from: status)?.chip ?? "",
                     context: String(describing: status.focusTrack))
             case .aperture:
                 guard supportsAperture ?? (cameraModel?.captureProfile?.supportsAperture == true)
                 else { return nil }
                 return Self(
-                    kind: .aperture, title: "APERTURE",
+                    kind: .aperture, title: localized("APERTURE"),
                     options: CaptureLists.apertureStrategies(from: status).map(\.label),
                     selection: status.apertureStrategy?.label ?? "")
             case .exposure:
                 return Self(
-                    kind: .exposure, title: "EXPOSURE",
+                    kind: .exposure, title: localized("EXPOSURE"),
                     options: CaptureLists.exposureLabels(aeLocked: aeLocked),
                     selection: CaptureLists.exposureSelection(status.expoMode, aeLocked: aeLocked)
                         ?? "")
             case .audio:
                 guard !status.isPhoto, let audioField else { return nil }
                 return Self(
-                    kind: .audio, title: "AUDIO", options: audioField.choices.map(\.label),
+                    kind: .audio, title: localized("AUDIO"), options: audioField.choices.map(\.label),
                     selection: audioField.observed?.label ?? "",
                     context: audioField.id.rawValue + (audioSourceID.map { "\($0.session):\($0.epoch)" } ?? ""), enabled: audioField.isEditable,
                     audioControl: audioField.id, audioSourceID: audioSourceID)
             case .resolution:
                 if status.isPhoto {
                     return Self(
-                        kind: .format, title: "FORMAT", options: [], selection: "Photo",
+                        kind: .format, title: localized("FORMAT"), options: [], selection: "Photo",
                         enabled: false)
                 }
                 return formatSnapshot(status: status, cameraModel: cameraModel)
@@ -267,7 +267,7 @@
             guard !options.isEmpty else { return nil }
             let live = currentRate?.drumLabel ?? ""
             return Self(
-                kind: .format, title: "FORMAT", options: options,
+                kind: .format, title: localized("FORMAT"), options: options,
                 selection: options.contains(live) ? live : "",
                 context:
                     "\(resolution.rawValue):\(status.shootingMode):\(options.joined(separator: ","))",
@@ -287,7 +287,7 @@
             guard !options.isEmpty else { return nil }
             let live = status.colorMode?.label(for: family, in: profile) ?? ""
             return Self(
-                kind: .color, title: "COLOR", options: options,
+                kind: .color, title: localized("COLOR"), options: options,
                 selection: options.contains(live) ? live : "",
                 context: "\(family):\(options.joined(separator: ",")):\(status.isRecording)")
         }
@@ -302,7 +302,7 @@
                 ShootingMode.fromStatus(status.shootingMode)?.label(for: cameraModel, in: profile)
                 ?? ""
             return Self(
-                kind: .shootingMode, title: "MODE", options: options,
+                kind: .shootingMode, title: localized("MODE"), options: options,
                 selection: options.contains(live) ? live : "",
                 context: "\(status.shootingMode):\(status.isRecording)",
                 enabled: !status.isRecording)

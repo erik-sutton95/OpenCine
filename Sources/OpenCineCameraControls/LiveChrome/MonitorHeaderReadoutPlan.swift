@@ -48,7 +48,7 @@ public struct MonitorHeaderCombinedCodec<Key: Hashable, Section: Hashable> {
         self.codec = codec; self.color = color
     }
 
-    public var title: String { "Codec and color" }
+    public var title: String { localized("Codec and color") }
     /// The separator is the one the apps use for combined values (`6K · 25p`).
     public var value: String { "\(codec.value) · \(color.value)" }
 }
