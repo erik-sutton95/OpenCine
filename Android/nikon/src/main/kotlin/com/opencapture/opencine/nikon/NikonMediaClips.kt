@@ -11,7 +11,10 @@ public enum class NikonMediaContentKind(private val wireCode: String) {
     /** A still image that opens the transfer-backed photo viewer. */
     STILL_PHOTO("still"),
 
-    /** An unpaired RED master; it remains deliberately non-previewable. */
+    /**
+     * An unpaired RAW video master (RED R3D NE `.R3D` or Nikon N-RAW `.NEV`): listed as a card,
+     * never played. The name and wire code stay as they were so stored rows read unchanged.
+     */
     R3D_MASTER("r3d"),
 
     /** A future or unrecognised media-library object. */

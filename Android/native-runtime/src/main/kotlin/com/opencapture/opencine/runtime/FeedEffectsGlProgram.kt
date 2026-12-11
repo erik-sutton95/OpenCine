@@ -255,12 +255,12 @@ class FeedEffectsGlProgram(
 
     private fun bindStaticUniforms(plan: FeedEffectsRenderPlan) {
         program.setFloatsUniform("uLutSize", floatArrayOf(lutCube.cubeSize.toFloat()))
-        program.setFloatsUniform("uSplitOn", flag(plan.splitComparison))
+        program.setFloatsUniform("uSplitOn", floatArrayOf(plan.splitShaderValue))
         program.setFloatsUniform("uSplitVertical", flag(plan.splitVertical))
         program.setFloatsUniform("uLimitsPaintSize", floatArrayOf(limitsPaintCube.cubeSize.toFloat()))
         program.setFloatsUniform("uLimitsWeightSize", floatArrayOf(limitsWeightCube.cubeSize.toFloat()))
         program.setFloatsUniform("uLimitsOn", flag(plan.falseColorOn))
-        program.setFloatsUniform("uPeakingOn", flag(plan.peaking))
+        program.setFloatsUniform("uPeakingOn", floatArrayOf(plan.peakingShaderFlag))
         program.setFloatsUniform("uPeakingColor", plan.peakingColor)
         program.setFloatsUniform("uZebraMaximumComponent", flag(plan.zebraMaskPolicy.highlightMeasure == com.opencapture.opencine.media.MonitorZebraMaskPolicy.HighlightMeasure.MAXIMUM_COMPONENT))
         program.setFloatsUniform("uZebraRampBias", floatArrayOf(plan.zebraMaskPolicy.rampBias.toFloat()))

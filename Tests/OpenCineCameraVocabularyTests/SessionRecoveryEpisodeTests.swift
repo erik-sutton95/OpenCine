@@ -393,6 +393,78 @@ struct SessionRecoveryEpisodeTests {
         host.episode.cancel()
     }
 
+    // MARK: - Camera still recording (#429)
+
+    /// A body recording a movie refuses a new session until the take ends (Nikon OpenSession
+    /// Access_Denied). That refusal is the take still rolling: it never counts, never spends the
+    /// budget, and the episode asks again at the slow recording cadence until the take ends.
+    @Test func aCameraRefusingASessionWhileRecordingHoldsWithoutSpendingTheBudget() async {
+        let host = Host()
+        host.cameraRecording = true
+        host.refusedWhileRecording = true
+        host.admits = false
+        #expect(host.begin())
+        #expect(host.published.first?.cameraRecording == true, "the drop shows the recording copy")
+        #expect(await host.clock.drive { host.connects == 3 })
+        #expect(host.clock.backoffs.isEmpty, "a refusal while recording is not a failure")
+        #expect(host.clock.pauses.filter { $0 == SessionRecoveryPolicy.recordingProbeSeconds }.count >= 2)
+        host.episode.pause()
+        host.episode.resume()
+        #expect(await host.clock.drive { host.clock.time >= 600 })
+        #expect(host.episode.snapshot.state == .retrying(attempt: 1, maxAttempts: 8))
+        #expect(host.episode.snapshot.cameraRecording)
+        #expect(!host.episode.snapshot.reconnecting)
+        #expect(!host.cleanups.contains(.budgetExhausted), "the take outlasts the budget")
+        // The take ends: the next probe opens the session and the picture comes back.
+        host.cameraRecording = false
+        host.refusedWhileRecording = false
+        host.admits = true
+        let connects = host.connects
+        #expect(await host.clock.drive { host.connects == connects + 1 })
+        host.clock.advance(to: host.clock.time + 1)
+        host.picture = (host.clock.time, host.clock.time)
+        #expect(await host.clock.drive { host.episode.snapshot.state == .idle })
+        #expect(!host.episode.snapshot.cameraRecording)
+    }
+
+    @Test func theBudgetRunsAgainWhenTheCameraStopsAnsweringThatItRecords() async {
+        let host = Host()
+        host.refusedWhileRecording = true
+        host.admits = false
+        #expect(host.begin())
+        #expect(host.published.first?.cameraRecording == false)
+        #expect(await host.clock.drive { host.episode.snapshot.cameraRecording })
+        #expect(await host.clock.drive { host.clock.time >= 20 })
+        let refused = host.connects
+        // Out of range now: no answer at all, so attempts count against the remaining budget.
+        host.refusedWhileRecording = false
+        #expect(await host.clock.drive { host.connects == refused + 1 })
+        #expect(
+            host.clock.hasSleeper(endingAt: host.clock.time + 180),
+            "the budget restarts with what was left when the hold began")
+        #expect(!host.episode.snapshot.cameraRecording)
+        #expect(
+            await host.clock.drive {
+                host.episode.snapshot.state == .waitingForOperator(attemptsMade: 8)
+            })
+        #expect(host.connects == refused + 8)
+        #expect(host.clock.backoffs == [0.5, 1, 2, 4, 8, 8, 8])
+    }
+
+    @Test func recordingAtTheDropShowsTheCopyButAnUnansweredDialStillCounts() async {
+        let host = Host()
+        host.cameraRecording = true
+        host.admits = false
+        #expect(host.begin())
+        #expect(host.episode.snapshot.cameraRecording)
+        #expect(
+            await host.clock.drive {
+                host.episode.snapshot.state == .waitingForOperator(attemptsMade: 8)
+            })
+        #expect(host.connects == 8, "a camera that never answers ends at the operator, as before")
+        #expect(host.episode.snapshot.cameraRecording)
+    }
+
     // MARK: - SIMULATED host
 
     @MainActor final class Host {
@@ -402,6 +474,8 @@ struct SessionRecoveryEpisodeTests {
         var progress: SessionRecoveryEpisode.Progress = .running
         var stage: SessionRecoveryEpisode.Stage?
         var picture: (TimeInterval?, TimeInterval?) = (nil, nil)
+        var cameraRecording = false
+        var refusedWhileRecording = false
         var connects = 0
         var cleanups: [SessionRecoveryEpisode.Cleanup] = []
         var published: [SessionRecoveryEpisode.Snapshot] = []
@@ -418,7 +492,9 @@ struct SessionRecoveryEpisodeTests {
                 observe: { [unowned self] in
                     .init(
                         ownsConnection: owns, progress: progress, stage: stage,
-                        sourceAt: picture.0, presentedAt: picture.1)
+                        sourceAt: picture.0, presentedAt: picture.1,
+                        cameraRecording: cameraRecording,
+                        refusedWhileRecording: refusedWhileRecording)
                 },
                 cleanup: { [unowned self] kind, _ in cleanups.append(kind) },
                 connect: { [unowned self] attempt in

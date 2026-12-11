@@ -572,6 +572,8 @@ public final class NikonIntegration: CameraIntegration {
         case .connectionClosed: failure(.linkLost, "link.closed", text, usb: usb)
         case .savedProfileRequired, .pairingChallengeUnavailable:
             failure(.notApproved, "pairing.required", text, usb: usb)
+        // The body is recording and opens no session until the take ends (#429).
+        case .cameraRecording: failure(.other, "camera.recording", text, usb: usb)
         default: failure(.other, "connect.failed", text, usb: usb)
         }
     }

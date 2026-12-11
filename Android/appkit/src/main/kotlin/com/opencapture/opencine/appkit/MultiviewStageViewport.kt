@@ -21,9 +21,12 @@ public class MultiviewStageViewport(
     arrangement: MultiviewArrangement,
     selected: Int,
     topControlInset: Float = 0f,
+    /** The stage's slot count and the operator's drag order (see [MultiviewPresentationLayout]). */
+    slots: Int = 4,
+    order: List<Int> = emptyList(),
 ) {
     public val layout: MultiviewPresentationLayout = MultiviewPresentationLayout.compute(
-        width, height, safeArea, arrangement, selected, topControlInset,
+        width, height, safeArea, arrangement, selected, topControlInset, slots, order,
     )
 }
 
@@ -33,6 +36,8 @@ public fun MultiviewStageSurface(
     arrangement: MultiviewArrangement,
     selected: Int,
     modifier: Modifier = Modifier,
+    slots: Int = 4,
+    order: List<Int> = emptyList(),
     content: @Composable BoxScope.(MultiviewStageViewport) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -45,6 +50,10 @@ public fun MultiviewStageSurface(
         )
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        content(MultiviewStageViewport(maxWidth.value, maxHeight.value, safeArea, arrangement, selected))
+        content(
+            MultiviewStageViewport(
+                maxWidth.value, maxHeight.value, safeArea, arrangement, selected, slots = slots, order = order,
+            ),
+        )
     }
 }
