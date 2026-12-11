@@ -1271,7 +1271,7 @@ init NikonCardSlotReadout(storage: [(id: Swift.UInt32, info: PTPStorageInfo)], p
 init NikonCommandAdmission(owner: NikonCommandOwner, isCurrent: () -> Swift.Bool)
 init NikonCommandOwner()
 init NikonConnection(session: any OpenCineCore.CameraSession, host: Swift.String, path: CameraPath.Kind?, services: OpenCineCore.CameraServices)
-init NikonControlFacts(holdsControl: Swift.Bool, liveViewReady: Swift.Bool, reported: PTPCameraPropertySnapshot, recording: Swift.Bool?, whiteBalancePresets: [Swift.String], connection: OpenCineCore.ConnectionState, shutterLabels: [Swift.String], apertureLabels: [Swift.String], timecode: OpenCineCore.CameraTimecode?, storage: PTPStorageInfo?, exposureCompensationLabels: [Swift.String])
+init NikonControlFacts(holdsControl: Swift.Bool, liveViewReady: Swift.Bool, reported: PTPCameraPropertySnapshot, recording: Swift.Bool?, whiteBalancePresets: [Swift.String], connection: OpenCineCore.ConnectionState, shutterLabels: [Swift.String], apertureLabels: [Swift.String], timecode: OpenCineCore.CameraTimecode?, storage: PTPStorageInfo?, exposureCompensationLabels: [Swift.String], isoLabels: [Swift.String])
 init NikonDescriptorEvidence(observation: NikonDescriptorObservation, latestAttempt: NikonDescriptorObservation?, optionOrigin: NikonDescriptorOptionOrigin, lastValidObservation: NikonDescriptorObservation?)
 init NikonDescriptorObservation(outcome: NikonDescriptorReadOutcome, descriptor: NikonScalarPropertyDescriptor?, operation: PTPOperationCode?, response: Swift.UInt16?)
 init NikonDiscovery(dialer: any NikonDialer, sources: any NikonDiscoverySources, now: () -> Foundation.Date)
@@ -1939,11 +1939,14 @@ static func ISOPickerPolicy.allowsManualISO(codec: Swift.String, exposureMode: S
 static func ISOPickerPolicy.autoISOLabel(iso: Swift.Int?, isoAuto: Swift.Bool?, codec: Swift.String) -> Swift.String?
 static func ISOPickerPolicy.autoISOModeIndex(codec: Swift.String, isoAuto: Swift.Bool?, exposureMode: Swift.String?) -> Swift.Int
 static func ISOPickerPolicy.blocksISOChangeWhileRecording(codec: Swift.String, isRecording: Swift.Bool) -> Swift.Bool
+static func ISOPickerPolicy.descriptorProperty(codec: Swift.String) -> PTPPropertyCode
 static func ISOPickerPolicy.isAutoISOActive(isoAuto: Swift.Bool?, codec: Swift.String) -> Swift.Bool
 static func ISOPickerPolicy.isISOValueCameraOwned(codec: Swift.String, isoAuto: Swift.Bool?, exposureMode: Swift.String?) -> Swift.Bool
 static func ISOPickerPolicy.isR3DNECodec(_: Swift.String) -> Swift.Bool
-static func ISOPickerPolicy.markedValues(codec: Swift.String, modeIndex: Swift.Int) -> Swift.Set<Swift.String>
-static func ISOPickerPolicy.options(codec: Swift.String, modeIndex: Swift.Int, includingLiveISO: Swift.String?) -> [Swift.String]
+static func ISOPickerPolicy.labels(advertised: [Swift.UInt32]) -> [Swift.String]
+static func ISOPickerPolicy.markedValues(codec: Swift.String, modeIndex: Swift.Int, cameraName: Swift.String?) -> Swift.Set<Swift.String>
+static func ISOPickerPolicy.marksNativeBases(cameraName: Swift.String?) -> Swift.Bool
+static func ISOPickerPolicy.options(codec: Swift.String, modeIndex: Swift.Int, includingLiveISO: Swift.String?, advertised: [Swift.String]?) -> [Swift.String]
 static func ISOPickerPolicy.pickerModes(codec: Swift.String, exposureMode: Swift.String?) -> [ISOPickerMode]
 static func ISOPickerPolicy.pickerSubtitle(codec: Swift.String, exposureMode: Swift.String?) -> Swift.String
 static func ISOPickerPolicy.showsAutoISOControl(codec: Swift.String) -> Swift.Bool
@@ -2705,6 +2708,7 @@ var NikonCameraSession.commandSnapshot: OpenCineCore.CameraSnapshot
 var NikonCapturePopupState.activeCodecDepth: Swift.Int?
 var NikonCapturePopupState.allowsManualISO: Swift.Bool
 var NikonCapturePopupState.autoISO: Swift.Bool
+var NikonCapturePopupState.cameraName: Swift.String
 var NikonCapturePopupState.cameraValue: Swift.String
 var NikonCapturePopupState.circuitIndex: Swift.Int?
 var NikonCapturePopupState.codec: Swift.String
@@ -2746,6 +2750,7 @@ var NikonControlFacts.apertureLabels: [Swift.String]
 var NikonControlFacts.connection: OpenCineCore.ConnectionState
 var NikonControlFacts.exposureCompensationLabels: [Swift.String]
 var NikonControlFacts.holdsControl: Swift.Bool
+var NikonControlFacts.isoLabels: [Swift.String]
 var NikonControlFacts.liveViewReady: Swift.Bool
 var NikonControlFacts.recording: Swift.Bool?
 var NikonControlFacts.reported: PTPCameraPropertySnapshot

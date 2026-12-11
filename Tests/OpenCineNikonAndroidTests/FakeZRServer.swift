@@ -1507,7 +1507,8 @@ final class FakeZRServer: @unchecked Sendable {
             .movieH265ToneMode,
             .movieProResToneMode, .movieNRawToneMode, .movieProResRawToneMode:
             1
-        case .movieFileType, .movieShutterAngle, .movieShutterSpeed:
+        case .movieFileType, .movieShutterAngle, .movieShutterSpeed, .movieExposureIndex,
+            .movieISOSensitivity, .exposureIndexEx:
             4
         case .primarySlot, .activeSlot, .liveViewZoomArea, .movieExposureBiasCompensation,
             .exposureBiasCompensation:

@@ -436,6 +436,8 @@ public data class CodecBitDepthOption(
 public data class CameraControlCapabilities(
     /** Movie ISO values valid for the active codec and base-ISO circuit. */
     val isoValues: List<String> = emptyList(),
+    /** Photo ISO values the body lists (ExposureIndexEx), low to high; empty until read. */
+    val stillIsoValues: List<String> = emptyList(),
     /** Values from the active shutter angle/speed descriptor. */
     val shutterValues: List<String> = emptyList(),
     /** Apertures advertised for the mounted lens, or the body-scoped lens fallback. */
@@ -578,6 +580,7 @@ public data class CameraControlCapabilities(
             CameraControl.FOCUS_PUNCH -> focusPunchSteps
             CameraControl.EXPOSURE_COMPENSATION -> exposureCompensations
             CameraControl.STILL_EXPOSURE_COMPENSATION -> stillExposureCompensations
+            CameraControl.STILL_ISO -> stillIsoValues
             else -> emptyList()
         }
 }

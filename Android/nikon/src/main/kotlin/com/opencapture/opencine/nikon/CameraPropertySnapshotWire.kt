@@ -138,6 +138,7 @@ object CameraPropertySnapshotWire {
             controlCapabilities =
                 CameraControlCapabilities(
                     isoValues = value.options("options.iso"),
+                    stillIsoValues = value.options("options.stillIso"),
                     shutterValues = value.options("options.shutter"),
                     irisValues = value.options("options.iris"),
                     advertisedIrisValues = value.options("options.advertisedIris"),

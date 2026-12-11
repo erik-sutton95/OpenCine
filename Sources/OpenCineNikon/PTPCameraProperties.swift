@@ -1714,6 +1714,12 @@ extension PTPCameraPropertyDecoders {
             return NikonExposureCompensation.labels(
                 advertised: rawValues.map { Int16(truncatingIfNeeded: $0) })
         }
+        if property == .movieExposureIndex || property == .movieISOSensitivity
+            || property == .exposureIndexEx
+        {
+            // ISO is a scale too: whole values, low to high (OpenCine #433).
+            return ISOPickerPolicy.labels(advertised: rawValues)
+        }
         var seen = Set<String>()
         return rawValues.compactMap { raw -> String? in
             let label: String
