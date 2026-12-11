@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.opencapture.monitorui.*
 import com.opencapture.opencine.appkit.*
 import com.opencapture.opencine.media.FeedEffectsRenderPlan
+import com.opencapture.opencine.media.MonitorPlaybackMetadataValue
+import com.opencapture.opencine.media.MonitorStillExif
 import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.PlaybackVideoLayout
 import com.opencapture.opencine.media.ScopeAssistBundle
@@ -65,7 +67,8 @@ public fun interface MonitorStillLook {
  * [MonitorAssistTool.photoToolbarCases]; peaking, false colour and zebra only with a [stillLook] that paints),
  * shares the playback-visible tool state with clip playback, and zooms the still past its frame up
  * to the screen edge like playback. [usageStore] keeps the bar's ordering and [assists] the app's
- * assist host, look menu and panel placement, as on the playback page.
+ * assist host, look menu and panel placement, as on the playback page. A sideways swipe at 1x shows
+ * the neighbouring photo of [swipeList] through [swipeTo]; [exif] fills the INFO panel.
  */
 @Composable
 public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, record: MonitorMediaRecord<P>,
@@ -89,6 +92,9 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
     stillLook: MonitorStillLook? = null,
     signalOptions: MonitorOperatorSignalOptions = MonitorOperatorSignalOptions(),
     availableAssistTools: Set<MonitorAssistTool>? = null,
+    swipeList: List<MonitorMediaRecord<P>> = emptyList(),
+    swipeTo: ((MonitorMediaRecord<P>) -> Unit)? = null,
+    exif: (suspend (MonitorMediaPictureRequest<P>) -> MonitorStillExif?)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val currentSource by rememberUpdatedState(sourceCurrent)
@@ -108,6 +114,25 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
     DisposableEffect(model) { model.activate(); model.load(loaders, policy); onDispose { model.retire() } }
     LaunchedEffect(libraryState.lifetimeToken) { if (!library.isCurrent(admission)) model.sourceChanged() }
     LaunchedEffect(model, rating) { model.readRating(rating) }
+    var infoShown by MonitorPhotoInfo.shown
+    var shootingData by remember(model) { mutableStateOf<Pair<String, MonitorStillExif?>?>(null) }
+    val infoKey = displayRecord.asset.id.rawValue.takeIf { infoShown && exif != null }
+    LaunchedEffect(infoKey) {
+        val id = infoKey ?: return@LaunchedEffect
+        val read = exif ?: return@LaunchedEffect
+        if (shootingData?.first == id) return@LaunchedEffect
+        val request = model.request() ?: return@LaunchedEffect
+        val value = read(request)
+        if (request.isCurrent()) shootingData = id to value
+    }
+    fun page(swipe: MonitorPhotoPageSwipe) {
+        val target = swipeTo ?: return
+        if (!model.isCurrent || state.closing) return
+        val current = listOf(model.baseRecord.asset.id) + collection.map { it.asset.id }
+        val id = swipe.neighbour(swipeList.map { it.asset.id }, current) ?: return
+        haptics.selection()
+        model.navigate(id, target)
+    }
     val painter = stillLook?.takeIf { it.paints }
     val tools = MonitorAssistTool.photoToolbarCases.filter {
         availableAssistTools?.contains(it) != false && (painter != null || it !in MonitorAssistTool.photoPictureTools)
@@ -140,7 +165,9 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
                         PlaybackVideoLayout.Size(assist.presentedAspect(image.width.toFloat() / image.height, playback = true), 1f),
                         PlaybackVideoLayout.Rect(0f, 0f, width, height))
                     val feed = MonitorRect(fitted.x, fitted.y, fitted.width, fitted.height)
-                    var transform by remember(state.presentation) { mutableStateOf(MonitorPlaybackZoom()) }
+                    var transform by remember(state.presentation) {
+                        mutableStateOf(MonitorPlaybackZoom(maximumScale = MonitorPlaybackZoom.STILL_MAX_SCALE))
+                    }
                     val drawnWidth = feed.width * transform.scale; val drawnHeight = feed.height * transform.scale
                     val left = feed.x + (feed.width - drawnWidth) / 2f + transform.offsetX
                     val upper = feed.y + (feed.height - drawnHeight) / 2f + transform.offsetY
@@ -150,9 +177,11 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
                         mirrored = mirrorX, flippedVertically = mirrorY,
                         visibleRect = Rect(visible.x, visible.y, visible.x + visible.width, visible.y + visible.height)))
                     MonitorInteractivePicture(state.presentation, width, height, feed, Modifier.fillMaxSize(),
+                        maximumZoom = MonitorPlaybackZoom.STILL_MAX_SCALE,
                         enabled = model.isCurrent && !coverPresented && assist.configureTool == null && state.deleteRequestID == null,
                         onTransform = { transform = it },
-                        contentDescription = "Photo preview for ${displayRecord.asset.filename}") {
+                        contentDescription = "Photo preview for ${displayRecord.asset.filename}",
+                        onPageSwipe = if (swipeTo != null) ::page else null) {
                             Image(shown.asImageBitmap(), null, contentScale = ContentScale.FillBounds,
                                 modifier = Modifier.fillMaxSize().graphicsLayer {
                                     scaleX = if (mirrorX) -1f else 1f; scaleY = if (mirrorY) -1f else 1f
@@ -181,6 +210,9 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (model.variants.size > 1) photoVariantChoices(model.variants, displayRecord.asset.id,
                         !state.variantSwitching && model.isCurrent) { model.selectVariant(it, loaders, policy) }
+                    if (exif != null) MediaCircleIconButton(MonitorIcon.INFO,
+                        if (infoShown) "Hide photo info" else "Show photo info", { infoShown = !infoShown },
+                        modifier = Modifier.testTag("monitor.photo.info"), highlighted = infoShown)
                     if (collection.isNotEmpty() && model.canDelete(operations)) Text("Delete all",
                         style = LiveType.ui(13f, FontWeight.SemiBold), color = Color(0xFFFF5A54),
                         modifier = Modifier
@@ -195,6 +227,9 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
                             enabled = model.canShare(sharing))
                     }
                 }
+                if (infoShown && exif != null) MonitorPhotoInfoPanel(
+                    shootingData?.takeIf { it.first == displayRecord.asset.id.rawValue }?.let { it.second?.rows.orEmpty() },
+                    Modifier.align(Alignment.End).padding(top = 8.dp))
                 Spacer(Modifier.weight(1f))
                 (state.ratingNotice ?: state.status.message)?.let { message ->
                     Text(state.status.progress?.let { "$message ${(it * 100).toInt()}%" } ?: message,
@@ -358,4 +393,32 @@ internal fun stillScopeBundle(picture: Bitmap): ScopeAssistBundle {
     val bytes = ByteBuffer.allocate(small.byteCount).also { small.copyPixelsToBuffer(it) }.array()
     return ScopeSampler.sample(bytes, small.width, small.height, small.rowBytes, MonitorTransfer.REC709,
         includePoints = true, includeVectorPoints = true)
+}
+
+/** Whether the photo page shows its INFO panel: kept for the run, so it stays open from photo to photo. */
+internal object MonitorPhotoInfo {
+    val shown: MutableState<Boolean> = mutableStateOf(false)
+}
+
+/** The shot's shooting data; [rows] null while it is read, empty when the file records none. */
+@Composable
+private fun MonitorPhotoInfoPanel(rows: List<MonitorPlaybackMetadataValue>?, modifier: Modifier = Modifier) {
+    Column(modifier.widthIn(max = 320.dp).clip(MediaCornerShape).mediaGlass(MediaCornerShape)
+        .padding(horizontal = 14.dp, vertical = 12.dp).testTag("monitor.photo.infoPanel"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        when {
+            rows == null -> CircularProgressIndicator(color = LiveDesign.accent, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            rows.isEmpty() -> Text("No shooting data in this file", color = LiveDesign.muted,
+                style = LiveType.ui(13f, FontWeight.Medium))
+            else -> rows.forEach { row ->
+                Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(row.title.uppercase(), color = LiveDesign.muted, style = MonitorType.mono(10f, FontWeight.Bold),
+                        modifier = Modifier.width(92.dp))
+                    Text(row.value, color = LiveDesign.text, style = LiveType.ui(13f, FontWeight.SemiBold),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
 }

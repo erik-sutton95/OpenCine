@@ -54,6 +54,7 @@ public suspend fun PointerInputScope.detectMonitorPlaybackVideoGestures(
     onPinchEnd: () -> Unit,
     onPan: (translation: Offset) -> Unit,
     onPanEnd: () -> Unit,
+    onPageSwipe: ((MonitorPhotoPageSwipe) -> Unit)? = null,
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
@@ -109,6 +110,7 @@ public suspend fun PointerInputScope.detectMonitorPlaybackVideoGestures(
                         config = config,
                         onTap = onTap,
                         onChromeSwipe = onChromeSwipe,
+                        onPageSwipe = onPageSwipe,
                         onPinchEnd = onPinchEnd,
                         onPanEnd = onPanEnd,
                         onScrubEnd = onScrubEnd,
@@ -182,6 +184,7 @@ public suspend fun PointerInputScope.detectMonitorPlaybackVideoGestures(
                 config = config,
                 onTap = onTap,
                 onChromeSwipe = onChromeSwipe,
+                onPageSwipe = onPageSwipe,
                 onPinchEnd = onPinchEnd,
                 onPanEnd = onPanEnd,
                 onScrubEnd = { scrubbing = false; onScrubEnd() },
@@ -203,6 +206,7 @@ private fun finishUp(
     config: MonitorPlaybackGestureConfig,
     onTap: () -> Unit,
     onChromeSwipe: (MonitorPlaybackChromeSwipe) -> Unit,
+    onPageSwipe: ((MonitorPhotoPageSwipe) -> Unit)?,
     onPinchEnd: () -> Unit,
     onPanEnd: () -> Unit,
     onScrubEnd: () -> Unit,
@@ -215,6 +219,13 @@ private fun finishUp(
         val swipe = MonitorPlaybackChromeSwipe.classify(total.x, total.y)
         if (swipe != MonitorPlaybackChromeSwipe.NONE) {
             onChromeSwipe(swipe)
+            blocked = true
+        }
+    }
+    if (!pinching && !panning && !scrubbing && onPageSwipe != null) {
+        val page = MonitorPhotoPageSwipe.classify(total.x, total.y)
+        if (page != MonitorPhotoPageSwipe.NONE) {
+            onPageSwipe(page)
             blocked = true
         }
     }
