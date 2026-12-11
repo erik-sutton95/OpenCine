@@ -506,7 +506,7 @@ enum MonitorSettingsRow: String, Hashable, Sendable {
     case sharingUnavailable, sharing, watchers, watchFeed, liveStream
     case assistTools, assistPanels, exposureMeter, look
     case cameraPresets, gyro, safety, input, gimbal, joystick, controller
-    case monitorPresets, hdrPanel, displaySections
+    case monitorPresets, interfaceLayout, hdrPanel, displaySections
     case gyroLogs, account, cache, rawVideo
     case support, diagnosticOptions, projectLegal, information
 }
@@ -539,6 +539,10 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     private(set) var rawVideo: MonitorSettingsToggle?
     /// The monitor presets card, first on the Display tab.
     private(set) var monitorPresets: MonitorSetupPresetsModel?
+    /// The readouts and layout card, after the monitor presets on the Display tab.
+    private(set) var interfaceLayout: MonitorInterfaceLayoutModel?
+    /// Reset On-Screen Tool Positions, in the readouts and layout card.
+    private(set) var resetPositions: (() -> Void)?
 
     var assist: MonitorAssistState<Looks> { assistSource.state }
 
@@ -569,6 +573,17 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     public func withMonitorPresets(_ presets: MonitorSetupPresetsModel?) -> Self {
         var copy = self
         copy.monitorPresets = presets
+        return copy
+    }
+
+    /// This configuration with the Display tab's readouts and layout card: the camera values size and
+    /// readout switches from `layout`, and Reset On-Screen Tool Positions running `resetPositions`
+    /// (for example `AssistPanelStores.resetPositions`). With both nil the card is left out.
+    public func withInterfaceLayout(_ layout: MonitorInterfaceLayoutModel?,
+        resetPositions: (() -> Void)?) -> Self {
+        var copy = self
+        copy.interfaceLayout = layout
+        copy.resetPositions = resetPositions
         return copy
     }
 
@@ -710,8 +725,9 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
                 + (motion?.controller == nil ? [] : [.controller])
         case .display:
             let panel = display.hdr != nil || display.recordingBorder != nil || display.deviceBattery != nil
-            return (monitorPresets == nil ? [] : [.monitorPresets]) + (panel ? [.hdrPanel] : [])
-                + [.displaySections]
+            return (monitorPresets == nil ? [] : [.monitorPresets])
+                + (interfaceLayout == nil && resetPositions == nil ? [] : [.interfaceLayout])
+                + (panel ? [.hdrPanel] : []) + [.displaySections]
         case .storage:
             let libraryCache = library && libraryCacheOriginals != nil
             return (gyro == nil ? [] : [.gyroLogs]) + (account == nil ? [] : [.account]) + (cache == nil && !libraryCache ? [] : [.cache])

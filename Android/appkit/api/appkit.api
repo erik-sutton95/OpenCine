@@ -723,6 +723,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun persist ()V
 	public final fun presentedAspect (FZZ)F
 	public static synthetic fun presentedAspect$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;FZZILjava/lang/Object;)F
+	public final fun resetPanelPositions ()V
 	public final fun resetSettings (Lcom/opencapture/monitorui/MonitorAssistTool;)V
 	public final fun restore (Ljava/lang/String;)V
 	public final fun restorePins (Ljava/util/Set;)V
@@ -2255,6 +2256,75 @@ public final class com/opencapture/opencine/appkit/MonitorInteractionTransition 
 	public final fun getRetireReadout ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorInterfaceLayout {
+	public static final field $stable I
+	public static final field Companion Lcom/opencapture/opencine/appkit/MonitorInterfaceLayout$Companion;
+	public static final field DEFAULT_SIZE I
+	public static final field SIZE_STEP I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHiddenPhoto ()Ljava/util/Set;
+	public final fun getHiddenVideo ()Ljava/util/Set;
+	public final fun getScale ()F
+	public final fun getSizePercent ()I
+	public fun hashCode ()I
+	public final fun isShown (Lcom/opencapture/opencine/appkit/MonitorReadoutTile;Z)Z
+	public final fun toJson ()Lorg/json/JSONObject;
+	public fun toString ()Ljava/lang/String;
+	public final fun withShown (ZLcom/opencapture/opencine/appkit/MonitorReadoutTile;Z)Lcom/opencapture/opencine/appkit/MonitorInterfaceLayout;
+	public final fun withSize (I)Lcom/opencapture/opencine/appkit/MonitorInterfaceLayout;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorInterfaceLayout$Companion {
+	public final fun fromJson (Lorg/json/JSONObject;)Lcom/opencapture/opencine/appkit/MonitorInterfaceLayout;
+	public final fun getDEFAULT ()Lcom/opencapture/opencine/appkit/MonitorInterfaceLayout;
+	public final fun getSIZE_RANGE ()Lkotlin/ranges/IntRange;
+	public final fun of (Ljava/util/Set;Ljava/util/Set;I)Lcom/opencapture/opencine/appkit/MonitorInterfaceLayout;
+	public static synthetic fun of$default (Lcom/opencapture/opencine/appkit/MonitorInterfaceLayout$Companion;Ljava/util/Set;Ljava/util/Set;IILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorInterfaceLayout;
+	public final fun steppedSize (I)I
+}
+
+public final class com/opencapture/opencine/appkit/MonitorInterfaceLayoutCopy {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/opencapture/opencine/appkit/MonitorInterfaceLayoutCopy;
+	public static final field LARGER Ljava/lang/String;
+	public static final field PHOTO_TILES Ljava/lang/String;
+	public static final field POSITIONS_RESET Ljava/lang/String;
+	public static final field RESET_POSITIONS Ljava/lang/String;
+	public static final field RESET_POSITIONS_HELP Ljava/lang/String;
+	public static final field SIZE Ljava/lang/String;
+	public static final field SIZE_HELP Ljava/lang/String;
+	public static final field SMALLER Ljava/lang/String;
+	public static final field TILES_HELP Ljava/lang/String;
+	public static final field TITLE Ljava/lang/String;
+	public static final field VIDEO_TILES Ljava/lang/String;
+	public final fun sizeLabel (I)Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorInterfaceLayoutModel {
+	public static final field $stable I
+	public fun <init> (Lcom/opencapture/opencine/appkit/MonitorInterfaceLayoutStore;Ljava/util/List;Ljava/util/List;)V
+	public final fun getCanGrow ()Z
+	public final fun getCanShrink ()Z
+	public final fun getLayout ()Lcom/opencapture/opencine/appkit/MonitorInterfaceLayout;
+	public final fun getPhotoTiles ()Ljava/util/List;
+	public final fun getScale ()F
+	public final fun getSetupPart ()Lcom/opencapture/opencine/appkit/MonitorSetupPart;
+	public final fun getSizePercent ()I
+	public final fun getVideoTiles ()Ljava/util/List;
+	public final fun isShown (Lcom/opencapture/opencine/appkit/MonitorReadoutTile;Z)Z
+	public final fun restore (Lcom/opencapture/opencine/appkit/MonitorInterfaceLayout;)V
+	public final fun shown (Ljava/util/List;ZLkotlin/jvm/functions/Function1;)Ljava/util/List;
+	public final fun stepSize (I)V
+	public final fun toggle (Lcom/opencapture/opencine/appkit/MonitorReadoutTile;Z)V
+}
+
+public final class com/opencapture/opencine/appkit/MonitorInterfaceLayoutStore {
+	public static final field $stable I
+	public fun <init> (Landroid/content/SharedPreferences;Ljava/lang/String;)V
+	public final fun load ()Lcom/opencapture/opencine/appkit/MonitorInterfaceLayout;
+	public final fun save (Lcom/opencapture/opencine/appkit/MonitorInterfaceLayout;)V
 }
 
 public final class com/opencapture/opencine/appkit/MonitorLaunchBrand {
@@ -4118,6 +4188,35 @@ public final class com/opencapture/opencine/appkit/MonitorPlaybackScopeSession {
 	public final fun synchronize (Lcom/opencapture/opencine/media/MonitorPlaybackItemToken;ZLjava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
 }
 
+public final class com/opencapture/opencine/appkit/MonitorReadoutTile : java/lang/Enum {
+	public static final field APERTURE Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field AUDIO Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field Companion Lcom/opencapture/opencine/appkit/MonitorReadoutTile$Companion;
+	public static final field EXPOSURE_COMPENSATION Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field FOCUS Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field IMAGE_AREA Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field ISO Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field METERING Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field MODE Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field PHOTO_QUALITY Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field PHOTO_TIMER Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field PICTURE_CONTROL Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field RELEASE_MODE Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field SHUTTER Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field STABILIZATION Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static final field WHITE_BALANCE Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getHelp ()Ljava/lang/String;
+	public final fun getRaw ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+	public static fun values ()[Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorReadoutTile$Companion {
+	public final fun fromRaw (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorReadoutTile;
+}
+
 public final class com/opencapture/opencine/appkit/MonitorRecoveryOverlayKt {
 	public static final fun MonitorRecoveryOverlay-eKw1uXw (ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;FLandroidx/compose/runtime/Composer;II)V
 }
@@ -4412,6 +4511,7 @@ public final class com/opencapture/opencine/appkit/MonitorSetupPartKeys {
 	public static final field ASSIST Ljava/lang/String;
 	public static final field CLEAN_PINS Ljava/lang/String;
 	public static final field INSTANCE Lcom/opencapture/opencine/appkit/MonitorSetupPartKeys;
+	public static final field INTERFACE Ljava/lang/String;
 	public static final field LOOK Ljava/lang/String;
 	public static final field PANELS Ljava/lang/String;
 	public static final field TOOL_BAR Ljava/lang/String;

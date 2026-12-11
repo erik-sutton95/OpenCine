@@ -202,7 +202,8 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
             if let stream = source.liveStream { LiveStreamSettingsSection(coordinator: stream, feedback: source.feedback) }
         case .assistTools, .assistPanels, .exposureMeter, .look: assistRow(row, source)
         case .cameraPresets, .gyro, .safety, .input, .gimbal, .joystick, .controller: controlsRow(row, source)
-        case .monitorPresets, .hdrPanel, .displaySections, .gyroLogs, .account, .cache, .rawVideo:
+        case .monitorPresets, .interfaceLayout, .hdrPanel, .displaySections, .gyroLogs, .account,
+            .cache, .rawVideo:
             displayStorageRow(row, source)
         case .support, .diagnosticOptions, .projectLegal, .information: systemRow(row, source)
         }
@@ -288,6 +289,9 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         switch row {
         case .monitorPresets:
             if let presets = source.monitorPresets { MonitorSettingsMonitorPresetsCard(model: presets, feedback: source.feedback) }
+        case .interfaceLayout:
+            MonitorSettingsInterfaceLayoutCard(model: source.interfaceLayout, resetPositions: source.resetPositions,
+                feedback: source.feedback)
         case .hdrPanel:
             if source.display.hdr != nil || source.display.recordingBorder != nil || source.display.deviceBattery != nil {
                 MonitorPanelSettings(hdrDisplay: source.display.hdr?.value, help: source.display.hdr?.help ?? "",

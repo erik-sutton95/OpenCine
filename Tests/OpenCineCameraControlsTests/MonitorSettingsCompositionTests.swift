@@ -258,6 +258,25 @@ final class MonitorSettingsCompositionTests: XCTestCase {
             [.monitorPresets, .hdrPanel, .displaySections])
     }
 
+    /// S13-009 / S13-015 / S13-022: the readouts and layout card follows the monitor presets on the
+    /// Display tab where the host composes a layout model or a positions reset, and not otherwise.
+    func testTheReadoutsAndToolBarCardFollowsThePresetsWhereComposed() {
+        let configuration = published(borrowed: true)
+        XCTAssertFalse(configuration.rows(.display, library: false).contains(.interfaceLayout))
+        XCTAssertFalse(configuration.withInterfaceLayout(nil, resetPositions: nil).rows(.display, library: false)
+            .contains(.interfaceLayout))
+        let layout = MonitorInterfaceLayoutModel(store: .init(storage: storage, key: "SIMULATED.interface"),
+            videoTiles: [.iso, .whiteBalance], photoTiles: [.releaseMode])
+        let presets = MonitorSetupPresetsModel(store: .init(storage: storage, key: "SIMULATED.presets"),
+            parts: session.setupParts + [layout.setupPart])
+        XCTAssertEqual(
+            configuration.withMonitorPresets(presets).withInterfaceLayout(layout, resetPositions: {})
+                .rows(.display, library: false),
+            [.monitorPresets, .interfaceLayout, .hdrPanel, .displaySections])
+        XCTAssertEqual(configuration.withInterfaceLayout(nil, resetPositions: {}).rows(.display, library: false),
+            [.interfaceLayout, .hdrPanel, .displaySections], "A reset alone still shows the card")
+    }
+
     func testAnAbsentHDRChoiceLeavesItsRowOutInsteadOfAnEmptyHelpFlag() {
         let without = published(borrowed: true, hdr: false)
         XCTAssertNil(without.display.hdr)

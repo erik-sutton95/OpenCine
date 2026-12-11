@@ -9,6 +9,8 @@ public enum MonitorSetupPartKeys {
     public static let panels = "panels"
     public static let toolBar = "toolBar"
     public static let look = "look"
+    /// `MonitorInterfaceLayoutModel`: the readout tiles shown and the camera values size.
+    public static let interface = "interface"
     public static func display(_ mode: MonitorDisplayMode) -> String { "display.\(mode.rawValue)" }
 }
 

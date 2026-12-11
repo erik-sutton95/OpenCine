@@ -590,7 +590,7 @@ init CameraPairingPresentation(steps: [CameraPairingStep], currentStep: Swift.In
 init CameraPairingStep(_: Swift.String, _: Swift.String)
 init CameraPresentationDetail(_: Swift.String, _: Swift.String)
 init CameraSetupChip(id: Swift.String, title: Swift.String, isActive: Swift.Bool, canForget: Swift.Bool, kind: Swift.String?)
-init FieldMonitorLayout(width: Swift.Double, height: Swift.Double, safeArea: MonitorSafeArea, sourceAspect: Swift.Double, fill: Swift.Bool, showsValues: Swift.Bool, topControlInset: Swift.Double, joystick: MonitorJoystickSize, valueCount: Swift.Int?, chrome: MonitorChromeStyle)
+init FieldMonitorLayout(width: Swift.Double, height: Swift.Double, safeArea: MonitorSafeArea, sourceAspect: Swift.Double, fill: Swift.Bool, showsValues: Swift.Bool, topControlInset: Swift.Double, joystick: MonitorJoystickSize, valueCount: Swift.Int?, chrome: MonitorChromeStyle, interfaceScale: Swift.Double)
 init LiveStreamControlState(phase: LiveStreamPhase, eligibility: LiveStreamEligibility, serviceName: Swift.String, elapsedSeconds: Swift.Int)
 init LiveStreamMonitorState(control: LiveStreamControlState, serviceName: Swift.String, quality: LiveStreamQuality?, encrypted: Swift.Bool, status: LiveStreamStatusState?, end: LiveStreamEnd?, warning: LiveStreamWarning?, cameraStatus: LiveStreamCameraStatus?, networkChoices: [LiveStreamNetworkChoice])
 init LiveStreamNetworkChoice(id: Swift.String, name: Swift.String)
@@ -732,6 +732,7 @@ let FieldMonitorLayout.focusReset: MonitorRect
 let FieldMonitorLayout.gauges: MonitorRect
 let FieldMonitorLayout.gimbal: MonitorRect
 let FieldMonitorLayout.headTrack: MonitorRect
+let FieldMonitorLayout.interfaceScale: Swift.Double
 let FieldMonitorLayout.lock: MonitorRect
 let FieldMonitorLayout.media: MonitorRect
 let FieldMonitorLayout.picture: MonitorRect
@@ -1044,6 +1045,7 @@ protocol MonitorScopePanelOptions<Self : Swift.Decodable, Self : Swift.Encodable
 static func CamerasPageHeaderButton.buttons(chrome: MonitorChromeStyle, multiview: Swift.Bool, watchFeed: Swift.Bool) -> [CamerasPageHeaderButton]
 static func FieldMonitorLayout.aeUnlock(focusReset: MonitorRect, leadingColumnMaxX: Swift.Double, pictureMidX: Swift.Double, portrait: Swift.Bool) -> MonitorRect
 static func FieldMonitorLayout.appBadge(status: MonitorRect, reserved: [MonitorRect]) -> MonitorRect
+static func FieldMonitorLayout.clampedInterfaceScale(_: Swift.Double) -> Swift.Double
 static func FieldMonitorLayout.headTrack(stick: MonitorRect, zoom: MonitorRect) -> MonitorRect
 static func FieldMonitorLayout.landscapeBottomClearance(safeBottom: Swift.Double) -> Swift.Double
 static func FieldMonitorLayout.landscapeGaugeGap(tablet: Swift.Bool) -> Swift.Double

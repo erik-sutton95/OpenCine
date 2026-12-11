@@ -202,6 +202,7 @@ extension OpenCineMedia.MonitorPeakingColor
 extension OpenCineMedia.MonitorZebraPaint
 extension SwiftUICore.EnvironmentValues
 extension SwiftUICore.View
+func AssistPanelStores.resetPositions() -> ()
 func AudioMeterDragLifecycle.applyChanged(translation: CoreFoundation.CGSize, visualCenter: CoreFoundation.CGPoint, currentBounds: CoreFoundation.CGRect, size: CoreFoundation.CGSize, canvas: CoreFoundation.CGRect, movement: CoreFoundation.CGRect, obstacles: [CoreFoundation.CGRect], locked: Swift.Bool, sceneActive: Swift.Bool, usable: Swift.Bool) -> ()
 func AudioMeterDragLifecycle.cancel(pointerActive: Swift.Bool) -> ()
 func AudioMeterDragLifecycle.persistableCenter(locked: Swift.Bool, sceneActive: Swift.Bool, usable: Swift.Bool, currentBounds: CoreFoundation.CGRect) -> CoreFoundation.CGPoint?
@@ -333,6 +334,7 @@ func MonitorOperatorLiveScreenDecoder.attach(sampleBus: OpenCineApple.LiveFrameS
 func MonitorOperatorLiveScreenDecoder.stopSimulatorSample() -> ()
 func MonitorOperatorSettingsConfiguration.withCameraPresets(_: OpenCineAppKit.CameraSettingsPresetsModel?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withDeviceBattery(_: MonitorSettingsToggle?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
+func MonitorOperatorSettingsConfiguration.withInterfaceLayout(_: OpenCineAppKit.MonitorInterfaceLayoutModel?, resetPositions: (() -> Swift.Void)?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withLiveStream(_: OpenCineAppKitApple.LiveStreamCoordinator?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withMonitorPresets(_: OpenCineAppKit.MonitorSetupPresetsModel?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withRawVideo(_: MonitorSettingsToggle?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>

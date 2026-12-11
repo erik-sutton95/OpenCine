@@ -15,10 +15,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import com.opencapture.monitorui.MonitorFieldLayout
 import com.opencapture.monitorui.MonitorRecordingBorder
 import com.opencapture.monitorui.MonitorRect
@@ -80,7 +83,7 @@ public fun MonitorScreen(control: MonitorControlModel, layout: MonitorFieldLayou
         }
         if (presentation.powerMounted) Box(Modifier.frame(layout.telemetry).visible(commonVisible, dim).then(commonAccessibility),
             contentAlignment = if (layout.portrait && !layout.tablet) Alignment.TopEnd else Alignment.TopStart) { power(commonInteractive) }
-        if (presentation.captureMounted) Box(Modifier.frame(layout.values)
+        if (presentation.captureMounted) Box(Modifier.frame(layout.values).scaledFromBottom(layout.interfaceScale)
             .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
             .visible(commonVisible && !presentation.captureHidden, dim * if (presentation.locked) .4f else 1f).then(commonAccessibility),
             contentAlignment = Alignment.BottomCenter) { capture(commonInteractive && !presentation.locked && presentation.captureInteractive && !presentation.captureHidden) }
@@ -90,6 +93,36 @@ public fun MonitorScreen(control: MonitorControlModel, layout: MonitorFieldLayou
         Box(Modifier.fillMaxSize().visible(presentation.visible).zIndex(if (presentation.panelsRaised) 16f else 10f)) { panels(presentation.visible && presentation.popupInteractive) }
         Box(Modifier.fillMaxSize().zIndex(20f), content = cover)
         Box(Modifier.fillMaxSize().zIndex(30f), content = recovery)
+    }
+}
+
+/**
+ * Lays the content out at this slot's size divided by [scale] and draws it scaled by [scale] about its bottom
+ * centre, so it fills the slot again: the camera values size (Settings > Display > Readouts and Layout). Touches
+ * follow the drawn size. Swift `MonitorScreen` capture slot.
+ */
+internal fun Modifier.scaledFromBottom(scale: Float): Modifier = if (scale == 1f || !scale.isFinite() || scale <= 0f) {
+    this
+} else {
+    layout { measurable, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val innerWidth = (width / scale).roundToInt()
+        val child = measurable.measure(
+            if (constraints.hasBoundedHeight) {
+                Constraints.fixed(innerWidth, (height / scale).roundToInt())
+            } else {
+                Constraints(minWidth = innerWidth, maxWidth = innerWidth)
+            },
+        )
+        layout(width, if (constraints.hasBoundedHeight) height else child.height) {
+            val slotHeight = if (constraints.hasBoundedHeight) height else child.height
+            child.placeWithLayer((width - child.width) / 2, slotHeight - child.height) {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(.5f, 1f)
+            }
+        }
     }
 }
 

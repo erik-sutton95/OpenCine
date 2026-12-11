@@ -135,6 +135,43 @@ class MonitorLayoutPolicyTest {
         assertEquals(base.record, nine.record)
     }
 
+    /**
+     * S13-022: the camera values size grows or shrinks only the values band, on its bottom edge;
+     * the record button, system bar and status row keep their place and size. Out-of-range sizes
+     * clamp to 70 and 160%. Same table as Swift `FieldMonitorLayoutTests`.
+     */
+    @Test
+    fun cameraValuesSizeScalesOnlyTheValuesBand() {
+        for ((width, height) in listOf(393f to 852f, 852f to 393f, 820f to 1180f, 1180f to 820f)) {
+            val base = MonitorLayoutPolicy.fieldMonitor(width, height, safeTop = 59f, safeBottom = 34f)
+            assertEquals(1f, base.interfaceScale)
+            assertEquals(base,
+                MonitorLayoutPolicy.fieldMonitor(width, height, safeTop = 59f, safeBottom = 34f, interfaceScale = 1f))
+            for (scale in listOf(.7f, 1.25f, 1.6f)) {
+                val scaled = MonitorLayoutPolicy.fieldMonitor(width, height, safeTop = 59f, safeBottom = 34f,
+                    interfaceScale = scale)
+                val label = "${width}x$height $scale"
+                assertEquals(base.values.height * scale, scaled.values.height, .01f, label)
+                assertEquals(base.values.maxY, scaled.values.maxY, .01f, label)
+                assertEquals(base.values.width, scaled.values.width, label)
+                assertEquals(base.record, scaled.record, label)
+                assertEquals(base.system, scaled.system, label)
+                assertEquals(base.status, scaled.status, label)
+                assertEquals(base.settings, scaled.settings, label)
+                if (scaled.portrait) {
+                    for (rect in listOf(scaled.assists, scaled.stick, scaled.aspectToggle)) {
+                        assertTrue(rect.maxY <= scaled.values.y + .01f, label)
+                    }
+                }
+            }
+        }
+        assertEquals(1.6f, MonitorLayoutPolicy.fieldMonitor(393f, 852f, interfaceScale = 3f).interfaceScale)
+        assertEquals(.7f, MonitorLayoutPolicy.fieldMonitor(393f, 852f, interfaceScale = .1f).interfaceScale)
+        assertEquals(1f, MonitorLayoutPolicy.fieldMonitor(393f, 852f, interfaceScale = Float.NaN).interfaceScale)
+        assertEquals(0f,
+            MonitorLayoutPolicy.fieldMonitor(393f, 852f, showsValues = false, interfaceScale = 1.6f).values.height)
+    }
+
     @Test
     fun pageSlotsStayTwoAcrossPortraitAndLandscape() {
         assertTrue(MonitorPageLayoutPolicy.portrait(390f, 844f))
