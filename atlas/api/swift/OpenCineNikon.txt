@@ -1484,7 +1484,7 @@ init NikonFocusRackSafetySnapshot(reported: PTPCameraPropertySnapshot) throws
 init NikonFocusStackDrive(_: NativeCameraSession.MFDriveOutcome)
 init NikonFocusStackRun(settings: NikonFocusStackSettings)
 init NikonFocusStackSettings(frames: Swift.Int, step: Swift.Int, direction: NikonFocusStackDirection)
-init NikonGallerySourceItem(id: OpenCineMedia.MediaAssetID, legacyID: Swift.String, namespace: Swift.String, filename: Swift.String, captureDate: Swift.String, pixelWidth: Swift.UInt32?, pixelHeight: Swift.UInt32?, sourcePixelWidth: Swift.UInt32?, storageID: Swift.UInt32?, storageMembership: Swift.Set<Swift.UInt32>?, handle: Swift.UInt32?, favorite: Swift.Bool, rating: Swift.Int?, localEligible: Swift.Bool?)
+init NikonGallerySourceItem(id: OpenCineMedia.MediaAssetID, legacyID: Swift.String, namespace: Swift.String, filename: Swift.String, captureDate: Swift.String, pixelWidth: Swift.UInt32?, pixelHeight: Swift.UInt32?, sourcePixelWidth: Swift.UInt32?, storageID: Swift.UInt32?, storageMembership: Swift.Set<Swift.UInt32>?, handle: Swift.UInt32?, favorite: Swift.Bool, rating: Swift.Int?, localEligible: Swift.Bool?, exifOrientation: Swift.Int?)
 init NikonGyroCameraAdapter(write: ([PTPCameraPropertyWrite]) async -> Swift.Bool)
 init NikonIntegration(port: any NikonConnectPort)
 init NikonIntervalOutcome(reason: NikonIntervalOutcome.Reason, frames: Swift.Int, failedReleases: Swift.Int)
@@ -1749,6 +1749,7 @@ let NikonFocusStackSettings.direction: NikonFocusStackDirection
 let NikonFocusStackSettings.frames: Swift.Int
 let NikonFocusStackSettings.step: Swift.Int
 let NikonGallerySourceItem.captureDate: Swift.String
+let NikonGallerySourceItem.exifOrientation: Swift.Int?
 let NikonGallerySourceItem.favorite: Swift.Bool
 let NikonGallerySourceItem.filename: Swift.String
 let NikonGallerySourceItem.handle: Swift.UInt32?

@@ -26,6 +26,32 @@ public object MonitorMediaCaptureStamp {
     public fun stamp(epochMillis: Long, zone: ZoneId): String =
         formatter("yyyyMMdd'T'HHmmss", zone).format(Instant.ofEpochMilli(epochMillis))
 
+    /**
+     * The camera-clock capture day `YYYYMMDD` of a capture date; null when its first eight
+     * characters are not a calendar day. A shoot day is the camera's, so no zone applies.
+     */
+    public fun day(captureDate: String): String? {
+        if (captureDate.length < 8) return null
+        val head = captureDate.substring(0, 8)
+        if (!head.all { it in '0'..'9' }) return null
+        val month = head.substring(4, 6).toInt()
+        val date = head.substring(6, 8).toInt()
+        return head.takeIf { month in 1..12 && date in 1..31 }
+    }
+
+    /**
+     * A DATE choice label for a capture day: `11 DEC`, with the year (`11 DEC 2025`) when it is
+     * not [currentYear]. The day string itself when it is not a capture day.
+     */
+    public fun dayLabel(day: String, currentYear: Int): String {
+        val value = day(day) ?: return day
+        val year = value.substring(0, 4).toInt()
+        val label = "${value.substring(6, 8).toInt()} ${MONTHS[value.substring(4, 6).toInt() - 1]}"
+        return if (year == currentYear) label else "$label $year"
+    }
+
+    private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+
     internal fun formatter(pattern: String, zone: ZoneId): DateTimeFormatter =
         DateTimeFormatter.ofPattern(pattern, Locale.US).withZone(zone)
 }

@@ -166,6 +166,8 @@ public fun <P> MonitorOperatorCatalogScreen(
                 onToggle = { filter(MonitorMediaGalleryFilterAction.Storage(it)) }) },
         hasActiveFilters = page.activeFilterCount > 0, dialog = sourceFilters.dialog,
         session = sourceFilters.session?.sessionChoices { filter(it) },
+        shapes = sourceFilters.shapeChoices { filter(it) },
+        ratings = sourceFilters.ratingChoices { filter(it) },
     ) else MediaLibraryFilterState(
         categoryRecords.mapNotNull { it.facts.format }.filter(String::isNotEmpty).distinct().sorted(),
         categoryRecords.mapNotNull { it.facts.resolution }.filter(String::isNotEmpty).distinct().sorted(),

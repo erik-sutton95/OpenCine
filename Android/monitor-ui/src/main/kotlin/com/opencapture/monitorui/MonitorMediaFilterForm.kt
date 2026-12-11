@@ -59,6 +59,14 @@ data class MonitorMediaDateWindowChoices(
     val onToggle: (String) -> Unit,
 )
 
+/** A supplied choice row (SHAPE, RATING); the host owns selection, exclusivity and filtering. */
+@Immutable
+data class MonitorMediaFilterChoiceSet(
+    val options: List<MonitorMediaFilterChoice>,
+    val selectedIds: Set<String>,
+    val onToggle: (String) -> Unit,
+)
+
 /** Observed volumes with source identities; an absent input omits storage filtering. */
 @Immutable
 data class MonitorMediaStorageChoices(
@@ -115,19 +123,27 @@ fun MonitorMediaFilterForm(
     hasActiveFilters: Boolean? = null,
     /** The tethered review session row, shown first; null omits it. */
     session: MonitorMediaSessionChoices? = null,
+    /** Upright frame shapes (WIDE, TALL, SQUARE, UNKNOWN); null omits the row. */
+    shapes: MonitorMediaFilterChoiceSet? = null,
+    /** Star rating thresholds (1+ to 5+); null omits the row. */
+    ratings: MonitorMediaFilterChoiceSet? = null,
 ) {
     val empty = formats.isEmpty() && resolutions.isEmpty() && !hasDates && colors.isEmpty() &&
         photoSizes?.options.isNullOrEmpty() && dateWindows?.options.isNullOrEmpty() && storage?.options.isNullOrEmpty() &&
-        session?.options.isNullOrEmpty()
+        session?.options.isNullOrEmpty() && shapes?.options.isNullOrEmpty() && ratings?.options.isNullOrEmpty()
     val active = hasActiveFilters ?: (formatSelection.isNotEmpty() || resolutionSelection.isNotEmpty() ||
         colorSelection.isNotEmpty() || dateStartLabel != null || dateEndLabel != null ||
-        !photoSizes?.selectedIds.isNullOrEmpty() || dateWindows?.selectedId != null || storage?.selectedId != null)
+        !photoSizes?.selectedIds.isNullOrEmpty() || dateWindows?.selectedId != null || storage?.selectedId != null ||
+        !shapes?.selectedIds.isNullOrEmpty() || !ratings?.selectedIds.isNullOrEmpty())
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         session?.takeIf { it.options.isNotEmpty() }?.let { SessionChoices(it, chipLayout) }
         if (formats.isNotEmpty()) FilterChips("FORMAT", formats, formatSelection, chipLayout, onToggleFormat)
         if (resolutions.isNotEmpty()) FilterChips("RESOLUTION", resolutions, resolutionSelection, chipLayout, onToggleResolution)
         photoSizes?.takeIf { it.options.isNotEmpty() }?.let {
             FilterChoices("SIZE", it.options, it.selectedIds, chipLayout, it.onToggle)
+        }
+        shapes?.takeIf { it.options.isNotEmpty() }?.let {
+            FilterChoices("SHAPE", it.options, it.selectedIds, chipLayout, it.onToggle)
         }
         dateWindows?.takeIf { it.options.isNotEmpty() }?.let {
             FilterChoices("DATE", it.options, setOfNotNull(it.selectedId), chipLayout, it.onToggle)
@@ -142,6 +158,9 @@ fun MonitorMediaFilterForm(
                 Text("–", color = MonitorPalette.muted, style = MonitorTypography.text(10.5f, FontWeight.SemiBold))
                 FilterDateChip("End", dateEndLabel, Modifier.weight(1f), onPickEnd)
             }
+        }
+        ratings?.takeIf { it.options.isNotEmpty() }?.let {
+            FilterChoices("RATING", it.options, it.selectedIds, chipLayout, it.onToggle)
         }
         if (colors.isNotEmpty()) {
             FilterChips("COLOUR", colors.map { it.label }, colors.filter { it.id in colorSelection }.map { it.label }.toSet(), chipLayout) { title ->
