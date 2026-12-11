@@ -34,12 +34,22 @@ struct LiveViewFocusWire: Equatable, Sendable {
         hasFocus = true
         coordinateWidth = Int32(clamping: focus.coordinateWidth)
         coordinateHeight = Int32(clamping: focus.coordinateHeight)
-        result =
+        // Bits 0-1 the focus result; bit 2 set when header byte 41 (focus driving) is known, bit
+        // 3 driving. One int keeps the three frame callbacks' JNI signatures. Kotlin twin:
+        // `liveFocusInfoFromWire`.
+        let focusResult: Int32 =
             switch focus.focusResult {
             case .unknown: 0
             case .notFocused: 1
             case .focused: 2
             }
+        let driving: Int32 =
+            switch focus.focusDriving {
+            case nil: 0
+            case false?: 0b0100
+            case true?: 0b1100
+            }
+        result = focusResult | driving
         subjectDetectionActive = focus.subjectDetectionActive
         trackingAFActive = focus.trackingAFActive
         selectedBoxIndex =
