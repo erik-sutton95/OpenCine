@@ -13,7 +13,7 @@ struct AndroidConnectFailureWireTests {
             AndroidConnectFailure.allCases.map { "\($0)=\($0.rawValue)" } == [
                 "other=0", "rejectedInitiator=1", "busy=2", "connectionClosed=3", "timeout=4",
                 "pairingChallengeUnavailable=5", "savedProfileRequired=6", "nonNumericHost=7",
-                "unreachable=8", "cameraSilent=9",
+                "unreachable=8", "cameraSilent=9", "cameraRecording=10",
             ])
     }
 
@@ -46,6 +46,8 @@ struct AndroidConnectFailureWireTests {
             (.pairingChallengeUnavailable, .pairingChallengeUnavailable),
             (.savedProfileRequired, .savedProfileRequired),
             (.nonNumericHost, .nonNumericHost),
+            // #429: OpenSession refused while the body records is the take still rolling.
+            (.cameraRecording, .cameraRecording),
             (.connectionFailed("PTP-IP command connection failed: Network is unreachable"), .unreachable),
             (.invalidPacketLength(3), .unreachable),
             (.appControlUnavailable, .other),

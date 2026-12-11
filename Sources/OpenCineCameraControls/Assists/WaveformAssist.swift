@@ -14,14 +14,14 @@
     /// * Brightness - 0…200% (default 100; the reference monitor `/400`, so 100% = 0.25)
     /// * Safe Border Clip / Crush / Middle Gray
     ///
-    /// Size is the L-corner grip only (the reference monitor dropped Small/Medium/Large; no
-    /// Size slider in the popup). Scale is 0.6…1.6.
+    /// Size is the L-corner grip or a pinch (the reference monitor dropped Small/Medium/Large; no
+    /// Size slider in the popup). Scale is 0.6…1.6; a double-tap returns the automatic size.
     /// WAVE axis matches traffic lights: 0 = paper black, 100 = live-tap
     /// ceiling, 18% gray at the log paper IRE (D-Log2 = 30.50). Dotted 5 / 95
     /// are safe-border guides. Hold the panel (no drag) or long-press WAVE
     /// on the assist bar to open options.
     /// On the panel: 0.3s long-press then drag to reposition (4pt snap, 22pt haptic grid).
-    /// No pinch-resize - the reference monitor scales only from the L-corner grip.
+    /// Pinch resizes within the grip's range (#469); the body never moves while pinching.
     public enum WaveformAssist {
         public static let panelID = "wave"
         public static let baseSize = MonitorScopePanelSize.waveform
@@ -47,9 +47,11 @@
         @MainActor
         public static func longPressMenu(
             options: Binding<Options>, haptics: OperatorHaptics,
-            compact: Bool = false, supportsCalibratedReferences: Bool = true
+            compact: Bool = false, supportsCalibratedReferences: Bool = true,
+            opacity: Binding<MonitorScopeOpacity>? = nil
         ) -> WaveformLongPressMenu {
-            WaveformLongPressMenu(options: options, haptics: haptics, compact: compact, supportsCalibratedReferences: supportsCalibratedReferences)
+            WaveformLongPressMenu(options: options, haptics: haptics, compact: compact, supportsCalibratedReferences: supportsCalibratedReferences,
+                opacity: opacity)
         }
 
         /// Binds the shared waveform store. Options live off `MonitorAssistState` so
@@ -60,7 +62,8 @@
             compact: Bool = false, supportsCalibratedReferences: Bool = true
         ) -> WaveformLongPressMenu {
             longPressMenu(
-                options: stores.waveform.optionsBinding, haptics: haptics, compact: compact, supportsCalibratedReferences: supportsCalibratedReferences)
+                options: stores.waveform.optionsBinding, haptics: haptics, compact: compact, supportsCalibratedReferences: supportsCalibratedReferences,
+                opacity: assist.scopeOpacityBinding)
         }
 
         /// Hold-without-drag on the WAVE panel, or long-press the WAVE chip.
@@ -102,15 +105,19 @@
         public var haptics: OperatorHaptics
         public var compact: Bool = false
         public var supportsCalibratedReferences: Bool = true
+        /// The plate opacity shared by every scope (#469); nil hides the row.
+        public var opacity: Binding<MonitorScopeOpacity>?
 
         public init(
             options: Binding<WaveformAssist.Options>, haptics: OperatorHaptics,
-            compact: Bool = false, supportsCalibratedReferences: Bool = true
+            compact: Bool = false, supportsCalibratedReferences: Bool = true,
+            opacity: Binding<MonitorScopeOpacity>? = nil
         ) {
             _options = options
             self.haptics = haptics
             self.compact = compact
             self.supportsCalibratedReferences = supportsCalibratedReferences
+            self.opacity = opacity
         }
         public var body: some View { assistMenu.buttonStyle(.monitorTapTarget) }
 
@@ -130,7 +137,8 @@
                 compact: compact,
                 modeFeedback: {
                     haptics.selection()
-                }, guideFeedback: { haptics.selection() }, supportsCalibratedReferences: supportsCalibratedReferences)
+                }, guideFeedback: { haptics.selection() }, supportsCalibratedReferences: supportsCalibratedReferences,
+                opacity: opacity)
         }
     }
 #endif

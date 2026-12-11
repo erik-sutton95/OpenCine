@@ -19,6 +19,16 @@ class CaptureFormatPickerTest {
         area: CaptureFormatGroup? = null, aspect: CaptureFormatGroup? = null, editable: Boolean = true) =
         CaptureFormatChoice(token, token, area, aspect, size, CaptureFormatGroup(rate, rate), editable)
 
+    @Test fun sameClassSizesAreToldApartByTheirExactSize() {
+        val fiveK = CaptureFormatGroup("5376x3024", "6K", "5376\u00D73024")
+        val sixK = CaptureFormatGroup("6048x3402", "6K", "6048\u00D73402")
+        val uhd = CaptureFormatGroup("3840x2160", "4K", "3840\u00D72160")
+        assertEquals(listOf("5376\u00D73024", "6048\u00D73402", "4K", "Other"),
+            CaptureFormatPickerState.tabTitles(listOf(fiveK, sixK, uhd, null)))
+        val choices = listOf(choice("a", fiveK, "30p"), choice("b", sixK, "30p"))
+        assertEquals("b", CaptureFormatPickerState.seat(choices, "a").select(null, null, sixK, choices, true)?.value)
+    }
+
     @Test fun sparseTuplesNeverCreateAnUnsupportedRate() {
         val choices = listOf(choice("4-60", four, "60p"), choice("6-25", six, "25p"), choice("4-25", four, "25p"))
         val state = CaptureFormatPickerState.seat(choices, "4-60")

@@ -51,6 +51,34 @@ import Testing
         #expect(older.crushClipCompensation == .quarter)
     }
 
+    /// #474: the LUT split's divider is the operator's, kept inside the picture, saved with the
+    /// split and carried to the live and playback renderers. A save from before it is centered.
+    @Test func theSplitDividerPersistsAndReachesTheRenderers() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let state = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(state.splitBoundary == MonitorSplitComparison.centered)
+        state.splitBoundary = 0.3
+        #expect(state.effects.splitBoundary == 0.3 && state.playbackEffects.splitBoundary == 0.3)
+        state.splitBoundary = 2
+        #expect(state.splitBoundary == MonitorSplitComparison.boundaryRange.upperBound)
+        state.splitBoundary = 0.3
+        state.persist()
+        let saved = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(saved.splitBoundary == 0.3)
+
+        let stored = try #require(defaults.data(forKey: "assist"))
+        var object = try #require(try JSONSerialization.jsonObject(with: stored) as? [String: Any])
+        object["splitBoundary"] = nil
+        defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
+        let older = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(older.splitBoundary == MonitorSplitComparison.centered)
+    }
+
     @Test func pinsPlaybackAndCoveredScopesHaveOneIndependentOwner() throws {
         guard #available(macOS 14, *) else { return }
         let (defaults, domain) = try storage()
@@ -108,6 +136,72 @@ import Testing
         defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
         let older = MonitorAssistState(
             looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(older.guideSafeAreas == .standard)
+    }
+
+    /// Kotlin mirror: MonitorAssistStateBehaviorTest `peakingPercentAndMonoPersistAndOlderStepsMigrate`.
+    @Test func peakingPercentAndMonoPersistAndOlderStepsMigrate() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let state = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(state.peakingSensitivityPercent == 85 && !state.peakingMonoBackground)
+        state.peakingSensitivityPercent = 62
+        state.peakingMonoBackground = true
+        state.peakingColor = .yellow
+        state.persist()
+        let restored = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(restored.peakingSensitivityPercent == 62 && restored.peakingMonoBackground)
+        #expect(restored.peakingColor == .yellow)
+        restored.toggle(.peaking)
+        #expect(restored.effects.peakingMonoBackground && restored.effects.replacesIdentityFeed)
+
+        // Settings saved before the percentage carry only the step name.
+        for (step, percent) in [("Low", 50), ("Med", 85), ("High", 100), ("bogus", 85)] {
+            let stored = try #require(defaults.data(forKey: "assist"))
+            var object = try #require(try JSONSerialization.jsonObject(with: stored) as? [String: Any])
+            object["peakingSensitivityPercent"] = nil
+            object["peakingMonoBackground"] = nil
+            object["peakingSensitivity"] = step
+            defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
+            let older = MonitorAssistState(
+                looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+            #expect(older.peakingSensitivityPercent == percent)
+            #expect(!older.peakingMonoBackground)
+        }
+    }
+
+    /// Issue #465. Kotlin mirror: MonitorAssistStateBehaviorTest `guideStyleAndFourByFourPersistAndOldSizesMove`.
+    @Test func guideStyleAndFourByFourPersistAndOldSizesMove() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let state = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(state.guideStyle == .standard && !state.gridFourByFour)
+        state.guideStyle = MonitorGuideStyle(opacity: 50, maskOpacity: 75, frameScale: 90, customRatio: 2.2)
+        state.gridFourByFour = true
+        state.toggleGuide(.cinema)
+        state.toggleGuide(.custom)
+        state.toggleGuide(.hd)
+        let restored = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(restored.guideStyle == MonitorGuideStyle(opacity: 50, maskOpacity: 75, frameScale: 90, customRatio: 2.2))
+        #expect(restored.gridFourByFour)
+        #expect(restored.selectedGuides == [.custom, .hd] && restored.guideAspect == .hd)
+
+        // Settings saved before #465 keep the standard style, no 4x4, and move untouched sizes.
+        let stored = try #require(defaults.data(forKey: "assist"))
+        var object = try #require(try JSONSerialization.jsonObject(with: stored) as? [String: Any])
+        object["guideStyle"] = nil
+        object["gridFourByFour"] = nil
+        object["guideSafeAreas"] = ["actionSafe": false, "actionPercent": 90, "titleSafe": false, "titlePercent": 80]
+        defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
+        let older = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(older.guideStyle == .standard && !older.gridFourByFour)
         #expect(older.guideSafeAreas == .standard)
     }
 
@@ -197,13 +291,13 @@ import Testing
         looks.sourceTransfer = nil
         let state = MonitorAssistState(
             looks: looks, storage: defaults, keys: keys, cleanPinCases: allowed)
+        // False colour and zebra never stack (#470), so each waits in turn.
         state.toggle(.falseColor)
-        state.toggle(.zebra)
         state.toggle(.peaking)
         state.nudgeLUTExposure(1)
         #expect(!state.sourceCurveKnown)
-        #expect(state.falseColor && state.zebra && state.lutExposureStops == 1)
-        #expect(!state.effects.falseColor && !state.effects.zebra && state.effects.peaking)
+        #expect(state.falseColor && state.lutExposureStops == 1)
+        #expect(!state.effects.falseColor && state.effects.peaking)
         #expect(!state.offers(.falseColor) && !state.offers(.zebra))
         #expect(state.offers(.peaking) && state.offers(.lut) && state.offers(.waveform))
         let cube = try #require(looks.cube)
@@ -212,15 +306,129 @@ import Testing
 
         looks.sourceTransfer = .dlog
         #expect(state.sourceCurveKnown)
-        #expect(state.effects.falseColor && state.effects.zebra)
+        #expect(state.effects.falseColor)
         #expect(state.offers(.falseColor) && state.offers(.zebra))
         #expect(state.exportCube(bakeExposure: true)
             == cube.preparedForExport(bakeExposure: true, stops: 1, transfer: .rec709))
+
+        looks.sourceTransfer = nil
+        state.toggle(.zebra)
+        #expect(state.zebra && !state.effects.zebra && state.effects.peaking)
+        looks.sourceTransfer = .dlog
+        #expect(state.effects.zebra && !state.effects.falseColor)
     }
 
     /// The curve-reading tools are exactly false colour and zebra; every other tool is offered alike.
     @Test func onlyFalseColourAndZebraReadTheSourceCurve() {
         #expect(MonitorAssistSelection.readsSourceCurve == [.falseColor, .zebra])
+    }
+
+    /// #470. Kotlin mirror: MonitorAssistStateBehaviorTest `falseColourAndZebraNeverStack`.
+    @Test func falseColourAndZebraNeverStackWhilePeakingStaysIndependent() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let state = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        state.toggle(.peaking)
+        state.toggle(.zebra)
+        #expect(state.zebra && state.peaking)
+        state.toggle(.falseColor)
+        #expect(state.falseColor && !state.zebra && state.peaking)
+        #expect(state.effects.falseColor && !state.effects.zebra)
+        state.toggle(.zebra)
+        #expect(state.zebra && !state.falseColor && state.peaking)
+        // Turning one off leaves the other off: nothing comes back on its own.
+        state.toggle(.zebra)
+        #expect(!state.zebra && !state.falseColor)
+        // Playback keeps its own set under the same rule.
+        state.togglePlayback(.falseColor)
+        state.togglePlayback(.zebra)
+        #expect(state.isPlaybackVisible(.zebra) && !state.isPlaybackVisible(.falseColor))
+        let reloaded = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(!reloaded.falseColor && !reloaded.zebra && reloaded.peaking)
+    }
+
+    /// #469: one plate opacity for every scope panel, saved with the assist settings; settings
+    /// saved before it (or a value it does not know) show the plate at 100%. Kotlin mirror:
+    /// MonitorAssistStateBehaviorTest `histogramGuidesAndScopeOpacityPersist`.
+    @Test func scopeOpacityIsOneSavedSettingThatDefaultsToFull() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let state = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(state.scopeOpacity == .percent100)
+        state.toggle(.waveform)
+        state.setScopeOpacity(.percent50)
+        #expect(state.scopeOpacity == .percent50)
+        let reloaded = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(reloaded.scopeOpacity == .percent50 && reloaded.waveform)
+
+        let stored = try #require(defaults.data(forKey: "assist"))
+        var object = try #require(try JSONSerialization.jsonObject(with: stored) as? [String: Any])
+        #expect(object["scopeOpacity"] as? Int == 50)
+        object["scopeOpacity"] = nil
+        defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
+        let older = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(older.scopeOpacity == .percent100 && older.waveform)
+
+        object["scopeOpacity"] = 42
+        defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
+        let unknown = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(unknown.scopeOpacity == .percent100 && unknown.waveform,
+            "An unknown value falls back to 100% and keeps the rest of the saved settings")
+    }
+
+    /// #470: a mid-grey zebra stripes the source's calibrated 18% level, which moves with the
+    /// curve and its clip ceiling; the manual level stays for skin. Kotlin mirror:
+    /// MonitorAssistStateBehaviorTest `midGreyZebraFollowsTheCalibratedGrey`.
+    @Test func midGreyZebraFollowsTheCalibratedGreyAndPersists() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let looks = StateTestLooks()
+        looks.transfer = .log3G10
+        looks.referenceClipByte = 180
+        let state = MonitorAssistState(
+            looks: looks, storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(state.zebraMidtoneTarget == .level && state.zebraMidtoneColor == .amber)
+        #expect(state.effects.zebraMidtoneIRE == 55)
+        state.setZebraMidtoneTarget(.middleGray)
+        #expect(state.zebraMidtoneColor == .green)
+        let grey = ScopeDisplayScale.monitorPercent(
+            MonitorTransfer.log3G10.middleGrayEncoded, transfer: .log3G10, clipByte: 180)
+        #expect(abs(state.effects.zebraMidtoneIRE - grey) < 0.0001)
+        #expect(state.effects.zebraMidtoneColor == .green)
+        // Grey is pinned at its paper level on the WAVE axis: the clip ceiling leaves it, a
+        // different curve moves it.
+        looks.referenceClipByte = 145
+        #expect(abs(state.effects.zebraMidtoneIRE - grey) < 0.0001)
+        looks.transfer = .rec709
+        let rec709Grey = MonitorZebraMidtoneTarget.middleGrayIRE(transfer: .rec709, clipByte: 255)
+        #expect(abs(rec709Grey - 40.9) < 0.1 && abs(grey - rec709Grey) > 5)
+        #expect(abs(state.effects.zebraMidtoneIRE - rec709Grey) < 0.0001)
+        // The manual level is kept for the switch back, with an operator colour kept too.
+        #expect(state.zebraMidtoneIRE == 55)
+        state.zebraMidtoneColor = .cyan
+        state.persist()
+        let reloaded = MonitorAssistState(
+            looks: looks, storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(reloaded.zebraMidtoneTarget == .middleGray && reloaded.zebraMidtoneColor == .cyan)
+        reloaded.setZebraMidtoneTarget(.level)
+        #expect(reloaded.zebraMidtoneColor == .cyan && reloaded.effects.zebraMidtoneIRE == 55)
+        // Settings saved before the choice decode as the level.
+        let stored = try #require(defaults.data(forKey: "assist"))
+        var object = try #require(try JSONSerialization.jsonObject(with: stored) as? [String: Any])
+        object["zebraMidtoneTarget"] = nil
+        defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
+        #expect(
+            MonitorAssistState(looks: looks, storage: defaults, keys: keys, cleanPinCases: allowed)
+                .zebraMidtoneTarget == .level)
     }
 
     @Test func explicitToggleSideEffectObservesDonorLiveAndPlaybackPersistenceOrder() throws {

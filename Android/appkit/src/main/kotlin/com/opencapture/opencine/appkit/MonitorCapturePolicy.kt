@@ -18,10 +18,18 @@ public data class MonitorCapturePolicy(
     val recording: Boolean?,
     /** The source offers a shooting-mode sheet on a hold. */
     val offersMode: Boolean,
+    /**
+     * The camera's last reported reason a start would fail (a `RecordBlock` notice), or null. It
+     * dims a start and is spoken, but never blocks the press: the reading can be stale.
+     */
+    val blockedReason: String? = null,
 ) {
     public enum class Action { PRESS, OPEN_MODE }
 
     private val lit: Boolean get() = enabled && !busy
+
+    /** A start the camera says it would refuse now. */
+    private val blocked: Boolean get() = !photo && recording == false && blockedReason != null
 
     /** A tap records, stops or releases the still. */
     public val pressAdmitted: Boolean get() = lit && !pending && (photo || canRecord)
@@ -36,9 +44,13 @@ public data class MonitorCapturePolicy(
         else -> tapAction
     }
 
-    /** Only the locked (unadmitted) control dims to 40 %; a busy stop shows the softer 72 %. */
+    /**
+     * Only the locked (unadmitted) control dims to 40 %; a blocked start shows 50 % and a busy stop
+     * the softer 72 %.
+     */
     public val alpha: Float get() = when {
         !enabled -> .4f
+        blocked -> .5f
         recording == true && (busy || pending) -> .72f
         else -> 1f
     }
@@ -58,7 +70,7 @@ public data class MonitorCapturePolicy(
     public val stateDescription: String? get() = when {
         photo -> null
         recording == true -> "Recording"
-        recording == false -> "Standby"
+        recording == false -> blockedReason?.let { "Standby. $it" } ?: "Standby"
         else -> null
     }
 

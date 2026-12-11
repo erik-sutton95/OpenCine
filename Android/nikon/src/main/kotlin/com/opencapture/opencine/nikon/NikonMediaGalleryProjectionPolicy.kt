@@ -13,6 +13,10 @@ public data class NikonGallerySourceItem(
     val namespace: String,
     val clip: NikonMediaClipRecord,
     val favorite: Boolean,
+    /** Camera star rating (0 to 5) the app has read or written; null when unread. */
+    val rating: Int? = null,
+    /** EXIF orientation (1 to 8) learned from the file, for the upright SHAPE; null when unread. */
+    val exifOrientation: Int? = null,
 )
 
 /** Exact source stages; the neutral owner implements filtering, pairs, ordering and selection. */
@@ -39,18 +43,17 @@ public class NikonAndroidGalleryProjectionPolicy(
             val size = if (!photo || clip.pixelWidth <= 0 || widths.size > 3) null
                 else listOf("L", "M", "S").getOrNull(widths.indexOf(clip.pixelWidth))
             val format = format(clip)
-            val day = captureDay(clip.captureDate)
-            val windows = day?.let { value -> dayWindows.filter { (_, count) ->
-                !value.isAfter(today) && !value.isBefore(today.minusDays(count - 1))
-            }.mapTo(linkedSetOf()) { it.first } }
             MonitorMediaProjectionFacts(id = item.id, format = format,
                 resolution = resolution(clip), photoSize = size,
-                dateWindows = windows, storageMembership = setOf(clip.storageId.toString()),
+                dateWindows = MonitorMediaCaptureStamp.day(clip.captureDate)?.let(::setOf),
+                storageMembership = setOf(clip.storageId.toString()),
                 pair = when (format) {
                     "JPEG" -> MonitorMediaProjectionPair(pairKey(item), MonitorMediaProjectionPairRole.PREFERRED)
                     "NEF" -> MonitorMediaProjectionPair(pairKey(item), MonitorMediaProjectionPairRole.COMPANION)
                     else -> null
-                }, localEligible = null, rating = null)
+                }, localEligible = null, rating = item.rating,
+                captureStamp = MonitorMediaCaptureStamp.normalized(clip.captureDate),
+                shape = MonitorMediaShape.classify(clip.pixelWidth, clip.pixelHeight, item.exifOrientation).id)
         }
         return MonitorMediaProjectionCategoryFacts(rows, offered(scoped.map { it.clip }, today))
     }
@@ -118,6 +121,8 @@ public class NikonAndroidGalleryProjectionPolicy(
             val day = captureDay(date) ?: return false
             return !day.isAfter(today) && !day.isBefore(today.minusDays(dayCount - 1))
         }
+        /** [today] no longer shapes DATE (one choice per camera capture day); kept for callers. */
+        @Suppress("UNUSED_PARAMETER")
         public fun offered(clips: List<NikonMediaClipRecord>, today: LocalDate): MonitorMediaProjectionOffered {
             // One key per clip per facet, then counts: O(n) per listing, not O(n) per candidate per clip.
             fun offered(candidates: List<String>, keys: (NikonMediaClipRecord) -> Collection<String>): List<String> {
@@ -126,17 +131,21 @@ public class NikonAndroidGalleryProjectionPolicy(
                 return candidates.filter { (counts[it] ?: 0) in 1 until clips.size }
             }
             val ranked = photoSizeRanking(stillWidths(clips))
-            val days = HashMap<String, LocalDate?>()
             return MonitorMediaProjectionOffered(
                 formats = offered(formats) { clip -> listOfNotNull(format(clip)) },
                 resolutions = offered(listOf("HD", "4K", "5.4K", "6K")) { clip ->
                     if (clip.contentKind != NikonMediaContentKind.STILL_PHOTO) listOfNotNull(resolution(clip)) else emptyList() },
                 photoSizes = offered(listOf("L", "M", "S")) { clip -> listOfNotNull(rankedPhotoSizeKey(clip, ranked)) },
-                dateWindows = offered(dayWindows.map { it.first }) { clip ->
-                    val day = days.getOrPut(clip.captureDate.take(8)) { captureDay(clip.captureDate) } ?: return@offered emptyList()
-                    dayWindows.filter { (_, count) -> !day.isAfter(today) && !day.isBefore(today.minusDays(count - 1)) }.map { it.first }
-                })
+                dateWindows = captureDays(clips.map { MonitorMediaCaptureStamp.day(it.captureDate) }))
         }
+
+        /**
+         * One DATE choice per capture day (camera clock), newest first, offered when the day
+         * splits the listing: a single-day card has nothing to filter by date.
+         */
+        public fun captureDays(days: List<String?>): List<String> =
+            days.filterNotNull().groupingBy { it }.eachCount()
+                .filterValues { it < days.size }.keys.sortedDescending()
         private fun format(clip: NikonMediaClipRecord): String? = clip.stillPhoto?.formatLabel?.takeIf { it in formats }
         ?: when (clip.codecLabel) { "MOV", "M4V" -> "MOV"; "MP4" -> "MP4"; else -> null }
         private fun resolution(clip: NikonMediaClipRecord): String? = resolution(clip.sourcePixelWidth)
@@ -156,6 +165,5 @@ public class NikonAndroidGalleryProjectionPolicy(
         catch (_: DateTimeParseException) { null }
     }
         private val formats = listOf("MOV", "MP4", "JPEG", "HEIF", "NEF", "TIFF", "PNG")
-        private val dayWindows = listOf("TODAY" to 1L, "7 DAYS" to 7L, "30 DAYS" to 30L)
     }
 }

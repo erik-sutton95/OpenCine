@@ -17,6 +17,9 @@ public enum PTPEventCode: UInt16, Sendable {
     case movieRecordInterrupted = 0xC105
     case movieRecordComplete = 0xC108
     case movieRecordStarted = 0xC10A
+    /// A Custom Picture Control was changed, registered, renamed or deleted: p1 the item,
+    /// p2 0 photo / 1 video menu (Nikon MTP spec, ZR).
+    case pictureControlAdjustChanged = 0xC10B
     case unknown = 0xFFFF
 }
 
@@ -86,6 +89,13 @@ public struct PTPEvent: Equatable, Sendable {
         return PTPPropertyCode(rawValue: raw)
     }
 
+    /// The menu whose Picture Controls a `PictureControlAdjustChanged` (`0xC10B`) event names:
+    /// true for the video menu, false for photo. Nil for any other event.
+    public var changedPictureControlIsVideo: Bool? {
+        guard eventCode == .pictureControlAdjustChanged else { return nil }
+        return parameters.count > 1 && parameters[1] == 1
+    }
+
     /// Infers movie record state from Nikon record lifecycle events (`0xC10A` started,
     /// `0xC108` complete, `0xC105` interrupted). Returns nil for unrelated events.
     public var inferredRecordState: RecordState? {
@@ -94,7 +104,8 @@ public struct PTPEvent: Equatable, Sendable {
             return .recording
         case .movieRecordComplete, .movieRecordInterrupted:
             return .standby
-        case .objectAdded, .captureComplete, .devicePropChanged, .unknown:
+        case .objectAdded, .captureComplete, .devicePropChanged, .pictureControlAdjustChanged,
+            .unknown:
             return nil
         }
     }

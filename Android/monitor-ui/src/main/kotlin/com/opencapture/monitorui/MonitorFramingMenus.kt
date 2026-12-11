@@ -4,17 +4,31 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.opencapture.monitorui.settings.MonitorSettingsChoices
@@ -60,22 +74,32 @@ fun MonitorMirrorMenu(horizontal: Boolean, onHorizontal: (Boolean) -> Unit,
         stacked = false) { onVertical(!vertical) }
 }
 
+/** [fourByFour] adds the 4x4 row; without it the menu has the three line sets only. */
 @Composable
 fun MonitorGridMenu(thirds: Boolean, onThirds: (Boolean) -> Unit, phi: Boolean,
-    onPhi: (Boolean) -> Unit, diagonal: Boolean, onDiagonal: (Boolean) -> Unit) {
+    onPhi: (Boolean) -> Unit, diagonal: Boolean, onDiagonal: (Boolean) -> Unit,
+    fourByFour: Boolean? = null, onFourByFour: (Boolean) -> Unit = {}) {
     MonitorSettingsSwitchInlineRow("Thirds", isOn = thirds, showTopDivider = false, stacked = false) { onThirds(!thirds) }
     MonitorSettingsSwitchInlineRow("Phi Grid", isOn = phi, stacked = false) { onPhi(!phi) }
     MonitorSettingsSwitchInlineRow("Diagonal", isOn = diagonal, stacked = false) { onDiagonal(!diagonal) }
+    if (fourByFour != null) {
+        MonitorSettingsSwitchInlineRow(MonitorGridGeometry.FOUR_BY_FOUR_LABEL, isOn = fourByFour, stacked = false,
+            testTag = "grid.fourByFour") { onFourByFour(!fourByFour) }
+    }
 }
 
-/** [safeAreas] adds the action safe and title safe rows; without it the menu has none. */
+/**
+ * [safeAreas] adds the action safe and title safe rows; without it the menu has none. [style] adds
+ * the Custom ratio, the frame scale, the matte opacity and the guide opacity.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MonitorGuidesMenu(family: MonitorGuideFamily, selected: Set<MonitorGuideAspect>, mask: Boolean,
     onFamily: (MonitorGuideFamily) -> Unit, onToggle: (MonitorGuideAspect) -> Unit,
     onMask: (Boolean) -> Unit, ratioFeedback: () -> Unit = {},
     choiceBackground: Color = Color(94 / 255f, 98 / 255f, 98 / 255f, .18f),
-    safeAreas: MonitorGuideSafeAreas? = null, onSafeAreas: (MonitorGuideSafeAreas) -> Unit = {}) {
+    safeAreas: MonitorGuideSafeAreas? = null, onSafeAreas: (MonitorGuideSafeAreas) -> Unit = {},
+    style: MonitorGuideStyle? = null, onStyle: (MonitorGuideStyle) -> Unit = {}) {
     val shownSelection = selected.toSet()
     Row(Modifier.fillMaxWidth().monitorTabStrip()) {
         MonitorGuideFamily.entries.forEachIndexed { index, option ->
@@ -90,9 +114,11 @@ fun MonitorGuidesMenu(family: MonitorGuideFamily, selected: Set<MonitorGuideAspe
     Spacer(Modifier.height(10.dp))
     val shape = RoundedCornerShape(12.dp)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MonitorGuideAspect.ratios(family).forEach { aspect ->
+        val ratios = MonitorGuideAspect.ratios(family) + listOfNotNull(MonitorGuideAspect.CUSTOM.takeIf { style != null })
+        val custom = style?.customRatio ?: MonitorGuideCustomRatio.STANDARD
+        ratios.forEach { aspect ->
             val active = aspect in shownSelection
-            Text(aspect.label, color = if (active) Color(0xFF08191F) else MonitorPalette.text,
+            Text(aspect.label(custom), color = if (active) Color(0xFF08191F) else MonitorPalette.text,
                 style = MonitorTypography.text(14f),
                 modifier = Modifier.clip(shape).background(if (active) MonitorPalette.accent else choiceBackground)
                     .border(1.dp, if (active) MonitorPalette.accent.copy(alpha = .16f) else MonitorPalette.border, shape)
@@ -101,10 +127,69 @@ fun MonitorGuidesMenu(family: MonitorGuideFamily, selected: Set<MonitorGuideAspe
         }
     }
     Spacer(Modifier.height(10.dp))
-    MonitorSettingsSwitchInlineRow("Mask outside frame", isOn = mask, showTopDivider = false,
+    if (style != null) {
+        MonitorGuideCustomRatioRow(style, onStyle)
+        MonitorGuideStepRow("Frame scale", MonitorGuideStyle.FRAME_SCALE_HELP, MonitorGuideStyle.FRAME_SCALE_STEPS,
+            style.frameScale, "guides.frameScale") { onStyle(style.copy(frameScale = it)) }
+    }
+    MonitorSettingsSwitchInlineRow("Mask outside frame", isOn = mask, showTopDivider = style != null,
         stacked = false) { onMask(!mask) }
+    if (style != null && mask) {
+        MonitorGuideStepRow("Mask opacity", MonitorGuideStyle.MASK_OPACITY_HELP, MonitorGuideStyle.MASK_OPACITY_STEPS,
+            style.maskOpacity, "guides.maskOpacity") { onStyle(style.copy(maskOpacity = it)) }
+    }
     if (safeAreas != null) {
         MonitorGuideSafeAreaKind.entries.forEach { kind -> MonitorGuideSafeAreaRows(kind, safeAreas, onSafeAreas) }
+    }
+    if (style != null) {
+        MonitorGuideStepRow("Guide opacity", MonitorGuideStyle.OPACITY_HELP, MonitorGuideStyle.OPACITY_STEPS,
+            style.opacity, "guides.opacity") { onStyle(style.copy(opacity = it)) }
+    }
+}
+
+/** One of the guide style's stepped percentages as a row of choices. */
+@Composable
+private fun MonitorGuideStepRow(title: String, help: String, steps: List<Int>, value: Int, testTag: String,
+    onSelect: (Int) -> Unit) {
+    MonitorSettingsInlineRow(title, help = help, stacked = true) {
+        MonitorSettingsChoices(steps, value, accentSelection = true, testTag = testTag,
+            title = { MonitorGuideStyle.label(it) }, onSelect = onSelect)
+    }
+}
+
+/**
+ * The custom ratio, typed as w:h or a decimal. A value off the scale is refused and the field
+ * returns to the current ratio.
+ */
+@Composable
+private fun MonitorGuideCustomRatioRow(style: MonitorGuideStyle, onStyle: (MonitorGuideStyle) -> Unit) {
+    var draft by remember(style.customRatio) { mutableStateOf(MonitorGuideCustomRatio.label(style.customRatio)) }
+    var hadFocus by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun commit() {
+        MonitorGuideCustomRatio.parse(draft)?.takeIf { it != style.customRatio }?.let {
+            onStyle(style.copy(customRatio = it))
+        }
+        draft = MonitorGuideCustomRatio.label(style.customRatio)
+        keyboard?.hide()
+    }
+    MonitorSettingsInlineRow("Custom ratio", help = MonitorGuideCustomRatio.HELP, showTopDivider = false, stacked = false) {
+        BasicTextField(
+            value = draft,
+            onValueChange = { draft = it.take(12) },
+            textStyle = MonitorTypography.text(13f, FontWeight.SemiBold)
+                .copy(color = MonitorPalette.text, textAlign = TextAlign.End),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commit() }),
+            singleLine = true,
+            cursorBrush = SolidColor(MonitorPalette.accent),
+            modifier = Modifier.widthIn(min = 64.dp, max = 96.dp).testTag("guides.customRatio")
+                .semantics { contentDescription = "Custom ratio" }
+                .onFocusChanged {
+                    if (it.isFocused) hadFocus = true
+                    else if (hadFocus) { hadFocus = false; commit() }
+                },
+        )
     }
 }
 

@@ -4,6 +4,7 @@ import com.opencapture.monitorui.settings.MonitorSettingsTab
 import com.opencapture.opencine.core.ConnectedCamera
 import com.opencapture.opencine.core.testing.FakeCameraSession
 import com.opencapture.opencine.core.testing.lunaLike
+import com.opencapture.opencine.media.MonitorRotationOverride
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -260,6 +261,71 @@ class MonitorOperatorSessionModelTest {
         assertFalse(model.mounts(MonitorDisplaySection.RAIL_MEDIA))
         model.beginEditing(MonitorDisplayMode.COMMAND)
         assertTrue(model.mounts(MonitorDisplaySection.RAIL_MEDIA) && model.mounts(MonitorDisplaySection.STATUS_BAR))
+    }
+
+    /**
+     * The REC border switch lives with the display owner: Settings and the live surface read the same
+     * value, and the operator's choice survives the next monitor (Swift twin).
+     */
+    @Test fun recordingBorderSwitchPersistsThroughTheDisplayOwner() = runTest {
+        val memory = DisplayPreferencesMemory()
+        val keys = MonitorDisplayPreferences.Keys("z.live", "z.clean", recordingBorder = "z.recBorder")
+        val (model) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertTrue(model.offersRecordingBorderSwitch && model.recordingBorder)
+        model.recordingBorder = false
+        val (next) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertFalse(next.recordingBorder)
+    }
+
+    /** #474: Touch AF and the device battery switch live with the display owner (Swift twin). */
+    @Test fun touchFocusAndDeviceBatteryPersistThroughTheDisplayOwner() = runTest {
+        val memory = DisplayPreferencesMemory()
+        val keys = MonitorDisplayPreferences.Keys("z.live", "z.clean", touchFocus = "z.touchFocus",
+            deviceBattery = "z.deviceBattery")
+        val (model) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertTrue(model.offersTouchFocusSwitch && model.touchFocus)
+        assertTrue(model.offersDeviceBatterySwitch && model.deviceBattery)
+        model.touchFocus = false
+        model.deviceBattery = false
+        val (next) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertFalse(next.touchFocus || next.deviceBattery)
+    }
+
+    /** #468: the picture's rotation override persists through the display owner (Swift twin). */
+    @Test fun feedRotationPersistsThroughTheDisplayOwner() = runTest {
+        val memory = DisplayPreferencesMemory()
+        val keys = MonitorDisplayPreferences.Keys("z.live", "z.clean", feedRotation = "z.feedRotation")
+        val (model) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertTrue(model.offersFeedRotationSwitch)
+        assertEquals(MonitorRotationOverride.AUTO, model.feedRotation)
+        model.feedRotation = model.feedRotation.next.next
+        val (next) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertEquals(MonitorRotationOverride.CLOCKWISE, next.feedRotation)
+        val (keyless) = fixture(MonitorDisplayPreferences(memory.storage, MonitorDisplayPreferences.Keys("k.live", "k.clean")))
+        assertFalse(keyless.offersFeedRotationSwitch)
+        assertEquals(MonitorRotationOverride.AUTO, keyless.feedRotation)
+    }
+
+    /**
+     * #474: the rotation lock holds the screen's turn on its own, with every control still live; the
+     * interface lock holds it too. It lasts the app run and is never stored (Swift twin).
+     */
+    @Test fun rotationLockHoldsWithoutTheInterfaceLock() = runTest {
+        val (model) = fixture()
+        assertFalse(model.holdsRotation)
+        model.synchronize("a")
+        model.rotationLocked = true
+        assertTrue(model.holdsRotation && !model.locked)
+        assertTrue(model.select(MonitorDisplayMode.CLEAN), "the rotation lock leaves DISP usable")
+        model.rotationLocked = false
+        model.locked = true
+        assertTrue(model.holdsRotation, "the interface lock still holds the rotation")
+        model.locked = false
+        model.rotationLocked = true
+        model.synchronize("b")
+        assertTrue(model.holdsRotation, "a new monitor keeps the operator's rotation lock")
+        model.close()
+        assertTrue(model.holdsRotation)
     }
 
     /** A1-50: the lock lives with the monitor lifetime in the one owner, not in a view. */

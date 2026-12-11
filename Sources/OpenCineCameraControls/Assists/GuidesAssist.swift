@@ -12,8 +12,10 @@
     /// Long-press options:
     /// - Film / Social family tabs
     /// - Multi-select aspect chips for the active tab
-    /// - "Mask outside frame" (darkens the inverse of the union)
+    /// - Custom ratio (w:h or decimal) and frame scale
+    /// - "Mask outside frame" (darkens the inverse of the union) and its opacity
     /// - Action safe and title safe, each with its own size, inside every frame line
+    /// - Guide opacity for the grid, crosshair, frame lines and safe areas
     public enum GuidesAssist {
         @MainActor
         @ViewBuilder
@@ -36,12 +38,31 @@
         public static func overlay<Looks: MonitorLookProvider>(
             feed: CGRect, assist: MonitorAssistState<Looks>, fallback: MonitorGuideAspect
         ) -> some View {
+            let selected = assist.selectedGuides.isEmpty ? [fallback] : assist.selectedGuides
             MonitorAspectGuideFrames(
-                selectedRatios: assist.selectedGuides.isEmpty ? [fallback] : assist.selectedGuides,
+                selectedRatios: selected,
                 maskEnabled: assist.guideMask,
                 feed: feed,
-                safeAreas: assist.guideSafeAreas
+                safeAreas: assist.guideSafeAreas,
+                primary: primary(assist),
+                style: assist.guideStyle
             )
+        }
+
+        /// The taking frame, drawn solid; the other selected ratios draw dashed.
+        @MainActor
+        public static func primary<Looks: MonitorLookProvider>(_ assist: MonitorAssistState<Looks>)
+            -> MonitorGuideAspect
+        {
+            MonitorGuideAspect.primary(
+                last: assist.guideAspect, selected: assist.selectedGuides, custom: assist.guideStyle.customRatio)
+        }
+
+        /// The GUIDES chip badge: the ratio a tap draws ("2.39"), and how many more draw with it.
+        @MainActor
+        public static func chipBadge<Looks: MonitorLookProvider>(_ assist: MonitorAssistState<Looks>) -> String {
+            MonitorGuideAspect.chipLabel(
+                primary: primary(assist), selected: assist.selectedGuides, custom: assist.guideStyle.customRatio)
         }
 
         /// Reference monitor `AssistConfiguration.Guides.summaryLabel`.
@@ -87,6 +108,12 @@
                     get: { assist.guideSafeAreas },
                     set: {
                         assist.guideSafeAreas = $0
+                        assist.persist()
+                    }),
+                style: Binding(
+                    get: { assist.guideStyle },
+                    set: {
+                        assist.guideStyle = $0
                         assist.persist()
                     }),
                 feedback: {

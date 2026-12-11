@@ -32,3 +32,17 @@ Android `FeedIncidentBindings` provides the same contract for injected legacy
 sinks and a host's read-only owner identity check. Swift producers use the
 runtime's captured source directly. Existing native frame ownership, lifecycle
 classification, transport recovery and camera commands are unchanged.
+
+## Failed connect attempts
+
+`FeedIncidentRuntime.recordConnectFailure(cameraFamily:cameraFirmware:failure:)` (Kotlin
+`recordConnectFailure`) records a connect attempt that never held the camera as one
+`connectFailed` incident. Its `errorClass` is a `FeedIncidentConnectFailure` from a closed
+vocabulary (`timeout`, `busy`, `cameraSilent` and so on), so no camera or session message text
+is kept. The attempt gets its own session ID and recorder and is finalized at once as
+`exhausted`: a live session, its summary and the feed exposure metrics are untouched. One
+incident per failure class per `connectFailureInterval` (600 s) keeps a retry loop against a
+sleeping body to one report. Delivery follows the usual rules: only when the operator opted in,
+and only once the phone is off the camera network. Nikon maps its errors with
+`FeedIncidentConnectFailure(nikonConnectError:)` and Kotlin
+`CameraConnectionFailure.incidentFailure`.

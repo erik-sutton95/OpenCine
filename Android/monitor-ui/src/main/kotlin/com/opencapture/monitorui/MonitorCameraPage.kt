@@ -45,6 +45,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/**
+ * One line under the cameras page's title (Swift `CamerasPageStatus`): what the phone itself sees
+ * of its links to cameras. [attention] marks a line the operator should act on before walking to
+ * the camera.
+ */
+@Immutable
+data class CamerasPageStatus(val text: String, val attention: Boolean = false) {
+    /** The line as TalkBack reads it: whose links these are, then each one. */
+    val spoken: String get() = "This phone: " + text.replace(" · ", ", ")
+}
+
 @Immutable
 data class MonitorCameraSection<T>(
     val title: String,
@@ -63,6 +74,8 @@ fun <T> MonitorCameraPage(
     title: String = "Your cameras",
     emptyTitle: String = "No cameras saved yet",
     scanning: Boolean = false,
+    /** What the phone sees, one line under the title; null hides it. */
+    status: CamerasPageStatus? = null,
     actions: @Composable RowScope.() -> Unit,
     camera: @Composable (T) -> Unit,
     footer: @Composable () -> Unit,
@@ -120,6 +133,7 @@ fun <T> MonitorCameraPage(
             }
             actions()
         }
+        if (status != null) MonitorCameraPhoneStatus(status)
         val gridState = rememberLazyGridState()
         LazyVerticalGrid(
             columns = GridCells.Fixed(if (tablet) 2 else 1),
@@ -350,6 +364,30 @@ fun MonitorCameraCard(
                 )
             }
         }
+    }
+}
+
+/** What the phone sees, under the title: a dot (amber when it needs attention) and one line. */
+@Composable
+private fun MonitorCameraPhoneStatus(status: CamerasPageStatus) {
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = status.spoken },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(
+            Modifier.size(6.dp).background(
+                if (status.attention) MonitorPalette.digitalCrop else MonitorPalette.muted,
+                CircleShape,
+            ),
+        )
+        Text(
+            status.text,
+            color = if (status.attention) MonitorPalette.text else MonitorPalette.muted,
+            style = MonitorTypography.text(11.5f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

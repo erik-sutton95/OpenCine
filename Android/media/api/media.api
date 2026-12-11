@@ -538,8 +538,11 @@ public final class com/opencapture/opencine/media/FeedDecoderErrorOrigin$Compani
 
 public final class com/opencapture/opencine/media/FeedEffectsRenderPlan {
 	public static final field Companion Lcom/opencapture/opencine/media/FeedEffectsRenderPlan$Companion;
-	public fun <init> (Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Z[FFFZF[FZFF[FZZLcom/opencapture/opencine/media/ScopeTapPolicy;Lcom/opencapture/opencine/media/MonitorZebraMaskPolicy;)V
-	public synthetic fun <init> (Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Z[FFFZF[FZFF[FZZLcom/opencapture/opencine/media/ScopeTapPolicy;Lcom/opencapture/opencine/media/MonitorZebraMaskPolicy;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public static final field PEAKING_OFF F
+	public static final field PEAKING_ON F
+	public static final field PEAKING_ON_MONO F
+	public fun <init> (Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Z[FFFZF[FZFF[FZZLcom/opencapture/opencine/media/ScopeTapPolicy;Lcom/opencapture/opencine/media/MonitorZebraMaskPolicy;DZ)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Z[FFFZF[FZFF[FZZLcom/opencapture/opencine/media/ScopeTapPolicy;Lcom/opencapture/opencine/media/MonitorZebraMaskPolicy;DZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getFalseColorOn ()Z
 	public final fun getFalseColorPaint ()Lcom/opencapture/opencine/media/MonitorLUTCube;
 	public final fun getFalseColorWeight ()Lcom/opencapture/opencine/media/MonitorLUTCube;
@@ -547,11 +550,15 @@ public final class com/opencapture/opencine/media/FeedEffectsRenderPlan {
 	public final fun getLutCube ()Lcom/opencapture/opencine/media/MonitorLUTCube;
 	public final fun getPeaking ()Z
 	public final fun getPeakingColor ()[F
+	public final fun getPeakingMonoBackground ()Z
 	public final fun getPeakingNoiseGate ()F
 	public final fun getPeakingRatioThreshold ()F
+	public final fun getPeakingShaderFlag ()F
 	public final fun getPlaybackLookKey ()I
 	public final fun getScopeTap ()Lcom/opencapture/opencine/media/ScopeTapPolicy;
+	public final fun getSplitBoundary ()D
 	public final fun getSplitComparison ()Z
+	public final fun getSplitShaderValue ()F
 	public final fun getSplitVertical ()Z
 	public final fun getZebraHighlightCode ()F
 	public final fun getZebraHighlightColor ()[F
@@ -689,6 +696,23 @@ public final class com/opencapture/opencine/media/FeedIncidentClassifier {
 	public final fun isCurrentDecoderFailure (Lcom/opencapture/opencine/media/FeedIncidentDecoder;)Z
 	public final fun isRecovered (Lcom/opencapture/opencine/media/FeedIncidentSnapshot;)Z
 	public final fun suppression (Lcom/opencapture/opencine/media/FeedIncidentSnapshot;)Lcom/opencapture/opencine/media/FeedIncidentSuppression;
+}
+
+public final class com/opencapture/opencine/media/FeedIncidentConnectFailure : java/lang/Enum {
+	public static final field BUSY Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field CAMERA_SILENT Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field CONNECTION_CLOSED Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field OTHER Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field PAIRING_UNAVAILABLE Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field REFUSED Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field REJECTED_INITIATOR Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field SAVED_PROFILE_REQUIRED Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field TIMEOUT Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field UNREACHABLE Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static fun values ()[Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
 }
 
 public final class com/opencapture/opencine/media/FeedIncidentCounterEpoch {
@@ -978,6 +1002,7 @@ public final class com/opencapture/opencine/media/FeedIncidentIngress {
 
 public final class com/opencapture/opencine/media/FeedIncidentKind : java/lang/Enum {
 	public static final field ASSIST_STALLED Lcom/opencapture/opencine/media/FeedIncidentKind;
+	public static final field CONNECT_FAILED Lcom/opencapture/opencine/media/FeedIncidentKind;
 	public static final field Companion Lcom/opencapture/opencine/media/FeedIncidentKind$Companion;
 	public static final field DECODER_ERROR Lcom/opencapture/opencine/media/FeedIncidentKind;
 	public static final field FRESH_INPUT_STALE_OUTPUT Lcom/opencapture/opencine/media/FeedIncidentKind;
@@ -1222,6 +1247,8 @@ public final class com/opencapture/opencine/media/FeedIncidentRecorder {
 	public final fun getIncidentCount ()I
 	public final fun getOpenHeader ()Lcom/opencapture/opencine/media/FeedIncidentHeader;
 	public final fun isCollectingAftermath ()Z
+	public final fun noteConnectFailure (DJLcom/opencapture/opencine/media/FeedIncidentConnectFailure;)Lcom/opencapture/opencine/media/FeedIncidentPersistenceJob;
+	public static synthetic fun noteConnectFailure$default (Lcom/opencapture/opencine/media/FeedIncidentRecorder;DJLcom/opencapture/opencine/media/FeedIncidentConnectFailure;ILjava/lang/Object;)Lcom/opencapture/opencine/media/FeedIncidentPersistenceJob;
 	public final fun noteDecoderGeneration (I)V
 	public final fun noteExhausted (D)Lcom/opencapture/opencine/media/FeedIncidentPersistenceJob;
 	public final fun noteSocketGeneration (I)V
@@ -2142,6 +2169,46 @@ public abstract interface class com/opencapture/opencine/media/MediaByteSink {
 	public abstract fun write ([BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class com/opencapture/opencine/media/MediaCacheEviction {
+	public static final field INSTANCE Lcom/opencapture/opencine/media/MediaCacheEviction;
+	public final fun victims (Ljava/util/List;J)Ljava/util/List;
+}
+
+public final class com/opencapture/opencine/media/MediaCacheEvictionEntry {
+	public fun <init> (Ljava/lang/Object;JJZ)V
+	public synthetic fun <init> (Ljava/lang/Object;JJZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun component4 ()Z
+	public final fun copy (Ljava/lang/Object;JJZ)Lcom/opencapture/opencine/media/MediaCacheEvictionEntry;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MediaCacheEvictionEntry;Ljava/lang/Object;JJZILjava/lang/Object;)Lcom/opencapture/opencine/media/MediaCacheEvictionEntry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytes ()J
+	public final fun getKey ()Ljava/lang/Object;
+	public final fun getLastUsedMillis ()J
+	public fun hashCode ()I
+	public final fun isProtected ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MediaCacheLimit {
+	public static final field Companion Lcom/opencapture/opencine/media/MediaCacheLimit$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytes ()J
+	public final fun getGigabytes ()I
+	public final fun getLabel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MediaCacheLimit$Companion {
+	public final fun clearedSummary (J)Ljava/lang/String;
+	public final fun fromStored (Ljava/lang/Integer;)Lcom/opencapture/opencine/media/MediaCacheLimit;
+	public final fun getChoices ()Ljava/util/List;
+	public final fun getStandard ()Lcom/opencapture/opencine/media/MediaCacheLimit;
+}
+
 public final class com/opencapture/opencine/media/MediaCatalog {
 	public fun <init> ()V
 	public fun <init> (Ljava/util/List;Ljava/util/List;Z)V
@@ -2208,6 +2275,38 @@ public final class com/opencapture/opencine/media/MediaDeleteResult {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/media/MediaLinkClass : java/lang/Enum {
+	public static final field CONSTRAINED_WIFI Lcom/opencapture/opencine/media/MediaLinkClass;
+	public static final field Companion Lcom/opencapture/opencine/media/MediaLinkClass$Companion;
+	public static final field FAST_WIFI Lcom/opencapture/opencine/media/MediaLinkClass;
+	public static final field FAST_WIFI_FLOOR J
+	public static final field TYPICAL_WIFI Lcom/opencapture/opencine/media/MediaLinkClass;
+	public static final field TYPICAL_WIFI_FLOOR J
+	public static final field USB2 Lcom/opencapture/opencine/media/MediaLinkClass;
+	public static final field USB3 Lcom/opencapture/opencine/media/MediaLinkClass;
+	public static final field USB3_FLOOR J
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MediaLinkClass;
+	public static fun values ()[Lcom/opencapture/opencine/media/MediaLinkClass;
+}
+
+public final class com/opencapture/opencine/media/MediaLinkClass$Companion {
+	public final fun classify (JZ)Lcom/opencapture/opencine/media/MediaLinkClass;
+}
+
+public final class com/opencapture/opencine/media/MediaLinkSpeedTest {
+	public static final field INSTANCE Lcom/opencapture/opencine/media/MediaLinkSpeedTest;
+	public static final field NEEDS_LARGER_CLIP Ljava/lang/String;
+	public static final field NEEDS_LISTING Ljava/lang/String;
+	public static final field READ_FAILED Ljava/lang/String;
+	public static final field READ_TOO_SHORT Ljava/lang/String;
+	public final fun getTIME_LIMIT-UwyO8pc ()J
+	public final fun readLength (JZ)J
+	public final fun sampleBytes (Z)J
+	public final fun sourceIndex (Ljava/util/List;)Ljava/lang/Integer;
+}
+
 public final class com/opencapture/opencine/media/MediaPixelSize {
 	public fun <init> (II)V
 	public final fun component1 ()I
@@ -2219,6 +2318,23 @@ public final class com/opencapture/opencine/media/MediaPixelSize {
 	public final fun getWidth ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MediaReadSpeedLog {
+	public static final field Companion Lcom/opencapture/opencine/media/MediaReadSpeedLog$Companion;
+	public static final field MINIMUM_BYTES J
+	public static final field MINIMUM_SECONDS D
+	public fun <init> ()V
+	public final fun getLatest ()Ljava/lang/Long;
+	public final fun getLinkClass ()Lcom/opencapture/opencine/media/MediaLinkClass;
+	public final fun getOverUsb ()Ljava/lang/Boolean;
+	public final fun getPeak ()Ljava/lang/Long;
+	public final fun getReadout ()Ljava/lang/String;
+	public final fun record (JDZ)Ljava/lang/Long;
+	public final fun reset ()V
+}
+
+public final class com/opencapture/opencine/media/MediaReadSpeedLog$Companion {
 }
 
 public final class com/opencapture/opencine/media/MediaRepresentation {
@@ -2834,6 +2950,7 @@ public final class com/opencapture/opencine/media/MonitorLUTCube {
 	public final fun getRgba ()[B
 	public final fun getSize ()I
 	public final fun map (FFF)Lkotlin/Triple;
+	public final fun toRGB ()[F
 }
 
 public final class com/opencapture/opencine/media/MonitorLUTCube$Companion {
@@ -2895,6 +3012,36 @@ public final class com/opencapture/opencine/media/MonitorLogDisplayTransform {
 	public static synthetic fun rgb$default (Lcom/opencapture/opencine/media/MonitorLogDisplayTransform;IILjava/lang/Object;)[F
 }
 
+public final class com/opencapture/opencine/media/MonitorMediaCaptureStamp {
+	public static final field INSTANCE Lcom/opencapture/opencine/media/MonitorMediaCaptureStamp;
+	public final fun day (Ljava/lang/String;)Ljava/lang/String;
+	public final fun dayLabel (Ljava/lang/String;I)Ljava/lang/String;
+	public final fun normalized (Ljava/lang/String;)Ljava/lang/String;
+	public final fun stamp (JLjava/time/ZoneId;)Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MonitorMediaFollowLatest {
+	public fun <init> ()V
+	public fun <init> (Z)V
+	public synthetic fun <init> (ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun isOn ()Z
+	public final fun observe-yRg1WL4 (Ljava/util/List;Lcom/opencapture/opencine/media/MonitorMediaProjectionResult;)Ljava/lang/String;
+	public final fun setOn (Z)V
+}
+
+public final class com/opencapture/opencine/media/MonitorMediaFollowLatest$Entry {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-eCAwNfc ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy-j2sKh3w (Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorMediaFollowLatest$Entry;
+	public static synthetic fun copy-j2sKh3w$default (Lcom/opencapture/opencine/media/MonitorMediaFollowLatest$Entry;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaFollowLatest$Entry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCaptureStamp ()Ljava/lang/String;
+	public final fun getId-eCAwNfc ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/opencapture/opencine/media/MonitorMediaProjection {
 	public static final field INSTANCE Lcom/opencapture/opencine/media/MonitorMediaProjection;
 	public final fun project (Ljava/util/List;Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;Lcom/opencapture/opencine/media/MonitorMediaProjectionPolicy;)Lcom/opencapture/opencine/media/MonitorMediaProjectionResult;
@@ -2952,9 +3099,11 @@ public final class com/opencapture/opencine/media/MonitorMediaProjectionExpansio
 }
 
 public final class com/opencapture/opencine/media/MonitorMediaProjectionFacts {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-eCAwNfc ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
@@ -2963,9 +3112,10 @@ public final class com/opencapture/opencine/media/MonitorMediaProjectionFacts {
 	public final fun component7 ()Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;
 	public final fun component8 ()Ljava/lang/Boolean;
 	public final fun component9 ()Ljava/lang/Integer;
-	public final fun copy-80qm2KY (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;)Lcom/opencapture/opencine/media/MonitorMediaProjectionFacts;
-	public static synthetic fun copy-80qm2KY$default (Lcom/opencapture/opencine/media/MonitorMediaProjectionFacts;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaProjectionFacts;
+	public final fun copy-_UEc2-8 (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorMediaProjectionFacts;
+	public static synthetic fun copy-_UEc2-8$default (Lcom/opencapture/opencine/media/MonitorMediaProjectionFacts;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaProjectionFacts;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCaptureStamp ()Ljava/lang/String;
 	public final fun getDateWindows ()Ljava/util/Set;
 	public final fun getFormat ()Ljava/lang/String;
 	public final fun getId-eCAwNfc ()Ljava/lang/String;
@@ -2974,6 +3124,7 @@ public final class com/opencapture/opencine/media/MonitorMediaProjectionFacts {
 	public final fun getPhotoSize ()Ljava/lang/String;
 	public final fun getRating ()Ljava/lang/Integer;
 	public final fun getResolution ()Ljava/lang/String;
+	public final fun getShape ()Ljava/lang/String;
 	public final fun getStorageMembership ()Ljava/util/Set;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -3002,19 +3153,23 @@ public final class com/opencapture/opencine/media/MonitorMediaProjectionGroupSta
 
 public final class com/opencapture/opencine/media/MonitorMediaProjectionOffered {
 	public fun <init> ()V
-	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)V
-	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
 	public final fun component2 ()Ljava/util/List;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()Ljava/util/List;
-	public final fun copy (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)Lcom/opencapture/opencine/media/MonitorMediaProjectionOffered;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorMediaProjectionOffered;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaProjectionOffered;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)Lcom/opencapture/opencine/media/MonitorMediaProjectionOffered;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorMediaProjectionOffered;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaProjectionOffered;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDateWindows ()Ljava/util/List;
 	public final fun getFormats ()Ljava/util/List;
 	public final fun getPhotoSizes ()Ljava/util/List;
+	public final fun getRatings ()Ljava/util/List;
 	public final fun getResolutions ()Ljava/util/List;
+	public final fun getShapes ()Ljava/util/List;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -3049,9 +3204,12 @@ public abstract interface class com/opencapture/opencine/media/MonitorMediaProje
 
 public final class com/opencapture/opencine/media/MonitorMediaProjectionRequest {
 	public fun <init> ()V
-	public fun <init> (Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;)V
-	public synthetic fun <init> (Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/util/Set;
+	public final fun component12 ()Ljava/lang/Integer;
 	public final fun component2 ()Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;
 	public final fun component3 ()Ljava/util/Set;
 	public final fun component4 ()Ljava/util/Set;
@@ -3060,16 +3218,19 @@ public final class com/opencapture/opencine/media/MonitorMediaProjectionRequest 
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Z
 	public final fun component9 ()Lcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;
-	public final fun copy (Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;)Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;
+	public final fun copy (Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;)Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCapturedSince ()Ljava/lang/String;
 	public final fun getCategory ()Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;
 	public final fun getDateWindow ()Ljava/lang/String;
 	public final fun getFormats ()Ljava/util/Set;
+	public final fun getMinimumRating ()Ljava/lang/Integer;
 	public final fun getPhotoSizes ()Ljava/util/Set;
 	public final fun getRequireLocal ()Z
 	public final fun getResolutions ()Ljava/util/Set;
 	public final fun getSelectionScope ()Lcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;
+	public final fun getShapes ()Ljava/util/Set;
 	public final fun getSort ()Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;
 	public final fun getStorage ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -3115,6 +3276,12 @@ public final class com/opencapture/opencine/media/MonitorMediaProjectionSort : j
 	public static fun values ()[Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;
 }
 
+public final class com/opencapture/opencine/media/MonitorMediaRatingThreshold {
+	public static final field INSTANCE Lcom/opencapture/opencine/media/MonitorMediaRatingThreshold;
+	public final fun getAll ()Ljava/util/List;
+	public final fun label (I)Ljava/lang/String;
+}
+
 public final class com/opencapture/opencine/media/MonitorMediaReturnSession {
 	public fun <init> (Lkotlinx/coroutines/CoroutineScope;)V
 	public final fun cancel ()V
@@ -3123,6 +3290,24 @@ public final class com/opencapture/opencine/media/MonitorMediaReturnSession {
 	public final fun getTask ()Lkotlinx/coroutines/Deferred;
 	public final fun start (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)J
 	public static synthetic fun start$default (Lcom/opencapture/opencine/media/MonitorMediaReturnSession;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)J
+}
+
+public final class com/opencapture/opencine/media/MonitorMediaShape : java/lang/Enum {
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorMediaShape$Companion;
+	public static final field SQUARE Lcom/opencapture/opencine/media/MonitorMediaShape;
+	public static final field SQUARE_TOLERANCE D
+	public static final field TALL Lcom/opencapture/opencine/media/MonitorMediaShape;
+	public static final field UNKNOWN Lcom/opencapture/opencine/media/MonitorMediaShape;
+	public static final field WIDE Lcom/opencapture/opencine/media/MonitorMediaShape;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getId ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorMediaShape;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorMediaShape;
+}
+
+public final class com/opencapture/opencine/media/MonitorMediaShape$Companion {
+	public final fun classify (Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;)Lcom/opencapture/opencine/media/MonitorMediaShape;
+	public static synthetic fun classify$default (Lcom/opencapture/opencine/media/MonitorMediaShape$Companion;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaShape;
 }
 
 public final class com/opencapture/opencine/media/MonitorMediaShareCacheLimitException : com/opencapture/opencine/media/MonitorMediaShareException {
@@ -3196,6 +3381,30 @@ public final class com/opencapture/opencine/media/MonitorMediaShareStagingPolicy
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/media/MonitorMediaTetherSession {
+	public static final field ALL_SCOPE_ID Ljava/lang/String;
+	public static final field CLOCK_GRACE_SECONDS J
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorMediaTetherSession$Companion;
+	public static final field SESSION_SCOPE_ID Ljava/lang/String;
+	public fun <init> (JLjava/time/ZoneId;)V
+	public synthetic fun <init> (JLjava/time/ZoneId;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/time/ZoneId;
+	public final fun copy (JLjava/time/ZoneId;)Lcom/opencapture/opencine/media/MonitorMediaTetherSession;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorMediaTetherSession;JLjava/time/ZoneId;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaTetherSession;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCapturedSince ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getScopeChoices ()Ljava/util/List;
+	public final fun getStartedEpochMillis ()J
+	public final fun getZone ()Ljava/time/ZoneId;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MonitorMediaTetherSession$Companion {
+}
+
 public final class com/opencapture/opencine/media/MonitorNDFilterNotation : java/lang/Enum {
 	public static final field Companion Lcom/opencapture/opencine/media/MonitorNDFilterNotation$Companion;
 	public static final field DENSITY Lcom/opencapture/opencine/media/MonitorNDFilterNotation;
@@ -3261,6 +3470,7 @@ public final class com/opencapture/opencine/media/MonitorPeakingColor : java/lan
 	public static final field GREEN Lcom/opencapture/opencine/media/MonitorPeakingColor;
 	public static final field RED Lcom/opencapture/opencine/media/MonitorPeakingColor;
 	public static final field WHITE Lcom/opencapture/opencine/media/MonitorPeakingColor;
+	public static final field YELLOW Lcom/opencapture/opencine/media/MonitorPeakingColor;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getLabel ()Ljava/lang/String;
 	public final fun getRgb ()Lkotlin/Triple;
@@ -3274,15 +3484,20 @@ public final class com/opencapture/opencine/media/MonitorPeakingColor$Companion 
 
 public final class com/opencapture/opencine/media/MonitorPeakingOptions {
 	public static final field Companion Lcom/opencapture/opencine/media/MonitorPeakingOptions$Companion;
+	public fun <init> (Lcom/opencapture/opencine/media/MonitorPeakingColor;IZ)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/media/MonitorPeakingColor;IZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lcom/opencapture/opencine/media/MonitorPeakingColor;Lcom/opencapture/opencine/media/MonitorPeakingSense;)V
 	public final fun component1 ()Lcom/opencapture/opencine/media/MonitorPeakingColor;
-	public final fun component2 ()Lcom/opencapture/opencine/media/MonitorPeakingSense;
-	public final fun copy (Lcom/opencapture/opencine/media/MonitorPeakingColor;Lcom/opencapture/opencine/media/MonitorPeakingSense;)Lcom/opencapture/opencine/media/MonitorPeakingOptions;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorPeakingOptions;Lcom/opencapture/opencine/media/MonitorPeakingColor;Lcom/opencapture/opencine/media/MonitorPeakingSense;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorPeakingOptions;
+	public final fun component2 ()I
+	public final fun component3 ()Z
+	public final fun copy (Lcom/opencapture/opencine/media/MonitorPeakingColor;IZ)Lcom/opencapture/opencine/media/MonitorPeakingOptions;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorPeakingOptions;Lcom/opencapture/opencine/media/MonitorPeakingColor;IZILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorPeakingOptions;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getColor ()Lcom/opencapture/opencine/media/MonitorPeakingColor;
+	public final fun getMonoBackground ()Z
 	public final fun getOverlay ()Lcom/opencapture/opencine/media/MonitorPeakingOverlaySpec;
 	public final fun getSensitivity ()Lcom/opencapture/opencine/media/MonitorPeakingSense;
+	public final fun getSensitivityPercent ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -3292,17 +3507,22 @@ public final class com/opencapture/opencine/media/MonitorPeakingOptions$Companio
 }
 
 public final class com/opencapture/opencine/media/MonitorPeakingOverlaySpec {
+	public fun <init> (Lcom/opencapture/opencine/media/MonitorPeakingColor;IZ)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/media/MonitorPeakingColor;IZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lcom/opencapture/opencine/media/MonitorPeakingColor;Lcom/opencapture/opencine/media/MonitorPeakingSense;)V
 	public final fun component1 ()Lcom/opencapture/opencine/media/MonitorPeakingColor;
-	public final fun component2 ()Lcom/opencapture/opencine/media/MonitorPeakingSense;
-	public final fun copy (Lcom/opencapture/opencine/media/MonitorPeakingColor;Lcom/opencapture/opencine/media/MonitorPeakingSense;)Lcom/opencapture/opencine/media/MonitorPeakingOverlaySpec;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorPeakingOverlaySpec;Lcom/opencapture/opencine/media/MonitorPeakingColor;Lcom/opencapture/opencine/media/MonitorPeakingSense;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorPeakingOverlaySpec;
+	public final fun component2 ()I
+	public final fun component3 ()Z
+	public final fun copy (Lcom/opencapture/opencine/media/MonitorPeakingColor;IZ)Lcom/opencapture/opencine/media/MonitorPeakingOverlaySpec;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorPeakingOverlaySpec;Lcom/opencapture/opencine/media/MonitorPeakingColor;IZILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorPeakingOverlaySpec;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getColor ()Lcom/opencapture/opencine/media/MonitorPeakingColor;
+	public final fun getMonoBackground ()Z
 	public final fun getNoiseGate ()D
 	public final fun getRatioThreshold ()D
 	public final fun getRgb ()Lkotlin/Triple;
 	public final fun getSensitivity ()Lcom/opencapture/opencine/media/MonitorPeakingSense;
+	public final fun getSensitivityPercent ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -3315,6 +3535,7 @@ public final class com/opencapture/opencine/media/MonitorPeakingSense : java/lan
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getLabel ()Ljava/lang/String;
 	public final fun getNoiseGate ()D
+	public final fun getPercent ()I
 	public final fun getRatioThreshold ()D
 	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorPeakingSense;
 	public static fun values ()[Lcom/opencapture/opencine/media/MonitorPeakingSense;
@@ -3322,6 +3543,17 @@ public final class com/opencapture/opencine/media/MonitorPeakingSense : java/lan
 
 public final class com/opencapture/opencine/media/MonitorPeakingSense$Companion {
 	public final fun fromPersisted (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorPeakingSense;
+	public final fun nearest (I)Lcom/opencapture/opencine/media/MonitorPeakingSense;
+}
+
+public final class com/opencapture/opencine/media/MonitorPeakingSensitivityScale {
+	public static final field INSTANCE Lcom/opencapture/opencine/media/MonitorPeakingSensitivityScale;
+	public final fun clamp (I)I
+	public final fun getDEFAULT_PERCENT ()I
+	public final fun getRange ()Lkotlin/ranges/IntRange;
+	public final fun label (I)Ljava/lang/String;
+	public final fun noiseGate (I)D
+	public final fun ratioThreshold (I)D
 }
 
 public final class com/opencapture/opencine/media/MonitorPlaybackAvailability : java/lang/Enum {
@@ -3488,15 +3720,17 @@ public final class com/opencapture/opencine/media/MonitorPlaybackLookTiming : ja
 
 public final class com/opencapture/opencine/media/MonitorPlaybackMetadata {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lcom/opencapture/opencine/media/MonitorConformPreview$Source;)V
-	public synthetic fun <init> (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lcom/opencapture/opencine/media/MonitorConformPreview$Source;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lcom/opencapture/opencine/media/MonitorConformPreview$Source;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lcom/opencapture/opencine/media/MonitorConformPreview$Source;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/Double;
 	public final fun component2 ()Ljava/lang/Double;
 	public final fun component3 ()Ljava/lang/Double;
 	public final fun component4 ()Lcom/opencapture/opencine/media/MonitorConformPreview$Source;
-	public final fun copy (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lcom/opencapture/opencine/media/MonitorConformPreview$Source;)Lcom/opencapture/opencine/media/MonitorPlaybackMetadata;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorPlaybackMetadata;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lcom/opencapture/opencine/media/MonitorConformPreview$Source;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorPlaybackMetadata;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lcom/opencapture/opencine/media/MonitorConformPreview$Source;Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorPlaybackMetadata;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorPlaybackMetadata;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lcom/opencapture/opencine/media/MonitorConformPreview$Source;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorPlaybackMetadata;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCodec ()Ljava/lang/String;
 	public final fun getConform ()Lcom/opencapture/opencine/media/MonitorConformPreview$Source;
 	public final fun getDuration ()Ljava/lang/Double;
 	public final fun getHeight ()Ljava/lang/Double;
@@ -3617,6 +3851,52 @@ public final class com/opencapture/opencine/media/MonitorPlaybackTransportState 
 	public static fun values ()[Lcom/opencapture/opencine/media/MonitorPlaybackTransportState;
 }
 
+public final class com/opencapture/opencine/media/MonitorQuarterTurn : java/lang/Enum {
+	public static final field CLOCKWISE Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public static final field COUNTER_CLOCKWISE Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorQuarterTurn$Companion;
+	public static final field UPRIGHT Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public static final field UPSIDE_DOWN Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public final fun displayAspect (F)F
+	public final fun getDegrees ()I
+	public final fun getDegreesClockwise ()F
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getNext ()Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public final fun getSpokenValue ()Ljava/lang/String;
+	public final fun isSideways ()Z
+	public final fun sourceOffset (FF)Lkotlin/Pair;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+}
+
+public final class com/opencapture/opencine/media/MonitorQuarterTurn$Companion {
+	public final fun of (D)Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+}
+
+public final class com/opencapture/opencine/media/MonitorRotationOverride : java/lang/Enum {
+	public static final field AUTO Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public static final field CLOCKWISE Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public static final field COUNTER_CLOCKWISE Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorRotationOverride$Companion;
+	public static final field UPRIGHT Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public static final field UPSIDE_DOWN Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getNext ()Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public final fun getSpokenValue ()Ljava/lang/String;
+	public final fun getStoredValue ()Ljava/lang/String;
+	public final fun getTurn ()Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public final fun resolved (Lcom/opencapture/opencine/media/MonitorQuarterTurn;)Lcom/opencapture/opencine/media/MonitorQuarterTurn;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorRotationOverride;
+}
+
+public final class com/opencapture/opencine/media/MonitorRotationOverride$Companion {
+	public final fun fromStored (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public final fun of (Lcom/opencapture/opencine/media/MonitorQuarterTurn;)Lcom/opencapture/opencine/media/MonitorRotationOverride;
+}
+
 public final class com/opencapture/opencine/media/MonitorSceneToneMap {
 	public static final field Companion Lcom/opencapture/opencine/media/MonitorSceneToneMap$Companion;
 	public static final field DEFAULT_CONTRAST D
@@ -3643,6 +3923,19 @@ public final class com/opencapture/opencine/media/MonitorScopeByteLayout : java/
 	public static fun values ()[Lcom/opencapture/opencine/media/MonitorScopeByteLayout;
 }
 
+public final class com/opencapture/opencine/media/MonitorSplitComparison {
+	public static final field BOUNDARY_MAX D
+	public static final field BOUNDARY_MIN D
+	public static final field CENTERED D
+	public static final field INSTANCE Lcom/opencapture/opencine/media/MonitorSplitComparison;
+	public static final field STEP D
+	public final fun boundary (DDD)D
+	public final fun clamped (D)D
+	public final fun isGradedSide (DDZD)Z
+	public final fun shaderValue (ZD)F
+	public final fun spokenValue (DZ)Ljava/lang/String;
+}
+
 public final class com/opencapture/opencine/media/MonitorStagedMediaShare {
 	public fun <init> (Ljava/nio/file/Path;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/nio/file/Path;
@@ -3658,12 +3951,55 @@ public final class com/opencapture/opencine/media/MonitorStagedMediaShare {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/media/MonitorStillExif {
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorStillExif$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAperture ()Ljava/lang/Double;
+	public final fun getCamera ()Ljava/lang/String;
+	public final fun getExposureBias ()Ljava/lang/Double;
+	public final fun getExposureSeconds ()Ljava/lang/Double;
+	public final fun getFocalLength ()Ljava/lang/Double;
+	public final fun getIso ()Ljava/lang/Integer;
+	public final fun getLens ()Ljava/lang/String;
+	public final fun getRows ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun isEmpty ()Z
+}
+
+public final class com/opencapture/opencine/media/MonitorStillExif$Companion {
+	public final fun apertureLabel (D)Ljava/lang/String;
+	public final fun biasLabel (D)Ljava/lang/String;
+	public final fun cameraName (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public final fun focalLengthLabel (D)Ljava/lang/String;
+	public final fun shutterLabel (D)Ljava/lang/String;
+}
+
 public final class com/opencapture/opencine/media/MonitorTimecodeFormat {
 	public static final field INSTANCE Lcom/opencapture/opencine/media/MonitorTimecodeFormat;
 	public final fun accentComponents (Ljava/lang/String;)Lkotlin/Pair;
 	public final fun label (IIILjava/lang/Integer;Ljava/lang/Boolean;)Ljava/lang/String;
 	public static synthetic fun label$default (Lcom/opencapture/opencine/media/MonitorTimecodeFormat;IIILjava/lang/Integer;Ljava/lang/Boolean;ILjava/lang/Object;)Ljava/lang/String;
 	public final fun placeholder (Z)Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MonitorTrafficLightsDisplay : java/lang/Enum {
+	public static final field BOTH Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay$Companion;
+	public static final field LIGHTS Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
+	public static final field POSTS Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getShowsLights ()Z
+	public final fun getShowsPosts ()Z
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
+}
+
+public final class com/opencapture/opencine/media/MonitorTrafficLightsDisplay$Companion {
+	public final fun fromPersisted (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
 }
 
 public final class com/opencapture/opencine/media/MonitorTransfer : java/lang/Enum {
@@ -3707,6 +4043,15 @@ public final class com/opencapture/opencine/media/MonitorTransferInferenceRule {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/media/MonitorVideoCodec {
+	public static final field INSTANCE Lcom/opencapture/opencine/media/MonitorVideoCodec;
+	public final fun bitRateLabel (JD)Ljava/lang/String;
+	public final fun label (Ljava/lang/String;Ljava/lang/Integer;)Ljava/lang/String;
+	public static synthetic fun label$default (Lcom/opencapture/opencine/media/MonitorVideoCodec;Ljava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)Ljava/lang/String;
+	public final fun trackLabel (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;)Ljava/lang/String;
+	public static synthetic fun trackLabel$default (Lcom/opencapture/opencine/media/MonitorVideoCodec;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)Ljava/lang/String;
+}
+
 public final class com/opencapture/opencine/media/MonitorZebraCodeThresholds {
 	public fun <init> (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)V
 	public final fun component1 ()Ljava/lang/Double;
@@ -3743,6 +4088,25 @@ public final class com/opencapture/opencine/media/MonitorZebraMaskPolicy$Highlig
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorZebraMaskPolicy$HighlightMeasure;
 	public static fun values ()[Lcom/opencapture/opencine/media/MonitorZebraMaskPolicy$HighlightMeasure;
+}
+
+public final class com/opencapture/opencine/media/MonitorZebraMidtoneTarget : java/lang/Enum {
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget$Companion;
+	public static final field LEVEL Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
+	public static final field MIDDLE_GRAY Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
+	public final fun getDefaultPaint ()Lcom/opencapture/opencine/media/MonitorZebraPaint;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun monitorIRE (DD)D
+	public final fun paint (Lcom/opencapture/opencine/media/MonitorZebraPaint;)Lcom/opencapture/opencine/media/MonitorZebraPaint;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
+}
+
+public final class com/opencapture/opencine/media/MonitorZebraMidtoneTarget$Companion {
+	public final fun fromPersisted (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
+	public final fun middleGrayIRE (Lcom/opencapture/opencine/media/MonitorTransfer;Ljava/lang/Integer;Lcom/opencapture/opencine/media/ScopeClipSource;)D
+	public static synthetic fun middleGrayIRE$default (Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget$Companion;Lcom/opencapture/opencine/media/MonitorTransfer;Ljava/lang/Integer;Lcom/opencapture/opencine/media/ScopeClipSource;ILjava/lang/Object;)D
 }
 
 public final class com/opencapture/opencine/media/MonitorZebraPaint : java/lang/Enum {
@@ -3838,6 +4202,8 @@ public final class com/opencapture/opencine/media/ProgressiveMediaCache {
 	public final fun cacheUsage ()Lcom/opencapture/opencine/media/ProgressiveMediaCacheUsage;
 	public final fun clearCompletedEntries ()Lcom/opencapture/opencine/media/ProgressiveMediaCacheClearResult;
 	public final fun completedEntryOrNull (Ljava/lang/String;Lcom/opencapture/opencine/media/ProgressiveMediaCacheIdentity;J)Lcom/opencapture/opencine/media/ProgressiveMediaCacheEntry;
+	public final fun evictCompletedEntries (JLjava/util/Set;)Lcom/opencapture/opencine/media/ProgressiveMediaCacheClearResult;
+	public static synthetic fun evictCompletedEntries$default (Lcom/opencapture/opencine/media/ProgressiveMediaCache;JLjava/util/Set;ILjava/lang/Object;)Lcom/opencapture/opencine/media/ProgressiveMediaCacheClearResult;
 	public final fun getRootDirectory ()Ljava/nio/file/Path;
 	public final fun libraryRelativeAddress (Ljava/lang/String;Lcom/opencapture/opencine/media/ProgressiveMediaCacheIdentity;)Ljava/lang/String;
 	public final fun openEntry (Ljava/lang/String;Lcom/opencapture/opencine/media/ProgressiveMediaCacheIdentity;J)Lcom/opencapture/opencine/media/ProgressiveMediaCacheEntry;
@@ -4300,6 +4666,7 @@ public final class com/opencapture/opencine/media/ScopeSampler {
 	public final fun tapSize (III)Lkotlin/Pair;
 	public static synthetic fun tapSize$default (Lcom/opencapture/opencine/media/ScopeSampler;IIIILjava/lang/Object;)Lkotlin/Pair;
 	public final fun thermalMultiplier (I)D
+	public final fun thermalMultiplier (IZ)D
 }
 
 public final class com/opencapture/opencine/media/ScopeSamples {

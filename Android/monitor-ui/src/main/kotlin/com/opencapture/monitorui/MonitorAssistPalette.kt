@@ -106,7 +106,12 @@ fun <T> MonitorAssistPalette(tools: List<T>, portrait: Boolean, locked: Boolean,
      * open plate is modal.
      */
     passesOutsideTouches: Boolean = false,
-    onBoundsInRootChanged: (Rect?) -> Unit = {}, collapseRevision: Long = 0L) {
+    onBoundsInRootChanged: (Rect?) -> Unit = {}, collapseRevision: Long = 0L,
+    /**
+     * A short value drawn on a chip's top edge, such as the GUIDES chip's ratio, so the operator
+     * sees what will draw before switching the tool on.
+     */
+    badge: (T) -> String? = { null }) {
     val localExpanded = remember { mutableStateOf(false) }
     var expanded by (LocalMonitorAssistExpansion.current ?: localExpanded)
     var previousCollapseRevision by remember { mutableStateOf(collapseRevision) }
@@ -229,13 +234,17 @@ fun <T> MonitorAssistPalette(tools: List<T>, portrait: Boolean, locked: Boolean,
             .semantics {
                 role = Role.Button
                 contentDescription = accessibilityLabel(tool) ?: "${title(tool)}, ${if (active) "on" else "off"}"
-                accessibilityValue(tool)?.let { stateDescription = it }
+                (accessibilityValue(tool) ?: badge(tool))?.let { stateDescription = it }
             },
             contentAlignment = Alignment.Center) {
             glyph(tool, tint, Modifier.size(iconSize))
             Text(label(tool), color = tint.copy(alpha = tint.alpha * labelOpacity),
                 style = MonitorTypography.text(7.5f, FontWeight.SemiBold).copy(letterSpacing = .75.sp),
                 maxLines = 1, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp))
+            badge(tool)?.let {
+                Text(it, color = tint, style = MonitorTypography.text(7f, FontWeight.Bold),
+                    maxLines = 1, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
+            }
         }
     }
     val handleDrag = rememberDraggableState { delta ->

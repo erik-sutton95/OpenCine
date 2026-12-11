@@ -312,6 +312,8 @@ public final class FakeNearbyScanner: NearbyCameraScanner {
     public typealias Camera = FakeStationCamera
 
     public var ready = true
+    /// The scanner's `sightingLifetime`: nil keeps every camera listed until the scan restarts.
+    public var sightingLifetime: Duration?
     public private(set) var scanning = false
     public private(set) var starts = 0
     public private(set) var stops = 0

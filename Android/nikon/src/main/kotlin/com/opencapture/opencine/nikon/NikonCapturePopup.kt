@@ -20,6 +20,7 @@ enum class NikonControlSetting(val key: SettingKey, val control: CameraControl) 
     WHITE_BALANCE(SettingKey.WHITE_BALANCE, CameraControl.WHITE_BALANCE),
     SHUTTER(SettingKey.SHUTTER, CameraControl.SHUTTER),
     APERTURE(SettingKey.APERTURE, CameraControl.IRIS),
+    EXPOSURE_COMPENSATION(SettingKey.EXPOSURE_COMPENSATION, CameraControl.EXPOSURE_COMPENSATION),
     ;
 
     /** The common value for a monitor label, or null outside this setting. */
@@ -95,6 +96,8 @@ data class NikonCapturePopupState(
     /** The body's active circuit (ISO base or Auto, shutter mode, photo Auto ISO). */
     val circuitIndex: Int? = null,
     val codec: String = "",
+    /** The body's model name; only a ZR's ISO drum marks native bases. Empty while unknown. */
+    val cameraName: String = "",
     val photography: Boolean = false,
     /** The body's white balance mode label; it picks the Kelvin or Preset tab. */
     val whiteBalanceMode: String? = null,
@@ -253,8 +256,10 @@ data class NikonCapturePopupState(
             kind == NikonCapturePopupKind.ISO -> IsoPickerPolicy.options(
                 codec = codec, modeIndex = mode.index,
                 includingLiveISO = if (autoIso && isoCameraOwned) liveIso?.toString() else null,
+                advertised = advertised,
             )
-            kind == NikonCapturePopupKind.STILL_ISO && mode.index == 0 -> including(liveIso?.toString(), mode.options)
+            kind == NikonCapturePopupKind.STILL_ISO && mode.index == 0 ->
+                including(liveIso?.toString(), advertised ?: mode.options)
             kind == NikonCapturePopupKind.APERTURE -> lensApertures.ifEmpty { mode.options }
             kind == NikonCapturePopupKind.CODEC -> codecRows.ifEmpty { mode.options }
             kind == NikonCapturePopupKind.WHITE_BALANCE && mode.title == KELVIN_TAB -> WbPickerPolicy.kelvinOptions
@@ -269,7 +274,7 @@ data class NikonCapturePopupState(
     }
 
     internal fun marked(mode: NikonLadderMode): Set<String> =
-        if (kind == NikonCapturePopupKind.ISO) IsoPickerPolicy.markedValues(codec, mode.index)
+        if (kind == NikonCapturePopupKind.ISO) IsoPickerPolicy.markedValues(codec, mode.index, cameraName)
         else if (mode.base.isEmpty()) emptySet() else setOf(mode.base)
 
     /** A typed drum where the common setting covers the tab and nothing locks it. */

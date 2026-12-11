@@ -5,10 +5,14 @@ import OpenCineCameraVocabulary
 public struct CaptureFormatGroup: Hashable, Sendable {
     public let id: String
     public let title: String
+    /// A second line for the selected group, such as the exact pixel size "3840×2160". It also
+    /// names a tab whose short title another group shares.
+    public let detail: String?
 
-    public init(id: String, title: String) {
+    public init(id: String, title: String, detail: String? = nil) {
         self.id = id
         self.title = title
+        self.detail = detail
     }
 }
 
@@ -113,6 +117,15 @@ public struct CaptureFormatPickerState<Value: Hashable & Sendable>: Equatable, S
         var seen = Set<CaptureFormatGroup?>()
         return values.filter { seen.insert($0).inserted }
     }
+
+    /// Tab titles for these groups: the short title, or the detail where another group shares
+    /// that title (two "6K" sizes read "5376×3024" and "6048×3402"). No group is "Other".
+    public static func tabTitles(_ groups: [CaptureFormatGroup?]) -> [String] {
+        let titles = groups.map { $0?.title ?? "Other" }
+        return zip(groups, titles).map { group, title in
+            titles.filter { $0 == title }.count > 1 ? group?.detail ?? title : title
+        }
+    }
 }
 
 /// Existing camera-vocabulary values projected without adding format fallback policy.
@@ -195,6 +208,12 @@ public enum CaptureVideoFormatChoices {
                         select(area: position.imageArea, aspect: position.aspect, resolution: size)
                     }
                 }
+                if let detail = position.resolution?.detail {
+                    Text(detail)
+                        .font(MonitorTheme.font(12))
+                        .foregroundStyle(MonitorTheme.muted)
+                        .accessibilityIdentifier("monitor.capture.format.size")
+                }
             }
             .onChange(of: current) { _, _ in if followsReadback { reseat() } }
             .onChange(of: followsReadback) { _, follows in if follows { reseat() } }
@@ -214,7 +233,9 @@ public enum CaptureVideoFormatChoices {
             _ groups: [CaptureFormatGroup?], selected: CaptureFormatGroup?, identifier: String,
             select: @escaping (CaptureFormatGroup?) -> Void
         ) -> some View {
-            MonitorCaptureTabs(options: groups, selection: .some(selected), title: { $0?.title ?? "Other" },
+            let titles = Dictionary(
+                zip(groups, CaptureFormatPickerState<Value>.tabTitles(groups)), uniquingKeysWith: { first, _ in first })
+            return MonitorCaptureTabs(options: groups, selection: .some(selected), title: { titles[$0] ?? "Other" },
                 identifier: { identifier + "." + ($0?.id ?? "unclassified") }, select: select)
                 .disabled(!enabled)
         }

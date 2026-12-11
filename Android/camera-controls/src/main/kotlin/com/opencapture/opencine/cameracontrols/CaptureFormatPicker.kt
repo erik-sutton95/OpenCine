@@ -14,10 +14,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Text
 import com.opencapture.opencine.vocabulary.VideoFormat
 
-/** Image area and recording aspect are separate optional presentation facts. */
-data class CaptureFormatGroup(val id: String, val title: String)
+/**
+ * Image area and recording aspect are separate optional presentation facts. [detail] is a second
+ * line for the selected group, such as the exact pixel size, and names a tab whose title another
+ * group shares.
+ */
+data class CaptureFormatGroup(val id: String, val title: String, val detail: String? = null)
 
 /** Indivisible supplied choice; the picker never synthesizes a camera command. */
 data class CaptureFormatChoice<T>(
@@ -78,6 +83,15 @@ data class CaptureFormatPickerState<T>(
 
     companion object {
         fun groups(values: List<CaptureFormatGroup?>) = values.distinct()
+
+        /** Twin of the Swift `tabTitles`: the detail replaces a title another group shares. */
+        fun tabTitles(groups: List<CaptureFormatGroup?>): List<String> {
+            val titles = groups.map { it?.title ?: "Other" }
+            return groups.mapIndexed { index, group ->
+                val title = titles[index]
+                if (titles.count { it == title } > 1) group?.detail ?: title else title
+            }
+        }
         fun <T> seat(choices: List<CaptureFormatChoice<T>>, current: T?): CaptureFormatPickerState<T> {
             val reported = choices.firstOrNull { it.value == current }
             val seat = reported ?: choices.firstOrNull()
@@ -142,8 +156,12 @@ fun <T> CaptureFormatPicker(
                 submit(position.select(position.imageArea, aspects[index], position.resolution, choices, latestEnabled && latestCurrent()))
             }
             val sizes = position.resolutions(choices)
-            if (sizes.isNotEmpty()) ModeBar(sizes.map { it?.title ?: "Other" }, sizes.indexOf(position.resolution), enabled) { index ->
+            if (sizes.isNotEmpty()) ModeBar(CaptureFormatPickerState.tabTitles(sizes), sizes.indexOf(position.resolution), enabled) { index ->
                 submit(position.select(position.imageArea, position.aspect, sizes[index], choices, latestEnabled && latestCurrent()))
+            }
+            position.resolution?.detail?.let { detail ->
+                Text(detail, style = LiveType.ui(12f), color = LiveDesign.muted,
+                    modifier = Modifier.testTag("monitor.capture.format.size"))
             }
         }
     }

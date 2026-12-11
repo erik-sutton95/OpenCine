@@ -1,4 +1,5 @@
 import Foundation
+import OpenCineMedia
 import Testing
 
 @testable import OpenCineNikon
@@ -126,6 +127,25 @@ struct LiveViewHeaderTests {
         }
     }
 
+    /// #468: each body orientation is the quarter turn it displays at, and a held override wins
+    /// over both the body's report and the auto-rotate switch; Auto keeps the old behavior.
+    @Test func rotationOverrideHoldsTheTurnWhateverTheBodyReports() {
+        #expect(PTPLiveViewRotation.allCases.map(\.turn) == [.upright, .counterClockwise, .clockwise, .upsideDown])
+        for rotation in PTPLiveViewRotation.allCases {
+            #expect(PTPLiveViewRotation(turn: rotation.turn) == rotation)
+            #expect(rotation.turn.degreesClockwise
+                == MonitorQuarterTurn(degreesClockwise: rotation.displayDegreesClockwise).degreesClockwise)
+            for auto in [true, false] {
+                #expect(rotation.displayed(autoRotateEnabled: auto, override: .auto)
+                    == rotation.displayed(autoRotateEnabled: auto))
+                #expect(rotation.displayed(autoRotateEnabled: auto, override: .upsideDown) == .upsideDown)
+                #expect(rotation.displayed(autoRotateEnabled: auto, override: .clockwise) == .portraitGripDown)
+                #expect(rotation.displayed(autoRotateEnabled: auto, override: .counterClockwise) == .portraitGripUp)
+                #expect(rotation.displayed(autoRotateEnabled: auto, override: .upright) == .landscape)
+            }
+        }
+    }
+
     /// Builds a synthetic Gen-1 live view object: 512 zero bytes followed by a minimal JPEG SOI
     /// and enough padding to reach offset 852 (past all Gen-3 metadata offsets).
     /// Bytes inside the JPEG region (>= 512) are set to the supplied poison value so that any
@@ -189,5 +209,32 @@ struct LiveViewHeaderTests {
         #expect(standby.isRecording == false)
         #expect(standby.timecode?.on == false)
         #expect(standby.timecode?.running == nil)
+    }
+
+    /// The body's remaining record time (offset 816, big-endian milliseconds) counts only while it
+    /// records: standby, a first-generation header and a value past 125 minutes report nothing.
+    @Test func remainingRecordTimeIsTheBodysOnlyWhileRecording() throws {
+        func frame(recording: UInt8, milliseconds: UInt32, headerLength: Int = 1_024) throws
+            -> PTPLiveViewFrame
+        {
+            try PTPLiveViewObject.frame(
+                from: liveViewObject(headerLength: headerLength) { bytes in
+                    guard bytes.count > 828 else { return }
+                    bytes[828] = recording
+                    bytes[816...819] = [
+                        UInt8(milliseconds >> 24), UInt8((milliseconds >> 16) & 0xFF),
+                        UInt8((milliseconds >> 8) & 0xFF), UInt8(milliseconds & 0xFF),
+                    ]
+                })
+        }
+        // 85 minutes 30 seconds.
+        #expect(try frame(recording: 1, milliseconds: 5_130_000).remainingRecordTime
+            == .milliseconds(5_130_000))
+        #expect(try frame(recording: 1, milliseconds: 7_500_000).remainingRecordTime
+            == .seconds(125 * 60))
+        #expect(try frame(recording: 1, milliseconds: 0).remainingRecordTime == .zero)
+        #expect(try frame(recording: 0, milliseconds: 5_130_000).remainingRecordTime == nil)
+        #expect(try frame(recording: 1, milliseconds: 7_500_001).remainingRecordTime == nil)
+        #expect(try frame(recording: 1, milliseconds: 1, headerLength: 512).remainingRecordTime == nil)
     }
 }
