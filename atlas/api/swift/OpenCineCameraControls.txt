@@ -467,6 +467,14 @@ init ModeBar(tabs: [Swift.String], selected: Swift.Int, enabled: Swift.Bool, upp
 init MonitorCaptureOperatorPreferences(storage: Foundation.UserDefaults, prefix: Swift.String)
 init MonitorClipDeliveryCopy(convertHelp: Swift.String, convertUnavailableHelp: Swift.String, notLog: (Swift.String) -> Swift.String)
 init MonitorClipLibrary(isCurrent: () -> Swift.Bool, connected: () -> Swift.Bool, cameraName: () -> Swift.String?, isDownloaded: (OpenCineCameraVocabulary.MediaFile) -> Swift.Bool, download: (OpenCineCameraVocabulary.MediaFile) async -> Swift.Void, downloadProgress: (OpenCineCameraVocabulary.MediaFile) -> Swift.Double?, localURL: (OpenCineCameraVocabulary.MediaFile) -> Foundation.URL?, shotColor: (OpenCineCameraVocabulary.MediaFile) -> OpenCineCameraVocabulary.ColorMode?, rememberShotColor: (OpenCineCameraVocabulary.ColorMode, OpenCineCameraVocabulary.MediaFile) -> Swift.Void, downloadRate: (OpenCineCameraVocabulary.MediaFile) -> OpenCineMedia.MediaTransferRate?)
+init MonitorFocusPullMarkBadge(number: Swift.Int, active: Swift.Bool, missed: Swift.Bool)
+init MonitorFocusPullMarks(marks: [MonitorFocusPullMarks.Placed], draggable: Swift.Bool, onMove: (Swift.Int, CoreFoundation.CGPoint) -> Swift.Void)
+init MonitorFocusPullMarks.Placed(id: Swift.Int, number: Swift.Int, point: CoreFoundation.CGPoint, active: Swift.Bool, missed: Swift.Bool)
+init MonitorFocusPullPanelActions(selectMode: (Swift.Int) -> Swift.Void, setAddingPoints: (Swift.Bool) -> Swift.Void, setHold: (Swift.Int, Swift.String) -> Swift.Void, setNewHold: (Swift.String) -> Swift.Void, remove: (Swift.Int) -> Swift.Void, clear: () -> Swift.Void, run: () -> Swift.Void, next: () -> Swift.Void, stop: () -> Swift.Void, expand: (Swift.Bool) -> Swift.Void)
+init MonitorFocusPullPanelState(modes: [Swift.String], mode: Swift.Int, marks: [MonitorFocusPullPanelState.Mark], holds: [Swift.String], newHold: Swift.String, addingPoints: Swift.Bool, running: Swift.Bool, status: Swift.String, unavailable: Swift.String?, capacity: Swift.Int)
+init MonitorFocusPullPanelState.Mark(id: Swift.Int, hold: Swift.String, active: Swift.Bool, missed: Swift.Bool)
+init MonitorFocusPullSetup(state: MonitorFocusPullPanelState, actions: MonitorFocusPullPanelActions)
+init MonitorFocusPullTransport(state: MonitorFocusPullPanelState, actions: MonitorFocusPullPanelActions)
 init MonitorHeaderCombinedCodec(codec: MonitorOperatorLiveReadout<Key, Section>, color: MonitorOperatorLiveReadout<Key, Section>)<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable>
 init MonitorHeaderReadoutPlan(format: [MonitorOperatorLiveReadout<Key, Section>], color: MonitorOperatorLiveReadout<Key, Section>?, foldedColor: MonitorOperatorLiveReadout<Key, Section>?, combined: MonitorHeaderCombinedCodec<Key, Section>?, accented: Key?)<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable>
 init MonitorIndependentSettingsPanel(rows: [IndependentSettingRow<RowID, Request>], interactionEnabled: Swift.Bool, currentSource: () -> Swift.Bool, onSelect: (Request, Swift.String) -> Swift.Void, onUnavailable: (RowID, Swift.String?) -> Swift.Void)<RowID, Request where RowID : Swift.Hashable>
@@ -742,6 +750,35 @@ let MonitorClipLibrary.isDownloaded: (OpenCineCameraVocabulary.MediaFile) -> Swi
 let MonitorClipLibrary.localURL: (OpenCineCameraVocabulary.MediaFile) -> Foundation.URL?
 let MonitorClipLibrary.rememberShotColor: (OpenCineCameraVocabulary.ColorMode, OpenCineCameraVocabulary.MediaFile) -> Swift.Void
 let MonitorClipLibrary.shotColor: (OpenCineCameraVocabulary.MediaFile) -> OpenCineCameraVocabulary.ColorMode?
+let MonitorFocusPullMarks.Placed.active: Swift.Bool
+let MonitorFocusPullMarks.Placed.id: Swift.Int
+let MonitorFocusPullMarks.Placed.missed: Swift.Bool
+let MonitorFocusPullMarks.Placed.number: Swift.Int
+let MonitorFocusPullMarks.Placed.point: CoreFoundation.CGPoint
+let MonitorFocusPullPanelActions.clear: () -> Swift.Void
+let MonitorFocusPullPanelActions.expand: (Swift.Bool) -> Swift.Void
+let MonitorFocusPullPanelActions.next: () -> Swift.Void
+let MonitorFocusPullPanelActions.remove: (Swift.Int) -> Swift.Void
+let MonitorFocusPullPanelActions.run: () -> Swift.Void
+let MonitorFocusPullPanelActions.selectMode: (Swift.Int) -> Swift.Void
+let MonitorFocusPullPanelActions.setAddingPoints: (Swift.Bool) -> Swift.Void
+let MonitorFocusPullPanelActions.setHold: (Swift.Int, Swift.String) -> Swift.Void
+let MonitorFocusPullPanelActions.setNewHold: (Swift.String) -> Swift.Void
+let MonitorFocusPullPanelActions.stop: () -> Swift.Void
+let MonitorFocusPullPanelState.Mark.active: Swift.Bool
+let MonitorFocusPullPanelState.Mark.hold: Swift.String
+let MonitorFocusPullPanelState.Mark.id: Swift.Int
+let MonitorFocusPullPanelState.Mark.missed: Swift.Bool
+let MonitorFocusPullPanelState.addingPoints: Swift.Bool
+let MonitorFocusPullPanelState.capacity: Swift.Int
+let MonitorFocusPullPanelState.holds: [Swift.String]
+let MonitorFocusPullPanelState.marks: [MonitorFocusPullPanelState.Mark]
+let MonitorFocusPullPanelState.mode: Swift.Int
+let MonitorFocusPullPanelState.modes: [Swift.String]
+let MonitorFocusPullPanelState.newHold: Swift.String
+let MonitorFocusPullPanelState.running: Swift.Bool
+let MonitorFocusPullPanelState.status: Swift.String
+let MonitorFocusPullPanelState.unavailable: Swift.String?
 let MonitorHeaderCombinedCodec.codec: MonitorOperatorLiveReadout<Key, Section>
 let MonitorHeaderCombinedCodec.color: MonitorOperatorLiveReadout<Key, Section>
 let MonitorHeaderReadoutPlan.accented: Key?
@@ -1651,6 +1688,14 @@ struct ModeBar: Sendable, View
 struct MonitorClipDeliveryCopy: Sendable
 struct MonitorClipDeliveryMetadata: Decodable, Encodable, Sendable
 struct MonitorClipLibrary: Sendable
+struct MonitorFocusPullMarkBadge: Sendable, View
+struct MonitorFocusPullMarks.Placed: Equatable, Identifiable
+struct MonitorFocusPullMarks: Sendable, View
+struct MonitorFocusPullPanelActions
+struct MonitorFocusPullPanelState.Mark: Equatable, Identifiable, Sendable
+struct MonitorFocusPullPanelState: Equatable, Sendable
+struct MonitorFocusPullSetup: Sendable, View
+struct MonitorFocusPullTransport: Sendable, View
 struct MonitorHeaderCombinedCodec<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable>
 struct MonitorHeaderReadoutPlan<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable>
 struct MonitorIndependentSettingsPanel<RowID, Request where RowID : Swift.Hashable>: Sendable, View
@@ -2150,6 +2195,12 @@ var MonitorCaptureOperatorPreferences.shutterUsesAngle: Swift.Bool
 var MonitorClipDeliveryError.errorDescription: Swift.String?
 var MonitorClipLibrary.originals: OpenCineAppKit.MonitorDeliveryOriginalService<OpenCineCameraVocabulary.MediaFile>
 var MonitorFalseColorSelection.referenceScaleLabel: Swift.String
+var MonitorFocusPullMarkBadge.body: some SwiftUI.View
+var MonitorFocusPullMarks.body: some SwiftUI.View
+var MonitorFocusPullPanelState.canRun: Swift.Bool
+var MonitorFocusPullPanelState.editable: Swift.Bool
+var MonitorFocusPullSetup.body: some SwiftUI.View
+var MonitorFocusPullTransport.body: some SwiftUI.View
 var MonitorFrameEffects.falseColorOptions: FalseColorAssist.Options
 var MonitorFrameEffects.peakingOptions: OpenCineMedia.MonitorPeakingOptions
 var MonitorFrameEffects.zebraOptions: ZebraAssist.Options

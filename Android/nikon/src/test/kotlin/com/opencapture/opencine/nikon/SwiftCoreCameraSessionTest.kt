@@ -730,6 +730,18 @@ class SwiftCoreCameraSessionTest {
     }
 
     @Test
+    fun `a focus pull names its own style without changing the operator's`() = runTest {
+        val bridge = FakeBridge()
+        val session = connectedSession(bridge)
+        session.setTouchFocusStyle(TouchFocusStyle.INSTANT)
+
+        session.changeAfArea(CameraFocusPoint(10, 20), TouchFocusStyle.CINEMATIC)
+        session.changeAfArea(CameraFocusPoint(30, 40))
+
+        assertEquals(listOf(TouchFocusStyle.CINEMATIC, TouchFocusStyle.INSTANT), bridge.focusStyles)
+    }
+
+    @Test
     fun `focus commands map every native result to a typed exception`() = runTest {
         val bridge = FakeBridge()
         val session = connectedSession(bridge)
