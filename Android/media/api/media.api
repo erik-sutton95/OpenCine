@@ -3985,6 +3985,128 @@ public final class com/opencapture/opencine/media/MonitorTimecodeFormat {
 	public final fun placeholder (Z)Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/media/MonitorTimelapseAspect : java/lang/Enum {
+	public static final field LANDSCAPE Lcom/opencapture/opencine/media/MonitorTimelapseAspect;
+	public static final field PORTRAIT Lcom/opencapture/opencine/media/MonitorTimelapseAspect;
+	public static final field SQUARE Lcom/opencapture/opencine/media/MonitorTimelapseAspect;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getRatio ()D
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorTimelapseAspect;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorTimelapseAspect;
+}
+
+public final class com/opencapture/opencine/media/MonitorTimelapseCodec : java/lang/Enum {
+	public static final field H264 Lcom/opencapture/opencine/media/MonitorTimelapseCodec;
+	public static final field HEVC Lcom/opencapture/opencine/media/MonitorTimelapseCodec;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorTimelapseCodec;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorTimelapseCodec;
+}
+
+public final class com/opencapture/opencine/media/MonitorTimelapseFrame {
+	public fun <init> ()V
+	public fun <init> (Ljava/io/File;Ljava/io/File;Ljava/io/File;)V
+	public synthetic fun <init> (Ljava/io/File;Ljava/io/File;Ljava/io/File;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/io/File;
+	public final fun component2 ()Ljava/io/File;
+	public final fun component3 ()Ljava/io/File;
+	public final fun copy (Ljava/io/File;Ljava/io/File;Ljava/io/File;)Lcom/opencapture/opencine/media/MonitorTimelapseFrame;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorTimelapseFrame;Ljava/io/File;Ljava/io/File;Ljava/io/File;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorTimelapseFrame;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getJpeg ()Ljava/io/File;
+	public final fun getPreview ()Ljava/io/File;
+	public final fun getRaw ()Ljava/io/File;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MonitorTimelapseFraming : java/lang/Enum {
+	public static final field FILL Lcom/opencapture/opencine/media/MonitorTimelapseFraming;
+	public static final field FIT Lcom/opencapture/opencine/media/MonitorTimelapseFraming;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorTimelapseFraming;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorTimelapseFraming;
+}
+
+public final class com/opencapture/opencine/media/MonitorTimelapseGeometry {
+	public static final field INSTANCE Lcom/opencapture/opencine/media/MonitorTimelapseGeometry;
+	public final fun duration (II)D
+	public final fun outputSize (ILcom/opencapture/opencine/media/MonitorTimelapseAspect;)Lcom/opencapture/opencine/media/MonitorTimelapseGeometry$Size;
+	public final fun placement (Lcom/opencapture/opencine/media/MonitorTimelapseGeometry$Size;Lcom/opencapture/opencine/media/MonitorTimelapseGeometry$Size;Lcom/opencapture/opencine/media/MonitorTimelapseFraming;)Lcom/opencapture/opencine/media/MonitorTimelapseGeometry$Rect;
+	public final fun presentationMicros (II)J
+}
+
+public final class com/opencapture/opencine/media/MonitorTimelapseGeometry$Rect {
+	public fun <init> (DDDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun copy (DDDD)Lcom/opencapture/opencine/media/MonitorTimelapseGeometry$Rect;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorTimelapseGeometry$Rect;DDDDILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorTimelapseGeometry$Rect;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeight ()D
+	public final fun getWidth ()D
+	public final fun getX ()D
+	public final fun getY ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MonitorTimelapseGeometry$Size {
+	public fun <init> (II)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun copy (II)Lcom/opencapture/opencine/media/MonitorTimelapseGeometry$Size;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorTimelapseGeometry$Size;IIILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorTimelapseGeometry$Size;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeight ()I
+	public final fun getWidth ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MonitorTimelapseSettings {
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorTimelapseSettings$Companion;
+	public fun <init> ()V
+	public fun <init> (ZLcom/opencapture/opencine/media/MonitorTimelapseSource;IILcom/opencapture/opencine/media/MonitorTimelapseAspect;Lcom/opencapture/opencine/media/MonitorTimelapseFraming;Lcom/opencapture/opencine/media/MonitorTimelapseCodec;I)V
+	public synthetic fun <init> (ZLcom/opencapture/opencine/media/MonitorTimelapseSource;IILcom/opencapture/opencine/media/MonitorTimelapseAspect;Lcom/opencapture/opencine/media/MonitorTimelapseFraming;Lcom/opencapture/opencine/media/MonitorTimelapseCodec;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (ZLcom/opencapture/opencine/media/MonitorTimelapseSource;IILcom/opencapture/opencine/media/MonitorTimelapseAspect;Lcom/opencapture/opencine/media/MonitorTimelapseFraming;Lcom/opencapture/opencine/media/MonitorTimelapseCodec;I)Lcom/opencapture/opencine/media/MonitorTimelapseSettings;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorTimelapseSettings;ZLcom/opencapture/opencine/media/MonitorTimelapseSource;IILcom/opencapture/opencine/media/MonitorTimelapseAspect;Lcom/opencapture/opencine/media/MonitorTimelapseFraming;Lcom/opencapture/opencine/media/MonitorTimelapseCodec;IILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorTimelapseSettings;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAspect ()Lcom/opencapture/opencine/media/MonitorTimelapseAspect;
+	public final fun getBitrateMbps ()I
+	public final fun getBitsPerSecond ()I
+	public final fun getCodec ()Lcom/opencapture/opencine/media/MonitorTimelapseCodec;
+	public final fun getCreateAfterCapture ()Z
+	public final fun getFrameRate ()I
+	public final fun getFraming ()Lcom/opencapture/opencine/media/MonitorTimelapseFraming;
+	public final fun getLongEdge ()I
+	public final fun getOutputSize ()Lcom/opencapture/opencine/media/MonitorTimelapseGeometry$Size;
+	public final fun getSource ()Lcom/opencapture/opencine/media/MonitorTimelapseSource;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MonitorTimelapseSettings$Companion {
+	public final fun getBITRATE_RANGE ()Lkotlin/ranges/IntRange;
+	public final fun getFRAME_RATE_RANGE ()Lkotlin/ranges/IntRange;
+	public final fun getLONG_EDGES ()Ljava/util/List;
+}
+
+public final class com/opencapture/opencine/media/MonitorTimelapseSource : java/lang/Enum {
+	public static final field ORIGINAL_JPEG Lcom/opencapture/opencine/media/MonitorTimelapseSource;
+	public static final field QUICK_STITCH Lcom/opencapture/opencine/media/MonitorTimelapseSource;
+	public static final field RAW_ORIGINALS Lcom/opencapture/opencine/media/MonitorTimelapseSource;
+	public final fun candidates (Lcom/opencapture/opencine/media/MonitorTimelapseFrame;)Ljava/util/List;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getTitle ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorTimelapseSource;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorTimelapseSource;
+}
+
 public final class com/opencapture/opencine/media/MonitorTrafficLightsDisplay : java/lang/Enum {
 	public static final field BOTH Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
 	public static final field Companion Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay$Companion;
