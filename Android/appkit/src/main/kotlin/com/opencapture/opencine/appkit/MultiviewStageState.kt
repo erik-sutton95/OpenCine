@@ -356,6 +356,8 @@ public class MultiviewStageServices(
     /** The host derives each member's look from its reported source (Auto LUT), not an operator
      *  selection. It names the group LUT toggle; it grants no capability. */
     public val automaticLUT: Boolean = false,
+    /** Opens the host's timecode jam panel (the TC tool); null offers none. */
+    public val openTimecodeJam: (() -> Unit)? = null,
 )
 
 internal val LocalMultiviewStageServices = staticCompositionLocalOf<MultiviewStageServices?> { null }

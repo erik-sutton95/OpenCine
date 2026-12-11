@@ -75,6 +75,8 @@
         @State private var showLeave = false
         @State private var liveSlot: MultiviewLiveSlot?
         @State private var settingsSlot: Int?
+        /// The Timecode Jam panel is open (the TC tool, #454).
+        @State private var showTimecode = false
         @State private var stageGeometry = MultiviewStageGeometry()
 
         /// - Parameter startsSession: false for a review fixture: the stage is not started, and
@@ -176,6 +178,14 @@
                 .presentationBackground(MonitorTheme.background)
                 .interactiveDismissDisabled()
             }
+            .sheet(isPresented: $showTimecode) {
+                if let jam = host.timecodeJam {
+                    MultiviewTimecodeJamPanel(jam: jam, close: { showTimecode = false })
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                        .presentationBackground(MonitorTheme.background)
+                }
+            }
         }
 
         private func stageContent(viewport: MultiviewStageViewport) -> some View {
@@ -234,9 +244,17 @@
             .multiviewStageState(presentation)
             .multiviewStageServices(
                 MultiviewStageServices(
-                    availability: coordinator.toolAvailability, automaticLUT: true))
+                    availability: coordinator.toolAvailability, automaticLUT: true,
+                    openTimecodeJam: openTimecodeJam))
             .multiviewStageVisible(liveSlot == nil)
             .overlay { settingsPanel(viewport: viewport.size, safe: safe) }
+        }
+
+        /// The TC tool's action: opens the Timecode Jam panel; nil while the app jams no camera.
+        private var openTimecodeJam: (@MainActor @Sendable () -> Void)? {
+            guard host.timecodeJam != nil else { return nil }
+            let open = $showTimecode
+            return { open.wrappedValue = true }
         }
 
         private func closePopups() {

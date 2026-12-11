@@ -116,7 +116,7 @@ class MultiviewValuesTest {
         assertEquals(
             listOf(
                 MultiviewTool.LAYOUT, MultiviewTool.CAMERA, MultiviewTool.FIT, MultiviewTool.LUT,
-                MultiviewTool.GUIDES, MultiviewTool.FALSE_COLOR, MultiviewTool.AUDIO,
+                MultiviewTool.GUIDES, MultiviewTool.FALSE_COLOR, MultiviewTool.AUDIO, MultiviewTool.TIMECODE,
             ),
             MultiviewTool.SCREEN,
         )

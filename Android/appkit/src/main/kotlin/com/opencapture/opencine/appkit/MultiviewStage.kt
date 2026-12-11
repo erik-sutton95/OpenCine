@@ -234,11 +234,15 @@ public enum class MultiviewTool {
     FALSE_COLOR,
 
     /** Audio meters on every tile that reports levels. */
-    AUDIO;
+    AUDIO,
+
+    /** Timecode jam (#454): opens the panel that writes one start to every ready camera. */
+    TIMECODE;
 
     public companion object {
         /** The shared screen's toolbar, in its iOS order. Swift twin: `MultiviewTool.screen`. */
-        public val SCREEN: List<MultiviewTool> = listOf(LAYOUT, CAMERA, FIT, LUT, GUIDES, FALSE_COLOR, AUDIO)
+        public val SCREEN: List<MultiviewTool> =
+            listOf(LAYOUT, CAMERA, FIT, LUT, GUIDES, FALSE_COLOR, AUDIO, TIMECODE)
     }
 }
 
@@ -250,6 +254,8 @@ public data class MultiviewToolAvailability(
     val falseColorSlots: Set<Int> = emptySet(),
     /** Slots whose camera reports live audio levels. */
     val audioSlots: Set<Int> = emptySet(),
+    /** Slots whose camera the host's timecode jam writes (#454). */
+    val timecodeSlots: Set<Int> = emptySet(),
 ) {
     /** Preserve the caller's order while intersecting services with current occupied slots. */
     public fun offeredTools(requested: List<MultiviewTool>, occupiedSlots: Set<Int>): List<MultiviewTool> =
@@ -259,6 +265,7 @@ public data class MultiviewToolAvailability(
                 MultiviewTool.LUT -> pictureLUTSlots.any { it in occupiedSlots }
                 MultiviewTool.FALSE_COLOR -> falseColorSlots.any { it in occupiedSlots }
                 MultiviewTool.AUDIO -> audioSlots.any { it in occupiedSlots }
+                MultiviewTool.TIMECODE -> timecodeSlots.any { it in occupiedSlots }
                 MultiviewTool.LAYOUT, MultiviewTool.FIT, MultiviewTool.GUIDES -> true
             }
         }
