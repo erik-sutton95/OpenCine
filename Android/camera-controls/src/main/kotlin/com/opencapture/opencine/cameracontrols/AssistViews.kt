@@ -399,6 +399,11 @@ private fun GuidesOptions(state: MonitorAssistState) {
                 haptics.selection()
             }
             state.updateGuideSafeAreas(it)
+        },
+        style = state.guideStyle,
+        onStyle = {
+            if (it != state.guideStyle) haptics.selection()
+            state.updateGuideStyle(it)
         })
 }
 
@@ -407,7 +412,8 @@ private fun GridOptions(state: MonitorAssistState) {
     val haptics = LocalOperatorHaptics.current
     com.opencapture.monitorui.MonitorGridMenu(state.gridThirds, { haptics.selection(); state.setGridOption(thirds = it) },
         state.gridPhi, { haptics.selection(); state.setGridOption(phi = it) },
-        state.gridDiagonal, { haptics.selection(); state.setGridOption(diagonal = it) })
+        state.gridDiagonal, { haptics.selection(); state.setGridOption(diagonal = it) },
+        fourByFour = state.gridFourByFour, onFourByFour = { haptics.selection(); state.updateGridFourByFour(it) })
 }
 
 /** iOS `MirrorLongPressMenu`: help copy, then Grid-style axis switches. */
@@ -608,13 +614,15 @@ fun AssistOverlayLayer(
             com.opencapture.monitorui.MonitorAspectGuideFrames(
                 state.selectedGuides.ifEmpty { setOf(state.guideAspect) }, framingFeed, state.guideMask,
                 maskPolicy = host.guideMaskPolicy, safeAreas = state.guideSafeAreas,
+                primary = state.primaryGuide, style = state.guideStyle,
             )
         }
         if (shown(MonitorAssistTool.GRID)) {
-            com.opencapture.monitorui.MonitorFeedGrid(framingFeed, state.gridThirds, state.gridPhi, state.gridDiagonal)
+            com.opencapture.monitorui.MonitorFeedGrid(framingFeed, state.gridThirds, state.gridPhi, state.gridDiagonal,
+                fourByFour = state.gridFourByFour, style = state.guideStyle)
         }
         if (shown(MonitorAssistTool.CROSS)) {
-            com.opencapture.monitorui.MonitorFeedCrosshair(framingFeed)
+            com.opencapture.monitorui.MonitorFeedCrosshair(framingFeed, style = state.guideStyle)
         }
         val reference = if (shown(MonitorAssistTool.FALSE) && state.falseColorReference && showsReference) {
             referenceValues ?: transfer?.let {

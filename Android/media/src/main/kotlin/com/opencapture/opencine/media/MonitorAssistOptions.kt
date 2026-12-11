@@ -209,7 +209,7 @@ enum class MonitorCrushClipCompensation(val raw: Int, val label: String, val com
 
 /** Local presentation correction; sampling and delivered source pixels are unchanged. */
 enum class MonitorDesqueezePreset(val label: String, val factor: Double) {
-    X110("1.1×", 1.1), X120("1.2×", 1.2), X133("1.33×", 1.33),
+    X110("1.1×", 1.1), X120("1.2×", 1.2), X125("1.25×", 1.25), X133("1.33×", 1.33),
     X150("1.5×", 1.5), X160("1.6×", 1.6), X180("1.8×", 1.8), X200("2.0×", 2.0);
     companion object {
         fun matching(factor: Double): MonitorDesqueezePreset? = entries.firstOrNull { abs(it.factor - factor) < 0.005 }
