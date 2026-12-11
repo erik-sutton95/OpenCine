@@ -1,0 +1,39 @@
+# Golden vectors for the body's own open capture runs (focus shift #458, interval timer #459),
+# shared by both shells.
+#
+# Swift owns them in `Sources/OpenCineNikon/NikonOpenCapture.swift`; Kotlin re-implements the
+# messages and the completion event in `Android/nikon` (`NikonOpenCapture`). Source: Nikon MTP spec
+# (ZR, Z9, Z8, Z6III, Zf, Z5II, Z50II): InitiateOpenCaptureV 0x9445 (p1 CaptureSort 1 interval
+# timer, 2 focus shift; response p1 shots, p2 seconds), TerminateOpenCaptureV 0x9446,
+# GetOpenCaptureInfo 0x9447, event OpenCaptureComplete 0xC10F (p1 start TransactionID, 0 when
+# started on the body; p2 end factor).
+#
+# Rows (tab separated):
+#   info      <dataset hex>  <condition>  <shots>  <seconds>    `-` condition: the dataset is unusable
+#   started   <sort>  <shots>  <seconds>  <text>
+#   complete  <sort>  <transaction>  <end factor hex>  <on camera 0|1>  <text>
+#   refusal   <sort>  <response code hex>  <text>
+# Sorts: focusShift, intervalTimer. Conditions: stopped, intervalTimer, focusShift, other.
+info	6400020014000000	-	0	0
+info	640002001400000000000000	focusShift	20	0
+info	640000000000000000000000	stopped	0	0
+info	64000100090000005a000000	intervalTimer	9	90
+info	640007000100000000000000	other	1	0
+started	focusShift	20	0	Camera focus shift started: 20 shots.
+started	intervalTimer	9	90	Camera interval timer started: 9 shots over 1 min 30 s.
+started	intervalTimer	1	0	Camera interval timer started: 1 shot.
+complete	focusShift	12	00000000	0	Camera focus shift done.
+complete	focusShift	0	00000000	1	Camera focus shift done.
+complete	focusShift	12	00000001	0	Camera focus shift stopped: the card is full.
+complete	intervalTimer	12	00000002	0	Camera interval timer stopped: the camera's buffer is full.
+complete	focusShift	12	FFFFFFFF	0	Camera focus shift stopped.
+refusal	focusShift	200F	Camera focus shift refused. Check the camera is in photo mode with Bulb, Time, HDR, bracketing, pixel shift and high-speed frame capture off.
+refusal	focusShift	200C	Camera focus shift refused: the card is full.
+refusal	intervalTimer	2013	Camera interval timer refused: no memory card.
+refusal	focusShift	200E	Camera focus shift refused: the card is write-protected.
+refusal	focusShift	A022	Camera focus shift refused: the card is not formatted.
+refusal	focusShift	A021	Camera focus shift refused: the card could not be read.
+refusal	focusShift	2019	Camera focus shift refused: the camera is busy. Try again.
+refusal	focusShift	2005	Camera focus shift is not available on this camera.
+refusal	intervalTimer	2006	Camera interval timer is not available on this camera.
+refusal	focusShift	2002	Camera focus shift refused (0x2002).

@@ -938,6 +938,48 @@
         }
     }
 
+    /// `NikonNative.sessionStartOpenCapture(sort): Long`; starts the body's own
+    /// focus shift (2) or interval timer (1) run. Non-negative on success:
+    /// shots in the low 32 bits, seconds above them. Negative on failure: -1 no
+    /// session, -2 media mode busy, -3 no answer, `-(0x10000 + code)` for a
+    /// body refusal with its raw response code. Blocking.
+    @_cdecl("Java_com_opencapture_opencine_nikon_NikonNative_sessionStartOpenCapture")
+    public func swiftCoreSessionStartOpenCapture(
+        env _: UnsafeMutablePointer<JNIEnv?>, this _: jobject?, owner: jlong, sort: jint
+    ) -> jlong {
+        guard let session = facadeSessions.session(for: Int64(owner)) else { return -1 }
+        guard let captureSort = NikonOpenCaptureSort(rawValue: UInt32(clamping: Int(sort))) else {
+            return -(0x10000 + 0x201D)  // Invalid_Parameter
+        }
+        return jlong(AndroidOpenCaptureWire.start { try session.startOpenCapture(captureSort) })
+    }
+
+    /// `NikonNative.sessionStopOpenCapture(): Int`; asks the body to stop its
+    /// open capture run: 0 stopped (or already over), -1 no session, -2 media
+    /// mode busy, -3 no answer, otherwise the body's raw refusal code. Blocking.
+    @_cdecl("Java_com_opencapture_opencine_nikon_NikonNative_sessionStopOpenCapture")
+    public func swiftCoreSessionStopOpenCapture(
+        env _: UnsafeMutablePointer<JNIEnv?>, this _: jobject?, owner: jlong
+    ) -> jint {
+        guard let session = facadeSessions.session(for: Int64(owner)) else { return -1 }
+        return jint(AndroidOpenCaptureWire.stop { try session.stopOpenCapture() })
+    }
+
+    /// `NikonNative.sessionOpenCaptureInfo(sort): String?`; the body's open
+    /// capture state as `"<condition> <shots> <seconds>"` (condition 0 stopped,
+    /// 1 interval timer, 2 focus shift), or null when the body lacks the
+    /// operation or does not answer. Blocking.
+    @_cdecl("Java_com_opencapture_opencine_nikon_NikonNative_sessionOpenCaptureInfo")
+    public func swiftCoreSessionOpenCaptureInfo(
+        env: UnsafeMutablePointer<JNIEnv?>, this _: jobject?, owner: jlong, sort: jint
+    ) -> jstring? {
+        guard let session = facadeSessions.session(for: Int64(owner)),
+            let captureSort = NikonOpenCaptureSort(rawValue: UInt32(clamping: Int(sort))),
+            let info = session.openCaptureInfo(captureSort)
+        else { return nil }
+        return javaString(env, AndroidOpenCaptureWire.info(info))
+    }
+
     /// Publishes stop for a run prepared directly by a shared Swift controller.
     @_cdecl("Java_com_opencapture_opencine_nikon_NikonNative_sessionRequestActiveFocusRackStop")
     public func swiftCoreSessionRequestActiveFocusRackStop(

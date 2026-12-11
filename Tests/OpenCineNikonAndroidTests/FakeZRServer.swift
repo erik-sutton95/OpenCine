@@ -183,6 +183,13 @@ final class FakeZRServer: @unchecked Sendable {
         var mfDriveReadinessBusyPolls: Int = 0
         /// Focus-rack tests distinguish an explicit activation refusal from a lost response.
         var mfDriveResponseCode: UInt16 = 0x2001
+        /// Answer to `InitiateOpenCaptureV` (code, then p1 shots and p2 seconds).
+        var openCaptureStartResponseCode: UInt16 = 0x2001
+        var openCaptureStartParameters: [UInt32] = [20, 0]
+        /// Answer to `TerminateOpenCaptureV`.
+        var openCaptureStopResponseCode: UInt16 = 0x2001
+        /// `GetOpenCaptureInfo` dataset: version 0x0064, condition, shots, seconds.
+        var openCaptureInfo = Data([0x64, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0])
         var mfDriveReadinessResponseCode: UInt16 = 0x2001
         var disconnectsOnMFDrive = false
         /// Runs at the camera's activation boundary, before it replies.
@@ -777,6 +784,17 @@ final class FakeZRServer: @unchecked Sendable {
             }
             lock.unlock()
             sendResponse(connection, code: captureResponse, transactionID: transactionID)
+        case .initiateOpenCaptureV:
+            sendResponse(
+                connection, code: options.openCaptureStartResponseCode,
+                transactionID: transactionID,
+                parameters: options.openCaptureStartResponseCode == 0x2001
+                    ? options.openCaptureStartParameters : [])
+        case .terminateOpenCaptureV:
+            sendResponse(
+                connection, code: options.openCaptureStopResponseCode, transactionID: transactionID)
+        case .getOpenCaptureInfo:
+            sendDataIn(connection, data: options.openCaptureInfo, transactionID: transactionID)
         case .terminateCapture:
             lock.lock()
             terminateCaptureCount += 1

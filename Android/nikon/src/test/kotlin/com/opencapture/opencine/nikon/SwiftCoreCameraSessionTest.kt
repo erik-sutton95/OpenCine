@@ -485,6 +485,50 @@ class SwiftCoreCameraSessionTest {
     }
 
     @Test
+    fun `open capture answers decode into starts, refusals and the body's run state`() = runTest {
+        val bridge = FakeBridge()
+        val session = quietSession(bridge)
+        val connecting = async { session.connect() }
+        runCurrent()
+        val owner = bridge.ptpIpConnects.single().connectionOwner
+        bridge.listeners.single().onConnected("ZR", "NIKON ZR", "6001234")
+        connecting.await()
+
+        bridge.openCaptureStartAnswer = (90L shl 32) or 9L
+        assertEquals(
+            NikonOpenCaptureStart(NikonOpenCaptureSort.INTERVAL_TIMER, 9, 90),
+            session.startOpenCapture(NikonOpenCaptureSort.INTERVAL_TIMER),
+        )
+        bridge.openCaptureStartAnswer = -(0x10000L + 0x200F)
+        val refused =
+            assertFailsWith<NikonOpenCaptureRefusal> {
+                session.startOpenCapture(NikonOpenCaptureSort.FOCUS_SHIFT)
+            }
+        assertEquals(0x200F, refused.rawResponseCode)
+        bridge.openCaptureStartAnswer = -3L
+        assertNull(
+            assertFailsWith<NikonOpenCaptureRefusal> {
+                session.startOpenCapture(NikonOpenCaptureSort.FOCUS_SHIFT)
+            }.rawResponseCode,
+        )
+
+        session.stopOpenCapture()
+        bridge.openCaptureStopAnswer = 0x200F
+        assertEquals(
+            0x200F,
+            assertFailsWith<NikonOpenCaptureRefusal> { session.stopOpenCapture() }.rawResponseCode,
+        )
+
+        val info = session.openCaptureInfo(NikonOpenCaptureSort.FOCUS_SHIFT)
+        assertEquals(NikonOpenCaptureInfo(NikonSpecialShootingMode.FocusShift, 20, 0), info)
+        bridge.openCaptureInfoAnswer = null
+        assertNull(session.openCaptureInfo(NikonOpenCaptureSort.FOCUS_SHIFT))
+
+        assertEquals(listOf(1, 2, 2, 2, 2), bridge.openCaptureSorts)
+        assertEquals(setOf(owner), bridge.ownedCalls().map { it.second }.toSet())
+    }
+
+    @Test
     fun `two cameras on one facade never receive each other's commands`() = runTest {
         // Production shares one process-wide facade between every multicam tile.
         val bridge = FakeBridge()
@@ -2005,6 +2049,28 @@ class SwiftCoreCameraSessionTest {
         override fun mfDrive(connectionOwner: Long, towardNear: Boolean, pulses: Int): Int {
             owned("mfDrive", connectionOwner)
             return 0
+        }
+
+        var openCaptureStartAnswer: Long = 20L
+        var openCaptureStopAnswer: Int = 0
+        var openCaptureInfoAnswer: String? = "2 20 0"
+        val openCaptureSorts = mutableListOf<Int>()
+
+        override fun startOpenCapture(connectionOwner: Long, sort: Int): Long {
+            owned("startOpenCapture", connectionOwner)
+            synchronized(openCaptureSorts) { openCaptureSorts += sort }
+            return openCaptureStartAnswer
+        }
+
+        override fun stopOpenCapture(connectionOwner: Long): Int {
+            owned("stopOpenCapture", connectionOwner)
+            return openCaptureStopAnswer
+        }
+
+        override fun openCaptureInfo(connectionOwner: Long, sort: Int): String? {
+            owned("openCaptureInfo", connectionOwner)
+            synchronized(openCaptureSorts) { openCaptureSorts += sort }
+            return openCaptureInfoAnswer
         }
 
         override fun changeAfArea(connectionOwner: Long, point: CameraFocusPoint): Int {

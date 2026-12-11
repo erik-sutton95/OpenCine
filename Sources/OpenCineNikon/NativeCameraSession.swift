@@ -395,6 +395,61 @@
             }
         }
 
+        // MARK: - Open capture (the body's focus shift and interval timer)
+
+        /// Starts the body's own focus shift or interval timer run (`InitiateOpenCaptureV`). The
+        /// body shoots from its menu settings; each frame raises ObjectAdded, and
+        /// `OpenCaptureComplete` (``PTPEvent/openCaptureCompletion``) arrives through the
+        /// `GetEventEx` poll when the run ends. Gate on
+        /// ``ZCameraOperationPolicy/supportsOpenCapture``. [verify-on-HW]
+        public func startOpenCapture(_ sort: NikonOpenCaptureSort) async throws
+            -> NikonOpenCaptureStart
+        {
+            let result: PTPIPTransactionResult
+            do {
+                result = try await transact(
+                    operationCode: .initiateOpenCaptureV, parameters: [sort.rawValue],
+                    dataPhase: .noDataOrDataIn)
+            } catch {
+                throw NikonOpenCaptureRefusal(rawResponseCode: nil)
+            }
+            guard result.operationResponse.responseCode == .ok else {
+                throw NikonOpenCaptureRefusal(
+                    rawResponseCode: result.operationResponse.rawResponseCode)
+            }
+            return NikonOpenCaptureStart(
+                sort: sort, responseParameters: result.operationResponse.parameters)
+        }
+
+        /// Asks the body to stop its run (`TerminateOpenCaptureV`); frames taken are kept and
+        /// `OpenCaptureComplete` follows. A run that already ended counts as stopped.
+        public func stopOpenCapture() async throws {
+            let result: PTPIPTransactionResult
+            do {
+                result = try await transact(
+                    operationCode: .terminateOpenCaptureV, dataPhase: .noDataOrDataIn)
+            } catch {
+                throw NikonOpenCaptureRefusal(rawResponseCode: nil)
+            }
+            let code = result.operationResponse.rawResponseCode
+            // 0x2018 Capture_Already_Terminated: nothing left to stop.
+            guard code == PTPResponseCode.ok.rawValue || code == 0x2018 else {
+                throw NikonOpenCaptureRefusal(rawResponseCode: code)
+            }
+        }
+
+        /// The body's run state and its shots for `sort` (`GetOpenCaptureInfo`); nil when the body
+        /// lacks the operation or does not answer.
+        public func openCaptureInfo(_ sort: NikonOpenCaptureSort) async -> NikonOpenCaptureInfo? {
+            guard operationPolicy.supportsOpenCapture,
+                let result = try? await transact(
+                    operationCode: .getOpenCaptureInfo, parameters: [sort.rawValue],
+                    dataPhase: .dataIn),
+                result.operationResponse.responseCode == .ok
+            else { return nil }
+            return NikonOpenCaptureInfo(data: result.data)
+        }
+
         /// Nikon session start recording.
         public func startRecording() async throws {
             try await startRecording(suppliedAdmission: nil)
