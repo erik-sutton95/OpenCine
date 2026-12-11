@@ -1,4 +1,5 @@
 import Foundation
+import OpenCineCameraVocabulary
 import OpenCineCore
 import Testing
 
@@ -23,6 +24,39 @@ struct NikonMonitorRuntimeTests {
         while runtime.hasQueuedCommands { await runtime.serviceControlSafePoint() }
         #expect(runtime.session.receipt(of: setting.operation)?.stage == .confirmed)
         #expect(link.commands.dropFirst().allSatisfy { $0.hasPrefix("write ") })
+    }
+
+    @Test("A refused start reads why before the refusal reaches the receipt")
+    func refusedStartReadsTheProhibition() async {
+        let link = Link()
+        link.startRefusal = .invalidStatus
+        link.seed(.movieRecProhibitionCondition, Data(ByteCoding.uint32LE(1 << 3)))
+        let runtime = NikonMonitorRuntime(link: link, facts: NikonCameraSessionTests.movieFacts())
+        let record = runtime.session.request(.startRecording)
+        var refusals: [(PTPResponseCode?, UInt32?)] = []
+        var stageAtRefusal: CommandStage?
+        runtime.onRecordRefused = { response, raw in
+            refusals.append((response, raw))
+            stageAtRefusal = runtime.session.receipt(of: record.operation)?.stage
+        }
+        #expect(await runtime.serviceControlSafePoint(allowWrites: false))
+        #expect(refusals.count == 1)
+        #expect(refusals.first?.0 == .invalidStatus && refusals.first?.1 == 1 << 3)
+        #expect(stageAtRefusal?.isTerminal == false)
+        #expect(runtime.session.receipt(of: record.operation)?.stage == .rejected(.cameraRefused))
+        #expect(
+            NikonRecordProhibition.startRefusal(
+                response: refusals.first?.0, prohibition: refusals.first?.1, cameraName: "Nikon ZR")
+                == [.cardFull])
+
+        // A stop the camera refuses reads nothing: the prohibition only explains a start.
+        link.stopRefusal = .invalidStatus
+        var facts = NikonCameraSessionTests.movieFacts()
+        facts.recording = true
+        runtime.updateFacts(facts)
+        _ = runtime.session.request(.stopRecording)
+        #expect(await runtime.serviceControlSafePoint(allowWrites: false))
+        #expect(refusals.count == 1)
     }
 
     @Test("A movie exposure queued before a selector change never reaches the body")
@@ -296,8 +330,21 @@ private final class Link: NikonMonitorLink {
         }
         return value
     }
-    func startRecording() async throws { commands.append("record-start") }
-    func stopRecording() async throws { commands.append("record-stop") }
+    var startRefusal: PTPResponseCode?
+    var stopRefusal: PTPResponseCode?
+    func seed(_ property: PTPPropertyCode, _ data: Data) { properties[property] = data }
+    func startRecording() async throws {
+        commands.append("record-start")
+        if let startRefusal {
+            throw NativeCameraSessionError.operationRejected(.startMovieRecInCard, startRefusal)
+        }
+    }
+    func stopRecording() async throws {
+        commands.append("record-stop")
+        if let stopRefusal {
+            throw NativeCameraSessionError.operationRejected(.endMovieRec, stopRefusal)
+        }
+    }
     private func hold() async {
         await withCheckedContinuation { continuation in
             held.append(continuation)

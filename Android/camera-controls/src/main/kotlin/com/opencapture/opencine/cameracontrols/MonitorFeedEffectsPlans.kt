@@ -118,7 +118,9 @@ class MonitorFeedEffectsPlans(
         val exposureStops = if (lutExposureOffered(colorMode)) assist.lutExposureStops else 0.0
         val lut = lutCube(lutBytes, look, exposureStops, colorMode, customLutGeneration)
         val scalars = if (packer.isAvailable) packer.feedAssistScalars(colorMode, iso,
-            assist.zebraHighlightIRE.toFloat(), assist.zebraMidtoneIRE.toFloat()) else null
+            assist.zebraHighlightIRE.toFloat(),
+            // Mid-grey zebra stripes the source curve's 18% (#470); the level otherwise.
+            (sourceTransfer?.let { assist.zebraMidtoneMonitorIRE(it, iso) } ?: assist.zebraMidtoneIRE).toFloat()) else null
         val vectorscope = assist.renderToolVisible(MonitorAssistTool.VECTOR, playback, previewTool) ||
             assist.inspectorScopeDemand?.takeIf { it.playback == playback && previewTool == null }?.tool == MonitorAssistTool.VECTOR
         // VECTOR reads the camera's own Auto conversion at its native exposure whether or not a
@@ -311,6 +313,7 @@ fun rememberMonitorFeedEffectsPlan(
         assist.clean,
         assist.splitComparison,
         assist.splitVertical,
+        assist.splitBoundary,
         assist.peakingColor,
         assist.peakingSensitivityPercent,
         assist.peakingMonoBackground,
@@ -320,6 +323,7 @@ fun rememberMonitorFeedEffectsPlan(
         assist.zebraMidtone,
         assist.zebraHighlightIRE,
         assist.zebraMidtoneIRE,
+        assist.zebraMidtoneTarget,
         assist.zebraHighlightColor,
         assist.zebraMidtoneColor,
         assist.pinned,

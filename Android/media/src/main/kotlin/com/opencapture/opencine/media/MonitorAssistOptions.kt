@@ -138,6 +138,61 @@ enum class MonitorZebraPaint(val label: String) {
     }
 }
 
+/**
+ * What the midtone zebra stripes (#470): the operator's level, or the source's 18% grey on the
+ * monitor axis zebras and FALSE ride. Swift twin `MonitorZebraMidtoneTarget`.
+ */
+enum class MonitorZebraMidtoneTarget(val label: String) {
+    LEVEL("Level"), MIDDLE_GRAY("Mid grey");
+
+    /** The stripe colour this target starts with: amber for a level, green for grey. */
+    val defaultPaint: MonitorZebraPaint
+        get() = if (this == LEVEL) MonitorZebraPaint.AMBER else MonitorZebraPaint.GREEN
+
+    /** The midtone to stripe on the monitor axis: the operator's level, or the source's grey. */
+    fun monitorIRE(level: Double, middleGrayIRE: Double): Double = if (this == LEVEL) level else middleGrayIRE
+
+    /**
+     * The paint after switching to this target: a zone still on the other target's default colour
+     * takes this target's default; an operator's own colour stays.
+     */
+    fun paint(switchingFrom: MonitorZebraPaint): MonitorZebraPaint {
+        val other = if (this == LEVEL) MIDDLE_GRAY else LEVEL
+        return if (switchingFrom == other.defaultPaint) defaultPaint else switchingFrom
+    }
+
+    companion object {
+        fun fromPersisted(raw: String?): MonitorZebraMidtoneTarget =
+            entries.firstOrNull { it.label == raw || it.name == raw } ?: LEVEL
+
+        /** 18% grey of [transfer] on the monitor axis (WAVE IRE); pinned at its paper level. */
+        fun middleGrayIRE(
+            transfer: MonitorTransfer,
+            iso: Int? = null,
+            ceiling: ScopeClipSource = ScopeExposureCeiling.UNOBSERVED,
+        ): Double = ScopeDisplayScale.monitorPercent(transfer.middleGrayEncoded, transfer, iso, ceiling)
+    }
+}
+
+/**
+ * What the LIGHTS meter draws (the EXPO choice, #470): the crush and clip lamps, the balance posts
+ * between them, or both. Swift twin `MonitorTrafficLightsDisplay`.
+ */
+enum class MonitorTrafficLightsDisplay(val label: String) {
+    BOTH("Both"), LIGHTS("Lights"), POSTS("Posts");
+
+    /** Whether the crush and clip lamps are drawn. */
+    val showsLights: Boolean get() = this != POSTS
+
+    /** Whether the balance posts are drawn. */
+    val showsPosts: Boolean get() = this != LIGHTS
+
+    companion object {
+        fun fromPersisted(raw: String?): MonitorTrafficLightsDisplay =
+            entries.firstOrNull { it.label == raw || it.name == raw } ?: BOTH
+    }
+}
+
 /** Persisted compensation identities shared by histogram and traffic-light meters. */
 enum class MonitorCrushClipCompensation(val raw: Int, val label: String, val compactLabel: String) {
     ZERO(0, "0", "0"), QUARTER(2, "0.25", "¼"), HALF(5, "0.5", "½"),

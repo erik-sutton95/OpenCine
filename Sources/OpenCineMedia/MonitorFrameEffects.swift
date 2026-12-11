@@ -54,6 +54,8 @@ public struct MonitorFrameEffects: Equatable, Sendable {
     public var allowsTransferInference = true
     public var splitComparison = false
     public var splitVertical = true
+    /// Where the split's divider sits (`MonitorSplitComparison`): log before it, LUT after it.
+    public var splitBoundary = MonitorSplitComparison.centered
     /// Left-to-right monitor flip. Applied in `VideoView`, not this compositor.
     public var mirror = false
     /// Top-to-bottom monitor flip (MIRROR Vertical). Same view-space path as `mirror`.

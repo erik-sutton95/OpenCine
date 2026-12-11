@@ -199,11 +199,12 @@
         @MainActor
         public static func longPressMenu<Palette: LiveChromePalette>(
             options: Binding<Options>, palette _: Palette.Type, haptics: OperatorHaptics,
-            transfer: MonitorTransfer, clipByte: Int, compact: Bool = false
+            transfer: MonitorTransfer, clipByte: Int,
+            midtoneTarget: Binding<MonitorZebraMidtoneTarget>? = nil, compact: Bool = false
         ) -> ZebraLongPressMenu<Palette> {
             ZebraLongPressMenu(
                 options: options, haptics: haptics, transfer: transfer, clipByte: clipByte,
-                compact: compact)
+                midtoneTarget: midtoneTarget, compact: compact)
         }
 
         /// Binds ``MonitorAssistState`` dual-zebra options and persists on change.
@@ -222,6 +223,9 @@
                     }
                 ),
                 palette: palette, haptics: haptics, transfer: transfer, clipByte: clipByte,
+                midtoneTarget: Binding(
+                    get: { assist.zebraMidtoneTarget },
+                    set: { assist.setZebraMidtoneTarget($0) }),
                 compact: compact
             )
         }
@@ -294,16 +298,20 @@
         public var transfer: MonitorTransfer
         /// The monitored source's own live ceiling (STATE-01: never a process-wide one).
         public var clipByte: Int
+        /// Level or 18% grey for the midtone zone (#470); nil hides the choice.
+        public var midtoneTarget: Binding<MonitorZebraMidtoneTarget>?
         public var compact: Bool = false
 
         public init(
             options: Binding<ZebraAssist.Options>, haptics: OperatorHaptics,
-            transfer: MonitorTransfer, clipByte: Int, compact: Bool = false
+            transfer: MonitorTransfer, clipByte: Int,
+            midtoneTarget: Binding<MonitorZebraMidtoneTarget>? = nil, compact: Bool = false
         ) {
             _options = options
             self.haptics = haptics
             self.transfer = transfer
             self.clipByte = clipByte
+            self.midtoneTarget = midtoneTarget
             self.compact = compact
         }
 
@@ -323,7 +331,8 @@
                 midtone: zone(
                     enabled: $options.midtoneEnabled, threshold: $options.midtoneIRE,
                     colors: ZebraAssist.midtonePalette, paint: $options.midtoneColor,
-                    transfer: transfer, clipByte: clipByte), compact: compact,
+                    transfer: transfer, clipByte: clipByte), midtoneTarget: midtoneTarget,
+                compact: compact,
                 selectionFeedback: { haptics.selection() },
                 toggleFeedback: {
                     haptics.selection()

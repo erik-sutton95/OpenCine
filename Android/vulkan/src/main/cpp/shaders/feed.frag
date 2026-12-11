@@ -15,6 +15,7 @@ layout(push_constant) uniform PC {
     float limitsPaintSize;
     float limitsWeightSize;
     float limitsOn;
+    // 0 = no split, else the divider's fraction from the left or top (`MonitorSplitComparison`).
     float splitOn;
     float splitVertical;
     float zebraHighlightOn;
@@ -105,8 +106,9 @@ void main() {
     vec3 displaySource = pc.feedUpscale > 0.5
         ? sampleSourceReconstructed(uv, max(pc.sourceSize, vec2(1.0)))
         : source;
-    bool graded = pc.splitOn < 0.5
-        || (pc.splitVertical > 0.5 ? uv.x >= 0.5 : uv.y < 0.5);
+    // uv.y counts up from the bottom here, so the operator's top fraction is 1 - y.
+    bool graded = pc.splitOn <= 0.0
+        || (pc.splitVertical > 0.5 ? uv.x >= pc.splitOn : uv.y < 1.0 - pc.splitOn);
     vec3 color = graded ? sampleLut(uLut, pc.lutSize, displaySource) : displaySource;
     // Peaking's mono background (peakingOn 2): the picture goes to Rec.709 luma before any paint,
     // so false colour, the strokes and zebra stay in colour over it. Same step on every shell.

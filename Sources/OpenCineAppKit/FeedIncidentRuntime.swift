@@ -235,6 +235,7 @@ public final class FeedIncidentSessionSource: @unchecked Sendable {
 /// - `noteDecoderGeneration(_:)` / `noteSocketGeneration(_:)`
 /// - `noteExhausted(now:)` when the repair owner spends its budget
 /// - `noteUnexpectedDisconnect(now:)` for BLE/path loss before ages exist
+/// - `recordConnectFailure(cameraFamily:cameraFirmware:failure:)` when a connect attempt fails
 /// - `reportExtras()` from Share Diagnostics (journal-independent)
 /// One journal per app run, attributed to the single owned connection; nothing here feeds a
 /// camera command, a control decision or another session's state.
@@ -262,6 +263,12 @@ public final class FeedIncidentRuntime: @unchecked Sendable {
     private var extrasCache: [(name: String, body: String)] = []
     /// Queue-confined export of the incident bundles on disk; nil reloads them.
     private var storeExtras: [(name: String, body: String)]?
+    /// When each connect failure class was last recorded (`clock`); writer-queue confined.
+    private var lastConnectFailureAt: [FeedIncidentConnectFailure: TimeInterval] = [:]
+
+    /// One `connectFailed` incident per failure class per this many seconds: a retry loop
+    /// against a sleeping body reports once, not once a retry.
+    public static let connectFailureInterval: TimeInterval = 600
 
     /// `directory` holds the incident spool (nil when the app has no documents directory).
     public convenience init(reporting: ReliabilityReporting, directory: URL?) {
@@ -352,6 +359,27 @@ public final class FeedIncidentRuntime: @unchecked Sendable {
             persistSessionSummary(outcome: "live")
         }
         return source
+    }
+
+    /// A connect attempt that never held the camera, recorded as one finalized `connectFailed`
+    /// incident with its own session ID and recorder: a live session and the feed's exposure
+    /// metrics are untouched, and no session summary is written. Delivery follows the usual
+    /// rules (opted in, off the camera network), so nothing leaves the phone by default.
+    public func recordConnectFailure(
+        cameraFamily: String, cameraFirmware: String? = nil, failure: FeedIncidentConnectFailure
+    ) {
+        let context = sessionContext(cameraFamily: cameraFamily, cameraFirmware: cameraFirmware)
+        let now = clock()
+        queue.async { [self] in
+            if let last = lastConnectFailureAt[failure], now - last < Self.connectFailureInterval {
+                return
+            }
+            lastConnectFailureAt[failure] = now
+            var attempt = FeedIncidentRecorder()
+            _ = attempt.beginSession(context)
+            persist(attempt.noteConnectFailure(now: now, failure: failure))
+            reporting.enqueueFinalizedFromSpool()
+        }
     }
 
     public func endSession(now: TimeInterval) { currentSource()?.endSession(now: now) }

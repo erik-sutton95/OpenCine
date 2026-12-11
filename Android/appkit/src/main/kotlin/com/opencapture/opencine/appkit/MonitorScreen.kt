@@ -37,6 +37,8 @@ public data class MonitorScreenPresentation(
     public val statusInteractive: Boolean = true,
     /** Fades the status block out (still mounted) while another control replaces it, the open zoom ruler. */
     public val statusHidden: Boolean = false,
+    /** The operator's REC border switch (on by default): off leaves the tally out while recording. */
+    public val recordingBorder: Boolean = true,
 )
 
 /** Fixed picture/assist hosts and common chrome placement survive rotation and coverage. */
@@ -48,7 +50,9 @@ public fun MonitorScreen(control: MonitorControlModel, layout: MonitorFieldLayou
     status: @Composable BoxScope.(Boolean) -> Unit = {}, power: @Composable BoxScope.(Boolean) -> Unit = {},
     capture: @Composable BoxScope.(Boolean) -> Unit = {}, system: @Composable BoxScope.(Boolean) -> Unit = {},
     tools: @Composable BoxScope.(Boolean) -> Unit = {}, panels: @Composable BoxScope.(Boolean) -> Unit = {},
-    cover: @Composable BoxScope.() -> Unit = {}, recovery: @Composable BoxScope.() -> Unit = {}) {
+    cover: @Composable BoxScope.() -> Unit = {}, recovery: @Composable BoxScope.() -> Unit = {},
+    /** The record state the source's header shows (a relay viewer's or demo's forwarded state); unknown follows [control]. */
+    recording: (() -> Boolean?)? = null) {
     val commonVisible = presentation.visible
     val commonInteractive = commonVisible && presentation.interactive && !presentation.transientControlsHidden
     val commonAccessibility = if (presentation.transientControlsHidden) Modifier.clearAndSetSemantics {} else Modifier
@@ -82,7 +86,7 @@ public fun MonitorScreen(control: MonitorControlModel, layout: MonitorFieldLayou
             contentAlignment = Alignment.BottomCenter) { capture(commonInteractive && !presentation.locked && presentation.captureInteractive && !presentation.captureHidden) }
         Box(Modifier.fillMaxSize().visible(commonVisible, dim).then(commonAccessibility)
             .zIndex(if (presentation.capturePresented) 11f else 0f)) { system(commonInteractive) }
-        MonitorCameraRecordingBorder(control, presentation.visible)
+        MonitorCameraRecordingBorder(control, presentation.visible && presentation.recordingBorder, recording)
         Box(Modifier.fillMaxSize().visible(presentation.visible).zIndex(if (presentation.panelsRaised) 16f else 10f)) { panels(presentation.visible && presentation.popupInteractive) }
         Box(Modifier.fillMaxSize().zIndex(20f), content = cover)
         Box(Modifier.fillMaxSize().zIndex(30f), content = recovery)
@@ -91,8 +95,12 @@ public fun MonitorScreen(control: MonitorControlModel, layout: MonitorFieldLayou
 
 /** Record telemetry is observed outside native picture geometry and host ownership. */
 @Composable
-private fun MonitorCameraRecordingBorder(control: MonitorControlModel, visible: Boolean) {
+private fun MonitorCameraRecordingBorder(control: MonitorControlModel, visible: Boolean, forwarded: (() -> Boolean?)?) {
     val state by control.state.collectAsState()
-    val recording = state.snapshot?.recording?.value == com.opencapture.opencine.core.RecordingState.RECORDING
-    if (visible) MonitorRecordingBorder(recording)
+    val reported = when (state.snapshot?.recording?.value) {
+        com.opencapture.opencine.core.RecordingState.RECORDING -> true
+        com.opencapture.opencine.core.RecordingState.IDLE -> false
+        else -> null
+    }
+    if (visible) MonitorRecordingBorder(forwarded?.invoke() ?: reported)
 }

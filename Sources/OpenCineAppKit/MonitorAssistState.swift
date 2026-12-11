@@ -121,12 +121,22 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
     public var zebraMidtoneIRE: Double = LiveZebra.midtoneIRE
     public var zebraHighlightColor: MonitorZebraPaint = .white
     public var zebraMidtoneColor: MonitorZebraPaint = .amber
+    /// What the midtone zebra marks: the level above, or the source's calibrated 18% grey (#470).
+    public var zebraMidtoneTarget: MonitorZebraMidtoneTarget = .level
     public var desqueezeFactor: Double = 1.33
     public var desqueezeHorizontal = true
     public var desqueezeCustom = false
     public var desqueezeCustomFactor: Double = 1.33
     public var splitComparison = false
     public var splitVertical = true
+    /// Where the LUT split's divider sits, dragged on the picture or set in the inspector
+    /// (`MonitorSplitComparison`, #474). Always inside its range.
+    public var splitBoundary = MonitorSplitComparison.centered {
+        didSet {
+            let clamped = MonitorSplitComparison.clamped(splitBoundary)
+            if clamped != splitBoundary { splitBoundary = clamped }
+        }
+    }
     /// Input-referred LUT stops (−3…+3, half-stop). 0 is the cube as shipped.
     public var lutExposureStops: Double = 0
     public var clean = false
@@ -142,6 +152,9 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
     public var crushClipCompensation = MonitorCrushClipCompensation.zero
     public var trafficLightsScale = 1.0
     public var trafficLightsPosition: MonitorScopeStoredCenter?
+    /// How strongly the glass plate behind every scope panel shows (#469). One shared setting;
+    /// the traces, graticule and title stay at full strength.
+    public var scopeOpacity: MonitorScopeOpacity = .default
     public var lutEnabled = true
     /// The camera reports no metered EV, so the EV meter reads the picture.
     public var evMeterFromPicture = false
@@ -210,7 +223,10 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
         result.zebraHighlight = zebraHighlight
         result.zebraMidtone = zebraMidtone
         result.zebraHighlightIRE = zebraHighlightIRE
-        result.zebraMidtoneIRE = zebraMidtoneIRE
+        result.zebraMidtoneIRE = zebraMidtoneTarget.monitorIRE(
+            level: zebraMidtoneIRE,
+            middleGrayIRE: MonitorZebraMidtoneTarget.middleGrayIRE(
+                transfer: looks.transfer, clipByte: looks.referenceClipByte))
         result.zebraHighlightColor = zebraHighlightColor
         result.zebraMidtoneColor = zebraMidtoneColor
         result.transfer = looks.transfer
@@ -218,6 +234,7 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
         result.allowsTransferInference = allowsTransferInference
         result.splitComparison = splitComparison && isVisible(.lut)
         result.splitVertical = splitVertical
+        result.splitBoundary = splitBoundary
         result.mirror = mirrorsHorizontally
         result.mirrorVertical = flipsVertically
         result.desqueezeFactor = isVisible(.desqueeze) ? desqueezeFactor : 1
@@ -245,6 +262,7 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
         fx.lutDimension = isPlaybackVisible(.lut) ? lutDimension : 0
         fx.lutRGBA = isPlaybackVisible(.lut) ? lutRGBA : Data()
         fx.splitComparison = splitComparison && isPlaybackVisible(.lut)
+        fx.splitBoundary = splitBoundary
         fx.mirror = isPlaybackVisible(.mirror) && mirrorHorizontal
         fx.mirrorVertical = isPlaybackVisible(.mirror) && mirrorVertical
         fx.desqueezeFactor = isPlaybackVisible(.desqueeze) ? desqueezeFactor : 1
@@ -383,6 +401,7 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
             playbackVisibleTools.remove(tool)
         } else {
             playbackVisibleTools.insert(tool)
+            if let rival = Self.exclusiveRival(of: tool) { playbackVisibleTools.remove(rival) }
         }
         storage.set(playbackVisibleTools.map(\.rawValue).sorted(), forKey: keys.playback)
         onToggle?(tool, isPlaybackVisible(tool))
@@ -399,10 +418,14 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
                 armLastLUT()
             }
         case .peaking: peaking.toggle()
-        case .zebra: zebra.toggle()
+        // FALSE and ZEBRA both paint exposure over the picture and hide each other when stacked,
+        // so turning one on turns the other off (#470). Peaking stays independent.
+        case .zebra:
+            zebra.toggle()
+            if zebra { falseColor = false }
         case .falseColor:
             falseColor.toggle()
-
+            if falseColor { zebra = false }
         case .waveform: waveform.toggle()
         case .parade: parade.toggle()
         case .histogram: histogram.toggle()
@@ -424,6 +447,33 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
         default: break
         }
         onToggle?(tool, isOn(tool))
+        persist()
+    }
+
+    /// The exposure overlay that turning `tool` on turns off: FALSE and ZEBRA never stack (#470).
+    nonisolated public static func exclusiveRival(of tool: MonitorAssistSelection)
+        -> MonitorAssistSelection?
+    {
+        switch tool {
+        case .falseColor: .zebra
+        case .zebra: .falseColor
+        default: nil
+        }
+    }
+
+    /// Sets the plate opacity shared by WAVE, PARADE, HISTO and VECTOR (#469) and saves it.
+    public func setScopeOpacity(_ value: MonitorScopeOpacity) {
+        guard value != scopeOpacity else { return }
+        scopeOpacity = value
+        persist()
+    }
+
+    /// Switches the midtone zebra between the operator's level and 18% grey. A zone still on the
+    /// previous target's default colour takes the new target's (amber level, green grey).
+    public func setZebraMidtoneTarget(_ target: MonitorZebraMidtoneTarget) {
+        guard target != zebraMidtoneTarget else { return }
+        zebraMidtoneColor = target.paint(switchingFrom: zebraMidtoneColor)
+        zebraMidtoneTarget = target
         persist()
     }
 

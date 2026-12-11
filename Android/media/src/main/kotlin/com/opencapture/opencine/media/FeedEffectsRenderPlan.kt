@@ -25,11 +25,17 @@ class FeedEffectsRenderPlan(
     val splitVertical: Boolean,
     val scopeTap: ScopeTapPolicy = ScopeTapPolicy.IDLE,
     val zebraMaskPolicy: MonitorZebraMaskPolicy = MonitorZebraMaskPolicy(),
+    /** Where the split's divider sits ([MonitorSplitComparison], #474). */
+    val splitBoundary: Double = MonitorSplitComparison.CENTERED,
     /** With [peaking] on, the picture under the strokes is drawn as Rec.709 luma (issue #438). */
     val peakingMonoBackground: Boolean = false,
 ) {
     val falseColorOn: Boolean
         get() = falseColorPaint != null && falseColorWeight != null
+
+    /** The shaders' one split value: 0 for no split, else where the divider sits. */
+    val splitShaderValue: Float
+        get() = MonitorSplitComparison.shaderValue(splitComparison, splitBoundary)
 
     /**
      * The one peaking flag every shell's shader reads: 0 off, 1 strokes over the picture, 2 strokes
@@ -48,7 +54,7 @@ class FeedEffectsRenderPlan(
         lutCube, falseColorPaint, falseColorWeight, peaking, peakingColor, peakingRatioThreshold,
         peakingNoiseGate, zebraHighlightOn, zebraHighlightCode, zebraHighlightColor, zebraMidtoneOn,
         zebraMidtoneCode, zebraMidtoneHalf, zebraMidtoneColor, splitComparison, splitVertical,
-        scopeTap.copy(previewOwner = owner), zebraMaskPolicy, peakingMonoBackground,
+        scopeTap.copy(previewOwner = owner), zebraMaskPolicy, splitBoundary, peakingMonoBackground,
     )
 
     /** Same shader set and cube textures; only uniforms or scope policy differ. */
@@ -92,6 +98,8 @@ class FeedEffectsRenderPlan(
             h = 31 * h + if (splitVertical) 1 else 0
             // The default preserves existing graph keys; an explicit different mask retires the look.
             if (zebraMaskPolicy != MonitorZebraMaskPolicy()) h = 31 * h + zebraMaskPolicy.hashCode()
+            // A centered divider keeps the keys a split had before it could move.
+            if (splitBoundary != MonitorSplitComparison.CENTERED) h = 31 * h + splitBoundary.hashCode()
             if (peakingMonoBackground) h = 31 * h + 2
             return h
         }

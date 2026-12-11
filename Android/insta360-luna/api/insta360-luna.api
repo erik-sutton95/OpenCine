@@ -416,6 +416,7 @@ public final class com/opencapture/opencine/insta360/luna/LunaMultiview {
 
 public final class com/opencapture/opencine/insta360/luna/LunaNearbyScanner : com/opencapture/opencine/core/NearbyCameraScanner {
 	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public fun getSightingLifetimeMillis ()Ljava/lang/Long;
 	public fun scan (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun stop ()V
 	public fun waitUntilReady (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

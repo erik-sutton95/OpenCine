@@ -98,12 +98,14 @@ public fun MonitorAssistState.renderPlan(
         zebraHighlightCode = raster.highlightCode ?: (zebraHighlightIRE / 100.0).toFloat(),
         zebraHighlightColor = floatArrayOf(highlight.first.toFloat(), highlight.second.toFloat(), highlight.third.toFloat()),
         zebraMidtoneOn = shown(MonitorAssistTool.ZEBRA) && zebraMidtone,
-        zebraMidtoneCode = raster.midtoneCode ?: (zebraMidtoneIRE / 100.0).toFloat(),
+        zebraMidtoneCode = raster.midtoneCode
+            ?: ((transfer?.let { zebraMidtoneMonitorIRE(it, iso) } ?: zebraMidtoneIRE) / 100.0).toFloat(),
         zebraMidtoneHalf = raster.midtoneHalf ?: (5f / 255f),
         zebraMidtoneColor = floatArrayOf(midtone.first.toFloat(), midtone.second.toFloat(), midtone.third.toFloat()),
         splitComparison = splitComparison && lut != null && shown(MonitorAssistTool.LUT) &&
             (!falseColor || falseColorScale == MonitorFalseColorSelection.LIMITS),
         splitVertical = splitVertical,
+        splitBoundary = splitBoundary,
         scopeTap = ScopeTapPolicy(inspectorOnly = inspectorOnly, previewOwner = previewOwner, playback = playback,
             waveform = shown(MonitorAssistTool.WAVE) || inspector == MonitorAssistTool.WAVE,
             parade = shown(MonitorAssistTool.PARADE) || inspector == MonitorAssistTool.PARADE,

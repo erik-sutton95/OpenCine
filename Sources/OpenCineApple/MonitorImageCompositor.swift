@@ -102,7 +102,8 @@ public enum MonitorImageCompositor {
                 applyLUT(to: input, dimension: effects.lutDimension, rgba: effects.lutRGBA) ?? input
             graded =
                 effects.appliesSplitComparison
-                ? split(lut, over: input, extent: extent, vertical: effects.splitVertical)
+                ? split(lut, over: input, extent: extent, vertical: effects.splitVertical,
+                    boundary: effects.splitBoundary)
                 : lut
         }
 
@@ -249,17 +250,24 @@ public enum MonitorImageCompositor {
         return filter.outputImage?.cropped(to: source.extent)
     }
 
-    /// the original renderer 50/50 Log-vs-LUT: graded half composited over the clean source.
-    /// Core Image y is up, so the operator's top half is the high-y half.
-    private static func split(
-        _ graded: CIImage, over source: CIImage, extent: CGRect, vertical: Bool
+    /// Log-vs-LUT split: the graded side composited over the clean source, past the divider
+    /// (`MonitorSplitComparison`). Core Image y is up, so the operator's top is the high-y side.
+    static func split(
+        _ graded: CIImage, over source: CIImage, extent: CGRect, vertical: Bool,
+        boundary: Double = MonitorSplitComparison.centered
     ) -> CIImage {
         guard extent.width > 0, extent.height > 0 else { return graded }
-        let half =
-            vertical
-            ? CGRect(x: extent.midX, y: extent.minY, width: extent.width / 2, height: extent.height)
-            : CGRect(x: extent.minX, y: extent.minY, width: extent.width, height: extent.height / 2)
-        return graded.cropped(to: half).composited(over: source.cropped(to: extent))
+        return graded.cropped(to: gradedRect(extent: extent, vertical: vertical, boundary: boundary))
+            .composited(over: source.cropped(to: extent))
+    }
+
+    /// The graded side of a Core Image extent (y up): right of the divider, or below it.
+    static func gradedRect(extent: CGRect, vertical: Bool, boundary: Double) -> CGRect {
+        let line = MonitorSplitComparison.clamped(boundary)
+        return vertical
+            ? CGRect(x: extent.minX + extent.width * line, y: extent.minY,
+                width: extent.width * (1 - line), height: extent.height)
+            : CGRect(x: extent.minX, y: extent.minY, width: extent.width, height: extent.height * (1 - line))
     }
 
     private static func desqueeze(_ image: CIImage, factor: Double, horizontal: Bool) -> CIImage {

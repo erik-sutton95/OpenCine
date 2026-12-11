@@ -163,55 +163,78 @@ public struct MonitorZebraMenu<Unit: Hashable, Paint: Hashable>: View {
     }
     private let highlight: Zone
     private let midtone: Zone
+    /// Level or 18% grey for the midtone zone (#470); nil hides the choice.
+    private let midtoneTarget: Binding<MonitorZebraMidtoneTarget>?
     private let compact: Bool
     private let selectionFeedback: () -> Void
     private let toggleFeedback: () -> Void
     public init(units: [Unit], unit: Binding<Unit>, title: @escaping (Unit) -> String,
         unitsTitle: String, unitsHelp: String, highlightHelp: String, midtoneHelp: String,
-        highlight: MonitorZebraZone<Paint>, midtone: MonitorZebraZone<Paint>, compact: Bool = false,
+        highlight: MonitorZebraZone<Paint>, midtone: MonitorZebraZone<Paint>,
+        midtoneTarget: Binding<MonitorZebraMidtoneTarget>? = nil, compact: Bool = false,
         selectionFeedback: @escaping () -> Void = {}, toggleFeedback: @escaping () -> Void = {}) {
         self.units = units; self._unit = unit; self.title = title; self.unitsTitle = unitsTitle
         self.unitsHelp = unitsHelp; self.highlightHelp = highlightHelp; self.midtoneHelp = midtoneHelp
         self.highlight = .slider(highlight); self.midtone = .slider(midtone); self.compact = compact
+        self.midtoneTarget = midtoneTarget
         self.selectionFeedback = selectionFeedback; self.toggleFeedback = toggleFeedback
     }
     public init(units: [Unit], unit: Binding<Unit>, title: @escaping (Unit) -> String,
         unitsTitle: String, unitsHelp: String, highlightHelp: String, midtoneHelp: String,
-        highlight: MonitorZebraNumberZone<Paint>, midtone: MonitorZebraNumberZone<Paint>, compact: Bool = false,
+        highlight: MonitorZebraNumberZone<Paint>, midtone: MonitorZebraNumberZone<Paint>,
+        midtoneTarget: Binding<MonitorZebraMidtoneTarget>? = nil, compact: Bool = false,
         selectionFeedback: @escaping () -> Void = {}, toggleFeedback: @escaping () -> Void = {}) {
         self.units = units; self._unit = unit; self.title = title; self.unitsTitle = unitsTitle
         self.unitsHelp = unitsHelp; self.highlightHelp = highlightHelp; self.midtoneHelp = midtoneHelp
         self.highlight = .number(highlight); self.midtone = .number(midtone); self.compact = compact
+        self.midtoneTarget = midtoneTarget
         self.selectionFeedback = selectionFeedback; self.toggleFeedback = toggleFeedback
     }
+    /// The midtone zone marks 18% grey, so its level is not the operator's to set.
+    private var midtoneFollowsGray: Bool { midtoneTarget?.wrappedValue == .middleGray }
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             MonitorSettingsInlineRow(title: unitsTitle, help: unitsHelp, showTopDivider: false, stacked: compact) {
                 MonitorSegmentedControl(options: units, selection: $unit, compact: compact, stacked: compact,
                     title: title, onSelectionFeedback: selectionFeedback).buttonStyle(MonitorSettingsButtonStyle())
             }
-            zone(title: "Highlight", help: highlightHelp, values: highlight)
-            zone(title: "Midtone", help: midtoneHelp, values: midtone)
+            zone(title: "Highlight", help: highlightHelp, values: highlight, fixedLevel: false)
+            zone(title: "Midtone", help: midtoneHelp, values: midtone, fixedLevel: midtoneFollowsGray)
+            if let midtoneTarget {
+                MonitorSettingsInlineRow(title: "Midtone marks", help: Self.midtoneTargetHelp,
+                    stacked: compact) {
+                    MonitorSegmentedControl(options: MonitorZebraMidtoneTarget.allCases,
+                        selection: midtoneTarget, compact: compact, stacked: compact,
+                        title: { $0.rawValue }, onSelectionFeedback: selectionFeedback)
+                        .buttonStyle(MonitorSettingsButtonStyle())
+                }
+            }
         }
     }
-    @ViewBuilder private func zone(title: String, help: String, values: Zone) -> some View {
+    static var midtoneTargetHelp: String {
+        "Level stripes the threshold you set, for skin. Mid grey stripes the source curve's calibrated 18% grey."
+    }
+    @ViewBuilder private func zone(title: String, help: String, values: Zone, fixedLevel: Bool) -> some View {
         switch values {
-        case .slider(let values): sliderZone(title: title, help: help, values: values)
-        case .number(let values): numberZone(title: title, help: help, values: values)
+        case .slider(let values): sliderZone(title: title, help: help, values: values, fixedLevel: fixedLevel)
+        case .number(let values): numberZone(title: title, help: help, values: values, fixedLevel: fixedLevel)
         }
     }
-    private func sliderZone(title: String, help: String, values: MonitorZebraZone<Paint>) -> some View {
+    private func sliderZone(title: String, help: String, values: MonitorZebraZone<Paint>,
+        fixedLevel: Bool) -> some View {
         VStack(spacing: 0) {
             MonitorSettingsSwitchInlineRow(title: title, help: help, isOn: values.enabled.wrappedValue,
                 feedback: toggleFeedback) { values.enabled.wrappedValue.toggle() }
             VStack(alignment: .leading, spacing: 0) {
-                MonitorSettingsInlineRow(title: "Threshold") {
-                    HStack(spacing: 9) {
-                        Slider(value: values.threshold, in: 0...100, step: 1)
-                            .frame(minWidth: 76, idealWidth: 110, maxWidth: 140)
-                            .tint(MonitorTheme.accent).accessibilityLabel("\(title) threshold")
-                        Text("\(values.displayValue)").font(MonitorTheme.font(12, weight: .medium)).monospacedDigit()
-                            .foregroundStyle(MonitorTheme.secondary).frame(width: 34, alignment: .trailing)
+                if !fixedLevel {
+                    MonitorSettingsInlineRow(title: "Threshold") {
+                        HStack(spacing: 9) {
+                            Slider(value: values.threshold, in: 0...100, step: 1)
+                                .frame(minWidth: 76, idealWidth: 110, maxWidth: 140)
+                                .tint(MonitorTheme.accent).accessibilityLabel("\(title) threshold")
+                            Text("\(values.displayValue)").font(MonitorTheme.font(12, weight: .medium)).monospacedDigit()
+                                .foregroundStyle(MonitorTheme.secondary).frame(width: 34, alignment: .trailing)
+                        }
                     }
                 }
                 MonitorSettingsInlineRow(title: "Colour") {
@@ -223,19 +246,21 @@ public struct MonitorZebraMenu<Unit: Hashable, Paint: Hashable>: View {
                 .disabled(!values.enabled.wrappedValue)
         }
     }
-    private func numberZone(title: String, help: String, values: MonitorZebraNumberZone<Paint>) -> some View {
-        MonitorSettingsInlineRow(title: title, help: help, stacked: compact) {
+    private func numberZone(title: String, help: String, values: MonitorZebraNumberZone<Paint>,
+        fixedLevel: Bool) -> some View {
+        let entry = fixedLevel ? nil : values.entry
+        return MonitorSettingsInlineRow(title: title, help: help, stacked: compact) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
                     numberSwitch(title: title, values: values)
-                    numberEntry(values.entry)
+                    numberEntry(entry)
                     if compact { Spacer(minLength: 4) }
                     numberColors(values)
                 }.fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         numberSwitch(title: title, values: values)
-                        numberEntry(values.entry)
+                        numberEntry(entry)
                     }
                     numberColors(values)
                 }

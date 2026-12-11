@@ -35,6 +35,33 @@ public struct MonitorSettingsProcessingSource {
     }
 }
 
+/// The Link tab's Link Speed card (#464, Kotlin `MonitorSettingsLinkSpeedSource`): the session's
+/// card read speed (`MediaReadSpeedLog.readout`) and the Test Link Speed button. The app owns
+/// the reads; this only shows them.
+public struct MonitorSettingsLinkSpeedSource {
+    let readout: String?
+    let status: String?
+    let isTesting: Bool
+    let canTest: Bool
+    let test: () -> Void
+    /// - Parameters:
+    ///   - readout: the measured reading, nil until a read counted.
+    ///   - status: why the last test gave no reading (no clip, a failed read); shown over `readout`.
+    ///   - canTest: false while the link cannot read the card (no camera, recording, transfers).
+    public init(readout: String?, status: String? = nil, isTesting: Bool, canTest: Bool,
+        test: @escaping () -> Void) {
+        self.readout = readout; self.status = status; self.isTesting = isTesting; self.canTest = canTest
+        self.test = test
+    }
+
+    /// What the Card Read Speed row shows, the same on every app.
+    public var value: String { isTesting ? "Testing…" : status ?? readout ?? "Not measured" }
+
+    /// Card Read Speed help, the same on every app (Kotlin `MONITOR_LINK_SPEED_HELP`).
+    public static let help =
+        "Card reads over this link: the latest, its class and the session peak. Test reads the start of the largest clip on the card; downloads update it too. USB 3 reads 45 MB/s or more. Wi-Fi is fast from 8 MB/s and constrained under 3 MB/s."
+}
+
 /// Connection facts and the optional processing card, with no transport ownership.
 public struct MonitorSettingsLinkSource {
     let transport: String, transportHelp: String, phase: String, phaseHelp: String
@@ -47,6 +74,7 @@ public struct MonitorSettingsLinkSource {
     let sourceGroups: [MonitorSettingsSourceGroup]
     let healthScore: Int?
     let healthCaption: String?
+    private(set) var linkSpeed: MonitorSettingsLinkSpeedSource?
     public init(transport: String, transportHelp: String, phase: String, phaseHelp: String,
         network: String?, networkHelp: String, signalBars: Int?, saved: [MonitorSavedCameraSummary],
         savedHelp: String, processing: MonitorSettingsProcessingSource? = nil,
@@ -63,6 +91,13 @@ public struct MonitorSettingsLinkSource {
         self.network = network; self.networkHelp = networkHelp; self.signalBars = signalBars
         self.saved = nil; self.savedHelp = ""; self.processing = nil
         self.sourceGroups = []; self.healthScore = nil; self.healthCaption = nil
+    }
+
+    /// This link with the Link Speed card after the connection facts (`nil` leaves it out).
+    public func withLinkSpeed(_ source: MonitorSettingsLinkSpeedSource?) -> Self {
+        var copy = self
+        copy.linkSpeed = source
+        return copy
     }
 }
 
@@ -371,6 +406,9 @@ public struct MonitorSettingsToggle {
     let value: Binding<Bool>
     let help: String
     public init(value: Binding<Bool>, help: String) { self.value = value; self.help = help }
+    /// What the Show RAW Video switch explains, the same on every app.
+    public static let rawVideoHelp =
+        "Also lists N-RAW and R3D masters whose proxy is on the card, as cards this phone cannot play. Off, the proxy stands in for its master. Masters without a proxy are always listed."
 }
 
 /// Controls tab: touch and safety choices, then the optional input and motion rows
@@ -391,6 +429,11 @@ public struct MonitorSettingsControlsSource {
 /// Display tab: the optional HDR panel choice and the chrome sections this camera can show.
 public struct MonitorSettingsDisplaySource {
     let hdr: MonitorSettingsToggle?
+    /// The REC border switch, on the Panel card beside HDR. The shared screen fills it from the
+    /// display owner when the app stores the switch and the host passed none.
+    fileprivate(set) var recordingBorder: MonitorSettingsToggle?
+    /// The device battery chip's switch, on the Panel card after the REC border, filled the same way.
+    fileprivate(set) var deviceBattery: MonitorSettingsToggle?
     let sections: Set<MonitorDisplayChrome.Section>
     /// The host composes an on-picture focus accessory: its Focus Panel row shows.
     let focusAccessory: Bool
@@ -398,8 +441,9 @@ public struct MonitorSettingsDisplaySource {
     public static let commonSections: Set<MonitorDisplayChrome.Section> = [.statusBar, .cameraValues,
         .lockButton, .recReadout, .timecode, .toolBar, .railRecord, .railMedia, .railSettings]
     public init(hdr: MonitorSettingsToggle? = nil, sections: Set<MonitorDisplayChrome.Section> = commonSections,
-        focusAccessory: Bool = false) {
+        focusAccessory: Bool = false, recordingBorder: MonitorSettingsToggle? = nil) {
         self.hdr = hdr; self.sections = sections; self.focusAccessory = focusAccessory
+        self.recordingBorder = recordingBorder
     }
 }
 
@@ -410,11 +454,15 @@ public struct MonitorSettingsCachePresentation {
     let clearHelp: String
     let scopeHelp: String?
     let confirmationMessage: String?
-    /// Nil scope and confirmation texts use the shared every-camera wording (A2-33).
+    let limit: Binding<MediaCacheLimit>?
+    /// Nil scope and confirmation texts use the shared every-camera wording (A2-33). A `limit`
+    /// shows the Cache Limit row; the host enforces the chosen size.
     public init(source: MonitorSettingsCacheSource, cacheOriginals: MonitorSettingsToggle? = nil,
-        clearHelp: String, scopeHelp: String? = nil, confirmationMessage: String? = nil) {
+        clearHelp: String, scopeHelp: String? = nil, confirmationMessage: String? = nil,
+        limit: Binding<MediaCacheLimit>? = nil) {
         self.source = source; self.cacheOriginals = cacheOriginals; self.clearHelp = clearHelp
         self.scopeHelp = scopeHelp; self.confirmationMessage = confirmationMessage
+        self.limit = limit
     }
 }
 
@@ -454,12 +502,12 @@ public struct MonitorSettingsAssistSource<Looks: MonitorLookProvider> {
 /// Every row the one settings body draws (A2-35). Each tab lists its rows from the configured
 /// domains, so every call form and the shared scene render the same rows for the same values.
 enum MonitorSettingsRow: String, Hashable, Sendable {
-    case linkHealth, connection, processing, savedCameras, sourceGroups
+    case linkHealth, connection, linkSpeed, processing, savedCameras, sourceGroups
     case sharingUnavailable, sharing, watchers, watchFeed, liveStream
     case assistTools, assistPanels, exposureMeter, look
     case cameraPresets, gyro, safety, input, gimbal, joystick, controller
     case hdrPanel, displaySections
-    case gyroLogs, account, cache
+    case gyroLogs, account, cache, rawVideo
     case support, diagnosticOptions, projectLegal, information
 }
 
@@ -476,7 +524,7 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     let gyro: MonitorSettingsGyroSource?
     let assistSource: MonitorSettingsAssistSource<Looks>
     let controls: MonitorSettingsControlsSource
-    let display: MonitorSettingsDisplaySource
+    private(set) var display: MonitorSettingsDisplaySource
     let cache: MonitorSettingsCachePresentation?
     /// Published form only: originals caching over the screen's media library when no cache is given.
     let libraryCacheOriginals: Binding<Bool>?
@@ -487,6 +535,8 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     private(set) var cameraPresets: CameraSettingsPresetsModel?
     /// Live streaming, last on the Sharing tab.
     private(set) var liveStream: LiveStreamCoordinator?
+    /// Show RAW video, after the cache on the Storage tab.
+    private(set) var rawVideo: MonitorSettingsToggle?
 
     var assist: MonitorAssistState<Looks> { assistSource.state }
 
@@ -497,10 +547,36 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
         return copy
     }
 
+    /// This configuration with the Display tab's REC border switch, unless it already has one.
+    public func withRecordingBorder(_ toggle: MonitorSettingsToggle?) -> Self {
+        guard display.recordingBorder == nil else { return self }
+        var copy = self
+        copy.display.recordingBorder = toggle
+        return copy
+    }
+
+    /// This configuration with the Display tab's device battery switch, unless it already has one.
+    public func withDeviceBattery(_ toggle: MonitorSettingsToggle?) -> Self {
+        guard display.deviceBattery == nil else { return self }
+        var copy = self
+        copy.display.deviceBattery = toggle
+        return copy
+    }
+
     /// This configuration with the Sharing tab's live stream card (`nil` leaves it out).
     public func withLiveStream(_ coordinator: LiveStreamCoordinator?) -> Self {
         var copy = self
         copy.liveStream = coordinator
+        return copy
+    }
+
+    /// This configuration with the Storage tab's Show RAW video switch (`nil` leaves it out): on,
+    /// the gallery also lists RAW video masters (R3D, N-RAW) whose proxy is on the card. Help text:
+    /// ``MonitorSettingsToggle/rawVideoHelp``. No Kotlin twin yet: the Android camera browse drops
+    /// masters behind a proxy before the gallery sees them.
+    public func withRawVideo(_ toggle: MonitorSettingsToggle?) -> Self {
+        var copy = self
+        copy.rawVideo = toggle
         return copy
     }
 
@@ -605,7 +681,8 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     func rows(_ tab: MonitorSettingsTab, library: Bool) -> [MonitorSettingsRow] {
         switch tab {
         case .link:
-            return [.linkHealth, .connection] + (link.processing?.group == nil ? [] : [.processing])
+            return [.linkHealth, .connection] + (link.linkSpeed == nil ? [] : [.linkSpeed])
+                + (link.processing?.group == nil ? [] : [.processing])
                 + (link.saved == nil ? [] : [.savedCameras]) + (link.sourceGroups.isEmpty ? [] : [.sourceGroups])
         case .sharing:
             let stream: [MonitorSettingsRow] = liveStream == nil ? [] : [.liveStream]
@@ -623,10 +700,12 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
                 + (motion?.sensitivity == nil ? [] : [.gimbal]) + (motion?.joystick == nil ? [] : [.joystick])
                 + (motion?.controller == nil ? [] : [.controller])
         case .display:
-            return (display.hdr == nil ? [] : [.hdrPanel]) + [.displaySections]
+            let panel = display.hdr != nil || display.recordingBorder != nil || display.deviceBattery != nil
+            return (panel ? [.hdrPanel] : []) + [.displaySections]
         case .storage:
             let libraryCache = library && libraryCacheOriginals != nil
             return (gyro == nil ? [] : [.gyroLogs]) + (account == nil ? [] : [.account]) + (cache == nil && !libraryCache ? [] : [.cache])
+                + (rawVideo == nil ? [] : [.rawVideo])
         case .system:
             var rows: [MonitorSettingsRow] = []
             if let support {

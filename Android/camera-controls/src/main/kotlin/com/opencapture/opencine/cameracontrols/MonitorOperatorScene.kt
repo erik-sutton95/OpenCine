@@ -189,16 +189,17 @@ public fun MonitorOperatorScreen(
             control.snapshot?.connection is com.opencapture.opencine.core.ConnectionState.Recovering,
             MonitorOperatorLiveStatus({ shell.control.statusPresentation() }, session.mounts(MonitorDisplaySection.TIMECODE),
                 session.mounts(MonitorDisplaySection.REC_READOUT), null, format?.let { listOf(it) } ?: emptyList(), null, null, null),
-            listOfNotNull(MonitorOperatorPowerReading(false, phone.percent, phone.externalPower),
-                control.snapshot?.power?.let(::cameraPowerReading)), inputs, { field = null; captureKeys.forEach(shell.control::cancelEdit) },
+            listOfNotNull(MonitorOperatorPowerReading(false, phone.percent, phone.externalPower)
+                .takeIf { session.deviceBattery }, control.snapshot?.power?.let(::cameraPowerReading)), inputs, { field = null; captureKeys.forEach(shell.control::cancelEdit) },
             { shell.open(ShellModel.Cover.SETTINGS) }, { shell.open(ShellModel.Cover.MEDIA) }, { session.cycle() },
             index, modes.size, false, operatorPreferences.recordConfirmation, true,
             displayTitle = index?.let { "DISP ${it + 1} ${session.mode.title.lowercase()}" },
-            assist = assist, assists = null, palette = tools, usage = usage, setUsage = { usage = it }, usageSeed = emptyMap(),
+            assist = assist, assists = null, palette = tools + operatorSwitchItems(session), usage = usage, setUsage = { usage = it }, usageSeed = emptyMap(),
             renderedTools = availableAssistTools,
             interactionEnabled = session.interactive, borrowed = shellState.monitor?.isBorrowed == true,
             safeLeading = safeLeading, safeTrailing = safeTrailing, safeTop = safeTop, safeBottom = safeBottom,
-            assistHost = assistHost, lookOptions = lookOptions,
+            assistHost = assistHost, lookOptions = lookOptions, recordingBorder = session.recordingBorder,
+            holdsRotation = session.holdsRotation,
             picture = {
                 Box(Modifier.offset(layout.picture.x.dp, layout.picture.y.dp)
                     .size(layout.picture.width.dp, layout.picture.height.dp).graphicsLayer {

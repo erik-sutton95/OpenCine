@@ -1,11 +1,14 @@
 package com.opencapture.opencine.nikon
 
 /**
- * ISO picker layout and recording-lock rules for Nikon ZR dual-base sensitivity.
+ * ISO picker layout and recording-lock rules for Nikon movie sensitivity.
  *
- * 1:1 with `Sources/OpenZCineCore/ISOPickerPolicy.swift`. R3D NE exposes separate
- * low/high base ISO circuits; other codecs use Auto On/Off plus a unified drum.
- * Auto Off / manual ISO is only offered in exposure mode **M**.
+ * 1:1 with Swift `ISOPickerPolicy`; both read `Fixtures/nikon-iso-picker.tsv`. The drum is the
+ * body's own list for the codec (OpenCine #433), which the Swift core reads from the codec's
+ * descriptor and sends over the property wire; the ZR-shaped ladders below stand in while the body
+ * lists none. R3D NE (ZR only) exposes separate low/high base ISO circuits; other codecs use Auto
+ * On/Off plus one drum, with both native bases marked only on a ZR. Auto Off / manual ISO is only
+ * offered in exposure mode **M**.
  */
 object IsoPickerPolicy {
     /** Low-base ISO steps (200–3200). */
@@ -147,17 +150,38 @@ object IsoPickerPolicy {
     fun blocksISOChangeWhileRecording(codec: String, isRecording: Boolean): Boolean =
         isR3DNECodec(codec) && isRecording
 
-    /** Star markers for the active layout. */
-    fun markedValues(codec: String, modeIndex: Int): Set<String> =
+    /**
+     * Star markers for the active layout: one native base per dual-base circuit tab (a ZR in R3D
+     * NE), and both on the single drum only for a ZR, since 800 and 6400 are no other body's.
+     */
+    fun markedValues(codec: String, modeIndex: Int, cameraName: String?): Set<String> =
         if (showsDualBaseCircuits(codec)) {
             when (modeIndex) {
                 0 -> setOf(LOW_BASE_MARKER)
                 1 -> setOf(HIGH_BASE_MARKER)
                 else -> emptySet()
             }
-        } else {
+        } else if (marksNativeBases(cameraName)) {
             setOf(LOW_BASE_MARKER, HIGH_BASE_MARKER)
+        } else {
+            emptySet()
         }
+
+    /** True for a ZR, the only body whose native bases (800 and 6400) the drum marks. */
+    fun marksNativeBases(cameraName: String?): Boolean =
+        cameraName?.let(NikonPcCameraMode::modelToken) == "ZR"
+
+    /**
+     * The body's list for a tab, or null when it lists none. A dual-base tab takes it only when
+     * every value sits inside that circuit's ladder range: the body describes only its active
+     * circuit, so a list read before a base switch belongs to the other tab.
+     */
+    internal fun bodyList(advertised: List<String>?, circuit: List<String>?): List<String>? {
+        if (advertised.isNullOrEmpty()) return null
+        val low = circuit?.firstOrNull()?.toLongOrNull() ?: return advertised
+        val high = circuit.lastOrNull()?.toLongOrNull() ?: return advertised
+        return advertised.takeIf { list -> list.all { it.toLongOrNull()?.let { v -> v in low..high } == true } }
+    }
 
     /** Subtitle shown under the ISO picker header. */
     fun pickerSubtitle(codec: String, exposureMode: String? = null): String =
@@ -214,21 +238,24 @@ object IsoPickerPolicy {
         }
 
     /**
-     * Options for the active ISO layout and mode tab.
-     * Injects [includingLiveISO] when Auto is outside the fixed ladder (e.g. 51200).
+     * Options for the active ISO layout and mode tab: the body's list for the codec
+     * ([advertised]), else the tab's ladder. Injects [includingLiveISO] when Auto is outside the
+     * list (e.g. 51200).
      */
     fun options(
         codec: String,
         modeIndex: Int,
         includingLiveISO: String? = null,
+        advertised: List<String>? = null,
     ): List<String> {
         val modes = pickerModes(codec)
-        val base =
+        val ladder =
             if (modes.isEmpty() || modeIndex !in modes.indices) {
                 unifiedOptions
             } else {
                 modes[modeIndex].options
             }
+        val base = bodyList(advertised, if (showsDualBaseCircuits(codec)) ladder else null) ?: ladder
         val live = includingLiveISO?.trim().orEmpty()
         if (live.isEmpty() || !live.all { it.isDigit() } || live in base) {
             return base

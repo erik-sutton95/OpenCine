@@ -55,6 +55,8 @@ import com.opencapture.monitorui.MonitorAssistTool
 import com.opencapture.monitorui.MonitorFalseColorSelection
 import com.opencapture.monitorui.MonitorParadeMode
 import com.opencapture.monitorui.MonitorScopeGuides
+import com.opencapture.monitorui.MonitorScopeOpacity
+import com.opencapture.monitorui.MONITOR_SCOPE_OPACITY_HELP
 import com.opencapture.monitorui.MonitorVectorscopeZoom
 import com.opencapture.monitorui.MonitorWaveformMode
 import com.opencapture.monitorui.MonitorZebraUnit
@@ -97,6 +99,7 @@ import com.opencapture.opencine.media.MonitorPeakingColor
 import com.opencapture.opencine.media.MonitorPeakingSensitivityScale
 import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.MonitorZebraPaint
+import com.opencapture.opencine.media.MonitorZebraMidtoneTarget
 import com.opencapture.opencine.media.ScopeClipSource
 import com.opencapture.opencine.vocabulary.CameraCommands
 import com.opencapture.opencine.vocabulary.ConnectionPhase
@@ -617,7 +620,14 @@ private fun ZebraAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy, 
             onEnabled = { assist.setZebraMidtone(enabled = !assist.zebraMidtone); changed() },
             onValue = { assist.setZebraMidtone(ire = ZebraEditor.ireFromDisplay(it, assist.zebraUnit, transfer, ceiling)); changed() },
             onColor = { assist.setZebraMidtone(color = MonitorZebraPaint.fromPersisted(it)); changed() },
+            fixedLevel = assist.zebraMidtoneTarget == MonitorZebraMidtoneTarget.MIDDLE_GRAY,
         )
+        MonitorSettingsInlineRow("Midtone marks", com.opencapture.monitorui.MONITOR_ZEBRA_MIDTONE_TARGET_HELP, stacked = true) {
+            MonitorSettingsSegmented(
+                options = MonitorZebraMidtoneTarget.entries.map { it.label },
+                selected = assist.zebraMidtoneTarget.label,
+            ) { label -> assist.updateZebraMidtoneTarget(MonitorZebraMidtoneTarget.fromPersisted(label)); changed() }
+        }
     }
 }
 
@@ -633,10 +643,12 @@ private fun ZebraZoneRow(
     onEnabled: () -> Unit,
     onValue: (Int) -> Unit,
     onColor: (String) -> Unit,
+    /** Marking 18% grey (#470), the level is not the operator's to set. */
+    fixedLevel: Boolean = false,
 ) {
     MonitorSettingsSwitchInlineRow(title = title, help = help, isOn = enabled, onToggle = onEnabled)
     Column(Modifier.padding(start = 14.dp).alpha(if (enabled) 1f else 0.4f)) {
-        MonitorSettingsInlineRow(title = "Threshold") {
+        if (!fixedLevel) MonitorSettingsInlineRow(title = "Threshold") {
             MonitorSettingsValueSlider(
                 value = value.coerceIn(0, maximum),
                 range = 0..maximum,
@@ -666,6 +678,7 @@ private fun WaveformAssistCard(assist: MonitorAssistState, help: OperatorHelpCop
         MonitorSettingsInlineRow("Brightness", help.WAVEFORM_BRIGHTNESS, stacked = true) {
             MonitorSettingsPercentSlider(value = assist.waveBrightness, range = 0..200) { assist.setWaveform(brightness = it); changed() }
         }
+        ScopeOpacityRow(assist, changed)
         ScopeGuideRows(assist.waveGuides) { assist.setWaveform(guides = it); changed() }
     }
 }
@@ -684,6 +697,7 @@ private fun ParadeAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy,
         MonitorSettingsInlineRow("Brightness", help.PARADE_BRIGHTNESS, stacked = true) {
             MonitorSettingsPercentSlider(value = assist.paradeBrightness, range = 0..200) { assist.setParade(brightness = it); changed() }
         }
+        ScopeOpacityRow(assist, changed)
         ScopeGuideRows(assist.paradeGuides) { assist.setParade(guides = it); changed() }
     }
 }
@@ -704,6 +718,8 @@ private fun HistogramAssistCard(assist: MonitorAssistState, reset: () -> Unit, c
         MonitorSettingsInlineRow(title = HistogramAssist.COMPENSATION_TITLE, help = HistogramAssist.COMPENSATION_HELP, stacked = true) {
             CrushClipControl(assist.crushClipCompensation) { assist.setHistogram(compensation = it); changed() }
         }
+        ScopeOpacityRow(assist, changed)
+        ScopeGuideRows(assist.histoGuides) { assist.setHistogram(guides = it); changed() }
     }
 }
 
@@ -721,6 +737,7 @@ private fun VectorscopeAssistCard(assist: MonitorAssistState, help: OperatorHelp
         MonitorSettingsInlineRow("Brightness", help.VECTORSCOPE_BRIGHTNESS, stacked = true) {
             MonitorSettingsPercentSlider(value = assist.vectorBrightness, range = 0..200) { assist.setVectorscope(brightness = it); changed() }
         }
+        ScopeOpacityRow(assist, changed)
     }
 }
 
@@ -742,6 +759,16 @@ private fun CrushClipControl(selected: MonitorCrushClipCompensation, onSelect: (
         options = MonitorCrushClipCompensation.entries.map { it.label to it.compactLabel },
         selectedLabel = selected.label,
     ) { label -> MonitorCrushClipCompensation.entries.firstOrNull { it.label == label }?.let(onSelect) }
+}
+
+/** The plate opacity every scope shares (#469); each scope card shows it, no card's Reset changes it. */
+@Composable
+private fun ScopeOpacityRow(assist: MonitorAssistState, changed: () -> Unit) {
+    MonitorSettingsInlineRow("Opacity", MONITOR_SCOPE_OPACITY_HELP, stacked = true) {
+        MonitorSettingsSegmented(options = MonitorScopeOpacity.entries.map { it.label }, selected = assist.scopeOpacity.label) { label ->
+            MonitorScopeOpacity.entries.firstOrNull { it.label == label }?.let { assist.updateScopeOpacity(it); changed() }
+        }
+    }
 }
 
 @Composable

@@ -20,6 +20,7 @@ import com.opencapture.monitorui.MonitorParadeMode
 import com.opencapture.monitorui.MonitorVectorscopeZoom
 import com.opencapture.monitorui.MonitorScopeStoredCenter
 import com.opencapture.monitorui.MonitorScopeGuides
+import com.opencapture.monitorui.MonitorScopeOpacity
 import com.opencapture.monitorui.MonitorScopePanelMath
 import com.opencapture.monitorui.MonitorRect
 import com.opencapture.opencine.media.MonitorNDFilterNotation
@@ -28,6 +29,9 @@ import com.opencapture.opencine.media.MonitorPeakingColor
 import com.opencapture.opencine.media.MonitorPeakingSense
 import com.opencapture.opencine.media.MonitorPeakingSensitivityScale
 import com.opencapture.opencine.media.MonitorZebraPaint
+import com.opencapture.opencine.media.MonitorZebraMidtoneTarget
+import com.opencapture.opencine.media.MonitorTrafficLightsDisplay
+import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.MonitorCrushClipCompensation
 import com.opencapture.opencine.media.MonitorDesqueezePreset
 import com.opencapture.opencine.media.MonitorDesqueezeDirection
@@ -119,6 +123,13 @@ public class MonitorAssistState(
     public var splitVertical: Boolean by mutableStateOf(true)
         private set
 
+    /**
+     * iOS `splitBoundary` : where the LUT split's divider sits (`MonitorSplitComparison`, #474), set in the
+     * inspector or dragged on the picture. Always inside its range.
+     */
+    public var splitBoundary: Double by mutableDoubleStateOf(com.opencapture.opencine.media.MonitorSplitComparison.CENTERED)
+        private set
+
     /** iOS `lutExposureStops` : input-referred half-stops before the cube. */
     public var lutExposureStops: Double by mutableDoubleStateOf(0.0)
         private set
@@ -201,6 +212,9 @@ public class MonitorAssistState(
     public var zebraMidtoneIRE: Double by mutableDoubleStateOf(55.0)
     public var zebraHighlightColor: MonitorZebraPaint by mutableStateOf(MonitorZebraPaint.WHITE)
     public var zebraMidtoneColor: MonitorZebraPaint by mutableStateOf(MonitorZebraPaint.AMBER)
+    /** What the midtone zebra marks: [zebraMidtoneIRE], or the source's calibrated 18% grey (#470). */
+    public var zebraMidtoneTarget: MonitorZebraMidtoneTarget by mutableStateOf(MonitorZebraMidtoneTarget.LEVEL)
+        private set
 
     public var waveMode: MonitorWaveformMode by mutableStateOf(MonitorWaveformMode.RGB)
     public var waveBrightness: Int by mutableIntStateOf(100)
@@ -217,6 +231,8 @@ public class MonitorAssistState(
     public var paradeCenterPortrait: MonitorScopeStoredCenter? by mutableStateOf<MonitorScopeStoredCenter?>(null)
 
     public var histoTrafficLights: Boolean by mutableStateOf(true)
+    /** The histogram's calibration bands: the waveform's guides, shaded (#469). */
+    public var histoGuides: MonitorScopeGuides by mutableStateOf(MonitorScopeGuides())
     public var histoScale: Double by mutableDoubleStateOf(1.0)
     public var histoCenter: MonitorScopeStoredCenter? by mutableStateOf<MonitorScopeStoredCenter?>(null)
     public var histoCenterPortrait: MonitorScopeStoredCenter? by mutableStateOf<MonitorScopeStoredCenter?>(null)
@@ -228,7 +244,16 @@ public class MonitorAssistState(
     public var vectorCenterPortrait: MonitorScopeStoredCenter? by mutableStateOf<MonitorScopeStoredCenter?>(null)
 
     public var crushClipCompensation: MonitorCrushClipCompensation by mutableStateOf(defaults.crushClipCompensation)
+    /**
+     * How strongly the glass plate behind WAVE, PARADE, HISTO and VECTOR shows (#469). One shared
+     * setting; the traces, graticule and title stay at full strength.
+     */
+    public var scopeOpacity: MonitorScopeOpacity by mutableStateOf(MonitorScopeOpacity.DEFAULT)
+        private set
     public var lightsScale: Double by mutableDoubleStateOf(1.0)
+    /** What LIGHTS draws: lamps, posts or both (the EXPO choice, #470). */
+    public var trafficLightsDisplay: MonitorTrafficLightsDisplay by mutableStateOf(MonitorTrafficLightsDisplay.BOTH)
+        private set
     public var lightsCenter: MonitorScopeStoredCenter? by mutableStateOf<MonitorScopeStoredCenter?>(null)
     public var lightsCenterPortrait: MonitorScopeStoredCenter? by mutableStateOf<MonitorScopeStoredCenter?>(null)
     public var ndScale: Double by mutableDoubleStateOf(1.0)
@@ -322,6 +347,12 @@ public class MonitorAssistState(
         persist()
     }
 
+    /** Moves the split's divider; [save] false while a drag runs, true when it ends. */
+    public fun setSplitBoundary(boundary: Double, save: Boolean = true): Unit {
+        splitBoundary = com.opencapture.opencine.media.MonitorSplitComparison.clamped(boundary)
+        if (save) persist()
+    }
+
     public fun updateLutExposure(stops: Double): Unit {
         val next = MonitorLUTExposureCompensation.snap(stops)
         if (next == lutExposureStops) return
@@ -333,8 +364,16 @@ public class MonitorAssistState(
         when (tool) {
             MonitorAssistTool.LUT -> lutOn = !lutOn
             MonitorAssistTool.PEAK -> peaking = !peaking
-            MonitorAssistTool.FALSE -> falseColor = !falseColor
-            MonitorAssistTool.ZEBRA -> zebra = !zebra
+            // FALSE and ZEBRA both paint exposure over the picture and hide each other when
+            // stacked, so turning one on turns the other off (#470). Peaking stays independent.
+            MonitorAssistTool.FALSE -> {
+                falseColor = !falseColor
+                if (falseColor) zebra = false
+            }
+            MonitorAssistTool.ZEBRA -> {
+                zebra = !zebra
+                if (zebra) falseColor = false
+            }
             MonitorAssistTool.WAVE -> waveform = !waveform
             MonitorAssistTool.PARADE -> parade = !parade
             MonitorAssistTool.HISTO -> histogram = !histogram
@@ -370,7 +409,11 @@ public class MonitorAssistState(
     public fun togglePlayback(tool: MonitorAssistTool): Unit {
         if (tool !in MonitorAssistTool.playbackToolbarCases) return
         playbackVisibleTools =
-            if (tool in playbackVisibleTools) playbackVisibleTools - tool else playbackVisibleTools + tool
+            if (tool in playbackVisibleTools) {
+                playbackVisibleTools - tool
+            } else {
+                playbackVisibleTools + tool - setOfNotNull(exclusiveRival(tool))
+            }
         onPersistPlayback?.invoke(playbackVisibleTools.map { it.name }.toSet())
         onToggle?.invoke(tool, isPlaybackVisible(tool))
     }
@@ -433,7 +476,10 @@ public class MonitorAssistState(
     public fun setFalseColor(scale: MonitorFalseColorSelection = falseColorScale, reference: Boolean = falseColorReference): Unit {
         falseColorScale = scale
         falseColorReference = reference
-        if (reference) falseColor = true
+        if (reference) {
+            falseColor = true
+            zebra = false
+        }
         persist()
     }
 
@@ -454,6 +500,35 @@ public class MonitorAssistState(
         zebraMidtone = enabled
         zebraMidtoneIRE = ire.coerceIn(0.0, 100.0)
         zebraMidtoneColor = color
+        persist()
+    }
+
+    /**
+     * Switches the midtone zebra between the operator's level and 18% grey. A zone still on the
+     * previous target's default colour takes the new target's (amber level, green grey).
+     */
+    public fun updateZebraMidtoneTarget(target: MonitorZebraMidtoneTarget): Unit {
+        if (target == zebraMidtoneTarget) return
+        zebraMidtoneColor = target.paint(switchingFrom = zebraMidtoneColor)
+        zebraMidtoneTarget = target
+        persist()
+    }
+
+    /**
+     * The midtone the zebra stripes on the monitor axis for a source on [transfer]: the operator's
+     * level, or that curve's 18% grey (Swift `effects.zebraMidtoneIRE`).
+     */
+    public fun zebraMidtoneMonitorIRE(
+        transfer: MonitorTransfer,
+        iso: Int? = null,
+        ceiling: ScopeClipSource = com.opencapture.opencine.media.ScopeExposureCeiling.UNOBSERVED,
+    ): Double = zebraMidtoneTarget.monitorIRE(
+        level = zebraMidtoneIRE,
+        middleGrayIRE = MonitorZebraMidtoneTarget.middleGrayIRE(transfer, iso, ceiling),
+    )
+
+    public fun updateTrafficLightsDisplay(value: MonitorTrafficLightsDisplay): Unit {
+        trafficLightsDisplay = value
         persist()
     }
 
@@ -478,10 +553,18 @@ public class MonitorAssistState(
         persist()
     }
 
-    public fun setHistogram(traffic: Boolean = histoTrafficLights, compensation: MonitorCrushClipCompensation = crushClipCompensation, scale: Double = histoScale): Unit {
+    public fun setHistogram(traffic: Boolean = histoTrafficLights, compensation: MonitorCrushClipCompensation = crushClipCompensation, scale: Double = histoScale, guides: MonitorScopeGuides = histoGuides): Unit {
         histoTrafficLights = traffic
         crushClipCompensation = compensation
         histoScale = MonitorScopePanelMath.clampedScale(scale)
+        histoGuides = guides
+        persist()
+    }
+
+    /** Sets the plate opacity shared by every scope (#469) and saves it. No card's Reset changes it. */
+    public fun updateScopeOpacity(value: MonitorScopeOpacity): Unit {
+        if (value == scopeOpacity) return
+        scopeOpacity = value
         persist()
     }
 
@@ -509,13 +592,17 @@ public class MonitorAssistState(
             MonitorAssistTool.ZEBRA -> {
                 updateZebraUnit(MonitorZebraUnit.IRE)
                 setZebraHighlight(enabled = true, ire = defaults.zebraHighlightIRE, color = MonitorZebraPaint.WHITE)
+                zebraMidtoneTarget = MonitorZebraMidtoneTarget.LEVEL
                 setZebraMidtone(enabled = true, ire = 55.0, color = MonitorZebraPaint.AMBER)
             }
             MonitorAssistTool.WAVE -> setWaveform(MonitorWaveformMode.RGB, brightness = 100, guides = MonitorScopeGuides())
             MonitorAssistTool.PARADE -> setParade(MonitorParadeMode.RGB, brightness = 100, guides = MonitorScopeGuides())
-            MonitorAssistTool.HISTO -> setHistogram(traffic = true, compensation = defaults.crushClipCompensation)
+            MonitorAssistTool.HISTO -> setHistogram(traffic = true, compensation = defaults.crushClipCompensation, guides = MonitorScopeGuides())
             MonitorAssistTool.VECTOR -> setVectorscope(MonitorVectorscopeZoom.X1, brightness = 100)
-            MonitorAssistTool.LIGHTS -> setCompensation(defaults.crushClipCompensation)
+            MonitorAssistTool.LIGHTS -> {
+                trafficLightsDisplay = MonitorTrafficLightsDisplay.BOTH
+                setCompensation(defaults.crushClipCompensation)
+            }
             else -> Unit
         }
     }
@@ -658,13 +745,16 @@ public class MonitorAssistState(
             .put("zebraMidtoneIRE", zebraMidtoneIRE)
             .put("zebraHighlightColor", zebraHighlightColor.label)
             .put("zebraMidtoneColor", zebraMidtoneColor.label)
+            .put("zebraMidtoneTarget", zebraMidtoneTarget.label)
             .put("lutArmed", lutOn)
             .put("lutExposureStops", lutExposureStops)
             .put("splitComparison", splitComparison)
             .put("splitVertical", splitVertical)
+            .put("splitBoundary", splitBoundary)
             .put("mirrorHorizontal", mirrorHorizontal)
             .put("mirrorVertical", mirrorVertical)
             .put("crushClipCompensation", crushClipCompensation.raw)
+            .put("scopeOpacity", scopeOpacity.percent)
             .put("waveMode", waveMode.label)
             .put("waveBrightness", waveBrightness)
             .put("waveGuides", encodeGuides(waveGuides))
@@ -678,6 +768,7 @@ public class MonitorAssistState(
             .put("paradeCenter", encodeCenter(paradeCenter))
             .put("paradeCenterPortrait", encodeCenter(paradeCenterPortrait))
             .put("histoTrafficLights", histoTrafficLights)
+            .put("histoGuides", encodeGuides(histoGuides))
             .put("histoScale", histoScale)
             .put("histoCenter", encodeCenter(histoCenter))
             .put("histoCenterPortrait", encodeCenter(histoCenterPortrait))
@@ -687,6 +778,7 @@ public class MonitorAssistState(
             .put("vectorCenter", encodeCenter(vectorCenter))
             .put("vectorCenterPortrait", encodeCenter(vectorCenterPortrait))
             .put("lightsScale", lightsScale)
+            .put("trafficLightsDisplay", trafficLightsDisplay.label)
             .put("lightsCenter", encodeCenter(lightsCenter))
             .put("lightsCenterPortrait", encodeCenter(lightsCenterPortrait))
             .put("ndScale", ndScale)
@@ -740,6 +832,8 @@ public class MonitorAssistState(
         lutExposureStops = MonitorLUTExposureCompensation.snap(obj.optDouble("lutExposureStops", 0.0))
         splitComparison = obj.optBoolean("splitComparison", false)
         splitVertical = obj.optBoolean("splitVertical", true)
+        splitBoundary = com.opencapture.opencine.media.MonitorSplitComparison.clamped(
+            obj.optDouble("splitBoundary", com.opencapture.opencine.media.MonitorSplitComparison.CENTERED))
         mirrorHorizontal = obj.optBoolean("mirrorHorizontal", true)
         mirrorVertical = obj.optBoolean("mirrorVertical", false)
         guideAspect = MonitorGuideAspect.fromPersisted(obj.optString("guideAspect", MonitorGuideAspect.CINEMA.label))
@@ -783,7 +877,9 @@ public class MonitorAssistState(
         zebraMidtoneIRE = obj.optDouble("zebraMidtoneIRE", 55.0)
         zebraHighlightColor = MonitorZebraPaint.fromPersisted(obj.optString("zebraHighlightColor", MonitorZebraPaint.WHITE.label))
         zebraMidtoneColor = MonitorZebraPaint.fromPersisted(obj.optString("zebraMidtoneColor", MonitorZebraPaint.AMBER.label))
+        zebraMidtoneTarget = MonitorZebraMidtoneTarget.fromPersisted(obj.optString("zebraMidtoneTarget", MonitorZebraMidtoneTarget.LEVEL.label))
         crushClipCompensation = MonitorCrushClipCompensation.fromRaw(obj.optInt("crushClipCompensation", defaults.crushClipCompensation.raw))
+        scopeOpacity = MonitorScopeOpacity.fromPersisted(if (obj.has("scopeOpacity")) obj.optInt("scopeOpacity") else null)
         waveMode = MonitorWaveformMode.fromPersisted(obj.optString("waveMode", MonitorWaveformMode.RGB.label))
         waveBrightness = obj.optInt("waveBrightness", 100).coerceIn(0, 200)
         waveGuides = decodeGuides(obj.optJSONObject("waveGuides"))
@@ -797,6 +893,7 @@ public class MonitorAssistState(
         paradeCenter = decodeCenter(obj.optJSONObject("paradeCenter"))
         paradeCenterPortrait = decodeCenter(obj.optJSONObject("paradeCenterPortrait"))
         histoTrafficLights = obj.optBoolean("histoTrafficLights", true)
+        histoGuides = decodeGuides(obj.optJSONObject("histoGuides"))
         histoScale = MonitorScopePanelMath.clampedScale(obj.optDouble("histoScale", 1.0))
         histoCenter = decodeCenter(obj.optJSONObject("histoCenter"))
         histoCenterPortrait = decodeCenter(obj.optJSONObject("histoCenterPortrait"))
@@ -806,6 +903,7 @@ public class MonitorAssistState(
         vectorCenter = decodeCenter(obj.optJSONObject("vectorCenter"))
         vectorCenterPortrait = decodeCenter(obj.optJSONObject("vectorCenterPortrait"))
         lightsScale = MonitorScopePanelMath.clampedScale(obj.optDouble("lightsScale", 1.0))
+        trafficLightsDisplay = MonitorTrafficLightsDisplay.fromPersisted(obj.optString("trafficLightsDisplay", MonitorTrafficLightsDisplay.BOTH.label))
         lightsCenter = decodeCenter(obj.optJSONObject("lightsCenter"))
         lightsCenterPortrait = decodeCenter(obj.optJSONObject("lightsCenterPortrait"))
         ndScale = MonitorScopePanelMath.clampedScale(obj.optDouble("ndScale", 1.0))
@@ -833,6 +931,13 @@ public class MonitorAssistState(
     }
 
     public companion object {
+        /** The exposure overlay that turning [tool] on turns off: FALSE and ZEBRA never stack (#470). */
+        public fun exclusiveRival(tool: MonitorAssistTool): MonitorAssistTool? = when (tool) {
+            MonitorAssistTool.FALSE -> MonitorAssistTool.ZEBRA
+            MonitorAssistTool.ZEBRA -> MonitorAssistTool.FALSE
+            else -> null
+        }
+
         public val defaultPinned: Set<MonitorAssistTool> =
             setOf(MonitorAssistTool.LUT, MonitorAssistTool.PEAK, MonitorAssistTool.MIRROR, MonitorAssistTool.DESQ)
 

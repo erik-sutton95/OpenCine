@@ -6,11 +6,12 @@ import XCTest
 final class MonitorCapturePolicyTests: XCTestCase {
     private func policy(
         enabled: Bool = true, busy: Bool = false, pending: Bool = false, photo: Bool = false,
-        canRecord: Bool = true, recording: Bool? = false, offersMode: Bool = false
+        canRecord: Bool = true, recording: Bool? = false, offersMode: Bool = false,
+        blockedReason: String? = nil
     ) -> MonitorCapturePolicy {
         MonitorCapturePolicy(
             enabled: enabled, busy: busy, pending: pending, photo: photo, canRecord: canRecord,
-            recording: recording, offersMode: offersMode)
+            recording: recording, offersMode: offersMode, blockedReason: blockedReason)
     }
 
     /// ZIA-359: Z offers no mode sheet; a held press recorded in the baseline (a Button fires on release).
@@ -62,6 +63,20 @@ final class MonitorCapturePolicyTests: XCTestCase {
         XCTAssertEqual(policy(pending: true, recording: true).accessibilityLabel, "Stopping recording")
         XCTAssertEqual(policy(offersMode: true).holdAccessibilityLabel, "Shooting mode")
         XCTAssertNil(policy().holdAccessibilityLabel)
+    }
+
+    /// #431: the camera's reason dims a start and is spoken, but a press still sends it: the poll
+    /// can be stale, and a refused start names a fresh reason.
+    func testABlockedStartDimsButStillPresses() {
+        let full = "Not recording: The card is full."
+        XCTAssertEqual(policy(blockedReason: full).opacity, 0.5)
+        XCTAssertEqual(policy(blockedReason: full).tapAction, .press)
+        XCTAssertEqual(policy(blockedReason: full).stateDescription, "Standby. \(full)")
+        XCTAssertEqual(policy(recording: true, blockedReason: full).opacity, 1)
+        XCTAssertEqual(policy(recording: true, blockedReason: full).stateDescription, "Recording")
+        XCTAssertEqual(policy(photo: true, blockedReason: full).opacity, 1)
+        XCTAssertEqual(policy(enabled: false, blockedReason: full).opacity, 0.4)
+        XCTAssertEqual(policy(recording: nil, blockedReason: full).opacity, 1)
     }
 
     func testATapPressesOnlyWhenAdmitted() {

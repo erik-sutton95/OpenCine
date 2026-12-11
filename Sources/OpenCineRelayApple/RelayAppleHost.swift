@@ -43,6 +43,7 @@
         private var hostName = ""
         private var cameraName: String?
         private var servedCameraHost: String?
+        private var extensions: [UInt8: (payload: Data, minimumRevision: Int)] = [:]
         private let queue = DispatchQueue(label: "opc.relay.host", qos: .userInitiated)
 
         @MainActor private final class Binding {
@@ -98,6 +99,10 @@
                 hostName: hostName, cameraName: cameraName, passcode: watcherPasscode,
                 allowsControl: allowsControlRequests)
             guard self.binding === binding else { return }
+            for (kind, value) in extensions {
+                binding.owner.publishExtension(
+                    kind: kind, payload: value.payload, minimumRevision: value.minimumRevision)
+            }
             let source = binding.owner.connectionSource
             do {
                 let parameters = RelayAppleNetwork.parameters(
@@ -352,6 +357,19 @@
         public func declinePendingControl() { binding?.owner.denyControl() }
         public func reclaimControl() { binding?.owner.reclaimControl() }
         public func broadcast(state: Codec.State) { binding?.owner.broadcast(state: state) }
+        /// Publishes the latest value of one extension message to every viewer that declared
+        /// `minimumRevision`, now and on each later join, and keeps it across stop and start
+        /// (see ``RelayHostSession/publishExtension(kind:payload:minimumRevision:)``).
+        /// Returns false for a core or unlisted kind.
+        @discardableResult public func publishExtension(
+            kind: UInt8, payload: Data, minimumRevision: Int
+        ) -> Bool {
+            guard codec.profile.isExtensionKind(kind), minimumRevision > 0 else { return false }
+            extensions[kind] = (payload, minimumRevision)
+            binding?.owner.publishExtension(
+                kind: kind, payload: payload, minimumRevision: minimumRevision)
+            return true
+        }
         public func adoptProfile(_ profile: RelayEncoderProfile) {
             depth = profile.maxInFlightFramesPerPeer
             binding?.owner.adoptFrameDepth(depth)

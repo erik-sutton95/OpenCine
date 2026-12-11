@@ -117,6 +117,8 @@ public struct MonitorImageEffects: Equatable, Sendable {
     public var falseColorPaintsFullFrame = false
     public var splitComparison = false
     public var splitVertical = true
+    /// Where the split's divider sits (`MonitorSplitComparison`): log before it, LUT after it.
+    public var splitBoundary = MonitorSplitComparison.centered
     public var desqueezeFactor: Double = 1
     public var desqueezeHorizontal = true
     public init() {}
