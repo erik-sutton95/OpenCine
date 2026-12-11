@@ -266,6 +266,7 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
         statusHidden = session.zoomDialOpen,
         focusAccessoryMounted = session.mounts(MonitorDisplaySection.FOCUS_ACCESSORY),
         recordBlockedReason = source.record.blockedReason,
+        recordingBorder = session.recordingBorder,
         picture = {
             CompositionLocalProvider(LocalMonitorOperatorChromeEdit provides chromeEdit) {
                 Box(Modifier.matchParentSize().then(if (command) Modifier.alpha(0f) else Modifier)) { picture() }

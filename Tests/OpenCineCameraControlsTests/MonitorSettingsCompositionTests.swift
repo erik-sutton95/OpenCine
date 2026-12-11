@@ -242,6 +242,19 @@ final class MonitorSettingsCompositionTests: XCTestCase {
         XCTAssertEqual(published(borrowed: true).display.hdr?.help, "SIMULATED hdr")
     }
 
+    /// The REC border switch shares the Panel card: an app that stores it gets the card even
+    /// without an HDR choice, and a host's own switch wins over the display owner's.
+    func testTheRecordingBorderSwitchShowsThePanelCardWithoutHDR() {
+        let toggle = MonitorSettingsToggle(value: binding, help: MonitorSettingsCopy.recordingBorder)
+        let without = published(borrowed: true, hdr: false)
+        XCTAssertEqual(without.withRecordingBorder(nil).rows(.display, library: false), [.displaySections])
+        let offered = without.withRecordingBorder(toggle)
+        XCTAssertEqual(offered.rows(.display, library: false), [.hdrPanel, .displaySections])
+        XCTAssertEqual(offered.display.recordingBorder?.help, MonitorSettingsCopy.recordingBorder)
+        let hosted = published(borrowed: true).withRecordingBorder(.init(value: binding, help: "SIMULATED host"))
+        XCTAssertEqual(hosted.withRecordingBorder(toggle).display.recordingBorder?.help, "SIMULATED host")
+    }
+
     /// The shared scene's settings are the same typed domains a host composes: connection rows,
     /// the common Controls copy, and Help & Feedback over the shell's report and diagnostics.
     /// A2-78: one Processing card on the Link tab, after the connection and before the saved

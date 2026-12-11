@@ -15,6 +15,11 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
     public var live: MonitorDisplayChrome { didSet { preferences.live = live } }
     public var clean: MonitorDisplayChrome { didSet { preferences.clean = clean } }
     public var command: MonitorDisplayChrome { didSet { preferences.command = command } }
+    /// The REC border around the screen while recording, in every DISP mode. On by default; it is
+    /// stored only by an app that offers the switch (`offersRecordingBorderSwitch`).
+    public var recordingBorder: Bool { didSet { preferences.recordingBorder = recordingBorder } }
+    /// Whether Settings > Display offers the REC border switch.
+    public var offersRecordingBorderSwitch: Bool { preferences.offersRecordingBorder }
     /// The one landing-tab rule (A2-84): Settings opens on the tab the operator last chose in this
     /// app run, Link at first, whichever entry opens it (home, the monitor, a cover rehost). Only
     /// the chrome editor's Done picks a tab, Display, the page it returns to.
@@ -75,6 +80,7 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
         sleep: @escaping @MainActor (Duration) async -> Void = hostSleepUntilCancelled(for:)) {
         self.shell = shell; self.assist = assist; preferences = display; self.sleep = sleep
         live = display.live; clean = display.clean; command = display.command
+        recordingBorder = display.recordingBorder
     }
 
     public var mode: MonitorDisplayMode { commandShown ? .command : assist.clean ? .clean : .live }

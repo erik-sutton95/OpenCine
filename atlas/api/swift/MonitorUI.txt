@@ -399,6 +399,7 @@ init MonitorOperatorSafetySettings(recordConfirmation: SwiftUI.Binding<Swift.Boo
 init MonitorPage(safeArea: SwiftUI.EdgeInsets, navigationWidth: CoreGraphics.CGFloat, heading: MonitorPageHeading, backLabel: Swift.String, back: () -> Swift.Void, navigation: (Swift.Bool) -> Navigation, detail: (Swift.Bool) -> Detail)<Navigation, Detail where Navigation : SwiftUI.View, Detail : SwiftUI.View>
 init MonitorPageHeading(brand: Swift.String, title: Swift.String)
 init MonitorPanelSettings(hdrDisplay: SwiftUI.Binding<Swift.Bool>, help: Swift.String, feedback: () -> Swift.Void)
+init MonitorPanelSettings(hdrDisplay: SwiftUI.Binding<Swift.Bool>?, help: Swift.String, recordingBorder: SwiftUI.Binding<Swift.Bool>?, recordingBorderHelp: Swift.String, feedback: () -> Swift.Void)
 init MonitorPeakingMenu(options: SwiftUI.Binding<OpenCineMedia.MonitorPeakingOptions>, colors: [MonitorSettingsColorDot<OpenCineMedia.MonitorPeakingColor>], sensitivityHelp: Swift.String, colorHelp: Swift.String, compact: Swift.Bool, feedback: () -> Swift.Void)
 init MonitorPhotoFilmstrip(items: [Item], selected: ID, keyOf: (Item) -> ID, enabled: Swift.Bool, label: (Item) -> Swift.String, select: (ID) -> Swift.Void, thumbnail: (Item) -> Thumbnail)<Item, ID, Thumbnail where ID : Swift.Hashable, Thumbnail : SwiftUI.View>
 init MonitorPictureFocusInteraction(locked: Swift.Bool, current: () -> Swift.Bool, tap: (CoreFoundation.CGPoint) -> Swift.Void, toggleLock: () -> Swift.Void)

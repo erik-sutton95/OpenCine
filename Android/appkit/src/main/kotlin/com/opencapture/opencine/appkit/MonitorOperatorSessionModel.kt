@@ -37,6 +37,16 @@ public class MonitorOperatorSessionModel(
     public var command: MonitorDisplayChrome
         get() = commandValue
         set(value) { commandValue = value; preferences.command = value }
+    private var recordingBorderValue by mutableStateOf(preferences.recordingBorder)
+    /**
+     * The REC border around the screen while recording, in every DISP mode. On by default; it is stored only
+     * by an app that offers the switch ([offersRecordingBorderSwitch]).
+     */
+    public var recordingBorder: Boolean
+        get() = recordingBorderValue
+        set(value) { recordingBorderValue = value; preferences.recordingBorder = value }
+    /** Whether Settings > Display offers the REC border switch. */
+    public val offersRecordingBorderSwitch: Boolean get() = preferences.offersRecordingBorder
     /**
      * The one landing-tab rule (A2-84): Settings opens on the tab the operator last chose in this app
      * run, Link at first, whichever entry opens it (home, the monitor, a cover rehost). Only the chrome

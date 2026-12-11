@@ -30,9 +30,26 @@ public fun MonitorOperatorSafetySettings(
 @Composable
 public fun MonitorPanelSettings(hdrDisplay: Boolean, help: String,
     onChange: (Boolean) -> Unit, feedback: () -> Unit = {}) {
+    MonitorPanelSettings(hdrDisplay, help, onChange, null, "", {}, feedback)
+}
+
+/** The Panel card's optional rows: HDR display, then the REC border switch (Swift `MonitorPanelSettings`). */
+@Composable
+public fun MonitorPanelSettings(hdrDisplay: Boolean?, help: String, onChange: (Boolean) -> Unit,
+    recordingBorder: Boolean?, recordingBorderHelp: String, onRecordingBorder: (Boolean) -> Unit,
+    feedback: () -> Unit = {}) {
     MonitorSettingsRowCard(title = "Panel") {
-        MonitorSettingsSwitchInlineRow(title = "HDR display", help = help, showTopDivider = false, isOn = hdrDisplay) {
-            feedback(); onChange(!hdrDisplay)
+        if (hdrDisplay != null) {
+            MonitorSettingsSwitchInlineRow(title = "HDR display", help = help, showTopDivider = false, isOn = hdrDisplay) {
+                feedback(); onChange(!hdrDisplay)
+            }
+        }
+        if (recordingBorder != null) {
+            MonitorSettingsSwitchInlineRow(title = "Recording Border", help = recordingBorderHelp,
+                showTopDivider = hdrDisplay != null, isOn = recordingBorder,
+                testTag = "monitor.settings.display.recordingBorder") {
+                feedback(); onRecordingBorder(!recordingBorder)
+            }
         }
     }
 }

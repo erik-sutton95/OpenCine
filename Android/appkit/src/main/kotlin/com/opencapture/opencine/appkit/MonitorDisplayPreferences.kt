@@ -219,11 +219,16 @@ public class MonitorDisplayPreferences(
     private val storage: SharedPreferences,
     private val keys: Keys,
 ) {
-    /** [command] is present only for an app whose sources offer DISP 3. */
-    public data class Keys(public val live: String, public val clean: String, public val command: String? = null) {
+    /**
+     * [command] is present only for an app whose sources offer DISP 3. [recordingBorder] stores the REC
+     * border switch; without it the border stays on and Settings offers no switch.
+     */
+    public data class Keys(public val live: String, public val clean: String, public val command: String? = null,
+        public val recordingBorder: String? = null) {
         init {
             require(live.isNotEmpty() && clean.isNotEmpty() && live != clean)
             require(command == null || command.isNotEmpty() && command != live && command != clean)
+            require(recordingBorder == null || recordingBorder.isNotEmpty() && recordingBorder !in listOf(live, clean, command))
         }
     }
 
@@ -237,6 +242,17 @@ public class MonitorDisplayPreferences(
     public var command: MonitorDisplayChrome
         get() = MonitorDisplayChrome.fromJson(keys.command?.let { storage.getString(it, null) }, MonitorDisplayChrome.liveDefaults)
         set(value) { keys.command?.let { storage.edit().putString(it, value.toJson()).apply() } }
+
+    /** Whether the app stores the REC border switch, so Settings can offer it. */
+    public val offersRecordingBorder: Boolean get() = keys.recordingBorder != null
+
+    /**
+     * The red frame around the screen while the camera records. On unless the operator turned it off;
+     * an app without a key always shows it and stores nothing.
+     */
+    public var recordingBorder: Boolean
+        get() = keys.recordingBorder?.let { storage.getBoolean(it, true) } ?: true
+        set(value) { keys.recordingBorder?.let { storage.edit().putBoolean(it, value).apply() } }
 
     /** Whether [mode] has a stored layout, for an app that seeds one from an older store once. */
     public fun hasStoredLayout(mode: MonitorDisplayMode): Boolean {

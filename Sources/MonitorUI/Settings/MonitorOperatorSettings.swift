@@ -37,17 +37,33 @@ public struct MonitorOperatorSafetySettings: View {
 
 /// A panel preference changes the monitor display, independently of camera capture settings.
 public struct MonitorPanelSettings: View {
-    @Binding private var hdrDisplay: Bool
+    private let hdrDisplay: Binding<Bool>?
     private let help: String
+    private let recordingBorder: Binding<Bool>?
+    private let recordingBorderHelp: String
     private let feedback: () -> Void
 
     public init(hdrDisplay: Binding<Bool>, help: String, feedback: @escaping () -> Void = {}) {
-        self._hdrDisplay = hdrDisplay; self.help = help; self.feedback = feedback
+        self.init(hdrDisplay: Optional(hdrDisplay), help: help, recordingBorder: nil, recordingBorderHelp: "",
+            feedback: feedback)
+    }
+    /// The Panel card's optional rows: HDR display, then the REC border switch.
+    public init(hdrDisplay: Binding<Bool>?, help: String, recordingBorder: Binding<Bool>?,
+        recordingBorderHelp: String, feedback: @escaping () -> Void = {}) {
+        self.hdrDisplay = hdrDisplay; self.help = help; self.recordingBorder = recordingBorder
+        self.recordingBorderHelp = recordingBorderHelp; self.feedback = feedback
     }
     public var body: some View {
         MonitorSettingsRowCard(title: "Panel") {
-            MonitorSettingsSwitchInlineRow(title: "HDR display", help: help, showTopDivider: false,
-                isOn: hdrDisplay, feedback: feedback) { hdrDisplay.toggle() }
+            if let hdrDisplay {
+                MonitorSettingsSwitchInlineRow(title: "HDR display", help: help, showTopDivider: false,
+                    isOn: hdrDisplay.wrappedValue, feedback: feedback) { hdrDisplay.wrappedValue.toggle() }
+            }
+            if let recordingBorder {
+                MonitorSettingsSwitchInlineRow(title: "Recording Border", help: recordingBorderHelp,
+                    showTopDivider: hdrDisplay != nil, isOn: recordingBorder.wrappedValue,
+                    feedback: feedback) { recordingBorder.wrappedValue.toggle() }
+            }
         }
     }
 }

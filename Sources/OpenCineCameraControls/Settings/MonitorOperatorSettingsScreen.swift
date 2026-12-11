@@ -145,7 +145,16 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         }
     }
 
-    private func page(_ source: MonitorOperatorSettingsConfiguration<Looks>, safeArea: EdgeInsets) -> some View {
+    /// The display owner's REC border switch, when the app stores it.
+    private var recordingBorderToggle: MonitorSettingsToggle? {
+        guard operatorSession.offersRecordingBorderSwitch else { return nil }
+        let session = operatorSession
+        return MonitorSettingsToggle(value: Binding(get: { session.recordingBorder }, set: { session.recordingBorder = $0 }),
+            help: MonitorSettingsCopy.recordingBorder)
+    }
+
+    private func page(_ configured: MonitorOperatorSettingsConfiguration<Looks>, safeArea: EdgeInsets) -> some View {
+        let source = configured.withRecordingBorder(recordingBorderToggle)
         let hasLibrary = library != nil
         return MonitorSettingsPage(safeArea: safeArea, brand: brand, selection: selectedTab,
             tabs: source.tabs(library: hasLibrary), isLive: source.isLive, phaseLabel: source.phase,
@@ -267,8 +276,10 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         _ source: MonitorOperatorSettingsConfiguration<Looks>) -> some View {
         switch row {
         case .hdrPanel:
-            if let hdr = source.display.hdr {
-                MonitorPanelSettings(hdrDisplay: hdr.value, help: hdr.help, feedback: source.feedback)
+            if source.display.hdr != nil || source.display.recordingBorder != nil {
+                MonitorPanelSettings(hdrDisplay: source.display.hdr?.value, help: source.display.hdr?.help ?? "",
+                    recordingBorder: source.display.recordingBorder?.value,
+                    recordingBorderHelp: source.display.recordingBorder?.help ?? "", feedback: source.feedback)
             }
         case .displaySections:
             MonitorOperatorDisplaySections(modes: operatorSession.modes, chrome: displayValue, assist: assist,
