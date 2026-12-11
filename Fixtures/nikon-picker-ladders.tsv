@@ -25,7 +25,7 @@ ladder	still.iris	f/1.2	f/1.4	f/1.8	f/2.0	f/2.2	f/2.5	f/2.8	f/3.2	f/3.5	f/4.0	f/
 ladder	still.drive	Single	Continuous L	Continuous H	Continuous H+	C15	C30	C60	C120
 ladder	still.appTimer	Off	1s	2s	3s	5s	10s	20s	30s	60s
 ladder	still.focusMode	AF-S	AF-C	AF-A	MF
-ladder	still.focusArea	Pinpoint	Single	Dyn-S	Dyn-M	Dyn-L	Wide-S	Wide-L	3D tracking	Auto
+ladder	still.focusArea	Pinpoint	Single	Dyn-S	Dyn-M	Dyn-L	Wide-S	Wide-L	Wide-C1	Wide-C2	3D tracking	Auto
 ladder	still.focusSubject	Off	Auto	People	Animal	Vehicle	Bird	Airplane
 ladder	still.mode	Auto	P	S	A	M
 ladder	still.userMode	P	S	A	M

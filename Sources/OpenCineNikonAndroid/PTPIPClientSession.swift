@@ -1885,9 +1885,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
             case .operationRejected, .unsupportedProperty:
                 // A per-codec movie tone property is optional: a body without it keeps the tone
                 // unknown and must not degrade the whole refresh. So is the video card slot,
-                // which Z fc does not have.
+                // which Z fc does not have, and each stills AF-area property: a first-generation
+                // body has only 0x501C, every later one only 0xD05D.
                 return NikonMovieToneCapability.toneProperties.contains(property)
                     || property == .movieRecordDestination
+                    || property == .focusMeteringMode || property == .stillFocusMeteringMode
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
@@ -2238,16 +2240,22 @@ public final class PTPIPClientSession: @unchecked Sendable {
     private func refreshAndroidFocusAreaDescriptor() throws {
         androidControlCatalog.focusAreas = []
         let photography = androidPrefersPhotographyChrome
+        // A first-generation body describes its stills AF areas on 0x501C.
+        let firstGeneration = androidPropertySnapshot.stillFocusAreaProperty == .focusMeteringMode
         androidControlCatalog.focusAreas = try descriptorModesWithZRFallback(
             fallback: AndroidNikonZRControlFallback.focusAreas
         ) {
             let raw = try descriptorEnumValues(
-                photography ? .stillFocusMeteringMode : .movieFocusMeteringMode,
+                photography
+                    ? (firstGeneration ? .focusMeteringMode : .stillFocusMeteringMode)
+                    : .movieFocusMeteringMode,
                 valueByteCount: 2)
             return uniqueUInt16Modes(raw) { value in
                 let label =
                     photography
-                    ? PTPCameraPropertyDecoders.stillFocusArea(value)
+                    ? (firstGeneration
+                        ? PTPCameraPropertyDecoders.firstGenerationStillFocusArea(value)
+                        : PTPCameraPropertyDecoders.stillFocusArea(value))
                     : PTPCameraPropertyDecoders.movieFocusArea(value)
                 return label.hasPrefix("0x") ? nil : label
             }

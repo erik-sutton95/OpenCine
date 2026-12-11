@@ -50,8 +50,8 @@ object StillPickerLadders {
      */
     val FOCUS_AREA_OPTIONS: List<String> =
         listOf(
-            "Pinpoint", "Single", "Dyn-S", "Dyn-M", "Dyn-L", "Wide-S", "Wide-L",
-            "3D tracking", "Auto",
+            "Pinpoint", "Single", "Dyn-S", "Dyn-M", "Dyn-L", "Wide-S", "Wide-L", "Wide-C1",
+            "Wide-C2", "3D tracking", "Auto",
         )
 
     val FOCUS_SUBJECT_OPTIONS: List<String> =

@@ -449,6 +449,12 @@ public struct PTPCameraPropertyWrite: Equatable, Sendable {
             // not advertise the property at all.
             return nil
         }
+        if control == .stillFocusArea, snapshot.stillFocusAreaProperty == .focusMeteringMode,
+            let write = request(control: control, label: label)
+        {
+            // A first-generation body keeps its stills AF area in the standard 0x501C.
+            return PTPCameraPropertyWrite(property: .focusMeteringMode, data: write.data)
+        }
         return request(control: control, label: label)
     }
 
@@ -1118,15 +1124,21 @@ public enum PTPCameraPropertyDecoders {
     /// `0x8033` is Nikon's **subject-tracking AF area**, a different setting from
     /// subject *detection* (`MovieAFSubjectDetection`: People / Animal / Vehicle …). The bare
     /// "Subject" this used to read made the two look like the same control in adjacent picker
-    /// tabs (#274); the label now names the AF-area mode the body names.
+    /// tabs (#274); the label now names the AF-area mode the body names. `0x801A`/`0x801B` and
+    /// `0x8020`/`0x8021` are the people and animal variants of Wide-L and Auto on the Z 6II,
+    /// Z 7II, Z 30 and Z fc (Nikon MTP spec, Z 6II).
     public static func movieFocusArea(_ raw: UInt16) -> String {
         switch raw {
         case 0x8010: "Single"
         case 0x8011: "Auto"
         case 0x8018: "Wide-S"
         case 0x8019: "Wide-L"
+        case 0x801A: "Wide-L (people)"
+        case 0x801B: "Wide-L (animal)"
         case 0x801E: "Wide-C1"
         case 0x801F: "Wide-C2"
+        case 0x8020: "Auto (people)"
+        case 0x8021: "Auto (animal)"
         case 0x8033: "Subject tracking"
         default: hex(UInt32(raw))
         }
@@ -1144,7 +1156,7 @@ public enum PTPCameraPropertyDecoders {
     /// shared positions via the movie map.
     public static func stillFocusAreaCode(for label: String) -> UInt16? {
         switch label {
-        case "Dyn-S": 0x0002
+        case "Dyn-S", "Dynamic": 0x0002
         case "3D tracking": 0x8012
         case "Dyn-M": 0x8013
         case "Dyn-L": 0x8014
@@ -1160,8 +1172,12 @@ public enum PTPCameraPropertyDecoders {
         case "Auto": 0x8011
         case "Wide-S": 0x8018
         case "Wide-L": 0x8019
+        case "Wide-L (people)": 0x801A
+        case "Wide-L (animal)": 0x801B
         case "Wide-C1": 0x801E
         case "Wide-C2": 0x801F
+        case "Auto (people)": 0x8020
+        case "Auto (animal)": 0x8021
         case "Subject tracking": 0x8033
         default: nil
         }
@@ -1428,6 +1444,13 @@ public enum PTPCameraPropertyDecoders {
         case 0x8017: "Pinpoint"
         default: movieFocusArea(raw)
         }
+    }
+
+    /// `FocusMeteringMode` (0x501C, UINT16), the stills AF-area mode of the Z 5, Z 6, Z 7 and
+    /// Z 50. They have one dynamic-area size, so `0x0002` reads "Dynamic" rather than "Dyn-S"
+    /// (Nikon MTP spec, Z 6).
+    public static func firstGenerationStillFocusArea(_ raw: UInt16) -> String {
+        raw == 0x0002 ? "Dynamic" : stillFocusArea(raw)
     }
 
     /// Exposure bias as ±EV from INT16 thousandths-of-EV when that packing is used.
@@ -1728,6 +1751,8 @@ extension PTPCameraPropertyDecoders {
                 label = stillFocusModeD061(UInt8(truncatingIfNeeded: raw))
             case .stillFocusMeteringMode:
                 label = stillFocusArea(UInt16(truncatingIfNeeded: raw))
+            case .focusMeteringMode:
+                label = firstGenerationStillFocusArea(UInt16(truncatingIfNeeded: raw))
             case .afSubjectDetection:
                 label = movieAFSubject(UInt8(truncatingIfNeeded: raw))
             case .whiteBalance:
@@ -1843,11 +1868,13 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         evIndicatorLit: Bool? = nil,
         movieTones: [PTPPropertyCode: NikonMovieTone] = [:],
         stillsCardShots: Int? = nil,
-        movieRecordSlot: Int? = nil
+        movieRecordSlot: Int? = nil,
+        stillFocusAreaProperty: PTPPropertyCode? = nil
     ) {
         self.movieTones = movieTones
         self.stillsCardShots = stillsCardShots
         self.movieRecordSlot = movieRecordSlot
+        self.stillFocusAreaProperty = stillFocusAreaProperty
         self.iso = iso
         self.baseISO = baseISO
         self.isoAuto = isoAuto
@@ -2009,6 +2036,10 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     /// The slot the body records video to, 1 or 2 (`MovieRecordDestination` 0xD0A3). An empty
     /// chosen slot makes the body record to the other card. nil when the body does not report it.
     public let movieRecordSlot: Int?
+    /// The property that last reported the stills AF area: `focusMeteringMode` (0x501C) on a
+    /// first-generation body, `stillFocusMeteringMode` (0xD05D) on later ones. Stills AF-area
+    /// writes and option reads go to the same property.
+    public let stillFocusAreaProperty: PTPPropertyCode?
     /// Photo image area (sensor crop) from `CaptureAreaCrop`.
     public let imageArea: StillImageArea?
     /// NEF (RAW) recording compression from `RawCompressionType`.
@@ -2247,7 +2278,13 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         case .stillFocusMeteringMode where bytes.count >= 2:
             return replacing(
                 focusArea: PTPCameraPropertyDecoders.stillFocusArea(
-                    ByteCoding.readUInt16LE(bytes, at: 0)))
+                    ByteCoding.readUInt16LE(bytes, at: 0)),
+                stillFocusAreaProperty: .stillFocusMeteringMode)
+        case .focusMeteringMode where bytes.count >= 2:
+            return replacing(
+                focusArea: PTPCameraPropertyDecoders.firstGenerationStillFocusArea(
+                    ByteCoding.readUInt16LE(bytes, at: 0)),
+                stillFocusAreaProperty: .focusMeteringMode)
         case .whiteBalance where bytes.count >= 2:
             // The STILLS white balance (0x5005), kept apart from the movie one. Both used to land
             // in `wbMode`, last writer winning — so a stills-WB event during the record burst
@@ -2322,7 +2359,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         clearsStillToneMode: Bool = false,
         movieTone: (property: PTPPropertyCode, tone: NikonMovieTone?)? = nil,
         stillsCardShots: Int?? = nil,
-        movieRecordSlot: Int?? = nil
+        movieRecordSlot: Int?? = nil,
+        stillFocusAreaProperty: PTPPropertyCode? = nil
     ) -> PTPCameraPropertySnapshot {
         var tones = movieTones
         if let movieTone { tones[movieTone.property] = movieTone.tone }
@@ -2381,7 +2419,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             evIndicatorLit: evIndicatorLit ?? self.evIndicatorLit,
             movieTones: tones,
             stillsCardShots: stillsCardShots ?? self.stillsCardShots,
-            movieRecordSlot: movieRecordSlot ?? self.movieRecordSlot
+            movieRecordSlot: movieRecordSlot ?? self.movieRecordSlot,
+            stillFocusAreaProperty: stillFocusAreaProperty ?? self.stillFocusAreaProperty
         )
     }
 

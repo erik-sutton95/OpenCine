@@ -207,6 +207,9 @@ public enum PTPPropertyCode: UInt32, Sendable {
     /// Release / drive mode (`PTP_DPC_StillCaptureMode`).
     case stillCaptureMode = 0x5013
     case burstNumber = 0x5018
+    /// The stills AF-area mode on first-generation bodies (Z 5, Z 6, Z 7, Z 50), the standard
+    /// `FocusMeteringMode` (UINT16). Later bodies use `stillFocusMeteringMode` (0xD05D) instead.
+    case focusMeteringMode = 0x501C
     case stillFocusMode = 0xD061
     case stillFocusMeteringMode = 0xD05D
     case stillISOAutoControl = 0xD054
