@@ -17,6 +17,7 @@ import com.opencapture.opencine.appkit.MonitorMediaLibraryModel
 import com.opencapture.opencine.appkit.settingsCacheSource
 import com.opencapture.opencine.appkit.MonitorSettingsCacheModel
 import com.opencapture.opencine.appkit.MonitorSettingsCacheSource
+import com.opencapture.opencine.media.MediaCacheLimit
 
 /** One presentation owner serves production setup and a public-session scene. */
 @Composable
@@ -66,6 +67,8 @@ public fun MonitorOperatorCacheSettings(
     readFailureLabel: String = "Could not read the cache.",
     clearFailureLabel: String = "Could not clear the cache. Try again.",
     summaryColor: Color = MonitorPalette.accent,
+    cacheLimit: MediaCacheLimit? = null,
+    onCacheLimit: ((MediaCacheLimit) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val model = remember { MonitorSettingsCacheModel(scope) }
@@ -77,7 +80,8 @@ public fun MonitorOperatorCacheSettings(
             formatBytes?.invoke(bytes) ?: formatCacheSize(bytes)
         } ?: checkingLabel,
         clearing = value.clearing, cacheHelp = cacheHelp, scopeHelp = scopeHelp, clearHelp = clearHelp,
-        onCacheOriginals = onCacheOriginals, clear = model::requestClear, feedback = feedback)
+        onCacheOriginals = onCacheOriginals, clear = model::requestClear, feedback = feedback,
+        cacheLimit = cacheLimit, onCacheLimit = onCacheLimit)
     value.clearSummary?.let { Text(it, color = summaryColor) }
     if (value.readFailed || value.clearFailed) Text(value.failure ?: if (value.clearFailed) clearFailureLabel else readFailureLabel,
         color = MonitorPalette.accent)

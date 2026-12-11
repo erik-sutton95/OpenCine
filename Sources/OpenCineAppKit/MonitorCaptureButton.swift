@@ -17,6 +17,7 @@
         private let takePhoto: () -> Void
         private let openMode: (() -> Void)?
         private let pressSignal: Int
+        private let blockedReason: String?
         @State private var confirmOpen = false
         @State private var approved: MonitorControlModel.RecordEditor?
 
@@ -26,7 +27,8 @@
             confirm: Bool = false, haptics: Bool = true,
             takePhoto: @escaping () -> Void = {},
             openMode: (() -> Void)? = nil,
-            pressSignal: Int = 0
+            pressSignal: Int = 0,
+            blockedReason: String? = nil
         ) {
             self.control = control
             self.diameter = diameter
@@ -38,6 +40,7 @@
             self.takePhoto = takePhoto
             self.openMode = openMode
             self.pressSignal = pressSignal
+            self.blockedReason = blockedReason
         }
 
         private var editor: MonitorControlModel.RecordEditor? {
@@ -46,7 +49,8 @@
         private var policy: MonitorCapturePolicy {
             MonitorCapturePolicy(
                 enabled: enabled, busy: busy, pending: control.recordPending, photo: photo,
-                canRecord: editor != nil, recording: control.isRecording, offersMode: openMode != nil)
+                canRecord: editor != nil, recording: control.isRecording, offersMode: openMode != nil,
+                blockedReason: blockedReason)
         }
         private var interactive: Bool { policy.pressAdmitted }
         private var recording: Bool { control.isRecording == true }

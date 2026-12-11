@@ -18,6 +18,12 @@ public enum NativeCameraSessionError: Error, LocalizedError {
         default: return false
         }
     }
+    /// True when OpenSession was refused because the body is recording a movie (#429): the take
+    /// is safe and the camera opens a session again when it ends.
+    public static func isCameraRecording(_ error: any Error) -> Bool {
+        if case NativeCameraSessionError.cameraRecording = error { return true }
+        return false
+    }
     case noHost
     case connectionFailed(String)
     case connectionClosed
@@ -35,6 +41,9 @@ public enum NativeCameraSessionError: Error, LocalizedError {
     case pairingRejected
     case pairingChallengeUnavailable
     case savedProfileRequired
+    /// OpenSession answered Access_Denied: the body is recording and opens no session until the
+    /// take ends (Nikon MTP spec (ZR), section 6.2). Not a failure; the recovery waits for the take.
+    case cameraRecording
 
     public var errorDescription: String? {
         switch self {
@@ -72,6 +81,8 @@ public enum NativeCameraSessionError: Error, LocalizedError {
                 "The Nikon did not provide a pairing code. Restart Connect to PC on the camera, then pair again."
         case .savedProfileRequired:
             return "The camera requires first-time pairing before app control can start."
+        case .cameraRecording:
+            return "The camera is recording. It reconnects when the take ends."
         }
     }
 }

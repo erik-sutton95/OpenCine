@@ -26,6 +26,10 @@ class NikonPickerLadderVectorTest {
             "focus.afMode" to FocusPickerPolicy.afModeOptions,
             "focus.area" to FocusPickerPolicy.areaOptions,
             "focus.subject" to FocusPickerPolicy.subjectOptions,
+            "focus.afSpeed" to NikonMovieAutofocus.speedOptions,
+            "focus.afSpeedApply" to NikonMovieAutofocus.applyOptions,
+            "focus.afTracking" to NikonMovieAutofocus.trackingSensitivityOptions,
+            "focus.touchStyle" to TouchFocusStyle.entries.map { it.label },
             "still.iso" to StillPickerLadders.ISO_OPTIONS,
             "still.shutter" to StillPickerLadders.SHUTTER_OPTIONS,
             "still.iris" to StillPickerLadders.IRIS_OPTIONS,
@@ -51,6 +55,9 @@ class NikonPickerLadderVectorTest {
             "focus.afMode" to FocusPickerPolicy.AF_MODE_BASE,
             "focus.area" to FocusPickerPolicy.AREA_BASE,
             "focus.subject" to FocusPickerPolicy.SUBJECT_BASE,
+            "focus.afSpeed" to NikonMovieAutofocus.SPEED_BASE,
+            "focus.afSpeedApply" to NikonMovieAutofocus.APPLY_BASE,
+            "focus.afTracking" to NikonMovieAutofocus.TRACKING_SENSITIVITY_BASE,
         )
 
     @Test

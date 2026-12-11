@@ -15,6 +15,8 @@ struct MonitorSettingsCopyParityTests {
             encoding: .utf8)
         #expect(kotlin.contains("\"\(MonitorSettingsCopy.automaticReports)\""))
         #expect(kotlin.contains("\"\(MonitorSettingsCopy.keepScreenAwake)\""))
+        #expect(kotlin.contains("\"\(MonitorSettingsCopy.recordingBorder)\""))
+        #expect(kotlin.contains("\"\(MonitorSettingsCopy.deviceBattery)\""))
     }
 
     /// A2-31: one HDR display help for every app; only the camera mode it is not differs.

@@ -1,4 +1,5 @@
 #if os(iOS)
+import MonitorPresentation
 import OpenCineMedia
 import SwiftUI
 
@@ -10,8 +11,8 @@ public enum MonitorWaveformAxis {
     /// Tight floor - just enough that the 0 stroke is not clipped.
     public static let bottomPad: CGFloat = 2
     public static let sidePad: CGFloat = 6
-    /// Dotted safe-border guides, 5 IRE in from 0 and 100.
-    public static let bufferIRE = 5.0
+    /// Dotted safe-border guides, 5 IRE in from 0 and 100 (the histogram's bands use the same).
+    public static let bufferIRE = MonitorScopeGuides.safeBorderIRE
     /// Finger jitter that still counts as "hold for options", not a drag.
     public static let optionsDragSlop: CGFloat = 8
     public static let crushClipDash: [CGFloat] = [3, 3]
