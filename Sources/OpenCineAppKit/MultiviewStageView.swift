@@ -194,6 +194,7 @@
                     .position(x: layout.record.midX, y: layout.record.midY)
             }
             .frame(width: viewport.width, height: viewport.height)
+            .environment(\.monitorLargeScreen, layout.tablet)
             .background(MonitorTheme.canvas)
             .modifier(backdrop)
             .overlay { floatingPopups }
@@ -833,9 +834,10 @@
         let percent: Int?
         var bars: Int? = nil
         var barCount: Int = 5
+        @Environment(\.monitorLargeScreen) private var largeScreen
 
         var body: some View {
-            let tablet = HostDevice.current.isLargeScreen
+            let tablet = MonitorHostDevice.isLargeScreen(window: largeScreen)
             Group {
                 if let bars {
                     MonitorGaugeBars(

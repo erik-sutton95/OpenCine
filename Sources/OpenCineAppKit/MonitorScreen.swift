@@ -88,6 +88,9 @@
                     .frame(width: layout.viewport.width, height: layout.viewport.height)
                     .zIndex(30).animation(.easeOut(duration: 0.2), value: presentation.recovering)
             }
+            // The window decides phone or tablet chrome for everything inside: a folding phone open
+            // takes the tablet layout, an iPad in Split View the phone one (#476).
+            .environment(\.monitorLargeScreen, layout.tablet)
         }
 
         private var commonChrome: some View {

@@ -190,9 +190,10 @@
                 }
 
                 GeometryReader { geometry in
+                    let tablet = FieldMonitorLayout.isLargeScreen(
+                        width: geometry.size.width, height: geometry.size.height)
                     let layout = MonitorPlaybackLayout(
-                        width: geometry.size.width, height: geometry.size.height,
-                        tablet: MonitorHostDevice.current.isLargeScreen)
+                        width: geometry.size.width, height: geometry.size.height, tablet: tablet)
                     let portrait = layout.portrait
                     let safe = Self.safeArea(
                         geometry.safeAreaInsets, scene: windowGeometry.safeArea)
@@ -230,7 +231,7 @@
                             Spacer(minLength: 0)
                             if chromeVisible, let toast = value.toast { toastView(toast) }
                             if chromeVisible {
-                                bottomBar(portrait: portrait)
+                                bottomBar(portrait: portrait, tablet: tablet)
                                     .padding(.horizontal, sideInset)
                                     .padding(.bottom, safe.bottom)
                             }
@@ -347,9 +348,9 @@
             }
         }
 
-        private func bottomBar(portrait: Bool) -> some View {
+        private func bottomBar(portrait: Bool, tablet: Bool) -> some View {
             playbackTransportBar(portrait: portrait)
-                .frame(maxWidth: MonitorHostDevice.current.isLargeScreen ? 860 : 630)
+                .frame(maxWidth: tablet ? 860 : 630)
                 .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 5)
                 .frame(maxWidth: .infinity)
                 .background(

@@ -479,7 +479,7 @@ data class LiveMonitorLayout(
                         topDeckRect(layout.feed, layout.lock, layout.battery, layout.rail, constrained),
                 )
             if (vw >= vh) {
-                val tablet = min(vw, vh) >= 600f
+                val tablet = MonitorLayoutPolicy.isLargeScreen(vw, vh)
                 val btn = MonitorLayoutPolicy.systemButtonSize(tablet)
                 val record = if (tablet) 84f else 70f
                 val edge = 14f

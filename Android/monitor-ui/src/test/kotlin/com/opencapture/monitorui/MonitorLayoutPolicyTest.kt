@@ -115,6 +115,43 @@ class MonitorLayoutPolicyTest {
         }
     }
 
+    /**
+     * S15-001 (#476): the window decides phone or tablet, never the device. A book-style foldable
+     * takes the tablet layout on its open screen and the phone layout on its narrow cover screen;
+     * split screen takes the phone layout. Folding and unfolding give the same layout every time
+     * for the same window. Same table as Swift `FieldMonitorLayoutTests`.
+     */
+    @Test
+    fun aFoldableTakesTheLayoutOfTheWindowItHas() {
+        val windows = listOf(
+            Triple(360f, 780f, false), Triple(780f, 360f, false), // a narrow cover screen
+            Triple(412f, 915f, false), Triple(915f, 412f, false), // a wide cover screen
+            Triple(673f, 841f, true), Triple(841f, 673f, true), // an open inner screen
+            Triple(884f, 1104f, true), Triple(1104f, 884f, true), // a larger open inner screen
+            Triple(320f, 1180f, false), Triple(590f, 820f, false), // narrow and half split screen
+            Triple(678f, 820f, true), Triple(820f, 1180f, true), // two-thirds split, full screen
+            Triple(600f, 600f, true), Triple(599f, 900f, false),
+        )
+        for ((width, height, tablet) in windows) {
+            val label = "${width}x$height"
+            assertEquals(tablet, MonitorLayoutPolicy.isLargeScreen(width, height), label)
+            val layout = MonitorLayoutPolicy.fieldMonitor(width, height, safeTop = 24f, safeBottom = 20f)
+            assertEquals(tablet, layout.tablet, label)
+            assertEquals(MonitorLayoutPolicy.recordSize(tablet), layout.record.width, label)
+            val multiview = MultiviewPresentationLayout.compute(width, height,
+                arrangement = MultiviewArrangement.GRID, selected = 0)
+            assertEquals(tablet, multiview.tablet, label)
+        }
+        val closed = MonitorLayoutPolicy.fieldMonitor(412f, 915f, safeTop = 24f, safeBottom = 20f)
+        val open = MonitorLayoutPolicy.fieldMonitor(673f, 841f, safeTop = 24f, safeBottom = 20f)
+        repeat(2) {
+            assertEquals(open, MonitorLayoutPolicy.fieldMonitor(673f, 841f, safeTop = 24f, safeBottom = 20f))
+            assertEquals(closed, MonitorLayoutPolicy.fieldMonitor(412f, 915f, safeTop = 24f, safeBottom = 20f))
+        }
+        assertFalse(MonitorLayoutPolicy.isLargeScreen(Float.NaN, 900f))
+        assertFalse(MonitorLayoutPolicy.isLargeScreen(Float.POSITIVE_INFINITY, 900f))
+    }
+
     /** Six or fewer values keep the two-row band; tablets and landscape keep one row at any count. */
     @Test
     fun valueCountChangesOnlyAPortraitPhoneWithMoreThanTwoRows() {

@@ -2404,6 +2404,7 @@ public final class com/opencapture/monitorui/MonitorLayoutPolicy {
 	public static final field DISP_SIZE F
 	public static final field DISP_TRACKING F
 	public static final field INSTANCE Lcom/opencapture/monitorui/MonitorLayoutPolicy;
+	public static final field LARGE_SCREEN_SHORT_SIDE F
 	public static final field MEDIA_FILTER_BELOW_PAGE_TOP F
 	public static final field MEDIA_FILTER_EDGE F
 	public static final field MEDIA_FILTER_PREFERRED_HEIGHT F
@@ -2437,6 +2438,7 @@ public final class com/opencapture/monitorui/MonitorLayoutPolicy {
 	public static synthetic fun fieldMonitor$default (Lcom/opencapture/monitorui/MonitorLayoutPolicy;FFFFFFFZZFZLcom/opencapture/monitorui/MonitorJoystickSize;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorFieldLayout;
 	public final fun fieldMonitorAssists (FFFF)Lcom/opencapture/monitorui/MonitorRect;
 	public final fun headTrack (Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;)Lcom/opencapture/monitorui/MonitorRect;
+	public final fun isLargeScreen (FF)Z
 	public final fun landscapeAssists (FZFF)Lcom/opencapture/monitorui/MonitorRect;
 	public static synthetic fun landscapeAssists$default (Lcom/opencapture/monitorui/MonitorLayoutPolicy;FZFFILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorRect;
 	public final fun landscapeBottomClearance (F)F

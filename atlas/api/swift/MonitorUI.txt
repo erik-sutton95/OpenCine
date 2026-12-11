@@ -638,6 +638,7 @@ let MonitorTrackingBracketValue.normalizedRect: CoreFoundation.CGRect
 let MonitorTrafficLightsGeometry.ChannelDisplay.barFill: Swift.Double
 let MonitorTrafficLightsGeometry.ChannelDisplay.side: MonitorTrafficLightsGeometry.BarSide
 let MonitorValueDrum.options: [Swift.String]
+static func HostDevice.isLargeScreen(window: Swift.Bool?) -> Swift.Bool
 static func LiveChromeMetrics.chromeScale(shortestSide: CoreGraphics.CGFloat) -> CoreGraphics.CGFloat
 static func LiveMonitorLayout.canvasSize(layoutSize: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, screenSize: CoreFoundation.CGSize?) -> CoreFoundation.CGSize
 static func LiveMonitorLayout.fieldMonitor(size: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, sourceAspect: CoreGraphics.CGFloat, fill: Swift.Bool, showsValues: Swift.Bool, showsBottomBars: Swift.Bool, topControlInset: CoreGraphics.CGFloat, joystick: MonitorPresentation.MonitorJoystickSize, valueCount: Swift.Int?, chrome: MonitorChromeStyle) -> LiveMonitorLayout
@@ -1232,6 +1233,7 @@ var EnvironmentValues.monitorChromeStyle: MonitorChromeStyle
 var EnvironmentValues.monitorDesktopCommands: MonitorDesktopCommandSink?
 var EnvironmentValues.monitorHDRChromeGain: CoreGraphics.CGFloat
 var EnvironmentValues.monitorInspectorHelp: Swift.Bool?
+var EnvironmentValues.monitorLargeScreen: Swift.Bool?
 var EnvironmentValues.monitorPortraitPrimaryFit: MonitorPortraitPrimaryFit?
 var EnvironmentValues.monitorPresentationIsVisible: Swift.Bool
 var EnvironmentValues.monitorScopeObstacles: [CoreFoundation.CGRect]
