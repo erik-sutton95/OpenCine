@@ -24,9 +24,11 @@
             operationPolicy: ZCameraOperationPolicy = ZCameraOperationPolicy(operations: []),
             propertiesSupported: Set<UInt16> = [],
             vendorPropertiesSupported: Set<UInt32> = [],
+            connectTrace: (@Sendable (String) -> Void)? = nil,
             onLiveViewObject: @escaping @Sendable (Data) -> Void = { _ in }
         ) {
             self.host = host
+            self.connectTrace = connectTrace
             self.transport = transport
             self.cameraName = cameraName
             self.establishmentSummary = establishmentSummary
@@ -71,11 +73,18 @@
         }
 
         private let transport: any CameraTransport
+        /// The establishment's connect-trace sink, kept for the live-view entry line. Lines are
+        /// sanitized `ConnectAttemptDiagnostic` tokens.
+        private let connectTrace: (@Sendable (String) -> Void)?
         private let onLiveViewObject: @Sendable (Data) -> Void
         private let cameraName: String?
         private var establishmentSummary: String
         private let metricsLock = NSLock()
         private(set) var lastCommandRoundTripMilliseconds: Double?
+        /// `MovieRecProhibitionCondition` as read once live view first ran; guarded by `metricsLock`.
+        private var movieRecordProhibitionAtLiveView: UInt32?
+        /// Whether this session already traced its first live-view entry; guarded by `metricsLock`.
+        private var liveViewEntryTraced = false
         /// Bytes-per-second across frame fetches. Guarded by `metricsLock` with the round-trip average
         /// above; read through `linkThroughput`.
         private var throughput = LinkThroughputSampler()
@@ -183,7 +192,7 @@
                         requestPairing: requestPairing,
                         onPairingChallenge: onPairingChallenge,
                         onStage: { onEstablishmentDiagnostic?("stage:\($0)") },
-                        onConnectTrace: { onEstablishmentDiagnostic?("connect.gate \($0)") }
+                        onConnectTrace: Self.connectTraceSink(onEstablishmentDiagnostic)
                     )
                 } onCancel: {
                     // A started PTP-IP transaction outlives its caller's cancellation, so an
@@ -202,6 +211,14 @@
                 await session.shutdown()
                 throw error
             }
+        }
+
+        /// The connect-trace framing the establishment diagnostic sink reads: `connect.gate <line>`.
+        private static func connectTraceSink(
+            _ diagnostic: (@Sendable (String) -> Void)?
+        ) -> (@Sendable (String) -> Void)? {
+            guard let diagnostic else { return nil }
+            return { diagnostic("connect.gate \($0)") }
         }
 
         /// Whether a failed establishment may be retried once in place, silently. Right after a
@@ -315,8 +332,14 @@
             return PTPNikonEventList.parse(Array(result.data))
         }
 
-        /// Nikon session start live view.
+        /// Enters remote live view in the Nikon MTP spec's order (``NikonLiveViewEntry``): no
+        /// `StartLiveView` while `LiveViewProhibitionCondition` names a factor (throws
+        /// ``NikonLiveViewProhibitedError``), `DeviceReady` polled only while it answers
+        /// Device_Busy (any other refusal ends the attempt at once), and the first entry of the
+        /// session reads `MovieRecProhibitionCondition` into the connect trace, now that live view
+        /// fixes its value.
         public func startLiveView() async throws {
+            try await requireLiveViewAllowed()
             let start = try await transact(operationCode: .startLiveView)
             guard start.operationResponse.responseCode == .ok else {
                 throw NativeCameraSessionError.operationRejected(
@@ -325,14 +348,75 @@
                 )
             }
 
-            for _ in 0..<40 {
+            for _ in 0..<NikonLiveViewEntry.readinessPollLimit {
                 let ready = try await transact(operationCode: .deviceReady)
-                if ready.operationResponse.responseCode == .ok {
+                switch NikonLiveViewReadiness(response: ready.operationResponse.responseCode) {
+                case .ready:
+                    await traceFirstLiveViewEntry()
                     return
+                case .keepPolling:
+                    try await Task.sleep(
+                        for: .milliseconds(NikonLiveViewEntry.readinessPollIntervalMilliseconds))
+                case .refused(let response):
+                    traceConnect(
+                        NikonLiveViewEntry.traceLine(
+                            cameraName: cameraName, readinessRefusal: response))
+                    throw NativeCameraSessionError.operationRejected(.deviceReady, response)
                 }
-                try await Task.sleep(for: .milliseconds(50))
             }
             throw NativeCameraSessionError.timeout("Device readiness polling")
+        }
+
+        /// `MovieRecProhibitionCondition` (`0xD0A4`) as read when live view first ran this
+        /// session, or `nil` before then or when the body did not answer.
+        public var movieRecordProhibitionWhenLiveViewStarted: UInt32? {
+            metricsLock.lock()
+            defer { metricsLock.unlock() }
+            return movieRecordProhibitionAtLiveView
+        }
+
+        /// Reads `LiveViewProhibitionCondition` until ``NikonLiveViewEntry/gate(_:read:)`` says
+        /// start or refuse. A failed read is unknown and never blocks live view.
+        private func requireLiveViewAllowed() async throws {
+            guard supportsProperty(.liveViewProhibitionCondition) else { return }
+            var read = 1
+            while true {
+                let data = try? await readCameraProperty(.liveViewProhibitionCondition)
+                let prohibition = data.flatMap(NikonLiveViewProhibition.init(propertyData:))
+                switch NikonLiveViewEntry.gate(prohibition, read: read) {
+                case .start:
+                    return
+                case .wait:
+                    read += 1
+                    try await Task.sleep(
+                        for: .milliseconds(NikonLiveViewEntry.prohibitionReadIntervalMilliseconds))
+                case .refuse(let prohibition):
+                    traceConnect(
+                        NikonLiveViewEntry.traceLine(
+                            cameraName: cameraName, liveViewProhibition: prohibition))
+                    throw NikonLiveViewProhibitedError(prohibition: prohibition)
+                }
+            }
+        }
+
+        /// Diagnostics only, once per session: the record prohibition the body reports once live
+        /// view runs. Before live view the spec leaves its value unfixed.
+        private func traceFirstLiveViewEntry() async {
+            let alreadyTraced = metricsLock.withLock {
+                defer { liveViewEntryTraced = true }
+                return liveViewEntryTraced
+            }
+            guard !alreadyTraced else { return }
+            let value = (try? await readCameraProperty(.movieRecProhibitionCondition))
+                .flatMap { $0.count >= 4 ? ByteCoding.readUInt32LE(Array($0), at: 0) : nil }
+            metricsLock.withLock { movieRecordProhibitionAtLiveView = value }
+            traceConnect(
+                NikonLiveViewEntry.traceLine(cameraName: cameraName, movieRecordProhibition: value))
+        }
+
+        private func traceConnect(_ line: String?) {
+            guard let line else { return }
+            connectTrace?(line)
         }
 
         /// Nikon session stop live view.
@@ -1667,6 +1751,7 @@
                 operationPolicy: policy,
                 propertiesSupported: info.propertiesSupported,
                 vendorPropertiesSupported: vendorProperties,
+                connectTrace: onConnectTrace,
                 onLiveViewObject: onLiveViewObject
             )
         }
@@ -1767,24 +1852,8 @@
             }
             establishmentSummary += "appMode=0x\(String(appModeResponse.rawValue, radix: 16)) "
 
-            // Diagnostics only - and only where the Ex property surface exists. On gen 1 the probe
-            // itself would be another unknown operation fired at the body.
-            if policy.supportsExtendedPropertyOps {
-                do {
-                    let rec = try await transact(
-                        operationCode: .getDevicePropValueEx,
-                        parameters: [PTPPropertyCode.movieRecProhibitionCondition.rawValue],
-                        dataPhase: .dataIn
-                    )
-                    let value =
-                        rec.data.count >= 4
-                        ? ByteCoding.readUInt32LE(Array(rec.data), at: 0)
-                        : UInt32.max
-                    establishmentSummary += "recProhib=0x\(String(value, radix: 16)) "
-                } catch {
-                    establishmentSummary += "recProhib=err "
-                }
-            }
+            // MovieRecProhibitionCondition is no longer read here: the spec leaves its value
+            // unfixed until live view runs, so `startLiveView` reads it then.
             return appModeResponse
         }
 

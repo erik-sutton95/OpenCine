@@ -231,6 +231,12 @@ final class FakeZRServer: @unchecked Sendable {
         /// The `ExposureProgramMode` enum this body advertises. The default has NO user banks;
         /// a Zf. A body with banks lists them here.
         var exposureProgramEnum: [UInt16] = [0x8010, 0x0002, 0x0004, 0x0003, 0x0001]
+        /// `LiveViewProhibitionCondition` answers, one per read, the last repeating. Empty: the
+        /// property is unsupported (refused), which never blocks live view.
+        var liveViewProhibitionValues: [UInt32] = []
+        /// `DeviceReady` answers right after each `StartLiveView`, in order, before the ordinary
+        /// answers resume. Empty: ready at once.
+        var liveViewReadinessResponses: [UInt16] = []
     }
 
     let port: UInt16
@@ -279,6 +285,8 @@ final class FakeZRServer: @unchecked Sendable {
     private var focusSubjectRaw: UInt8
     private var eventConnection: Int32 = -1
     private var queuedDeviceEvents: [(code: UInt16, parameters: [UInt32])] = []
+    private var liveViewProhibitionReads = 0
+    private var pendingLiveViewReadiness: [UInt16] = []
 
     init(options: Options = Options()) throws {
         self.options = options
@@ -735,12 +743,15 @@ final class FakeZRServer: @unchecked Sendable {
             lock.lock()
             liveViewActive = true
             liveViewEpoch = Date()
+            pendingLiveViewReadiness = options.liveViewReadinessResponses
             lock.unlock()
             sendResponse(connection, code: 0x2001, transactionID: transactionID)
         case .deviceReady:
             lock.lock()
             let busyCode: UInt16?
-            if mfDriveBusyPollsRemaining > 0 {
+            if !pendingLiveViewReadiness.isEmpty {
+                busyCode = pendingLiveViewReadiness.removeFirst()
+            } else if mfDriveBusyPollsRemaining > 0 {
                 mfDriveBusyPollsRemaining -= 1
                 busyCode = PTPResponseCode.deviceBusy.rawValue
             } else if mfDriveUnread {
@@ -1186,6 +1197,13 @@ final class FakeZRServer: @unchecked Sendable {
         lock.unlock()
         if let overridden { return overridden }
         switch property {
+        case .liveViewProhibitionCondition:
+            guard !options.liveViewProhibitionValues.isEmpty else { return nil }
+            lock.lock()
+            let index = min(liveViewProhibitionReads, options.liveViewProhibitionValues.count - 1)
+            liveViewProhibitionReads += 1
+            lock.unlock()
+            return Data(ByteCoding.uint32LE(options.liveViewProhibitionValues[index]))
         case .movieRecProhibitionCondition:
             // 0 = nothing prohibits recording.
             return Data(ByteCoding.uint32LE(0))

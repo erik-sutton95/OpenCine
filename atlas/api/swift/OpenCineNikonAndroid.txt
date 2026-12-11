@@ -259,4 +259,5 @@ struct PTPIPClientIdentity: Equatable, Sendable
 var FacadeMediaBrowseCursorError.errorDescription: Swift.String?
 var PTPIPClientIdentity.displayName: Swift.String
 var PTPIPClientSession.identity: PTPIPClientIdentity
+var PTPIPClientSession.movieRecordProhibitionWhenLiveViewStarted: Swift.UInt32?
 var PTPIPClientSessionError.errorDescription: Swift.String?

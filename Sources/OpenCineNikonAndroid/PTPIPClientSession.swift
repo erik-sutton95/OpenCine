@@ -716,6 +716,10 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// reader (one score tick), same writer (the pump, which already takes this leaf lock per frame
     /// in `recordFrameTransfer`).
     private var liveViewStreamHealthStorage: AndroidLiveViewStreamHealth?
+    /// `MovieRecProhibitionCondition` as read when live view first ran, and whether that read
+    /// happened; under `roundTripLock`, a leaf lock the pump already takes.
+    private var movieRecordProhibitionAtLiveView: UInt32?
+    private var movieRecordProhibitionRead = false
 
     /// Live-view pump state, guarded by `liveViewCondition` (never by
     /// `transactionLock`; the pump holds that per transaction, and stop/join
@@ -4555,8 +4559,8 @@ public final class PTPIPClientSession: @unchecked Sendable {
 
     /// Starts live view and pumps frames from a dedicated background thread.
     ///
-    /// Synchronous start, asynchronous stream: `StartLiveView` plus the
-    /// `DeviceReady` readiness poll (the iOS shell's 40 × 50 ms cadence) run on
+    /// Synchronous start, asynchronous stream: the prohibition read, `StartLiveView` and the
+    /// `DeviceReady` readiness poll (``NikonLiveViewEntry``, the iOS session's order) run on
     /// the caller's thread and throw on failure; when this returns, the pump
     /// thread is running and neither callback has fired yet. `onFrame` and
     /// `onEnded` are then all delivered from that one pump thread; `onEnded`
@@ -4593,8 +4597,10 @@ public final class PTPIPClientSession: @unchecked Sendable {
             latestLiveViewFocus = nil
             focusFrameGeneration = 0
             focusFrameCondition.unlock()
+            try requireLiveViewAllowed()
             try transactExpectingOK(.startLiveView)
             try waitForDeviceReady()
+            readMovieRecordProhibitionOnce()
         } catch {
             liveViewCondition.lock()
             liveViewPumpActive = false
@@ -4650,15 +4656,68 @@ public final class PTPIPClientSession: @unchecked Sendable {
         }
     }
 
-    /// The iOS shell's post-`StartLiveView` readiness poll: `DeviceReady`
-    /// until OK, 40 attempts 50 ms apart.
+    /// The post-`StartLiveView` readiness poll, the iOS session's rule (``NikonLiveViewEntry``):
+    /// `DeviceReady` until OK while it answers Device_Busy, 40 attempts 50 ms apart; any other
+    /// answer means the body ended live view, so the attempt fails at once.
     private func waitForDeviceReady() throws {
-        for _ in 0..<40 {
+        for _ in 0..<NikonLiveViewEntry.readinessPollLimit {
             let ready = try executeTransaction(.deviceReady)
-            if ready.operationResponse.responseCode == .ok { return }
-            Thread.sleep(forTimeInterval: 0.05)
+            switch NikonLiveViewReadiness(response: ready.operationResponse.responseCode) {
+            case .ready:
+                return
+            case .keepPolling:
+                Thread.sleep(
+                    forTimeInterval: Double(NikonLiveViewEntry.readinessPollIntervalMilliseconds)
+                        / 1_000)
+            case .refused(let response):
+                throw PTPIPClientSessionError.operationRejected(.deviceReady, response)
+            }
         }
         throw PTPIPClientSessionError.timeout("Device readiness polling")
+    }
+
+    /// Reads `LiveViewProhibitionCondition` until ``NikonLiveViewEntry/gate(_:read:)`` says start
+    /// or refuse; never sends `StartLiveView` while the body names a factor. A failed read is
+    /// unknown and never blocks live view.
+    private func requireLiveViewAllowed() throws {
+        var read = 1
+        while true {
+            let data = try? readProperty(.liveViewProhibitionCondition)
+            let prohibition = data.flatMap(NikonLiveViewProhibition.init(propertyData:))
+            switch NikonLiveViewEntry.gate(prohibition, read: read) {
+            case .start:
+                return
+            case .wait:
+                read += 1
+                Thread.sleep(
+                    forTimeInterval: Double(NikonLiveViewEntry.prohibitionReadIntervalMilliseconds)
+                        / 1_000)
+            case .refuse(let prohibition):
+                throw NikonLiveViewProhibitedError(prohibition: prohibition)
+            }
+        }
+    }
+
+    /// `MovieRecProhibitionCondition` (`0xD0A4`) as read when live view first ran this session,
+    /// or `nil` before then or when the body did not answer. Diagnostics only: the spec leaves
+    /// the value unfixed until live view runs, which is why it is read here and not at connect.
+    public var movieRecordProhibitionWhenLiveViewStarted: UInt32? {
+        roundTripLock.lock()
+        defer { roundTripLock.unlock() }
+        return movieRecordProhibitionAtLiveView
+    }
+
+    private func readMovieRecordProhibitionOnce() {
+        roundTripLock.lock()
+        let alreadyRead = movieRecordProhibitionRead
+        movieRecordProhibitionRead = true
+        roundTripLock.unlock()
+        guard !alreadyRead else { return }
+        let value = (try? readProperty(.movieRecProhibitionCondition))
+            .flatMap { $0.count >= 4 ? ByteCoding.readUInt32LE(Array($0), at: 0) : nil }
+        roundTripLock.lock()
+        movieRecordProhibitionAtLiveView = value
+        roundTripLock.unlock()
     }
 
     /// Polls the Nikon event queue once and routes any events into the socket drain's sink, so

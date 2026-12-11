@@ -16,8 +16,10 @@ public enum PTPDataPhase: UInt32, Sendable {
 /// PTP operation codes used by OpenZCine.
 ///
 /// Case names mirror their libgphoto2 symbols (`PTP_OC_*` / `PTP_OC_NIKON_*` in `camlibs/ptp2/
-/// ptp.h`); see `docs/nikon-mtp.md` for the sourcing policy. Codes absent from libgphoto2 are
-/// tagged `[ZR-only · verify-on-HW]` until confirmed against the camera.
+/// ptp.h`); see OpenZCine `docs/nikon-mtp.md` for the sourcing policy. A code or rule taken from
+/// the Nikon SDK's MTP specifications is cited as `Nikon MTP spec (<body>)`; no SDK file is ever
+/// committed (`docs/nikon-sdk.md`). Codes absent from libgphoto2 are tagged
+/// `[ZR-only · verify-on-HW]` until confirmed against the camera.
 public enum PTPOperationCode: UInt16, Sendable {
     // Session (PIMA 15740).
     case getDeviceInfo = 0x1001

@@ -33,6 +33,22 @@ Android JNI facade keep their imports.
 swift build && swift test --filter OpenCineNikonTests   # from the repository root
 ```
 
+## Protocol sources
+
+Codes, encodings and command rules come from PIMA 15740 (PTP), CIPA DC-005 (PTP-IP), the Nikon MTP
+specifications in the Nikon SDK, libgphoto2 and hardware observation. The Nikon SDK is a reference
+only: no SDK file or long passage is ever committed, and comments cite it as
+`Nikon MTP spec (<body>)` (OpenZCine `docs/nikon-sdk.md` and `docs/nikon-mtp.md`). The specs cover
+USB; the Wi-Fi handshake and pairing are not in them.
+
+Live-view entry (`NikonLiveViewEntry`, run by `NativeCameraSession` and `PTPIPClientSession`):
+`StartLiveView` only while `LiveViewProhibitionCondition` (`0xD1A4`) reads 0 (a capture still
+being processed is read again for about 2 s; any other factor throws
+`NikonLiveViewProhibitedError`, whose description names it), `DeviceReady` polled only while it
+answers Device_Busy, and `MovieRecProhibitionCondition` (`0xD0A4`) read once per session after
+live view runs, when its value is fixed (iOS writes it to the connect trace; both sessions expose
+it as `movieRecordProhibitionWhenLiveViewStarted`).
+
 ## Android (`OpenCineNikonAndroid`, `Android/nikon`, `com.opencapture.opencine:nikon`)
 
 Moved from OpenZCine's Android facade and Kotlin bridge without behavior change (SHELL-04):
