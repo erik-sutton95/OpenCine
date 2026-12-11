@@ -57,7 +57,7 @@ public struct MonitorAssistToolGlyph: View {
     public init(tool: MonitorAssistTool, size: CGFloat? = 19) { self.tool = tool; self.size = size }
     public var body: some View {
         if tool == .evMeter {
-            Text("EV")
+            Text("EV", bundle: .module)
                 .font(MonitorTheme.font(size.map { $0 * 0.7 } ?? 17, weight: .semibold))
                 .frame(width: size, height: size)
         } else if let icon = tool.monitorIcon {

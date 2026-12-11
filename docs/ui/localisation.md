@@ -16,6 +16,12 @@ A package module must name `bundle: .module`: a SwiftUI literal without it (`Tex
 translation. Android resource names in a shared module start with the module's prefix
 (`monitor_` in `monitor-ui`) so they never collide with an app's.
 
+Each module with a catalog has an internal `localized("…")` helper (`Localization.swift`) for the
+places that take a `String`: labels passed to shared views, accessibility names, defaults. The
+compiler extracts a literal passed to it like one passed to `Text`. A title that code also compares
+or turns into an identifier keeps its English value, and only the words drawn for it are looked up
+(`MonitorMediaFilterForm.heading(_:)`).
+
 Interpolated Swift keys carry typed format specifiers (`"Step %lld of %lld"`, `"Connect %@"`);
 an Android string with arguments numbers them (`%1$d`, `%2$s`). Text that names a camera value
 (ISO 800, 1/50, N-Log) is data, not copy, and stays out of the catalogs.

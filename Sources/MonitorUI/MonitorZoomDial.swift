@@ -135,7 +135,7 @@
                     Color.clear.contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Close zoom dial")
+                .accessibilityLabel(localized("Close zoom dial"))
                 .frame(width: viewport.width, height: viewport.height)
 
                 panel
@@ -218,7 +218,7 @@
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     MonitorCapturePanel(
-                        title: "Preset ramp", subtitle: current,
+                        title: localized("Preset ramp"), subtitle: current,
                         maximumHeight: CGFloat(place.maximumHeight),
                         bottomPadding: CGFloat(place.bottomPadding), topPadding: CGFloat(place.topPadding),
                         topCornerRadius: CGFloat(place.topCornerRadius),
@@ -280,7 +280,7 @@
                     }
             )
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Zoom")
+            .accessibilityLabel(localized("Zoom"))
             .accessibilityValue(
                 [MonitorZoomRulerScale.readout(shown), caption].filter { !$0.isEmpty }
                     .joined(separator: ", "))

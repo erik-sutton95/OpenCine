@@ -24,11 +24,11 @@ public struct MonitorAudioMenu: View {
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Orientation").font(MonitorTheme.font(11, weight: .semibold))
+            Text("Orientation", bundle: .module).font(MonitorTheme.font(11, weight: .semibold))
             MonitorSegmentedControl(options: MonitorAudioOrientation.allCases, selection: $orientation,
                 stacked: true, title: { $0.rawValue }, onSelectionFeedback: feedback)
                 .buttonStyle(MonitorButtonStyle())
-            Toggle("Show dB values", isOn: $showsDB).font(MonitorTheme.font(12)).tint(MonitorTheme.accent)
+            Toggle(localized("Show dB values"), isOn: $showsDB).font(MonitorTheme.font(12)).tint(MonitorTheme.accent)
             Text(help).font(MonitorTheme.font(compact ? 11 : 12)).foregroundStyle(MonitorTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -75,9 +75,9 @@ public struct MonitorMirrorMenu: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             MonitorAssistHelp(explanation).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
-            MonitorSettingsSwitchInlineRow(title: "Horizontal", help: horizontalHelp, showTopDivider: false,
+            MonitorSettingsSwitchInlineRow(title: localized("Horizontal"), help: horizontalHelp, showTopDivider: false,
                 isOn: horizontal, identifier: "mirror.horizontal", feedback: feedback) { horizontal.toggle() }
-            MonitorSettingsSwitchInlineRow(title: "Vertical", help: verticalHelp, isOn: vertical,
+            MonitorSettingsSwitchInlineRow(title: localized("Vertical"), help: verticalHelp, isOn: vertical,
                 identifier: "mirror.vertical", feedback: feedback) { vertical.toggle() }
         }
     }
@@ -129,13 +129,13 @@ public struct MonitorGuidesMenu: View {
     public var body: some View {
         let custom = style?.wrappedValue.customRatio ?? MonitorGuideCustomRatio.standard
         VStack(alignment: .leading, spacing: 0) {
-            MonitorSettingsInlineRow(title: "Family", showTopDivider: false) {
+            MonitorSettingsInlineRow(title: localized("Family"), showTopDivider: false) {
                 MonitorCaptureTabs(options: MonitorGuideFamily.allCases, selection: family, title: { $0.rawValue }) {
                     guard $0 != family else { return }
                     feedback(); family = $0
                 }
             }
-            MonitorSettingsInlineRow(title: "Ratios", stacked: true) {
+            MonitorSettingsInlineRow(title: localized("Ratios"), stacked: true) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 6)], spacing: 6) {
                     MonitorSnapshotRows(ratios) { ratio in
                         Button { feedback(); onToggle(ratio) } label: {
@@ -148,14 +148,14 @@ public struct MonitorGuidesMenu: View {
             }
             if let style {
                 MonitorGuideCustomRatioRow(style: style, feedback: feedback)
-                MonitorGuideStepRow(title: "Frame scale", help: MonitorGuideStyle.frameScaleHelp,
+                MonitorGuideStepRow(title: localized("Frame scale"), help: MonitorGuideStyle.frameScaleHelp,
                     steps: MonitorGuideStyle.frameScaleSteps, identifier: "guides.frameScale",
                     value: Binding(get: { style.wrappedValue.frameScale },
                         set: { style.wrappedValue.setFrameScale($0) }), feedback: feedback)
             }
-            MonitorSettingsSwitchInlineRow(title: "Mask outside frame", isOn: mask, feedback: feedback) { mask.toggle() }
+            MonitorSettingsSwitchInlineRow(title: localized("Mask outside frame"), isOn: mask, feedback: feedback) { mask.toggle() }
             if let style, mask {
-                MonitorGuideStepRow(title: "Mask opacity", help: MonitorGuideStyle.maskOpacityHelp,
+                MonitorGuideStepRow(title: localized("Mask opacity"), help: MonitorGuideStyle.maskOpacityHelp,
                     steps: MonitorGuideStyle.maskOpacitySteps, identifier: "guides.maskOpacity",
                     value: Binding(get: { style.wrappedValue.maskOpacity },
                         set: { style.wrappedValue.setMaskOpacity($0) }), feedback: feedback)
@@ -166,7 +166,7 @@ public struct MonitorGuidesMenu: View {
                 }
             }
             if let style {
-                MonitorGuideStepRow(title: "Guide opacity", help: MonitorGuideStyle.opacityHelp,
+                MonitorGuideStepRow(title: localized("Guide opacity"), help: MonitorGuideStyle.opacityHelp,
                     steps: MonitorGuideStyle.opacitySteps, identifier: "guides.opacity",
                     value: Binding(get: { style.wrappedValue.opacity },
                         set: { style.wrappedValue.setOpacity($0) }), feedback: feedback)
@@ -201,11 +201,11 @@ private struct MonitorGuideCustomRatioRow: View {
     @State private var text = ""
     @FocusState private var focused: Bool
     var body: some View {
-        MonitorSettingsInlineRow(title: "Custom ratio", help: MonitorGuideCustomRatio.help) {
+        MonitorSettingsInlineRow(title: localized("Custom ratio"), help: MonitorGuideCustomRatio.help) {
             TextField(MonitorGuideCustomRatio.label(style.customRatio), text: $text)
                 .font(MonitorTheme.font(13, weight: .semibold)).multilineTextAlignment(.trailing)
                 .keyboardType(.numbersAndPunctuation).submitLabel(.done).focused($focused)
-                .frame(maxWidth: 96).accessibilityLabel("Custom ratio")
+                .frame(maxWidth: 96).accessibilityLabel(localized("Custom ratio"))
                 .accessibilityIdentifier("guides.customRatio")
                 .onAppear { text = MonitorGuideCustomRatio.label(style.customRatio) }
                 .onSubmit(commit)
@@ -231,7 +231,7 @@ private struct MonitorGuideSafeAreaRows: View {
         MonitorSettingsSwitchInlineRow(title: kind.title, help: kind.help, isOn: isOn,
             identifier: "guides.safeArea.\(kind.rawValue)", feedback: feedback) { areas.set(kind, on: !isOn) }
         if isOn {
-            MonitorSettingsInlineRow(title: "\(kind.title) size", help: MonitorGuideSafeAreas.sizeHelp, stacked: true) {
+            MonitorSettingsInlineRow(title: localized("\(kind.title) size"), help: MonitorGuideSafeAreas.sizeHelp, stacked: true) {
                 VStack(alignment: .trailing, spacing: 6) {
                     Text(label).font(MonitorTheme.font(13, weight: .semibold))
                         .accessibilityIdentifier("guides.safeArea.\(kind.rawValue).percent")
@@ -239,7 +239,7 @@ private struct MonitorGuideSafeAreaRows: View {
                             set: { areas.set(kind, percent: Int($0.rounded())) }),
                         in: Double(MonitorGuideSafeAreas.percentRange.lowerBound)...Double(MonitorGuideSafeAreas.percentRange.upperBound),
                         step: 1)
-                        .tint(MonitorTheme.accent).accessibilityLabel("\(kind.title) size")
+                        .tint(MonitorTheme.accent).accessibilityLabel(localized("\(kind.title) size"))
                         .accessibilityValue(label)
                 }
             }
@@ -279,7 +279,7 @@ public struct MonitorDesqueezeMenu: View {
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MonitorSettingsInlineRow(title: "Squeeze factor", help: help, showTopDivider: false, stacked: true) {
+            MonitorSettingsInlineRow(title: localized("Squeeze factor"), help: help, showTopDivider: false, stacked: true) {
                 // Eight presets and Custom: three rows of three.
                 let options = MonitorDesqueezePreset.allCases.map(Optional.some) + [nil]
                 VStack(spacing: 6) {
@@ -289,28 +289,28 @@ public struct MonitorDesqueezeMenu: View {
                 }
             }
             if custom {
-                MonitorSettingsInlineRow(title: "Custom", help: "Adjust from 1.00× to 2.00× in 0.01 steps.", stacked: true) {
+                MonitorSettingsInlineRow(title: localized("Custom"), help: localized("Adjust from 1.00× to 2.00× in 0.01 steps."), stacked: true) {
                     VStack(alignment: .trailing, spacing: 6) {
                         Text(String(format: "%.2f×", factor))
                             .font(MonitorTheme.font(13, weight: .semibold))
                             .accessibilityIdentifier("desqueeze.factor")
                         Slider(value: $factor, in: MonitorAnamorphicDesqueeze.factorRange,
                             step: MonitorAnamorphicDesqueeze.factorStep) { if !$0 { persist() } }
-                            .tint(MonitorTheme.accent).accessibilityLabel("Custom squeeze factor")
+                            .tint(MonitorTheme.accent).accessibilityLabel(localized("Custom squeeze factor"))
                             .accessibilityValue(String(format: "%.2f×", factor))
                     }
                 }
             }
-            MonitorSettingsInlineRow(title: "Direction", help: "Choose the squeeze direction of your lens or adapter.", stacked: true) {
+            MonitorSettingsInlineRow(title: localized("Direction"), help: localized("Choose the squeeze direction of your lens or adapter."), stacked: true) {
                 MonitorSegmentedControl(options: [true, false], selection: $horizontal, stacked: true,
-                    title: { $0 ? "Horizontal" : "Vertical" }, onSelectionFeedback: feedback)
+                    title: { $0 ? localized("Horizontal") : localized("Vertical") }, onSelectionFeedback: feedback)
                     .buttonStyle(MonitorSettingsButtonStyle())
             }
         }.onDisappear(perform: persist)
     }
     private func choices(_ options: [MonitorDesqueezePreset?]) -> some View {
         MonitorSegmentedControl(options: options, selection: Binding(get: { selected }, set: { select($0) }),
-            stacked: true, title: { $0?.rawValue ?? "Custom" }, onSelectionFeedback: feedback)
+            stacked: true, title: { $0?.rawValue ?? localized("Custom") }, onSelectionFeedback: feedback)
             .buttonStyle(MonitorSettingsButtonStyle())
     }
 }

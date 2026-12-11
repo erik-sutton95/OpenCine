@@ -4,16 +4,6 @@
     "" : {
 
     },
-    "%@ %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@"
-          }
-        }
-      }
-    },
     "%@ / %@" : {
       "localizations" : {
         "en" : {
@@ -31,6 +21,19 @@
 
     },
     "%@ thumbnails" : {
+
+    },
+    "%@, %@ stops over middle gray" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@ stops over middle gray"
+          }
+        }
+      }
+    },
+    "%@, no ND" : {
 
     },
     "%lld" : {
@@ -58,6 +61,12 @@
     "%lld%%" : {
 
     },
+    ".collapse" : {
+
+    },
+    ".expand" : {
+
+    },
     "/ %@" : {
 
     },
@@ -70,16 +79,76 @@
     "Add a setup for %@" : {
 
     },
+    "Add favorite" : {
+
+    },
     "Add setup" : {
+
+    },
+    "Adjust from 1.00× to 2.00× in 0.01 steps." : {
+
+    },
+    "Any" : {
+
+    },
+    "Apache 2.0 and third-party notices." : {
+
+    },
+    "App Information" : {
+
+    },
+    "App Version" : {
+
+    },
+    "Ask before starting or stopping recording to prevent mistaps." : {
+
+    },
+    "Attribution shipped with the app." : {
 
     },
     "Audio Levels" : {
 
     },
+    "Auto-Rotate Feed" : {
+
+    },
+    "Automatic error reports" : {
+
+    },
     "Back" : {
 
     },
+    "Back to live" : {
+
+    },
+    "Brightness" : {
+
+    },
+    "Broadcast priority" : {
+
+    },
+    "Buffering from camera…" : {
+
+    },
+    "Buffering from camera…\n%@" : {
+
+    },
+    "COLOUR" : {
+
+    },
+    "Cache Limit" : {
+
+    },
     "Calibrated scope references" : {
+
+    },
+    "Camera" : {
+
+    },
+    "Camera Wi-Fi" : {
+
+    },
+    "Camera battery" : {
 
     },
     "Cancel" : {
@@ -88,7 +157,19 @@
     "Cancel connecting to %@" : {
 
     },
+    "Change display mode" : {
+
+    },
+    "Choose look" : {
+
+    },
+    "Choose the squeeze direction of your lens or adapter." : {
+
+    },
     "Clear" : {
+
+    },
+    "Clear Cache" : {
 
     },
     "Clear all filters" : {
@@ -115,6 +196,15 @@
     "Collapsed" : {
 
     },
+    "Color" : {
+
+    },
+    "Color mode" : {
+
+    },
+    "Colour" : {
+
+    },
     "Coming soon" : {
 
     },
@@ -131,7 +221,31 @@
         }
       }
     },
+    "Connected" : {
+
+    },
+    "Connecting" : {
+
+    },
+    "Connection" : {
+
+    },
+    "Control requests" : {
+
+    },
+    "Controller" : {
+
+    },
     "Create new project" : {
+
+    },
+    "Crush/Clip Compensation" : {
+
+    },
+    "Current Transport" : {
+
+    },
+    "Custom" : {
 
     },
     "Custom ratio" : {
@@ -140,7 +254,34 @@
     "Custom squeeze factor" : {
 
     },
+    "DATE" : {
+
+    },
+    "DESTINATION" : {
+
+    },
     "DISP" : {
+
+    },
+    "DISP 1 live" : {
+
+    },
+    "DISP 2 clean" : {
+
+    },
+    "Dead zone" : {
+
+    },
+    "Decrease %@" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete saved feed reports" : {
+
+    },
+    "Delete selected" : {
 
     },
     "Deselect %@" : {
@@ -149,7 +290,16 @@
     "Destination: %@" : {
 
     },
+    "Device Battery" : {
+
+    },
     "Diagnostic options" : {
+
+    },
+    "Direction" : {
+
+    },
+    "Discard" : {
 
     },
     "Disconnect" : {
@@ -158,10 +308,31 @@
     "Dismiss %@" : {
 
     },
+    "Done" : {
+
+    },
     "Duration" : {
 
     },
     "EV" : {
+
+    },
+    "EV Meter" : {
+
+    },
+    "EXPORT" : {
+
+    },
+    "Edit view" : {
+
+    },
+    "Elapsed time unknown" : {
+
+    },
+    "Empty" : {
+
+    },
+    "Enabled" : {
 
     },
     "Encoded code percentage. Source calibration unavailable." : {
@@ -170,16 +341,28 @@
     "Encoded code range" : {
 
     },
+    "End" : {
+
+    },
     "Expand delivery progress" : {
 
     },
     "Expanded" : {
 
     },
+    "FOLLOW LATEST" : {
+
+    },
+    "FORMAT" : {
+
+    },
     "False Color" : {
 
     },
     "False color reference key" : {
+
+    },
+    "Family" : {
 
     },
     "File" : {
@@ -197,16 +380,91 @@
     "Forget %@ setup" : {
 
     },
+    "Frame scale" : {
+
+    },
+    "Full Resolution Caching" : {
+
+    },
+    "Gamepad" : {
+
+    },
+    "Gimbal" : {
+
+    },
+    "Gimbal joystick" : {
+
+    },
     "Give this camera a name you'll recognize." : {
 
     },
     "Goes to this zoom. Hold saves the current zoom." : {
 
     },
+    "Grid view" : {
+
+    },
+    "Guide lines" : {
+
+    },
+    "Guide opacity" : {
+
+    },
+    "HDR display" : {
+
+    },
+    "Haptics" : {
+
+    },
+    "Head Tracking (Experimental)" : {
+
+    },
     "Help" : {
 
     },
+    "Help & Feedback" : {
+
+    },
+    "Highlight" : {
+
+    },
     "Hop to internet" : {
+
+    },
+    "Horizon roll %+.1f°" : {
+
+    },
+    "Horizontal" : {
+
+    },
+    "Increase %@" : {
+
+    },
+    "Input & orientation" : {
+
+    },
+    "Invert pan" : {
+
+    },
+    "Invert tilt" : {
+
+    },
+    "Join camera Wi-Fi" : {
+
+    },
+    "Joystick sensitivity" : {
+
+    },
+    "Keep a copy or share it with support." : {
+
+    },
+    "Keep screen awake" : {
+
+    },
+    "LOG" : {
+
+    },
+    "LUT" : {
 
     },
     "LUT split divider" : {
@@ -215,16 +473,70 @@
     "Language" : {
 
     },
+    "Lens" : {
+
+    },
     "Level" : {
 
     },
+    "Library" : {
+
+    },
+    "Licenses" : {
+
+    },
+    "List view" : {
+
+    },
+    "Live link" : {
+
+    },
+    "Loading projects…" : {
+
+    },
+    "Local Media Cache" : {
+
+    },
+    "Lock monitor controls" : {
+
+    },
+    "Log out" : {
+
+    },
+    "Look" : {
+
+    },
     "MORE ⌄" : {
+
+    },
+    "Mask opacity" : {
+
+    },
+    "Mask outside frame" : {
+
+    },
+    "Media" : {
 
     },
     "Media layout and thumbnail size" : {
 
     },
     "Media library" : {
+
+    },
+    "Middle gray" : {
+
+    },
+    "Midtone" : {
+
+    },
+    "Midtone marks" : {
+
+    },
+    "Mode" : {
+
+    },
+    "Mono background" : {
 
     },
     "More command controls below. Swipe up to reveal them." : {
@@ -236,6 +548,9 @@
     "ND Suggestion" : {
 
     },
+    "NEARBY" : {
+
+    },
     "Name" : {
 
     },
@@ -245,7 +560,19 @@
     "No cameras saved yet" : {
 
     },
+    "No level data" : {
+
+    },
     "No projects" : {
+
+    },
+    "None" : {
+
+    },
+    "Not configured" : {
+
+    },
+    "Not set" : {
 
     },
     "Nothing in this tab to filter by." : {
@@ -254,22 +581,50 @@
     "Off" : {
 
     },
+    "Off plumb %+.1f° / %+.1f°" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Off plumb %1$+.1f° / %2$+.1f°"
+          }
+        }
+      }
+    },
     "On" : {
 
     },
-    "Open %@" : {
+    "On-screen joystick" : {
+
+    },
+    "Opacity" : {
+
+    },
+    "Open" : {
+
+    },
+    "Open Licenses" : {
 
     },
     "Open Multiview" : {
 
     },
+    "Open NOTICE" : {
+
+    },
     "Open Privacy Policy" : {
+
+    },
+    "Open Source Code" : {
 
     },
     "Open Terms of Use" : {
 
     },
     "Opens the ramp choices." : {
+
+    },
+    "Operator Setup" : {
 
     },
     "Optional" : {
@@ -284,6 +639,15 @@
     "Orientation" : {
 
     },
+    "Other cameras" : {
+
+    },
+    "PAIRED" : {
+
+    },
+    "POOR" : {
+
+    },
     "Pair a camera" : {
 
     },
@@ -296,7 +660,25 @@
     "Pairing help and diagnostics" : {
 
     },
+    "Panel" : {
+
+    },
     "Past this format's zoom limit. Hold saves the current zoom." : {
+
+    },
+    "Peaking sensitivity" : {
+
+    },
+    "Phase" : {
+
+    },
+    "Poor" : {
+
+    },
+    "Preparing playback…" : {
+
+    },
+    "Preset ramp" : {
 
     },
     "Preset zoom ramp" : {
@@ -305,16 +687,61 @@
     "Prevents accidental camera and View Assist changes and holds the screen rotation" : {
 
     },
+    "Prevents auto-lock while this app is open. A monitor should stay lit." : {
+
+    },
+    "Privacy" : {
+
+    },
     "Progress" : {
 
     },
     "Project" : {
 
     },
+    "Project & Legal" : {
+
+    },
+    "Protocol Implementation" : {
+
+    },
+    "Queued report" : {
+
+    },
     "RAMP" : {
 
     },
+    "RATING" : {
+
+    },
+    "RESOLUTION" : {
+
+    },
+    "Ratios" : {
+
+    },
+    "Read" : {
+
+    },
     "Recenter focus" : {
+
+    },
+    "Record confirmation" : {
+
+    },
+    "Recording Border" : {
+
+    },
+    "Recording format" : {
+
+    },
+    "Reference Display" : {
+
+    },
+    "Reference key" : {
+
+    },
+    "Remote shutter" : {
 
     },
     "Remove" : {
@@ -323,7 +750,13 @@
     "Remove camera?" : {
 
     },
+    "Remove favorite" : {
+
+    },
     "Remove the stream key" : {
+
+    },
+    "Remove the unsent report from this phone." : {
 
     },
     "Rename" : {
@@ -332,7 +765,16 @@
     "Rename camera" : {
 
     },
+    "Report ID" : {
+
+    },
     "Report a problem" : {
+
+    },
+    "Report status" : {
+
+    },
+    "Reporting Privacy" : {
 
     },
     "Reset to defaults" : {
@@ -341,10 +783,35 @@
     "Reset zoom" : {
 
     },
+    "Response curve" : {
+
+    },
     "Retry" : {
 
     },
+    "Roll %+.1f°, tilt %+.1f°" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Roll %1$+.1f°, tilt %2$+.1f°"
+          }
+        }
+      }
+    },
     "SCANNING" : {
+
+    },
+    "SESSION" : {
+
+    },
+    "SHAPE" : {
+
+    },
+    "SIZE" : {
+
+    },
+    "STABLE" : {
 
     },
     "STEP %lld OF %lld" : {
@@ -357,22 +824,55 @@
         }
       }
     },
+    "STORAGE" : {
+
+    },
+    "Safe area" : {
+
+    },
+    "Safe clip" : {
+
+    },
+    "Safe crush" : {
+
+    },
     "Save" : {
 
     },
     "Save current zoom" : {
 
     },
+    "Save diagnostic report" : {
+
+    },
     "Save or remove reports on this phone" : {
 
     },
+    "Saved" : {
+
+    },
     "Saves the current zoom." : {
+
+    },
+    "Scale" : {
 
     },
     "Scanning for cameras" : {
 
     },
     "Select %@" : {
+
+    },
+    "Select a project" : {
+
+    },
+    "Select all" : {
+
+    },
+    "Select clip" : {
+
+    },
+    "Sensitivity" : {
 
     },
     "Settings" : {
@@ -382,6 +882,21 @@
 
     },
     "Share Diagnostics" : {
+
+    },
+    "Share selected" : {
+
+    },
+    "Share this feed" : {
+
+    },
+    "Shooting mode" : {
+
+    },
+    "Short confirmation pulses for switches, settings and controls." : {
+
+    },
+    "Show" : {
 
     },
     "Show %@ media" : {
@@ -399,7 +914,31 @@
     "Show option help" : {
 
     },
+    "Sign in" : {
+
+    },
     "Signal %lld of 4" : {
+
+    },
+    "Signed out" : {
+
+    },
+    "Size" : {
+
+    },
+    "Sort" : {
+
+    },
+    "Source Code" : {
+
+    },
+    "Squeeze factor" : {
+
+    },
+    "Stable" : {
+
+    },
+    "Start" : {
 
     },
     "Start new session" : {
@@ -418,6 +957,12 @@
     "Stop subject tracking" : {
 
     },
+    "Storage" : {
+
+    },
+    "Storage remaining" : {
+
+    },
     "Swipe horizontally to adjust" : {
 
     },
@@ -427,28 +972,79 @@
     "TARGET" : {
 
     },
+    "Tell us what happened in the app. Choose whether to include technical details and an email for a reply." : {
+
+    },
+    "Temp" : {
+
+    },
+    "Terms" : {
+
+    },
     "The app uses the new language the next time it opens." : {
+
+    },
+    "Theme" : {
 
     },
     "This removes %@ from this phone. You can pair it again later." : {
 
     },
-    "Timecode" : {
+    "Threshold" : {
 
     },
-    "Timecode %@" : {
+    "Timecode" : {
 
     },
     "Timecode not available" : {
 
     },
+    "Toggle selection" : {
+
+    },
+    "Touch & safety" : {
+
+    },
     "Touch and hold for Watch a feed" : {
+
+    },
+    "Trace Zoom" : {
+
+    },
+    "Traffic Lights" : {
+
+    },
+    "Unlock monitor controls" : {
+
+    },
+    "Use this ID if you follow up." : {
 
     },
     "Value" : {
 
     },
+    "Vertical" : {
+
+    },
+    "View Assist tools" : {
+
+    },
+    "WATCH" : {
+
+    },
+    "Watch" : {
+
+    },
     "Watch a feed" : {
+
+    },
+    "Watcher passcode" : {
+
+    },
+    "What reports contain, retention, and how to request deletion." : {
+
+    },
+    "What this app stores on this phone." : {
 
     },
     "Your cameras" : {
@@ -464,6 +1060,18 @@
 
     },
     "Zoom preset %lld" : {
+
+    },
+    "announcing over Bluetooth" : {
+
+    },
+    "monitor.assist.%@" : {
+
+    },
+    "tap to reconnect" : {
+
+    },
+    "waiting for picture" : {
 
     },
     "·" : {

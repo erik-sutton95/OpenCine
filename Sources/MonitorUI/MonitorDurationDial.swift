@@ -121,9 +121,9 @@
                 haptics && acceptsInput && MonitorDialHaptic.shouldTick(previous: old, next: new)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Duration")
+            .accessibilityLabel(localized("Duration"))
             .accessibilityValue(format(value))
-            .accessibilityHint("Swipe horizontally to adjust")
+            .accessibilityHint(localized("Swipe horizontally to adjust"))
             .accessibilityAdjustableAction { direction in
                 guard acceptsInput else { return }
                 let next = snapped(value + (direction == .increment ? step : -step))

@@ -106,7 +106,7 @@
         public var body: some View {
             MonitorPage(
                 safeArea: safeArea, navigationWidth: 206,
-                heading: MonitorPageHeading(brand: brand, title: "Media"), backLabel: "Back",
+                heading: MonitorPageHeading(brand: brand, title: localized("Media")), backLabel: localized("Back"),
                 back: dismiss
             ) { portrait in
                 navigation(portrait: portrait)
@@ -143,7 +143,7 @@
                 .frame(height: portrait ? 44 : nil)
                 if !portrait {
                     VStack(alignment: .leading, spacing: 5) {
-                        MonitorSectionHeader("Library")
+                        MonitorSectionHeader(localized("Library"))
                         Text(status).font(MonitorTheme.font(9.5)).foregroundStyle(
                             MonitorTheme.muted
                         )
@@ -193,7 +193,7 @@
                     if refreshing {
                         ProgressView().controlSize(.mini).tint(MonitorTheme.accent)
                     }
-                    Text("\(ids.count) items · \(category.lowercased())")
+                    Text("\(ids.count) items · \(category.lowercased())", bundle: .module)
                         .font(MonitorTheme.font(10.5, weight: .semibold))
                         .foregroundStyle(MonitorTheme.text)
                 }
@@ -210,7 +210,7 @@
 
         private var toolbar: some View {
             HStack(spacing: 6) {
-                chip("Sort", icon: .arrowUpDown, text: sortTitle) {
+                chip(localized("Sort"), icon: .arrowUpDown, text: sortTitle) {
                     action(.cycleSort)
                 }
                 filters
@@ -413,7 +413,7 @@
                     action(.clearSelection)
                 }
                 .accessibilityIdentifier(MonitorMediaSelectionCopy.exitIdentifier)
-                Text("\(selectedIDs.count) selected").font(
+                Text("\(selectedIDs.count) selected", bundle: .module).font(
                     MonitorTheme.font(10.5, weight: .semibold)
                 )
                 .foregroundStyle(MonitorTheme.text).lineLimit(1).fixedSize()
@@ -430,17 +430,17 @@
 
         private func actions(_ selected: [MonitorMediaPermissions]) -> some View {
             HStack(spacing: 3) {
-                MonitorMediaCatalogChip(label: "Select all", icon: .circleCheck, text: "All") {
+                MonitorMediaCatalogChip(label: localized("Select all"), icon: .circleCheck, text: "All") {
                     action(.selectAll)
                 }
                 MonitorMediaCatalogChip(
-                    label: "Share selected", icon: .share, text: "Share", active: true
+                    label: localized("Share selected"), icon: .share, text: "Share", active: true
                 ) {
                     action(.shareSelection)
                 }
                 .disabled(!Self.allows(.share, in: selected))
                 MonitorMediaCatalogChip(
-                    label: "Delete selected", icon: .trash, danger: true
+                    label: localized("Delete selected"), icon: .trash, danger: true
                 ) {
                     action(.deleteSelection)
                 }

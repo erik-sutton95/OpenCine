@@ -78,7 +78,7 @@
                         .frame(width: 3, height: CGFloat(5 + index * 3))
                 }
             }
-            .accessibilityLabel("Signal \(count) of 4")
+            .accessibilityLabel(localized("Signal \(count) of 4"))
         }
     }
 
