@@ -371,6 +371,9 @@ public struct MonitorSettingsToggle {
     let value: Binding<Bool>
     let help: String
     public init(value: Binding<Bool>, help: String) { self.value = value; self.help = help }
+    /// What the Show RAW Video switch explains, the same on every app.
+    public static let rawVideoHelp =
+        "Also lists N-RAW and R3D masters whose proxy is on the card, as cards this phone cannot play. Off, the proxy stands in for its master. Masters without a proxy are always listed."
 }
 
 /// Controls tab: touch and safety choices, then the optional input and motion rows
@@ -469,7 +472,7 @@ enum MonitorSettingsRow: String, Hashable, Sendable {
     case assistTools, assistPanels, exposureMeter, look
     case cameraPresets, gyro, safety, input, gimbal, joystick, controller
     case hdrPanel, displaySections
-    case gyroLogs, account, cache
+    case gyroLogs, account, cache, rawVideo
     case support, diagnosticOptions, projectLegal, information
 }
 
@@ -497,6 +500,8 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     private(set) var cameraPresets: CameraSettingsPresetsModel?
     /// Live streaming, last on the Sharing tab.
     private(set) var liveStream: LiveStreamCoordinator?
+    /// Show RAW video, after the cache on the Storage tab.
+    private(set) var rawVideo: MonitorSettingsToggle?
 
     var assist: MonitorAssistState<Looks> { assistSource.state }
 
@@ -527,6 +532,16 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     public func withLiveStream(_ coordinator: LiveStreamCoordinator?) -> Self {
         var copy = self
         copy.liveStream = coordinator
+        return copy
+    }
+
+    /// This configuration with the Storage tab's Show RAW video switch (`nil` leaves it out): on,
+    /// the gallery also lists RAW video masters (R3D, N-RAW) whose proxy is on the card. Help text:
+    /// ``MonitorSettingsToggle/rawVideoHelp``. No Kotlin twin yet: the Android camera browse drops
+    /// masters behind a proxy before the gallery sees them.
+    public func withRawVideo(_ toggle: MonitorSettingsToggle?) -> Self {
+        var copy = self
+        copy.rawVideo = toggle
         return copy
     }
 
@@ -654,6 +669,7 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
         case .storage:
             let libraryCache = library && libraryCacheOriginals != nil
             return (gyro == nil ? [] : [.gyroLogs]) + (account == nil ? [] : [.account]) + (cache == nil && !libraryCache ? [] : [.cache])
+                + (rawVideo == nil ? [] : [.rawVideo])
         case .system:
             var rows: [MonitorSettingsRow] = []
             if let support {
