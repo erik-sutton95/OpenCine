@@ -195,6 +195,10 @@ class CameraPropertySnapshotWireTest {
         assertTrue(CameraPropertySnapshotWire.decode(validPayload()).snapshot.controlCapabilities.recordingFormats.isEmpty())
         val invalid = CameraPropertySnapshotWire.decode(validPayload() + "\noptions.recordingFormat\t4K · 25p")
         assertTrue(invalid.snapshot.controlCapabilities.recordingFormats.isEmpty())
+        val sized = CameraPropertySnapshotWire.decode(validPayload() +
+            "\noptions.recordingFormat\t$token\u001E\u001E4K\u001E30p \u00D74\u001E1920\u00D71080")
+        assertEquals(listOf(NikonRecordingFormatPresentation(token, null, "4K", "30p \u00D74", "1920\u00D71080")),
+            sized.snapshot.controlCapabilities.recordingFormats)
     }
 
     @Test fun stillToneSemanticReadbackPreservesUnknown() {

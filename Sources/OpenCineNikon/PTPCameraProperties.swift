@@ -619,18 +619,39 @@ public struct PTPCameraPropertyWrite: Equatable, Sendable {
 
 /// Decoded `MovieRecordScreenSize` value.
 public struct PTPCameraScreenSize: Equatable, Sendable {
-    public init(width: Int, height: Int, fps: Int) {
+    public init(width: Int, height: Int, fps: Int, slowMotionFactor: Int? = nil) {
         self.width = width
         self.height = height
         self.fps = fps
+        self.slowMotionFactor = slowMotionFactor
     }
 
     public let width: Int
     public let height: Int
+    /// The output frame rate. A slow-motion mode reports its playback rate (30, 25 or 24).
     public let fps: Int
+    /// The slow-motion factor (4 or 5) of a slow-motion mode; nil for a normal mode.
+    public let slowMotionFactor: Int?
 
     public var label: String {
         "\(width)x\(height)"
+    }
+
+    /// The exact pixel size, "3840×2160", for the picker's second line.
+    public var pixelSize: String {
+        "\(width)\u{00D7}\(height)"
+    }
+
+    /// The rate as the picker shows it: "30p", or "30p ×4" for slow motion.
+    public var rateLabel: String {
+        "\(fps)p" + (slowMotionFactor.map { " \u{00D7}\($0)" } ?? "")
+    }
+
+    /// The compact mode label, "4K · 30p", with the slow-motion factor appended ("1920 · 30p ×4").
+    public var modeLabel: String {
+        MonitorTextFormat.resolutionLabel(
+            pixelWidth: width, pixelHeight: height, frameRate: Double(fps))
+            + (slowMotionFactor.map { " \u{00D7}\($0)" } ?? "")
     }
 }
 
@@ -806,13 +827,28 @@ public enum PTPCameraPropertyDecoders {
         "\(trimmedDecimal(Double(raw) / 100)) mm"
     }
 
-    /// Decodes screen size from raw value.
+    /// Decodes screen size from raw value. Bits 8 to 13 mark the special shooting kind (1 is slow
+    /// motion) and bits 0 to 7 carry ten times its factor (40 is ×4, 50 is ×5) (Nikon MTP spec
+    /// (ZR, Z9), MovieRecordScreenSize).
     public static func screenSize(_ raw: UInt64) -> PTPCameraScreenSize {
-        PTPCameraScreenSize(
+        let special = (raw >> 8) & 0x3F
+        let supplement = Int(raw & 0xFF)
+        return PTPCameraScreenSize(
             width: Int((raw >> 48) & 0xFFFF),
             height: Int((raw >> 32) & 0xFFFF),
-            fps: Int((raw >> 16) & 0xFF)
+            fps: Int((raw >> 16) & 0xFF),
+            slowMotionFactor: special == 1 && supplement >= 10 ? supplement / 10 : nil
         )
+    }
+
+    /// One advertised `MovScreenSize` value as a picker mode, or nil when it is implausible (a
+    /// wrongly anchored parse). Widths reach 8704 so the Z9 and Z8 8256 N-RAW modes are kept.
+    public static func screenSizeMode(raw: UInt64) -> PTPCameraScreenSizeMode? {
+        let size = screenSize(raw)
+        guard size.width >= 640, size.width <= 8_704, size.height >= 360,
+            size.height <= 5_000, size.fps >= 1, size.fps <= 240
+        else { return nil }
+        return PTPCameraScreenSizeMode(raw: raw, label: size.modeLabel)
     }
 
     /// Extracts the enumerated `MovScreenSize` modes from a DevicePropDesc — the exact 8-byte values
@@ -836,16 +872,7 @@ public enum PTPCameraPropertyDecoders {
             var modes: [PTPCameraScreenSizeMode] = []
             for slot in 0..<count {
                 let raw = ByteCoding.readUInt64LE(bytes, at: start + slot * 8)
-                let size = screenSize(raw)
-                guard size.width >= 640, size.width <= 8192, size.height >= 360,
-                    size.height <= 5000, size.fps >= 1, size.fps <= 240
-                else { continue }
-                modes.append(
-                    PTPCameraScreenSizeMode(
-                        raw: raw,
-                        label: MonitorTextFormat.resolutionLabel(
-                            pixelWidth: size.width, pixelHeight: size.height,
-                            frameRate: Double(size.fps))))
+                if let mode = screenSizeMode(raw: raw) { modes.append(mode) }
             }
             if modes.count > best.count {
                 best = modes
@@ -2428,10 +2455,13 @@ extension CameraDisplayState {
         return CameraDisplayState(
             recordState: recordState,
             timecode: timecode,
-            resolutionFrameRate: MonitorTextFormat.resolutionLabel(
-                fromProperty: properties.resolution,
-                frameRate: properties.fps ?? 0,
-                fallback: resolutionFrameRate),
+            resolutionFrameRate: properties.rawScreenSize.map {
+                PTPCameraPropertyDecoders.screenSize($0).modeLabel
+            }
+                ?? MonitorTextFormat.resolutionLabel(
+                    fromProperty: properties.resolution,
+                    frameRate: properties.fps ?? 0,
+                    fallback: resolutionFrameRate),
             codec: shortCodec(properties.fileType),
             media: media,
             liveFPS: liveFPS,

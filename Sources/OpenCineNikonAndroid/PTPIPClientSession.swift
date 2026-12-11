@@ -341,11 +341,7 @@ private struct AndroidRawControlCatalog: Sendable {
             // Camera is the source of truth: always surface the live packing even when it is not
             // (yet) in the enum list. Label from the raw bytes so body-side dial changes appear
             // immediately; write path still only uses camera-advertised catalog packs (iOS).
-            let size = PTPCameraPropertyDecoders.screenSize(raw)
-            let base = MonitorTextFormat.resolutionLabel(
-                pixelWidth: size.width,
-                pixelHeight: size.height,
-                frameRate: Double(size.fps))
+            let base = PTPCameraPropertyDecoders.screenSize(raw).modeLabel
             resolutionFrameRate = NikonZRRawCropPresentation.label(
                 baseLabel: base,
                 rawScreenSize: raw,
@@ -2115,16 +2111,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
     }
 
     private static func screenSizeMode(raw: UInt64) -> PTPCameraScreenSizeMode? {
-        let size = PTPCameraPropertyDecoders.screenSize(raw)
-        guard size.width >= 640, size.width <= 8_192, size.height >= 360,
-            size.height <= 5_000, size.fps >= 1, size.fps <= 240
-        else { return nil }
-        return PTPCameraScreenSizeMode(
-            raw: raw,
-            label: MonitorTextFormat.resolutionLabel(
-                pixelWidth: size.width,
-                pixelHeight: size.height,
-                frameRate: Double(size.fps)))
+        PTPCameraPropertyDecoders.screenSizeMode(raw: raw)
     }
 
     private func refreshAndroidFileTypeDescriptor() throws {
