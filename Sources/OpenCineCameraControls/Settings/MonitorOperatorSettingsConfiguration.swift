@@ -391,6 +391,11 @@ public struct MonitorSettingsControlsSource {
 /// Display tab: the optional HDR panel choice and the chrome sections this camera can show.
 public struct MonitorSettingsDisplaySource {
     let hdr: MonitorSettingsToggle?
+    /// The REC border switch, on the Panel card beside HDR. The shared screen fills it from the
+    /// display owner when the app stores the switch and the host passed none.
+    fileprivate(set) var recordingBorder: MonitorSettingsToggle?
+    /// The device battery chip's switch, on the Panel card after the REC border, filled the same way.
+    fileprivate(set) var deviceBattery: MonitorSettingsToggle?
     let sections: Set<MonitorDisplayChrome.Section>
     /// The host composes an on-picture focus accessory: its Focus Panel row shows.
     let focusAccessory: Bool
@@ -398,8 +403,9 @@ public struct MonitorSettingsDisplaySource {
     public static let commonSections: Set<MonitorDisplayChrome.Section> = [.statusBar, .cameraValues,
         .lockButton, .recReadout, .timecode, .toolBar, .railRecord, .railMedia, .railSettings]
     public init(hdr: MonitorSettingsToggle? = nil, sections: Set<MonitorDisplayChrome.Section> = commonSections,
-        focusAccessory: Bool = false) {
+        focusAccessory: Bool = false, recordingBorder: MonitorSettingsToggle? = nil) {
         self.hdr = hdr; self.sections = sections; self.focusAccessory = focusAccessory
+        self.recordingBorder = recordingBorder
     }
 }
 
@@ -480,7 +486,7 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     let gyro: MonitorSettingsGyroSource?
     let assistSource: MonitorSettingsAssistSource<Looks>
     let controls: MonitorSettingsControlsSource
-    let display: MonitorSettingsDisplaySource
+    private(set) var display: MonitorSettingsDisplaySource
     let cache: MonitorSettingsCachePresentation?
     /// Published form only: originals caching over the screen's media library when no cache is given.
     let libraryCacheOriginals: Binding<Bool>?
@@ -498,6 +504,22 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     public func withCameraPresets(_ presets: CameraSettingsPresetsModel?) -> Self {
         var copy = self
         copy.cameraPresets = presets
+        return copy
+    }
+
+    /// This configuration with the Display tab's REC border switch, unless it already has one.
+    public func withRecordingBorder(_ toggle: MonitorSettingsToggle?) -> Self {
+        guard display.recordingBorder == nil else { return self }
+        var copy = self
+        copy.display.recordingBorder = toggle
+        return copy
+    }
+
+    /// This configuration with the Display tab's device battery switch, unless it already has one.
+    public func withDeviceBattery(_ toggle: MonitorSettingsToggle?) -> Self {
+        guard display.deviceBattery == nil else { return self }
+        var copy = self
+        copy.display.deviceBattery = toggle
         return copy
     }
 
@@ -627,7 +649,8 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
                 + (motion?.sensitivity == nil ? [] : [.gimbal]) + (motion?.joystick == nil ? [] : [.joystick])
                 + (motion?.controller == nil ? [] : [.controller])
         case .display:
-            return (display.hdr == nil ? [] : [.hdrPanel]) + [.displaySections]
+            let panel = display.hdr != nil || display.recordingBorder != nil || display.deviceBattery != nil
+            return (panel ? [.hdrPanel] : []) + [.displaySections]
         case .storage:
             let libraryCache = library && libraryCacheOriginals != nil
             return (gyro == nil ? [] : [.gyroLogs]) + (account == nil ? [] : [.account]) + (cache == nil && !libraryCache ? [] : [.cache])

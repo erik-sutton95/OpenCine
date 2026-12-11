@@ -85,6 +85,29 @@ data class MonitorCommandTile<K : Any, R : Any>(
     val muted: Boolean = false,
 )
 
+/** What a tap on a command tile does now (SwiftUI twin `MonitorCommandTileTap`). */
+sealed interface MonitorCommandTileTap<out R : Any> {
+    /** Opens the tile's write request. */
+    data class Open<R : Any>(val request: R) : MonitorCommandTileTap<R>
+
+    /** Shows why the tile is greyed as a visible one-line notice. */
+    data class Explain(val reason: String) : MonitorCommandTileTap<Nothing>
+
+    /** Nothing: controls are locked, or the tile is a placeholder with no reason to give. */
+    data object None : MonitorCommandTileTap<Nothing>
+}
+
+/**
+ * A writable tile opens its request; a greyed tile with an [MonitorCommandTile.unavailableReason]
+ * explains itself instead of ignoring the tap. Locked controls do nothing (the lock has its own
+ * indicator).
+ */
+fun <K : Any, R : Any> MonitorCommandTile<K, R>.tapAction(controlsEnabled: Boolean): MonitorCommandTileTap<R> {
+    if (!controlsEnabled) return MonitorCommandTileTap.None
+    request?.let { return MonitorCommandTileTap.Open(it) }
+    return unavailableReason?.let { MonitorCommandTileTap.Explain(it) } ?: MonitorCommandTileTap.None
+}
+
 /** One titled side-column group. Cells pack two per row; a leftover cell spans the row. */
 data class MonitorCommandSection<K : Any, R : Any>(
     val title: String,
@@ -257,6 +280,8 @@ fun <K : Any, R : Any> MonitorCommandDashboard(
     onOpenControl: (R) -> Unit,
     onMoveTile: (K, Int) -> Unit,
     hero: MonitorStatusPresentation? = null,
+    /** Shows a greyed tile's reason when it is tapped ([tapAction]). */
+    onExplain: (String) -> Unit = {},
     healthTrailing: @Composable () -> Unit,
 ) {
     if (portrait) {
@@ -268,9 +293,12 @@ fun <K : Any, R : Any> MonitorCommandDashboard(
             ) {
                 MonitorCommandGrid(
                     tiles, controlsEnabled, pending, applying, onOpenControl, onMoveTile,
-                    Modifier.fillMaxWidth().height(commandPortraitGridHeightDp(tiles.size).dp),
+                    Modifier.fillMaxWidth().height(commandPortraitGridHeightDp(tiles.size).dp), onExplain,
                 )
-                CommandSections(sections, controlsEnabled, pending, applying, onOpenControl, compact = false)
+                CommandSections(
+                    sections, controlsEnabled, pending, applying, onOpenControl, compact = false,
+                    onExplain = onExplain,
+                )
             }
         }
     } else {
@@ -287,12 +315,12 @@ fun <K : Any, R : Any> MonitorCommandDashboard(
                     CommandHealthStrip(health, healthTrailing)
                     MonitorCommandGrid(
                         tiles, controlsEnabled, pending, applying, onOpenControl, onMoveTile,
-                        Modifier.fillMaxWidth().weight(1f),
+                        Modifier.fillMaxWidth().weight(1f), onExplain,
                     )
                 }
                 CommandSideColumn(
                     sections, controlsEnabled, pending, applying, onOpenControl,
-                    Modifier.width(sideWidth).fillMaxHeight(),
+                    Modifier.width(sideWidth).fillMaxHeight(), onExplain,
                 )
             }
         }
@@ -423,6 +451,7 @@ internal fun <K : Any, R : Any> MonitorCommandGrid(
     onOpenControl: (R) -> Unit,
     onMoveTile: (K, Int) -> Unit,
     modifier: Modifier = Modifier,
+    onExplain: (String) -> Unit = {},
 ) {
     val columns = COMMAND_GRID_COLUMNS
     val spacing = COMMAND_GRID_SPACING_DP.dp
@@ -430,6 +459,7 @@ internal fun <K : Any, R : Any> MonitorCommandGrid(
     val latestTiles by rememberUpdatedState(tiles)
     val latestMoveTile by rememberUpdatedState(onMoveTile)
     val latestOpenControl by rememberUpdatedState(onOpenControl)
+    val latestExplain by rememberUpdatedState(onExplain)
     var draggingKind by remember { mutableStateOf<K?>(null) }
     var dragPosition by remember { mutableStateOf(Offset.Zero) }
     var suppressCameraClicksUntil by remember { mutableLongStateOf(0L) }
@@ -524,6 +554,9 @@ internal fun <K : Any, R : Any> MonitorCommandGrid(
                                 latestOpenControl(request)
                             }
                         },
+                        onExplain = { reason ->
+                            if (SystemClock.uptimeMillis() >= suppressCameraClicksUntil) latestExplain(reason)
+                        },
                         onMoveTo = { target -> kind?.let { latestMoveTile(it, target) } },
                         modifier =
                             Modifier.offset { offset }
@@ -558,14 +591,16 @@ private fun <K : Any, R : Any> CommandTile(
     onOpenControl: (R) -> Unit,
     onMoveTo: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onExplain: (String) -> Unit = {},
 ) {
     val request = tile.request
+    val tap = tile.tapAction(controlsEnabled)
     val applyingThisControl = request != null && pending && applying(request)
     // Stay tappable while another control writes: applies coalesce.
     val controlEnabled = request != null && controlsEnabled
     // Layout is app-local, so read-only values stay reorderable without implying a write path.
     val canMove = tile.kind != null
-    val interactive = controlEnabled || canMove
+    val interactive = controlEnabled || canMove || tap is MonitorCommandTileTap.Explain
     val reorderActions =
         buildList {
             if (canMove && index > 0) {
@@ -604,8 +639,18 @@ private fun <K : Any, R : Any> CommandTile(
             }
             .combinedClickable(
                 enabled = interactive,
-                onClickLabel = if (controlEnabled) "Change ${tile.title}" else null,
-                onClick = { request?.takeIf { controlEnabled }?.let(onOpenControl) },
+                onClickLabel = when (tap) {
+                    is MonitorCommandTileTap.Open -> "Change ${tile.title}"
+                    is MonitorCommandTileTap.Explain -> "Why ${tile.title} is unavailable"
+                    MonitorCommandTileTap.None -> null
+                },
+                onClick = {
+                    when (tap) {
+                        is MonitorCommandTileTap.Open -> onOpenControl(tap.request)
+                        is MonitorCommandTileTap.Explain -> onExplain(tap.reason)
+                        MonitorCommandTileTap.None -> Unit
+                    }
+                },
             )
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -669,6 +714,7 @@ private fun <K : Any, R : Any> CommandSideColumn(
     applying: (R) -> Boolean,
     onOpenControl: (R) -> Unit,
     modifier: Modifier = Modifier,
+    onExplain: (String) -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     val description = commandSideDescription(sections.map { it.title })
@@ -681,7 +727,7 @@ private fun <K : Any, R : Any> CommandSideColumn(
         ) {
             CommandSections(
                 sections, controlsEnabled, pending, applying, onOpenControl, compact = true,
-                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(bottom = 8.dp), onExplain,
             )
         }
         if (scrollState.canScrollForward) {
@@ -716,6 +762,7 @@ private fun <K : Any, R : Any> CommandSections(
     onOpenControl: (R) -> Unit,
     compact: Boolean,
     modifier: Modifier = Modifier,
+    onExplain: (String) -> Unit = {},
 ) {
     // iOS CommandSections VStack spacing: 4 between sections; section title the readout caption,
     // rows VStack spacing 5, row HStack spacing 6.
@@ -736,7 +783,7 @@ private fun <K : Any, R : Any> CommandSections(
                             row.forEach { cell ->
                                 CommandSmallTile(
                                     cell, controlsEnabled, pending, applying, onOpenControl, compact,
-                                    Modifier.weight(1f),
+                                    Modifier.weight(1f), onExplain,
                                 )
                             }
                         }
@@ -757,10 +804,12 @@ private fun <K : Any, R : Any> CommandSmallTile(
     onOpenControl: (R) -> Unit,
     compact: Boolean,
     modifier: Modifier = Modifier,
+    onExplain: (String) -> Unit = {},
 ) {
     val request = cell.request
     val applyingThisControl = request != null && pending && applying(request)
     val enabled = request != null && controlsEnabled
+    val tap = cell.tapAction(controlsEnabled)
     val description =
         buildString {
             append("${cell.title}: ${cell.value}")
@@ -788,12 +837,18 @@ private fun <K : Any, R : Any> CommandSmallTile(
             .border(1.dp, MonitorPalette.border, CommandShape)
             .semantics(mergeDescendants = true) {
                 contentDescription = description
-                if (!enabled) disabled()
+                if (tap == MonitorCommandTileTap.None) disabled()
             }
             .combinedClickable(
-                enabled = enabled,
-                onClickLabel = "Change ${cell.title}",
-                onClick = { request?.let(onOpenControl) },
+                enabled = tap != MonitorCommandTileTap.None,
+                onClickLabel = if (tap is MonitorCommandTileTap.Explain) "Why ${cell.title} is unavailable" else "Change ${cell.title}",
+                onClick = {
+                    when (tap) {
+                        is MonitorCommandTileTap.Open -> onOpenControl(tap.request)
+                        is MonitorCommandTileTap.Explain -> onExplain(tap.reason)
+                        MonitorCommandTileTap.None -> Unit
+                    }
+                },
             )
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),

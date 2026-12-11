@@ -46,6 +46,20 @@ class MonitorLUTCube(
         return Triple(sample(0), sample(1), sample(2))
     }
 
+    /** The lattice as a red-fastest Float cube (`index = (r + g·size + b·size²)·3`), the inverse of [fromRGB]. */
+    fun toRGB(): FloatArray {
+        val n = size
+        val rgb = FloatArray(n * n * n * 3)
+        for (g in 0 until n) for (b in 0 until n) for (r in 0 until n) {
+            val src = (g * n * n + b * n + r) * 4
+            val dst = (r + g * n + b * n * n) * 3
+            rgb[dst] = (rgba[src].toInt() and 0xFF) / 255f
+            rgb[dst + 1] = (rgba[src + 1].toInt() and 0xFF) / 255f
+            rgb[dst + 2] = (rgba[src + 2].toInt() and 0xFF) / 255f
+        }
+        return rgb
+    }
+
     companion object {
         /** Red-fastest Float cube to grid pixels `(x = b * size + r, y = g)`, alpha 255. */
         fun fromRGB(size: Int, rgb: FloatArray): MonitorLUTCube {

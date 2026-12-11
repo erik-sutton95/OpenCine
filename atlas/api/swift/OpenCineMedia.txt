@@ -214,8 +214,20 @@ case MonitorPlaybackStartTiming.afterNativeReadiness
 case MonitorPlaybackTransportState.paused
 case MonitorPlaybackTransportState.playing
 case MonitorPlaybackTransportState.waiting
+case MonitorQuarterTurn.clockwise
+case MonitorQuarterTurn.counterClockwise
+case MonitorQuarterTurn.upright
+case MonitorQuarterTurn.upsideDown
+case MonitorRotationOverride.auto
+case MonitorRotationOverride.clockwise
+case MonitorRotationOverride.counterClockwise
+case MonitorRotationOverride.upright
+case MonitorRotationOverride.upsideDown
 case MonitorScopeByteLayout.bgra
 case MonitorScopeByteLayout.rgba
+case MonitorTrafficLightsDisplay.both
+case MonitorTrafficLightsDisplay.lights
+case MonitorTrafficLightsDisplay.posts
 case MonitorTransfer.dlog
 case MonitorTransfer.dlog2
 case MonitorTransfer.dlogm
@@ -227,6 +239,8 @@ case MonitorTransfer.rec709
 case MonitorTransfer.srgb
 case MonitorZebraMaskPolicy.HighlightMeasure.maximumComponent
 case MonitorZebraMaskPolicy.HighlightMeasure.rec709Luma
+case MonitorZebraMidtoneTarget.level
+case MonitorZebraMidtoneTarget.middleGray
 case MonitorZebraPaint.amber
 case MonitorZebraPaint.cyan
 case MonitorZebraPaint.green
@@ -339,10 +353,15 @@ enum MonitorPlaybackLookTiming: Equatable, Hashable, Sendable
 enum MonitorPlaybackSceneLossPolicy: Equatable, Hashable, Sendable
 enum MonitorPlaybackStartTiming: Equatable, Hashable, Sendable
 enum MonitorPlaybackTransportState: Equatable, Hashable, Sendable
+enum MonitorQuarterTurn: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum MonitorRotationOverride: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorScopeByteLayout: Equatable, Hashable, Sendable
+enum MonitorSplitComparison
 enum MonitorTimecodeFormat
+enum MonitorTrafficLightsDisplay: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorTransfer: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorZebraMaskPolicy.HighlightMeasure: Equatable, Hashable, Sendable
+enum MonitorZebraMidtoneTarget: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorZebraPaint: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum NLog
 enum Peaking
@@ -456,11 +475,16 @@ func MonitorPreviewAdmission.complete(_: MonitorPreviewAdmission.Ticket) -> ()
 func MonitorPreviewAdmission.deactivate(owner: Foundation.UUID) -> ()
 func MonitorPreviewAdmission.invalidate(owner: Foundation.UUID) -> ()
 func MonitorPreviewAdmission.isCurrent(_: MonitorPreviewAdmission.Ticket) -> Swift.Bool
+func MonitorQuarterTurn.displayAspect(_: Swift.Double) -> Swift.Double
+func MonitorQuarterTurn.sourceOffset(x: Swift.Double, y: Swift.Double) -> (x: Swift.Double, y: Swift.Double)
+func MonitorRotationOverride.resolved(auto: MonitorQuarterTurn) -> MonitorQuarterTurn
 func MonitorSceneToneMap.displayCode(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorSceneToneMap.displayLinear(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorSceneToneMap.ire(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorTransfer.encodeLinear(_: Swift.Double) -> Swift.Double
 func MonitorTransfer.linearize(_: Swift.Double) -> Swift.Double
+func MonitorZebraMidtoneTarget.monitorIRE(level: Swift.Double, middleGrayIRE: Swift.Double) -> Swift.Double
+func MonitorZebraMidtoneTarget.paint(switchingFrom: MonitorZebraPaint) -> MonitorZebraPaint
 func ReviewCard.delete(where: (Clip) -> Swift.Bool)<Clip> -> Swift.Bool
 func ScopeExposureCeiling.anchors(transfer: MonitorTransfer, iso: Swift.Int?) -> ScopeAnchors
 func ScopeExposureCeiling.clipByte(transfer: MonitorTransfer, iso: Swift.Int?) -> Swift.Int
@@ -572,6 +596,8 @@ init MonitorPlaybackMetadataValue(_: Swift.String, _: Swift.String)
 init MonitorPlaybackScrubToken(item: MonitorPlaybackItemToken, edit: Foundation.UUID)
 init MonitorPlaybackSourceValues(availability: MonitorPlaybackAvailability?, progress: Swift.Double?, buffered: Swift.Double?, colorLabel: Swift.String?, transfer: MonitorTransfer?, clipByte: Swift.Int?, metadata: [MonitorPlaybackMetadataValue], clockStyle: MonitorPlaybackClockStyle, bufferedThroughSeconds: Swift.Double?, allowsSignalFallback: Swift.Bool, notice: Swift.String?, transferRate: Swift.String?, unavailableReason: Swift.String?)
 init MonitorPreviewAdmission()
+init MonitorQuarterTurn(degreesClockwise: Swift.Double)
+init MonitorRotationOverride(turn: MonitorQuarterTurn?)
 init MonitorSceneToneMap(sceneWhite: Swift.Double, contrast: Swift.Double)
 init MonitorTransferInferenceRule(fallback: MonitorTransfer, transfer: MonitorTransfer, minByte: Swift.ClosedRange<Swift.UInt8>, maxByte: Swift.ClosedRange<Swift.UInt8>)
 init MonitorZebraCodeThresholds(highlight: Swift.Double?, midtoneLower: Swift.Double?, midtoneUpper: Swift.Double?)
@@ -931,9 +957,15 @@ static func MonitorNDFilterRecommendation.pictureStops(lumaHistogram: [Swift.Int
 static func MonitorNDFilterRecommendation.reading(lumaHistogram: [Swift.Int], transfer: MonitorTransfer, noneLabel: Swift.String) -> MonitorNDFilterSuggestion?
 static func MonitorNDFilterRecommendation.stopsLabel(_: Swift.Double, noneLabel: Swift.String) -> Swift.String
 static func MonitorNDFilterRecommendation.suggestion(pictureStops: Swift.Double, noneLabel: Swift.String) -> MonitorNDFilterSuggestion?
+static func MonitorSplitComparison.boundary(at: Swift.Double, start: Swift.Double, length: Swift.Double) -> Swift.Double
+static func MonitorSplitComparison.clamped(_: Swift.Double) -> Swift.Double
+static func MonitorSplitComparison.isGradedSide(x: Swift.Double, y: Swift.Double, vertical: Swift.Bool, boundary: Swift.Double) -> Swift.Bool
+static func MonitorSplitComparison.shaderValue(enabled: Swift.Bool, boundary: Swift.Double) -> Swift.Float
+static func MonitorSplitComparison.spokenValue(_: Swift.Double, vertical: Swift.Bool) -> Swift.String
 static func MonitorTimecodeFormat.accentComponents(in: Swift.String) -> (base: Swift.String, accent: Swift.String)
 static func MonitorTimecodeFormat.label(hours: Swift.Int, minutes: Swift.Int, seconds: Swift.Int, frames: Swift.Int?, dropFrame: Swift.Bool?) -> Swift.String?
 static func MonitorTimecodeFormat.placeholder(frames: Swift.Bool) -> Swift.String
+static func MonitorZebraMidtoneTarget.middleGrayIRE(transfer: MonitorTransfer, clipByte: Swift.Int) -> Swift.Double
 static func NLog.decode(_: Swift.Double) -> Swift.Double
 static func NLog.encode(_: Swift.Double) -> Swift.Double
 static func Peaking.gateOpacity(coarse: Swift.Double, gate: Swift.Double) -> Swift.Double
@@ -1100,6 +1132,9 @@ static let MonitorPeakingOptions.default: MonitorPeakingOptions
 static let MonitorPreviewAdmission.minimumIntervalNanoseconds: Swift.UInt64
 static let MonitorSceneToneMap.defaultContrast: Swift.Double
 static let MonitorSceneToneMap.middleGrayDisplayLinear: Swift.Double
+static let MonitorSplitComparison.boundaryRange: Swift.ClosedRange<Swift.Double>
+static let MonitorSplitComparison.centered: Swift.Double
+static let MonitorSplitComparison.step: Swift.Double
 static let Peaking.antialiasWidth: Swift.Double
 static let Peaking.closingOffsets: [(Swift.Int, Swift.Int)]
 static let Peaking.displayReferredGradientScale: Swift.Double
@@ -1619,6 +1654,7 @@ var MonitorFrameEffects.peakingSensitivity: MonitorPeakingSense
 var MonitorFrameEffects.referenceClipByte: Swift.Int
 var MonitorFrameEffects.replacesIdentityFeed: Swift.Bool
 var MonitorFrameEffects.resolvedClipByte: Swift.Int
+var MonitorFrameEffects.splitBoundary: Swift.Double
 var MonitorFrameEffects.splitComparison: Swift.Bool
 var MonitorFrameEffects.splitVertical: Swift.Bool
 var MonitorFrameEffects.trafficLights: Swift.Bool
@@ -1679,6 +1715,18 @@ var MonitorPlaybackSourceValues.sourceLabel: Swift.String?
 var MonitorPlaybackSourceValues.transfer: MonitorTransfer?
 var MonitorPlaybackSourceValues.transferRate: Swift.String?
 var MonitorPlaybackSourceValues.unavailableReason: Swift.String?
+var MonitorQuarterTurn.degreesClockwise: Swift.Double
+var MonitorQuarterTurn.isSideways: Swift.Bool
+var MonitorQuarterTurn.label: Swift.String
+var MonitorQuarterTurn.next: MonitorQuarterTurn
+var MonitorQuarterTurn.spokenValue: Swift.String
+var MonitorRotationOverride.label: Swift.String
+var MonitorRotationOverride.next: MonitorRotationOverride
+var MonitorRotationOverride.spokenValue: Swift.String
+var MonitorRotationOverride.turn: MonitorQuarterTurn?
+var MonitorTrafficLightsDisplay.id: Swift.String
+var MonitorTrafficLightsDisplay.showsLights: Swift.Bool
+var MonitorTrafficLightsDisplay.showsPosts: Swift.Bool
 var MonitorTransfer.id: Swift.String
 var MonitorTransfer.label: Swift.String
 var MonitorTransfer.middleGrayEncoded: Swift.Double
@@ -1689,6 +1737,8 @@ var MonitorZebraCodeThresholds.midtoneLower: Swift.Double?
 var MonitorZebraCodeThresholds.midtoneUpper: Swift.Double?
 var MonitorZebraMaskPolicy.highlightMeasure: MonitorZebraMaskPolicy.HighlightMeasure
 var MonitorZebraMaskPolicy.rampBias: Swift.Double
+var MonitorZebraMidtoneTarget.defaultPaint: MonitorZebraPaint
+var MonitorZebraMidtoneTarget.id: Swift.String
 var MonitorZebraPaint.id: Swift.String
 var MonitorZebraPaint.rgb: (Swift.Double, Swift.Double, Swift.Double)
 var ObservedValue.preferredStorageVolume: OpenCineCore.StorageVolume?

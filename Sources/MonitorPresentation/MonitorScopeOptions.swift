@@ -225,6 +225,8 @@ public struct MonitorHistogramOptions: MonitorScopePanelOptions {
     public static let defaultBrightness = 100
     public var trafficLights: Bool
     public var crushClipCompensation: MonitorCrushClipCompensation
+    /// Faint calibration bands, the waveform's guides (#469). Saved before them: all on.
+    public var guides: MonitorScopeGuides
     public var scale: Double
     /// False only for a fresh automatic size; legacy saved scales stay explicit.
     public var hasCustomScale: Bool
@@ -234,6 +236,7 @@ public struct MonitorHistogramOptions: MonitorScopePanelOptions {
     public static let `default` = Self(
         trafficLights: true,
         crushClipCompensation: .zero,
+        guides: .default,
         scale: defaultScale,
         storedCenter: nil,
         storedCenterPortrait: nil)
@@ -241,6 +244,7 @@ public struct MonitorHistogramOptions: MonitorScopePanelOptions {
     public init(
         trafficLights: Bool = true,
         crushClipCompensation: MonitorCrushClipCompensation = .zero,
+        guides: MonitorScopeGuides = .default,
         scale: Double = defaultScale,
         hasCustomScale: Bool = false,
         storedCenter: MonitorScopeStoredCenter? = nil,
@@ -248,6 +252,7 @@ public struct MonitorHistogramOptions: MonitorScopePanelOptions {
     ) {
         self.trafficLights = trafficLights
         self.crushClipCompensation = crushClipCompensation
+        self.guides = guides
         self.scale = Self.clampedScale(scale)
         self.hasCustomScale = hasCustomScale || scale != Self.defaultScale
         self.storedCenter = storedCenter
@@ -255,7 +260,7 @@ public struct MonitorHistogramOptions: MonitorScopePanelOptions {
     }
 
     enum CodingKeys: String, CodingKey {
-        case trafficLights, crushClipCompensation, scale, hasCustomScale, storedCenter,
+        case trafficLights, crushClipCompensation, guides, scale, hasCustomScale, storedCenter,
             storedCenterPortrait
     }
 
@@ -265,6 +270,7 @@ public struct MonitorHistogramOptions: MonitorScopePanelOptions {
         crushClipCompensation =
             try c.decodeIfPresent(MonitorCrushClipCompensation.self, forKey: .crushClipCompensation)
             ?? .zero
+        guides = try c.decodeIfPresent(MonitorScopeGuides.self, forKey: .guides) ?? .default
         scale = Self.clampedScale(
             try c.decodeIfPresent(Double.self, forKey: .scale) ?? Self.defaultScale)
         // Old JSON cannot distinguish an untouched 1.0 from a manual 1.0.

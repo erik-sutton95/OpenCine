@@ -370,14 +370,22 @@ public final class MonitorAssistEngine: @unchecked Sendable {
         return scopeDue(now: now, deadline: next, interval: interval) ? now + interval : next
     }
 
+    /// Scopes shed first when the device is hot: the live picture has no thermal gate. Low Power
+    /// Mode sheds them as the serious tier does (#474).
     public static func minInterval(activeScopeCount: Int,
-        thermalState: ProcessInfo.ThermalState = ProcessInfo.processInfo.thermalState) -> TimeInterval {
+        thermalState: ProcessInfo.ThermalState = ProcessInfo.processInfo.thermalState,
+        lowPowerMode: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled) -> TimeInterval {
         let base = activeScopeCount > ScopeSampler.denseAssistThreshold
             ? ScopeSampler.denseMinInterval : ScopeSampler.baseMinInterval
-        return base * thermalMultiplier(thermalState)
+        return base * thermalMultiplier(thermalState, lowPowerMode: lowPowerMode)
     }
     public static func thermalMultiplier(_ state: ProcessInfo.ThermalState) -> Double {
         switch state { case .serious: 3; case .critical: 5; default: 1 }
+    }
+    /// The heat multiplier with Low Power Mode counted as at least the serious tier, for analysis
+    /// only. Kotlin twin: `ScopeSampler.thermalMultiplier(status, powerSave)`.
+    public static func thermalMultiplier(_ state: ProcessInfo.ThermalState, lowPowerMode: Bool) -> Double {
+        max(thermalMultiplier(state), lowPowerMode ? thermalMultiplier(.serious) : 1)
     }
     public static func armedCube(_ effects: MonitorImageEffects) -> CubeLUT? {
         let n = effects.lutDimension

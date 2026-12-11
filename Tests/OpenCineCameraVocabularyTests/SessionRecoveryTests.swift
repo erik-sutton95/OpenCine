@@ -149,6 +149,32 @@ struct SessionRecoveryCopyTests {
         #expect(!detail.contains("of 8"))
     }
 
+    /// #429: a drop while the camera records says the take is safe, and the spent card never
+    /// tells the operator to power-cycle a camera that may still be rolling.
+    @Test func aDropWhileRecordingSaysTheCameraIsStillRolling() {
+        let retrying = SessionRecoveryState.retrying(attempt: 1, maxAttempts: 8)
+        #expect(
+            SessionRecoveryCopy.title(retrying, cameraRecording: true)
+                == "Connection lost while recording")
+        #expect(
+            SessionRecoveryCopy.detail(retrying, deviceName: "ZR", cameraRecording: true)
+                == "Camera still rolling. Reconnects when the take ends. The frame below is held, not live.")
+        let spent = SessionRecoveryState.waitingForOperator(attemptsMade: 8)
+        #expect(SessionRecoveryCopy.title(spent, cameraRecording: true) == "Camera disconnected")
+        let detail = SessionRecoveryCopy.detail(spent, deviceName: "ZR", cameraRecording: true)
+        #expect(
+            detail
+                == "ZR didn't come back after 8 tries and may still be recording. Tap Retry when it is back in range. The frame below is held, not live.")
+        #expect(!detail.contains("off and on"), "power-cycling would end the take")
+        let takenOver = SessionRecoveryState.takenOver(holder: nil)
+        #expect(
+            SessionRecoveryCopy.detail(takenOver, deviceName: "ZR", cameraRecording: true)
+                == SessionRecoveryCopy.detail(takenOver, deviceName: "ZR"))
+        #expect(SessionRecoveryCopy.stillRecordingNotice(deviceName: "ZR") == "ZR is still recording.")
+        #expect(
+            SessionRecoveryCopy.stillRecordingNotice(deviceName: " ") == "The camera is still recording.")
+    }
+
     /// Operator copy carries no em dash (owner rule).
     @Test func recoveryCopyHasNoEmDash() {
         let states: [SessionRecoveryState] = [

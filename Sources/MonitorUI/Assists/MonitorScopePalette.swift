@@ -37,6 +37,9 @@ public enum MonitorScopePalette {
     public static let boundary = rgba(220, 235, 225, 0.8)
     public static let clip = rgba(255, 150, 142, 0.8)
     public static let middle = rgba(246, 241, 226, 0.8)
+    /// The histogram's faint calibration bands (#469): the guide colours at low alpha.
+    public static let clipBand = rgba(255, 150, 142, 0.12)
+    public static let middleBand = rgba(246, 241, 226, 0.12)
     /// Faint anchored-scale grid (25 / 50 / 75 lines).
     public static let grid = rgba(220, 235, 225, 0.10)
     public static let histogramRedFill = rgba(255, 48, 44, 0.17)
