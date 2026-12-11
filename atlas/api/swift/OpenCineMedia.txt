@@ -186,6 +186,7 @@ case MonitorPeakingColor.blue
 case MonitorPeakingColor.green
 case MonitorPeakingColor.red
 case MonitorPeakingColor.white
+case MonitorPeakingColor.yellow
 case MonitorPeakingSense.high
 case MonitorPeakingSense.low
 case MonitorPeakingSense.medium
@@ -330,6 +331,7 @@ enum MonitorNDFilterNotation: CaseIterable, Decodable, Encodable, Equatable, Has
 enum MonitorNDFilterRecommendation: Sendable
 enum MonitorPeakingColor: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorPeakingSense: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
+enum MonitorPeakingSensitivityScale
 enum MonitorPlaybackAvailability: Equatable, Hashable, Sendable
 enum MonitorPlaybackClockStyle: Equatable, Hashable, Sendable
 enum MonitorPlaybackError: Equatable, Error, Sendable
@@ -434,6 +436,7 @@ func MonitorMediaProjectionResult.selected(_: Swift.Set<MediaAssetID>) -> [Media
 func MonitorMediaReturnSession.cancel() -> ()
 func MonitorMediaReturnSession.start(ifCurrent: (Swift.Int) -> Swift.Bool, operation: (Swift.Int) async -> Swift.Void, completed: (Swift.Int) -> Swift.Void) -> Swift.Int
 func MonitorNDFilterSuggestion.chipLabel(_: MonitorNDFilterNotation) -> Swift.String
+func MonitorPeakingOptions.encode(to: any Swift.Encoder) throws -> ()
 func MonitorPlaybackAssistService.activate() -> ()
 func MonitorPlaybackAssistService.close() -> ()
 func MonitorPlaybackAssistService.synchronize(item: MonitorPlaybackItemToken, effects: MonitorFrameEffects, audioVisible: Swift.Bool, outputMuted: Swift.Bool, ifCurrent: () -> Swift.Bool) -> ()
@@ -560,7 +563,10 @@ init MonitorMediaProjectionRequest(category: MonitorMediaProjectionCategory, sor
 init MonitorMediaReturnSession()
 init MonitorNDFilterSuggestion(pictureStops: Swift.Double, ndStops: Swift.Int, opticalFactor: Swift.Int, ndLabel: Swift.String, stopsLabel: Swift.String)
 init MonitorPeakingOptions(color: MonitorPeakingColor, sensitivity: MonitorPeakingSense)
+init MonitorPeakingOptions(color: MonitorPeakingColor, sensitivityPercent: Swift.Int, monoBackground: Swift.Bool)
+init MonitorPeakingOptions(from: any Swift.Decoder) throws
 init MonitorPeakingOverlaySpec(color: MonitorPeakingColor, sensitivity: MonitorPeakingSense)
+init MonitorPeakingOverlaySpec(color: MonitorPeakingColor, sensitivityPercent: Swift.Int, monoBackground: Swift.Bool)
 init MonitorPlaybackDeletionConfirmation(id: Foundation.UUID, title: Swift.String, message: Swift.String?)
 init MonitorPlaybackItem(url: Foundation.URL, mimeType: Swift.String, sourceKey: Swift.String, role: MediaRepresentationRole, isRemote: Swift.Bool)
 init MonitorPlaybackItemToken(owner: Foundation.UUID, revision: Swift.UInt64)
@@ -921,6 +927,11 @@ static func MonitorNDFilterRecommendation.pictureStops(lumaHistogram: [Swift.Int
 static func MonitorNDFilterRecommendation.reading(lumaHistogram: [Swift.Int], transfer: MonitorTransfer, noneLabel: Swift.String) -> MonitorNDFilterSuggestion?
 static func MonitorNDFilterRecommendation.stopsLabel(_: Swift.Double, noneLabel: Swift.String) -> Swift.String
 static func MonitorNDFilterRecommendation.suggestion(pictureStops: Swift.Double, noneLabel: Swift.String) -> MonitorNDFilterSuggestion?
+static func MonitorPeakingSense.nearest(percent: Swift.Int) -> MonitorPeakingSense
+static func MonitorPeakingSensitivityScale.clamp(_: Swift.Int) -> Swift.Int
+static func MonitorPeakingSensitivityScale.label(_: Swift.Int) -> Swift.String
+static func MonitorPeakingSensitivityScale.noiseGate(percent: Swift.Int) -> Swift.Double
+static func MonitorPeakingSensitivityScale.ratioThreshold(percent: Swift.Int) -> Swift.Double
 static func MonitorTimecodeFormat.accentComponents(in: Swift.String) -> (base: Swift.String, accent: Swift.String)
 static func MonitorTimecodeFormat.label(hours: Swift.Int, minutes: Swift.Int, seconds: Swift.Int, frames: Swift.Int?, dropFrame: Swift.Bool?) -> Swift.String?
 static func MonitorTimecodeFormat.placeholder(frames: Swift.Bool) -> Swift.String
@@ -1085,6 +1096,8 @@ static let MonitorNDFilterRecommendation.minStops: Swift.Int
 static let MonitorNDFilterRecommendation.noneLabel: Swift.String
 static let MonitorNDFilterRecommendation.opticalFactors: [Swift.Int]
 static let MonitorPeakingOptions.default: MonitorPeakingOptions
+static let MonitorPeakingSensitivityScale.defaultPercent: Swift.Int
+static let MonitorPeakingSensitivityScale.range: Swift.ClosedRange<Swift.Int>
 static let MonitorPreviewAdmission.minimumIntervalNanoseconds: Swift.UInt64
 static let MonitorSceneToneMap.defaultContrast: Swift.Double
 static let MonitorSceneToneMap.middleGrayDisplayLinear: Swift.Double
@@ -1599,7 +1612,11 @@ var MonitorFrameEffects.needsScopes: Swift.Bool
 var MonitorFrameEffects.parade: Swift.Bool
 var MonitorFrameEffects.peaking: Swift.Bool
 var MonitorFrameEffects.peakingColor: MonitorPeakingColor
+var MonitorFrameEffects.peakingMonoBackground: Swift.Bool
+var MonitorFrameEffects.peakingOverlay: MonitorPeakingOverlaySpec
+var MonitorFrameEffects.peakingRemakesPicture: Swift.Bool
 var MonitorFrameEffects.peakingSensitivity: MonitorPeakingSense
+var MonitorFrameEffects.peakingSensitivityPercent: Swift.Int
 var MonitorFrameEffects.referenceClipByte: Swift.Int
 var MonitorFrameEffects.replacesIdentityFeed: Swift.Bool
 var MonitorFrameEffects.resolvedClipByte: Swift.Int
@@ -1633,15 +1650,20 @@ var MonitorNDFilterSuggestion.stopsLabel: Swift.String
 var MonitorPeakingColor.id: Swift.String
 var MonitorPeakingColor.rgb: (Swift.Double, Swift.Double, Swift.Double)
 var MonitorPeakingOptions.color: MonitorPeakingColor
+var MonitorPeakingOptions.monoBackground: Swift.Bool
 var MonitorPeakingOptions.overlay: MonitorPeakingOverlaySpec
 var MonitorPeakingOptions.sensitivity: MonitorPeakingSense
+var MonitorPeakingOptions.sensitivityPercent: Swift.Int
 var MonitorPeakingOverlaySpec.color: MonitorPeakingColor
+var MonitorPeakingOverlaySpec.monoBackground: Swift.Bool
 var MonitorPeakingOverlaySpec.noiseGate: Swift.Double
 var MonitorPeakingOverlaySpec.ratioThreshold: Swift.Double
 var MonitorPeakingOverlaySpec.rgb: (Swift.Double, Swift.Double, Swift.Double)
 var MonitorPeakingOverlaySpec.sensitivity: MonitorPeakingSense
+var MonitorPeakingOverlaySpec.sensitivityPercent: Swift.Int
 var MonitorPeakingSense.id: Swift.String
 var MonitorPeakingSense.noiseGate: Swift.Double
+var MonitorPeakingSense.percent: Swift.Int
 var MonitorPeakingSense.ratioThreshold: Swift.Double
 var MonitorPlaybackAssistService.audioLevels: MonitorAudioMeterLevels?
 var MonitorPlaybackMetadata.conform: MonitorConformPreview.Source

@@ -105,6 +105,11 @@ public struct MonitorImageEffects: Equatable, Sendable {
     public var peakingColor = MonitorRGB.red
     public var peakingSensitivity = MonitorPeakingSensitivity.medium
     public var peakingGateScale: Double = 1
+    /// With peaking on, the picture under the strokes is drawn black and white (Rec.709 luma),
+    /// after the LUT and before false colour, peaking and zebra paint over it. Only the full
+    /// picture product can do this; ``MonitorImageCompositor/assistOverlay(from:effects:)`` paints
+    /// over an identity layer it does not own and ignores it.
+    public var peakingMonoBackground = false
     public var zebraSpec = MonitorZebraSpec()
     public var transfer = MonitorTransfer.rec709
     public var clipByte = 255

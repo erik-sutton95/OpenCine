@@ -101,7 +101,15 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
     public var gridPhi = false
     public var gridDiagonal = false
     public var peakingColor: MonitorPeakingColor = .red
-    public var peakingSensitivity: MonitorPeakingSense = .medium
+    /// 0 to 100 (``MonitorPeakingSensitivityScale``); 85 is the calibrated Med.
+    public var peakingSensitivityPercent = MonitorPeakingSensitivityScale.defaultPercent
+    /// Black-and-white picture under the strokes while peaking is on; the LUT stays selected.
+    public var peakingMonoBackground = false
+    /// Nearest calibrated step, for callers that still speak in steps.
+    public var peakingSensitivity: MonitorPeakingSense {
+        get { .nearest(percent: peakingSensitivityPercent) }
+        set { peakingSensitivityPercent = newValue.percent }
+    }
     public var falseColorScale: MonitorFalseColorSelection = .sceneStops
     public var falseColorReference = true
     /// Video / IRE read log through the official Rec.709 look (709) or the signal (LOG).
@@ -195,7 +203,8 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
         result.lutDimension = isVisible(.lut) ? lutDimension : 0
         result.lutRGBA = isVisible(.lut) ? lutRGBA : Data()
         result.peakingColor = peakingColor
-        result.peakingSensitivity = peakingSensitivity
+        result.peakingSensitivityPercent = peakingSensitivityPercent
+        result.peakingMonoBackground = peakingMonoBackground
         result.falseColorScale = falseColorScale
         result.falseColorRec709 = falseColorRec709
         result.zebraHighlight = zebraHighlight

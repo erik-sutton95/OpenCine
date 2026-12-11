@@ -106,15 +106,45 @@ sealed class MonitorAssistSettingsSection private constructor(
         @Composable override fun Menu(): Unit = MonitorVectorscopeMenu(zoom, onZoom, brightness, onBrightness)
     }
 
-    class Peaking(
-        private val sensitivity: MonitorPeakingSense, private val color: MonitorPeakingColor,
+    /**
+     * Peaking options. The percentage constructor shows the 0 to 100% slider and, with
+     * [onMonoBackground], the mono background switch; the step constructor keeps the Low / Med /
+     * High choice for hosts that have not moved to the percentage.
+     */
+    class Peaking private constructor(
+        private val sensitivityPercent: Int, private val steps: MonitorPeakingSense?,
+        private val color: MonitorPeakingColor, private val monoBackground: Boolean,
         colors: List<MonitorSettingsColorDot>, private val sensitivityHelp: String,
-        private val colorHelp: String, private val onSensitivity: (MonitorPeakingSense) -> Unit,
-        private val onColor: (MonitorPeakingColor) -> Unit, reset: (() -> Unit)? = null,
+        private val colorHelp: String, private val monoBackgroundHelp: String?,
+        private val onSensitivityPercent: (Int) -> Unit, private val onSensitivity: (MonitorPeakingSense) -> Unit,
+        private val onColor: (MonitorPeakingColor) -> Unit, private val onMonoBackground: ((Boolean) -> Unit)?,
+        reset: (() -> Unit)?,
     ) : MonitorAssistSettingsSection(MonitorAssistTool.PEAK, reset) {
+        constructor(
+            sensitivityPercent: Int, color: MonitorPeakingColor, monoBackground: Boolean,
+            colors: List<MonitorSettingsColorDot>, sensitivityHelp: String, colorHelp: String,
+            monoBackgroundHelp: String?, onSensitivityPercent: (Int) -> Unit,
+            onColor: (MonitorPeakingColor) -> Unit, onMonoBackground: ((Boolean) -> Unit)?,
+            reset: (() -> Unit)? = null,
+        ) : this(sensitivityPercent, null, color, monoBackground, colors, sensitivityHelp, colorHelp,
+            monoBackgroundHelp, onSensitivityPercent, { onSensitivityPercent(it.percent) }, onColor,
+            onMonoBackground, reset)
+
+        constructor(
+            sensitivity: MonitorPeakingSense, color: MonitorPeakingColor,
+            colors: List<MonitorSettingsColorDot>, sensitivityHelp: String,
+            colorHelp: String, onSensitivity: (MonitorPeakingSense) -> Unit,
+            onColor: (MonitorPeakingColor) -> Unit, reset: (() -> Unit)? = null,
+        ) : this(sensitivity.percent, sensitivity, color, false, colors, sensitivityHelp, colorHelp, null,
+            { onSensitivity(MonitorPeakingSense.nearest(it)) }, onSensitivity, onColor, null, reset)
+
         private val colors = colors.toList()
-        @Composable override fun Menu(): Unit = MonitorPeakingMenu(sensitivity, color, colors,
-            sensitivityHelp, colorHelp, onSensitivity, onColor)
+        @Composable override fun Menu(): Unit = if (steps != null) {
+            MonitorPeakingMenu(steps, color, colors, sensitivityHelp, colorHelp, onSensitivity, onColor)
+        } else {
+            MonitorPeakingMenu(sensitivityPercent, color, monoBackground, colors, sensitivityHelp, colorHelp,
+                monoBackgroundHelp, onSensitivityPercent, onColor, onMonoBackground)
+        }
     }
 
     class TrafficLights(

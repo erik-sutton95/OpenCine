@@ -183,6 +183,8 @@ open class OperatorHelpCopy(appName: String) {
     val PEAKING_SENSITIVITY =
         "Higher sensitivity catches finer edges but can get noisy on detailed scenes."
     val PEAKING_COLOR = "Choose the edge color that stays readable over your typical scene."
+    val PEAKING_MONO_BACKGROUND =
+        "Shows the picture in black and white while peaking is on, so the edges stand out. The LUT stays selected."
     val ZEBRA_UNITS =
         "Switch between native 0-255 encoded codes and a 0-100 monitoring IRE scale."
     val ZEBRA_HIGHLIGHT =

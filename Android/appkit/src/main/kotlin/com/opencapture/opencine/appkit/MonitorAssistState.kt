@@ -26,6 +26,7 @@ import com.opencapture.opencine.media.MonitorNDFilterNotation
 import com.opencapture.opencine.media.ScopeAssistBundle
 import com.opencapture.opencine.media.MonitorPeakingColor
 import com.opencapture.opencine.media.MonitorPeakingSense
+import com.opencapture.opencine.media.MonitorPeakingSensitivityScale
 import com.opencapture.opencine.media.MonitorZebraPaint
 import com.opencapture.opencine.media.MonitorCrushClipCompensation
 import com.opencapture.opencine.media.MonitorDesqueezePreset
@@ -179,7 +180,14 @@ public class MonitorAssistState(
     public var gridDiagonal: Boolean by mutableStateOf(false)
 
     public var peakingColor: MonitorPeakingColor by mutableStateOf(MonitorPeakingColor.RED)
-    public var peakingSensitivity: MonitorPeakingSense by mutableStateOf(MonitorPeakingSense.MED)
+    /** 0 to 100 ([MonitorPeakingSensitivityScale]); 85 is the calibrated Med. */
+    public var peakingSensitivityPercent: Int by mutableStateOf(MonitorPeakingSensitivityScale.DEFAULT_PERCENT)
+    /** Black-and-white picture under the strokes while peaking is on; the LUT stays selected. */
+    public var peakingMonoBackground: Boolean by mutableStateOf(false)
+    /** Nearest calibrated step, for callers that still speak in steps. */
+    public var peakingSensitivity: MonitorPeakingSense
+        get() = MonitorPeakingSense.nearest(peakingSensitivityPercent)
+        set(value) { peakingSensitivityPercent = value.percent }
 
     public var falseColorScale: MonitorFalseColorSelection by mutableStateOf(MonitorFalseColorSelection.SCENE_STOPS)
     public var falseColorReference: Boolean by mutableStateOf(true)
@@ -405,7 +413,20 @@ public class MonitorAssistState(
 
     public fun setPeaking(color: MonitorPeakingColor = peakingColor, sense: MonitorPeakingSense = peakingSensitivity): Unit {
         peakingColor = color
-        peakingSensitivity = sense
+        // A colour change keeps the operator's exact percentage; only a different step moves it.
+        if (sense != peakingSensitivity) peakingSensitivity = sense
+        persist()
+    }
+
+    /** The sensitivity slider; [percent] clamps to 0..100. */
+    public fun updatePeakingSensitivity(percent: Int): Unit {
+        peakingSensitivityPercent = MonitorPeakingSensitivityScale.clamp(percent)
+        persist()
+    }
+
+    /** The mono background switch. */
+    public fun updatePeakingMonoBackground(on: Boolean): Unit {
+        peakingMonoBackground = on
         persist()
     }
 
@@ -479,7 +500,11 @@ public class MonitorAssistState(
     /** One settings card's Reset: this state's [defaults], leaving panel sizes and positions where the operator put them. */
     public fun resetSettings(tool: MonitorAssistTool): Unit {
         when (tool) {
-            MonitorAssistTool.PEAK -> setPeaking(MonitorPeakingColor.RED, MonitorPeakingSense.MED)
+            MonitorAssistTool.PEAK -> {
+                peakingMonoBackground = false
+                peakingSensitivityPercent = MonitorPeakingSensitivityScale.DEFAULT_PERCENT
+                setPeaking(color = MonitorPeakingColor.RED)
+            }
             MonitorAssistTool.FALSE -> setFalseColor(MonitorFalseColorSelection.SCENE_STOPS, reference = true)
             MonitorAssistTool.ZEBRA -> {
                 updateZebraUnit(MonitorZebraUnit.IRE)
@@ -621,6 +646,8 @@ public class MonitorAssistState(
             .put("gridDiagonal", gridDiagonal)
             .put("peakingColor", peakingColor.label)
             .put("peakingSensitivity", peakingSensitivity.label)
+            .put("peakingSensitivityPercent", peakingSensitivityPercent)
+            .put("peakingMonoBackground", peakingMonoBackground)
             .put("falseColorScale", falseColorScale.persisted)
             .put("falseColorReference", falseColorReference)
             .put("falseColorRec709", falseColorRec709)
@@ -738,7 +765,14 @@ public class MonitorAssistState(
         gridPhi = obj.optBoolean("gridPhi", false)
         gridDiagonal = obj.optBoolean("gridDiagonal", false)
         peakingColor = MonitorPeakingColor.fromPersisted(obj.optString("peakingColor", MonitorPeakingColor.RED.label))
-        peakingSensitivity = MonitorPeakingSense.fromPersisted(obj.optString("peakingSensitivity", MonitorPeakingSense.MED.label))
+        peakingSensitivityPercent = MonitorPeakingSensitivityScale.clamp(
+            if (obj.has("peakingSensitivityPercent")) {
+                obj.optInt("peakingSensitivityPercent", MonitorPeakingSensitivityScale.DEFAULT_PERCENT)
+            } else {
+                MonitorPeakingSense.fromPersisted(obj.optString("peakingSensitivity", MonitorPeakingSense.MED.label)).percent
+            },
+        )
+        peakingMonoBackground = obj.optBoolean("peakingMonoBackground", false)
         falseColorScale = MonitorFalseColorSelection.fromPersisted(obj.optString("falseColorScale", MonitorFalseColorSelection.SCENE_STOPS.persisted))
         falseColorReference = obj.optBoolean("falseColorReference", true)
         falseColorRec709 = obj.optBoolean("falseColorRec709", false)

@@ -14,7 +14,9 @@ import com.opencapture.monitorui.MonitorWaveformMode
 import com.opencapture.monitorui.MonitorZebraUnit
 import com.opencapture.opencine.media.MonitorCrushClipCompensation
 import com.opencapture.opencine.media.MonitorPeakingColor
+import com.opencapture.opencine.media.FeedEffectsRenderPlan
 import com.opencapture.opencine.media.MonitorPeakingSense
+import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.MonitorZebraPaint
 import com.opencapture.opencine.media.ScopeDisplayScale
 import kotlin.test.Test
@@ -198,6 +200,43 @@ class MonitorAssistStateBehaviorTest {
         assertEquals(50, MonitorAssistState(encoded = outOfRange).guideSafeAreas.titlePercent)
     }
 
+    /** Swift mirror: MonitorAssistStateTests `peakingPercentAndMonoPersistAndOlderStepsMigrate`. */
+    @Test
+    fun peakingPercentAndMonoPersistAndOlderStepsMigrate() {
+        var saved: String? = null
+        val state = MonitorAssistState(onPersist = { saved = it })
+        assertEquals(85, state.peakingSensitivityPercent)
+        assertFalse(state.peakingMonoBackground)
+        state.updatePeakingSensitivity(62)
+        state.updatePeakingMonoBackground(true)
+        state.setPeaking(color = MonitorPeakingColor.YELLOW)
+        val restored = MonitorAssistState(encoded = saved)
+        assertEquals(62, restored.peakingSensitivityPercent)
+        assertTrue(restored.peakingMonoBackground)
+        assertEquals(MonitorPeakingColor.YELLOW, restored.peakingColor)
+        restored.toggle(MonitorAssistTool.PEAK)
+        val plan = restored.renderPlan(MonitorTransfer.REC709)
+        assertEquals(FeedEffectsRenderPlan.PEAKING_ON_MONO, plan.peakingShaderFlag)
+        assertEquals(
+            com.opencapture.opencine.media.MonitorPeakingSensitivityScale.ratioThreshold(62).toFloat(),
+            plan.peakingRatioThreshold,
+        )
+        restored.updatePeakingSensitivity(400)
+        assertEquals(100, restored.peakingSensitivityPercent)
+
+        // Settings saved before the percentage carry only the step name.
+        for ((step, percent) in listOf("Low" to 50, "Med" to 85, "High" to 100, "bogus" to 85)) {
+            val older = org.json.JSONObject(saved!!).apply {
+                remove("peakingSensitivityPercent")
+                remove("peakingMonoBackground")
+                put("peakingSensitivity", step)
+            }.toString()
+            val migrated = MonitorAssistState(encoded = older)
+            assertEquals(percent, migrated.peakingSensitivityPercent)
+            assertFalse(migrated.peakingMonoBackground)
+        }
+    }
+
     @Test
     fun syncVisibleAppliesToolSetWithoutClearingPins() {
         val state = MonitorAssistState()
@@ -357,6 +396,8 @@ class MonitorAssistStateBehaviorTest {
         val state = MonitorAssistState()
         state.setFalseColor(MonitorFalseColorSelection.LIMITS, reference = false)
         state.setPeaking(MonitorPeakingColor.BLUE, MonitorPeakingSense.HIGH)
+        state.updatePeakingSensitivity(30)
+        state.updatePeakingMonoBackground(true)
         state.updateZebraUnit(MonitorZebraUnit.NATIVE)
         state.setZebraHighlight(false, 42.0, MonitorZebraPaint.CYAN)
         state.setZebraMidtone(false, 12.0, MonitorZebraPaint.GREEN)

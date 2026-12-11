@@ -18,7 +18,23 @@ public struct MonitorFrameEffects: Equatable, Sendable {
     public var lutRGBA = Data()
 
     public var peakingColor: MonitorPeakingColor = .red
-    public var peakingSensitivity: MonitorPeakingSense = .medium
+    /// 0 to 100 (``MonitorPeakingSensitivityScale``); 85 is the calibrated Med.
+    public var peakingSensitivityPercent = MonitorPeakingSensitivityScale.defaultPercent
+    /// Black-and-white picture under the strokes while peaking is on.
+    public var peakingMonoBackground = false
+    /// Nearest calibrated step, for callers that still speak in steps.
+    public var peakingSensitivity: MonitorPeakingSense {
+        get { .nearest(percent: peakingSensitivityPercent) }
+        set { peakingSensitivityPercent = newValue.percent }
+    }
+    /// The detector threshold and gate the renderers take for the operator's percentage.
+    public var peakingOverlay: MonitorPeakingOverlaySpec {
+        MonitorPeakingOverlaySpec(
+            color: peakingColor, sensitivityPercent: peakingSensitivityPercent,
+            monoBackground: peakingMonoBackground)
+    }
+    /// The picture itself is remade grey, so peaking with a mono background is not paint only.
+    public var peakingRemakesPicture: Bool { peaking && peakingMonoBackground }
     public var falseColorScale: MonitorFalseColorSelection = .sceneStops
     /// Read: 709 (official Rec.709 look) or LOG (signal). Part of the effects so a
     /// change re-renders and rebakes the overlay.
@@ -65,9 +81,11 @@ public struct MonitorFrameEffects: Equatable, Sendable {
     /// shift. A DeviceRGB bake of the Rec.709 picture is a visible
     /// Rec.709→sRGB re-encode. 50/50 is a LUT option, not its own replace
     /// path; split without a cube covered HEVC with an empty Metal plate.
+    /// Peaking's mono background greys the picture, so it replaces the identity too.
     public var replacesIdentityFeed: Bool {
         lutDimension >= 2
             || desqueezeFactor > 1.001
+            || peakingRemakesPicture
     }
 
     /// GPU 50/50 log-vs-LUT. Same gate as Android `FeedEffectsRenderPlan`.

@@ -94,7 +94,7 @@ import com.opencapture.opencine.media.MonitorCrushClipCompensation
 import com.opencapture.opencine.media.MonitorDesqueezeDirection
 import com.opencapture.opencine.media.MonitorDesqueezePreset
 import com.opencapture.opencine.media.MonitorPeakingColor
-import com.opencapture.opencine.media.MonitorPeakingSense
+import com.opencapture.opencine.media.MonitorPeakingSensitivityScale
 import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.MonitorZebraPaint
 import com.opencapture.opencine.media.ScopeClipSource
@@ -565,15 +565,18 @@ private fun PeakingAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy
         onReset = reset,
     ) {
         MonitorSettingsInlineRow("Sensitivity", help.PEAKING_SENSITIVITY, showTopDivider = false, stacked = true) {
-            MonitorSettingsSegmented(
-                options = MonitorPeakingSense.entries.map { it.label },
-                selected = assist.peakingSensitivity.label,
-            ) { label -> assist.setPeaking(sense = MonitorPeakingSense.fromPersisted(label)); changed() }
+            MonitorSettingsPercentSlider(assist.peakingSensitivityPercent, MonitorPeakingSensitivityScale.range) {
+                assist.updatePeakingSensitivity(it); changed()
+            }
         }
         MonitorSettingsInlineRow("Color", help.PEAKING_COLOR, stacked = true) {
             MonitorSettingsColorDots(dots = host.peakingColors, selectedName = assist.peakingColor.label) { name ->
                 assist.setPeaking(color = MonitorPeakingColor.fromPersisted(name)); changed()
             }
+        }
+        MonitorSettingsSwitchInlineRow("Mono background", assist.peakingMonoBackground,
+            help = help.PEAKING_MONO_BACKGROUND, testTag = "peakingMonoBackground") {
+            assist.updatePeakingMonoBackground(!assist.peakingMonoBackground); changed()
         }
     }
 }

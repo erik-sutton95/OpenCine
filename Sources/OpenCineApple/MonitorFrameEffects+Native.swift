@@ -16,8 +16,10 @@ extension MonitorFrameEffects {
         result.peaking = peaking; result.zebra = zebra; result.falseColor = falseColor
         result.lutDimension = lutDimension; result.lutRGBA = lutRGBA
         result.peakingColor = OpenCineApple.MonitorRGB(peakingColor.rgb)
+        let peakingOverlay = peakingOverlay
         result.peakingSensitivity = OpenCineApple.MonitorPeakingSensitivity(
-            ratioThreshold: peakingSensitivity.ratioThreshold, noiseGate: peakingSensitivity.noiseGate)
+            ratioThreshold: peakingOverlay.ratioThreshold, noiseGate: peakingOverlay.noiseGate)
+        result.peakingMonoBackground = peakingMonoBackground
         result.peakingGateScale = transfer == .rec709 || transfer == .hdr
             ? Peaking.gateScale(gradientScale: Peaking.displayReferredGradientScale) : 1
         result.transfer = transfer; result.clipByte = resolvedClipByte

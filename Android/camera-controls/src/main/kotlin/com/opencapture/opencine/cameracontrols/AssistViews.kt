@@ -256,12 +256,14 @@ private fun AssistOptionsBody(tool: MonitorAssistTool, state: MonitorAssistState
 @Composable
 private fun PeakingOptions(state: MonitorAssistState, host: AssistHost) {
     val haptics = LocalOperatorHaptics.current
-    com.opencapture.monitorui.MonitorPeakingMenu(state.peakingSensitivity, state.peakingColor,
-        host.peakingColors,
+    com.opencapture.monitorui.MonitorPeakingMenu(state.peakingSensitivityPercent, state.peakingColor,
+        state.peakingMonoBackground, host.peakingColors,
         "Higher sensitivity catches finer edges but can get noisy on detailed scenes.",
         "Choose the edge color that stays readable over your typical scene.",
-        onSensitivity = { haptics.selection(); state.setPeaking(sense = it) },
-        onColor = { haptics.selection(); state.setPeaking(color = it) })
+        "Shows the picture in black and white while peaking is on, so the edges stand out. The LUT stays selected.",
+        onSensitivityPercent = { state.updatePeakingSensitivity(it) },
+        onColor = { haptics.selection(); state.setPeaking(color = it) },
+        onMonoBackground = { haptics.selection(); state.updatePeakingMonoBackground(it) })
 }
 
 @Composable

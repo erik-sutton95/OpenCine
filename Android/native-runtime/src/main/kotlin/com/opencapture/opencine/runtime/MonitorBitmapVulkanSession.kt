@@ -140,7 +140,7 @@ fun bitmapVulkanUniforms(
     val p = plan ?: FeedEffectsRenderPlan.IDENTITY
     val result = FloatArray(40)
     result[0] = p.lutCube?.size?.toFloat() ?: 0f
-    result[1] = if (p.peaking) 1f else 0f
+    result[1] = p.peakingShaderFlag
     result[2] = if (p.zebraHighlightOn) 1f else 0f
     result[3] = if (p.zebraMidtoneOn) 1f else 0f
     p.peakingColor.take(3).forEachIndexed { index, value -> result[4 + index] = value }

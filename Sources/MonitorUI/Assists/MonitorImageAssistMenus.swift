@@ -2,29 +2,36 @@
 import OpenCineMedia
 import SwiftUI
 
+/// Peaking options: a 0 to 100% sensitivity slider, the edge colour and the mono background.
 public struct MonitorPeakingMenu: View {
     @Binding private var options: MonitorPeakingOptions
     private let colors: [MonitorSettingsColorDot<MonitorPeakingColor>]
     private let compact: Bool
     private let sensitivityHelp: String
     private let colorHelp: String
+    private let monoBackgroundHelp: String?
     private let feedback: () -> Void
     public init(options: Binding<MonitorPeakingOptions>, colors: [MonitorSettingsColorDot<MonitorPeakingColor>],
-        sensitivityHelp: String, colorHelp: String, compact: Bool = false, feedback: @escaping () -> Void = {}) {
+        sensitivityHelp: String, colorHelp: String, monoBackgroundHelp: String? = nil, compact: Bool = false,
+        feedback: @escaping () -> Void = {}) {
         self._options = options; self.colors = colors; self.sensitivityHelp = sensitivityHelp
-        self.colorHelp = colorHelp; self.compact = compact; self.feedback = feedback
+        self.colorHelp = colorHelp; self.monoBackgroundHelp = monoBackgroundHelp; self.compact = compact
+        self.feedback = feedback
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             MonitorSettingsInlineRow(title: "Sensitivity", help: sensitivityHelp, showTopDivider: false, stacked: true) {
-                MonitorSegmentedControl(options: MonitorPeakingSense.allCases, selection: $options.sensitivity,
-                    compact: compact, stacked: true, title: { $0.rawValue }, onSelectionFeedback: feedback)
-                    .buttonStyle(MonitorSettingsButtonStyle())
+                MonitorSettingsPercentSlider(value: $options.sensitivityPercent,
+                    range: MonitorPeakingSensitivityScale.range, accessibilityLabel: "Peaking sensitivity")
             }
             MonitorSettingsInlineRow(title: "Color", help: colorHelp, stacked: compact) {
                 MonitorSettingsColorDots(colors: colors, selected: options.color, compact: compact) {
                     feedback(); options.color = $0
                 }.buttonStyle(MonitorSettingsButtonStyle())
+            }
+            MonitorSettingsSwitchInlineRow(title: "Mono background", help: monoBackgroundHelp,
+                isOn: options.monoBackground, identifier: "peakingMonoBackground", feedback: feedback) {
+                options.monoBackground.toggle()
             }
         }
     }

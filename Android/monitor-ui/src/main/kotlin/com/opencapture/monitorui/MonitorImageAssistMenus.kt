@@ -22,15 +22,39 @@ import com.opencapture.monitorui.settings.MonitorSettingsColorDot
 import com.opencapture.monitorui.settings.MonitorSettingsColorDots
 import com.opencapture.monitorui.settings.MonitorSettingsInlineRow
 import com.opencapture.monitorui.settings.MonitorSettingsNumberField
+import com.opencapture.monitorui.settings.MonitorSettingsPercentSlider
 import com.opencapture.monitorui.settings.MonitorSettingsSwitchGraphic
 import com.opencapture.monitorui.settings.MonitorSettingsSwitchInlineRow
 import com.opencapture.opencine.media.MonitorPeakingColor
 import com.opencapture.opencine.media.MonitorPeakingSense
+import com.opencapture.opencine.media.MonitorPeakingSensitivityScale
 import com.opencapture.opencine.media.MonitorZebraPaint
 
 /** A supplied Read choice is omitted when the source has no such control. */
 class MonitorFalseColorReadChoice(val read709: Boolean, val onChange: (Boolean) -> Unit)
 
+/**
+ * Peaking options: a 0 to 100% sensitivity slider, the edge colour and, when [onMonoBackground] is
+ * given, the mono background switch (the picture goes black and white while peaking is on).
+ */
+@Composable
+fun MonitorPeakingMenu(sensitivityPercent: Int, color: MonitorPeakingColor, monoBackground: Boolean,
+    colors: List<MonitorSettingsColorDot>, sensitivityHelp: String, colorHelp: String, monoBackgroundHelp: String?,
+    onSensitivityPercent: (Int) -> Unit, onColor: (MonitorPeakingColor) -> Unit,
+    onMonoBackground: ((Boolean) -> Unit)?) {
+    MonitorSettingsInlineRow("Sensitivity", help = sensitivityHelp, showTopDivider = false, stacked = true) {
+        MonitorSettingsPercentSlider(sensitivityPercent, MonitorPeakingSensitivityScale.range, onSensitivityPercent)
+    }
+    MonitorSettingsInlineRow("Color", help = colorHelp, stacked = true) {
+        MonitorSettingsColorDots(colors, color.label) { onColor(MonitorPeakingColor.fromPersisted(it)) }
+    }
+    if (onMonoBackground != null) {
+        MonitorSettingsSwitchInlineRow("Mono background", monoBackground, help = monoBackgroundHelp,
+            testTag = "peakingMonoBackground") { onMonoBackground(!monoBackground) }
+    }
+}
+
+/** The calibrated Low / Med / High steps, for hosts that have not moved to the percentage. */
 @Composable
 fun MonitorPeakingMenu(sensitivity: MonitorPeakingSense, color: MonitorPeakingColor,
     colors: List<MonitorSettingsColorDot>, sensitivityHelp: String, colorHelp: String,
