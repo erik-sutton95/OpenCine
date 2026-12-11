@@ -211,6 +211,26 @@ class CameraPropertySnapshotWireTest {
         assertTrue(invalid.snapshot.controlCapabilities.recordingFormats.isEmpty())
     }
 
+    @Test fun movieAutofocusReadbackDecodesAndStaysUnknownWhenAbsent() {
+        val absent = CameraPropertySnapshotWire.decode(validPayload())
+        assertTrue(absent.isValid)
+        assertEquals(null, absent.snapshot.movieAfSpeed)
+        assertEquals(null, absent.snapshot.movieAfSpeedApply)
+        assertEquals(null, absent.snapshot.movieAfTrackingSensitivity)
+
+        val read = CameraPropertySnapshotWire.decode(
+            validPayload() + "\nmovieAfSpeed\t-3\nmovieAfSpeedApply\tREC only\nmovieAfTrackingSensitivity\t2",
+        )
+        assertTrue(read.isValid)
+        assertEquals("-3", read.snapshot.movieAfSpeed)
+        assertEquals("REC only", read.snapshot.movieAfSpeedApply)
+        assertEquals("2", read.snapshot.movieAfTrackingSensitivity)
+        // The fixed ladders are the write domain on every body.
+        val caps = read.snapshot.controlCapabilities
+        assertEquals(NikonMovieAutofocus.speedOptions, caps.options(CameraControl.MOVIE_AF_SPEED))
+        assertEquals(NikonMovieAutofocus.applyOptions, caps.options(CameraControl.MOVIE_AF_SPEED_APPLY))
+    }
+
     @Test fun stillToneSemanticReadbackPreservesUnknown() {
         for (label in listOf("SDR", "HLG", "unknown", "1", "255", "")) {
             val decoded = CameraPropertySnapshotWire.decode(validPayload().replace("stillToneMode\tHLG", "stillToneMode\t$label"))

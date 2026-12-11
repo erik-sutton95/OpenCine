@@ -49,6 +49,17 @@ struct AndroidCameraControlWireTests {
         #expect(AndroidCameraControl.focusPunch.sharedControl == nil)
         #expect(!AndroidCameraControl.focusPunch.allowsEncodeWithoutCapabilityDomain)
         #expect(AndroidCameraControlWire.control(selector: 38) == nil)
+        #expect(AndroidCameraControlWire.control(selector: 60) == .movieAFSpeed)
+        #expect(AndroidCameraControlWire.control(selector: 61) == .movieAFSpeedApply)
+        #expect(AndroidCameraControlWire.control(selector: 62) == .movieAFTrackingSensitivity)
+        #expect(AndroidCameraControlWire.control(selector: 63) == nil)
+    }
+
+    @Test func touchFocusStyleCrossesJNIAsItsKotlinOrdinal() {
+        #expect(NikonTouchFocusStyle(wireValue: 0) == .auto)
+        #expect(NikonTouchFocusStyle(wireValue: 1) == .instant)
+        #expect(NikonTouchFocusStyle(wireValue: 2) == .cinematic)
+        #expect(NikonTouchFocusStyle(wireValue: 9) == .auto)
     }
 
     @Test func photoModeSeedsAndPollsTheStillsPropertySet() {

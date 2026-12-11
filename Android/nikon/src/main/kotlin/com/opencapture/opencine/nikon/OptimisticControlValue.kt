@@ -74,6 +74,9 @@ fun CameraPropertySnapshot.withOptimisticControlValue(
         CameraControl.STILL_USER_MODE_PROGRAM -> copy(userModeProgram = label)
         CameraControl.STILL_PICTURE_CONTROL -> copy(pictureControl = label)
         CameraControl.MOVIE_TONE -> copy(movieTone = label)
+        CameraControl.MOVIE_AF_SPEED -> copy(movieAfSpeed = label)
+        CameraControl.MOVIE_AF_SPEED_APPLY -> copy(movieAfSpeedApply = label)
+        CameraControl.MOVIE_AF_TRACKING_SENSITIVITY -> copy(movieAfTrackingSensitivity = label)
         CameraControl.FOCUS_PUNCH -> copy(focusPunch = label)
     }
 
