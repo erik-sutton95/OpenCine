@@ -2,6 +2,8 @@ package com.opencapture.opencine.nikonwire
 
 import com.opencapture.opencine.core.BatteryReading
 import com.opencapture.opencine.nikon.NikonCameraBatteryGauge
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Base64
 import org.json.JSONArray
 import org.json.JSONException
@@ -23,6 +25,18 @@ object MonitorRelayWire {
 
     /** Wire version. A watcher refuses a host it cannot speak to rather than rendering nonsense. */
     const val VERSION: Int = 2
+
+    /**
+     * Additive features inside version 2, declared in each side's hello (absent means 0). Version
+     * stays an exact match, so builds from before revisions still join both ways; a host sends a
+     * revision-gated kind only to viewers that declared that revision, because an older viewer
+     * drops the stream on any kind it does not know. Revision 1: the host shares its look
+     * ([Kind.LOOK]).
+     */
+    const val REVISION: Int = 1
+
+    /** The lowest revision a viewer declares to receive [Kind.LOOK]. */
+    const val LOOK_REVISION: Int = 1
 
     /** Bonjour TXT key naming the camera host this broadcast serves. */
     const val SERVED_CAMERA_TXT_KEY: String = "ch"
@@ -86,6 +100,8 @@ object MonitorRelayWire {
         const val FRAME: Int = 0x03
         const val CONTROL_TOKEN: Int = 0x04
         const val JOIN_DENIED: Int = 0x05
+        /** Host → viewer, revision 1 and later viewers only: the host's look ([Look]). */
+        const val LOOK: Int = 0x06
         const val REQUEST_CONTROL: Int = 0x10
         const val RELEASE_CONTROL: Int = 0x11
         const val COMMAND: Int = 0x12
@@ -97,6 +113,7 @@ object MonitorRelayWire {
                 FRAME,
                 CONTROL_TOKEN,
                 JOIN_DENIED,
+                LOOK,
                 REQUEST_CONTROL,
                 RELEASE_CONTROL,
                 COMMAND,
@@ -186,6 +203,11 @@ object MonitorRelayWire {
          * recognised on return, and its control is released the moment the socket dies, as before.
          */
         val watcherId: String? = null,
+        /**
+         * Both directions: the sender's [REVISION]. Null, including every payload from before the
+         * field, means revision 0.
+         */
+        val revision: Int? = null,
     ) {
         fun toJson(): JSONObject =
             JSONObject().apply {
@@ -195,6 +217,7 @@ object MonitorRelayWire {
                 passcode?.let { put("passcode", it) }
                 codecs?.let { put("codecs", org.json.JSONArray(it)) }
                 watcherId?.let { put("watcherId", it) }
+                revision?.let { put("revision", it) }
             }
 
         companion object {
@@ -209,7 +232,93 @@ object MonitorRelayWire {
                             (0 until array.length()).map(array::getString)
                         },
                     watcherId = json.optStringOrNull("watcherId") ?: json.optStringOrNull("watcherID"),
+                    revision = json.optIntOrNull("revision"),
                 )
+        }
+    }
+
+    /**
+     * Host → viewer ([Kind.LOOK]): the host's monitoring look (twin of the core
+     * `NikonMonitorRelayLook`). Payload `[4-byte BE header length][header JSON][cube]`: header
+     * keys `builtIn` (built-in look id, absent for an imported cube), `name` (absent exactly when
+     * the host's LUT is off) and `size` (cube edge, absent when no cube follows); the cube is
+     * `size³` RGB float32 little-endian triplets, red fastest (`index = r + g·size + b·size²`).
+     * A host sends the cube whenever its LUT is on, so any viewer can render it.
+     */
+    class Look(val builtInId: String?, val name: String?, val cubeSize: Int?, cube: FloatArray?) {
+        val cube: FloatArray? = cube?.copyOf()
+
+        init {
+            require(name != null || (builtInId == null && cubeSize == null && cube == null)) {
+                "an off look carries nothing else"
+            }
+            require((cubeSize == null) == (cube == null)) { "a cube needs its size" }
+            if (cubeSize != null) {
+                require(cubeSize in CUBE_SIZE_RANGE) { "unsupported cube size $cubeSize" }
+                require(cube!!.size == cubeSize * cubeSize * cubeSize * 3) { "a cube needs size³ RGB samples" }
+            }
+        }
+
+        val isOff: Boolean get() = name == null
+
+        fun encode(): ByteArray {
+            val header = JSONObject().apply {
+                builtInId?.let { put("builtIn", it) }
+                name?.let { put("name", it) }
+                cubeSize?.let { put("size", it) }
+            }.toString().toByteArray(Charsets.UTF_8)
+            val samples = cube ?: FloatArray(0)
+            val out = ByteArray(4 + header.size + samples.size * 4)
+            writeUInt32BE(out, 0, header.size)
+            header.copyInto(out, 4)
+            ByteBuffer.wrap(out, 4 + header.size, samples.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+                .asFloatBuffer().put(samples)
+            return out
+        }
+
+        override fun equals(other: Any?): Boolean =
+            other is Look && other.builtInId == builtInId && other.name == name &&
+                other.cubeSize == cubeSize && other.cube.contentEquals(cube)
+
+        override fun hashCode(): Int =
+            listOf(builtInId, name, cubeSize).hashCode() * 31 + (cube?.contentHashCode() ?: 0)
+
+        companion object {
+            /** Cube edges every viewer renderer accepts (Android cube textures and CIColorCube stop at 64). */
+            val CUBE_SIZE_RANGE: IntRange = 2..64
+
+            /** The host's LUT is off: followers show the ungraded picture. */
+            val OFF: Look = Look(null, null, null, null)
+
+            /** Decodes a [Kind.LOOK] payload; throws [IllegalArgumentException] on a malformed one. */
+            fun decode(payload: ByteArray): Look {
+                require(payload.size >= 4) { "truncated look" }
+                val length = readUInt32BE(payload, 0)
+                require(length >= 0 && payload.size - 4 >= length) { "truncated look" }
+                val json = try {
+                    JSONObject(String(payload, 4, length, Charsets.UTF_8))
+                } catch (_: JSONException) {
+                    throw IllegalArgumentException("malformed look header")
+                }
+                val body = payload.size - 4 - length
+                val name = json.optStringOrNull("name")
+                val builtIn = json.optStringOrNull("builtIn")
+                val size = json.optIntOrNull("size")
+                if (name == null) {
+                    require(builtIn == null && size == null && body == 0) { "malformed look header" }
+                    return OFF
+                }
+                if (size == null) {
+                    require(body == 0) { "cube bytes without a size" }
+                    return Look(builtIn, name, null, null)
+                }
+                require(size in CUBE_SIZE_RANGE) { "unsupported cube size $size" }
+                require(body == size * size * size * 12) { "cube length mismatch" }
+                val cube = FloatArray(size * size * size * 3)
+                ByteBuffer.wrap(payload, 4 + length, body).order(ByteOrder.LITTLE_ENDIAN)
+                    .asFloatBuffer().get(cube)
+                return Look(builtIn, name, size, cube)
+            }
         }
     }
 

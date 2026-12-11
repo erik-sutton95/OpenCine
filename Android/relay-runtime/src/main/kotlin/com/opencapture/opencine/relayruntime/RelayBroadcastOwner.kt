@@ -93,6 +93,19 @@ public class RelayBroadcastOwner<Source : Any, Input, State, Metadata, Command, 
             field = value
             current()?.host?.encoderProfile = value
         }
+    private val extensions: MutableMap<Int, Pair<ByteArray, Int>> = sortedMapOf()
+
+    /**
+     * Publishes the latest value of one extension message to every viewer whose hello declared
+     * [minimumRevision] (see [RelaySocketHost.publishExtension]), kept across [stop] and [start]
+     * like the passcode. Returns false for a core or unlisted kind.
+     */
+    public fun publishExtension(kind: Int, payload: ByteArray, minimumRevision: Int): Boolean {
+        if (!codec.profile.isExtensionKind(kind) || minimumRevision <= 0) return false
+        synchronized(lock) { extensions[kind] = payload.copyOf() to minimumRevision }
+        current()?.host?.publishExtension(kind, payload, minimumRevision)
+        return true
+    }
     public var allowsControlRequests: Boolean = true
         set(value) {
             field = value
@@ -124,6 +137,9 @@ public class RelayBroadcastOwner<Source : Any, Input, State, Metadata, Command, 
         host.watcherPasscode = watcherPasscode
         host.allowsControlRequests = allowsControlRequests
         host.encoderProfile = encoderProfile
+        synchronized(lock) { extensions.toMap() }.forEach { (kind, value) ->
+            host.publishExtension(kind, value.first, value.second)
+        }
         host.onPeerCountChanged = { count -> update(target) { it.copy(watcherCount = count) } }
         host.onControlChanged = { pending, holder ->
             val request = host.pendingRequest

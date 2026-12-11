@@ -25,6 +25,16 @@ public enum PTPCameraControl: Equatable, Sendable {
     case windFilter
     case attenuator
     case audio32BitFloat
+    /// Movie AF speed, when it applies and tracking sensitivity (`NikonMovieAutofocus`).
+    case movieAFSpeed
+    case movieAFSpeedApply
+    case movieAFTrackingSensitivity
+    /// Timecode settings (`NikonTimecodeSettings`): recording timecode, count-up method, drop
+    /// frame and the origin (a reset, a manual `HH:MM:SS:FF` or the camera clock).
+    case recordTimecode
+    case timecodeCountUp
+    case timecodeDropFrame
+    case timecodeOrigin
     // Stills / photo-mode controls (photography pickers; the movie controls above stay untouched).
     case stillISO
     case stillShutter
@@ -40,6 +50,10 @@ public enum PTPCameraControl: Equatable, Sendable {
     case stillFocusSubject
     case stillUserModeProgram
     case stillPictureControl
+    /// Video exposure compensation (`MovieExposureBiasCompensation` 0xD1AB).
+    case exposureCompensation
+    /// Photo exposure compensation (`ExposureBiasCompensation` 0x5010).
+    case stillExposureCompensation
 }
 
 extension PTPPropertyCode {
@@ -67,18 +81,36 @@ extension PTPPropertyCode {
         .movieNRawToneMode,
         .movieProResRawToneMode,
         .exposureProgramMode,
+        // The program a U bank runs: it decides who owns ISO, shutter and iris in video too
+        // (`NikonExposureProgram.effective`). Bodies without U banks do not advertise it.
+        .userMode,
+        // Video exposure compensation (the photo poll reads 0x5010); older bodies lack it.
+        .movieExposureBiasCompensation,
         .exposureIndicateStatus,
         .exposureIndicateLightup,
         .batteryLevel,
         .acPower,
         .warningStatus,
+        // Why REC would be refused (card, mode, zoom); defined only during live view, which is
+        // when this poll runs. A take in progress sets its "recording" bit, so the recording set
+        // leaves it out.
+        .movieRecProhibitionCondition,
         .focalLength,
         .lensFocalMin,
         .lensFocalMax,
         .lensApertureMin,
+        // Power zoom lens flag: the W/T rocker shows only for a PZ lens.
+        .lensTypeML,
         .movieFocusMode,
         .movieFocusMeteringMode,
         .movieAFSubjectDetection,
+        // Movie AF speed, when it applies, tracking sensitivity (`NikonMovieAutofocus`).
+        .movieAFSpeed,
+        .movieAFSpeedWhenToApply,
+        .movieAFTrackingSensitivity,
+        // Focus Punch: the camera magnifier's state (`NikonFocusPunch`). Standby only: during a
+        // take the recording set below runs instead.
+        .liveViewZoomArea,
         // Command-monitor extras (audio / stabilisation). The ZR-documented sound properties are
         // written by the command Audio tiles; the libgphoto2-era mic codes stay as read fallbacks.
         .movMicrophone,
@@ -91,6 +123,13 @@ extension PTPPropertyCode {
         .gridDisplay,
         .movieVibrationReduction,
         .electronicVR,
+        .hiResZoom,
+        // Timecode settings (`NikonTimecodeSettings`); a body without them skips them by its
+        // advertisement.
+        .recordTimeCodes,
+        .countUpMethod,
+        .dropFrame,
+        .timeCodeOrigin,
     ]
 
     /// The compact health set used during a take. Recording state, timecode, and virtual horizon
@@ -310,6 +349,20 @@ public struct PTPCameraPropertyWrite: Equatable, Sendable {
             guard let code = PTPCameraPropertyDecoders.onOffCode(for: label) else { return nil }
             return PTPCameraPropertyWrite(
                 property: .movie32BitFloatAudioRecording, data: Data([code]))
+        case .movieAFSpeed:
+            return NikonMovieAutofocus.write(.movieAFSpeed, label: label)
+        case .movieAFSpeedApply:
+            return NikonMovieAutofocus.write(.movieAFSpeedWhenToApply, label: label)
+        case .movieAFTrackingSensitivity:
+            return NikonMovieAutofocus.write(.movieAFTrackingSensitivity, label: label)
+        case .recordTimecode:
+            return NikonTimecodeSettings.write(.recordTimeCodes, label: label)
+        case .timecodeCountUp:
+            return NikonTimecodeSettings.write(.countUpMethod, label: label)
+        case .timecodeDropFrame:
+            return NikonTimecodeSettings.write(.dropFrame, label: label)
+        case .timecodeOrigin:
+            return NikonTimecodeSettings.write(.timeCodeOrigin, label: label)
         case .stillISO:
             // Stills ISO (`0xD0B4`, UINT32). Poll readback confirms via `isoControlSensitivity`.
             guard let iso = UInt32(label.trimmingCharacters(in: .whitespacesAndNewlines)) else {
@@ -404,6 +457,13 @@ public struct PTPCameraPropertyWrite: Equatable, Sendable {
             }
             return PTPCameraPropertyWrite(
                 property: .activePicCtrlItem, data: Data(ByteCoding.uint16LE(code)))
+        case .exposureCompensation, .stillExposureCompensation:
+            // INT16, EV x 1000 with thirds as 333 / 666 (`NikonExposureCompensation`).
+            guard let raw = NikonExposureCompensation.raw(label: label) else { return nil }
+            return PTPCameraPropertyWrite(
+                property: NikonExposureCompensation.property(
+                    photography: control == .stillExposureCompensation),
+                data: Data(ByteCoding.uint16LE(UInt16(bitPattern: raw))))
         case .codec, .resolution:
             // Label-based encoding is intentionally unsupported: the picker writes the camera's
             // exact advertised raw value directly via `screenSize(raw:)` / `fileType(raw:)`
@@ -1671,6 +1731,17 @@ extension PTPCameraPropertyDecoders {
     /// enumerates these properties — not just the ZR.
     public static func optionLabels(for property: PTPPropertyCode, rawValues: [UInt32]) -> [String]
     {
+        if property == .exposureBiasCompensation || property == .movieExposureBiasCompensation {
+            // A scale, not a function list: low to high whatever order the body sends (INT16).
+            return NikonExposureCompensation.labels(
+                advertised: rawValues.map { Int16(truncatingIfNeeded: $0) })
+        }
+        if property == .movieExposureIndex || property == .movieISOSensitivity
+            || property == .exposureIndexEx
+        {
+            // ISO is a scale too: whole values, low to high (OpenCine #433).
+            return ISOPickerPolicy.labels(advertised: rawValues)
+        }
         var seen = Set<String>()
         return rawValues.compactMap { raw -> String? in
             let label: String
@@ -1806,6 +1877,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         focalMinX100: UInt32? = nil,
         focalMaxX100: UInt32? = nil,
         apertureMinX100: UInt16? = nil,
+        powerZoomLens: Bool? = nil,
         focusMode: String? = nil,
         stillFocusMode: String? = nil,
         focusArea: String? = nil,
@@ -1819,6 +1891,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         audio32BitFloat: String? = nil,
         vibrationReduction: String? = nil,
         electronicVR: String? = nil,
+        hiResZoom: String? = nil,
         gridDisplay: String? = nil,
         captureSelector: CameraCaptureSelector? = nil,
         stillCaptureMode: String? = nil,
@@ -1836,10 +1909,22 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         evIndicatorSixths: Int? = nil,
         evIndicatorLit: Bool? = nil,
         movieTones: [PTPPropertyCode: NikonMovieTone] = [:],
-        stillsCardShots: Int? = nil
+        stillsCardShots: Int? = nil,
+        movieAutofocus: NikonMovieAutofocus = .init(),
+        focusPunch: String? = nil,
+        movieRecProhibition: UInt32? = nil,
+        movieExposureBias: String? = nil,
+        exposureEVStep: UInt8? = nil,
+        timecode: NikonTimecodeSettings = .init()
     ) {
         self.movieTones = movieTones
+        self.movieAutofocus = movieAutofocus
+        self.timecode = timecode
         self.stillsCardShots = stillsCardShots
+        self.focusPunch = focusPunch
+        self.movieRecProhibition = movieRecProhibition
+        self.movieExposureBias = movieExposureBias
+        self.exposureEVStep = exposureEVStep
         self.iso = iso
         self.baseISO = baseISO
         self.isoAuto = isoAuto
@@ -1863,6 +1948,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         self.focalMinX100 = focalMinX100
         self.focalMaxX100 = focalMaxX100
         self.apertureMinX100 = apertureMinX100
+        self.powerZoomLens = powerZoomLens
         self.focusMode = focusMode
         self.stillFocusMode = stillFocusMode
         self.focusArea = focusArea
@@ -1876,6 +1962,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         self.audio32BitFloat = audio32BitFloat
         self.vibrationReduction = vibrationReduction
         self.electronicVR = electronicVR
+        self.hiResZoom = hiResZoom
         self.gridDisplay = gridDisplay
         self.captureSelector = captureSelector
         self.stillCaptureMode = stillCaptureMode
@@ -1947,6 +2034,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     public let focalMinX100: UInt32?
     public let focalMaxX100: UInt32?
     public let apertureMinX100: UInt16?
+    /// Whether the mounted lens is a power zoom lens (`LensTypeML` bit 8); nil until read.
+    public let powerZoomLens: Bool?
 
     // Movie AF.
     public let focusMode: String?  // MF / AF-S / AF-C / AF-F
@@ -1979,6 +2068,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     // Stabilisation + display.
     public let vibrationReduction: String?  // movie VR (lens/in-body)
     public let electronicVR: String?
+    /// Video menu Hi-Res Zoom (`HiResZoom` 0x0001D033): Off / On; nil on bodies without it.
+    public let hiResZoom: String?
     public let gridDisplay: String?  // GridDisplay 0xD16C, for the command Monitor tile
 
     // Stills / photo-mode readouts (polled when `LiveViewSelector` is photo).
@@ -1998,6 +2089,18 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     public let cameraShotsRemaining: Int?
     /// Frames left on the stills card alone (``NikonCardSlotReadout/stillsCardShots``).
     public let stillsCardShots: Int?
+    /// The camera magnifier (`LiveViewZoomArea`): `Off`, a magnification such as `200%`, or `On`
+    /// for a value no spec lists (``NikonFocusPunch``); nil until read.
+    public let focusPunch: String?
+    /// MovieRecProhibitionCondition (`0xD0A4`) as last read during live view; 0 allows recording.
+    /// `NikonRecordProhibition` decodes it per body. Nil until read.
+    public let movieRecProhibition: UInt32?
+    /// Video exposure compensation (`MovieExposureBiasCompensation` 0xD1AB) as a label ("+0.7");
+    /// photo's is `exposureBias` (0x5010). Nil until read or when the value is not a step.
+    public let movieExposureBias: String?
+    /// The body's exposure step (`ExposureEVStep` 0xD056): 2 thirds, 3 halves, 6 whole steps with
+    /// thirds compensation. Only the EV ladder of a body that lists no values reads it.
+    public let exposureEVStep: UInt8?
     /// Photo image area (sensor crop) from `CaptureAreaCrop`.
     public let imageArea: StillImageArea?
     /// NEF (RAW) recording compression from `RawCompressionType`.
@@ -2012,6 +2115,10 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     /// The movie tone each per-codec tone property reported (`NikonMovieToneCapability`). A
     /// missing entry is unknown; `movieTone(forFileType:)` reads the one for the active codec.
     public let movieTones: [PTPPropertyCode: NikonMovieTone]
+    /// Movie AF speed, when it applies and tracking sensitivity; each `nil` until read.
+    public let movieAutofocus: NikonMovieAutofocus
+    /// Recording timecode, count-up method, drop frame and origin; each `nil` until read.
+    public let timecode: NikonTimecodeSettings
     /// The body's exposure-indicator needle in 1/6 EV steps (±60 == ±10 EV).
     public let evIndicatorSixths: Int?
     /// Whether the body's exposure indicator is lit — its value is undefined while unlit.
@@ -2037,6 +2144,12 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     /// Returns a new snapshot with the specified property updated.
     public func applying(property: PTPPropertyCode, data: Data) -> PTPCameraPropertySnapshot {
         let bytes = Array(data)
+        if let autofocus = movieAutofocus.applying(property, bytes: bytes) {
+            return replacing(movieAutofocus: autofocus)
+        }
+        if let timecode = timecode.applying(property, bytes: bytes) {
+            return replacing(timecode: timecode)
+        }
         switch property {
         case .isoControlSensitivity where bytes.count >= 4:
             // `ISOControlSensitivity` 0xD0B5 — effective/working ISO the body is applying
@@ -2108,6 +2221,15 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             // Nikon WarningStatus (0xD102): UINT8 aggregate warning bitfield, kept raw for
             // `CameraWarningStatus` to interpret (bit positions verify-on-HW).
             return replacing(warningRaw: bytes[0])
+        case .movieRecProhibitionCondition where bytes.count >= 4:
+            // UINT32 bit field; only defined while live view runs (Nikon MTP spec).
+            return replacing(movieRecProhibition: ByteCoding.readUInt32LE(bytes, at: 0))
+        case .movieExposureBiasCompensation where bytes.count >= 2:
+            return replacing(
+                movieExposureBias: NikonExposureCompensation.label(
+                    raw: Int16(bitPattern: ByteCoding.readUInt16LE(bytes, at: 0))))
+        case .exposureEVStep where bytes.count >= 1:
+            return replacing(exposureEVStep: bytes[0])
         case .focalLength where bytes.count >= 4:
             return replacing(
                 focalLength: PTPCameraPropertyDecoders.focalLengthMillimeters(
@@ -2118,6 +2240,10 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             return replacing(focalMaxX100: ByteCoding.readUInt32LE(bytes, at: 0))
         case .lensApertureMin where bytes.count >= 2:
             return replacing(apertureMinX100: ByteCoding.readUInt16LE(bytes, at: 0))
+        case .lensTypeML where bytes.count >= NikonPowerZoom.lensTypeByteCount:
+            return replacing(
+                powerZoomLens: NikonPowerZoom.isPowerZoomLens(
+                    lensTypeML: ByteCoding.readUInt64LE(bytes, at: 0)))
         case .movieFocusMode where bytes.count >= 1:
             return replacing(focusMode: PTPCameraPropertyDecoders.movieFocusMode(bytes[0]))
         case .movieFocusMeteringMode where bytes.count >= 2:
@@ -2155,6 +2281,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
                 vibrationReduction: PTPCameraPropertyDecoders.movieVibrationReduction(bytes[0]))
         case .electronicVR where bytes.count >= 1:
             return replacing(electronicVR: PTPCameraPropertyDecoders.onOffLabel(bytes[0]))
+        case .hiResZoom where bytes.count >= 1:
+            return replacing(hiResZoom: NikonHiResZoom.label(raw: bytes[0]))
         case .liveViewSelector where bytes.count >= 1:
             return replacing(captureSelector: CameraCaptureSelector.decode(raw: bytes[0]))
         case .stillCaptureMode where bytes.count >= 2:
@@ -2216,6 +2344,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
                     Int16(bitPattern: ByteCoding.readUInt16LE(bytes, at: 0))))
         case .stillISOAutoControl where bytes.count >= 1:
             return replacing(isoAuto: bytes[0] != 0)
+        case .liveViewZoomArea where bytes.count >= 2:
+            return replacing(
+                focusPunch: NikonFocusPunch.label(zoomArea: ByteCoding.readUInt16LE(bytes, at: 0)))
         case .exposureRemaining where bytes.count >= 4:
             let reported = Int(ByteCoding.readUInt32LE(bytes, at: 0))
             return replacing(
@@ -2277,6 +2408,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         focalMinX100: UInt32? = nil,
         focalMaxX100: UInt32? = nil,
         apertureMinX100: UInt16? = nil,
+        powerZoomLens: Bool? = nil,
         focusMode: String? = nil,
         stillFocusMode: String? = nil,
         focusArea: String? = nil,
@@ -2290,6 +2422,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         audio32BitFloat: String? = nil,
         vibrationReduction: String? = nil,
         electronicVR: String? = nil,
+        hiResZoom: String? = nil,
         gridDisplay: String? = nil,
         captureSelector: CameraCaptureSelector? = nil,
         stillCaptureMode: String? = nil,
@@ -2308,7 +2441,13 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         evIndicatorLit: Bool? = nil,
         clearsStillToneMode: Bool = false,
         movieTone: (property: PTPPropertyCode, tone: NikonMovieTone?)? = nil,
-        stillsCardShots: Int?? = nil
+        stillsCardShots: Int?? = nil,
+        movieAutofocus: NikonMovieAutofocus? = nil,
+        focusPunch: String? = nil,
+        movieRecProhibition: UInt32? = nil,
+        movieExposureBias: String? = nil,
+        exposureEVStep: UInt8? = nil,
+        timecode: NikonTimecodeSettings? = nil
     ) -> PTPCameraPropertySnapshot {
         var tones = movieTones
         if let movieTone { tones[movieTone.property] = movieTone.tone }
@@ -2336,6 +2475,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             focalMinX100: focalMinX100 ?? self.focalMinX100,
             focalMaxX100: focalMaxX100 ?? self.focalMaxX100,
             apertureMinX100: apertureMinX100 ?? self.apertureMinX100,
+            powerZoomLens: powerZoomLens ?? self.powerZoomLens,
             focusMode: focusMode ?? self.focusMode,
             stillFocusMode: stillFocusMode ?? self.stillFocusMode,
             focusArea: focusArea ?? self.focusArea,
@@ -2349,6 +2489,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             audio32BitFloat: audio32BitFloat ?? self.audio32BitFloat,
             vibrationReduction: vibrationReduction ?? self.vibrationReduction,
             electronicVR: electronicVR ?? self.electronicVR,
+            hiResZoom: hiResZoom ?? self.hiResZoom,
             gridDisplay: gridDisplay ?? self.gridDisplay,
             captureSelector: captureSelector ?? self.captureSelector,
             stillCaptureMode: stillCaptureMode ?? self.stillCaptureMode,
@@ -2366,7 +2507,13 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             evIndicatorSixths: evIndicatorSixths ?? self.evIndicatorSixths,
             evIndicatorLit: evIndicatorLit ?? self.evIndicatorLit,
             movieTones: tones,
-            stillsCardShots: stillsCardShots ?? self.stillsCardShots
+            stillsCardShots: stillsCardShots ?? self.stillsCardShots,
+            movieAutofocus: movieAutofocus ?? self.movieAutofocus,
+            focusPunch: focusPunch ?? self.focusPunch,
+            movieRecProhibition: movieRecProhibition ?? self.movieRecProhibition,
+            movieExposureBias: movieExposureBias ?? self.movieExposureBias,
+            exposureEVStep: exposureEVStep ?? self.exposureEVStep,
+            timecode: timecode ?? self.timecode
         )
     }
 

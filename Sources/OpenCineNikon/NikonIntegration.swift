@@ -525,6 +525,8 @@ public final class NikonIntegration: CameraIntegration {
         case .noHost: failure(.notFound, "no-host", text)
         case .connectionClosed: failure(.linkLost, "link.closed", text)
         case .savedProfileRequired, .pairingChallengeUnavailable: failure(.notApproved, "pairing.required", text)
+        // The body is recording and opens no session until the take ends (#429).
+        case .cameraRecording: failure(.other, "camera.recording", text)
         default: failure(.other, "connect.failed", text)
         }
     }

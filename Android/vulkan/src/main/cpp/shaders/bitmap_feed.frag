@@ -21,8 +21,9 @@ layout(set = 0, binding = 2) uniform Params {
     float zebraHighlight;
     float zebraMidtone;
     float aspectFill;
-    // 50/50 Log-vs-LUT comparison: 1 = on, and 1 = a vertical boundary (Log left, LUT right)
-    // against a horizontal one (Log top, LUT bottom). See `SplitComparison` in shared core.
+    // Log-vs-LUT comparison: 0 = off, else the divider's fraction from the left or top (#474),
+    // and 1 = a vertical boundary (Log left, LUT right) against a horizontal one (Log top, LUT
+    // bottom). See `MonitorSplitComparison` in shared core.
     float splitOn;
     float splitVertical;
     // Horizontal flip for a camera pointed back at the operator: 1 mirrors, 0 does not. Takes the
@@ -113,8 +114,8 @@ vec3 grade(vec3 c) {
 // is already clamped to the letterboxed content rect in `drawFrame`, so 0.5 is the middle of the
 // visible image and the bars are outside this coordinate space entirely.
 bool splitIsGradedSide(vec2 viewportUv) {
-    if (u.splitOn < 0.5) return true;
-    return u.splitVertical > 0.5 ? viewportUv.x >= 0.5 : viewportUv.y >= 0.5;
+    if (u.splitOn <= 0.0) return true;
+    return u.splitVertical > 0.5 ? viewportUv.x >= u.splitOn : viewportUv.y >= u.splitOn;
 }
 
 float sourceGrey(vec2 uv) {
