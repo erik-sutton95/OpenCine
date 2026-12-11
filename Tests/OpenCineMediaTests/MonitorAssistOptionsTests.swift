@@ -18,6 +18,28 @@ import Testing
             MonitorPeakingOverlaySpec(color: .red, sensitivity: .medium))
     }
 
+    /// #470 shared vectors. Kotlin mirror: MonitorAssistOptionsTest `zebraTargetAndLightsDisplayShareTheirIdentities`.
+    @Test func zebraTargetAndLightsDisplayShareTheirIdentities() {
+        #expect(MonitorZebraMidtoneTarget.allCases.map(\.rawValue) == ["Level", "Mid grey"])
+        #expect(MonitorTrafficLightsDisplay.allCases.map(\.rawValue) == ["Both", "Lights", "Posts"])
+        #expect(MonitorTrafficLightsDisplay.allCases.map(\.showsLights) == [true, true, false])
+        #expect(MonitorTrafficLightsDisplay.allCases.map(\.showsPosts) == [true, false, true])
+        #expect(MonitorZebraMidtoneTarget.level.defaultPaint == .amber)
+        #expect(MonitorZebraMidtoneTarget.middleGray.defaultPaint == .green)
+        #expect(MonitorZebraMidtoneTarget.middleGray.paint(switchingFrom: .amber) == .green)
+        #expect(MonitorZebraMidtoneTarget.level.paint(switchingFrom: .green) == .amber)
+        #expect(MonitorZebraMidtoneTarget.middleGray.paint(switchingFrom: .cyan) == .cyan)
+        #expect(MonitorZebraMidtoneTarget.level.monitorIRE(level: 55, middleGrayIRE: 33) == 55)
+        #expect(MonitorZebraMidtoneTarget.middleGray.monitorIRE(level: 55, middleGrayIRE: 33) == 33)
+        // Grey sits at its paper level on the WAVE axis, whatever the clip ceiling.
+        for (transfer, grey) in [(MonitorTransfer.rec709, 40.9), (.log3G10, 33.3), (.nlog, 36.3)] {
+            for clip in [255, 200, 180] {
+                let ire = MonitorZebraMidtoneTarget.middleGrayIRE(transfer: transfer, clipByte: clip)
+                #expect(abs(ire - grey) < 0.1, "\(transfer) clip \(clip): \(ire)")
+            }
+        }
+    }
+
     @Test func serializedOptionIdentitiesRemainCompatible() throws {
         let data = Data(#"{"color":"Blue","sensitivity":"High"}"#.utf8)
         let options = try JSONDecoder().decode(MonitorPeakingOptions.self, from: data)

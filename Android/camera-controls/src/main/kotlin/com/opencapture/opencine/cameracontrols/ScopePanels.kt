@@ -108,7 +108,7 @@ fun TrafficLightsPanel(state: MonitorAssistState, modifier: Modifier = Modifier,
     previewBundle: ScopeAssistBundle? = null) {
     val bundle = previewBundle ?: state.scopeBundle
     if (bundle.levelAxis?.supportsCalibratedReferences != false) {
-        com.opencapture.monitorui.MonitorTrafficLightsMeter(bundle.traffic, modifier)
+        com.opencapture.monitorui.MonitorTrafficLightsMeter(bundle.traffic, modifier, state.trafficLightsDisplay)
     }
 }
 

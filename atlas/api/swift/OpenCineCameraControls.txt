@@ -624,7 +624,7 @@ init WatcherBrowse(networkInstructions: Swift.String, emptyMessage: Swift.String
 init WaveformLongPressMenu(options: SwiftUI.Binding<WaveformAssist.Options>, haptics: OperatorHaptics, compact: Swift.Bool, supportsCalibratedReferences: Swift.Bool)
 init ZebraAssist.Options(unit: ZebraAssist.Unit, highlightEnabled: Swift.Bool, highlightIRE: Swift.Double, highlightColor: ZebraAssist.StripeColor, midtoneEnabled: Swift.Bool, midtoneIRE: Swift.Double, midtoneColor: ZebraAssist.StripeColor)
 init ZebraAssist.OverlaySpec(highlightEnabled: Swift.Bool, highlightIRE: Swift.Double, highlightColor: ZebraAssist.StripeColor, midtoneEnabled: Swift.Bool, midtoneIRE: Swift.Double, midtoneColor: ZebraAssist.StripeColor)
-init ZebraLongPressMenu(options: SwiftUI.Binding<ZebraAssist.Options>, haptics: OperatorHaptics, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int, compact: Swift.Bool)<Palette where Palette : LiveChromePalette>
+init ZebraLongPressMenu(options: SwiftUI.Binding<ZebraAssist.Options>, haptics: OperatorHaptics, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int, midtoneTarget: SwiftUI.Binding<OpenCineMedia.MonitorZebraMidtoneTarget>?, compact: Swift.Bool)<Palette where Palette : LiveChromePalette>
 init ZoomChip(onOpenDial: (() -> Swift.Void)?)<Host where Host : LiveChromeHost>
 let AssistPanelStores.audio: OpenCineAppKit.MonitorAudioPreferenceStore
 let AssistPanelStores.histogram: OpenCineAppKit.MonitorScopePanelStore<MonitorPresentation.MonitorHistogramOptions>
@@ -1300,7 +1300,7 @@ static func WaveformAssist.shouldPresentOptions(translation: CoreFoundation.CGSi
 static func ZebraAssist.Options.ire(fromDisplay: Swift.Int, unit: ZebraAssist.Unit, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int) -> Swift.Double
 static func ZebraAssist.Unit.fromEditorLabel(_: Swift.String) -> ZebraAssist.Unit
 static func ZebraAssist.longPressMenu(assist: OpenCineAppKit.MonitorAssistState<Looks>, stores: AssistPanelStores, palette: Palette.Type, haptics: OperatorHaptics, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int, compact: Swift.Bool)<Looks, Palette where Looks : OpenCineAppKit.MonitorLookProvider, Palette : LiveChromePalette> -> ZebraLongPressMenu<Palette>
-static func ZebraAssist.longPressMenu(options: SwiftUI.Binding<ZebraAssist.Options>, palette: Palette.Type, haptics: OperatorHaptics, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int, compact: Swift.Bool)<Palette where Palette : LiveChromePalette> -> ZebraLongPressMenu<Palette>
+static func ZebraAssist.longPressMenu(options: SwiftUI.Binding<ZebraAssist.Options>, palette: Palette.Type, haptics: OperatorHaptics, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int, midtoneTarget: SwiftUI.Binding<OpenCineMedia.MonitorZebraMidtoneTarget>?, compact: Swift.Bool)<Palette where Palette : LiveChromePalette> -> ZebraLongPressMenu<Palette>
 static func ZebraAssist.overlay(from: OpenCineMedia.MonitorFrameEffects) -> ZebraAssist.OverlaySpec
 static func ZebraAssist.overlay(from: ZebraAssist.Options) -> ZebraAssist.OverlaySpec
 static let AudioAssist.barCrossAxis: CoreGraphics.CGFloat
@@ -2442,6 +2442,7 @@ var ZebraLongPressMenu.body: some SwiftUI.View
 var ZebraLongPressMenu.clipByte: Swift.Int
 var ZebraLongPressMenu.compact: Swift.Bool
 var ZebraLongPressMenu.haptics: OperatorHaptics
+var ZebraLongPressMenu.midtoneTarget: SwiftUI.Binding<OpenCineMedia.MonitorZebraMidtoneTarget>?
 var ZebraLongPressMenu.options: ZebraAssist.Options
 var ZebraLongPressMenu.transfer: OpenCineMedia.MonitorTransfer
 var ZoomChip.body: some SwiftUI.View

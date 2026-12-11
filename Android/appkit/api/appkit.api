@@ -685,6 +685,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getSplitComparison ()Z
 	public final fun getSplitVertical ()Z
 	public final fun getTrafficLights ()Z
+	public final fun getTrafficLightsDisplay ()Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
 	public final fun getVectorBrightness ()I
 	public final fun getVectorCenter ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
 	public final fun getVectorCenterPortrait ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
@@ -705,6 +706,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getZebraMidtone ()Z
 	public final fun getZebraMidtoneColor ()Lcom/opencapture/opencine/media/MonitorZebraPaint;
 	public final fun getZebraMidtoneIRE ()D
+	public final fun getZebraMidtoneTarget ()Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
 	public final fun getZebraUnit ()Lcom/opencapture/monitorui/MonitorZebraUnit;
 	public final fun isOn (Lcom/opencapture/monitorui/MonitorAssistTool;)Z
 	public final fun isPlaybackVisible (Lcom/opencapture/monitorui/MonitorAssistTool;)Z
@@ -815,10 +817,15 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun updateGuideMask (Z)V
 	public final fun updateGuideSafeAreas (Lcom/opencapture/monitorui/MonitorGuideSafeAreas;)V
 	public final fun updateLutExposure (D)V
+	public final fun updateTrafficLightsDisplay (Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;)V
+	public final fun updateZebraMidtoneTarget (Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;)V
 	public final fun updateZebraUnit (Lcom/opencapture/monitorui/MonitorZebraUnit;)V
+	public final fun zebraMidtoneMonitorIRE (Lcom/opencapture/opencine/media/MonitorTransfer;Ljava/lang/Integer;Lcom/opencapture/opencine/media/ScopeClipSource;)D
+	public static synthetic fun zebraMidtoneMonitorIRE$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;Lcom/opencapture/opencine/media/MonitorTransfer;Ljava/lang/Integer;Lcom/opencapture/opencine/media/ScopeClipSource;ILjava/lang/Object;)D
 }
 
 public final class com/opencapture/opencine/appkit/MonitorAssistState$Companion {
+	public final fun exclusiveRival (Lcom/opencapture/monitorui/MonitorAssistTool;)Lcom/opencapture/monitorui/MonitorAssistTool;
 	public final fun getDefaultPinned ()Ljava/util/Set;
 	public final fun getDefaultScopeStack ()Ljava/util/List;
 	public final fun getLookOverlayTools ()Ljava/util/Set;

@@ -110,7 +110,9 @@ public struct MonitorScopeOverlay<Looks: MonitorLookProvider>: View {
             defaultCenter: MonitorScopePanelCentering.defaultCenter(size: size, bounds: canvas), bounds: canvas,
             placementBounds: MonitorScopePanelPlacement.bounds(in: canvas, clearance: clearance)) {
             MonitorScopeBundleContent(read: readBundle) { bundle in
-                if bundle.levelAxis?.supportsCalibratedReferences != false { MonitorTrafficLightsMeter(reading: bundle.traffic) }
+                if bundle.levelAxis?.supportsCalibratedReferences != false {
+                    MonitorTrafficLightsMeter(reading: bundle.traffic, display: store.display)
+                }
             }
         }
     }

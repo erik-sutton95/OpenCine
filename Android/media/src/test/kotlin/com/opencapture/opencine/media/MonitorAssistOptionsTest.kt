@@ -3,6 +3,8 @@ package com.opencapture.opencine.media
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.math.abs
 
 class MonitorAssistOptionsTest {
     @Test fun detectorPaintsRetainGoldenRGBAndSensitivity() {
@@ -13,6 +15,32 @@ class MonitorAssistOptionsTest {
         assertEquals(listOf(0.00522, 0.00174, 0.00058), MonitorPeakingSense.entries.map { it.noiseGate })
         assertEquals(MonitorPeakingOverlaySpec(MonitorPeakingColor.RED, MonitorPeakingSense.MED),
             MonitorPeakingOptions.Default.overlay)
+    }
+
+    /** #470 shared vectors. Swift mirror: MonitorAssistOptionsTests `zebraTargetAndLightsDisplayShareTheirIdentities`. */
+    @Test fun zebraTargetAndLightsDisplayShareTheirIdentities() {
+        assertEquals(listOf("Level", "Mid grey"), MonitorZebraMidtoneTarget.entries.map { it.label })
+        assertEquals(listOf("Both", "Lights", "Posts"), MonitorTrafficLightsDisplay.entries.map { it.label })
+        assertEquals(listOf(true, true, false), MonitorTrafficLightsDisplay.entries.map { it.showsLights })
+        assertEquals(listOf(true, false, true), MonitorTrafficLightsDisplay.entries.map { it.showsPosts })
+        assertEquals(MonitorTrafficLightsDisplay.BOTH, MonitorTrafficLightsDisplay.fromPersisted(null))
+        assertEquals(MonitorTrafficLightsDisplay.POSTS, MonitorTrafficLightsDisplay.fromPersisted("Posts"))
+        assertEquals(MonitorZebraMidtoneTarget.LEVEL, MonitorZebraMidtoneTarget.fromPersisted("bogus"))
+        assertEquals(MonitorZebraMidtoneTarget.MIDDLE_GRAY, MonitorZebraMidtoneTarget.fromPersisted("Mid grey"))
+        assertEquals(MonitorZebraPaint.AMBER, MonitorZebraMidtoneTarget.LEVEL.defaultPaint)
+        assertEquals(MonitorZebraPaint.GREEN, MonitorZebraMidtoneTarget.MIDDLE_GRAY.defaultPaint)
+        assertEquals(MonitorZebraPaint.GREEN, MonitorZebraMidtoneTarget.MIDDLE_GRAY.paint(switchingFrom = MonitorZebraPaint.AMBER))
+        assertEquals(MonitorZebraPaint.AMBER, MonitorZebraMidtoneTarget.LEVEL.paint(switchingFrom = MonitorZebraPaint.GREEN))
+        assertEquals(MonitorZebraPaint.CYAN, MonitorZebraMidtoneTarget.MIDDLE_GRAY.paint(switchingFrom = MonitorZebraPaint.CYAN))
+        assertEquals(55.0, MonitorZebraMidtoneTarget.LEVEL.monitorIRE(55.0, 33.0))
+        assertEquals(33.0, MonitorZebraMidtoneTarget.MIDDLE_GRAY.monitorIRE(55.0, 33.0))
+        // Grey sits at its paper level on the WAVE axis, whatever the ISO.
+        for ((transfer, grey) in listOf(MonitorTransfer.REC709 to 40.9, MonitorTransfer.LOG3G10 to 33.3, MonitorTransfer.NLOG to 36.3)) {
+            for (iso in listOf(null, 200, 800, 6400)) {
+                val ire = MonitorZebraMidtoneTarget.middleGrayIRE(transfer, iso)
+                assertTrue(abs(ire - grey) < 0.1, "$transfer ISO $iso: $ire")
+            }
+        }
     }
 
     @Test fun serializedOptionIdentitiesRemainCompatible() {

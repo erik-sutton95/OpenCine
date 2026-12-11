@@ -312,7 +312,9 @@ private fun ZebraOptions(state: MonitorAssistState, transfer: MonitorTransfer, h
             maximum, state.zebraMidtoneColor, host.midtoneColors,
             onEnabled = { haptics.selection(); state.setZebraMidtone(enabled = !state.zebraMidtone) },
             onThreshold = { state.setZebraMidtone(ire = ZebraEditor.ireFromDisplay(it, state.zebraUnit, transfer, host.scopeCeiling(state))) },
-            onPaint = { haptics.selection(); state.setZebraMidtone(color = it) }))
+            onPaint = { haptics.selection(); state.setZebraMidtone(color = it) }),
+        midtoneTarget = state.zebraMidtoneTarget,
+        onMidtoneTarget = { haptics.selection(); state.updateZebraMidtoneTarget(it) })
 }
 
 @Composable
@@ -360,7 +362,8 @@ private fun LightsOptions(state: MonitorAssistState) {
     com.opencapture.monitorui.MonitorCrushClipMenu(state.crushClipCompensation,
         { haptics.selection(); state.setCompensation(it) },
         "Stops of crush/clip tolerance before a channel indicator glows. Shared with the histogram traffic lights.",
-        showTopDivider = false)
+        showTopDivider = false, display = state.trafficLightsDisplay,
+        onDisplay = { haptics.selection(); state.updateTrafficLightsDisplay(it) })
 }
 
 @Composable

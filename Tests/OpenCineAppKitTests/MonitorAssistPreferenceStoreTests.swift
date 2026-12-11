@@ -83,10 +83,16 @@ import Testing
         let lights = MonitorTrafficLightsPreferenceStore(storage: defaults, key: "lights", histogram: histogram)
         #expect(lights.compensation.rawValue == 2 && histogram.options.crushClipCompensation == lights.compensation)
         #expect(lights.positionPortrait == .init(xFraction: 0.2, yFraction: 0.8))
+        // A blob from before the EXPO choice (#470) draws lamps and posts.
+        #expect(lights.display == .both)
         lights.persist()
         let encoded = try #require(defaults.data(forKey: "lights"))
         let object = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
-        #expect(Set(object.keys) == ["compensation", "scale", "positionPortrait"])
-        #expect(object["compensation"] as? Int == 2)
+        #expect(Set(object.keys) == ["compensation", "scale", "positionPortrait", "display"])
+        #expect(object["compensation"] as? Int == 2 && object["display"] as? String == "Both")
+        lights.display = .posts
+        lights.persist()
+        let reloaded = MonitorTrafficLightsPreferenceStore(storage: defaults, key: "lights", histogram: histogram)
+        #expect(reloaded.display == .posts && !reloaded.display.showsLights && reloaded.display.showsPosts)
     }
 }

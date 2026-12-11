@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.opencapture.monitorui.*
 import com.opencapture.opencine.media.MonitorCrushClipCompensation
+import com.opencapture.opencine.media.MonitorTrafficLightsDisplay
+import com.opencapture.opencine.media.MonitorZebraMidtoneTarget
 import com.opencapture.opencine.media.MonitorPeakingColor
 import com.opencapture.opencine.media.MonitorPeakingSense
 
@@ -44,10 +46,12 @@ sealed class MonitorAssistSettingsSection private constructor(
         private val highlightHelp: String, private val midtoneHelp: String,
         private val highlight: MonitorZebraNumberZone, private val midtone: MonitorZebraNumberZone,
         reset: (() -> Unit)? = null,
+        private val midtoneTarget: MonitorZebraMidtoneTarget? = null,
+        private val onMidtoneTarget: (MonitorZebraMidtoneTarget) -> Unit = {},
     ) : MonitorAssistSettingsSection(MonitorAssistTool.ZEBRA, reset) {
         private val units = units.toList()
         @Composable override fun Menu(): Unit = MonitorZebraMenu(units, unit, title, onUnit, unitsHelp,
-            highlightHelp, midtoneHelp, highlight, midtone)
+            highlightHelp, midtoneHelp, highlight, midtone, midtoneTarget, onMidtoneTarget)
     }
 
     /** The existing source-supplied slider policy remains available independently of direct entry. */
@@ -57,10 +61,12 @@ sealed class MonitorAssistSettingsSection private constructor(
         private val highlightHelp: String, private val midtoneHelp: String,
         private val highlight: MonitorZebraZone, private val midtone: MonitorZebraZone,
         reset: (() -> Unit)? = null,
+        private val midtoneTarget: MonitorZebraMidtoneTarget? = null,
+        private val onMidtoneTarget: (MonitorZebraMidtoneTarget) -> Unit = {},
     ) : MonitorAssistSettingsSection(MonitorAssistTool.ZEBRA, reset) {
         private val units = units.toList()
         @Composable override fun Menu(): Unit = MonitorZebraMenu(units, unit, title, onUnit, unitsHelp,
-            highlightHelp, midtoneHelp, highlight, midtone)
+            highlightHelp, midtoneHelp, highlight, midtone, midtoneTarget, onMidtoneTarget)
     }
 
     class Trace<Mode> private constructor(
@@ -121,9 +127,11 @@ sealed class MonitorAssistSettingsSection private constructor(
         private val compensation: MonitorCrushClipCompensation,
         private val onCompensation: (MonitorCrushClipCompensation) -> Unit,
         private val help: String, reset: (() -> Unit)? = null,
+        private val display: MonitorTrafficLightsDisplay? = null,
+        private val onDisplay: (MonitorTrafficLightsDisplay) -> Unit = {},
     ) : MonitorAssistSettingsSection(MonitorAssistTool.LIGHTS, reset) {
         @Composable override fun Menu(): Unit = MonitorCrushClipMenu(compensation, onCompensation, help,
-            showTopDivider = false)
+            showTopDivider = false, display = display, onDisplay = onDisplay)
     }
 
     /** An unavailable source explains absence without admitting writes or offering an inert reset. */
