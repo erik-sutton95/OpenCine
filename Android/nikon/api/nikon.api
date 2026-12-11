@@ -3382,6 +3382,12 @@ public final class com/opencapture/opencine/nikon/NikonMonitorColorProfile {
 	public final fun getRec709LookCurves ()Ljava/util/Map;
 }
 
+public final class com/opencapture/opencine/nikon/NikonMovieAperture {
+	public static final field CAMERA_OWNED_REASON Ljava/lang/String;
+	public static final field INSTANCE Lcom/opencapture/opencine/nikon/NikonMovieAperture;
+	public final fun isCameraOwned (Ljava/lang/String;Ljava/lang/String;)Z
+}
+
 public final class com/opencapture/opencine/nikon/NikonMovieAutofocus {
 	public static final field APPLY_BASE Ljava/lang/String;
 	public static final field INSTANCE Lcom/opencapture/opencine/nikon/NikonMovieAutofocus;
@@ -3840,16 +3846,19 @@ public final class com/opencapture/opencine/nikon/NikonPresence {
 
 public final class com/opencapture/opencine/nikon/NikonRecordingFormatPresentation {
 	public static final field Companion Lcom/opencapture/opencine/nikon/NikonRecordingFormatPresentation$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/opencine/nikon/NikonRecordingFormatPresentation;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/nikon/NikonRecordingFormatPresentation;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/nikon/NikonRecordingFormatPresentation;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/opencine/nikon/NikonRecordingFormatPresentation;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/nikon/NikonRecordingFormatPresentation;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/nikon/NikonRecordingFormatPresentation;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getFrameRate ()Ljava/lang/String;
 	public final fun getImageArea ()Ljava/lang/String;
+	public final fun getPixelSize ()Ljava/lang/String;
 	public final fun getResolution ()Ljava/lang/String;
 	public final fun getToken ()Ljava/lang/String;
 	public fun hashCode ()I

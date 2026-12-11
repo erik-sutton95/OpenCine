@@ -394,9 +394,11 @@ object CameraPropertySnapshotWire {
     private fun Map<String, String>.recordingFormats(key: String): List<NikonRecordingFormatPresentation> =
         options(key).mapNotNull { entry ->
             val parts = entry.split(FIELD_SEPARATOR)
-            if (parts.size != 4 || parts[0].isBlank()) null else
+            // Five fields since the exact pixel size joined; a four-field entry has none.
+            if (parts.size !in 4..5 || parts[0].isBlank()) null else
                 NikonRecordingFormatPresentation(parts[0], parts[1].takeIf(String::isNotBlank),
-                    parts[2].takeIf(String::isNotBlank), parts[3].takeIf(String::isNotBlank))
+                    parts[2].takeIf(String::isNotBlank), parts[3].takeIf(String::isNotBlank),
+                    parts.getOrNull(4)?.takeIf(String::isNotBlank))
         }
 
     /** Record separator between the fields of one `options.codecBitDepth` entry. */

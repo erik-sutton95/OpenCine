@@ -393,7 +393,7 @@ init CaptureControlBar(columns: Swift.Int)<Host, MeteringTile where Host : Captu
 init CaptureControlBar(columns: Swift.Int, meteringTile: () -> MeteringTile)<Host, MeteringTile where Host : CaptureSheetHost, MeteringTile : SwiftUI.View>
 init CaptureDrumPresentation(id: Foundation.UUID, sheet: CaptureSheet, snapshot: CaptureQuickSnapshot, position: Swift.Double)
 init CaptureFormatChoice(value: Value, title: Swift.String, imageArea: CaptureFormatGroup?, aspect: CaptureFormatGroup?, resolution: CaptureFormatGroup?, frameRate: CaptureFormatGroup?, isEditable: Swift.Bool)<Value where Value : Swift.Hashable, Value : Swift.Sendable>
-init CaptureFormatGroup(id: Swift.String, title: Swift.String)
+init CaptureFormatGroup(id: Swift.String, title: Swift.String, detail: Swift.String?)
 init CaptureFormatPicker(choices: [CaptureFormatChoice<Value>], current: Value?, enabled: Swift.Bool, haptics: Swift.Bool, sourceIdentity: Swift.AnyHashable, followsReadback: Swift.Bool, isCurrent: () -> Swift.Bool, onSelect: (CaptureFormatChoice<Value>) -> Swift.Void)<Value where Value : Swift.Hashable, Value : Swift.Sendable>
 init CaptureFormatPickerState(choices: [CaptureFormatChoice<Value>], current: Value?)<Value where Value : Swift.Hashable, Value : Swift.Sendable>
 init CaptureNativeMeteringSource(face: Swift.Bool?, isCurrent: () -> Swift.Bool, setFace: (Swift.Bool) -> Swift.Void)
@@ -660,6 +660,7 @@ let CaptureFormatChoice.isEditable: Swift.Bool
 let CaptureFormatChoice.resolution: CaptureFormatGroup?
 let CaptureFormatChoice.title: Swift.String
 let CaptureFormatChoice.value: Value
+let CaptureFormatGroup.detail: Swift.String?
 let CaptureFormatGroup.id: Swift.String
 let CaptureFormatGroup.title: Swift.String
 let CaptureNativeMeteringSource.face: Swift.Bool?
@@ -1100,6 +1101,7 @@ static func AudioAssist.meter(levels: OpenCineCameraVocabulary.AudioMeterLevels,
 static func AudioAssist.panelSize(orientation: AudioAssist.Orientation) -> CoreFoundation.CGSize
 static func AudioMeterOverlay.allowsHits(locked: Swift.Bool, movement: CoreFoundation.CGRect) -> Swift.Bool
 static func CaptureFormatPickerState.groups(_: [CaptureFormatGroup?])<Value where Value : Swift.Hashable, Value : Swift.Sendable> -> [CaptureFormatGroup?]
+static func CaptureFormatPickerState.tabTitles(_: [CaptureFormatGroup?])<Value where Value : Swift.Hashable, Value : Swift.Sendable> -> [Swift.String]
 static func CaptureLists.apertureStrategies(from: OpenCineCameraVocabulary.CameraStatus) -> [OpenCineCameraVocabulary.ApertureStrategy]
 static func CaptureLists.colorDrumLabels(offered: [OpenCineCameraVocabulary.ColorMode], current: OpenCineCameraVocabulary.ColorMode?, family: OpenCineCameraVocabulary.CameraBodyFamily, profile: OpenCineCameraVocabulary.CameraLabelProfile) -> [Swift.String]
 static func CaptureLists.exposureLabels(aeLocked: Swift.Bool) -> [Swift.String]

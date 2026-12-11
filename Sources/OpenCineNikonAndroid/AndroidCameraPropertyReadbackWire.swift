@@ -431,7 +431,7 @@ public enum AndroidCameraPropertyReadbackWire {
         appendOptions(
             "options.recordingFormat",
             values: controls.recordingFormats.map {
-                [$0.token, $0.imageArea ?? "", $0.resolution, $0.frameRate].joined(
+                [$0.token, $0.imageArea ?? "", $0.resolution, $0.frameRate, $0.pixelSize].joined(
                     separator: "\u{1E}")
             }, to: &fields)
         appendOptions("options.codec", values: controls.codecs, to: &fields)

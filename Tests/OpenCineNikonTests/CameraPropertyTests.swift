@@ -585,6 +585,34 @@ import Testing
     #expect(modes.map(\.raw) == [mode25])
 }
 
+/// Nikon MTP spec (ZR, Z9): the H.264 slow-motion entries carry the output rate (30, 25, 24) and
+/// mark slow motion in bits 8 to 15, so they must not read as a second "1920 · 30p". Z9 and Z8
+/// 8.3K N-RAW (8256 wide) must reach the picker.
+@Test func screenSizeModesLabelSlowMotionAndKeepEightPointThreeK() {
+    func u64le(_ value: UInt64) -> [UInt8] { (0..<8).map { UInt8((value >> ($0 * 8)) & 0xFF) } }
+    let normal30: UInt64 = 0x0780_0438_001E_0000
+    let slow30x4: UInt64 = 0x0780_0438_001E_0128
+    let slow24x5: UInt64 = 0x0780_0438_0018_0132
+    let raw83k: UInt64 = 0x2040_1224_0019_0000  // 8256x4644 25p
+    let values = [normal30, slow30x4, slow24x5, raw83k]
+    var desc: [UInt8] = [0xA0, 0xD0, 0x08, 0x00, 0x01]
+    desc += u64le(normal30) + u64le(normal30)
+    desc += [0x02, UInt8(values.count), 0x00]
+    for value in values { desc += u64le(value) }
+
+    let modes = PTPCameraPropertyDecoders.screenSizeModes(fromDescriptor: Data(desc))
+    #expect(modes.map(\.raw) == values)
+    #expect(modes.map(\.label) == ["1920 · 30p", "1920 · 30p ×4", "1920 · 24p ×5", "8K · 25p"])
+
+    let slow = PTPCameraPropertyDecoders.screenSize(slow30x4)
+    #expect(slow.fps == 30)
+    #expect(slow.slowMotionFactor == 4)
+    #expect(slow.pixelSize == "1920×1080")
+    #expect(slow.rateLabel == "30p ×4")
+    #expect(PTPCameraPropertyDecoders.screenSize(normal30).slowMotionFactor == nil)
+    #expect(PTPCameraPropertyDecoders.screenSize(raw83k).pixelSize == "8256×4644")
+}
+
 @Test func fileTypeModesMapAdvertisedEnumToShortCodecLabels() {
     let h265: UInt32 = 0x0001_0A00  // H.265 10-bit MOV
     let h264: UInt32 = 0x0000_0801  // H.264 8-bit MP4
