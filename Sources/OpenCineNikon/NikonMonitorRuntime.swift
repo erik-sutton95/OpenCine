@@ -108,11 +108,14 @@ public final class NikonMonitorRuntime: NikonControlDriver {
         if nikonControlFacts.holdsControl, !facts.holdsControl {
             dropCommands(preservingAdmitted: true)
         }
-        // The link lifecycle and the header timecode are this runtime's own observations.
+        // The link lifecycle and the header's timecode and remaining time are this runtime's own
+        // observations.
         let timecode = nikonControlFacts.timecode
+        let remaining = nikonControlFacts.remainingRecordTime
         nikonControlFacts = facts
         nikonControlFacts.connection = connection
         nikonControlFacts.timecode = timecode
+        nikonControlFacts.remainingRecordTime = remaining
         common.refresh()
     }
 
@@ -127,6 +130,7 @@ public final class NikonMonitorRuntime: NikonControlDriver {
         nikonControlFacts.connection = .recovering(recoveryAttempt)
         nikonControlFacts.liveViewReady = false
         nikonControlFacts.timecode = nil
+        nikonControlFacts.remainingRecordTime = nil
         common.refresh()
     }
 
@@ -311,7 +315,11 @@ public final class NikonMonitorRuntime: NikonControlDriver {
                         demand: demand, isCurrent: { self.previewIsCurrent(current) },
                         consume: { frame, delivery in
                             let accepted = await consume(frame, delivery)
-                            if accepted { self.observeHeader(timecode: frame.timecode) }
+                            if accepted {
+                                self.observeHeader(
+                                    timecode: frame.timecode,
+                                    remainingRecordTime: frame.remainingRecordTime)
+                            }
                             if accepted, delivery.first {
                                 self.startFailures = 0
                                 lastGood = Date()
@@ -386,13 +394,19 @@ public final class NikonMonitorRuntime: NikonControlDriver {
         }
     }
 
-    /// Publishes the header timecode per frame (A5-04). The common model observes the counter
-    /// apart from the rest of the snapshot, so only the clock re-renders. A header without one
-    /// (Gen-1 bodies) reports none.
-    func observeHeader(timecode: Timecode?) {
+    /// Publishes the header timecode per frame (A5-04) and the body's remaining record time in
+    /// whole seconds. The common model observes them apart from the rest of the snapshot, so only
+    /// what changed re-renders. A header without them (Gen-1 bodies, or standby for the remaining
+    /// time) reports none.
+    func observeHeader(timecode: Timecode?, remainingRecordTime: Duration? = nil) {
         let running = timecode?.running
-        guard !closed, nikonControlFacts.timecode != running else { return }
+        let remaining = remainingRecordTime.map { Duration.seconds($0.components.seconds) }
+        guard !closed,
+            nikonControlFacts.timecode != running
+                || nikonControlFacts.remainingRecordTime != remaining
+        else { return }
         nikonControlFacts.timecode = running
+        nikonControlFacts.remainingRecordTime = remaining
         common.refresh()
     }
 

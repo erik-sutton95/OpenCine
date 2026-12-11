@@ -109,7 +109,8 @@ class NikonOpenCineSession(
             scope.launch {
                 combine(
                     session.state, session.reportedCameraProperties, session.reportedRecording, session.liveTimecode,
-                ) { _, _, _, _ -> }
+                    session.liveRemainingRecordTime,
+                ) { _, _, _, _, _ -> }
                     .collect { refresh() }
             }
     }
@@ -379,7 +380,14 @@ class NikonOpenCineSession(
                     profile = current.recordingFormat.profile.observe(properties.tone?.trim()?.takeIf { it.isNotEmpty() }, at,
                         origin = ObservationOrigin.PROTOCOL_DERIVED),
                 ),
-                storage = current.storage.observe(storageVolumes(properties, current.storage.value, at), at),
+                storage = current.storage.observe(
+                    storageVolumes(
+                        properties, current.storage.value, at,
+                        recording = reported == true,
+                        cameraRemaining = if (ready) session.liveRemainingRecordTime.value else null,
+                    ),
+                    at,
+                ),
                 settings =
                     reportedSettings(properties, photography)
                         .mapValues { (key, value) -> current.value(key).observe(value, at) }
@@ -569,9 +577,14 @@ class NikonOpenCineSession(
                 CaptureMode(CaptureMode.Role.VIDEO, "${INTEGRATION.rawValue}.movie", "Movie")
             }
 
-        /** Exact bytes and a separately marked estimate; unknown format has no duration. */
+        /**
+         * Exact bytes and a remaining time: the body's own figure while it records and reports one,
+         * else a separately marked estimate (the body reports none in standby). Unknown format has no
+         * estimate (Swift `storageVolumes`).
+         */
         internal fun storageVolumes(
             properties: CameraPropertySnapshot, previous: List<StorageVolume>? = null, at: MonotonicInstant? = null,
+            recording: Boolean = false, cameraRemaining: Duration? = null,
         ): List<StorageVolume>? {
             val storage = properties.storage?.takeIf { it.readout != null } ?: return null
             val old = previous?.firstOrNull { it.id == "active" }
@@ -587,7 +600,12 @@ class NikonOpenCineSession(
                 id = "active",
                 freeBytes = observation(storage.freeSpaceBytes, old?.freeBytes, ObservationOrigin.CAMERA_REPORTED),
                 totalBytes = observation(storage.totalCapacityBytes.takeIf { it > 0 }, old?.totalBytes, ObservationOrigin.CAMERA_REPORTED),
-                remainingRecordingTime = observation(minutes?.let { (it.toLong() * 60).seconds }, old?.remainingRecordingTime, ObservationOrigin.ESTIMATED),
+                remainingRecordingTime =
+                    if (recording && cameraRemaining != null) {
+                        observation(cameraRemaining, old?.remainingRecordingTime, ObservationOrigin.CAMERA_REPORTED)
+                    } else {
+                        observation(minutes?.let { (it.toLong() * 60).seconds }, old?.remainingRecordingTime, ObservationOrigin.ESTIMATED)
+                    },
             ))
         }
 

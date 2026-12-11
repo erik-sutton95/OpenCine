@@ -97,6 +97,21 @@ struct NikonMonitorRuntimeTests {
         #expect(runtime.session.refresh().timecode == .unknown)
     }
 
+    /// The body's remaining record time is the header's too: kept in whole seconds across an app
+    /// fact refresh, and cleared by recovery.
+    @Test("Header remaining time survives app fact refreshes and clears on recovery")
+    func headerRemainingTimeOwnership() async {
+        var facts = NikonCameraSessionTests.movieFacts()
+        facts.recording = true
+        let runtime = NikonMonitorRuntime(link: Link(), facts: facts)
+        runtime.observeHeader(timecode: nil, remainingRecordTime: .milliseconds(5_130_400))
+        #expect(runtime.nikonControlFacts.remainingRecordTime == .seconds(5_130))
+        runtime.updateFacts(facts)
+        #expect(runtime.nikonControlFacts.remainingRecordTime == .seconds(5_130))
+        runtime.recovering()
+        #expect(runtime.nikonControlFacts.remainingRecordTime == nil)
+    }
+
     @Test("Authority loss drops admitted commands before they reach the body")
     func authorityLossRetiresQueue() async {
         let link = Link()

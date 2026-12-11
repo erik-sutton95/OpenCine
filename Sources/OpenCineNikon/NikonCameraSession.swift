@@ -33,13 +33,16 @@ public struct NikonControlFacts: Equatable, Sendable {
     public var timecode: CameraTimecode?
     /// The active card's storage readback, `nil` until read.
     public var storage: PTPStorageInfo?
+    /// The body's own remaining record time from the live-view header, in whole seconds. The body
+    /// reports it only while recording; `nil` otherwise (`PTPLiveViewFrame.remainingRecordTime`).
+    public var remainingRecordTime: Duration?
 
     public init(
         holdsControl: Bool = true, liveViewReady: Bool = false,
         reported: PTPCameraPropertySnapshot = PTPCameraPropertySnapshot(), recording: Bool? = nil,
         whiteBalancePresets: [String] = [], connection: ConnectionState = .ready,
         shutterLabels: [String] = [], apertureLabels: [String] = [], timecode: CameraTimecode? = nil,
-        storage: PTPStorageInfo? = nil
+        storage: PTPStorageInfo? = nil, remainingRecordTime: Duration? = nil
     ) {
         self.holdsControl = holdsControl
         self.liveViewReady = liveViewReady
@@ -51,6 +54,7 @@ public struct NikonControlFacts: Equatable, Sendable {
         self.connection = connection
         self.timecode = timecode
         self.storage = storage
+        self.remainingRecordTime = remainingRecordTime
     }
 }
 
@@ -514,8 +518,10 @@ public final class NikonCameraSession: CameraSession {
     /// the body reports (its screen-size token encodes whole frames per second). Whether it runs
     /// is the observation, not the capability.
     /// The body's gauge as a fraction on its declared fifths; an absent reading stays unknown.
-    /// The integration publishes exact bytes and a separately marked estimate. An unknown
-    /// recording format contributes no duration; valid zero remains a known empty capacity.
+    /// The integration publishes exact bytes and a remaining time: the body's own figure while it
+    /// records and reports one, else a separately marked estimate (the body reports none in
+    /// standby). An unknown recording format contributes no estimate; valid zero remains a known
+    /// empty capacity.
     static func storageVolumes(
         _ facts: NikonControlFacts, previous: [StorageVolume]? = nil, at: MonotonicInstant? = nil
     ) -> [StorageVolume]? {
@@ -532,13 +538,19 @@ public final class NikonCameraSession: CameraSession {
             ? RecordDurationEstimator.estimateMinutes(
                 codec: facts.reported.fileType, resolution: facts.reported.resolution,
                 frameRate: facts.reported.fps, freeBytes: storage.freeSpaceBytes) : nil
+        let remaining: ObservedValue<Duration> =
+            if facts.recording == true, let reported = facts.remainingRecordTime {
+                observation(reported, old?.remainingRecordingTime, origin: .cameraReported)
+            } else {
+                observation(minutes.map { Duration.seconds($0 * 60) },
+                    old?.remainingRecordingTime, origin: .estimated)
+            }
         return [StorageVolume(
             id: "active",
             freeBytes: observation(storage.freeSpaceBytes, old?.freeBytes, origin: .cameraReported),
             totalBytes: observation(storage.totalCapacityBytes > 0 ? storage.totalCapacityBytes : nil,
                 old?.totalBytes, origin: .cameraReported),
-            remainingRecordingTime: observation(minutes.map { Duration.seconds($0 * 60) },
-                old?.remainingRecordingTime, origin: .estimated))]
+            remainingRecordingTime: remaining)]
     }
 
     public static func batteryFraction(_ rawBatteryLevel: Int) -> Double? {

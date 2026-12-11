@@ -1043,6 +1043,8 @@
         let callback: LiveFrameCallback
         let onLevelValidity: jmethodID?
         let onHeaderValidity: jmethodID?
+        /// `onRecordRemaining(J)V`: the header's remaining record time, `-1` for none.
+        let onRecordRemaining: jmethodID?
         let onEnded: jmethodID
     }
 
@@ -1106,6 +1108,7 @@
             callback: callback,
             onLevelValidity: optionalInstanceMethod(env, cls, "onLevelValidity", "(ZZ)V"),
             onHeaderValidity: optionalInstanceMethod(env, cls, "onHeaderValidity", "(ZZ)V"),
+            onRecordRemaining: optionalInstanceMethod(env, cls, "onRecordRemaining", "(J)V"),
             onEnded: onEnded)
 
         /// Terminal path on the CALLING (JVM-owned) thread: report the end and
@@ -1132,7 +1135,8 @@
                     pushLiveFrame(
                         handle, jpeg: frame.jpeg, timestampNanos: timestampNanos,
                         isRecording: frame.isRecording, audio: audio, focus: focus, level: level,
-                        timecode: frame.timecode, rotation: jint(frame.rotation.rawValue))
+                        timecode: frame.timecode, rotation: jint(frame.rotation.rawValue),
+                        remainingRecordTime: frame.remainingRecordTime)
                 },
                 onEnded: { finishLiveFrameStream(handle) })
         } catch {
@@ -1199,7 +1203,8 @@
     private func pushLiveFrame(
         _ handle: LiveFrameListenerHandle, jpeg: Data, timestampNanos: Int64,
         isRecording reportedRecording: Bool?, audio: LiveAudioMeterWire, focus: LiveViewFocusWire,
-        level: LiveViewLevelWire, timecode reportedTimecode: Timecode?, rotation: jint
+        level: LiveViewLevelWire, timecode reportedTimecode: Timecode?, rotation: jint,
+        remainingRecordTime: Duration? = nil
     ) {
         // A Gen-1 header carries neither: the listener hears so before the frame, whose
         // placeholders it then ignores.
@@ -1224,6 +1229,15 @@
                 jvalue(z: reportedTimecode != nil ? 1 : 0),
             ]
             fns.CallVoidMethodA!(env, handle.listener, onHeaderValidity, &validity)
+            clearPendingJavaException(env)
+        }
+        if let onRecordRemaining = handle.onRecordRemaining {
+            let milliseconds = remainingRecordTime.map { duration -> Int64 in
+                let parts = duration.components
+                return parts.seconds * 1_000 + parts.attoseconds / 1_000_000_000_000_000
+            }
+            var remaining = [jvalue(j: jlong(milliseconds ?? -1))]
+            fns.CallVoidMethodA!(env, handle.listener, onRecordRemaining, &remaining)
             clearPendingJavaException(env)
         }
         guard let array = fns.NewByteArray!(env, jsize(jpeg.count)) else {

@@ -272,6 +272,31 @@ class NikonOpenCineSessionTest {
         assertEquals(listOf("470GB", "47%"), storageCycle(storage, photo = true))
     }
 
+    /** The body reports its remaining time only while recording; the estimate stays otherwise (Swift twin). */
+    @Test
+    fun recordingUsesTheBodysRemainingTimeAndStandbyKeepsTheEstimate() {
+        val properties = movie(codec = "R3D NE 12-bit R3D").copy(
+            resolution = "6048x3402", frameRate = 25,
+            storage = CameraStorageStatus(1_000_000_000_000, 470_000_000_000),
+        )
+        fun cycle(recording: Boolean, remaining: kotlin.time.Duration?) = storageCycle(
+            ObservedValue(
+                NikonOpenCineSession.storageVolumes(properties, recording = recording, cameraRemaining = remaining)!!,
+                ObservationOrigin.CAMERA_REPORTED, null,
+            ),
+            photo = false,
+        ).last()
+        val camera = (85 * 60 + 30).seconds
+        assertEquals("~40 Min", cycle(recording = false, remaining = camera))
+        assertEquals("1h25m", cycle(recording = true, remaining = camera))
+        assertEquals("~40 Min", cycle(recording = true, remaining = null))
+        assertEquals(
+            ObservationOrigin.CAMERA_REPORTED,
+            NikonOpenCineSession.storageVolumes(properties, recording = true, cameraRemaining = camera)!!
+                .single().remainingRecordingTime.origin,
+        )
+    }
+
     private fun storageCycle(storage: com.opencapture.opencine.core.StorageStatus, photo: Boolean) =
         com.opencapture.opencine.media.StorageReadoutCycle.forms(storage, photo)
 
