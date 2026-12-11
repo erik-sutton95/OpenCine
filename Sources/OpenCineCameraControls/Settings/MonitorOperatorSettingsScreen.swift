@@ -205,7 +205,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         case .monitorPresets, .interfaceLayout, .hdrPanel, .displaySections, .gyroLogs, .account,
             .cache, .rawVideo:
             displayStorageRow(row, source)
-        case .support, .diagnosticOptions, .projectLegal, .information: systemRow(row, source)
+        case .language, .support, .diagnosticOptions, .projectLegal, .information: systemRow(row, source)
         }
     }
 
@@ -340,6 +340,11 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
 
     @ViewBuilder private func systemRow(_ row: MonitorSettingsRow, _ source: MonitorOperatorSettingsConfiguration<Looks>) -> some View {
         switch row {
+        case .language:
+            if let language = source.language {
+                MonitorLanguageSettings(options: language.options, selection: language.selection,
+                    help: language.help, feedback: source.feedback, select: language.select)
+            }
         case .support:
             if let support = source.support {
                 MonitorSettingsSupportRows(source: support, consent: support.consent.map(observedBinding),

@@ -204,6 +204,10 @@ jobs:
           xcodebuild -scheme OpenCine-Package -destination 'generic/platform=iOS Simulator' -derivedDataPath ~/ci-dd \
             -skipMacroValidation -skipPackagePluginValidation COMPILATION_CACHE_ENABLE_CACHING=YES \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build
+      # Every String Catalog holds the keys its module's sources look up (S13-001), read from the
+      # strings the build above extracted; a miss lists the keys and the sync command.
+      - name: String Catalogs in step with the sources
+        run: scripts/sync-string-catalogs.sh --check --no-build --derived-data ~/ci-dd
       # The device branch of LunaWiFi (NEHotspotConfiguration) compiles only for iOS hardware.
       - name: Build Insta360Apple (iOS devices)
         run: |

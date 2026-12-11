@@ -359,6 +359,7 @@ init MonitorInteractivePicture(source: Source, canvas: CoreFoundation.CGSize, fe
 init MonitorInteractivePicture(source: Source, size: CoreFoundation.CGSize, maximumZoom: CoreGraphics.CGFloat, enabled: Swift.Bool, focus: MonitorPictureFocusInteraction?, swipe: ((MonitorPresentation.MonitorPlaybackChromeSwipe) -> Swift.Void)?, picture: (CoreGraphics.CGFloat) -> Picture)<Source, Picture where Source : Swift.Hashable, Picture : SwiftUI.View>
 init MonitorInteractivePicture(source: Source, size: CoreFoundation.CGSize, maximumZoom: CoreGraphics.CGFloat, enabled: Swift.Bool, focus: MonitorPictureFocusInteraction?, swipe: ((MonitorPresentation.MonitorPlaybackChromeSwipe) -> Swift.Void)?, presentationScale: CoreFoundation.CGSize, pictureOverlay: ((MonitorPresentation.MonitorPlaybackZoom) -> SwiftUI.AnyView)?, picture: (CoreGraphics.CGFloat) -> Picture)<Source, Picture where Source : Swift.Hashable, Picture : SwiftUI.View>
 init MonitorJoystickSettings(size: MonitorMotionChoiceSetting, invertPan: MonitorMotionToggleSetting, invertTilt: MonitorMotionToggleSetting, deadZone: MonitorMotionIntegerSetting, response: MonitorMotionChoiceSetting, identifierPrefix: Swift.String)
+init MonitorLanguageSettings(options: [MonitorPresentation.AppLanguageOption], selection: MonitorPresentation.AppLanguageChoice, help: Swift.String?, feedback: () -> Swift.Void, select: (MonitorPresentation.AppLanguageChoice) -> Swift.Void)
 init MonitorLaunchSplashContent(compact: Swift.Bool, backdrop: () -> Backdrop, mark: (CoreGraphics.CGFloat) -> Mark, wordmark: (CoreGraphics.CGFloat) -> Wordmark)<Backdrop, Mark, Wordmark where Backdrop : SwiftUI.View, Mark : SwiftUI.View, Wordmark : SwiftUI.View>
 init MonitorLaunchSplashOverlay(isVisible: SwiftUI.Binding<Swift.Bool>, content: () -> Content)<Content where Content : SwiftUI.View>
 init MonitorLegalDocumentScreen(documents: MonitorPresentation.MonitorLegalDocuments, page: MonitorPresentation.MonitorLegalPage, onClose: () -> Swift.Void)
@@ -951,6 +952,7 @@ static var LiveChromeMetrics.topPickerGap: CoreGraphics.CGFloat
 static var LiveChromeMetrics.zoomButtonSize: CoreGraphics.CGFloat
 static var MonitorHistogramGeometry.trafficGutter: CoreGraphics.CGFloat
 static var MonitorHistogramGeometry.trafficHorizontalInset: CoreGraphics.CGFloat
+static var MonitorLanguageSettings.nextLaunchHelp: Swift.String
 static var MonitorPlatformLegalNotices.document: MonitorPresentation.MonitorLegalDocument
 static var MonitorPlatformLegalNotices.text: Swift.String?
 static var MonitorSecondaryClick.standsInForLongPress: Swift.Bool
@@ -1055,6 +1057,7 @@ struct MonitorInspectorTool<Value where Value : Swift.Hashable>: Identifiable
 struct MonitorInspectorWidth: Equatable, Sendable
 struct MonitorInteractivePicture<Source, Picture where Source : Swift.Hashable, Picture : SwiftUI.View>: Sendable, View
 struct MonitorJoystickSettings: Sendable, View
+struct MonitorLanguageSettings: Sendable, View
 struct MonitorLaunchSplashContent<Backdrop, Mark, Wordmark where Backdrop : SwiftUI.View, Mark : SwiftUI.View, Wordmark : SwiftUI.View>: Sendable, View
 struct MonitorLaunchSplashOverlay<Content where Content : SwiftUI.View>: Sendable, View
 struct MonitorLegalDocumentScreen: Sendable, View
@@ -1407,6 +1410,7 @@ var MonitorInspectorWidth.fraction: CoreGraphics.CGFloat
 var MonitorInspectorWidth.preferred: CoreGraphics.CGFloat
 var MonitorInteractivePicture.body: some SwiftUI.View
 var MonitorJoystickSettings.body: some SwiftUI.View
+var MonitorLanguageSettings.body: some SwiftUI.View
 var MonitorLaunchSplashContent.body: some SwiftUI.View
 var MonitorLaunchSplashOverlay.body: some SwiftUI.View
 var MonitorLegalDocumentScreen.body: some SwiftUI.View

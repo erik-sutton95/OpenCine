@@ -274,6 +274,24 @@ public class MonitorSettingsDiagnosticsSource(
     public val incidents: FeedIncidentRuntime,
     public val deleteHelp: String = "Remove saved feed reports from this phone. Connection logs remain. Turn off automatic reporting to clear pending uploads. Reports already sent cannot be removed here.",
 )
+/**
+ * The System tab's Language card (S13-001): System Default, then the languages the app ships
+ * (Swift twin: `MonitorSettingsLanguageSource`). [help] says when a change applies; Android applies
+ * it at once, so the store form has none.
+ */
+public class MonitorSettingsLanguageSource(
+    public val options: List<com.opencapture.monitorui.language.AppLanguageOption>,
+    public val selection: com.opencapture.monitorui.language.AppLanguageChoice,
+    public val help: String?,
+    public val select: (com.opencapture.monitorui.language.AppLanguageChoice) -> Unit,
+) {
+    public companion object {
+        /** The rows and saved choice of [store]; a choice saves there and recreates [activity] before Android 13. */
+        public fun of(store: com.opencapture.opencine.appkit.AppLanguageStore, activity: android.app.Activity?):
+            MonitorSettingsLanguageSource =
+            MonitorSettingsLanguageSource(store.options, store.choice, null) { store.select(it, activity) }
+    }
+}
 public data class MonitorSettingsInformationSource(
     public val theme: String, public val protocolName: String, public val version: String,
     public val themeHelp: String, public val protocolHelp: String, public val versionHelp: String,
@@ -369,6 +387,8 @@ public class MonitorOperatorSettingsConfiguration(
     public val interfaceLayout: com.opencapture.opencine.appkit.MonitorInterfaceLayoutModel? = null,
     /** Reset On-Screen Tool Positions in that card, for example [com.opencapture.opencine.appkit.MonitorAssistState.resetPanelPositions]. */
     public val resetPositions: (() -> Unit)? = null,
+    /** The Language card, first on the System tab, when the app composes it. */
+    public val language: MonitorSettingsLanguageSource? = null,
 ) {
     /** Explicit tab lists keep their order; the default includes each supplied optional domain. */
     public val tabs: List<MonitorSettingsTab> =
@@ -706,6 +726,9 @@ internal fun SettingsSystem(configuration: MonitorOperatorSettingsConfiguration,
     val context = LocalContext.current
     val support = configuration.support
     val legal = configuration.legal
+    configuration.language?.let { language ->
+        MonitorLanguageSettings(language.options, language.selection, language.help, configuration.feedback, language.select)
+    }
     MonitorSupportSettings(support.automaticReports, support.available, support.automaticHelp, support.unavailableHelp,
         support.setAutomaticReports, support.report, legal?.let { { openLegal(MonitorLegalPage.PRIVACY) } } ?: support.legacyPrivacy,
         support.status, support.discard, configuration.feedback, support.reportTitle, support.reportHelp,

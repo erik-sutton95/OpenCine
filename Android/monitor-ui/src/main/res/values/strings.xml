@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Interface strings of the shared monitor UI, in English (S13-001). Translations go in
+  values-<language>/strings.xml with the same names. -->
+<resources>
+    <!-- Language card (Settings, System tab). -->
+    <string name="monitor_settings_language">Language</string>
+    <string name="monitor_settings_language_system">System Default</string>
+</resources>

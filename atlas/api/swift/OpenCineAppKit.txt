@@ -401,6 +401,7 @@ extension OpenCineMedia.MonitorTimecodeFormat
 extension SwiftUICore.EnvironmentValues
 extension SwiftUICore.View
 func AddSetupChooser.select(_: Swift.String, onSelect: (AddSetupOption) -> Swift.Void) -> Swift.Bool
+func AppLanguageStore.select(_: MonitorPresentation.AppLanguageChoice) -> ()
 func BodyRecordsV0.cameras(in: Foundation.Data) -> [OpenCineCore.LegacyCamera]?
 func BodyRecordsV0.patched(_: Foundation.Data?, to: [OpenCineCore.SavedCamera]) -> Foundation.Data?
 func CameraNetworkPairing.cancel() -> ()
@@ -1068,6 +1069,7 @@ init AddSetupFlowView(flow: AddSetupFlow)
 init AddSetupNotice(id: Swift.String, message: Swift.String, actionTitle: Swift.String)
 init AddSetupOption(id: Swift.String, kind: OpenCineCore.RouteKind, title: Swift.String, detail: Swift.String, actionTitle: Swift.String, enabled: Swift.Bool, badge: Swift.String?)
 init AppIntegration(_: any OpenCineCore.CameraIntegration, slots: IntegrationSlots)
+init AppLanguageStore(defaults: Foundation.UserDefaults, domain: Swift.String?, shipped: [Swift.String])
 init AppShell(model: ShellModel, brand: ShellBrand, actions: ShellActions, safeArea: ((SwiftUI.GeometryProxy) -> SwiftUI.EdgeInsets)?, extraNearby: [MonitorPresentation.CameraListItem], phoneLinks: PhoneLinks?, pairingFlow: IntegrationPairingFlow?, coverPresentation: ShellCoverPresentation, prePage: (SwiftUI.EdgeInsets) -> PrePage?, monitor: (ShellModel.Monitor) -> Monitor, page: (ShellModel.Cover) -> Page)<Monitor, Page, PrePage where Monitor : SwiftUI.View, Page : SwiftUI.View, PrePage : SwiftUI.View>
 init AppShell(model: ShellModel, brand: ShellBrand, actions: ShellActions, safeArea: ((SwiftUI.GeometryProxy) -> SwiftUI.EdgeInsets)?, phoneLinks: PhoneLinks?, pairingFlow: IntegrationPairingFlow?, coverPresentation: ShellCoverPresentation, monitor: (ShellModel.Monitor) -> Monitor, page: (ShellModel.Cover) -> Page)<Monitor, Page, PrePage where Monitor : SwiftUI.View, Page : SwiftUI.View, PrePage == SwiftUI.EmptyView>
 init BodyRecordsV0(integration: OpenCineCore.IntegrationID, dates: BodyRecordsV0.Dates)
@@ -1317,6 +1319,7 @@ init StationNetworkRows(current: Swift.String?, saved: [Swift.String], nearby: [
 init StationSetupRoute(_: OpenCineCore.RouteKind, actionTitle: Swift.String?, enabled: Swift.Bool)
 init StoredData(read: () -> Foundation.Data?, write: (Foundation.Data) -> Swift.Void)
 let AddSetupFlow.initialSelection: Swift.String?
+let AppLanguageStore.shipped: [Swift.String]
 let CameraSettingsPresetsModel.store: CameraSettingsPresetStore
 let CamerasModel.consent: OperatorConsent
 let CamerasModel.entries: [AppIntegration]
@@ -1921,6 +1924,7 @@ static func StationNetworkSetupRules.setupChooser(context: StationNetworkSetupCo
 static func StationSetupRoute.newCameraRoute(on: OpenCineCore.HostDevice) -> OpenCineCore.RouteKind
 static func StationSetupRoute.offered(on: OpenCineCore.HostDevice, hostRoutes: [StationSetupRoute]) -> [StationSetupRoute]
 static func StoredData.userDefaults(_: Foundation.UserDefaults, key: Swift.String) -> StoredData
+static let AppLanguageStore.preferredLanguagesKey: Swift.String
 static let CameraSettingsPresetCopy.connectFirst: Swift.String
 static let CameraSettingsPresetCopy.empty: Swift.String
 static let CameraSettingsPresetCopy.help: Swift.String
@@ -2048,6 +2052,7 @@ struct AddSetupFlowView: Sendable, View
 struct AddSetupNotice: Equatable, Sendable
 struct AddSetupOption: Equatable, Identifiable, Sendable
 struct AppIntegration
+struct AppLanguageStore
 struct AppShell<Monitor, Page, PrePage where Monitor : SwiftUI.View, Page : SwiftUI.View, PrePage : SwiftUI.View>: Sendable, View
 struct BodyRecordsV0: LegacySavedCameraCodec, Sendable
 struct CameraNetworkChoice: Decodable, Encodable, Equatable, Sendable
@@ -2271,6 +2276,8 @@ var AddSetupOption.kind: OpenCineCore.RouteKind
 var AddSetupOption.title: Swift.String
 var AppIntegration.integration: any OpenCineCore.CameraIntegration
 var AppIntegration.slots: IntegrationSlots
+var AppLanguageStore.choice: MonitorPresentation.AppLanguageChoice
+var AppLanguageStore.options: [MonitorPresentation.AppLanguageOption]
 var AppShell.body: some SwiftUI.View
 var BodyRecordsV0.dates: BodyRecordsV0.Dates
 var BodyRecordsV0.heldExtras: Swift.Set<Swift.String>
