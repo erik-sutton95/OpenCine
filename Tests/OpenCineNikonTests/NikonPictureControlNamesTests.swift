@@ -96,6 +96,24 @@ import Testing
         #expect(names.numbered("Custom 9 (Custom 4)") == "Custom 4")
     }
 
+    @Test func thePhotoStripShowsTheStoredName() {
+        let snapshot = PTPCameraPropertySnapshot()
+            .applying(property: .activePicCtrlItem, data: Data([203, 0]))
+        func profile(_ names: NikonPictureControlNames) -> String? {
+            snapshot.photographyCaptureValues(pictureControlNames: names)
+                .first { $0.label == "PROFILE" }?.value
+        }
+        #expect(profile(NikonPictureControlNames()) == "Custom 3")
+        #expect(profile(NikonPictureControlNames(names: [203: "MY LOOK"])) == "MY LOOK")
+        #expect(
+            snapshot.photographyCaptureValues.first { $0.label == "PROFILE" }?.value == "Custom 3")
+        let standard = PTPCameraPropertySnapshot()
+            .applying(property: .activePicCtrlItem, data: Data([1, 0]))
+        #expect(
+            standard.photographyCaptureValues(pictureControlNames: NikonPictureControlNames(names: [203: "X"]))
+                .first { $0.label == "PROFILE" }?.value == "SD")
+    }
+
     @Test func theVideoMenuReadsItsOwnPictureControl() {
         #expect(PTPCameraPropertyDecoders.moviePictureControl(100) == "Same as photo")
         #expect(PTPCameraPropertyDecoders.moviePictureControl(7) == "Flat")

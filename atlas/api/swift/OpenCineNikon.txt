@@ -1099,6 +1099,7 @@ func PTPCameraPropertySnapshot.applying(property: PTPPropertyCode, data: Foundat
 func PTPCameraPropertySnapshot.applyingCardSlots(_: NikonCardSlotReadout) -> PTPCameraPropertySnapshot
 func PTPCameraPropertySnapshot.decrementingShotsRemaining() -> PTPCameraPropertySnapshot
 func PTPCameraPropertySnapshot.movieTone(forFileType: Swift.UInt32) -> NikonMovieTone?
+func PTPCameraPropertySnapshot.photographyCaptureValues(pictureControlNames: NikonPictureControlNames) -> [CameraValue]
 func PTPCameraPropertySnapshot.retainingCaptureMode() -> PTPCameraPropertySnapshot
 func PTPCameraPropertySnapshot.stillSizeAreaLabel(sizeOptions: [Swift.String]) -> Swift.String?
 func PTPCameraPropertySnapshot.stillSizeClassLabel(options: [Swift.String]) -> Swift.String?
