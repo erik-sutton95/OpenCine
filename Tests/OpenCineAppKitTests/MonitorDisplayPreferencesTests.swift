@@ -71,6 +71,33 @@ import Testing
         #expect(Set(storage.dictionaryRepresentation().keys).isDisjoint(with: ["live", "clean"]))
     }
 
+    /// #474: Touch AF and the device battery chip are on until the operator turns them off, each
+    /// under the app's own key. An app that names no key keeps them on, offers no switch and
+    /// writes nothing.
+    @Test func touchFocusAndDeviceBatteryAreOnByDefaultAndStoredOnlyUnderTheAppsKeys() throws {
+        let domain = "opencine-display-tests." + UUID().uuidString
+        let storage = try #require(UserDefaults(suiteName: domain))
+        defer { storage.removePersistentDomain(forName: domain) }
+        let keys = MonitorDisplayPreferences.Keys(live: "live", clean: "clean",
+            touchFocus: "monitor.touchFocus", deviceBattery: "monitor.deviceBattery")
+        let stored = MonitorDisplayPreferences(storage: storage, keys: keys)
+        #expect(stored.offersTouchFocus && stored.offersDeviceBattery)
+        #expect(stored.touchFocus && stored.deviceBattery)
+        stored.touchFocus = false
+        stored.deviceBattery = false
+        #expect(storage.object(forKey: "monitor.touchFocus") as? Bool == false)
+        #expect(storage.object(forKey: "monitor.deviceBattery") as? Bool == false)
+        let reread = MonitorDisplayPreferences(storage: storage, keys: keys)
+        #expect(!reread.touchFocus && !reread.deviceBattery)
+
+        let keyless = MonitorDisplayPreferences(storage: storage, keys: .init(live: "l2", clean: "c2"))
+        #expect(!keyless.offersTouchFocus && !keyless.offersDeviceBattery)
+        keyless.touchFocus = false
+        keyless.deviceBattery = false
+        #expect(keyless.touchFocus && keyless.deviceBattery)
+        #expect(storage.object(forKey: "l2") == nil && storage.object(forKey: "c2") == nil)
+    }
+
     /// A layout saved before the Focus Panel existed takes its mode's default: on in Live, off in
     /// Clean, while every stored choice stays.
     @Test func layoutSavedBeforeTheFocusPanelTakesItsModeDefault() throws {

@@ -208,14 +208,13 @@ private fun SessionDisplaySettings(source: MonitorOperatorPictureSettings.Sessio
     @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
     val preferences = source.preferences
     val session = source.session
-    if (session.offersRecordingBorderSwitch) {
-        MonitorPanelSettings(preferences.hdrDisplay, "Show the native monitor in HDR when the display supports it.",
-            { preferences.hdrDisplay = it; onPreferenceChanged() }, session.recordingBorder,
-            MonitorSettingsCopy.recordingBorder, { session.recordingBorder = it; onPreferenceChanged() })
-    } else {
-        MonitorPanelSettings(preferences.hdrDisplay, "Show the native monitor in HDR when the display supports it.",
-            { preferences.hdrDisplay = it; onPreferenceChanged() })
-    }
+    MonitorPanelSettings(preferences.hdrDisplay, "Show the native monitor in HDR when the display supports it.",
+        { preferences.hdrDisplay = it; onPreferenceChanged() },
+        session.recordingBorder.takeIf { session.offersRecordingBorderSwitch },
+        MonitorSettingsCopy.recordingBorder, { session.recordingBorder = it; onPreferenceChanged() },
+        deviceBattery = session.deviceBattery.takeIf { session.offersDeviceBatterySwitch },
+        deviceBatteryHelp = MonitorSettingsCopy.deviceBattery,
+        onDeviceBattery = { session.deviceBattery = it; onPreferenceChanged() })
     OperatorDisplaySections(session, setOf(MonitorDisplaySection.STATUS_BAR, MonitorDisplaySection.CAMERA_VALUES,
         MonitorDisplaySection.LOCK_BUTTON, MonitorDisplaySection.REC_READOUT, MonitorDisplaySection.TIMECODE,
         MonitorDisplaySection.TOOL_BAR,
@@ -223,14 +222,20 @@ private fun SessionDisplaySettings(source: MonitorOperatorPictureSettings.Sessio
         if (live) session::beginEditing else null, revision, onPreferenceChanged)
 }
 
-/** The display owner's REC border switch on the Panel card, when the app stores it (Swift `MonitorPanelSettings`). */
+/**
+ * The display owner's REC border and device battery switches on the Panel card, each when the app stores it
+ * (Swift `MonitorPanelSettings`).
+ */
 @Composable
 private fun RecordingBorderPanel(session: MonitorOperatorSessionModel, revision: MutableIntState,
     onPreferenceChanged: () -> Unit, feedback: () -> Unit) {
     @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
-    if (!session.offersRecordingBorderSwitch) return
-    MonitorPanelSettings(null, "", {}, session.recordingBorder, MonitorSettingsCopy.recordingBorder,
-        { session.recordingBorder = it; onPreferenceChanged() }, feedback)
+    if (!session.offersRecordingBorderSwitch && !session.offersDeviceBatterySwitch) return
+    MonitorPanelSettings(null, "", {}, session.recordingBorder.takeIf { session.offersRecordingBorderSwitch },
+        MonitorSettingsCopy.recordingBorder, { session.recordingBorder = it; onPreferenceChanged() }, feedback,
+        deviceBattery = session.deviceBattery.takeIf { session.offersDeviceBatterySwitch },
+        deviceBatteryHelp = MonitorSettingsCopy.deviceBattery,
+        onDeviceBattery = { session.deviceBattery = it; onPreferenceChanged() })
 }
 
 /** The one Display form over the session: each declared mode's chrome, its pins and its Edit view. */

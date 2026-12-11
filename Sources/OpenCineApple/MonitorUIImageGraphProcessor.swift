@@ -46,6 +46,8 @@ public struct MonitorUIImageGraph {
     public var dither: MonitorBlockDither?
     public var peaking: MonitorPeakingOverlay?
     public var zebra: MonitorCodeZebraSpec?
+    /// Where a graded look's split divider sits (`MonitorSplitComparison`), when it splits.
+    public var splitBoundary = MonitorSplitComparison.centered
     public init() {}
 }
 
@@ -105,11 +107,13 @@ public final class MonitorUIImageGraphProcessor<Settings: Equatable> {
         switch graph.look {
         case .plain: break
         case .grade(let cube, let split):
-            output = splitting(applyCube(to: display, request: cube), over: display, extent: extent, vertical: split)
+            output = splitting(applyCube(to: display, request: cube), over: display, extent: extent, vertical: split,
+                boundary: graph.splitBoundary)
         case .replacement(let cube): output = applyCube(to: input, request: cube)
         case .limits(let grade, let split, let paint, let weight):
             if let grade {
-                output = splitting(applyCube(to: display, request: grade), over: display, extent: extent, vertical: split)
+                output = splitting(applyCube(to: display, request: grade), over: display, extent: extent,
+                    vertical: split, boundary: graph.splitBoundary)
             }
             let painted = applyCube(to: input, request: paint)
             let mask = applyCube(to: input, request: weight)
@@ -143,14 +147,12 @@ public final class MonitorUIImageGraphProcessor<Settings: Equatable> {
         return filter.outputImage ?? input
     }
 
-    /// The graded half: the right half side by side, the bottom half top over bottom (Core Image y
-    /// points up, so the bottom half is the low-y half), as `MonitorImageCompositor` splits.
-    private func splitting(_ graded: CIImage, over source: CIImage, extent: CGRect, vertical: Bool?) -> CIImage {
+    /// The graded side: right of the divider side by side, below it top over bottom (Core Image y
+    /// points up, so below is the low-y side), as `MonitorImageCompositor` splits.
+    private func splitting(_ graded: CIImage, over source: CIImage, extent: CGRect, vertical: Bool?,
+        boundary: Double) -> CIImage {
         guard let vertical, extent.width > 0, extent.height > 0 else { return graded }
-        let half = vertical
-            ? CGRect(x: extent.midX, y: extent.minY, width: extent.width / 2, height: extent.height)
-            : CGRect(x: extent.minX, y: extent.minY, width: extent.width, height: extent.height / 2)
-        return graded.cropped(to: half).composited(over: source.cropped(to: extent))
+        return MonitorImageCompositor.split(graded, over: source, extent: extent, vertical: vertical, boundary: boundary)
     }
 }
 #endif

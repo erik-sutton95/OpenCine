@@ -332,6 +332,7 @@ func MonitorOperatorInteraction.select(_: MonitorOperatorInteraction.Panel, host
 func MonitorOperatorLiveScreenDecoder.attach(sampleBus: OpenCineApple.LiveFrameSampleBus, effects: () -> OpenCineMedia.MonitorFrameEffects, transfer: () -> OpenCineMedia.MonitorTransfer?) -> ()
 func MonitorOperatorLiveScreenDecoder.stopSimulatorSample() -> ()
 func MonitorOperatorSettingsConfiguration.withCameraPresets(_: OpenCineAppKit.CameraSettingsPresetsModel?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
+func MonitorOperatorSettingsConfiguration.withDeviceBattery(_: MonitorSettingsToggle?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withLiveStream(_: OpenCineAppKitApple.LiveStreamCoordinator?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withRecordingBorder(_: MonitorSettingsToggle?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSignalOptions.offers(_: MonitorPresentation.MonitorAssistSelection) -> Swift.Bool
@@ -526,7 +527,7 @@ init MonitorOperatorFocusAccessoryViews(isExpanded: Swift.Bool, active: Swift.Bo
 init MonitorOperatorFocusLayer(palette: Palette.Type, overlay: OpenCineCameraVocabulary.FocusOverlay, dimmedFaces: [OpenCineCameraVocabulary.TrackingBox], focus: CoreFoundation.CGPoint?, mirrored: Swift.Bool, showTapFocusBox: Swift.Bool, aeLocked: Swift.Bool, flippedVertically: Swift.Bool, focusLocked: Swift.Bool, focusArea: OpenCineCameraVocabulary.TrackingBox?, otherFocusAreas: [OpenCineCameraVocabulary.TrackingBox], focusConfirmed: Swift.Bool?, focusLockProgress: Swift.Double, feed: CoreFoundation.CGRect)<Palette where Palette : LiveChromePalette>
 init MonitorOperatorFocusObservation(point: CoreFoundation.CGPoint, overlay: OpenCineCameraVocabulary.FocusOverlay, faces: [OpenCineCameraVocabulary.TrackingBox], resetAvailable: Swift.Bool, supportsTapFocus: Swift.Bool?, tracking: Swift.Bool, search: OpenCineCameraVocabulary.TrackingBox?, subject: OpenCineCameraVocabulary.TrackingBox?)
 init MonitorOperatorFocusSource(read: () -> MonitorOperatorFocusObservation, cancelTracking: () -> Swift.Void)
-init MonitorOperatorFramingComparison(vertical: Swift.Bool, originalLabel: Swift.String, processedLabel: Swift.String)
+init MonitorOperatorFramingComparison(vertical: Swift.Bool, originalLabel: Swift.String, processedLabel: Swift.String, boundary: Swift.Double, onBoundary: ((Swift.Double) -> Swift.Void)?, onBoundaryEnded: (() -> Swift.Void)?)
 init MonitorOperatorFramingMarks(assist: OpenCineAppKit.MonitorAssistState<Looks>, feed: CoreFoundation.CGRect, visible: Swift.Set<MonitorPresentation.MonitorAssistSelection>, guideFallback: MonitorPresentation.MonitorGuideAspect?, comparison: MonitorOperatorFramingComparison?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider>
 init MonitorOperatorHeadTrackingSource(enabled: Swift.Bool, title: Swift.String, readPose: () -> OpenCineAppKitApple.HeadTrackAxisPose?, readIMU: () -> Swift.String, calibrate: () -> Swift.Void)
 init MonitorOperatorInspectorPreview(tool: MonitorPresentation.MonitorAssistSelection, assist: OpenCineAppKit.MonitorAssistState<MonitorLUTLooks>, stores: AssistPanelStores, haptics: OperatorHaptics, source: OpenCineAppKitApple.MonitorInspectorImageSource, readCustomName: () -> Swift.String?, pictureEffects: OpenCineMedia.MonitorFrameEffects?, prepareEffects: (OpenCineAppKitApple.MonitorInspectorImageFrame) -> OpenCineMedia.MonitorFrameEffects, readBundle: () -> OpenCineMedia.ScopeAssistBundle, readAudio: () -> OpenCineCameraVocabulary.AudioMeterLevels?, readAudioSensitivity: () -> Swift.String?, configureDisplay: (MetalKit.MTKView) -> MonitorUI.MonitorScopeDisplayOptions)
@@ -922,6 +923,9 @@ let MonitorOperatorFocusObservation.supportsTapFocus: Swift.Bool?
 let MonitorOperatorFocusObservation.tracking: Swift.Bool
 let MonitorOperatorFocusSource.cancelTracking: () -> Swift.Void
 let MonitorOperatorFocusSource.read: () -> MonitorOperatorFocusObservation
+let MonitorOperatorFramingComparison.boundary: Swift.Double
+let MonitorOperatorFramingComparison.onBoundary: ((Swift.Double) -> Swift.Void)?
+let MonitorOperatorFramingComparison.onBoundaryEnded: (() -> Swift.Void)?
 let MonitorOperatorFramingComparison.originalLabel: Swift.String
 let MonitorOperatorFramingComparison.processedLabel: Swift.String
 let MonitorOperatorFramingComparison.vertical: Swift.Bool
@@ -1235,6 +1239,7 @@ static func MonitorMotionPreferences.camera(storage: Foundation.UserDefaults, pr
 static func MonitorOperatorCaptureInputs.captureSheetHost(_: Host, section: Section?, columns: Swift.Int?, presentedSheet: (() -> CaptureSheet?)?, open: ((CaptureSheet) -> Swift.Void)?, dismiss: (() -> Swift.Void)?)<Key, Section, NativeIdentity, Host where Key == CaptureSheet, Section : Swift.Hashable, NativeIdentity == MonitorOperatorLegacyCaptureIdentity, Host : CaptureSheetHost> -> OpenCineAppKit.MonitorOperatorCaptureInputs<Key, Section, NativeIdentity>
 static func MonitorOperatorExposureGeometry.frame(in: CoreFoundation.CGRect, avoiding: CoreFoundation.CGRect?) -> CoreFoundation.CGRect
 static func MonitorOperatorFocusInk.of(aeLocked: Swift.Bool, focusConfirmed: Swift.Bool?) -> MonitorOperatorFocusInk
+static func MonitorOperatorFramingComparison.dragging(_: OpenCineAppKit.MonitorAssistState<Looks>, originalLabel: Swift.String, processedLabel: Swift.String)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorFramingComparison
 static func MonitorOperatorPowerReading.camera(_: OpenCineCore.BatteryReading?, exhausted: Swift.Bool?, charging: Swift.Bool?, externalPower: Swift.Bool?) -> MonitorOperatorPowerReading?
 static func MonitorOperatorPowerReading.camera(_: OpenCineCore.PowerStatus) -> MonitorOperatorPowerReading?
 static func MonitorOperatorPowerReading.readoutLabel(_: OpenCineCore.BatteryReading?) -> Swift.String?
@@ -1442,6 +1447,7 @@ static let MonitorSettingsCopy.cacheFullResolution: Swift.String
 static let MonitorSettingsCopy.clearAllCamerasCache: Swift.String
 static let MonitorSettingsCopy.controlRequests: Swift.String
 static let MonitorSettingsCopy.deleteSavedFeedReports: Swift.String
+static let MonitorSettingsCopy.deviceBattery: Swift.String
 static let MonitorSettingsCopy.feedUpscaler: Swift.String
 static let MonitorSettingsCopy.gamepad: Swift.String
 static let MonitorSettingsCopy.gimbalHaptics: Swift.String

@@ -20,6 +20,23 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
     public var recordingBorder: Bool { didSet { preferences.recordingBorder = recordingBorder } }
     /// Whether Settings > Display offers the REC border switch.
     public var offersRecordingBorderSwitch: Bool { preferences.offersRecordingBorder }
+    /// Tap-to-focus on the picture (the tray's AF chip). Off, picture touches never move or lock
+    /// the AF point while every other control stays usable. On by default; stored only by an app
+    /// that offers the switch (`offersTouchFocusSwitch`).
+    public var touchFocus: Bool { didSet { preferences.touchFocus = touchFocus } }
+    /// Whether the live tray offers the AF chip.
+    public var offersTouchFocusSwitch: Bool { preferences.offersTouchFocus }
+    /// The phone's or tablet's own battery chip beside the camera's, in every DISP mode that shows
+    /// the batteries. On by default; stored only by an app that offers the switch.
+    public var deviceBattery: Bool { didSet { preferences.deviceBattery = deviceBattery } }
+    /// Whether Settings > Display offers the device battery switch.
+    public var offersDeviceBatterySwitch: Bool { preferences.offersDeviceBattery }
+    /// The rotation lock (the tray's ROT chip): holds the screen's turn without locking any
+    /// control. It lasts the app run, across monitors, and is never stored.
+    public var rotationLocked = false
+    /// Whether the live surface holds the screen's rotation: the rotation lock, or the interface
+    /// lock, which holds it too.
+    public var holdsRotation: Bool { rotationLocked || locked }
     /// The one landing-tab rule (A2-84): Settings opens on the tab the operator last chose in this
     /// app run, Link at first, whichever entry opens it (home, the monitor, a cover rehost). Only
     /// the chrome editor's Done picks a tab, Display, the page it returns to.
@@ -81,6 +98,8 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
         self.shell = shell; self.assist = assist; preferences = display; self.sleep = sleep
         live = display.live; clean = display.clean; command = display.command
         recordingBorder = display.recordingBorder
+        touchFocus = display.touchFocus
+        deviceBattery = display.deviceBattery
     }
 
     public var mode: MonitorDisplayMode { commandShown ? .command : assist.clean ? .clean : .live }

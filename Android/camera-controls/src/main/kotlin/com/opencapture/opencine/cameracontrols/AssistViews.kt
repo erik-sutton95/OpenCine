@@ -222,6 +222,8 @@ fun AssistOptionsPanel(
                 onToggleSplit = { state.setSplitComparison(!state.splitComparison) },
                 onSplitVertical = { state.setSplitComparison(state.splitComparison, it) },
                 onExposure = { state.updateLutExposure(it) },
+                splitBoundary = state.splitBoundary,
+                onSplitBoundary = { state.setSplitBoundary(it) },
             )
         }
     }

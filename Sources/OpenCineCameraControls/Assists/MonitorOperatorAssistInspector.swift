@@ -258,7 +258,7 @@ public struct MonitorOperatorLookComparison<Looks: MonitorLookProvider>: View {
                         haptics.isEnabled() ? .selection : nil
                     }
                 }
-                MonitorSettingsSwitchInlineRow(title: "50 / 50 split", isOn: assist.splitComparison,
+                MonitorSettingsSwitchInlineRow(title: "Split comparison", isOn: assist.splitComparison,
                     feedback: haptics.selection) {
                     assist.splitComparison.toggle()
                     if assist.splitComparison {
@@ -272,10 +272,38 @@ public struct MonitorOperatorLookComparison<Looks: MonitorLookProvider>: View {
                         selection: Binding(get: { assist.splitVertical ? .leftRight : .topBottom },
                             set: { assist.splitVertical = $0 == .leftRight; assist.persist() }),
                         title: { $0.rawValue }).padding(.bottom, 8)
+                    // #474: where the line sits, for every app; a picture with the split marks
+                    // drags it too.
+                    MonitorSettingsInlineRow(title: MonitorLookSplitCopy.divider, help: MonitorLookSplitCopy.dividerHelp,
+                        stacked: true) {
+                        HStack(spacing: 9) {
+                            Slider(value: Binding(get: { assist.splitBoundary }, set: { assist.splitBoundary = $0 }),
+                                in: MonitorSplitComparison.boundaryRange, step: 0.01) { editing in
+                                    if !editing { assist.persist() }
+                                }
+                                .tint(MonitorTheme.accent).accessibilityLabel(MonitorLookSplitCopy.divider)
+                                .accessibilityValue(MonitorSplitComparison.spokenValue(assist.splitBoundary,
+                                    vertical: assist.splitVertical))
+                            Button(MonitorLookSplitCopy.center) {
+                                assist.splitBoundary = MonitorSplitComparison.centered; assist.persist()
+                            }
+                            .font(MonitorTheme.font(11, weight: .semibold))
+                            .foregroundStyle(assist.splitBoundary == MonitorSplitComparison.centered
+                                ? MonitorTheme.muted : MonitorTheme.accent)
+                            .disabled(assist.splitBoundary == MonitorSplitComparison.centered)
+                        }
+                    }.padding(.bottom, 8)
                 }
             }
         }
     }
+}
+
+/// The LUT split's divider copy. Kotlin twin: `MonitorLookSplitCopy` in camera-controls.
+enum MonitorLookSplitCopy {
+    static let divider = "Divider"
+    static let dividerHelp = "Where log ends and the LUT starts. Drag the line on the picture or set it here."
+    static let center = "Center"
 }
 
 private enum MonitorLookSplitOrientation: String, CaseIterable {

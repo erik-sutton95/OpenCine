@@ -151,7 +151,7 @@ fun bitmapVulkanUniforms(
     result[18] = p.zebraHighlightCode
     result[19] = p.zebraMidtoneCode
     result[20] = if (aspectFill) 1f else 0f
-    result[21] = if (p.splitComparison) 1f else 0f
+    result[21] = p.splitShaderValue
     result[22] = if (p.splitVertical) 1f else 0f
     result[23] = if (mirrored) 1f else 0f
     result[32] = p.falseColorPaint?.size?.toFloat() ?: 0f

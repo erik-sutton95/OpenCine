@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.opencapture.monitorui.LiveMonitorLayout
 import com.opencapture.monitorui.MonitorAssistTool
+import com.opencapture.monitorui.MonitorIcon
+import com.opencapture.monitorui.MonitorLiveSwitchTool
 import com.opencapture.monitorui.MonitorMaterial
 import com.opencapture.monitorui.MonitorPalette
 import com.opencapture.monitorui.MonitorRect
@@ -248,11 +250,12 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
             MonitorDisplaySection.RAIL_SETTINGS, MonitorDisplaySection.RAIL_MEDIA, MonitorDisplaySection.RAIL_RECORD, null),
         mounted, host, session.editingMode, session.locked, { session.locked = it }, source.coverOpen,
         mode == MonitorDisplayMode.CLEAN, command, source.readOnly, source.picture.recovering, source.status,
-        listOfNotNull(MonitorOperatorPowerReading(false, phone.percent, phone.externalPower), source.cameraBattery),
+        listOfNotNull(MonitorOperatorPowerReading(false, phone.percent, phone.externalPower).takeIf { session.deviceBattery },
+            source.cameraBattery),
         source.capture, {}, source.settings, source.media, { session.cycle() }, index, session.modes.size,
         source.record.photo, source.record.confirm, !source.record.busy, onRecordConfirming = source.record.confirmingChanged,
         assist = assist, assists = assists.scopes,
-        palette = assists.palette, usage = assists.usage, setUsage = assists.setUsage, usageSeed = assists.usageSeed,
+        palette = assists.palette + operatorSwitchItems(session), usage = assists.usage, setUsage = assists.setUsage, usageSeed = assists.usageSeed,
         renderedTools = assists.rendered,
         signalOptions = assists.signalOptions, audioChannels = source.audio, aspect = aspect, focusResetFrame = layout.focusReset(views.motionCluster),
         cameraViews = bodyViews, chromeBoxes = boxes, audio = source.audioLevels,
@@ -267,6 +270,7 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
         focusAccessoryMounted = session.mounts(MonitorDisplaySection.FOCUS_ACCESSORY),
         recordBlockedReason = source.record.blockedReason,
         recordingBorder = session.recordingBorder,
+        holdsRotation = session.holdsRotation,
         picture = {
             CompositionLocalProvider(LocalMonitorOperatorChromeEdit provides chromeEdit) {
                 Box(Modifier.matchParentSize().then(if (command) Modifier.alpha(0f) else Modifier)) { picture() }
@@ -274,6 +278,25 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
         },
         cameraPanel = cameraPanel, photoRelease = photoRelease)
 }
+
+/**
+ * Touch AF and the rotation lock in the tray (#474): operator switches beside the view assists, lit while on,
+ * with no options. AF only where the app stores the Touch AF switch; ROT always, since an activity can hold
+ * its turn. Swift twin: the switch items of `MonitorOperatorLiveBody.trayTools`.
+ */
+internal fun operatorSwitchItems(session: MonitorOperatorSessionModel): List<MonitorOperatorPaletteItem> =
+    MonitorLiveSwitchTool.offered(touchFocus = session.offersTouchFocusSwitch, rotationLock = true).map { tool ->
+        when (tool) {
+            MonitorLiveSwitchTool.TOUCH_FOCUS -> MonitorOperatorPaletteItem(tool.id, tool.title, tool.chipLabel,
+                null, isOn = session.touchFocus, toggle = { session.touchFocus = !session.touchFocus },
+                hasOptions = false, glyph = { tint, modifier -> MonitorIcon(MonitorIcon.FOCUS, null, modifier, tint) },
+                accessibilityIdentifier = tool.accessibilityIdentifier)
+            MonitorLiveSwitchTool.ROTATION_LOCK -> MonitorOperatorPaletteItem(tool.id, tool.title, tool.chipLabel,
+                null, isOn = session.rotationLocked, toggle = { session.rotationLocked = !session.rotationLocked },
+                hasOptions = false, glyph = { tint, modifier -> MonitorIcon(MonitorIcon.ROTATE_CW, null, modifier, tint) },
+                accessibilityIdentifier = tool.accessibilityIdentifier)
+        }
+    }
 
 @Composable
 private fun OperatorWaitingPicture(frame: MonitorRect, control: MonitorControlModel, vpnActive: () -> Boolean): Unit {

@@ -103,6 +103,7 @@ public fun MonitorAssistState.renderPlan(
         splitComparison = splitComparison && lut != null && shown(MonitorAssistTool.LUT) &&
             (!falseColor || falseColorScale == MonitorFalseColorSelection.LIMITS),
         splitVertical = splitVertical,
+        splitBoundary = splitBoundary,
         scopeTap = ScopeTapPolicy(inspectorOnly = inspectorOnly, previewOwner = previewOwner, playback = playback,
             waveform = shown(MonitorAssistTool.WAVE) || inspector == MonitorAssistTool.WAVE,
             parade = shown(MonitorAssistTool.PARADE) || inspector == MonitorAssistTool.PARADE,

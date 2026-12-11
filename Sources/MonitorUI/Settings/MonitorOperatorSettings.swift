@@ -41,17 +41,22 @@ public struct MonitorPanelSettings: View {
     private let help: String
     private let recordingBorder: Binding<Bool>?
     private let recordingBorderHelp: String
+    private let deviceBattery: Binding<Bool>?
+    private let deviceBatteryHelp: String
     private let feedback: () -> Void
 
     public init(hdrDisplay: Binding<Bool>, help: String, feedback: @escaping () -> Void = {}) {
         self.init(hdrDisplay: Optional(hdrDisplay), help: help, recordingBorder: nil, recordingBorderHelp: "",
             feedback: feedback)
     }
-    /// The Panel card's optional rows: HDR display, then the REC border switch.
+    /// The Panel card's optional rows: HDR display, the REC border switch, then the device
+    /// battery chip's switch.
     public init(hdrDisplay: Binding<Bool>?, help: String, recordingBorder: Binding<Bool>?,
-        recordingBorderHelp: String, feedback: @escaping () -> Void = {}) {
+        recordingBorderHelp: String, deviceBattery: Binding<Bool>? = nil, deviceBatteryHelp: String = "",
+        feedback: @escaping () -> Void = {}) {
         self.hdrDisplay = hdrDisplay; self.help = help; self.recordingBorder = recordingBorder
-        self.recordingBorderHelp = recordingBorderHelp; self.feedback = feedback
+        self.recordingBorderHelp = recordingBorderHelp; self.deviceBattery = deviceBattery
+        self.deviceBatteryHelp = deviceBatteryHelp; self.feedback = feedback
     }
     public var body: some View {
         MonitorSettingsRowCard(title: "Panel") {
@@ -63,6 +68,11 @@ public struct MonitorPanelSettings: View {
                 MonitorSettingsSwitchInlineRow(title: "Recording Border", help: recordingBorderHelp,
                     showTopDivider: hdrDisplay != nil, isOn: recordingBorder.wrappedValue,
                     feedback: feedback) { recordingBorder.wrappedValue.toggle() }
+            }
+            if let deviceBattery {
+                MonitorSettingsSwitchInlineRow(title: "Device Battery", help: deviceBatteryHelp,
+                    showTopDivider: hdrDisplay != nil || recordingBorder != nil, isOn: deviceBattery.wrappedValue,
+                    feedback: feedback) { deviceBattery.wrappedValue.toggle() }
             }
         }
     }
