@@ -848,6 +848,7 @@ func MultiviewCoordinator.openLiveView(slot: Swift.Int)<Link where Link : OpenCi
 func MultiviewCoordinator.persistStage()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> Swift.Bool
 func MultiviewCoordinator.pickerRows()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> [MultiviewPickerRow]
 func MultiviewCoordinator.reconnect(slot: Swift.Int)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> async -> ()
+func MultiviewCoordinator.reconnectLastCameras()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> Swift.Int
 func MultiviewCoordinator.record(_: OpenCineMulticam.RecordPlan, together: Swift.Bool)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> async -> ()
 func MultiviewCoordinator.recordContext(slot: Swift.Int?)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> MultiviewRecordContext
 func MultiviewCoordinator.recordPlan(slot: Swift.Int?)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> OpenCineMulticam.RecordPlan
@@ -1170,12 +1171,12 @@ init MultiviewPickerRow(id: Swift.String, title: Swift.String, detail: Swift.Str
 init MultiviewReadout(title: Swift.String, value: Swift.String, choices: [Swift.String])
 init MultiviewRecordAction(confirmationEnabled: Swift.Bool, single: Swift.String?, context: () -> MultiviewRecordContext, record: (OpenCineMulticam.RecordPlan) async -> Swift.Void, label: () -> Label)<Label where Label : SwiftUI.View>
 init MultiviewRecordContext(plan: OpenCineMulticam.RecordPlan, busy: Swift.Bool, closing: Swift.Bool, prompt: Swift.String?)
-init MultiviewStage(tiles: [MultiviewTile?], layout: MonitorPresentation.MultiviewPresentationLayout, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, arrangement: SwiftUI.Binding<MonitorPresentation.MultiviewPresentationLayout.Arrangement>, selected: SwiftUI.Binding<Swift.Int>, fill: SwiftUI.Binding<Swift.Bool>, tools: [MultiviewTool], readouts: [MultiviewReadout]?, lut: Swift.Bool, recording: Swift.Bool, busy: Swift.Bool, groupBusy: Swift.Bool, confirmsRecord: Swift.Bool, network: MultiviewStageButton?, geometry: MonitorUI.MultiviewStageGeometry, actions: MultiviewStageActions, picture: (Swift.Int) -> Picture)<Picture, Backdrop where Picture : SwiftUI.View, Backdrop == SwiftUI.EmptyModifier>
-init MultiviewStage(tiles: [MultiviewTile?], layout: MonitorPresentation.MultiviewPresentationLayout, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, arrangement: SwiftUI.Binding<MonitorPresentation.MultiviewPresentationLayout.Arrangement>, selected: SwiftUI.Binding<Swift.Int>, fill: SwiftUI.Binding<Swift.Bool>, tools: [MultiviewTool], readouts: [MultiviewReadout]?, lut: Swift.Bool, recording: Swift.Bool, busy: Swift.Bool, groupBusy: Swift.Bool, confirmsRecord: Swift.Bool, network: MultiviewStageButton?, geometry: MonitorUI.MultiviewStageGeometry, actions: MultiviewStageActions, picture: (Swift.Int) -> Picture, backdrop: Backdrop)<Picture, Backdrop where Picture : SwiftUI.View, Backdrop : SwiftUI.ViewModifier>
+init MultiviewStage(tiles: [MultiviewTile?], layout: MonitorPresentation.MultiviewPresentationLayout, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, arrangement: SwiftUI.Binding<MonitorPresentation.MultiviewPresentationLayout.Arrangement>, selected: SwiftUI.Binding<Swift.Int>, fill: SwiftUI.Binding<Swift.Bool>, tools: [MultiviewTool], readouts: [MultiviewReadout]?, lut: Swift.Bool, recording: Swift.Bool, busy: Swift.Bool, groupBusy: Swift.Bool, confirmsRecord: Swift.Bool, network: MultiviewStageButton?, reconnectLast: MultiviewStageButton?, geometry: MonitorUI.MultiviewStageGeometry, actions: MultiviewStageActions, picture: (Swift.Int) -> Picture)<Picture, Backdrop where Picture : SwiftUI.View, Backdrop == SwiftUI.EmptyModifier>
+init MultiviewStage(tiles: [MultiviewTile?], layout: MonitorPresentation.MultiviewPresentationLayout, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, arrangement: SwiftUI.Binding<MonitorPresentation.MultiviewPresentationLayout.Arrangement>, selected: SwiftUI.Binding<Swift.Int>, fill: SwiftUI.Binding<Swift.Bool>, tools: [MultiviewTool], readouts: [MultiviewReadout]?, lut: Swift.Bool, recording: Swift.Bool, busy: Swift.Bool, groupBusy: Swift.Bool, confirmsRecord: Swift.Bool, network: MultiviewStageButton?, reconnectLast: MultiviewStageButton?, geometry: MonitorUI.MultiviewStageGeometry, actions: MultiviewStageActions, picture: (Swift.Int) -> Picture, backdrop: Backdrop)<Picture, Backdrop where Picture : SwiftUI.View, Backdrop : SwiftUI.ViewModifier>
 init MultiviewStageActions(openLiveView: (Swift.Int) -> Swift.Void, add: (Swift.Int) -> Swift.Void, perform: (Swift.String, Swift.Int) -> Swift.Void, choose: (Swift.Int, Swift.Int, Swift.String) -> Swift.Void, toggleLUT: () -> Swift.Void, openSettings: (Swift.Int) -> Swift.Void, close: () -> Swift.Void, recordContext: (Swift.Int?) -> MultiviewRecordContext, record: (OpenCineMulticam.RecordPlan, Swift.Int?) async -> Swift.Void, popupsClosed: () -> Swift.Void)
 init MultiviewStageButton(title: Swift.String, value: Swift.String, icon: MonitorUI.MonitorIcon, enabled: Swift.Bool, identifier: Swift.String, action: () -> Swift.Void)
 init MultiviewStageJournal.Camera(slot: Swift.Int, id: Foundation.UUID, name: Swift.String, modelId: Swift.Int?, identity: [Swift.UInt8]?, deviceAddress: Swift.String?, address: Swift.String, experimental: Swift.Bool, lutEnabled: Swift.Bool)
-init MultiviewStageJournal.Stage(version: Swift.Int, ssid: Swift.String, hotspot: Swift.Bool, layout: Swift.String, focusedIndex: Swift.Int, cameras: [MultiviewStageJournal.Camera], pendingReset: [MultiviewStageJournal.Camera]?, returnedToCameraWiFi: Swift.Bool?, fill: Swift.Bool?)
+init MultiviewStageJournal.Stage(version: Swift.Int, ssid: Swift.String, hotspot: Swift.Bool, layout: Swift.String, focusedIndex: Swift.Int, cameras: [MultiviewStageJournal.Camera], pendingReset: [MultiviewStageJournal.Camera]?, returnedToCameraWiFi: Swift.Bool?, fill: Swift.Bool?, remembered: [MultiviewStageJournal.Camera]?)
 init MultiviewStagePreferences(from: any Swift.Decoder) throws
 init MultiviewStagePreferences(layout: MultiviewStageLayout, selected: Swift.Int, fill: Swift.Bool, clean: Swift.Bool, toolsExpanded: Swift.Bool, toolUsage: MonitorPresentation.MonitorToolUsage)
 init MultiviewStagePreferencesStore(storage: Foundation.UserDefaults, key: Swift.String)
@@ -1726,6 +1727,7 @@ static func MonitorTimecodeFormat.placeholder(_: OpenCineCore.TimecodePrecision?
 static func MonitorTimecodeFormat.widthTemplate(_: Swift.String) -> Swift.String
 static func MultiviewCoordinator.needsDiscovery(running: Swift.Bool, applicationActive: Swift.Bool, hasEmptySlot: Swift.Bool, connecting: Swift.Bool)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> Swift.Bool
 static func MultiviewCopy.finding(attempt: Swift.Int, of: Swift.Int) -> Swift.String
+static func MultiviewCopy.lastCamerasFound(_: Swift.Int) -> Swift.String
 static func MultiviewCopy.pickerFooter(network: Swift.String, commissioned: Swift.Bool, asksApproval: Swift.Bool) -> Swift.String
 static func MultiviewRecordConfirmation.wait(start: Swift.Bool, sentAt: Foundation.Date, window: Swift.Duration, clock: OpenCineCore.HostClock, current: () -> Swift.Bool, reply: () -> Swift.Bool?, report: () -> OpenCineCore.MultiviewRecordReport?, acknowledged: () -> Swift.Void) -> MultiviewRecordConfirmation.Outcome
 static func MultiviewRepairResult.race(deadline: Swift.Duration, sleep: (Swift.Duration) async throws -> Swift.Void, _: () async -> OpenCineCore.MultiviewRepairResult) -> OpenCineCore.MultiviewRepairResult
@@ -1845,6 +1847,7 @@ static let MultiviewCopy.notNearby: Swift.String
 static let MultiviewCopy.notQualified: Swift.String
 static let MultiviewCopy.previewUnavailable: Swift.String
 static let MultiviewCopy.reconnectBeforeSettings: Swift.String
+static let MultiviewCopy.reconnectLast: Swift.String
 static let MultiviewCopy.reconnecting: Swift.String
 static let MultiviewCopy.scanCleanupFailed: Swift.String
 static let MultiviewCopy.sharedNetworkLost: Swift.String
@@ -2737,6 +2740,7 @@ var MultiviewCoordinator.groupRecordingNote: Swift.String?
 var MultiviewCoordinator.hasPendingCleanup: Swift.Bool
 var MultiviewCoordinator.host: (any MultiviewHost)?
 var MultiviewCoordinator.hostAddress: Swift.String
+var MultiviewCoordinator.lastCamerasFound: Swift.Int
 var MultiviewCoordinator.lutOn: Swift.Bool
 var MultiviewCoordinator.memberSlots: [Swift.Int]
 var MultiviewCoordinator.networkConfigured: Swift.Bool
@@ -2747,6 +2751,7 @@ var MultiviewCoordinator.password: Swift.String
 var MultiviewCoordinator.pickerFooter: Swift.String
 var MultiviewCoordinator.programReadouts: [MultiviewReadout]?
 var MultiviewCoordinator.ready: Swift.Bool
+var MultiviewCoordinator.rememberedCameras: [MultiviewStageJournal.Camera]
 var MultiviewCoordinator.running: Swift.Bool
 var MultiviewCoordinator.scansNetworks: Swift.Bool
 var MultiviewCoordinator.ssid: Swift.String
@@ -2828,6 +2833,7 @@ var MultiviewStageJournal.Stage.focusedIndex: Swift.Int
 var MultiviewStageJournal.Stage.hotspot: Swift.Bool
 var MultiviewStageJournal.Stage.layout: Swift.String
 var MultiviewStageJournal.Stage.pendingReset: [MultiviewStageJournal.Camera]?
+var MultiviewStageJournal.Stage.remembered: [MultiviewStageJournal.Camera]?
 var MultiviewStageJournal.Stage.returnedToCameraWiFi: Swift.Bool?
 var MultiviewStageJournal.Stage.ssid: Swift.String
 var MultiviewStageJournal.Stage.version: Swift.Int

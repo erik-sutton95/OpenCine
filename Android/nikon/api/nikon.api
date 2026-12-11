@@ -2419,8 +2419,8 @@ public final class com/opencapture/opencine/nikon/NikonMultiview {
 }
 
 public final class com/opencapture/opencine/nikon/NikonMultiviewCamera {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHeldByAnotherDevice ()Z
 	public final fun getHolder ()Ljava/lang/String;
@@ -2428,6 +2428,7 @@ public final class com/opencapture/opencine/nikon/NikonMultiviewCamera {
 	public final fun getId ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getRecord ()Lcom/opencapture/opencine/core/StationCameraRecord;
+	public final fun getSighted ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -2527,8 +2528,9 @@ public final class com/opencapture/opencine/nikon/NikonMultiviewSavedSetup {
 }
 
 public final class com/opencapture/opencine/nikon/NikonMultiviewScanner : com/opencapture/opencine/core/NearbyCameraScanner {
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JLkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JLkotlin/jvm/functions/Function2;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJLkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JJLkotlin/jvm/functions/Function2;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getSightingLifetimeMillis ()Ljava/lang/Long;
 	public fun scan (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun stop ()V
 	public fun waitUntilReady (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

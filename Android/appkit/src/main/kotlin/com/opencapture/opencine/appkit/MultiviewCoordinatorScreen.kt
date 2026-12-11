@@ -51,7 +51,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
     return true
 }
 
-private fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Camera, Link>.addable(): List<Camera> {
+internal fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Camera, Link>.addable(): List<Camera> {
     val joined = members.mapNotNull { member -> member.camera?.let { describe(it).id } }.toSet()
     val experimental = offersExperimentalJoin
     return found.filter { camera ->

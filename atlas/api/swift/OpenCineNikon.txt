@@ -1231,10 +1231,10 @@ init NikonMonitorRelayState(recordState: RecordState, resolutionFrameRate: Swift
 init NikonMonitorRelayState(recordState: RecordState, resolutionFrameRate: Swift.String, codec: Swift.String, media: Swift.String, liveFPS: Swift.String, cameraBatteryPercent: Swift.Int, cameraName: Swift.String, lens: Swift.String, temperature: Swift.String, values: [NikonMonitorRelayState.Value], mediaStatus: MediaStatus?, isRecording: Swift.Bool, allowsControlRequests: Swift.Bool?, batteryReading: OpenCineCore.BatteryReading?, batteryExhausted: Swift.Bool?)
 init NikonMonitorRelayState.Value(label: Swift.String, value: Swift.String)
 init NikonMonitorRuntime(link: any NikonMonitorLink, ownsLink: Swift.Bool, facts: NikonControlFacts, backgroundSleep: (Swift.Duration) async -> Swift.Void, now: () -> OpenCineCore.MonotonicInstant)
-init NikonMultiviewCamera(host: Swift.String, name: Swift.String, heldByAnotherDevice: Swift.Bool, holder: Swift.String?)
+init NikonMultiviewCamera(host: Swift.String, name: Swift.String, heldByAnotherDevice: Swift.Bool, holder: Swift.String?, sighted: Swift.Bool)
 init NikonMultiviewLink(opener: NikonMemberOpener<Transport>, conversion: (NikonMovieTone) -> Swift.String?, whiteBalancePresets: [Swift.String], isCameraRefusal: (any Swift.Error) -> Swift.Bool, isLinkFailure: (any Swift.Error) -> Swift.Bool, clock: OpenCineCore.HostClock, frameDeadline: Swift.Duration, framePace: (() -> Swift.Duration)?, pollInterval: Swift.Duration, repair: NikonMemberRepair)<Transport where Transport : NikonMultiviewTransport>
 init NikonMultiviewSavedSetup(host: Swift.String, name: Swift.String)
-init NikonMultiviewScanner(sightings: ([Swift.String], Swift.Set<Swift.String>) async -> [DiscoveredCamera], saved: () -> [NikonMultiviewSavedSetup], excludedHosts: () -> Swift.Set<Swift.String>, interval: Swift.Duration, sleep: (Swift.Duration) async throws -> Swift.Void)
+init NikonMultiviewScanner(sightings: ([Swift.String], Swift.Set<Swift.String>) async -> [DiscoveredCamera], saved: () -> [NikonMultiviewSavedSetup], excludedHosts: () -> Swift.Set<Swift.String>, interval: Swift.Duration, sightingLifetime: Swift.Duration, sleep: (Swift.Duration) async throws -> Swift.Void)
 init NikonPresence(deviceName: Swift.String, servedCamera: Swift.String?, line: Foundation.Data?)
 init NikonPreviewDemand(mode: NikonPreviewDemand.Mode, size: Swift.UInt8, compression: Swift.UInt8)
 init NikonPropertyBootstrap(link: any NikonBootstrapLink)
@@ -1536,6 +1536,7 @@ let NikonMonitorRelayState.resolutionFrameRate: Swift.String
 let NikonMonitorRelayState.temperature: Swift.String
 let NikonMonitorRelayState.values: [NikonMonitorRelayState.Value]
 let NikonMultiviewLink.repairDeadline: Swift.Duration
+let NikonMultiviewScanner.sightingLifetime: Swift.Duration?
 let NikonRecordingFormatPresentation.frameRate: Swift.String
 let NikonRecordingFormatPresentation.imageArea: Swift.String?
 let NikonRecordingFormatPresentation.resolution: Swift.String
@@ -2618,6 +2619,7 @@ var NikonMultiviewCamera.host: Swift.String
 var NikonMultiviewCamera.id: Foundation.UUID
 var NikonMultiviewCamera.name: Swift.String
 var NikonMultiviewCamera.record: OpenCineCore.StationCameraRecord
+var NikonMultiviewCamera.sighted: Swift.Bool
 var NikonMultiviewLink.autoLUT: OpenCineCore.MultiviewAutoLUT
 var NikonMultiviewLink.control: NikonMemberControl?
 var NikonMultiviewLink.host: Swift.String

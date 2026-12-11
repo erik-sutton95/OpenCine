@@ -94,6 +94,7 @@
         private let groupBusy: Bool
         private let confirmsRecord: Bool
         private let network: MultiviewStageButton?
+        private let reconnectLast: MultiviewStageButton?
         private let geometry: MultiviewStageGeometry
         private let actions: MultiviewStageActions
         private let picture: (Int) -> Picture
@@ -116,6 +117,7 @@
         ///   - readouts: the program camera's values under Center stage, `nil` to hide them.
         ///   - busy: the app is changing membership or the network: no close or add.
         ///   - groupBusy: a group record runs.
+        ///   - reconnectLast: Reconnect last cameras, shown on the Add camera tile; nil hides it.
         ///   - backdrop: wraps the stage under its popups (a video backdrop reads `geometry`).
         public init(
             tiles: [MultiviewTile?], layout: MultiviewPresentationLayout, viewport: CGSize,
@@ -124,7 +126,7 @@
             selected: Binding<Int>, fill: Binding<Bool>, tools: [MultiviewTool],
             readouts: [MultiviewReadout]?, lut: Bool = false, recording: Bool,
             busy: Bool = false, groupBusy: Bool, confirmsRecord: Bool,
-            network: MultiviewStageButton? = nil,
+            network: MultiviewStageButton? = nil, reconnectLast: MultiviewStageButton? = nil,
             geometry: MultiviewStageGeometry = MultiviewStageGeometry(),
             actions: MultiviewStageActions, @ViewBuilder picture: @escaping (Int) -> Picture,
             backdrop: Backdrop
@@ -146,6 +148,7 @@
             self.groupBusy = groupBusy
             self.confirmsRecord = confirmsRecord
             self.network = network
+            self.reconnectLast = reconnectLast
             self.geometry = geometry
             self.actions = actions
             self.picture = picture
@@ -574,6 +577,15 @@
                     .accessibilityLabel("Add camera")
                     .accessibilityIdentifier("multiview.add")
                     .disabled(busy || groupBusy)
+                    if let reconnectLast {
+                        reconnectLastButton(reconnectLast, condensed: condensed)
+                            .frame(
+                                maxWidth: .infinity, maxHeight: .infinity,
+                                alignment: condensed ? .trailing : .bottom
+                            )
+                            .padding(condensed ? 6 : 10)
+                            .disabled(busy || groupBusy || !reconnectLast.enabled)
+                    }
                 }
             }
             .foregroundStyle(.white)
@@ -591,6 +603,30 @@
                     MonitorRecordingBorder(cornerRadius: 12).accessibilityHidden(true)
                 }
             }
+        }
+
+        /// Reconnect last cameras on the Add camera tile: one tap reopens the remembered cameras
+        /// discovery finds now. A condensed tile shows its icon only.
+        private func reconnectLastButton(_ button: MultiviewStageButton, condensed: Bool)
+            -> some View
+        {
+            Button(action: button.action) {
+                HStack(spacing: 6) {
+                    button.icon.frame(width: 15, height: 15)
+                    if !condensed {
+                        Text(button.title).font(MonitorTheme.font(12, weight: .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
+                .padding(.horizontal, 12).frame(minWidth: 44, minHeight: 36)
+                .monitorGlass(in: Capsule(), density: .compact)
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(MonitorTheme.accent)
+            .accessibilityLabel(button.title)
+            .accessibilityValue(button.value)
+            .accessibilityIdentifier(button.identifier)
         }
 
         private func statusPill(_ status: MultiviewTileStatus, slot: Int, compact: Bool)
@@ -629,6 +665,7 @@
             selected: Binding<Int>, fill: Binding<Bool>, tools: [MultiviewTool],
             readouts: [MultiviewReadout]?, lut: Bool = false, recording: Bool, busy: Bool = false,
             groupBusy: Bool, confirmsRecord: Bool, network: MultiviewStageButton? = nil,
+            reconnectLast: MultiviewStageButton? = nil,
             geometry: MultiviewStageGeometry = MultiviewStageGeometry(),
             actions: MultiviewStageActions, @ViewBuilder picture: @escaping (Int) -> Picture
         ) {
@@ -637,7 +674,8 @@
                 arrangement: arrangement, selected: selected, fill: fill, tools: tools,
                 readouts: readouts, lut: lut, recording: recording, busy: busy,
                 groupBusy: groupBusy, confirmsRecord: confirmsRecord, network: network,
-                geometry: geometry, actions: actions, picture: picture, backdrop: EmptyModifier())
+                reconnectLast: reconnectLast, geometry: geometry, actions: actions,
+                picture: picture, backdrop: EmptyModifier())
         }
     }
 

@@ -333,6 +333,14 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewStageContent(
                 } else {
                     null
                 },
+                // One tap reopens the remembered cameras discovery finds now (none: hidden).
+                reconnectLast = coordinator.lastCamerasFound.takeIf { it > 0 }?.let { count ->
+                    MultiviewStageButton(
+                        MultiviewCopy.RECONNECT_LAST, MonitorIcon.REFRESH_CW,
+                        identifier = "multiview.reconnectLast", value = MultiviewCopy.lastCamerasFound(count),
+                        action = { coordinator.reconnectLastCameras() },
+                    )
+                },
                 picture = picture,
             )
         }
