@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.opencapture.opencine.media.MonitorConformPreview
 import com.opencapture.opencine.media.MonitorPlaybackDeletionConfirmation
 import com.opencapture.opencine.media.MonitorPlaybackItemToken
+import com.opencapture.opencine.media.MonitorQuarterTurn
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -38,7 +39,7 @@ class MonitorPlaybackAccessibilityLabelTest {
             MonitorPlaybackCopy.SHARE, MonitorPlaybackCopy.DELETE, MonitorPlaybackCopy.BACK_FIFTEEN,
             MonitorPlaybackCopy.transport(reachedEnd = false, playing = false), MonitorPlaybackCopy.FORWARD_FIFTEEN,
             MonitorPlaybackCopy.CONFORM_PREVIEW, MonitorPlaybackCopy.muteToggle(muted = false), MonitorPlaybackCopy.LOOP,
-            MonitorPlaybackCopy.HIDE_CONTROLS, MonitorPlaybackCopy.PREVIOUS_CLIP, MonitorPlaybackCopy.NEXT_CLIP,
+            MonitorPlaybackCopy.ROTATE_PICTURE, MonitorPlaybackCopy.HIDE_CONTROLS, MonitorPlaybackCopy.PREVIOUS_CLIP, MonitorPlaybackCopy.NEXT_CLIP,
             MonitorPlaybackCopy.POSITION,
         )) assertNotNull(LiveAccessibilityTree.await(label), "The actual playback node must read: $label")
         // The gesture well has no screen reader action, so it carries a test tag, not a label.
@@ -48,6 +49,14 @@ class MonitorPlaybackAccessibilityLabelTest {
                 LiveAccessibilityTree.await(MonitorPlaybackCopy.LOOP)?.stateDescription?.toString())
             assertEquals(MonitorPlaybackCopy.positionValue(7.9f.toDouble()),
                 LiveAccessibilityTree.await(MonitorPlaybackCopy.POSITION)?.stateDescription?.toString())
+            // #468: ROT reads the picture's turn and steps it a quarter clockwise per click.
+            assertEquals(MonitorQuarterTurn.UPRIGHT.spokenValue,
+                LiveAccessibilityTree.await(MonitorPlaybackCopy.ROTATE_PICTURE)?.stateDescription?.toString())
+            LiveAccessibilityTree.click(MonitorPlaybackCopy.ROTATE_PICTURE)
+            assertTrue((1..50).any {
+                LiveAccessibilityTree.await(MonitorPlaybackCopy.ROTATE_PICTURE)?.stateDescription?.toString() ==
+                    MonitorQuarterTurn.CLOCKWISE.spokenValue || run { Thread.sleep(20); false }
+            }, "ROT must turn the picture a quarter clockwise")
         }
 
         LiveAccessibilityTree.click(MonitorPlaybackCopy.CONFORM_PREVIEW)

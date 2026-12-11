@@ -1,4 +1,5 @@
 import Foundation
+import OpenCineMedia
 
 /// DISP 1 Live, DISP 2 Clean and DISP 3 Command. A source declares which it offers
 /// (`MonitorOperatorSessionModel.declare(modes:)`): Command only where the source supplies a
@@ -291,13 +292,32 @@ public final class MonitorDisplayPreferences: @unchecked Sendable {
         public let clean: String
         /// Present only for an app whose sources offer DISP 3.
         public let command: String?
+        /// The REC border switch. Without a key the border stays on and Settings offers no switch.
+        public let recordingBorder: String?
+        /// The Touch AF switch (the live tray's AF chip). Without a key tap-to-focus stays on and
+        /// the tray offers no chip.
+        public let touchFocus: String?
+        /// The device battery chip's switch. Without a key the phone or tablet battery stays beside
+        /// the camera's and Settings offers no switch.
+        public let deviceBattery: String?
+        /// The live picture's rotation override (the tray's TURN chip). Without a key the picture
+        /// always follows the camera and the tray offers no chip.
+        public let feedRotation: String?
 
-        public init(live: String, clean: String, command: String? = nil) {
+        public init(live: String, clean: String, command: String? = nil, recordingBorder: String? = nil,
+            touchFocus: String? = nil, deviceBattery: String? = nil, feedRotation: String? = nil) {
             precondition(!live.isEmpty && !clean.isEmpty && live != clean)
             precondition(command.map { !$0.isEmpty && $0 != live && $0 != clean } ?? true)
+            let switches = [recordingBorder, touchFocus, deviceBattery, feedRotation].compactMap { $0 }
+            precondition(switches.allSatisfy { !$0.isEmpty && ![live, clean, command].contains($0) }
+                && Set(switches).count == switches.count)
             self.live = live
             self.clean = clean
             self.command = command
+            self.recordingBorder = recordingBorder
+            self.touchFocus = touchFocus
+            self.deviceBattery = deviceBattery
+            self.feedRotation = feedRotation
         }
     }
 
@@ -323,6 +343,59 @@ public final class MonitorDisplayPreferences: @unchecked Sendable {
     public var command: MonitorDisplayChrome {
         get { keys.command.flatMap { read($0, defaults: .liveDefaults) } ?? .liveDefaults }
         set { if let key = keys.command { write(newValue, key: key) } }
+    }
+
+    /// Whether the app stores the REC border switch, so Settings can offer it.
+    public var offersRecordingBorder: Bool { keys.recordingBorder != nil }
+
+    /// The red frame around the screen while the camera records. On unless the operator turned it
+    /// off; an app without a key always shows it and stores nothing.
+    public var recordingBorder: Bool {
+        get { flag(keys.recordingBorder) }
+        set { setFlag(newValue, keys.recordingBorder) }
+    }
+
+    /// Whether the app stores the Touch AF switch, so the live tray can offer its AF chip.
+    public var offersTouchFocus: Bool { keys.touchFocus != nil }
+
+    /// Tap-to-focus on the picture. On unless the operator turned it off; an app without a key
+    /// always keeps it on and stores nothing.
+    public var touchFocus: Bool {
+        get { flag(keys.touchFocus) }
+        set { setFlag(newValue, keys.touchFocus) }
+    }
+
+    /// Whether the app stores the device battery switch, so Settings can offer it.
+    public var offersDeviceBattery: Bool { keys.deviceBattery != nil }
+
+    /// This phone's or tablet's own battery chip beside the camera's. On unless the operator turned
+    /// it off (the system status bar is hidden on the monitor); without a key it always shows.
+    public var deviceBattery: Bool {
+        get { flag(keys.deviceBattery) }
+        set { setFlag(newValue, keys.deviceBattery) }
+    }
+
+    /// Whether the app stores the picture's rotation override, so the live tray can offer TURN.
+    public var offersFeedRotation: Bool { keys.feedRotation != nil }
+
+    /// The live picture's rotation override. Auto unless the operator held a turn (an unknown stored
+    /// value reads as Auto); without a key it always follows the camera and stores nothing.
+    public var feedRotation: MonitorRotationOverride {
+        get {
+            keys.feedRotation.flatMap { storage.string(forKey: $0) }
+                .flatMap(MonitorRotationOverride.init(rawValue:)) ?? .auto
+        }
+        set { if let key = keys.feedRotation { storage.set(newValue.rawValue, forKey: key) } }
+    }
+
+    /// An on-by-default switch under an optional key.
+    private func flag(_ key: String?) -> Bool {
+        guard let key, storage.object(forKey: key) != nil else { return true }
+        return storage.bool(forKey: key)
+    }
+
+    private func setFlag(_ value: Bool, _ key: String?) {
+        if let key { storage.set(value, forKey: key) }
     }
 
     /// Whether `mode` has a stored layout, for an app that seeds one from an older store once.

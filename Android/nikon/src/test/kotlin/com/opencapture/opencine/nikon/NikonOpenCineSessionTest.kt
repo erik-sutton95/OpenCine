@@ -272,6 +272,64 @@ class NikonOpenCineSessionTest {
         assertEquals(listOf("470GB", "47%"), storageCycle(storage, photo = true))
     }
 
+    /** OpenCine #434: Multiview's EV tab writes the video property from the body's own list. */
+    @Test
+    fun `video exposure compensation writes the body's step and greys in M with manual ISO`() = runTest {
+        fun properties(mode: String) =
+            movie().copy(
+                exposureMode = mode,
+                movieExposureBias = "\u22120.3",
+                controlCapabilities =
+                    movie().controlCapabilities.copy(exposureCompensations = listOf("\u22120.3", "0.0", "+0.3")),
+            )
+        val manual = NikonOpenCineSession(FakeNikon(properties("M")), backgroundScope)
+        assertEquals(
+            com.opencapture.opencine.core.Availability.Unavailable(UnavailableReason.Mode),
+            manual.refresh().capabilities[SettingKey.EXPOSURE_COMPENSATION]?.availability,
+        )
+        assertEquals(SettingValue.ExposureCompensation(Rational(-1, 3)), manual.refresh().value(SettingKey.EXPOSURE_COMPENSATION).value)
+        manual.closeNow(SessionCloseReason.REQUESTED)
+
+        val native = FakeNikon(properties("A"))
+        val seam = NikonOpenCineSession(native, backgroundScope)
+        val ev = seam.refresh().capabilities[SettingKey.EXPOSURE_COMPENSATION]!!
+        assertEquals(com.opencapture.opencine.core.Availability.Available, ev.availability)
+        assertEquals(3, ev.domain!!.choices.size)
+        assertEquals(
+            CommandStage.Confirmed,
+            seam.request(CameraCommandIntent.Set(SettingValue.ExposureCompensation(Rational(1, 3)))).stage,
+        )
+        assertEquals(listOf(CameraControl.EXPOSURE_COMPENSATION to "+0.3"), native.writes)
+        seam.closeNow(SessionCloseReason.REQUESTED)
+
+        // A body that never reports video EV offers no EV control.
+        val silent = NikonOpenCineSession(FakeNikon(movie()), backgroundScope)
+        assertNull(silent.refresh().capabilities[SettingKey.EXPOSURE_COMPENSATION])
+        silent.closeNow(SessionCloseReason.REQUESTED)
+    }
+
+    /** OpenCine #433: the ISO domain is the body's own list for the codec, not the ZR ladder. */
+    @Test
+    fun `the ISO domain is the body's list for the codec`() = runTest {
+        val listed = movie().copy(
+            controlCapabilities = movie().controlCapabilities.copy(isoValues = listOf("64", "800", "102400")),
+        )
+        val seam = NikonOpenCineSession(FakeNikon(listed), backgroundScope)
+        assertEquals(
+            listOf(64, 800, 102400).map { SettingValue.Iso(ISOValue.Manual(it)) },
+            seam.refresh().capabilities[SettingKey.ISO]?.domain?.choices,
+        )
+        seam.closeNow(SessionCloseReason.REQUESTED)
+
+        val unlisted = movie().copy(controlCapabilities = movie().controlCapabilities.copy(isoValues = emptyList()))
+        val ladder = NikonOpenCineSession(FakeNikon(unlisted), backgroundScope)
+        assertEquals(
+            IsoPickerPolicy.unifiedOptions.map { SettingValue.Iso(ISOValue.Manual(it.toInt())) },
+            ladder.refresh().capabilities[SettingKey.ISO]?.domain?.choices,
+        )
+        ladder.closeNow(SessionCloseReason.REQUESTED)
+    }
+
     private fun storageCycle(storage: com.opencapture.opencine.core.StorageStatus, photo: Boolean) =
         com.opencapture.opencine.media.StorageReadoutCycle.forms(storage, photo)
 
