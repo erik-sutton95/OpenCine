@@ -74,9 +74,11 @@ public enum StillPickerLadders: Sendable {
 
     public static let focusModeOptions: [String] = ["AF-S", "AF-C", "AF-A", "MF"]
 
-    /// `3D tracking` is the AF-area mode, not the subject-detection tab (#274).
+    /// `3D tracking` is the AF-area mode, not the subject-detection tab (#274). The body's own
+    /// list wins; this is the fallback, in the generation 3 photo order.
     public static let focusAreaOptions: [String] = [
-        "Pinpoint", "Single", "Dyn-S", "Dyn-M", "Dyn-L", "Wide-S", "Wide-L", "3D tracking", "Auto",
+        "Pinpoint", "Single", "Dyn-S", "Dyn-M", "Dyn-L", "Wide-S", "Wide-L", "Wide-C1", "Wide-C2",
+        "3D tracking", "Auto",
     ]
 
     public static let focusSubjectOptions: [String] = [
