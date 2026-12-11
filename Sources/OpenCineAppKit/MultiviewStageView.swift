@@ -108,6 +108,9 @@
         private var presentation: MultiviewStageState { sharedState ?? fallbackState }
         private var clean: Bool { presentation.clean }
         @State private var optionsSlot: Int?
+        @State private var layoutPickerOpen = false
+        /// A camera being dragged onto another tile, and how far.
+        @State private var tileDrag: (slot: Int, translation: CGSize)?
         @Environment(\.scenePhase) private var scenePhase
 
         /// - Parameters:
@@ -216,11 +219,15 @@
 
         private func closePopups() {
             optionsSlot = nil
+            layoutPickerOpen = false
             actions.popupsClosed()
         }
 
         @ViewBuilder
         private var floatingPopups: some View {
+            if layoutPickerOpen {
+                layoutPicker
+            }
             if let slot = optionsSlot, let tile = tiles[slot] {
                 let width = max(1, viewport.width - safeArea.leading - safeArea.trailing - 32)
                 let height = max(1, viewport.height - safeArea.top - safeArea.bottom - 32)
@@ -251,6 +258,79 @@
                 .accessibilityAddTraits(.isModal)
                 .preferredColorScheme(.dark)
             }
+        }
+
+        // MARK: Layout picker
+
+        /// LAYOUT: every layout the stage offers, the current one checked. A layout with fewer
+        /// tiles than cameras on the stage is shown but cannot be chosen.
+        private var layoutPicker: some View {
+            let cameras = occupiedSlots.count
+            let current = MultiviewStageLayout(arrangement: arrangement)
+            return ZStack {
+                Color.black.opacity(0.18).contentShape(Rectangle())
+                    .onTapGesture { closePopups() }
+                    .accessibilityLabel("Dismiss layouts")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("multiview.layout.dismiss")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("LAYOUT").font(MonitorTheme.font(10, weight: .semibold)).tracking(0.8)
+                        .foregroundStyle(MonitorTheme.muted)
+                        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(presentation.layouts, id: \.self) { layout in
+                        layoutRow(
+                            layout, current: layout == current,
+                            fits: presentation.fits(layout, cameras: cameras))
+                    }
+                }
+                .padding(6)
+                .frame(width: 248)
+                .monitorGlass(in: RoundedRectangle(cornerRadius: 16), density: .compact)
+                .position(
+                    x: safeArea.leading
+                        + (viewport.width - safeArea.leading - safeArea.trailing) / 2,
+                    y: safeArea.top + (viewport.height - safeArea.top - safeArea.bottom) / 2)
+            }
+            .accessibilityAddTraits(.isModal)
+            .preferredColorScheme(.dark)
+        }
+
+        private func layoutRow(_ layout: MultiviewStageLayout, current: Bool, fits: Bool)
+            -> some View
+        {
+            let limit = "Up to \(layout.arrangement.capacity(slots: tiles.count)) cameras"
+            return Button {
+                presentation.choose(layout, occupied: occupiedSlots)
+                arrangement = presentation.layout.arrangement
+                closePopups()
+            } label: {
+                HStack(spacing: 12) {
+                    MultiviewLayoutGlyph(layout: layout).frame(width: 34, height: 22)
+                        .foregroundStyle(current ? MonitorTheme.accent : .white)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(layout.title).font(MonitorTheme.font(14, weight: .medium))
+                        if !fits {
+                            Text(limit).font(MonitorTheme.font(10))
+                                .foregroundStyle(MonitorTheme.muted)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    if current {
+                        MonitorIcon.check.frame(width: 16, height: 16)
+                            .foregroundStyle(MonitorTheme.accent)
+                    }
+                }
+                .padding(.horizontal, 12).frame(minHeight: 48).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .disabled(!fits)
+            .opacity(fits ? 1 : 0.45)
+            .accessibilityLabel(layout.title)
+            .accessibilityValue(current ? "Selected" : fits ? "" : limit)
+            .accessibilityAddTraits(current ? .isSelected : [])
+            .accessibilityIdentifier("multiview.layout.\(layout.key)")
         }
 
         private func programReadouts(_ readouts: [MultiviewReadout]) -> some View {
@@ -309,11 +389,11 @@
             return offered.map { tool in
                 switch tool {
                 case .layout:
+                    // Opens the layout picker; the label names the tool, not lens focus.
                     MonitorToolItem(
-                        id: tool.rawValue, title: arrangement == .grid ? "FOCUS" : "GRID",
-                        enabled: false, hasOptions: false,
-                        accessibilityLabel: arrangement == .grid ? "Show Center stage" : "Show grid",
-                        accessibilityValue: arrangement == .grid ? "Grid" : "Center stage",
+                        id: tool.rawValue, title: "LAYOUT", enabled: layoutPickerOpen,
+                        hasOptions: false, accessibilityLabel: "Layout",
+                        accessibilityValue: MultiviewStageLayout(arrangement: arrangement).title,
                         accessibilityIdentifier: "multiview.layout")
                 case .camera:
                     MonitorToolItem(
@@ -342,7 +422,7 @@
             switch MultiviewTool(rawValue: id) {
             case .lut: MonitorAssistIcon.lut
             case .fit: fill ? MonitorIcon.minimize : MonitorIcon.maximize
-            case .layout: arrangement == .grid ? MonitorIcon.layoutList : MonitorIcon.layoutGrid
+            case .layout: arrangement == .centerStage ? MonitorIcon.layoutList : MonitorIcon.layoutGrid
             default: MonitorIcon.slidersHorizontal  // camera settings
             }
         }
@@ -420,7 +500,10 @@
                 if let services, services.availability.pictureLUTSlot(selected: selected, occupiedSlots: occupiedSlots) == nil { return }
                 actions.toggleLUT()
             case .fit: fill.toggle()
-            case .layout: arrangement = arrangement == .grid ? .centerStage : .grid
+            case .layout:
+                let open = !layoutPickerOpen
+                closePopups()
+                layoutPickerOpen = open
             case .camera:
                 optionsSlot = nil
                 let slot: Int?
@@ -508,14 +591,71 @@
         // MARK: Tiles
 
         /// Center stage offers "Add camera" on the big tile while it is empty; otherwise on
-        /// the first empty tile.
+        /// the first empty tile shown, in the operator's order.
         private var addSlot: Int? {
             if arrangement == .centerStage, tiles.indices.contains(selected),
                 tiles[selected] == nil
             {
                 return selected
             }
-            return tiles.firstIndex { $0 == nil }
+            return presentation.order.prefix(arrangement.capacity(slots: tiles.count))
+                .first { tiles.indices.contains($0) && tiles[$0] == nil }
+        }
+
+        // MARK: Reorder
+
+        /// The tile under a dragged camera's centre, other than its own.
+        private func dropTarget(_ slot: Int, translation: CGSize) -> Int? {
+            func frame(_ index: Int) -> CGRect? {
+                if let placed = geometry.placement(index) { return placed.clip }
+                let rect = layout.tiles[index]
+                return rect.height > 0
+                    ? CGRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height) : nil
+            }
+            guard let origin = frame(slot) else { return nil }
+            let point = CGPoint(
+                x: origin.midX + translation.width, y: origin.midY + translation.height)
+            return tiles.indices.first { $0 != slot && frame($0)?.contains(point) == true }
+        }
+
+        /// A camera dropped on another tile trades places with it. Under Center stage, trading
+        /// with the main picture makes the dragged camera the main one.
+        private func drop(_ slot: Int, on target: Int) {
+            presentation.move(slot, to: presentation.position(of: target))
+            if arrangement == .centerStage {
+                if target == selected {
+                    selected = slot
+                } else if slot == selected {
+                    selected = target
+                }
+            }
+        }
+
+        /// The accessibility move: one position earlier or later, as a drag onto that tile.
+        private func step(_ slot: Int, by offset: Int) {
+            let order = presentation.order
+            let position = presentation.position(of: slot) + offset
+            guard order.indices.contains(position) else { return }
+            drop(slot, on: order[position])
+        }
+
+        /// Long press, then drag onto another tile.
+        private func reorder(_ slot: Int) -> some Gesture {
+            LongPressGesture(minimumDuration: 0.4)
+                .sequenced(before: DragGesture(minimumDistance: 0))
+                .onChanged { value in
+                    if case .second(true, let drag) = value {
+                        if tileDrag == nil { closePopups() }
+                        tileDrag = (slot, drag?.translation ?? .zero)
+                    }
+                }
+                .onEnded { value in
+                    defer { tileDrag = nil }
+                    guard case .second(true, let drag?) = value,
+                        let target = dropTarget(slot, translation: drag.translation)
+                    else { return }
+                    drop(slot, on: target)
+                }
         }
 
         private func tileView(
@@ -524,6 +664,9 @@
         ) -> some View {
             let tile = tiles[index]
             let isSelected = index == selected
+            let letter = presentation.letter(index)
+            let dragged = tileDrag?.slot == index
+            let target = tileDrag.flatMap { dropTarget($0.slot, translation: $0.translation) } == index
             return ZStack {
                 RoundedRectangle(cornerRadius: 12).fill(MonitorTheme.surface)
                 if let tile {
@@ -541,16 +684,20 @@
                                 }
                             }
                         )
+                        // Long press and drag onto another tile to trade places.
+                        .simultaneousGesture(reorder(index))
                         .accessibilityElement()
-                        .accessibilityLabel("Select camera " + MultiviewTile.letter(index))
+                        .accessibilityLabel("Select camera " + letter)
                         .accessibilityValue((isSelected ? "Selected; " : "") + tile.accessibilityValue)
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction { selected = index }
+                        .accessibilityAction(named: "Move earlier") { step(index, by: -1) }
+                        .accessibilityAction(named: "Move later") { step(index, by: 1) }
                         .accessibilityIdentifier("multiview.tile.\(index)")
                     if !clean {
                         MultiviewTileChrome(
                             tile: tile, index: index, selected: isSelected, compact: compact,
-                            condensed: condensed, reservedLeading: footerLeading,
+                            condensed: condensed, letter: letter, reservedLeading: footerLeading,
                             inlineValues: inlineValues,
                             choose: { actions.choose(index, $0, $1) }
                         ) {
@@ -601,6 +748,15 @@
             .overlay {
                 if tile?.recording == true {
                     MonitorRecordingBorder(cornerRadius: 12).accessibilityHidden(true)
+                }
+            }
+            // While a camera is dragged it dims, and the tile it would trade with is outlined.
+            .opacity(dragged ? 0.55 : 1)
+            .overlay {
+                if target {
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(MonitorTheme.accent, style: StrokeStyle(lineWidth: 3, dash: [8, 5]))
+                        .allowsHitTesting(false)
                 }
             }
         }
@@ -679,6 +835,60 @@
         }
     }
 
+    /// A layout picker row's small drawing of the layout: its tiles as filled cells.
+    struct MultiviewLayoutGlyph: View {
+        let layout: MultiviewStageLayout
+
+        var body: some View {
+            Canvas { context, size in
+                for cell in MultiviewLayoutGlyph.cells(layout, width: size.width, height: size.height) {
+                    context.fill(
+                        Path(roundedRect: cell, cornerRadius: 1.5), with: .style(.foreground))
+                }
+            }
+            .accessibilityHidden(true)
+        }
+
+        /// The cells in a `width` by `height` box, 2 points apart.
+        static func cells(_ layout: MultiviewStageLayout, width: CGFloat, height: CGFloat)
+            -> [CGRect]
+        {
+            let gap: CGFloat = 2
+            func grid(_ columns: Int, _ rows: Int) -> [CGRect] {
+                let cellWidth = (width - CGFloat(columns - 1) * gap) / CGFloat(columns)
+                let cellHeight = (height - CGFloat(rows - 1) * gap) / CGFloat(rows)
+                return (0..<(columns * rows)).map {
+                    CGRect(
+                        x: CGFloat($0 % columns) * (cellWidth + gap),
+                        y: CGFloat($0 / columns) * (cellHeight + gap),
+                        width: cellWidth, height: cellHeight)
+                }
+            }
+            switch layout {
+            case .grid: return grid(2, 2)
+            case .grid3x2: return grid(3, 2)
+            case .grid4x2: return grid(4, 2)
+            case .sideBySide:
+                let cellWidth = (width - gap) / 2
+                let cellHeight = min(height, cellWidth * 9 / 16)
+                return (0..<2).map {
+                    CGRect(
+                        x: CGFloat($0) * (cellWidth + gap), y: (height - cellHeight) / 2,
+                        width: cellWidth, height: cellHeight)
+                }
+            case .centerStage:
+                let mainWidth = (width - gap) * 0.7
+                let thumbHeight = (height - 2 * gap) / 3
+                return [CGRect(x: 0, y: 0, width: mainWidth, height: height)]
+                    + (0..<3).map {
+                        CGRect(
+                            x: mainWidth + gap, y: CGFloat($0) * (thumbHeight + gap),
+                            width: width - mainWidth - gap, height: thumbHeight)
+                    }
+            }
+        }
+    }
+
     /// A tile's identity and camera values over its picture. Formats nothing itself: every
     /// string is the app's, so the stage has no clock, polling or inferred timecode (a tally
     /// with `recordingSince` counts from the camera's first recording report).
@@ -688,6 +898,8 @@
         let selected: Bool
         let compact: Bool
         let condensed: Bool
+        /// The tile's letter, which follows its position; empty is the slot's own letter.
+        var letter = ""
         /// The floating View Assist palette covers the main tile's lower left.
         var reservedLeading: CGFloat = 0
         /// Grid's selected tile shows its camera values between the footer columns.
@@ -703,10 +915,12 @@
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
 
+        private var shownLetter: String { letter.isEmpty ? MultiviewTile.letter(index) : letter }
+
         private var condensedChrome: some View {
             HStack(spacing: 5) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(MultiviewTile.letter(index) + " · " + tile.name)
+                    Text(shownLetter + " · " + tile.name)
                         .font(MonitorTheme.font(9, weight: .semibold)).lineLimit(1)
                     HStack(spacing: 6) {
                         battery
@@ -725,14 +939,14 @@
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Camera \(MultiviewTile.letter(index)) options")
+            .accessibilityLabel("Camera \(shownLetter) options")
             .accessibilityIdentifier("multiview.options.\(index)")
         }
 
         private var regularChrome: some View {
             VStack(spacing: 0) {
                 HStack(spacing: compact ? 5 : 8) {
-                    Text(MultiviewTile.letter(index))
+                    Text(shownLetter)
                         .font(MonitorTheme.font(compact ? 9 : 11, weight: .semibold))
                         .frame(width: compact ? 21 : 27, height: compact ? 21 : 27)
                         .background(

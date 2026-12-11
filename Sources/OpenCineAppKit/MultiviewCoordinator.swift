@@ -888,6 +888,9 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         member.connecting = true
         var client: (any StationCommission)?
         member.camera = camera
+        // A camera added past the layout's tiles (Reconnect into a remembered slot) is moved
+        // onto a shown tile, or the layout grows to show it.
+        revealMembers()
         member.experimental = experimental
         member.networkVerified = false
         member.status =
@@ -974,6 +977,11 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         }
     }
 
+    /// Keeps every member's tile on screen (see `MultiviewStageState.reveal`).
+    func revealMembers() {
+        presentation.reveal(occupied: Set(members.indices.filter { members[$0].camera != nil }))
+    }
+
     // MARK: Reconnect last cameras
 
     /// Remembered cameras seen nearby now, qualified and not on the stage, each with the camera the
@@ -1000,7 +1008,10 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     @discardableResult public func reconnectLastCameras() -> Int {
         guard lastCamerasFound > 0 else { return 0 }
         let candidates = reconnectable
-        var free = members.indices.filter { members[$0].camera == nil && !members[$0].connecting }
+        // The first free tile is the first in the operator's order.
+        var free = presentation.order.filter {
+            members[$0].camera == nil && !members[$0].connecting
+        }
         var plan: [(slot: Int, record: Journal.Camera, camera: Camera)] = []
         for candidate in candidates where free.contains(candidate.record.slot) {
             plan.append((candidate.record.slot, candidate.record, candidate.camera))
@@ -1430,7 +1441,7 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         cleanupJournalWritten = !pendingReset.isEmpty
         presentation.importLegacy(
             MultiviewStagePreferences(
-                layout: MultiviewStageLayout(rawValue: stage.layout) == .grid ? .grid : .centerStage,
+                layout: MultiviewStageLayout(rawValue: stage.layout) ?? .centerStage,
                 selected: stage.focusedIndex, fill: stage.fill == true))
         // Migrate unfinished camera cleanup before a new camera is added. With no cleanup,
         // retain the last preferences even if setup is cancelled.

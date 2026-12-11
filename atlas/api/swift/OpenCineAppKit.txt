@@ -157,6 +157,9 @@ case MultiviewStageFailure.network
 case MultiviewStageFailure.unavailable
 case MultiviewStageLayout.centerStage
 case MultiviewStageLayout.grid
+case MultiviewStageLayout.grid3x2
+case MultiviewStageLayout.grid4x2
+case MultiviewStageLayout.sideBySide
 case MultiviewTool.camera
 case MultiviewTool.fit
 case MultiviewTool.layout
@@ -892,7 +895,13 @@ func MultiviewStageJournal.Stage.validated(tileCount: Swift.Int) -> MultiviewSta
 func MultiviewStagePreferencesStore.load() -> MultiviewStagePreferences?
 func MultiviewStagePreferencesStore.save(_: MultiviewStagePreferences) -> Swift.Bool
 func MultiviewStageState.attachPersistence(load: () -> MultiviewStagePreferences?, save: (MultiviewStagePreferences) -> Swift.Bool) -> ()
+func MultiviewStageState.choose(_: MultiviewStageLayout, occupied: Swift.Set<Swift.Int>) -> ()
+func MultiviewStageState.fits(_: MultiviewStageLayout, cameras: Swift.Int) -> Swift.Bool
 func MultiviewStageState.importLegacy(_: MultiviewStagePreferences) -> ()
+func MultiviewStageState.letter(_: Swift.Int) -> Swift.String
+func MultiviewStageState.move(_: Swift.Int, to: Swift.Int) -> ()
+func MultiviewStageState.position(of: Swift.Int) -> Swift.Int
+func MultiviewStageState.reveal(occupied: Swift.Set<Swift.Int>) -> ()
 func MultiviewTile.withPower(_: OpenCineCore.PowerStatus?) -> MultiviewTile
 func MultiviewToolAvailability.cameraSettingsSlot(selected: Swift.Int, occupiedSlots: Swift.Set<Swift.Int>) -> Swift.Int?
 func MultiviewToolAvailability.offeredTools(from: [MultiviewTool], occupiedSlots: Swift.Set<Swift.Int>) -> [MultiviewTool]
@@ -1177,13 +1186,14 @@ init MultiviewStageActions(openLiveView: (Swift.Int) -> Swift.Void, add: (Swift.
 init MultiviewStageButton(title: Swift.String, value: Swift.String, icon: MonitorUI.MonitorIcon, enabled: Swift.Bool, identifier: Swift.String, action: () -> Swift.Void)
 init MultiviewStageJournal.Camera(slot: Swift.Int, id: Foundation.UUID, name: Swift.String, modelId: Swift.Int?, identity: [Swift.UInt8]?, deviceAddress: Swift.String?, address: Swift.String, experimental: Swift.Bool, lutEnabled: Swift.Bool)
 init MultiviewStageJournal.Stage(version: Swift.Int, ssid: Swift.String, hotspot: Swift.Bool, layout: Swift.String, focusedIndex: Swift.Int, cameras: [MultiviewStageJournal.Camera], pendingReset: [MultiviewStageJournal.Camera]?, returnedToCameraWiFi: Swift.Bool?, fill: Swift.Bool?, remembered: [MultiviewStageJournal.Camera]?)
+init MultiviewStageLayout(arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement)
 init MultiviewStagePreferences(from: any Swift.Decoder) throws
-init MultiviewStagePreferences(layout: MultiviewStageLayout, selected: Swift.Int, fill: Swift.Bool, clean: Swift.Bool, toolsExpanded: Swift.Bool, toolUsage: MonitorPresentation.MonitorToolUsage)
+init MultiviewStagePreferences(layout: MultiviewStageLayout, selected: Swift.Int, fill: Swift.Bool, clean: Swift.Bool, toolsExpanded: Swift.Bool, toolUsage: MonitorPresentation.MonitorToolUsage, order: [Swift.Int])
 init MultiviewStagePreferencesStore(storage: Foundation.UserDefaults, key: Swift.String)
 init MultiviewStageServices(availability: MultiviewToolAvailability, configureLUT: ((Swift.Int) -> Swift.Void)?, automaticLUT: Swift.Bool)
 init MultiviewStageState(slotCount: Swift.Int)
-init MultiviewStageSurface(arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement, selected: Swift.Int, content: (MultiviewStageViewport) -> Content)<Content where Content : SwiftUI.View>
-init MultiviewStageViewport(size: CoreFoundation.CGSize, reportedSafeArea: SwiftUI.EdgeInsets, window: MonitorUI.MonitorWindowGeometry, orientation: MonitorPresentation.MonitorDeviceOrientation, arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement, selected: Swift.Int)
+init MultiviewStageSurface(arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement, selected: Swift.Int, slots: Swift.Int, order: [Swift.Int], content: (MultiviewStageViewport) -> Content)<Content where Content : SwiftUI.View>
+init MultiviewStageViewport(size: CoreFoundation.CGSize, reportedSafeArea: SwiftUI.EdgeInsets, window: MonitorUI.MonitorWindowGeometry, orientation: MonitorPresentation.MonitorDeviceOrientation, arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement, selected: Swift.Int, slots: Swift.Int, order: [Swift.Int])
 init MultiviewTile(_: OpenCineCore.MonitorEntryDescriptor, summary: OpenCineMulticam.EntrySummary, snapshot: OpenCineCore.CameraSnapshot?, waiting: Swift.Bool)
 init MultiviewTile(name: Swift.String, model: Swift.String, format: Swift.String, battery: Swift.Int?, charging: Swift.Bool, batteryBars: Swift.Int?, batteryBarCount: Swift.Int, storage: Swift.String, timecode: Swift.String?, tally: Swift.String, recordingSince: Foundation.Date?, recording: Swift.Bool, lut: Swift.Bool, note: Swift.String?, tileNote: Swift.String?, readouts: [MultiviewReadout], status: MultiviewTileStatus?, detail: Swift.String, failure: Swift.String?, footnote: Swift.String?, actions: [MultiviewCameraAction], accessibilityValue: Swift.String)
 init MultiviewTileReadings(name: Swift.String, model: Swift.String, format: Swift.String, storage: Swift.String, timecode: Swift.String?, readouts: [MultiviewReadout], recordingSeconds: Swift.Int?, power: OpenCineCore.PowerStatus?, hasPicture: Swift.Bool, accessibilityValue: Swift.String)
@@ -1733,6 +1743,7 @@ static func MultiviewRecordConfirmation.wait(start: Swift.Bool, sentAt: Foundati
 static func MultiviewRepairResult.race(deadline: Swift.Duration, sleep: (Swift.Duration) async throws -> Swift.Void, _: () async -> OpenCineCore.MultiviewRepairResult) -> OpenCineCore.MultiviewRepairResult
 static func MultiviewSettingsCategory.offered(focus: Swift.Bool, aperture: Swift.Bool, photo: Swift.Bool, audio: Swift.Bool) -> [MultiviewSettingsCategory]
 static func MultiviewStageJournal.cleanupTargets(_: [MultiviewStageJournal.Camera], including: [MultiviewStageJournal.Camera]) -> [MultiviewStageJournal.Camera]
+static func MultiviewStageLayout.offered(slots: Swift.Int) -> [MultiviewStageLayout]
 static func MultiviewTally.running(_: Swift.Int) -> Swift.String
 static func MultiviewTally.text(recording: Swift.Bool?, seconds: Swift.Int?, waiting: Swift.Bool, holding: Swift.Bool, failed: Swift.Bool) -> Swift.String
 static func MultiviewTile.letter(_: Swift.Int) -> Swift.String
@@ -2838,17 +2849,23 @@ var MultiviewStageJournal.Stage.returnedToCameraWiFi: Swift.Bool?
 var MultiviewStageJournal.Stage.ssid: Swift.String
 var MultiviewStageJournal.Stage.version: Swift.Int
 var MultiviewStageLayout.arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement
+var MultiviewStageLayout.key: Swift.String
+var MultiviewStageLayout.title: Swift.String
 var MultiviewStagePreferences.clean: Swift.Bool
 var MultiviewStagePreferences.fill: Swift.Bool
 var MultiviewStagePreferences.layout: MultiviewStageLayout
+var MultiviewStagePreferences.order: [Swift.Int]
 var MultiviewStagePreferences.selected: Swift.Int
 var MultiviewStagePreferences.toolUsage: MonitorPresentation.MonitorToolUsage
 var MultiviewStagePreferences.toolsExpanded: Swift.Bool
 var MultiviewStageState.clean: Swift.Bool
 var MultiviewStageState.fill: Swift.Bool
 var MultiviewStageState.layout: MultiviewStageLayout
+var MultiviewStageState.layouts: [MultiviewStageLayout]
+var MultiviewStageState.order: [Swift.Int]
 var MultiviewStageState.preferences: MultiviewStagePreferences
 var MultiviewStageState.selected: Swift.Int
+var MultiviewStageState.shownSlots: [Swift.Int]
 var MultiviewStageState.toolUsage: MonitorPresentation.MonitorToolUsage
 var MultiviewStageState.toolsExpanded: Swift.Bool
 var MultiviewStageSurface.body: some SwiftUI.View

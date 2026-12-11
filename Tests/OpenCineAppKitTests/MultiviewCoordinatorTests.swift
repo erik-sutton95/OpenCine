@@ -742,6 +742,63 @@ import Testing
     }
 
     @available(macOS 14, *)
+    @Test func reconnectLastCamerasIntoSideBySideKeepsEveryCameraOnATile() async {
+        let slots = [0, 2, 3]
+        let bodies = slots.map { FakeStationCamera(name: "Body \($0)") }
+        let remembered = zip(slots, bodies).map { slot, body in
+            MultiviewStageJournal.Camera(
+                slot: slot, id: body.id, name: body.name, address: "192.168.1.2\(slot)",
+                experimental: false, lutEnabled: false)
+        }
+        let stage = Fixture(
+            saved: .init(
+                ssid: "Previous network", hotspot: false, layout: "Side by side", focusedIndex: 0,
+                cameras: remembered, returnedToCameraWiFi: true))
+        await stage.configure()
+        let c = stage.coordinator
+        #expect(c.presentation.layout == .sideBySide)
+        await until { stage.scanner.scanning }
+        for (slot, body) in zip(slots, bodies) {
+            stage.scanner.see(body)
+            stage.links[slot].place(body, at: "192.168.1.2\(slot)")
+        }
+        #expect(c.reconnectLastCameras() == 3)
+        await until { slots.allSatisfy { c.members[$0].publishing } }
+        #expect(c.presentation.layout == .grid, "three cameras do not fit side by side")
+        #expect(Set(c.presentation.shownSlots).isSuperset(of: slots))
+        c.stop()
+    }
+
+    @available(macOS 14, *)
+    @Test func reconnectLastCamerasTakesTheFirstFreeTileInTheOperatorsOrder() async {
+        let body = FakeStationCamera(name: "Body A")
+        let other = FakeStationCamera(name: "Body C")
+        let stage = Fixture(
+            saved: .init(
+                ssid: "Previous network", hotspot: false, layout: "2 × 2 grid", focusedIndex: 0,
+                cameras: [
+                    .init(
+                        slot: 0, id: body.id, name: body.name, address: "192.168.1.12",
+                        experimental: false, lutEnabled: false)
+                ], returnedToCameraWiFi: true))
+        await stage.configure()
+        let c = stage.coordinator
+        c.presentation.move(3, to: 0)
+        #expect(c.presentation.order == [3, 1, 2, 0])
+        // Its remembered slot is taken by a camera added by hand.
+        stage.links[0].place(other, at: "192.168.1.14")
+        await c.add(other, slot: 0)
+        #expect(c.members[0].publishing)
+        await until { stage.scanner.scanning }
+        stage.scanner.see(body)
+        stage.links[3].place(body, at: "192.168.1.12")
+        #expect(c.reconnectLastCameras() == 1)
+        await until { c.members[3].publishing }
+        #expect(c.members[3].camera == body, "the first tile is slot 3 now")
+        c.stop()
+    }
+
+    @available(macOS 14, *)
     @Test func reconnectLastCamerasWaitsUntilARememberedCameraIsSeenNotOnlyListed() async {
         let body = FakeStationCamera(name: "Body A")
         let remembered = MultiviewStageJournal.Camera(

@@ -5705,6 +5705,10 @@ public final class com/opencapture/monitorui/MonitorZoomTapStops$Companion {
 public final class com/opencapture/monitorui/MultiviewArrangement : java/lang/Enum {
 	public static final field CENTER_STAGE Lcom/opencapture/monitorui/MultiviewArrangement;
 	public static final field GRID Lcom/opencapture/monitorui/MultiviewArrangement;
+	public static final field GRID_3X2 Lcom/opencapture/monitorui/MultiviewArrangement;
+	public static final field GRID_4X2 Lcom/opencapture/monitorui/MultiviewArrangement;
+	public static final field SIDE_BY_SIDE Lcom/opencapture/monitorui/MultiviewArrangement;
+	public final fun capacity (I)I
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/monitorui/MultiviewArrangement;
 	public static fun values ()[Lcom/opencapture/monitorui/MultiviewArrangement;
@@ -5753,8 +5757,9 @@ public final class com/opencapture/monitorui/MultiviewPresentationLayout {
 }
 
 public final class com/opencapture/monitorui/MultiviewPresentationLayout$Companion {
-	public final fun compute (FFLcom/opencapture/monitorui/MultiviewSafeArea;Lcom/opencapture/monitorui/MultiviewArrangement;IF)Lcom/opencapture/monitorui/MultiviewPresentationLayout;
-	public static synthetic fun compute$default (Lcom/opencapture/monitorui/MultiviewPresentationLayout$Companion;FFLcom/opencapture/monitorui/MultiviewSafeArea;Lcom/opencapture/monitorui/MultiviewArrangement;IFILjava/lang/Object;)Lcom/opencapture/monitorui/MultiviewPresentationLayout;
+	public final fun compute (FFLcom/opencapture/monitorui/MultiviewSafeArea;Lcom/opencapture/monitorui/MultiviewArrangement;IFILjava/util/List;)Lcom/opencapture/monitorui/MultiviewPresentationLayout;
+	public static synthetic fun compute$default (Lcom/opencapture/monitorui/MultiviewPresentationLayout$Companion;FFLcom/opencapture/monitorui/MultiviewSafeArea;Lcom/opencapture/monitorui/MultiviewArrangement;IFILjava/util/List;ILjava/lang/Object;)Lcom/opencapture/monitorui/MultiviewPresentationLayout;
+	public final fun positions (Ljava/util/List;I)Ljava/util/List;
 }
 
 public final class com/opencapture/monitorui/MultiviewSafeArea {
