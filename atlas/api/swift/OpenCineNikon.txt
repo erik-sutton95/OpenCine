@@ -2312,7 +2312,9 @@ static func NikonHiResZoom.lockedReason(for: PTPPropertyCode, hiResZoom: Swift.S
 static func NikonHiResZoom.toggled(_: Swift.String?) -> Swift.String
 static func NikonHiResZoom.unavailableReason(isRecording: Swift.Bool) -> Swift.String?
 static func NikonHiResZoom.write(label: Swift.String) -> PTPCameraPropertyWrite?
-static func NikonIntegration.failure(_: any Swift.Error, message: Swift.String?) -> OpenCineCore.ConnectionFailure
+static func NikonIntegration.failure(_: OpenCineCore.ConnectionFailure.Reason, _: Swift.String, _: Swift.String, usb: Swift.Bool) -> OpenCineCore.ConnectionFailure
+static func NikonIntegration.failure(_: any Swift.Error, message: Swift.String?, usb: Swift.Bool) -> OpenCineCore.ConnectionFailure
+static func NikonIntegration.headline(_: OpenCineCore.ConnectionFailure.Reason, usb: Swift.Bool) -> Swift.String
 static func NikonIntervalPresets.decode(_: Swift.String) -> [NikonIntervalPreset]
 static func NikonIntervalPresets.encode(_: [NikonIntervalPreset]) -> Swift.String
 static func NikonIntervalPresets.removing(named: Swift.String, from: [NikonIntervalPreset]) -> [NikonIntervalPreset]
@@ -3099,6 +3101,7 @@ var NikonCommandOwner.isActive: Swift.Bool
 var NikonConnectPort.onPhase: ((CameraConnectionPhase, Swift.String?) -> Swift.Void)?
 var NikonConnectPort.onSightings: (([DiscoveredCamera]) -> Swift.Void)?
 var NikonConnectPort.savedRecords: [PTPIPSavedCameraRecord]
+var NikonConnectRequest.isUSB: Swift.Bool
 var NikonConnection.host: Swift.String
 var NikonConnection.path: CameraPath.Kind?
 var NikonConnection.services: OpenCineCore.CameraServices
