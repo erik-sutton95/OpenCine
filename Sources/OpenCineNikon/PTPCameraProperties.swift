@@ -91,6 +91,8 @@ extension PTPPropertyCode {
         .gridDisplay,
         .movieVibrationReduction,
         .electronicVR,
+        // The video Picture Control (#455); bodies without it skip it by their advertisement.
+        .movieActivePicCtrlItem,
     ]
 
     /// The compact health set used during a take. Recording state, timecode, and virtual horizon
@@ -1295,6 +1297,12 @@ public enum PTPCameraPropertyDecoders {
         }
     }
 
+    /// `MovieActivePicCtrlItem` (0xD237, UINT16) raw → label: the photo set plus 100, which
+    /// follows the photo menu.
+    public static func moviePictureControl(_ raw: UInt16) -> String {
+        raw == 100 ? "Same as photo" : pictureControl(raw)
+    }
+
     /// Inverse of `pictureControl`, for encoding the PROFILE picker selection.
     public static func pictureControlCode(for label: String) -> UInt16? {
         let ranges: [ClosedRange<UInt16>] = [1...11, 101...120, 201...209, 301...309]
@@ -1834,6 +1842,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         evIndicatorSixths: Int? = nil,
         evIndicatorLit: Bool? = nil,
         movieTones: [PTPPropertyCode: NikonMovieTone] = [:],
+        moviePictureControl: String? = nil,
         stillsCardShots: Int? = nil
     ) {
         self.movieTones = movieTones
@@ -1887,6 +1896,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         self.rawCompression = rawCompression
         self.userModeProgram = userModeProgram
         self.pictureControl = pictureControl
+        self.moviePictureControl = moviePictureControl
         self.stillToneMode = stillToneMode
         self.evIndicatorSixths = evIndicatorSixths
         self.evIndicatorLit = evIndicatorLit
@@ -2004,6 +2014,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     public let userModeProgram: String?
     /// The active picture control, from `ActivePicCtrlItem`.
     public let pictureControl: String?
+    /// The video menu's Picture Control, from `MovieActivePicCtrlItem` ("Same as photo" when it
+    /// follows the photo menu). Numbered labels; `NikonPictureControlNames` names the custom ones.
+    public let moviePictureControl: String?
     /// Stills tone mode ("SDR" / "HLG") — selects the photo exposure-assist transfer curve.
     /// Bodies without the property never fill it; `nil` reads as SDR.
     public let stillToneMode: String?
@@ -2174,6 +2187,10 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             return replacing(
                 pictureControl: PTPCameraPropertyDecoders.pictureControl(
                     ByteCoding.readUInt16LE(bytes, at: 0)))
+        case .movieActivePicCtrlItem where bytes.count >= 2:
+            return replacing(
+                moviePictureControl: PTPCameraPropertyDecoders.moviePictureControl(
+                    ByteCoding.readUInt16LE(bytes, at: 0)))
         case .movieH265ToneMode, .movieProResToneMode, .movieNRawToneMode, .movieProResRawToneMode:
             // Unknown or malformed readback retires the older tone rather than becoming SDR.
             return replacing(movieTone: (property, NikonMovieToneCapability.tone(readback: bytes)))
@@ -2306,6 +2323,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         evIndicatorLit: Bool? = nil,
         clearsStillToneMode: Bool = false,
         movieTone: (property: PTPPropertyCode, tone: NikonMovieTone?)? = nil,
+        moviePictureControl: String? = nil,
         stillsCardShots: Int?? = nil
     ) -> PTPCameraPropertySnapshot {
         var tones = movieTones
@@ -2364,6 +2382,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             evIndicatorSixths: evIndicatorSixths ?? self.evIndicatorSixths,
             evIndicatorLit: evIndicatorLit ?? self.evIndicatorLit,
             movieTones: tones,
+            moviePictureControl: moviePictureControl ?? self.moviePictureControl,
             stillsCardShots: stillsCardShots ?? self.stillsCardShots
         )
     }

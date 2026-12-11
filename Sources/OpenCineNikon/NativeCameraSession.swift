@@ -998,6 +998,37 @@
                 activeSlot: await slotDescriptor(.activeSlot))
         }
 
+        /// Reads the stored names of the custom (and cloud) Picture Control slots of the photo or
+        /// video menu: one `GetPicCtrlDataList` (0x9443) where the body has it, else
+        /// `GetPicCtrlData` (0x90CC) per custom slot, as on Z6, Z6II and Z fc (Nikon MTP spec, ZR).
+        /// Nil when the body answers neither, so a caller keeps the numbered labels.
+        public func readPictureControlNames(video: Bool) async -> NikonPictureControlNames? {
+            let menu: UInt32 = video ? 1 : 0
+            if !operationPolicy.isKnown || operationPolicy.supports(.getPicCtrlDataList),
+                let result = try? await transact(
+                    operationCode: .getPicCtrlDataList, parameters: [0xFFFF_FFFF, menu],
+                    dataPhase: .dataIn),
+                result.operationResponse.responseCode == .ok,
+                let names = NikonPictureControlNames.parseList(result.data)
+            {
+                return names
+            }
+            guard operationPolicy.supports(.getPicCtrlData) else { return nil }
+            var names: [UInt16: String] = [:]
+            for item in NikonPictureControlNames.customItems {
+                // p2 0 = current values; the menu parameter is optional, so photo leaves it out.
+                let parameters = [UInt32(item), 0] + (video ? [menu] : [])
+                guard
+                    let result = try? await transact(
+                        operationCode: .getPicCtrlData, parameters: parameters, dataPhase: .dataIn),
+                    result.operationResponse.responseCode == .ok,
+                    let name = NikonPictureControlNames.registrationName(inDataSet: result.data)
+                else { continue }
+                names[item] = name
+            }
+            return NikonPictureControlNames(names: names)
+        }
+
         /// Points remote releases at the stills card when the body lets the host choose
         /// (``NikonCardSlotReadout/activeSlotAlignment``). Returns whether a write was accepted.
         @discardableResult
