@@ -112,7 +112,7 @@ fun MonitorSettingsInlineRow(
 
 /** [rowModifier] lands on the label-and-control line, never on the divider or inspector help. */
 @Composable
-private fun SettingsInlineRowLayout(
+internal fun SettingsInlineRowLayout(
     title: String,
     help: String?,
     showTopDivider: Boolean,

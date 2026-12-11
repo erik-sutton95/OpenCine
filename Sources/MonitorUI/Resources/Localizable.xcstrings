@@ -1,0 +1,483 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ / %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ / %2$@"
+          }
+        }
+      }
+    },
+    "%@ size" : {
+
+    },
+    "%@ threshold" : {
+
+    },
+    "%@ thumbnails" : {
+
+    },
+    "%lld" : {
+
+    },
+    "%lld active" : {
+
+    },
+    "%lld items · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld items · %2$@"
+          }
+        }
+      }
+    },
+    "%lld percent" : {
+
+    },
+    "%lld selected" : {
+
+    },
+    "%lld%%" : {
+
+    },
+    "/ %@" : {
+
+    },
+    "AE-L" : {
+
+    },
+    "Active link" : {
+
+    },
+    "Add a setup for %@" : {
+
+    },
+    "Add setup" : {
+
+    },
+    "Audio Levels" : {
+
+    },
+    "Back" : {
+
+    },
+    "Calibrated scope references" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Cancel connecting to %@" : {
+
+    },
+    "Clear" : {
+
+    },
+    "Clear all filters" : {
+
+    },
+    "Clearing…" : {
+
+    },
+    "Close" : {
+
+    },
+    "Close %@" : {
+
+    },
+    "Close zoom dial" : {
+
+    },
+    "Collapse" : {
+
+    },
+    "Collapse %@" : {
+
+    },
+    "Collapsed" : {
+
+    },
+    "Coming soon" : {
+
+    },
+    "Connect %@" : {
+
+    },
+    "Connect %@ over %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Connect %1$@ over %2$@"
+          }
+        }
+      }
+    },
+    "Create new project" : {
+
+    },
+    "Custom ratio" : {
+
+    },
+    "Custom squeeze factor" : {
+
+    },
+    "DISP" : {
+
+    },
+    "Deselect %@" : {
+
+    },
+    "Destination: %@" : {
+
+    },
+    "Diagnostic options" : {
+
+    },
+    "Disconnect" : {
+
+    },
+    "Dismiss %@" : {
+
+    },
+    "Duration" : {
+
+    },
+    "EV" : {
+
+    },
+    "Encoded code percentage. Source calibration unavailable." : {
+
+    },
+    "Encoded code range" : {
+
+    },
+    "Expand delivery progress" : {
+
+    },
+    "Expanded" : {
+
+    },
+    "False Color" : {
+
+    },
+    "False color reference key" : {
+
+    },
+    "File" : {
+
+    },
+    "Filename" : {
+
+    },
+    "Filter" : {
+
+    },
+    "Filter library" : {
+
+    },
+    "Forget %@ setup" : {
+
+    },
+    "Give this camera a name you'll recognize." : {
+
+    },
+    "Goes to this zoom. Hold saves the current zoom." : {
+
+    },
+    "Help" : {
+
+    },
+    "Hop to internet" : {
+
+    },
+    "LUT split divider" : {
+
+    },
+    "Language" : {
+
+    },
+    "Level" : {
+
+    },
+    "MORE ⌄" : {
+
+    },
+    "Media layout and thumbnail size" : {
+
+    },
+    "Media library" : {
+
+    },
+    "More command controls below. Swipe up to reveal them." : {
+
+    },
+    "Moves the focus box back to the center and ends subject tracking" : {
+
+    },
+    "ND Suggestion" : {
+
+    },
+    "Name" : {
+
+    },
+    "No camera connected" : {
+
+    },
+    "No cameras saved yet" : {
+
+    },
+    "No projects" : {
+
+    },
+    "Nothing in this tab to filter by." : {
+
+    },
+    "Off" : {
+
+    },
+    "On" : {
+
+    },
+    "Open %@" : {
+
+    },
+    "Open Multiview" : {
+
+    },
+    "Open Privacy Policy" : {
+
+    },
+    "Open Terms of Use" : {
+
+    },
+    "Opens the ramp choices." : {
+
+    },
+    "Optional" : {
+
+    },
+    "Options" : {
+
+    },
+    "Options for %@" : {
+
+    },
+    "Orientation" : {
+
+    },
+    "Pair a camera" : {
+
+    },
+    "Pair a new camera" : {
+
+    },
+    "Pair a new camera to start monitoring." : {
+
+    },
+    "Pairing help and diagnostics" : {
+
+    },
+    "Past this format's zoom limit. Hold saves the current zoom." : {
+
+    },
+    "Preset zoom ramp" : {
+
+    },
+    "Prevents accidental camera and View Assist changes and holds the screen rotation" : {
+
+    },
+    "Progress" : {
+
+    },
+    "Project" : {
+
+    },
+    "RAMP" : {
+
+    },
+    "Recenter focus" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Remove camera?" : {
+
+    },
+    "Remove the stream key" : {
+
+    },
+    "Rename" : {
+
+    },
+    "Rename camera" : {
+
+    },
+    "Report a problem" : {
+
+    },
+    "Reset to defaults" : {
+
+    },
+    "Reset zoom" : {
+
+    },
+    "Retry" : {
+
+    },
+    "SCANNING" : {
+
+    },
+    "STEP %lld OF %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "STEP %1$lld OF %2$lld"
+          }
+        }
+      }
+    },
+    "Save" : {
+
+    },
+    "Save current zoom" : {
+
+    },
+    "Save or remove reports on this phone" : {
+
+    },
+    "Saves the current zoom." : {
+
+    },
+    "Scanning for cameras" : {
+
+    },
+    "Select %@" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Share" : {
+
+    },
+    "Share Diagnostics" : {
+
+    },
+    "Show %@ media" : {
+
+    },
+    "Show Wi-Fi code" : {
+
+    },
+    "Show all %@" : {
+
+    },
+    "Show dB values" : {
+
+    },
+    "Show option help" : {
+
+    },
+    "Signal %lld of 4" : {
+
+    },
+    "Start new session" : {
+
+    },
+    "Step %lld: %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Step %1$lld: %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "Stop subject tracking" : {
+
+    },
+    "Swipe horizontally to adjust" : {
+
+    },
+    "System Default" : {
+
+    },
+    "TARGET" : {
+
+    },
+    "The app uses the new language the next time it opens." : {
+
+    },
+    "This removes %@ from this phone. You can pair it again later." : {
+
+    },
+    "Timecode" : {
+
+    },
+    "Timecode %@" : {
+
+    },
+    "Timecode not available" : {
+
+    },
+    "Touch and hold for Watch a feed" : {
+
+    },
+    "Value" : {
+
+    },
+    "Watch a feed" : {
+
+    },
+    "Your cameras" : {
+
+    },
+    "Zoom" : {
+
+    },
+    "Zoom in" : {
+
+    },
+    "Zoom out" : {
+
+    },
+    "Zoom preset %lld" : {
+
+    },
+    "·" : {
+
+    },
+    "–" : {
+
+    },
+    "•" : {
+
+    },
+    "✓" : {
+
+    }
+  },
+  "version" : "1.0"
+}

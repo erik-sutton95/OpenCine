@@ -387,6 +387,24 @@ extension MonitorSettingsSupportSource {
     }
 }
 
+/// The System tab's Language card (S13-001): System Default, then the languages the app ships.
+/// `help` says when a change applies; the store form says the next launch, as on iOS.
+public struct MonitorSettingsLanguageSource {
+    let options: [AppLanguageOption]
+    let selection: AppLanguageChoice
+    let help: String?
+    let select: (AppLanguageChoice) -> Void
+    public init(options: [AppLanguageOption], selection: AppLanguageChoice, help: String?,
+        select: @escaping (AppLanguageChoice) -> Void) {
+        self.options = options; self.selection = selection; self.help = help; self.select = select
+    }
+    /// The rows and saved choice of `store`; a choice saves there and applies at the next launch.
+    public init(store: AppLanguageStore) {
+        self.init(options: store.options, selection: store.choice, help: MonitorLanguageSettings.nextLaunchHelp,
+            select: { store.select($0) })
+    }
+}
+
 public struct MonitorSettingsAppInformation {
     let theme: String, protocolName: String, version: String
     let themeHelp: String, protocolHelp: String, versionHelp: String
@@ -508,7 +526,7 @@ enum MonitorSettingsRow: String, Hashable, Sendable {
     case cameraPresets, gyro, safety, input, gimbal, joystick, controller
     case monitorPresets, interfaceLayout, hdrPanel, displaySections
     case gyroLogs, account, cache, rawVideo
-    case support, diagnosticOptions, projectLegal, information
+    case language, support, diagnosticOptions, projectLegal, information
 }
 
 /// Values and coherent optional domains for the complete common settings owner.
@@ -543,6 +561,8 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     private(set) var interfaceLayout: MonitorInterfaceLayoutModel?
     /// Reset On-Screen Tool Positions, in the readouts and layout card.
     private(set) var resetPositions: (() -> Void)?
+    /// The Language card, first on the System tab.
+    private(set) var language: MonitorSettingsLanguageSource?
 
     var assist: MonitorAssistState<Looks> { assistSource.state }
 
@@ -584,6 +604,13 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
         var copy = self
         copy.interfaceLayout = layout
         copy.resetPositions = resetPositions
+        return copy
+    }
+
+    /// This configuration with the System tab's Language card (`nil` leaves it out).
+    public func withLanguage(_ language: MonitorSettingsLanguageSource?) -> Self {
+        var copy = self
+        copy.language = language
         return copy
     }
 
@@ -733,7 +760,7 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
             return (gyro == nil ? [] : [.gyroLogs]) + (account == nil ? [] : [.account]) + (cache == nil && !libraryCache ? [] : [.cache])
                 + (rawVideo == nil ? [] : [.rawVideo])
         case .system:
-            var rows: [MonitorSettingsRow] = []
+            var rows: [MonitorSettingsRow] = language == nil ? [] : [.language]
             if let support {
                 rows.append(.support)
                 if support.showsDiagnosticOptions { rows.append(.diagnosticOptions) }
