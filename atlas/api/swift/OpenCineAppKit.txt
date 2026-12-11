@@ -1064,7 +1064,7 @@ init MonitorDiagnosticsShareItem(url: Foundation.URL)
 init MonitorDisplayChrome(from: any Swift.Decoder) throws
 init MonitorDisplayChrome(statusBar: Swift.Bool, toolBar: Swift.Bool, cameraValues: Swift.Bool, lockButton: Swift.Bool, batteries: Swift.Bool, recReadout: Swift.Bool, timecode: Swift.Bool, format: Swift.Bool, codec: Swift.Bool, color: Swift.Bool, storage: Swift.Bool, fps: Swift.Bool, railRecord: Swift.Bool, railMedia: Swift.Bool, railSettings: Swift.Bool, zoomChip: Swift.Bool, gimbalStick: Swift.Bool, focusBox: Swift.Bool, focusAccessory: Swift.Bool)
 init MonitorDisplayPreferences(storage: Foundation.UserDefaults, keys: MonitorDisplayPreferences.Keys)
-init MonitorDisplayPreferences.Keys(live: Swift.String, clean: Swift.String, command: Swift.String?)
+init MonitorDisplayPreferences.Keys(live: Swift.String, clean: Swift.String, command: Swift.String?, recordingBorder: Swift.String?)
 init MonitorDisplaySession(mode: Mode)<Mode where Mode : Swift.Equatable>
 init MonitorFalseColorReferencePositionStore(storage: Foundation.UserDefaults, key: Swift.String)
 init MonitorInteractionContext(locked: Swift.Bool, covered: Swift.Bool, editing: Swift.Bool, clean: Swift.Bool, toolbarMounted: Swift.Bool, transientPanelPresented: Swift.Bool, camera: OpenCineCore.CameraSessionID?, orientationRevision: Swift.Int)
@@ -1141,7 +1141,7 @@ init MonitorRotationLock(released: UIKit.UIInterfaceOrientationMask?)
 init MonitorScopePanelStore(options: Options?, storage: Foundation.UserDefaults, key: Swift.String)<Options where Options : MonitorPresentation.MonitorScopePanelOptions>
 init MonitorScopePoint(_: CoreFoundation.CGPoint)
 init MonitorScopeStoredPanel(store: MonitorScopePanelStore<Options>, baseSize: CoreFoundation.CGSize, canvas: CoreFoundation.CGRect, chromeClearance: SwiftUI.EdgeInsets, resizeLabel: Swift.String, onOpenOptions: ((CoreFoundation.CGRect) -> Swift.Void)?, onConfirm: () -> Swift.Void, content: () -> Content)<Options, Content where Options : MonitorPresentation.MonitorScopePanelOptions, Content : SwiftUI.View>
-init MonitorScreen(control: MonitorControlModel, layout: MonitorPresentation.FieldMonitorLayout, sourceAspect: Swift.Double, presentation: MonitorPresentation.MonitorScreenPresentation, picture: () -> Picture, assists: () -> Assists, signal: () -> Signal, status: () -> Status, power: () -> Power, capture: () -> Capture, system: () -> System, tools: () -> Tools, panels: () -> Panels, cover: () -> Cover, recovery: () -> Recovery)<Picture, Assists, Signal, Status, Power, Capture, System, Tools, Panels, Cover, Recovery where Picture : SwiftUI.View, Assists : SwiftUI.View, Signal : SwiftUI.View, Status : SwiftUI.View, Power : SwiftUI.View, Capture : SwiftUI.View, System : SwiftUI.View, Tools : SwiftUI.View, Panels : SwiftUI.View, Cover : SwiftUI.View, Recovery : SwiftUI.View>
+init MonitorScreen(control: MonitorControlModel, layout: MonitorPresentation.FieldMonitorLayout, sourceAspect: Swift.Double, presentation: MonitorPresentation.MonitorScreenPresentation, recording: (() -> Swift.Bool?)?, picture: () -> Picture, assists: () -> Assists, signal: () -> Signal, status: () -> Status, power: () -> Power, capture: () -> Capture, system: () -> System, tools: () -> Tools, panels: () -> Panels, cover: () -> Cover, recovery: () -> Recovery)<Picture, Assists, Signal, Status, Power, Capture, System, Tools, Panels, Cover, Recovery where Picture : SwiftUI.View, Assists : SwiftUI.View, Signal : SwiftUI.View, Status : SwiftUI.View, Power : SwiftUI.View, Capture : SwiftUI.View, System : SwiftUI.View, Tools : SwiftUI.View, Panels : SwiftUI.View, Cover : SwiftUI.View, Recovery : SwiftUI.View>
 init MonitorSettingsAccountActions(identity: Swift.AnyHashable, isCurrent: () -> Swift.Bool, requiresInternetConsent: Swift.Bool?, connect: () async throws -> Swift.Void, disconnect: () -> Swift.Void, beginInternet: ((@escaping () -> Swift.Bool) async -> MonitorSettingsInternetLease?)?, internetFailure: Swift.String?)
 init MonitorSettingsAccountModel()
 init MonitorSettingsBrowserDestination(id: Swift.String, title: Swift.String, url: Foundation.URL, confirmationMessage: Swift.String)
@@ -1357,6 +1357,7 @@ let MonitorDiagnosticsShareItem.url: Foundation.URL
 let MonitorDisplayPreferences.Keys.clean: Swift.String
 let MonitorDisplayPreferences.Keys.command: Swift.String?
 let MonitorDisplayPreferences.Keys.live: Swift.String
+let MonitorDisplayPreferences.Keys.recordingBorder: Swift.String?
 let MonitorInteractionTransition.collapseAssists: Swift.Bool
 let MonitorInteractionTransition.dismissTransients: Swift.Bool
 let MonitorInteractionTransition.inputAdmission: MonitorInputAdmission?
@@ -2423,6 +2424,8 @@ var MonitorDisplayMode.title: Swift.String
 var MonitorDisplayPreferences.clean: MonitorDisplayChrome
 var MonitorDisplayPreferences.command: MonitorDisplayChrome
 var MonitorDisplayPreferences.live: MonitorDisplayChrome
+var MonitorDisplayPreferences.offersRecordingBorder: Swift.Bool
+var MonitorDisplayPreferences.recordingBorder: Swift.Bool
 var MonitorDisplaySession.editingMode: Mode?
 var MonitorDisplaySession.isEditing: Swift.Bool
 var MonitorDisplaySession.locked: Swift.Bool
@@ -2657,9 +2660,11 @@ var MonitorOperatorSessionModel.live: MonitorDisplayChrome
 var MonitorOperatorSessionModel.locked: Swift.Bool
 var MonitorOperatorSessionModel.mode: MonitorDisplayMode
 var MonitorOperatorSessionModel.modes: [MonitorDisplayMode]
+var MonitorOperatorSessionModel.offersRecordingBorderSwitch: Swift.Bool
 var MonitorOperatorSessionModel.onEditingWillBegin: () -> Swift.Void
 var MonitorOperatorSessionModel.onLockWillChange: (Swift.Bool) -> Swift.Void
 var MonitorOperatorSessionModel.onModeWillChange: (MonitorDisplayMode) -> Swift.Void
+var MonitorOperatorSessionModel.recordingBorder: Swift.Bool
 var MonitorOperatorSessionModel.returnedMode: MonitorDisplayMode?
 var MonitorOperatorSessionModel.settingsScrollOffsets: [MonitorPresentation.MonitorSettingsTab : Swift.Double]
 var MonitorOperatorSessionModel.settingsTab: MonitorPresentation.MonitorSettingsTab

@@ -291,13 +291,17 @@ public final class MonitorDisplayPreferences: @unchecked Sendable {
         public let clean: String
         /// Present only for an app whose sources offer DISP 3.
         public let command: String?
+        /// The REC border switch. Without a key the border stays on and Settings offers no switch.
+        public let recordingBorder: String?
 
-        public init(live: String, clean: String, command: String? = nil) {
+        public init(live: String, clean: String, command: String? = nil, recordingBorder: String? = nil) {
             precondition(!live.isEmpty && !clean.isEmpty && live != clean)
             precondition(command.map { !$0.isEmpty && $0 != live && $0 != clean } ?? true)
+            precondition(recordingBorder.map { !$0.isEmpty && ![live, clean, command].contains($0) } ?? true)
             self.live = live
             self.clean = clean
             self.command = command
+            self.recordingBorder = recordingBorder
         }
     }
 
@@ -323,6 +327,19 @@ public final class MonitorDisplayPreferences: @unchecked Sendable {
     public var command: MonitorDisplayChrome {
         get { keys.command.flatMap { read($0, defaults: .liveDefaults) } ?? .liveDefaults }
         set { if let key = keys.command { write(newValue, key: key) } }
+    }
+
+    /// Whether the app stores the REC border switch, so Settings can offer it.
+    public var offersRecordingBorder: Bool { keys.recordingBorder != nil }
+
+    /// The red frame around the screen while the camera records. On unless the operator turned it
+    /// off; an app without a key always shows it and stores nothing.
+    public var recordingBorder: Bool {
+        get {
+            guard let key = keys.recordingBorder, storage.object(forKey: key) != nil else { return true }
+            return storage.bool(forKey: key)
+        }
+        set { if let key = keys.recordingBorder { storage.set(newValue, forKey: key) } }
     }
 
     /// Whether `mode` has a stored layout, for an app that seeds one from an older store once.

@@ -49,6 +49,28 @@ import Testing
         #expect(!decoded.statusBar && decoded.codec && decoded.focusBox)
     }
 
+    /// The REC border is on until the operator turns it off, under the app's own key. An app that
+    /// names no key keeps it on, offers no switch and writes nothing.
+    @Test func recordingBorderIsOnByDefaultAndStoredOnlyUnderTheAppsKey() throws {
+        let domain = "opencine-display-tests." + UUID().uuidString
+        let storage = try #require(UserDefaults(suiteName: domain))
+        defer { storage.removePersistentDomain(forName: domain) }
+        let stored = MonitorDisplayPreferences(storage: storage,
+            keys: .init(live: "live", clean: "clean", recordingBorder: "monitor.recordingBorder"))
+        #expect(stored.offersRecordingBorder)
+        #expect(stored.recordingBorder)
+        stored.recordingBorder = false
+        #expect(storage.object(forKey: "monitor.recordingBorder") as? Bool == false)
+        #expect(MonitorDisplayPreferences(storage: storage,
+            keys: .init(live: "live", clean: "clean", recordingBorder: "monitor.recordingBorder")).recordingBorder == false)
+
+        let keyless = MonitorDisplayPreferences(storage: storage, keys: .init(live: "live", clean: "clean"))
+        #expect(!keyless.offersRecordingBorder)
+        keyless.recordingBorder = false
+        #expect(keyless.recordingBorder)
+        #expect(Set(storage.dictionaryRepresentation().keys).isDisjoint(with: ["live", "clean"]))
+    }
+
     /// A layout saved before the Focus Panel existed takes its mode's default: on in Live, off in
     /// Clean, while every stored choice stays.
     @Test func layoutSavedBeforeTheFocusPanelTakesItsModeDefault() throws {

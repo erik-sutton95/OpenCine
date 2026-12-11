@@ -241,6 +241,26 @@ import Testing
         #expect(model.mounts(.railMedia) && model.mounts(.statusBar))
     }
 
+    /// The REC border switch lives with the display owner: Settings and the live surface read the
+    /// same value, and the operator's choice survives the next monitor.
+    @Test func recordingBorderSwitchPersistsThroughTheDisplayOwner() async throws {
+        guard #available(macOS 14, *) else { return }
+        let domain = "opencine-operator-session-tests." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let keys = MonitorDisplayPreferences.Keys(live: "z.live", clean: "z.clean", recordingBorder: "z.recBorder")
+        let assist = MonitorAssistState(looks: StateTestLooks(), storage: defaults,
+            keys: .init(assist: "assist", cleanPins: "pins", playback: "playback"), cleanPinCases: [])
+        let cameras = CamerasModel(integrations: [], store: SavedCamerasStore(document: Defaults([:]).at("document")))
+        let model = MonitorOperatorSessionModel(shell: ShellModel(cameras: cameras), assist: assist,
+            display: MonitorDisplayPreferences(storage: defaults, keys: keys))
+        #expect(model.offersRecordingBorderSwitch && model.recordingBorder)
+        model.recordingBorder = false
+        let next = MonitorOperatorSessionModel(shell: ShellModel(cameras: cameras), assist: assist,
+            display: MonitorDisplayPreferences(storage: defaults, keys: keys))
+        #expect(!next.recordingBorder)
+    }
+
     /// A1-50: the lock lives with the monitor lifetime in the one owner, not in a view.
     @Test func lockLastsOneMonitorLifetime() async throws {
         guard #available(macOS 14, *) else { return }

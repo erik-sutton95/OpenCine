@@ -261,6 +261,8 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     focusAccessoryMounted: Boolean = true,
     /** The camera's reason a start would fail now; dims the record control (see [MonitorCapturePolicy]). */
     recordBlockedReason: String? = null,
+    /** The operator's REC border switch (the session's `recordingBorder`). */
+    recordingBorder: Boolean = true,
     picture: @Composable BoxScope.() -> Unit,
     cameraPanel: @Composable (K, MonitorRect, Boolean, MonitorOperatorCaptureState<K, N>) -> Unit,
     photoRelease: (@Composable (Boolean, Modifier) -> Unit)? = null,
@@ -429,8 +431,10 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
         captureHidden = captureHidden, captureInteractive = panel == null || panel.top, locked = locked,
         popupInteractive = editing == null && interactionEnabled,
         capturePresented = panel != null || state.preview != null || inspecting, recovering = recovering,
-        statusInteractive = !assistInspectorPresented, statusHidden = statusHidden),
+        statusInteractive = !assistInspectorPresented, statusHidden = statusHidden, recordingBorder = recordingBorder),
         modifier, picture = picture,
+        // The border follows the header's record state: a relay viewer or demo forwards it.
+        recording = { status.recording().recording },
         status = {
             val recording = status.recording()
             // Portrait never draws the mode slot, so a shooting-mode accent shows nothing there.

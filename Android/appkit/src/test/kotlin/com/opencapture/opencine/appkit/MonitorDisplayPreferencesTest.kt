@@ -111,9 +111,31 @@ class MonitorDisplayPreferencesTest {
         assertEquals(MonitorDisplayChrome.liveDefaults, third.live)
         assertEquals(MonitorDisplayChrome.liveDefaults, third.clean)
     }
+
+    /**
+     * The REC border is on until the operator turns it off, under the app's own key. An app that names
+     * no key keeps it on, offers no switch and writes nothing (Swift twin).
+     */
+    @Test fun recordingBorderIsOnByDefaultAndStoredOnlyUnderTheAppsKey() {
+        val memory = DisplayPreferencesMemory()
+        val stored = MonitorDisplayPreferences(memory.storage,
+            MonitorDisplayPreferences.Keys("live", "clean", recordingBorder = "monitor.recordingBorder"))
+        assertTrue(stored.offersRecordingBorder)
+        assertTrue(stored.recordingBorder)
+        stored.recordingBorder = false
+        assertEquals("false", memory.values["monitor.recordingBorder"])
+        assertFalse(MonitorDisplayPreferences(memory.storage,
+            MonitorDisplayPreferences.Keys("live", "clean", recordingBorder = "monitor.recordingBorder")).recordingBorder)
+
+        val keyless = MonitorDisplayPreferences(memory.storage, MonitorDisplayPreferences.Keys("live", "clean"))
+        assertFalse(keyless.offersRecordingBorder)
+        keyless.recordingBorder = false
+        assertTrue(keyless.recordingBorder)
+        assertEquals(setOf("monitor.recordingBorder"), memory.values.keys)
+    }
 }
 
-/** Real SharedPreferences calls with isolated string storage, no native test host. */
+/** Real SharedPreferences calls with isolated string storage (booleans as their text), no native test host. */
 internal class DisplayPreferencesMemory {
     val values = mutableMapOf<String, String>()
     val storage: SharedPreferences = Proxy.newProxyInstance(
@@ -121,6 +143,7 @@ internal class DisplayPreferencesMemory {
     ) { _, method, arguments ->
         when (method.name) {
             "getString" -> values[arguments!![0] as String] ?: arguments[1]
+            "getBoolean" -> values[arguments!![0] as String]?.toBooleanStrict() ?: arguments[1]
             "edit" -> editor()
             else -> error("Unexpected preferences call: ${method.name}")
         }
@@ -133,6 +156,7 @@ internal class DisplayPreferencesMemory {
         ) { proxy, method, arguments ->
             when (method.name) {
                 "putString" -> { changes[arguments!![0] as String] = arguments[1] as String; proxy }
+                "putBoolean" -> { changes[arguments!![0] as String] = (arguments[1] as Boolean).toString(); proxy }
                 "apply" -> { values.putAll(changes); null }
                 else -> error("Unexpected editor call: ${method.name}")
             }
