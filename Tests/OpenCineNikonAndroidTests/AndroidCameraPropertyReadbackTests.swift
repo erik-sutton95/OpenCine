@@ -495,6 +495,19 @@ struct AndroidCameraPropertyReadbackTests {
         #expect(resumedAgain.result == .accepted)
     }
 
+    @Test func aBodyWithoutTheVideoSlotPropertyStillRefreshesFully() throws {
+        // Z fc has no MovieRecordDestination: its refusal must not mark the refresh limited.
+        var options = FakeZRServer.Options()
+        options.unsupportedPropertyCodes = [PTPPropertyCode.movieRecordDestination.rawValue]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        let bootstrap = session.refreshAndroidPropertySnapshot(.bootstrap)
+        #expect(bootstrap.result == .accepted)
+        #expect(bootstrap.properties.movieRecordSlot == nil)
+    }
+
     private func wireFields(_ wire: String) -> [String: String] {
         Dictionary(
             uniqueKeysWithValues: wire.split(separator: "\n").compactMap { line in
