@@ -135,3 +135,23 @@ public data class NikonOpenCaptureCompletion(
         }
     }
 }
+
+/**
+ * `CaptureSkip` (0xC103): the body's interval timer skipped frames (p1 the count), for example
+ * while the previous frame was still being written. Twin of Swift `NikonCaptureSkip`.
+ */
+public data class NikonCaptureSkip(val skipCount: Long) {
+    /** "Camera interval timer skipped 2 frames." */
+    val message: String
+        get() = "${NikonOpenCaptureSort.INTERVAL_TIMER.title} skipped $skipCount frame${if (skipCount == 1L) "" else "s"}."
+
+    public companion object {
+        public const val EVENT_CODE: Int = 0xC103
+
+        /** The skipped frames [event] reports; null for every other event. */
+        public fun from(event: CameraSessionEvent): NikonCaptureSkip? {
+            if (event.rawEventCode != EVENT_CODE) return null
+            return NikonCaptureSkip(event.rawParameters.firstOrNull() ?: 0L)
+        }
+    }
+}

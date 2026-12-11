@@ -54,6 +54,17 @@ class NikonOpenCaptureTest {
         assertNull(NikonOpenCaptureCompletion.from(CameraSessionEvent.Unknown(0x4002, 0L, listOf(1L))))
     }
 
+    @Test fun captureSkipEventsReadAsTheFixtureSays() {
+        val rows = rows("skip")
+        assertTrue(rows.size >= 2)
+        rows.forEach {
+            val event = CameraSessionEvent.Unknown(0xC103, 0L, listOf(it[1].toLong()))
+            val skip = NikonCaptureSkip.from(event) ?: error("no skip: $it")
+            assertEquals(it[2], skip.message, "$it")
+        }
+        assertNull(NikonCaptureSkip.from(CameraSessionEvent.Unknown(0xC10F, 0L, listOf(1L))))
+    }
+
     @Test fun refusalsReadAsTheFixtureSays() {
         val rows = rows("refusal")
         assertTrue(rows.size >= 8)
