@@ -79,7 +79,7 @@ struct MonitorMediaFeedMarks<Looks: MonitorLookProvider>: View {
                 if assist.isPlaybackVisible(.guides) { GuidesAssist.overlay(feed: rect, assist: assist, fallback: assist.guideAspect) }
                 if assist.isPlaybackVisible(.grid) { MonitorFeedGrid(feed: rect, thirds: assist.gridThirds, phi: assist.gridPhi, diagonal: assist.gridDiagonal) }
                 if assist.isPlaybackVisible(.crosshair) { MonitorFeedCrosshair(feed: rect) }
-                if assist.splitComparison, assist.isPlaybackVisible(.lut) { MonitorFeedComparisonMarks(vertical: assist.splitVertical, feed: rect) }
+                if assist.splitComparison, assist.isPlaybackVisible(.lut) { MonitorFeedComparisonMarks(vertical: assist.splitVertical, feed: rect, boundary: assist.splitBoundary) }
             }
         }.allowsHitTesting(false)
     }

@@ -23,7 +23,7 @@ NAMES = [
     'testUntypedDeletionConfirmationFallsBackToTheSharedTitle',
 ]
 FROZEN = {
-    'NativeCancelReceipt.swift': '748421482fd6f26e78293f9a9b1071237edd5332079169fbf52b3305bfd2af63',
+    'NativeCancelReceipt.swift': '6229767c4245ea4945a823ff9ac5719f9b043de8f86ba05c07b8ec046f0f0d87',
     'NativeCancelUITests.swift': '890277299b071f0889acca2e5df3f1c9c9d561d74c9d397ae68cf44abb8bc112',
     'SimulatedNativeCancelHost.swift': 'ee2ed248c02d74d4dfddf52ca4a29a018d2d31fc4cb2b5aef6c80cff58dc0190',
 }

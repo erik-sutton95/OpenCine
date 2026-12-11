@@ -93,7 +93,7 @@ import Testing
 }
 
 @Test func isoPickerPolicyUnifiedDrumMarksBothNativeBases() {
-    let marked = ISOPickerPolicy.markedValues(codec: "N-RAW", modeIndex: 0)
+    let marked = ISOPickerPolicy.markedValues(codec: "N-RAW", modeIndex: 0, cameraName: "ZR")
     #expect(marked == ["800", "6400"])
     #expect(ISOPickerPolicy.options(codec: "N-RAW", modeIndex: 0).contains("800"))
     #expect(ISOPickerPolicy.options(codec: "N-RAW", modeIndex: 0).contains("6400"))
@@ -102,8 +102,8 @@ import Testing
 }
 
 @Test func isoPickerPolicyDualBaseMarksOneNativeBasePerCircuit() {
-    #expect(ISOPickerPolicy.markedValues(codec: "R3D NE", modeIndex: 0) == ["800"])
-    #expect(ISOPickerPolicy.markedValues(codec: "R3D NE", modeIndex: 1) == ["6400"])
+    #expect(ISOPickerPolicy.markedValues(codec: "R3D NE", modeIndex: 0, cameraName: "ZR") == ["800"])
+    #expect(ISOPickerPolicy.markedValues(codec: "R3D NE", modeIndex: 1, cameraName: "ZR") == ["6400"])
 }
 
 @Test func isoPickerPolicyBlocksISOOnlyWhileRecordingR3DNE() {

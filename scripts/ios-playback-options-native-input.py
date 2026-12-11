@@ -24,7 +24,7 @@ sys.dont_write_bytecode = True
 
 RICH = "testActualCapturedDeleteDialogKeepsRelatedCopyMessageAndCancelSendsNoIO"
 SUITES = ["MonitorOperatorPlaybackOptionsTests", "MonitorPortraitStatusGeometryTests", "MonitorMediaOpeningAdmissionTests"]
-LEGACY_SHA = "fb19a66526b781017e95cd31b640c1caefc67a7d7e0a7d6588dfe0717e27afbf"
+LEGACY_SHA = "c3ad0afec2cac22f052ebf69898d91d2615b7ae1d6a2fd44c5df238fdb28c84c"
 
 # Exact original named-method enrollment, in source order, carried from the
 # preserved baseline WIP runner. Count checks alone would admit renamed,

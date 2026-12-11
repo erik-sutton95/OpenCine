@@ -264,8 +264,9 @@
                     size: VectorscopeAssist.panelSize(scale: stores.vectorscope.options.scale)
                 ) { scopePlot }
             case .trafficLights:
-                MonitorTrafficLightsMeter(reading: readBundle().traffic).frame(
-                    width: 88, height: 120)
+                MonitorTrafficLightsMeter(
+                    reading: readBundle().traffic, display: stores.trafficLights.display
+                ).frame(width: 88, height: 120)
             case .ndMeter:
                 NDMeterChip(
                     reading: NDAssist.reading(from: readBundle()), notation: stores.nd.notation

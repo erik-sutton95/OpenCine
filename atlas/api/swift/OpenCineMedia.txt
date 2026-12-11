@@ -113,6 +113,11 @@ case MediaDeleteOutcome.accepted
 case MediaDeleteOutcome.refused
 case MediaDeleteOutcome.unknown
 case MediaDeleteOutcome.unsupported
+case MediaLinkClass.constrainedWiFi
+case MediaLinkClass.fastWiFi
+case MediaLinkClass.typicalWiFi
+case MediaLinkClass.usb2
+case MediaLinkClass.usb3
 case MediaRepresentationRole.original
 case MediaRepresentationRole.proxy
 case MediaServiceError.refused
@@ -214,8 +219,20 @@ case MonitorPlaybackStartTiming.afterNativeReadiness
 case MonitorPlaybackTransportState.paused
 case MonitorPlaybackTransportState.playing
 case MonitorPlaybackTransportState.waiting
+case MonitorQuarterTurn.clockwise
+case MonitorQuarterTurn.counterClockwise
+case MonitorQuarterTurn.upright
+case MonitorQuarterTurn.upsideDown
+case MonitorRotationOverride.auto
+case MonitorRotationOverride.clockwise
+case MonitorRotationOverride.counterClockwise
+case MonitorRotationOverride.upright
+case MonitorRotationOverride.upsideDown
 case MonitorScopeByteLayout.bgra
 case MonitorScopeByteLayout.rgba
+case MonitorTrafficLightsDisplay.both
+case MonitorTrafficLightsDisplay.lights
+case MonitorTrafficLightsDisplay.posts
 case MonitorTransfer.dlog
 case MonitorTransfer.dlog2
 case MonitorTransfer.dlogm
@@ -227,6 +244,8 @@ case MonitorTransfer.rec709
 case MonitorTransfer.srgb
 case MonitorZebraMaskPolicy.HighlightMeasure.maximumComponent
 case MonitorZebraMaskPolicy.HighlightMeasure.rec709Luma
+case MonitorZebraMidtoneTarget.level
+case MonitorZebraMidtoneTarget.middleGray
 case MonitorZebraPaint.amber
 case MonitorZebraPaint.cyan
 case MonitorZebraPaint.green
@@ -297,7 +316,10 @@ enum LiveVideoCodec: Equatable, Hashable, Sendable
 enum LiveZebra
 enum Log3G10
 enum MediaAssetKind: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MediaCacheEviction
 enum MediaDeleteOutcome: Equatable, Hashable, Sendable
+enum MediaLinkClass: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum MediaLinkSpeedTest
 enum MediaRepresentationRole: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MediaServiceError: Equatable, Error, Hashable, Sendable
 enum MediaTransferRate: Equatable, Sendable
@@ -338,10 +360,15 @@ enum MonitorPlaybackLookTiming: Equatable, Hashable, Sendable
 enum MonitorPlaybackSceneLossPolicy: Equatable, Hashable, Sendable
 enum MonitorPlaybackStartTiming: Equatable, Hashable, Sendable
 enum MonitorPlaybackTransportState: Equatable, Hashable, Sendable
+enum MonitorQuarterTurn: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum MonitorRotationOverride: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorScopeByteLayout: Equatable, Hashable, Sendable
+enum MonitorSplitComparison
 enum MonitorTimecodeFormat
+enum MonitorTrafficLightsDisplay: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorTransfer: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorZebraMaskPolicy.HighlightMeasure: Equatable, Hashable, Sendable
+enum MonitorZebraMidtoneTarget: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorZebraPaint: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum NLog
 enum Peaking
@@ -404,6 +431,8 @@ func MediaByteSink.write(_: Foundation.Data) async throws -> ()
 func MediaCatalog.applying(_: MediaCatalogDelta) -> MediaCatalog
 func MediaCatalogCursor.close() -> ()
 func MediaCatalogCursor.next() async throws -> MediaCatalogDelta?
+func MediaReadSpeedLog.record(bytes: Swift.UInt64, seconds: Swift.Double, overUSB: Swift.Bool) -> Swift.UInt64?
+func MediaReadSpeedLog.reset() -> ()
 func MediaTransferProgressSink.expectedByteCount(_: Swift.UInt64?) async throws -> ()
 func MediaTransferRateEstimator.rate(at: OpenCineCore.MonotonicInstant) -> MediaTransferRate
 func MediaTransferRateEstimator.record(totalBytes: Swift.UInt64, at: OpenCineCore.MonotonicInstant) -> ()
@@ -455,11 +484,16 @@ func MonitorPreviewAdmission.complete(_: MonitorPreviewAdmission.Ticket) -> ()
 func MonitorPreviewAdmission.deactivate(owner: Foundation.UUID) -> ()
 func MonitorPreviewAdmission.invalidate(owner: Foundation.UUID) -> ()
 func MonitorPreviewAdmission.isCurrent(_: MonitorPreviewAdmission.Ticket) -> Swift.Bool
+func MonitorQuarterTurn.displayAspect(_: Swift.Double) -> Swift.Double
+func MonitorQuarterTurn.sourceOffset(x: Swift.Double, y: Swift.Double) -> (x: Swift.Double, y: Swift.Double)
+func MonitorRotationOverride.resolved(auto: MonitorQuarterTurn) -> MonitorQuarterTurn
 func MonitorSceneToneMap.displayCode(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorSceneToneMap.displayLinear(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorSceneToneMap.ire(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorTransfer.encodeLinear(_: Swift.Double) -> Swift.Double
 func MonitorTransfer.linearize(_: Swift.Double) -> Swift.Double
+func MonitorZebraMidtoneTarget.monitorIRE(level: Swift.Double, middleGrayIRE: Swift.Double) -> Swift.Double
+func MonitorZebraMidtoneTarget.paint(switchingFrom: MonitorZebraPaint) -> MonitorZebraPaint
 func ReviewCard.delete(where: (Clip) -> Swift.Bool)<Clip> -> Swift.Bool
 func ScopeExposureCeiling.anchors(transfer: MonitorTransfer, iso: Swift.Int?) -> ScopeAnchors
 func ScopeExposureCeiling.clipByte(transfer: MonitorTransfer, iso: Swift.Int?) -> Swift.Int
@@ -526,10 +560,13 @@ init MediaAsset(id: MediaAssetID, volumeID: Swift.String?, filename: Swift.Strin
 init MediaAssetID(_: Swift.String)
 init MediaAssetID(rawValue: Swift.String)
 init MediaBrowseBinding(session: OpenCineCore.CameraSessionID, epoch: OpenCineCore.ControlEpoch, lease: Foundation.UUID)
+init MediaCacheEvictionEntry(key: Key, bytes: Swift.UInt64, lastUsedMillis: Swift.Int64, isProtected: Swift.Bool)<Key where Key : Swift.Hashable, Key : Swift.Sendable>
+init MediaCacheLimit(storedGigabytes: Swift.Int?)
 init MediaCatalog(assets: [MediaAsset], volumes: [OpenCineCore.StorageVolume]?, complete: Swift.Bool)
 init MediaCatalogDelta(reset: Swift.Bool, upserts: [MediaAsset], removed: [MediaAssetID], volumes: [OpenCineCore.StorageVolume]?, complete: Swift.Bool)
 init MediaDeleteResult(asset: MediaAssetID, outcome: MediaDeleteOutcome)
 init MediaPixelSize(width: Swift.Int, height: Swift.Int)
+init MediaReadSpeedLog()
 init MediaRepresentation(id: MediaRepresentationID, role: MediaRepresentationRole, byteCount: Swift.UInt64?)
 init MediaRepresentationID(_: Swift.String)
 init MediaRepresentationID(rawValue: Swift.String)
@@ -569,6 +606,8 @@ init MonitorPlaybackMetadataValue(_: Swift.String, _: Swift.String)
 init MonitorPlaybackScrubToken(item: MonitorPlaybackItemToken, edit: Foundation.UUID)
 init MonitorPlaybackSourceValues(availability: MonitorPlaybackAvailability?, progress: Swift.Double?, buffered: Swift.Double?, colorLabel: Swift.String?, transfer: MonitorTransfer?, clipByte: Swift.Int?, metadata: [MonitorPlaybackMetadataValue], clockStyle: MonitorPlaybackClockStyle, bufferedThroughSeconds: Swift.Double?, allowsSignalFallback: Swift.Bool, notice: Swift.String?, transferRate: Swift.String?, unavailableReason: Swift.String?)
 init MonitorPreviewAdmission()
+init MonitorQuarterTurn(degreesClockwise: Swift.Double)
+init MonitorRotationOverride(turn: MonitorQuarterTurn?)
 init MonitorSceneToneMap(sceneWhite: Swift.Double, contrast: Swift.Double)
 init MonitorTransferInferenceRule(fallback: MonitorTransfer, transfer: MonitorTransfer, minByte: Swift.ClosedRange<Swift.UInt8>, maxByte: Swift.ClosedRange<Swift.UInt8>)
 init MonitorZebraCodeThresholds(highlight: Swift.Double?, midtoneLower: Swift.Double?, midtoneUpper: Swift.Double?)
@@ -631,6 +670,11 @@ let MediaAssetID.rawValue: Swift.String
 let MediaBrowseBinding.epoch: OpenCineCore.ControlEpoch
 let MediaBrowseBinding.lease: Foundation.UUID
 let MediaBrowseBinding.session: OpenCineCore.CameraSessionID
+let MediaCacheEvictionEntry.bytes: Swift.UInt64
+let MediaCacheEvictionEntry.isProtected: Swift.Bool
+let MediaCacheEvictionEntry.key: Key
+let MediaCacheEvictionEntry.lastUsedMillis: Swift.Int64
+let MediaCacheLimit.gigabytes: Swift.Int
 let MediaCatalog.assets: [MediaAsset]
 let MediaCatalog.complete: Swift.Bool
 let MediaCatalog.volumes: [OpenCineCore.StorageVolume]?
@@ -882,6 +926,12 @@ static func LiveVideo.nalTypeSummary(_: [Swift.UInt8]) -> Swift.String
 static func LiveVideo.parameterSetAnnexB(_: [Swift.UInt8]) -> [Swift.UInt8]?
 static func Log3G10.decode(_: Swift.Double) -> Swift.Double
 static func Log3G10.encode(_: Swift.Double) -> Swift.Double
+static func MediaCacheEviction.victims(_: [MediaCacheEvictionEntry<Key>], limitBytes: Swift.UInt64)<Key where Key : Swift.Hashable, Key : Swift.Sendable> -> [Key]
+static func MediaCacheLimit.clearedSummary(freedBytes: Swift.UInt64) -> Swift.String
+static func MediaLinkClass.classify(bytesPerSecond: Swift.UInt64, overUSB: Swift.Bool) -> MediaLinkClass
+static func MediaLinkSpeedTest.readLength(objectBytes: Swift.UInt64, overUSB: Swift.Bool) -> Swift.UInt64
+static func MediaLinkSpeedTest.sampleBytes(overUSB: Swift.Bool) -> Swift.UInt64
+static func MediaLinkSpeedTest.sourceIndex(sizes: [Swift.UInt64]) -> Swift.Int?
 static func MediaTransferRate.caption(fraction: Swift.Double?, rate: Swift.String?) -> Swift.String?
 static func MediaTransferRate.label(bytesPerSecond: Swift.UInt64) -> Swift.String
 static func MonitorAnamorphicDesqueeze.aspect(sourceAspect: Swift.Double?, enabled: Swift.Bool, factor: Swift.Double, direction: MonitorDesqueezeDirection) -> Swift.Double?
@@ -921,9 +971,15 @@ static func MonitorNDFilterRecommendation.pictureStops(lumaHistogram: [Swift.Int
 static func MonitorNDFilterRecommendation.reading(lumaHistogram: [Swift.Int], transfer: MonitorTransfer, noneLabel: Swift.String) -> MonitorNDFilterSuggestion?
 static func MonitorNDFilterRecommendation.stopsLabel(_: Swift.Double, noneLabel: Swift.String) -> Swift.String
 static func MonitorNDFilterRecommendation.suggestion(pictureStops: Swift.Double, noneLabel: Swift.String) -> MonitorNDFilterSuggestion?
+static func MonitorSplitComparison.boundary(at: Swift.Double, start: Swift.Double, length: Swift.Double) -> Swift.Double
+static func MonitorSplitComparison.clamped(_: Swift.Double) -> Swift.Double
+static func MonitorSplitComparison.isGradedSide(x: Swift.Double, y: Swift.Double, vertical: Swift.Bool, boundary: Swift.Double) -> Swift.Bool
+static func MonitorSplitComparison.shaderValue(enabled: Swift.Bool, boundary: Swift.Double) -> Swift.Float
+static func MonitorSplitComparison.spokenValue(_: Swift.Double, vertical: Swift.Bool) -> Swift.String
 static func MonitorTimecodeFormat.accentComponents(in: Swift.String) -> (base: Swift.String, accent: Swift.String)
 static func MonitorTimecodeFormat.label(hours: Swift.Int, minutes: Swift.Int, seconds: Swift.Int, frames: Swift.Int?, dropFrame: Swift.Bool?) -> Swift.String?
 static func MonitorTimecodeFormat.placeholder(frames: Swift.Bool) -> Swift.String
+static func MonitorZebraMidtoneTarget.middleGrayIRE(transfer: MonitorTransfer, clipByte: Swift.Int) -> Swift.Double
 static func NLog.decode(_: Swift.Double) -> Swift.Double
 static func NLog.encode(_: Swift.Double) -> Swift.Double
 static func Peaking.gateOpacity(coarse: Swift.Double, gate: Swift.Double) -> Swift.Double
@@ -1054,6 +1110,18 @@ static let LiveColorScience.sceneStopDefaultClip: Swift.Double
 static let LiveZebra.highlightIRE: Swift.Double
 static let LiveZebra.midtoneHalfWidthIRE: Swift.Double
 static let LiveZebra.midtoneIRE: Swift.Double
+static let MediaCacheLimit.choices: [MediaCacheLimit]
+static let MediaCacheLimit.standard: MediaCacheLimit
+static let MediaLinkClass.fastWiFiFloor: Swift.UInt64
+static let MediaLinkClass.typicalWiFiFloor: Swift.UInt64
+static let MediaLinkClass.usb3Floor: Swift.UInt64
+static let MediaLinkSpeedTest.needsLargerClip: Swift.String
+static let MediaLinkSpeedTest.needsListing: Swift.String
+static let MediaLinkSpeedTest.readFailed: Swift.String
+static let MediaLinkSpeedTest.readTooShort: Swift.String
+static let MediaLinkSpeedTest.timeLimit: Swift.Duration
+static let MediaReadSpeedLog.minimumBytes: Swift.UInt64
+static let MediaReadSpeedLog.minimumSeconds: Swift.Double
 static let MediaTransferRateEstimator.earlyTime: Swift.Duration
 static let MediaTransferRateEstimator.settleBytes: Swift.UInt64
 static let MediaTransferRateEstimator.settleTime: Swift.Duration
@@ -1088,6 +1156,9 @@ static let MonitorPeakingOptions.default: MonitorPeakingOptions
 static let MonitorPreviewAdmission.minimumIntervalNanoseconds: Swift.UInt64
 static let MonitorSceneToneMap.defaultContrast: Swift.Double
 static let MonitorSceneToneMap.middleGrayDisplayLinear: Swift.Double
+static let MonitorSplitComparison.boundaryRange: Swift.ClosedRange<Swift.Double>
+static let MonitorSplitComparison.centered: Swift.Double
+static let MonitorSplitComparison.step: Swift.Double
 static let Peaking.antialiasWidth: Swift.Double
 static let Peaking.closingOffsets: [(Swift.Int, Swift.Int)]
 static let Peaking.displayReferredGradientScale: Swift.Double
@@ -1175,10 +1246,13 @@ struct LiveFalseColorBand: Equatable, Sendable
 struct MediaAsset: Decodable, Encodable, Equatable, Sendable
 struct MediaAssetID: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 struct MediaBrowseBinding: Equatable, Sendable
+struct MediaCacheEvictionEntry<Key where Key : Swift.Hashable, Key : Swift.Sendable>: Equatable, Hashable, Sendable
+struct MediaCacheLimit: Equatable, Hashable, Sendable
 struct MediaCatalog: Equatable, Sendable
 struct MediaCatalogDelta: Equatable, Sendable
 struct MediaDeleteResult: Equatable, Sendable
 struct MediaPixelSize: Decodable, Encodable, Equatable, Sendable
+struct MediaReadSpeedLog: Equatable, Sendable
 struct MediaRepresentation: Decodable, Encodable, Equatable, Sendable
 struct MediaRepresentationID: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 struct MediaTransferPlan: Sendable
@@ -1545,6 +1619,14 @@ var LiveFalseColorBand.red: Swift.Double
 var LiveFalseColorBand.upperBound: Swift.Double
 var LiveFalseColorScale.edgeSoftness: Swift.Double
 var LiveFalseColorScale.usesSceneStops: Swift.Bool
+var MediaCacheLimit.bytes: Swift.UInt64
+var MediaCacheLimit.label: Swift.String
+var MediaLinkClass.label: Swift.String
+var MediaReadSpeedLog.latest: Swift.UInt64?
+var MediaReadSpeedLog.linkClass: MediaLinkClass?
+var MediaReadSpeedLog.overUSB: Swift.Bool?
+var MediaReadSpeedLog.peak: Swift.UInt64?
+var MediaReadSpeedLog.readout: Swift.String?
 var MediaTransferRate.label: Swift.String?
 var MonitorAudioMeterChannel.levelDB: Swift.Double
 var MonitorAudioMeterChannel.peakAge: Swift.Double
@@ -1603,6 +1685,7 @@ var MonitorFrameEffects.peakingSensitivity: MonitorPeakingSense
 var MonitorFrameEffects.referenceClipByte: Swift.Int
 var MonitorFrameEffects.replacesIdentityFeed: Swift.Bool
 var MonitorFrameEffects.resolvedClipByte: Swift.Int
+var MonitorFrameEffects.splitBoundary: Swift.Double
 var MonitorFrameEffects.splitComparison: Swift.Bool
 var MonitorFrameEffects.splitVertical: Swift.Bool
 var MonitorFrameEffects.trafficLights: Swift.Bool
@@ -1663,6 +1746,18 @@ var MonitorPlaybackSourceValues.sourceLabel: Swift.String?
 var MonitorPlaybackSourceValues.transfer: MonitorTransfer?
 var MonitorPlaybackSourceValues.transferRate: Swift.String?
 var MonitorPlaybackSourceValues.unavailableReason: Swift.String?
+var MonitorQuarterTurn.degreesClockwise: Swift.Double
+var MonitorQuarterTurn.isSideways: Swift.Bool
+var MonitorQuarterTurn.label: Swift.String
+var MonitorQuarterTurn.next: MonitorQuarterTurn
+var MonitorQuarterTurn.spokenValue: Swift.String
+var MonitorRotationOverride.label: Swift.String
+var MonitorRotationOverride.next: MonitorRotationOverride
+var MonitorRotationOverride.spokenValue: Swift.String
+var MonitorRotationOverride.turn: MonitorQuarterTurn?
+var MonitorTrafficLightsDisplay.id: Swift.String
+var MonitorTrafficLightsDisplay.showsLights: Swift.Bool
+var MonitorTrafficLightsDisplay.showsPosts: Swift.Bool
 var MonitorTransfer.id: Swift.String
 var MonitorTransfer.label: Swift.String
 var MonitorTransfer.middleGrayEncoded: Swift.Double
@@ -1673,6 +1768,8 @@ var MonitorZebraCodeThresholds.midtoneLower: Swift.Double?
 var MonitorZebraCodeThresholds.midtoneUpper: Swift.Double?
 var MonitorZebraMaskPolicy.highlightMeasure: MonitorZebraMaskPolicy.HighlightMeasure
 var MonitorZebraMaskPolicy.rampBias: Swift.Double
+var MonitorZebraMidtoneTarget.defaultPaint: MonitorZebraPaint
+var MonitorZebraMidtoneTarget.id: Swift.String
 var MonitorZebraPaint.id: Swift.String
 var MonitorZebraPaint.rgb: (Swift.Double, Swift.Double, Swift.Double)
 var ObservedValue.preferredStorageVolume: OpenCineCore.StorageVolume?
