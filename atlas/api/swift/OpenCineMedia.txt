@@ -247,6 +247,16 @@ case MonitorRotationOverride.upright
 case MonitorRotationOverride.upsideDown
 case MonitorScopeByteLayout.bgra
 case MonitorScopeByteLayout.rgba
+case MonitorTimelapseAspect.landscape
+case MonitorTimelapseAspect.portrait
+case MonitorTimelapseAspect.square
+case MonitorTimelapseCodec.h264
+case MonitorTimelapseCodec.hevc
+case MonitorTimelapseFraming.fill
+case MonitorTimelapseFraming.fit
+case MonitorTimelapseSource.originalJPEG
+case MonitorTimelapseSource.quickStitch
+case MonitorTimelapseSource.rawOriginals
 case MonitorTrafficLightsDisplay.both
 case MonitorTrafficLightsDisplay.lights
 case MonitorTrafficLightsDisplay.posts
@@ -388,6 +398,11 @@ enum MonitorScopeByteLayout: Equatable, Hashable, Sendable
 enum MonitorSplitComparison
 enum MonitorStillDecodeLimit
 enum MonitorTimecodeFormat
+enum MonitorTimelapseAspect: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MonitorTimelapseCodec: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MonitorTimelapseFraming: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MonitorTimelapseGeometry
+enum MonitorTimelapseSource: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorTrafficLightsDisplay: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorTransfer: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorVideoCodec
@@ -517,6 +532,7 @@ func MonitorRotationOverride.resolved(auto: MonitorQuarterTurn) -> MonitorQuarte
 func MonitorSceneToneMap.displayCode(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorSceneToneMap.displayLinear(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorSceneToneMap.ire(sceneLinear: Swift.Double) -> Swift.Double
+func MonitorTimelapseSource.candidates(_: MonitorTimelapseFrame) -> [Foundation.URL]
 func MonitorTransfer.encodeLinear(_: Swift.Double) -> Swift.Double
 func MonitorTransfer.linearize(_: Swift.Double) -> Swift.Double
 func MonitorZebraMidtoneTarget.monitorIRE(level: Swift.Double, middleGrayIRE: Swift.Double) -> Swift.Double
@@ -643,6 +659,11 @@ init MonitorQuarterTurn(degreesClockwise: Swift.Double)
 init MonitorRotationOverride(turn: MonitorQuarterTurn?)
 init MonitorSceneToneMap(sceneWhite: Swift.Double, contrast: Swift.Double)
 init MonitorStillExif(camera: Swift.String?, lens: Swift.String?, iso: Swift.Int?, exposureSeconds: Swift.Double?, aperture: Swift.Double?, exposureBias: Swift.Double?, focalLength: Swift.Double?)
+init MonitorTimelapseFrame(preview: Foundation.URL?, jpeg: Foundation.URL?, raw: Foundation.URL?)
+init MonitorTimelapseGeometry.Rect(x: Swift.Double, y: Swift.Double, width: Swift.Double, height: Swift.Double)
+init MonitorTimelapseGeometry.Size(width: Swift.Int, height: Swift.Int)
+init MonitorTimelapseSettings(createAfterCapture: Swift.Bool, source: MonitorTimelapseSource, frameRate: Swift.Int, longEdge: Swift.Int, aspect: MonitorTimelapseAspect, framing: MonitorTimelapseFraming, codec: MonitorTimelapseCodec, bitrateMbps: Swift.Int)
+init MonitorTimelapseSettings(from: any Swift.Decoder) throws
 init MonitorTransferInferenceRule(fallback: MonitorTransfer, transfer: MonitorTransfer, minByte: Swift.ClosedRange<Swift.UInt8>, maxByte: Swift.ClosedRange<Swift.UInt8>)
 init MonitorZebraCodeThresholds(highlight: Swift.Double?, midtoneLower: Swift.Double?, midtoneUpper: Swift.Double?)
 init MonitorZebraMaskPolicy(highlightMeasure: MonitorZebraMaskPolicy.HighlightMeasure, rampBias: Swift.Double)
@@ -821,6 +842,12 @@ let MonitorPlaybackScrubToken.edit: Foundation.UUID
 let MonitorPlaybackScrubToken.item: MonitorPlaybackItemToken
 let MonitorSceneToneMap.contrast: Swift.Double
 let MonitorSceneToneMap.whitePoint: Swift.Double
+let MonitorTimelapseGeometry.Rect.height: Swift.Double
+let MonitorTimelapseGeometry.Rect.width: Swift.Double
+let MonitorTimelapseGeometry.Rect.x: Swift.Double
+let MonitorTimelapseGeometry.Rect.y: Swift.Double
+let MonitorTimelapseGeometry.Size.height: Swift.Int
+let MonitorTimelapseGeometry.Size.width: Swift.Int
 let MonitorTransferInferenceRule.fallback: MonitorTransfer
 let MonitorTransferInferenceRule.maxByte: Swift.ClosedRange<Swift.UInt8>
 let MonitorTransferInferenceRule.minByte: Swift.ClosedRange<Swift.UInt8>
@@ -1042,6 +1069,9 @@ static func MonitorStillExif.shutterLabel(_: Swift.Double) -> Swift.String
 static func MonitorTimecodeFormat.accentComponents(in: Swift.String) -> (base: Swift.String, accent: Swift.String)
 static func MonitorTimecodeFormat.label(hours: Swift.Int, minutes: Swift.Int, seconds: Swift.Int, frames: Swift.Int?, dropFrame: Swift.Bool?) -> Swift.String?
 static func MonitorTimecodeFormat.placeholder(frames: Swift.Bool) -> Swift.String
+static func MonitorTimelapseGeometry.duration(frames: Swift.Int, frameRate: Swift.Int) -> Swift.Double
+static func MonitorTimelapseGeometry.outputSize(longEdge: Swift.Int, aspect: MonitorTimelapseAspect) -> MonitorTimelapseGeometry.Size
+static func MonitorTimelapseGeometry.placement(source: MonitorTimelapseGeometry.Size, output: MonitorTimelapseGeometry.Size, framing: MonitorTimelapseFraming) -> MonitorTimelapseGeometry.Rect
 static func MonitorVideoCodec.bitRateLabel(bytes: Swift.UInt64, seconds: Swift.Double) -> Swift.String?
 static func MonitorVideoCodec.label(fourCC: Swift.String, bitsPerComponent: Swift.Int?) -> Swift.String?
 static func MonitorZebraMidtoneTarget.middleGrayIRE(transfer: MonitorTransfer, clipByte: Swift.Int) -> Swift.Double
@@ -1236,6 +1266,9 @@ static let MonitorSplitComparison.step: Swift.Double
 static let MonitorStillDecodeLimit.displayLongSide: Swift.Int
 static let MonitorStillDecodeLimit.fullLongSide: Swift.Int
 static let MonitorStillDecodeLimit.reducedLongSide: Swift.Int
+static let MonitorTimelapseSettings.bitrateRange: Swift.ClosedRange<Swift.Int>
+static let MonitorTimelapseSettings.frameRateRange: Swift.ClosedRange<Swift.Int>
+static let MonitorTimelapseSettings.longEdges: [Swift.Int]
 static let Peaking.antialiasWidth: Swift.Double
 static let Peaking.closingOffsets: [(Swift.Int, Swift.Int)]
 static let Peaking.displayReferredGradientScale: Swift.Double
@@ -1376,6 +1409,10 @@ struct MonitorPreviewAdmission.Ticket: Equatable, Sendable
 struct MonitorPreviewAdmission: Sendable
 struct MonitorSceneToneMap: Equatable, Sendable
 struct MonitorStillExif: Equatable, Sendable
+struct MonitorTimelapseFrame: Equatable, Sendable
+struct MonitorTimelapseGeometry.Rect: Equatable, Sendable
+struct MonitorTimelapseGeometry.Size: Equatable, Sendable
+struct MonitorTimelapseSettings: Decodable, Encodable, Equatable, Sendable
 struct MonitorTransferInferenceRule: Equatable, Sendable
 struct MonitorZebraCodeThresholds: Equatable, Sendable
 struct MonitorZebraMaskPolicy: Equatable, Sendable
@@ -1857,6 +1894,21 @@ var MonitorStillExif.isEmpty: Swift.Bool
 var MonitorStillExif.iso: Swift.Int?
 var MonitorStillExif.lens: Swift.String?
 var MonitorStillExif.rows: [MonitorPlaybackMetadataValue]
+var MonitorTimelapseAspect.ratio: Swift.Double
+var MonitorTimelapseFrame.jpeg: Foundation.URL?
+var MonitorTimelapseFrame.preview: Foundation.URL?
+var MonitorTimelapseFrame.raw: Foundation.URL?
+var MonitorTimelapseSettings.aspect: MonitorTimelapseAspect
+var MonitorTimelapseSettings.bitrateMbps: Swift.Int
+var MonitorTimelapseSettings.bitsPerSecond: Swift.Int
+var MonitorTimelapseSettings.codec: MonitorTimelapseCodec
+var MonitorTimelapseSettings.createAfterCapture: Swift.Bool
+var MonitorTimelapseSettings.frameRate: Swift.Int
+var MonitorTimelapseSettings.framing: MonitorTimelapseFraming
+var MonitorTimelapseSettings.longEdge: Swift.Int
+var MonitorTimelapseSettings.outputSize: MonitorTimelapseGeometry.Size
+var MonitorTimelapseSettings.source: MonitorTimelapseSource
+var MonitorTimelapseSource.title: Swift.String
 var MonitorTrafficLightsDisplay.id: Swift.String
 var MonitorTrafficLightsDisplay.showsLights: Swift.Bool
 var MonitorTrafficLightsDisplay.showsPosts: Swift.Bool
