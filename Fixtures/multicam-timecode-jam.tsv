@@ -1,0 +1,79 @@
+# Timecode jam (#454): Swift `TimecodeJam` (Sources/OpenCineMulticam/TimecodeJam.swift) and the
+# Kotlin twin (Android/multicam/.../TimecodeJam.kt) both read these rows.
+#
+# start	<label>	<parsed label, or invalid>
+# presets		<the start presets, | separated>
+# mode		<the modes, | separated>
+# value	<start label>	fps=<n or none>,phone=<seconds since local midnight>	<the value written>
+# verify	written=..,mode=..,fps=..,elapsed=<s>,observed=<tc or none>,stored=<yes, no or none>	<outcome>
+#   outcome: verified <offset frames> | mismatch <expected> | stored | written
+# readiness	<case>	<reason, empty when ready>
+# outcome	<case and fields>	<label>
+# summary	<outcomes, | separated>	<summary line>
+# run	mode=..,start=..,phone=..	<cameras, | separated>	<outcomes by slot letter>	<summary>
+#   camera: <slot>:<readiness>[:<fps>:<ok or refuse>[:<running tc or none>:<stored yes, no or none>]]
+#   The runner waits its settle (1.5 s) between the writes and the read-back on a manual clock.
+start	01:00:00:00	01:00:00:00
+start	Current Time	Current Time
+start	current time	Current Time
+start	 10:00:00:00 	10:00:00:00
+start	23:59:59:29	23:59:59:29
+start	24:00:00:00	invalid
+start	00:60:00:00	invalid
+start	00:00:60:00	invalid
+start	00:00:00:30	invalid
+start	1:00:00:00	invalid
+start	01:00:00	invalid
+start	01:00:00:0a	invalid
+start		invalid
+presets		00:00:00:00|01:00:00:00|10:00:00:00|Current Time
+mode		Rec Run|Free Run
+value	01:00:00:29	fps=24,phone=0	01:00:00:23
+value	01:00:00:29	fps=25,phone=0	01:00:00:24
+value	01:00:00:29	fps=30,phone=0	01:00:00:29
+value	01:00:00:29	fps=none,phone=0	01:00:00:23
+value	00:00:00:00	fps=30,phone=5000	00:00:00:00
+value	Current Time	fps=25,phone=37230.5	10:20:30:12
+value	Current Time	fps=30,phone=86399.99	23:59:59:29
+value	Current Time	fps=none,phone=3600.99	01:00:00:23
+value	Current Time	fps=24,phone=90000.5	01:00:00:12
+value	Current Time	fps=25,phone=36000.6	10:00:00:15
+verify	written=01:00:00:00,mode=Free Run,fps=24,elapsed=2,observed=01:00:02:01,stored=none	verified 1
+verify	written=01:00:00:00,mode=Free Run,fps=24,elapsed=2,observed=01:00:01:00,stored=none	verified -24
+verify	written=01:00:00:00,mode=Free Run,fps=24,elapsed=2,observed=01:00:00:23,stored=yes	mismatch 01:00:02:00
+verify	written=01:00:00:00,mode=Rec Run,fps=25,elapsed=3,observed=01:00:00:00,stored=none	verified 0
+verify	written=01:00:00:00,mode=Rec Run,fps=25,elapsed=3,observed=01:00:00:01,stored=none	verified 1
+verify	written=01:00:00:00,mode=Rec Run,fps=25,elapsed=3,observed=01:00:00:02,stored=yes	mismatch 01:00:00:00
+verify	written=23:59:59:20,mode=Free Run,fps=24,elapsed=1,observed=00:00:00:20,stored=none	verified 0
+verify	written=00:00:00:00,mode=Free Run,fps=30,elapsed=0,observed=23:59:59:29,stored=none	verified -1
+verify	written=01:00:00:00,mode=Free Run,fps=30,elapsed=1.5,observed=01:00:01:15,stored=none	verified 0
+verify	written=10:00:00:00,mode=Free Run,fps=none,elapsed=0.5,observed=10:00:00:12,stored=none	verified 0
+verify	written=01:00:00:00,mode=Free Run,fps=24,elapsed=2,observed=none,stored=yes	stored
+verify	written=01:00:00:00,mode=Free Run,fps=24,elapsed=2,observed=none,stored=no	written
+verify	written=01:00:00:00,mode=Rec Run,fps=24,elapsed=2,observed=none,stored=none	written
+readiness	ready	
+readiness	recording	Recording
+readiness	timecodeOff	Rec TC is off
+readiness	unavailable	Not connected
+outcome	verified,offset=0	Verified, on time
+outcome	verified,offset=1	Verified, +1 frame
+outcome	verified,offset=-3	Verified, -3 frames
+outcome	mismatch,expected=01:00:02:00,observed=01:00:05:00	Shows 01:00:05:00, expected 01:00:02:00
+outcome	stored,written=01:00:00:00	Set to 01:00:00:00, running timecode not seen
+outcome	written,written=01:00:00:00	Set to 01:00:00:00, not read back
+outcome	refused,message=The camera refused the timecode.	The camera refused the timecode.
+outcome	skipped,readiness=recording	Skipped: recording
+outcome	skipped,readiness=timecodeOff	Skipped: Rec TC is off
+outcome	skipped,readiness=unavailable	Skipped: not connected
+summary	verified:0|verified:2|skipped:recording|stored	Jammed 3 of 4 cameras · within 2 frames
+summary	verified:1	Jammed 1 of 1 camera
+summary	verified:-1|verified:-1	Jammed 2 of 2 cameras · on the same frame
+summary	verified:3|verified:2	Jammed 2 of 2 cameras · within 1 frame
+summary	refused|verified:0	Jammed 1 of 2 cameras
+summary	mismatch|written	Jammed 1 of 2 cameras
+summary	skipped:recording|skipped:timecodeOff	No camera was ready to jam.
+summary		No camera was ready to jam.
+run	mode=Free Run,start=01:00:00:00,phone=0	A:ready:24:ok:01:00:01:12:none|B:recording|C:ready:30:refuse|D:ready:25:ok:none:yes	A=verified 0|B=skipped recording|C=refused|D=stored	Jammed 2 of 4 cameras
+run	mode=Rec Run,start=10:00:00:29,phone=0	A:ready:24:ok:10:00:00:23:yes|B:ready:30:ok:10:00:00:29:yes|C:timecodeOff	A=verified 0|B=verified 0|C=skipped timecodeOff	Jammed 2 of 3 cameras · on the same frame
+run	mode=Free Run,start=Current Time,phone=36000.25	A:ready:24:ok:10:00:01:18:none|B:ready:24:ok:10:00:01:20:none	A=verified 0|B=verified 2	Jammed 2 of 2 cameras · within 2 frames
+run	mode=Free Run,start=00:00:00:00,phone=0	A:recording|B:unavailable	A=skipped recording|B=skipped unavailable	No camera was ready to jam.
