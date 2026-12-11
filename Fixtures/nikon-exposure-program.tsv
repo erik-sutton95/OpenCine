@@ -1,0 +1,26 @@
+# What the exposure program (ExposureProgramMode 0x500E) decides on a Nikon body (NikonExposureProgram).
+# Read by Swift NikonExposureProgramVectorTests and Kotlin NikonExposureProgramVectorTest. "-" is none.
+# effective	mode	userModeProgram	program (a U bank runs its UserMode 0xD0FC program)
+effective	M	-	M
+effective	Auto	-	Auto
+effective	U1	A	A
+effective	U4	Auto	Auto
+effective	U2	-	-
+effective	-	-	-
+# videoReadout	codec	shown (the video MODE chip, hidden in R3D NE and until a codec is reported)
+videoReadout	H.265 10-bit	true
+videoReadout	N-RAW	true
+videoReadout	ProRes 422 HQ	true
+videoReadout	R3D NE	false
+videoReadout	-	false
+# iso	codec	mode	userModeProgram	reason (R3D NE in Auto refuses every movie ISO write)
+iso	R3D NE	Auto	-	readOnlyInMode
+iso	R3D NE	U3	Auto	readOnlyInMode
+iso	R3D NE	M	-	-
+iso	R3D NE	A	-	-
+iso	R3D NE	U3	-	-
+iso	H.265 10-bit	Auto	-	-
+iso	-	Auto	-	-
+# mode	recording	reason (no body changes its program during a take)
+mode	true	lockedWhileRecording
+mode	false	-

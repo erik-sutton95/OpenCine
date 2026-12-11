@@ -139,6 +139,10 @@ public class FakeCameraSession(
                     }
                     next.withDemoMovieTones()
                 }
+            CameraControl.EXPOSURE_COMPENSATION ->
+                mutableProperties.update { it.copy(movieExposureBias = label) }
+            CameraControl.STILL_EXPOSURE_COMPENSATION ->
+                mutableProperties.update { it.copy(exposureBias = label) }
             CameraControl.MOVIE_TONE ->
                 mutableProperties.update {
                     if (!it.controlCapabilities.movieToneEditable || label !in it.controlCapabilities.movieTones) {
@@ -160,6 +164,15 @@ public class FakeCameraSession(
                 }
             CameraControl.WHITE_BALANCE_TINT ->
                 mutableProperties.update { it.copy(whiteBalanceTint = label) }
+            CameraControl.MOVIE_AF_SPEED,
+            CameraControl.MOVIE_AF_SPEED_APPLY,
+            CameraControl.MOVIE_AF_TRACKING_SENSITIVITY ->
+                mutableProperties.update {
+                    if (label !in it.controlCapabilities.options(control)) {
+                        throw CameraControlException.UnsupportedSelection
+                    }
+                    it.withOptimisticControlValue(control, label)
+                }
             else -> throw CameraControlException.UnsupportedSelection
         }
     }
@@ -208,6 +221,9 @@ public class FakeCameraSession(
                 focusMode = "AF-C",
                 focusArea = "Wide-L",
                 focusSubject = "People",
+                movieAfSpeed = NikonMovieAutofocus.SPEED_BASE,
+                movieAfSpeedApply = NikonMovieAutofocus.APPLY_BASE,
+                movieAfTrackingSensitivity = NikonMovieAutofocus.TRACKING_SENSITIVITY_BASE,
                 resolutionFrameRate = "6K · 25p",
                 codec = "R3D NE",
                 codecSelection = "R3D NE",
