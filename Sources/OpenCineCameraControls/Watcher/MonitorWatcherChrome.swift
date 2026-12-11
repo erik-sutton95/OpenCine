@@ -23,15 +23,29 @@ extension View {
 /// A relay token action, inline in watcher chrome or over the monitor picture.
 /// The host retains source and control admission and supplies the action.
 public struct MonitorWatcherControlKey<Palette: LiveChromePalette>: View {
-    private let title: LocalizedStringKey
+    private let title: Text
     private let accented: Bool
     private let holderName: String?
     private let prominent: Bool
     private let action: () -> Void
 
+    /// `title` is a key in the app's own String Catalog.
     public init(title: LocalizedStringKey, accented: Bool = false, holderName: String? = nil,
         prominent: Bool = true, palette: Palette.Type, action: @escaping () -> Void) {
-        self.title = title; self.accented = accented; self.holderName = holderName
+        self.init(text: Text(title), accented: accented, holderName: holderName, prominent: prominent,
+            action: action)
+    }
+
+    /// A title this module has already looked up in its own catalog.
+    init(text: String, accented: Bool = false, holderName: String? = nil,
+        prominent: Bool = true, palette: Palette.Type, action: @escaping () -> Void) {
+        self.init(text: Text(verbatim: text), accented: accented, holderName: holderName,
+            prominent: prominent, action: action)
+    }
+
+    private init(text: Text, accented: Bool, holderName: String?, prominent: Bool,
+        action: @escaping () -> Void) {
+        self.title = text; self.accented = accented; self.holderName = holderName
         self.prominent = prominent; self.action = action
     }
 
@@ -48,7 +62,7 @@ public struct MonitorWatcherControlKey<Palette: LiveChromePalette>: View {
         Button(action: action) {
             if prominent {
                 HStack(spacing: 8) {
-                    Text(title, bundle: .module)
+                    title
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .kerning(0.8)
                         .foregroundStyle(accented ? Palette.accent : Palette.text)
@@ -65,7 +79,7 @@ public struct MonitorWatcherControlKey<Palette: LiveChromePalette>: View {
                 .overlay(Capsule().strokeBorder(
                     accented ? Palette.accent : Palette.hairline, lineWidth: 1))
             } else {
-                Text(title, bundle: .module)
+                title
             }
         }
     }
@@ -159,14 +173,14 @@ public struct MonitorWatcherChrome<Palette: LiveChromePalette, Tools: View>: Vie
                             }
                         }
                     }
-                    MonitorWatcherControlKey(title: "Release", prominent: false, palette: palette) {
+                    MonitorWatcherControlKey(text: localized("Release"), prominent: false, palette: palette) {
                         interaction.cancel(); send(.releaseControl)
                     }
                     Button(value.context.recording ? localized("Stop REC") : localized("REC")) {
                         if let command = interaction.requestRecording(context: value.context, confirm: confirmRecording) { send(command) }
                     }.foregroundStyle(Palette.rec)
                 } else if value.canRequestControl {
-                    MonitorWatcherControlKey(title: value.controlRequested ? "Requested…" : "Request control",
+                    MonitorWatcherControlKey(text: value.controlRequested ? localized("Requested…") : localized("Request control"),
                         prominent: false, palette: palette) { send(.requestControl) }
                         .disabled(value.controlRequested)
                 }
