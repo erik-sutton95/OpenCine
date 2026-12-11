@@ -654,9 +654,9 @@ init SessionDropStormGuard()
 init SessionRecoveryDrive()
 init SessionRecoveryEpisode(port: SessionRecoveryEpisode.Port, attemptDeadline: SessionRecoveryEpisode.AttemptDeadline, timing: SessionRecoveryEpisode.Timing, changed: (SessionRecoveryEpisode.Snapshot, Foundation.UUID?) -> Swift.Void)
 init SessionRecoveryEpisode.AttemptDeadline(attempt: Swift.Duration, stages: [SessionRecoveryEpisode.Stage : Swift.Duration])
-init SessionRecoveryEpisode.Observation(ownsConnection: Swift.Bool?, progress: SessionRecoveryEpisode.Progress, stage: SessionRecoveryEpisode.Stage?, sourceAt: Foundation.TimeInterval?, presentedAt: Foundation.TimeInterval?)
+init SessionRecoveryEpisode.Observation(ownsConnection: Swift.Bool?, progress: SessionRecoveryEpisode.Progress, stage: SessionRecoveryEpisode.Stage?, sourceAt: Foundation.TimeInterval?, presentedAt: Foundation.TimeInterval?, cameraRecording: Swift.Bool, refusedWhileRecording: Swift.Bool)
 init SessionRecoveryEpisode.Port(observe: () -> SessionRecoveryEpisode.Observation, cleanup: (SessionRecoveryEpisode.Cleanup, SessionRecoveryEpisode.Attempt) -> Swift.Void, connect: (SessionRecoveryEpisode.Attempt) async throws -> Swift.Bool, currentRun: () -> Foundation.UUID?, retireRun: () -> Swift.Void, holder: ((SessionRecoveryEpisode.Attempt, Swift.Int) async -> Swift.String?)?)
-init SessionRecoveryEpisode.Snapshot(state: SessionRecoveryState, targetID: Swift.String?, holdsPicture: Swift.Bool, cardGraceElapsed: Swift.Bool, reconnecting: Swift.Bool)
+init SessionRecoveryEpisode.Snapshot(state: SessionRecoveryState, targetID: Swift.String?, holdsPicture: Swift.Bool, cardGraceElapsed: Swift.Bool, reconnecting: Swift.Bool, cameraRecording: Swift.Bool)
 init SessionRecoveryEpisode.Timing(monotonicNow: () -> _Concurrency.ContinuousClock.Instant, uptime: () -> Foundation.TimeInterval, wallNow: () -> Foundation.TimeInterval, sleep: (Swift.Duration) async throws -> Swift.Void, jitter: () -> Swift.Double)
 init SessionRecoveryPolicy(backoff: ReconnectBackoff, maxAutomaticAttempts: Swift.Int)
 init SettingOffer(_: OpenCineCore.SettingDescriptor)
@@ -1001,8 +1001,9 @@ static func RecordBlock.primary(_: some Swift.Collection<RecordBlock>) -> Record
 static func SceneFacePolicy.assignments(detections: [TrackingBox], previous: [TrackingBox], minIoU: Swift.Double, maxCenterDistance: Swift.Double?) -> [Swift.Int : Swift.Int]
 static func SceneFacePolicy.conceals(_: TrackingBox, _: TrackingBox) -> Swift.Bool
 static func SceneFacePolicy.dimmed(faces: [TrackingBox], hiding: TrackingBox?, occluder: TrackingBox?) -> [TrackingBox]
-static func SessionRecoveryCopy.detail(_: SessionRecoveryState, deviceName: Swift.String, dropSuspect: SessionDropSuspect?) -> Swift.String
-static func SessionRecoveryCopy.title(_: SessionRecoveryState) -> Swift.String
+static func SessionRecoveryCopy.detail(_: SessionRecoveryState, deviceName: Swift.String, dropSuspect: SessionDropSuspect?, cameraRecording: Swift.Bool) -> Swift.String
+static func SessionRecoveryCopy.stillRecordingNotice(deviceName: Swift.String) -> Swift.String
+static func SessionRecoveryCopy.title(_: SessionRecoveryState, cameraRecording: Swift.Bool) -> Swift.String
 static func SessionRecoveryPolicy.hasFreshPicture(attemptStartedAt: Swift.Double, now: Swift.Double, lastSourceFrameAt: Swift.Double?, lastPresentedAt: Swift.Double?, maxAge: Swift.Double) -> Swift.Bool
 static func SessionRecoveryPolicy.shouldBegin(_: SessionRecoveryTrigger) -> Swift.Bool
 static func ShootingMode.fromStatus(_: Swift.Int) -> ShootingMode?
@@ -1195,6 +1196,7 @@ static let SessionRecoveryDrive.cardGraceSeconds: Swift.Double
 static let SessionRecoveryEpisode.cardGraceSeconds: Swift.Double
 static let SessionRecoveryPolicy.automaticRecoveryBudgetSeconds: Swift.Double
 static let SessionRecoveryPolicy.monitor: SessionRecoveryPolicy
+static let SessionRecoveryPolicy.recordingProbeSeconds: Swift.Double
 static let ShootingMode.photoRawPocket3AndNano: Swift.UInt8
 static let TrackingBox.mimoMinimumSide: Swift.Double
 static let TrackingBox.minimumNormalizedSize: Swift.Double
@@ -1686,9 +1688,11 @@ var SessionRecoveryDrive.state: SessionRecoveryState
 var SessionRecoveryEpisode.Attempt.isCurrent: Swift.Bool
 var SessionRecoveryEpisode.AttemptDeadline.attempt: Swift.Duration
 var SessionRecoveryEpisode.AttemptDeadline.stages: [SessionRecoveryEpisode.Stage : Swift.Duration]
+var SessionRecoveryEpisode.Observation.cameraRecording: Swift.Bool
 var SessionRecoveryEpisode.Observation.ownsConnection: Swift.Bool?
 var SessionRecoveryEpisode.Observation.presentedAt: Foundation.TimeInterval?
 var SessionRecoveryEpisode.Observation.progress: SessionRecoveryEpisode.Progress
+var SessionRecoveryEpisode.Observation.refusedWhileRecording: Swift.Bool
 var SessionRecoveryEpisode.Observation.sourceAt: Foundation.TimeInterval?
 var SessionRecoveryEpisode.Observation.stage: SessionRecoveryEpisode.Stage?
 var SessionRecoveryEpisode.Port.cleanup: (SessionRecoveryEpisode.Cleanup, SessionRecoveryEpisode.Attempt) -> Swift.Void
@@ -1697,6 +1701,7 @@ var SessionRecoveryEpisode.Port.currentRun: () -> Foundation.UUID?
 var SessionRecoveryEpisode.Port.holder: (SessionRecoveryEpisode.Attempt, Swift.Int) async -> Swift.String?
 var SessionRecoveryEpisode.Port.observe: () -> SessionRecoveryEpisode.Observation
 var SessionRecoveryEpisode.Port.retireRun: () -> Swift.Void
+var SessionRecoveryEpisode.Snapshot.cameraRecording: Swift.Bool
 var SessionRecoveryEpisode.Snapshot.cardGraceElapsed: Swift.Bool
 var SessionRecoveryEpisode.Snapshot.holdsPicture: Swift.Bool
 var SessionRecoveryEpisode.Snapshot.reconnecting: Swift.Bool

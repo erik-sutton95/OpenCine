@@ -2551,9 +2551,11 @@ public final class com/opencapture/opencine/vocabulary/SessionRecoveryCopy {
 	public static final field INSTANCE Lcom/opencapture/opencine/vocabulary/SessionRecoveryCopy;
 	public static final field OPERATOR_MENU Ljava/lang/String;
 	public static final field RETRY_CONNECTION Ljava/lang/String;
-	public final fun detail (Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;Lcom/opencapture/opencine/vocabulary/SessionDropSuspect;)Ljava/lang/String;
-	public static synthetic fun detail$default (Lcom/opencapture/opencine/vocabulary/SessionRecoveryCopy;Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;Lcom/opencapture/opencine/vocabulary/SessionDropSuspect;ILjava/lang/Object;)Ljava/lang/String;
-	public final fun title (Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;)Ljava/lang/String;
+	public final fun detail (Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;Lcom/opencapture/opencine/vocabulary/SessionDropSuspect;Z)Ljava/lang/String;
+	public static synthetic fun detail$default (Lcom/opencapture/opencine/vocabulary/SessionRecoveryCopy;Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;Lcom/opencapture/opencine/vocabulary/SessionDropSuspect;ZILjava/lang/Object;)Ljava/lang/String;
+	public final fun stillRecordingNotice (Ljava/lang/String;)Ljava/lang/String;
+	public final fun title (Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Z)Ljava/lang/String;
+	public static synthetic fun title$default (Lcom/opencapture/opencine/vocabulary/SessionRecoveryCopy;Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;ZILjava/lang/Object;)Ljava/lang/String;
 }
 
 public abstract class com/opencapture/opencine/vocabulary/SessionRecoveryDecision {
@@ -2709,19 +2711,23 @@ public final class com/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Co
 
 public final class com/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Observation {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/Boolean;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Progress;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Stage;Ljava/lang/Long;Ljava/lang/Long;)V
-	public synthetic fun <init> (Ljava/lang/Boolean;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Progress;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Stage;Ljava/lang/Long;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/Boolean;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Progress;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Stage;Ljava/lang/Long;Ljava/lang/Long;ZZ)V
+	public synthetic fun <init> (Ljava/lang/Boolean;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Progress;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Stage;Ljava/lang/Long;Ljava/lang/Long;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/Boolean;
 	public final fun component2 ()Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Progress;
 	public final fun component3 ()Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Stage;
 	public final fun component4 ()Ljava/lang/Long;
 	public final fun component5 ()Ljava/lang/Long;
-	public final fun copy (Ljava/lang/Boolean;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Progress;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Stage;Ljava/lang/Long;Ljava/lang/Long;)Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Observation;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Observation;Ljava/lang/Boolean;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Progress;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Stage;Ljava/lang/Long;Ljava/lang/Long;ILjava/lang/Object;)Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Observation;
+	public final fun component6 ()Z
+	public final fun component7 ()Z
+	public final fun copy (Ljava/lang/Boolean;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Progress;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Stage;Ljava/lang/Long;Ljava/lang/Long;ZZ)Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Observation;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Observation;Ljava/lang/Boolean;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Progress;Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Stage;Ljava/lang/Long;Ljava/lang/Long;ZZILjava/lang/Object;)Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Observation;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCameraRecording ()Z
 	public final fun getOwnsConnection ()Ljava/lang/Boolean;
 	public final fun getPresentedAtMs ()Ljava/lang/Long;
 	public final fun getProgress ()Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Progress;
+	public final fun getRefusedWhileRecording ()Z
 	public final fun getSourceAtMs ()Ljava/lang/Long;
 	public final fun getStage ()Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Stage;
 	public fun hashCode ()I
@@ -2750,16 +2756,18 @@ public final class com/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Pr
 
 public final class com/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Snapshot {
 	public fun <init> ()V
-	public fun <init> (Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;ZZZ)V
-	public synthetic fun <init> (Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;ZZZZ)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;ZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Z
 	public final fun component4 ()Z
 	public final fun component5 ()Z
-	public final fun copy (Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;ZZZ)Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Snapshot;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Snapshot;Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;ZZZILjava/lang/Object;)Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Snapshot;
+	public final fun component6 ()Z
+	public final fun copy (Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;ZZZZ)Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Snapshot;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Snapshot;Lcom/opencapture/opencine/vocabulary/SessionRecoveryUi;Ljava/lang/String;ZZZZILjava/lang/Object;)Lcom/opencapture/opencine/vocabulary/SessionRecoveryEpisode$Snapshot;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCameraRecording ()Z
 	public final fun getCardGraceElapsed ()Z
 	public final fun getHoldsPicture ()Z
 	public final fun getReconnecting ()Z
@@ -2795,6 +2803,7 @@ public final class com/opencapture/opencine/vocabulary/SessionRecoveryPolicy {
 	public static final field ADVERTISEMENT_SCAN_BUDGET_MS J
 	public static final field AUTOMATIC_RECOVERY_BUDGET_MS J
 	public static final field Companion Lcom/opencapture/opencine/vocabulary/SessionRecoveryPolicy$Companion;
+	public static final field RECORDING_PROBE_MS J
 	public fun <init> ()V
 	public fun <init> (Lcom/opencapture/opencine/vocabulary/ReconnectBackoff;I)V
 	public synthetic fun <init> (Lcom/opencapture/opencine/vocabulary/ReconnectBackoff;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
