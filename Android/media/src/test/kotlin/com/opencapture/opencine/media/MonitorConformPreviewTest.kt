@@ -8,7 +8,8 @@ class MonitorConformPreviewTest {
         assertEquals(0.4, MonitorConformPreview.speed(60.0, 24.0))
         assertEquals("60 → 24 fps · 40%", MonitorConformPreview.label(60.0, 24.0))
         assertEquals(0.2, MonitorConformPreview.speed(120.0, 24.0))
-        assertEquals(MonitorConformPreview.targetRates, MonitorConformPreview.availability(MonitorConformPreview.Source(120.0)).targets)
+        assertEquals(MonitorConformPreview.targetRates + listOf(48.0, 50.0, 59.94, 60.0),
+            MonitorConformPreview.availability(MonitorConformPreview.Source(120.0)).targets)
         assertEquals(15.0, MonitorConformPreview.conformedDuration(6.0, MonitorConformPreview.speed(60.0, 24.0)))
     }
     @Test fun onlySlowerTargets() {
@@ -16,6 +17,12 @@ class MonitorConformPreviewTest {
         val twentyFour = MonitorConformPreview.availability(MonitorConformPreview.Source(24.0))
         assertEquals(MonitorConformPreview.Availability.NotHighFrameRate, twentyFour)
         assertFalse(twentyFour.isAvailable)
+    }
+    @Test fun a100pOr120pClipAlsoConformsTo50pAnd60pTimelines() {
+        assertEquals(listOf(48.0, 50.0, 59.94, 60.0),
+            MonitorConformPreview.availability(MonitorConformPreview.Source(100.0)).targets.takeLast(4))
+        assertTrue(60.0 in MonitorConformPreview.availability(MonitorConformPreview.Source(119.88)).targets)
+        assertEquals(MonitorConformPreview.targetRates, MonitorConformPreview.availability(MonitorConformPreview.Source(60.0)).targets)
     }
     @Test fun refusalsExplainWhy() {
         assertEquals(MonitorConformPreview.Availability.UnknownRate, MonitorConformPreview.availability(MonitorConformPreview.Source()))

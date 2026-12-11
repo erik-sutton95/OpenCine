@@ -4,6 +4,11 @@ import Foundation
 /// conformed to in the edit. Preview only; never rewrites the file.
 public enum MonitorConformPreview {
     public static let targetRates: [Double] = [23.976, 24, 25, 29.97, 30]
+    /// Timeline rates a 100p or 120p clip also conforms to: 50p and 60p timelines are a real
+    /// delivery standard. Like every target, only a slower one is offered.
+    public static let highFrameRateTargets: [Double] = [48, 50, 59.94, 60]
+    /// The capture rate from which ``highFrameRateTargets`` are offered (100p, with tolerance).
+    public static let highFrameRateFloor: Double = 99
     public static let rateTolerance: Double = 0.01
     public static let conformFloor: Double = 0.99
 
@@ -57,7 +62,8 @@ public enum MonitorConformPreview {
         guard let rate = source.captureRate, rate.isFinite, rate > 0 else { return .unknownRate }
         if source.isVariableFrameRate { return .variableRate }
         if source.isAlreadyConformed { return .alreadyConformed }
-        let targets = targetRates.filter { $0 < rate * conformFloor }
+        let offered = targetRates + (rate >= highFrameRateFloor ? highFrameRateTargets : [])
+        let targets = offered.filter { $0 < rate * conformFloor }
         return targets.isEmpty ? .notHighFrameRate : .available(targets)
     }
 

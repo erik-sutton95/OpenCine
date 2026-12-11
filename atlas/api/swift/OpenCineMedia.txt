@@ -1206,6 +1206,8 @@ static let MonitorBackdropRenderValues.minimumIntervalNanoseconds: Swift.UInt64
 static let MonitorConformPreview.audioLabel: Swift.String
 static let MonitorConformPreview.cinemaRates: [Swift.Double]
 static let MonitorConformPreview.conformFloor: Swift.Double
+static let MonitorConformPreview.highFrameRateFloor: Swift.Double
+static let MonitorConformPreview.highFrameRateTargets: [Swift.Double]
 static let MonitorConformPreview.rateTolerance: Swift.Double
 static let MonitorConformPreview.targetRates: [Swift.Double]
 static let MonitorDeliveryExportStore.shared: MonitorDeliveryExportStore
