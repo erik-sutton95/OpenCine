@@ -81,7 +81,10 @@ public object TimecodeJam {
     /** The line under the panel: how many cameras took the jam, and how close the verified ones read. */
     public fun summary(outcomes: List<TimecodeJamOutcome>): String {
         val jammed = outcomes.count { it.isJammed }
-        if (jammed == 0) return "No camera was ready to jam."
+        if (jammed == 0) {
+            val tried = outcomes.any { it !is TimecodeJamOutcome.Skipped }
+            return if (tried) "No camera took the jam." else "No camera was ready to jam."
+        }
         val noun = if (outcomes.size == 1) "camera" else "cameras"
         val spread = spreadFrames(outcomes)
         val suffix = when (spread) {

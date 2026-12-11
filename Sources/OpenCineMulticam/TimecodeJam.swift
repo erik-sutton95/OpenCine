@@ -60,7 +60,13 @@ public enum TimecodeJam {
     /// read to each other.
     public static func summary(_ outcomes: [TimecodeJamOutcome]) -> String {
         let jammed = outcomes.filter(\.isJammed).count
-        guard jammed > 0 else { return "No camera was ready to jam." }
+        guard jammed > 0 else {
+            let tried = outcomes.contains {
+                if case .skipped = $0 { return false }
+                return true
+            }
+            return tried ? "No camera took the jam." : "No camera was ready to jam."
+        }
         let noun = outcomes.count == 1 ? "camera" : "cameras"
         var line = "Jammed \(jammed) of \(outcomes.count) \(noun)"
         if let spread = spreadFrames(outcomes) {

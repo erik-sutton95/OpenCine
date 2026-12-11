@@ -72,6 +72,8 @@ summary	verified:3|verified:2	Jammed 2 of 2 cameras · within 1 frame
 summary	refused|verified:0	Jammed 1 of 2 cameras
 summary	mismatch|written	Jammed 1 of 2 cameras
 summary	skipped:recording|skipped:timecodeOff	No camera was ready to jam.
+summary	refused|skipped:recording	No camera took the jam.
+summary	mismatch	No camera took the jam.
 summary		No camera was ready to jam.
 run	mode=Free Run,start=01:00:00:00,phone=0	A:ready:24:ok:01:00:01:12:none|B:recording|C:ready:30:refuse|D:ready:25:ok:none:yes	A=verified 0|B=skipped recording|C=refused|D=stored	Jammed 2 of 4 cameras
 run	mode=Rec Run,start=10:00:00:29,phone=0	A:ready:24:ok:10:00:00:23:yes|B:ready:30:ok:10:00:00:29:yes|C:timecodeOff	A=verified 0|B=verified 0|C=skipped timecodeOff	Jammed 2 of 3 cameras · on the same frame
