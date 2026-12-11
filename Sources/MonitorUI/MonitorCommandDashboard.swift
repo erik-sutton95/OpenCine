@@ -334,11 +334,11 @@
         var body: some View {
             HStack(spacing: 10) {
                 CommandStatusBlock(
-                    label: "Temp", value: health.temperature,
+                    label: localized("Temp"), value: health.temperature,
                     color: health.temperatureOk ? MonitorTheme.linkHealthColor(.stable) : MonitorTheme.text)
-                CommandStatusBlock(label: "Storage", value: health.storage)
-                CommandStatusBlock(label: "Camera", value: health.camera)
-                CommandStatusBlock(label: "Lens", value: health.lens)
+                CommandStatusBlock(label: localized("Storage"), value: health.storage)
+                CommandStatusBlock(label: localized("Camera"), value: health.camera)
+                CommandStatusBlock(label: localized("Lens"), value: health.lens)
                 Spacer(minLength: 4)
                 // The trailing chip keeps its natural size; the status blocks scale down first.
                 trailing
@@ -418,7 +418,7 @@
             }
             .overlay(alignment: .bottom) {
                 if !atBottom {
-                    Text("MORE ⌄")
+                    Text("MORE ⌄", bundle: .module)
                         .font(MonitorTheme.font(CGFloat(MonitorReadoutTypography.labelSize), weight: .semibold))
                         .foregroundStyle(MonitorTheme.muted)
                         .tracking(CGFloat(MonitorReadoutTypography.labelTracking))
@@ -426,7 +426,7 @@
                         .padding(.bottom, 2)
                         .allowsHitTesting(false)
                         .transition(.opacity)
-                        .accessibilityLabel("More command controls below. Swipe up to reveal them.")
+                        .accessibilityLabel(localized("More command controls below. Swipe up to reveal them."))
                         .accessibilityIdentifier("monitor.command.more")
                 }
             }
@@ -547,7 +547,7 @@
             }
             .frame(height: MonitorCommandGridLayout.heroHeight(portrait: portrait))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Timecode")
+            .accessibilityLabel(localized("Timecode"))
             .accessibilityValue(hero.commandHeroAccessibilityValue)
             .accessibilityIdentifier("monitor.command.hero")
         }

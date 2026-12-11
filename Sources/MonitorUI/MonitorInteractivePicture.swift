@@ -224,9 +224,9 @@ private struct MonitorPictureZoomActions: ViewModifier {
             content.accessibilityElement()
                 .accessibilityLabel(label)
                 .accessibilityValue(String(format: "Zoom %.1fx", locale: Locale(identifier: "en_US_POSIX"), Double(scale)))
-                .accessibilityAction(named: "Zoom in") { zoom(1.5) }
-                .accessibilityAction(named: "Zoom out") { zoom(1 / 1.5) }
-                .accessibilityAction(named: "Reset zoom") { zoom(nil) }
+                .accessibilityAction(named: localized("Zoom in")) { zoom(1.5) }
+                .accessibilityAction(named: localized("Zoom out")) { zoom(1 / 1.5) }
+                .accessibilityAction(named: localized("Reset zoom")) { zoom(nil) }
         } else {
             content
         }

@@ -40,7 +40,7 @@
                         separator: category.id != categories.first?.id
                     ) { onSelect(category.id) }
                     .fixedSize(horizontal: !vertical, vertical: false)
-                    .accessibilityLabel("Show \(category.title) media")
+                    .accessibilityLabel(localized("Show \(category.title) media"))
                     .accessibilityIdentifier("monitor.media.category.\(category.id)")
                 }
             }
@@ -68,8 +68,8 @@
         public var body: some View {
             HStack(spacing: 6) {
                 HStack(spacing: 2) {
-                    layoutButton(.grid, icon: .layoutGrid, label: "Grid view")
-                    layoutButton(.list, icon: .menu, label: "List view")
+                    layoutButton(.grid, icon: .layoutGrid, label: localized("Grid view"))
+                    layoutButton(.list, icon: .menu, label: localized("List view"))
                 }
                 .padding(3)
                 .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 9))
@@ -83,7 +83,7 @@
             }
             .fixedSize()
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Media layout and thumbnail size")
+            .accessibilityLabel(localized("Media layout and thumbnail size"))
             .accessibilityIdentifier("monitor.media.displayControls")
         }
 
@@ -122,7 +122,7 @@
                         in: RoundedRectangle(cornerRadius: 7))
             }
             .buttonStyle(MonitorButtonStyle())
-            .accessibilityLabel("\(size.rawValue.capitalized) thumbnails")
+            .accessibilityLabel(localized("\(size.rawValue.capitalized) thumbnails"))
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("monitor.media.thumbnail.\(size.rawValue)")
         }
@@ -145,7 +145,7 @@
             Button(action: action) {
                 HStack(spacing: 7) {
                     MonitorIcon.listFilter.view().frame(width: 13, height: 13)
-                    Text("Filter").font(MonitorTheme.font(10.5, weight: .semibold)).lineLimit(1)
+                    Text("Filter", bundle: .module).font(MonitorTheme.font(10.5, weight: .semibold)).lineLimit(1)
                     if activeCount > 0 {
                         Text("\(activeCount)")
                             .font(MonitorTheme.font(10.5, weight: .semibold))
@@ -158,8 +158,8 @@
                     in: RoundedRectangle(cornerRadius: 9))
             }
             .buttonStyle(MonitorButtonStyle())
-            .accessibilityLabel("Filter library")
-            .accessibilityValue(activeCount == 0 ? "Off" : "\(activeCount) active")
+            .accessibilityLabel(localized("Filter library"))
+            .accessibilityValue(activeCount == 0 ? localized("Off") : localized("\(String(activeCount)) active"))
             .accessibilityAddTraits(on ? .isSelected : [])
             .accessibilityIdentifier("monitor.media.filter")
         }

@@ -1,5 +1,6 @@
 package com.opencapture.monitorui.settings
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.opencapture.monitorui.MonitorPalette
 import com.opencapture.monitorui.MonitorTypography
+import com.opencapture.monitorui.R
 import kotlinx.coroutines.delay
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -127,7 +129,7 @@ private val DisplayShape = RoundedCornerShape(12.dp)
 /** Actual common Display section assembly over typed values and actions. */
 @Composable
 public fun MonitorDisplaySettings(
-    layoutTitle: String = "Layout For",
+    layoutTitle: String = stringResource(R.string.monitor_layout_for),
     layoutHelp: String,
     choices: List<MonitorDisplayChoice>,
     selection: String,

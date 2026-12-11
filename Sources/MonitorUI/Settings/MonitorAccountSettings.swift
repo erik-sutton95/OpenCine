@@ -21,7 +21,7 @@ public struct MonitorAccountSettings: View {
 
     public init(title: String, help: String, state: MonitorAccountState,
         signIn: (() -> Void)? = nil, signOut: (() -> Void)? = nil,
-        statusLabel: String? = nil, signInTitle: String = "Sign in", signOutTitle: String = "Log out",
+        statusLabel: String? = nil, signInTitle: String = localized("Sign in"), signOutTitle: String = localized("Log out"),
         busyLabel: String? = nil, errorMessage: String? = nil, pillActions: Bool = false) {
         self.title = title; self.help = help; self.state = state
         self.signIn = signIn; self.signOut = signOut
@@ -39,15 +39,15 @@ public struct MonitorAccountSettings: View {
                     }
                 } else { switch state {
                 case .notConfigured:
-                    MonitorSettingsValueText(value: statusLabel ?? "Not configured")
+                    MonitorSettingsValueText(value: statusLabel ?? localized("Not configured"))
                 case .connecting:
                     ProgressView().controlSize(.small).tint(MonitorTheme.accent)
                 case .signedOut:
                     if let signIn { action(signInTitle, signIn) }
-                    else { MonitorSettingsValueText(value: statusLabel ?? "Signed out") }
+                    else { MonitorSettingsValueText(value: statusLabel ?? localized("Signed out")) }
                 case .signedIn:
                     if let signOut { action(signOutTitle, signOut) }
-                    else { MonitorSettingsValueText(value: statusLabel ?? "Connected") }
+                    else { MonitorSettingsValueText(value: statusLabel ?? localized("Connected")) }
                 case .attention:
                     if let signIn { action(signInTitle, signIn) }
                     else if let statusLabel { MonitorSettingsValueText(value: statusLabel) }

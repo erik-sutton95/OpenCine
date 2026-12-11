@@ -1,6 +1,7 @@
 package com.opencapture.monitorui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.res.stringResource
 import kotlin.math.hypot
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -397,7 +398,7 @@ private fun BoxScope.MonitorZoomRampFallback(presets: MonitorZoomPresetControls,
         .pointerInput(Unit) { detectTapGestures { } }
         .testTag("monitor.zoom.ramp.panel")
         .padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("PRESET RAMP  $current", style = MonitorTypography.text(9f, FontWeight.SemiBold), maxLines = 1)
+        Text(stringResource(R.string.monitor_preset_ramp_x, current), style = MonitorTypography.text(9f, FontWeight.SemiBold), maxLines = 1)
         MonitorValueDrum(options, current, onDetent = onDetent) { label ->
             options.indexOf(label).takeIf { it >= 0 }?.let { presets.onRamp(MonitorZoomPresets.RAMP_CHOICES[it]) }
         }
