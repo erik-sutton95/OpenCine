@@ -72,13 +72,20 @@ public enum ConnectionProgressCopy {
     ///   it on your network" and "check your network and try again" both send an operator to go
     ///   and inspect a thing this attempt never touches. `nil` keeps the network wording, which is
     ///   right for every path that has one.
+    /// - Parameter pairingCode: the code the camera's pairing challenge carried, where one was
+    ///   read. The app accepts the request itself, so the Confirm on the body is the real gate;
+    ///   the code on the pairing steps lets the operator check that the request the camera shows
+    ///   is this phone's when two phones pair on one set (#444). `nil` or blank keeps the line
+    ///   without a code.
     public static func statusDetail(
         phase: CameraConnectionPhase,
         deviceName: String,
         friendlyError: String?,
-        path: CameraPath.Kind? = nil
+        path: CameraPath.Kind? = nil,
+        pairingCode: String? = nil
     ) -> String {
         let overCable = path == .usbC || path == .hdmiCapture
+        let code = pairingCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         switch phase {
         case .idle:
             return ""
@@ -93,8 +100,15 @@ public enum ConnectionProgressCopy {
         case .handshaking:
             return "Establishing a secure link with \(deviceName)."
         case .pairing:
+            if !code.isEmpty {
+                return "Check that \(deviceName) shows code \(code), then confirm the request there."
+            }
             return "Confirm the pairing request on \(deviceName)."
         case .confirmOnCamera:
+            if !code.isEmpty {
+                return
+                    "Check that \(deviceName) shows code \(code), then tap “Confirm” there. It will restart its Wi‑Fi, then this phone reconnects."
+            }
             return
                 "Tap “Confirm” on \(deviceName). It will restart its Wi‑Fi, then this phone reconnects."
         case .preparingLiveView:

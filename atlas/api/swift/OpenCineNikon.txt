@@ -1815,7 +1815,7 @@ static func ConnectAttemptDiagnostic.pairingDecision(policy: ZCameraOperationPol
 static func ConnectAttemptDiagnostic.sanitizedSummary(_: Swift.String) -> Swift.String?
 static func ConnectionProgressCopy.resolveDisplayName(rawName: Swift.String, savedCamera: PTPIPSavedCameraRecord?) -> Swift.String
 static func ConnectionProgressCopy.resolvePhase(isProgressPresented: Swift.Bool, explicitPhase: CameraConnectionPhase, isEstablishingConnection: Swift.Bool, isPairing: Swift.Bool, isPreparingLiveView: Swift.Bool, isConnected: Swift.Bool, showsFailure: Swift.Bool, isAwaitingBody: Swift.Bool) -> CameraConnectionPhase
-static func ConnectionProgressCopy.statusDetail(phase: CameraConnectionPhase, deviceName: Swift.String, friendlyError: Swift.String?, path: CameraPath.Kind?) -> Swift.String
+static func ConnectionProgressCopy.statusDetail(phase: CameraConnectionPhase, deviceName: Swift.String, friendlyError: Swift.String?, path: CameraPath.Kind?, pairingCode: Swift.String?) -> Swift.String
 static func ConnectionProgressCopy.statusTitle(phase: CameraConnectionPhase, isUSB: Swift.Bool) -> Swift.String
 static func DeviceUSBConnector.connector(forModel: Swift.String) -> DeviceUSBConnector
 static func DiscoveredCamera.isUSBHostKey(_: Swift.String) -> Swift.Bool
