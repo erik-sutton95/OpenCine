@@ -255,11 +255,16 @@ case NikonMemberRepair.WaitReason.takenOver
 case NikonMonitorRelayCommand.focusPoint(Swift.Int, Swift.Int, Swift.Int, Swift.Int)
 case NikonMonitorRelayCommand.pickerValue(Swift.String, Swift.String)
 case NikonMonitorRelayCommand.toggleRecording
+case NikonMonitorRelayLook.DecodeError.cubeLengthMismatch(Swift.Int, Swift.Int)
+case NikonMonitorRelayLook.DecodeError.malformedHeader
+case NikonMonitorRelayLook.DecodeError.truncated
+case NikonMonitorRelayLook.DecodeError.unsupportedSize(Swift.Int)
 case NikonMonitorRelayProtocol.Kind.command
 case NikonMonitorRelayProtocol.Kind.controlToken
 case NikonMonitorRelayProtocol.Kind.frame
 case NikonMonitorRelayProtocol.Kind.hello
 case NikonMonitorRelayProtocol.Kind.joinDenied
+case NikonMonitorRelayProtocol.Kind.look
 case NikonMonitorRelayProtocol.Kind.releaseControl
 case NikonMonitorRelayProtocol.Kind.requestControl
 case NikonMonitorRelayProtocol.Kind.state
@@ -767,9 +772,10 @@ enum NikonMemberRepair.WaitReason: Equatable, Hashable, Sendable
 enum NikonMemberTiming
 enum NikonMonitorColorProfile
 enum NikonMonitorRelayCommand: Decodable, Encodable, Equatable, Sendable
+enum NikonMonitorRelayLook.DecodeError: Equatable, Error, Sendable
 enum NikonMonitorRelayProtocol
 enum NikonMonitorRelayProtocol.FrameCodec
-enum NikonMonitorRelayProtocol.Kind: Equatable, Hashable, RawRepresentable, Sendable
+enum NikonMonitorRelayProtocol.Kind: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum NikonMonitorRuntime.PreviewEvent: Sendable
 enum NikonMovieTone: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum NikonMovieToneCapability
@@ -1116,6 +1122,7 @@ func NikonMonitorLink.startLiveView() async throws -> ()
 func NikonMonitorLink.stopLiveView() async -> ()
 func NikonMonitorLink.supportsProperty(_: PTPPropertyCode) -> Swift.Bool
 func NikonMonitorRelayFrameMetadata.carryingVideo(codec: Swift.Int, isKeyframe: Swift.Bool, parameterSets: [Foundation.Data]?) -> NikonMonitorRelayFrameMetadata
+func NikonMonitorRelayLook.encoded() -> Foundation.Data
 func NikonMonitorRelayState.encode(to: any Swift.Encoder) throws -> ()
 func NikonMonitorRuntime.admits(_: NikonCommandAdmission) -> Swift.Bool
 func NikonMonitorRuntime.bootstrapProperties(initial: PTPCameraPropertySnapshot, receive: (NikonBootstrapObservation) -> Swift.Void) async -> ()
@@ -1315,8 +1322,9 @@ init NikonMonitorRelayFrameMetadata(timecode: Timecode?, isRecording: Swift.Bool
 init NikonMonitorRelayFrameMetadata.Box(centerX: Swift.Int, centerY: Swift.Int, width: Swift.Int, height: Swift.Int)
 init NikonMonitorRelayFrameMetadata.Focus(coordinateWidth: Swift.Int, coordinateHeight: Swift.Int, focusResult: Swift.Int, subjectDetectionActive: Swift.Bool, trackingAFActive: Swift.Bool, selectedBoxIndex: Swift.Int?, boxes: [NikonMonitorRelayFrameMetadata.Box])
 init NikonMonitorRelayFrameMetadata.Sound(peakLeft: Swift.Int, peakRight: Swift.Int, currentLeft: Swift.Int, currentRight: Swift.Int)
-init NikonMonitorRelayHello(version: Swift.Int, hostName: Swift.String, cameraName: Swift.String?, passcode: Swift.String?, codecs: [Swift.String]?, watcherID: Swift.String?)
+init NikonMonitorRelayHello(version: Swift.Int, hostName: Swift.String, cameraName: Swift.String?, passcode: Swift.String?, codecs: [Swift.String]?, watcherID: Swift.String?, revision: Swift.Int?)
 init NikonMonitorRelayJoinDenied(reason: Swift.String, passcodeRequired: Swift.Bool)
+init NikonMonitorRelayLook(builtInID: Swift.String?, name: Swift.String, cube: OpenCineMedia.CubeLUT?)
 init NikonMonitorRelayState(from: any Swift.Decoder) throws
 init NikonMonitorRelayState(recordState: RecordState, resolutionFrameRate: Swift.String, codec: Swift.String, media: Swift.String, liveFPS: Swift.String, cameraBatteryPercent: Swift.Int, cameraName: Swift.String, lens: Swift.String, temperature: Swift.String, values: [NikonMonitorRelayState.Value], mediaStatus: MediaStatus?, isRecording: Swift.Bool, allowsControlRequests: Swift.Bool?)
 init NikonMonitorRelayState(recordState: RecordState, resolutionFrameRate: Swift.String, codec: Swift.String, media: Swift.String, liveFPS: Swift.String, cameraBatteryPercent: Swift.Int, cameraName: Swift.String, lens: Swift.String, temperature: Swift.String, values: [NikonMonitorRelayState.Value], mediaStatus: MediaStatus?, isRecording: Swift.Bool, allowsControlRequests: Swift.Bool?, batteryReading: OpenCineCore.BatteryReading?, batteryExhausted: Swift.Bool?)
@@ -1618,10 +1626,14 @@ let NikonMonitorRelayHello.cameraName: Swift.String?
 let NikonMonitorRelayHello.codecs: [Swift.String]?
 let NikonMonitorRelayHello.hostName: Swift.String
 let NikonMonitorRelayHello.passcode: Swift.String?
+let NikonMonitorRelayHello.revision: Swift.Int?
 let NikonMonitorRelayHello.version: Swift.Int
 let NikonMonitorRelayHello.watcherID: Swift.String?
 let NikonMonitorRelayJoinDenied.passcodeRequired: Swift.Bool
 let NikonMonitorRelayJoinDenied.reason: Swift.String
+let NikonMonitorRelayLook.builtInID: Swift.String?
+let NikonMonitorRelayLook.cube: OpenCineMedia.CubeLUT?
+let NikonMonitorRelayLook.name: Swift.String?
 let NikonMonitorRelayState.Value.label: Swift.String
 let NikonMonitorRelayState.Value.value: Swift.String
 let NikonMonitorRelayState.batteryExhausted: Swift.Bool?
@@ -2074,6 +2086,7 @@ static func NikonMediaPhotoSizeClass.ranking(among: some Swift.Sequence<Swift.UI
 static func NikonMediaResolutionBucket.classify(filename: Swift.String, pixelWidth: Swift.UInt32?, sourcePixelWidth: Swift.UInt32?) -> NikonMediaResolutionBucket?
 static func NikonMediaResolutionBucket.from(pixelWidth: Swift.UInt32) -> NikonMediaResolutionBucket?
 static func NikonMediaResolutionBucket.fromFilename(_: Swift.String) -> NikonMediaResolutionBucket?
+static func NikonMonitorRelayLook.decode(_: Foundation.Data) throws -> NikonMonitorRelayLook
 static func NikonMonitorRelayState.==(_: NikonMonitorRelayState, _: NikonMonitorRelayState) -> Swift.Bool
 static func NikonMovieAutofocus.applyCode(label: Swift.String) -> Swift.UInt8?
 static func NikonMovieAutofocus.isWritable(isRecording: Swift.Bool) -> Swift.Bool
@@ -2403,10 +2416,15 @@ static let NikonMemberTiming.reopenSpacing: Swift.Duration
 static let NikonMonitorColorProfile.log3G10Rec709: OpenCineMedia.MonitorLogDisplayTransform
 static let NikonMonitorColorProfile.nLogRec709: OpenCineMedia.MonitorLogDisplayTransform
 static let NikonMonitorColorProfile.rec709LookCurves: [OpenCineMedia.MonitorTransfer : [Swift.Double]]
+static let NikonMonitorRelayLook.cubeSizeRange: Swift.ClosedRange<Swift.Int>
+static let NikonMonitorRelayLook.off: NikonMonitorRelayLook
 static let NikonMonitorRelayProtocol.FrameCodec.hevc: Swift.Int
 static let NikonMonitorRelayProtocol.FrameCodec.jpeg: Swift.Int
+static let NikonMonitorRelayProtocol.lookRevision: Swift.Int
 static let NikonMonitorRelayProtocol.maximumPayloadBytes: Swift.Int
+static let NikonMonitorRelayProtocol.messageKinds: Swift.Set<Swift.UInt8>
 static let NikonMonitorRelayProtocol.presenceTCPPort: Swift.UInt16
+static let NikonMonitorRelayProtocol.revision: Swift.Int
 static let NikonMonitorRelayProtocol.servedCameraTXTKey: Swift.String
 static let NikonMonitorRelayProtocol.serviceType: Swift.String
 static let NikonMonitorRelayProtocol.version: Swift.Int
@@ -2577,6 +2595,7 @@ struct NikonMonitorRelayFrameMetadata.Sound: Decodable, Encodable, Equatable, Se
 struct NikonMonitorRelayFrameMetadata: Decodable, Encodable, Equatable, Sendable
 struct NikonMonitorRelayHello: Decodable, Encodable, Equatable, Sendable
 struct NikonMonitorRelayJoinDenied: Decodable, Encodable, Equatable, Sendable
+struct NikonMonitorRelayLook: Equatable, Sendable
 struct NikonMonitorRelayState.Value: Decodable, Encodable, Equatable, Sendable
 struct NikonMonitorRelayState: Decodable, Encodable, Equatable, Sendable
 struct NikonMovieAutofocus: Equatable, Sendable
@@ -2821,6 +2840,7 @@ var NikonMemberOpenResult.link: Link?
 var NikonMemberOpenResult.refusal: NikonMemberOpenRefusal?
 var NikonMonitorLink.serialNumber: Swift.String
 var NikonMonitorRelayHello.acceptsHEVC: Swift.Bool
+var NikonMonitorRelayLook.isOff: Swift.Bool
 var NikonMonitorRelayState.allowsControlRequests: Swift.Bool?
 var NikonMonitorRuntime.hasBackgroundPumps: Swift.Bool
 var NikonMonitorRuntime.hasQueuedCommands: Swift.Bool
