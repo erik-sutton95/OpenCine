@@ -651,7 +651,7 @@ init MonitorStatusPresentation(recording: Swift.Bool?, elapsedSeconds: Swift.Int
 init MonitorSystemControlsVisibility(lock: Swift.Bool, settings: Swift.Bool, media: Swift.Bool, record: Swift.Bool, display: Swift.Bool)
 init MonitorTelemetryPadding(contentWidth: Swift.Double, availableWidth: Swift.Double, preferredWidth: Swift.Double, minimumTarget: Swift.Double, scale: Swift.Double)
 init MonitorToolUsage(scores: [Swift.String : Swift.Double], counts: [Swift.String : Swift.Int], lastUsed: [Swift.String : Swift.Double], clock: Swift.Double)
-init MonitorTrafficLightsOptions(compensation: OpenCineMedia.MonitorCrushClipCompensation, scale: Swift.Double, position: MonitorScopeStoredCenter?, positionPortrait: MonitorScopeStoredCenter?)
+init MonitorTrafficLightsOptions(compensation: OpenCineMedia.MonitorCrushClipCompensation, scale: Swift.Double, position: MonitorScopeStoredCenter?, positionPortrait: MonitorScopeStoredCenter?, display: OpenCineMedia.MonitorTrafficLightsDisplay?)
 init MonitorVectorscopeOptions(from: any Swift.Decoder) throws
 init MonitorVectorscopeOptions(zoom: MonitorVectorscopeZoom, brightness: Swift.Int, scale: Swift.Double, hasCustomScale: Swift.Bool, storedCenter: MonitorScopeStoredCenter?, storedCenterPortrait: MonitorScopeStoredCenter?)
 init MonitorWatcherChoice(id: Swift.Int, title: Swift.String)
@@ -2002,6 +2002,7 @@ var MonitorToolUsage.counts: [Swift.String : Swift.Int]
 var MonitorToolUsage.lastUsed: [Swift.String : Swift.Double]
 var MonitorToolUsage.scores: [Swift.String : Swift.Double]
 var MonitorTrafficLightsOptions.compensation: OpenCineMedia.MonitorCrushClipCompensation
+var MonitorTrafficLightsOptions.display: OpenCineMedia.MonitorTrafficLightsDisplay?
 var MonitorTrafficLightsOptions.position: MonitorScopeStoredCenter?
 var MonitorTrafficLightsOptions.positionPortrait: MonitorScopeStoredCenter?
 var MonitorTrafficLightsOptions.scale: Swift.Double

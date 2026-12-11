@@ -197,13 +197,13 @@ import Testing
         looks.sourceTransfer = nil
         let state = MonitorAssistState(
             looks: looks, storage: defaults, keys: keys, cleanPinCases: allowed)
+        // False colour and zebra never stack (#470), so each waits in turn.
         state.toggle(.falseColor)
-        state.toggle(.zebra)
         state.toggle(.peaking)
         state.nudgeLUTExposure(1)
         #expect(!state.sourceCurveKnown)
-        #expect(state.falseColor && state.zebra && state.lutExposureStops == 1)
-        #expect(!state.effects.falseColor && !state.effects.zebra && state.effects.peaking)
+        #expect(state.falseColor && state.lutExposureStops == 1)
+        #expect(!state.effects.falseColor && state.effects.peaking)
         #expect(!state.offers(.falseColor) && !state.offers(.zebra))
         #expect(state.offers(.peaking) && state.offers(.lut) && state.offers(.waveform))
         let cube = try #require(looks.cube)
@@ -212,15 +212,95 @@ import Testing
 
         looks.sourceTransfer = .dlog
         #expect(state.sourceCurveKnown)
-        #expect(state.effects.falseColor && state.effects.zebra)
+        #expect(state.effects.falseColor)
         #expect(state.offers(.falseColor) && state.offers(.zebra))
         #expect(state.exportCube(bakeExposure: true)
             == cube.preparedForExport(bakeExposure: true, stops: 1, transfer: .rec709))
+
+        looks.sourceTransfer = nil
+        state.toggle(.zebra)
+        #expect(state.zebra && !state.effects.zebra && state.effects.peaking)
+        looks.sourceTransfer = .dlog
+        #expect(state.effects.zebra && !state.effects.falseColor)
     }
 
     /// The curve-reading tools are exactly false colour and zebra; every other tool is offered alike.
     @Test func onlyFalseColourAndZebraReadTheSourceCurve() {
         #expect(MonitorAssistSelection.readsSourceCurve == [.falseColor, .zebra])
+    }
+
+    /// #470. Kotlin mirror: MonitorAssistStateBehaviorTest `falseColourAndZebraNeverStack`.
+    @Test func falseColourAndZebraNeverStackWhilePeakingStaysIndependent() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let state = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        state.toggle(.peaking)
+        state.toggle(.zebra)
+        #expect(state.zebra && state.peaking)
+        state.toggle(.falseColor)
+        #expect(state.falseColor && !state.zebra && state.peaking)
+        #expect(state.effects.falseColor && !state.effects.zebra)
+        state.toggle(.zebra)
+        #expect(state.zebra && !state.falseColor && state.peaking)
+        // Turning one off leaves the other off: nothing comes back on its own.
+        state.toggle(.zebra)
+        #expect(!state.zebra && !state.falseColor)
+        // Playback keeps its own set under the same rule.
+        state.togglePlayback(.falseColor)
+        state.togglePlayback(.zebra)
+        #expect(state.isPlaybackVisible(.zebra) && !state.isPlaybackVisible(.falseColor))
+        let reloaded = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(!reloaded.falseColor && !reloaded.zebra && reloaded.peaking)
+    }
+
+    /// #470: a mid-grey zebra stripes the source's calibrated 18% level, which moves with the
+    /// curve and its clip ceiling; the manual level stays for skin. Kotlin mirror:
+    /// MonitorAssistStateBehaviorTest `midGreyZebraFollowsTheCalibratedGrey`.
+    @Test func midGreyZebraFollowsTheCalibratedGreyAndPersists() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let looks = StateTestLooks()
+        looks.transfer = .log3G10
+        looks.referenceClipByte = 180
+        let state = MonitorAssistState(
+            looks: looks, storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(state.zebraMidtoneTarget == .level && state.zebraMidtoneColor == .amber)
+        #expect(state.effects.zebraMidtoneIRE == 55)
+        state.setZebraMidtoneTarget(.middleGray)
+        #expect(state.zebraMidtoneColor == .green)
+        let grey = ScopeDisplayScale.monitorPercent(
+            MonitorTransfer.log3G10.middleGrayEncoded, transfer: .log3G10, clipByte: 180)
+        #expect(abs(state.effects.zebraMidtoneIRE - grey) < 0.0001)
+        #expect(state.effects.zebraMidtoneColor == .green)
+        // Grey is pinned at its paper level on the WAVE axis: the clip ceiling leaves it, a
+        // different curve moves it.
+        looks.referenceClipByte = 145
+        #expect(abs(state.effects.zebraMidtoneIRE - grey) < 0.0001)
+        looks.transfer = .rec709
+        let rec709Grey = MonitorZebraMidtoneTarget.middleGrayIRE(transfer: .rec709, clipByte: 255)
+        #expect(abs(rec709Grey - 40.9) < 0.1 && abs(grey - rec709Grey) > 5)
+        #expect(abs(state.effects.zebraMidtoneIRE - rec709Grey) < 0.0001)
+        // The manual level is kept for the switch back, with an operator colour kept too.
+        #expect(state.zebraMidtoneIRE == 55)
+        state.zebraMidtoneColor = .cyan
+        state.persist()
+        let reloaded = MonitorAssistState(
+            looks: looks, storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(reloaded.zebraMidtoneTarget == .middleGray && reloaded.zebraMidtoneColor == .cyan)
+        reloaded.setZebraMidtoneTarget(.level)
+        #expect(reloaded.zebraMidtoneColor == .cyan && reloaded.effects.zebraMidtoneIRE == 55)
+        // Settings saved before the choice decode as the level.
+        let stored = try #require(defaults.data(forKey: "assist"))
+        var object = try #require(try JSONSerialization.jsonObject(with: stored) as? [String: Any])
+        object["zebraMidtoneTarget"] = nil
+        defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
+        #expect(
+            MonitorAssistState(looks: looks, storage: defaults, keys: keys, cleanPinCases: allowed)
+                .zebraMidtoneTarget == .level)
     }
 
     @Test func explicitToggleSideEffectObservesDonorLiveAndPlaybackPersistenceOrder() throws {
