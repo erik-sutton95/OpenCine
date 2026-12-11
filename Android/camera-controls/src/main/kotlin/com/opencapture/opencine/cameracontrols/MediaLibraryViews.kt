@@ -291,6 +291,7 @@ fun MediaFilterPopup(
     storage: com.opencapture.monitorui.MonitorMediaStorageChoices? = null,
     hasActiveFilters: Boolean = false,
     dialog: Boolean = false,
+    session: com.opencapture.monitorui.MonitorMediaSessionChoices? = null,
 ) {
     var pickingDate by remember { mutableStateOf<MediaDatePickerAction?>(null) }
     fun pick(start: Boolean) {
@@ -317,7 +318,7 @@ fun MediaFilterPopup(
                 storage = storage, hasActiveFilters = hasActiveFilters,
                 chipLayout = if (dialog) com.opencapture.monitorui.MonitorMediaFilterChipLayout.HORIZONTAL_SCROLL
                     else com.opencapture.monitorui.MonitorMediaFilterChipLayout.PLATFORM_DEFAULT,
-                showsInlineClear = !dialog,
+                showsInlineClear = !dialog, session = session,
             )
     }
     if (dialog) {
@@ -519,6 +520,7 @@ class MediaLibraryFilterState(
     val storage: com.opencapture.monitorui.MonitorMediaStorageChoices? = null,
     val hasActiveFilters: Boolean = false,
     val dialog: Boolean = false,
+    val session: com.opencapture.monitorui.MonitorMediaSessionChoices? = null,
 )
 
 /** The page's commands, routed to the app's library owner. */
@@ -668,6 +670,7 @@ fun MediaLibraryPage(
                 dateEdit = { actions.dateEdit(it, filter.dateStartKey, filter.dateEndKey) },
                 photoSizes = filter.photoSizes, dateWindows = filter.dateWindows,
                 storage = filter.storage, hasActiveFilters = filter.hasActiveFilters, dialog = filter.dialog,
+                session = filter.session,
             )
         }
 

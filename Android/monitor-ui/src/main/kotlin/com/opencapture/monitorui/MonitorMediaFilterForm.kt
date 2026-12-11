@@ -67,6 +67,25 @@ data class MonitorMediaStorageChoices(
     val onToggle: (String) -> Unit,
 )
 
+/**
+ * A tethered review session row: an exclusive scope (this session or all media), Follow Latest,
+ * and an optional action that starts a new session. The host owns all three.
+ */
+@Immutable
+data class MonitorMediaSessionChoices(
+    val options: List<MonitorMediaFilterChoice>,
+    val selectedId: String?,
+    val followsLatest: Boolean,
+    val onSelect: (String) -> Unit,
+    val onToggleFollowLatest: () -> Unit,
+    val onNewSession: (() -> Unit)? = null,
+) {
+    companion object {
+        /** The Follow Latest chip's identity in the SESSION row. */
+        const val FOLLOW_LATEST_ID: String = "follow"
+    }
+}
+
 /** The default retains each platform's existing arrangement. */
 enum class MonitorMediaFilterChipLayout { PLATFORM_DEFAULT, HORIZONTAL_SCROLL }
 
@@ -94,13 +113,17 @@ fun MonitorMediaFilterForm(
     showsInlineClear: Boolean = true,
     // A source can retain an active filter while its available choices are hidden.
     hasActiveFilters: Boolean? = null,
+    /** The tethered review session row, shown first; null omits it. */
+    session: MonitorMediaSessionChoices? = null,
 ) {
     val empty = formats.isEmpty() && resolutions.isEmpty() && !hasDates && colors.isEmpty() &&
-        photoSizes?.options.isNullOrEmpty() && dateWindows?.options.isNullOrEmpty() && storage?.options.isNullOrEmpty()
+        photoSizes?.options.isNullOrEmpty() && dateWindows?.options.isNullOrEmpty() && storage?.options.isNullOrEmpty() &&
+        session?.options.isNullOrEmpty()
     val active = hasActiveFilters ?: (formatSelection.isNotEmpty() || resolutionSelection.isNotEmpty() ||
         colorSelection.isNotEmpty() || dateStartLabel != null || dateEndLabel != null ||
         !photoSizes?.selectedIds.isNullOrEmpty() || dateWindows?.selectedId != null || storage?.selectedId != null)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        session?.takeIf { it.options.isNotEmpty() }?.let { SessionChoices(it, chipLayout) }
         if (formats.isNotEmpty()) FilterChips("FORMAT", formats, formatSelection, chipLayout, onToggleFormat)
         if (resolutions.isNotEmpty()) FilterChips("RESOLUTION", resolutions, resolutionSelection, chipLayout, onToggleResolution)
         photoSizes?.takeIf { it.options.isNotEmpty() }?.let {
@@ -137,6 +160,29 @@ fun MonitorMediaFilterForm(
                 color = MonitorPalette.accent,
                 style = MonitorTypography.text(11f, FontWeight.SemiBold),
                 modifier = Modifier.padding(top = 2.dp).clickable(onClick = onClear).testTag("monitor.media.filter.clear"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SessionChoices(session: MonitorMediaSessionChoices, layout: MonitorMediaFilterChipLayout) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        FilterChoices("SESSION", session.options, setOfNotNull(session.selectedId), layout, session.onSelect)
+        val follow = MonitorMediaFilterChoice(MonitorMediaSessionChoices.FOLLOW_LATEST_ID, "FOLLOW LATEST")
+        if (layout == MonitorMediaFilterChipLayout.HORIZONTAL_SCROLL) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChoice("SESSION", follow, session.followsLatest, true) { session.onToggleFollowLatest() }
+            }
+        } else {
+            FilterChoice("SESSION", follow, session.followsLatest, false) { session.onToggleFollowLatest() }
+        }
+        session.onNewSession?.let { start ->
+            Text(
+                "Start new session",
+                color = MonitorPalette.accent,
+                style = MonitorTypography.text(11f, FontWeight.SemiBold),
+                modifier = Modifier.padding(top = 2.dp).clickable(onClick = start).testTag("monitor.media.filter.session.new"),
             )
         }
     }
