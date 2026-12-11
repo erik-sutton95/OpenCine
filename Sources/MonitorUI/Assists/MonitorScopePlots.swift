@@ -58,7 +58,7 @@ public struct MonitorWaveformScopePlot: View {
                 middle: axis.supportsCalibratedReferences && guides.middle,
                 middleGrayIRE: axis.middleGrayIRE)
                 .frame(width: size.width, height: size.height)
-                .accessibilityLabel(axis.supportsCalibratedReferences ? "Calibrated scope references" : "Encoded code range")
+                .accessibilityLabel(axis.supportsCalibratedReferences ? localized("Calibrated scope references") : localized("Encoded code range"))
         }
     }
 }

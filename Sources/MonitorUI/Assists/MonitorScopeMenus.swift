@@ -31,22 +31,22 @@ public struct MonitorScopeTraceMenu<Mode: Hashable>: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             MonitorInspectorCard {
-                MonitorSettingsInlineRow(title: "Mode", showTopDivider: false, stacked: compact) {
+                MonitorSettingsInlineRow(title: localized("Mode"), showTopDivider: false, stacked: compact) {
                     MonitorSegmentedControl(options: modes, selection: $mode, compact: compact,
                         stacked: compact, title: title, onSelectionFeedback: modeFeedback)
                 }
-                MonitorSettingsInlineRow(title: "Brightness", help: brightnessHelp, stacked: compact) {
+                MonitorSettingsInlineRow(title: localized("Brightness"), help: brightnessHelp, stacked: compact) {
                     MonitorSettingsPercentSlider(value: $brightness, range: brightnessRange)
                 }
                 if let opacity {
                     MonitorScopeOpacityRow(opacity: opacity, compact: compact, feedback: modeFeedback)
                 }
             }
-            if supportsCalibratedReferences { MonitorInspectorCard("Guide lines") {
+            if supportsCalibratedReferences { MonitorInspectorCard(localized("Guide lines")) {
                 MonitorScopeGuideRows(guides: $guides, compact: compact, showTopDivider: false,
                     feedback: guideFeedback)
             } } else {
-                Text("Encoded code percentage. Source calibration unavailable.")
+                Text("Encoded code percentage. Source calibration unavailable.", bundle: .module)
                     .font(MonitorTheme.font(11)).foregroundStyle(MonitorTheme.faint)
             }
         }
@@ -73,11 +73,11 @@ public struct MonitorVectorscopeMenu: View {
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MonitorSettingsInlineRow(title: "Trace Zoom", help: zoomHelp, showTopDivider: false, stacked: compact) {
+            MonitorSettingsInlineRow(title: localized("Trace Zoom"), help: zoomHelp, showTopDivider: false, stacked: compact) {
                 MonitorSegmentedControl(options: MonitorVectorscopeZoom.allCases, selection: $zoom,
                     compact: compact, stacked: compact, title: { $0.rawValue }, onSelectionFeedback: zoomFeedback)
             }
-            MonitorSettingsInlineRow(title: "Brightness", help: brightnessHelp, stacked: compact) {
+            MonitorSettingsInlineRow(title: localized("Brightness"), help: brightnessHelp, stacked: compact) {
                 MonitorSettingsPercentSlider(value: $brightness, range: brightnessRange)
             }
             if let opacity {
@@ -99,11 +99,11 @@ public struct MonitorScopeGuideRows: View {
         self.feedback = feedback
     }
     public var body: some View {
-        MonitorSettingsSwitchInlineRow(title: "Safe clip", showTopDivider: showTopDivider,
+        MonitorSettingsSwitchInlineRow(title: localized("Safe clip"), showTopDivider: showTopDivider,
             stacked: compact, isOn: guides.clip, feedback: feedback) { guides.clip.toggle() }
-        MonitorSettingsSwitchInlineRow(title: "Safe crush", stacked: compact,
+        MonitorSettingsSwitchInlineRow(title: localized("Safe crush"), stacked: compact,
             isOn: guides.crush, feedback: feedback) { guides.crush.toggle() }
-        MonitorSettingsSwitchInlineRow(title: "Middle gray", stacked: compact,
+        MonitorSettingsSwitchInlineRow(title: localized("Middle gray"), stacked: compact,
             isOn: guides.middle, feedback: feedback) { guides.middle.toggle() }
     }
 }
@@ -122,7 +122,7 @@ public struct MonitorScopeOpacityRow: View {
         self.feedback = feedback
     }
     public var body: some View {
-        MonitorSettingsInlineRow(title: "Opacity", help: Self.help, showTopDivider: showTopDivider,
+        MonitorSettingsInlineRow(title: localized("Opacity"), help: Self.help, showTopDivider: showTopDivider,
             stacked: compact) {
             MonitorSegmentedControl(options: MonitorScopeOpacity.allCases, selection: $opacity,
                 compact: compact, stacked: compact, title: { $0.label }, onSelectionFeedback: feedback)

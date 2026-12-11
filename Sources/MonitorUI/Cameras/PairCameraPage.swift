@@ -73,23 +73,23 @@
                                 .background(MonitorTheme.secondary.opacity(0.12), in: Circle())
                                 .frame(width: 44, height: 44)
                         }.buttonStyle(.plain).accessibilityLabel(
-                            presentation.backAction ?? "Your cameras")
+                            presentation.backAction ?? localized("Your cameras"))
                     }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("STEP \(presentation.currentStep + 1) OF \(presentation.steps.count)")
+                        Text("STEP \(presentation.currentStep + 1) OF \(presentation.steps.count)", bundle: .module)
                             .font(MonitorTheme.font(8, weight: .bold)).tracking(1.4)
                             .foregroundStyle(MonitorTheme.accent)
-                        Text("Pair a camera").font(MonitorTheme.font(13, weight: .semibold))
+                        Text("Pair a camera", bundle: .module).font(MonitorTheme.font(13, weight: .semibold))
                     }
                     Spacer(minLength: 0)
                     Menu {
-                        Button("Share Diagnostics", action: onDiagnostics)
-                        if let onWatchFeed { Button("Watch a feed", action: onWatchFeed) }
+                        Button(localized("Share Diagnostics"), action: onDiagnostics)
+                        if let onWatchFeed { Button(localized("Watch a feed"), action: onWatchFeed) }
                     } label: {
                         CameraPageGlyph(icon: .more).frame(
                             width: 15, height: 15
                         ).frame(width: 32, height: 44)
-                    }.monitorMenuStyle().accessibilityLabel("Pairing help and diagnostics")
+                    }.monitorMenuStyle().accessibilityLabel(localized("Pairing help and diagnostics"))
                 }
                 Group {
                     if portrait {
@@ -117,7 +117,7 @@
                     }
                 }
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("TARGET").font(MonitorTheme.font(8, weight: .bold)).tracking(1.3)
+                    Text("TARGET", bundle: .module).font(MonitorTheme.font(8, weight: .bold)).tracking(1.3)
                         .foregroundStyle(MonitorTheme.faint)
                     Text(presentation.target).font(MonitorTheme.font(10, weight: .semibold))
                         .foregroundStyle(MonitorTheme.secondary).lineLimit(1)
@@ -130,7 +130,7 @@
                     RoundedRectangle(cornerRadius: 10).stroke(
                         Color.white.opacity(0.06), lineWidth: 1))
                 Button(action: onReportProblem) {
-                    Text("Report a problem")
+                    Text("Report a problem", bundle: .module)
                         .font(MonitorTheme.font(12, weight: .semibold))
                         .foregroundStyle(MonitorTheme.accent)
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -187,7 +187,7 @@
             )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                "Step \(index + 1): \(step.title), \(complete ? "complete" : active ? "current" : "waiting")"
+                localized("Step \(index + 1): \(step.title), \(complete ? "complete" : active ? "current" : "waiting")")
             )
         }
 
@@ -393,7 +393,7 @@
                         lineWidth: device.isPrimary ? 1.5 : 1))
             }
             .buttonStyle(.plain).disabled(device.isBusy)
-            .accessibilityLabel("Connect \(device.name)")
+            .accessibilityLabel(localized("Connect \(device.name)"))
             .accessibilityIdentifier("pair.device.\(device.id)")
         }
 

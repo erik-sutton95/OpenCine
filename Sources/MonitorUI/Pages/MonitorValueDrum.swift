@@ -112,8 +112,8 @@
                         previous: previous, next: options[new], optionCount: options.count)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Value")
-                .accessibilityValue(selection.isEmpty ? "Not set" : selection)
+                .accessibilityLabel(localized("Value"))
+                .accessibilityValue(selection.isEmpty ? localized("Not set") : selection)
                 .accessibilityAdjustableAction { direction in
                     guard acceptsInput, !options.isEmpty else { return }
                     let next =

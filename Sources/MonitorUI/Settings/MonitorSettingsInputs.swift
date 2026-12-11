@@ -11,7 +11,7 @@ public struct MonitorSettingsNumberField: View {
         self._value = value; self.maximum = maximum
     }
 
-    public static let doneTitle = "Done"
+    public static let doneTitle = localized("Done")
 
     public var body: some View {
         MonitorSettingsNumberPadInput(value: $value, maximum: maximum)
