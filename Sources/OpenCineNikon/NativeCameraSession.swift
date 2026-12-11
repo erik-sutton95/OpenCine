@@ -534,11 +534,21 @@
             }
         }
 
-        /// Nikon session configure live view.
+        /// Asks the body for a live-view frame size and compression byte.
+        ///
+        /// Best effort: a refused byte leaves the body on what it had. A refused compression
+        /// byte steps once to the same grade's size-priority byte, because a Z50 takes only
+        /// 0, 2 and 4 (``LiveViewQualityBias/compressionFallback(afterRefusing:)``).
         public func configureLiveView(size: UInt8 = 2, compression: UInt8 = 2) async {
             await setLiveViewByte(label: "lvSize", property: .liveViewImageSize, value: size)
-            await setLiveViewByte(
+            let compressionAnswer = await setLiveViewByte(
                 label: "lvComp", property: .liveViewImageCompression, value: compression)
+            if let compressionAnswer, compressionAnswer != .ok,
+                let fallback = LiveViewQualityBias.compressionFallback(afterRefusing: compression)
+            {
+                await setLiveViewByte(
+                    label: "lvComp", property: .liveViewImageCompression, value: fallback)
+            }
         }
 
         /// Nikon session live view frame j p e g.
@@ -1919,7 +1929,11 @@
             return appModeResponse
         }
 
-        private func setLiveViewByte(label: String, property: PTPPropertyCode, value: UInt8) async {
+        /// Writes one live-view byte; the body's answer, or `nil` when the link failed.
+        @discardableResult
+        private func setLiveViewByte(label: String, property: PTPPropertyCode, value: UInt8) async
+            -> PTPResponseCode?
+        {
             // 2-byte (≤0xFFFF) props use the standard PIMA op; only 4-byte extended codes need Ex.
             let op: PTPOperationCode =
                 property.rawValue <= 0xFFFF ? .setDevicePropValue : .setDevicePropValueEx
@@ -1930,10 +1944,12 @@
                     dataPhase: .dataOut,
                     dataOut: Data([value])
                 )
-                establishmentSummary +=
-                    "\(label)=0x\(String(result.operationResponse.responseCode.rawValue, radix: 16)) "
+                let code = result.operationResponse.responseCode
+                establishmentSummary += "\(label)=0x\(String(code.rawValue, radix: 16)) "
+                return code
             } catch {
                 establishmentSummary += "\(label)=err "
+                return nil
             }
         }
 

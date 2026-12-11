@@ -3169,20 +3169,32 @@ public final class PTPIPClientSession: @unchecked Sendable {
         configuredLiveViewFrameIntervalNanoseconds = frameIntervalNanoseconds
         liveViewCondition.unlock()
 
-        let sizeApplied = setLiveViewByte(.liveViewImageSize, value: imageSize)
-        let compressionApplied = setLiveViewByte(.liveViewImageCompression, value: compression)
-        return sizeApplied && compressionApplied
+        let sizeApplied = setLiveViewByte(.liveViewImageSize, value: imageSize) == .applied
+        var compressionAnswer = setLiveViewByte(.liveViewImageCompression, value: compression)
+        // A Z50 takes only 0, 2 and 4: a refused quality-priority byte steps once to the same
+        // grade's size-priority byte, the same rule the iOS session runs.
+        if compressionAnswer == .refused,
+            let fallback = LiveViewQualityBias.compressionFallback(afterRefusing: compression)
+        {
+            compressionAnswer = setLiveViewByte(.liveViewImageCompression, value: fallback)
+        }
+        return sizeApplied && compressionAnswer == .applied
     }
+
+    private enum LiveViewByteAnswer { case applied, refused, failed }
 
     /// Mirrors iOS's best-effort preview property write. A body may reject an
     /// unverified compression enum, but the monitor still attempts to start
     /// with the latest safe request instead of mutating a recording setting.
-    private func setLiveViewByte(_ property: PTPPropertyCode, value: UInt8) -> Bool {
+    /// `refused` is the body's answer; `failed` is a link that did not carry it.
+    private func setLiveViewByte(_ property: PTPPropertyCode, value: UInt8) -> LiveViewByteAnswer {
         do {
             try writeCameraProperty(PTPCameraPropertyWrite(property: property, data: Data([value])))
-            return true
+            return .applied
+        } catch PTPIPClientSessionError.operationRejected {
+            return .refused
         } catch {
-            return false
+            return .failed
         }
     }
 
@@ -4422,16 +4434,26 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// busy/non-OK answer.
     /// [verify-on-HW: the ZR's real GetEventEx cadence and which capture code(s) it emits]
     public func pollDeviceEvents() -> [PTPEvent] {
-        guard commandLifecycleLock.`try`() else { return [] }
+        timedDeviceEventPoll().events
+    }
+
+    /// One `GetEventEx` poll and what it cost, from request to answer. The cost is `nil` when
+    /// no poll went out (the command channel was busy, media owns it) or the link failed; a
+    /// refusal is still a round trip and still counts.
+    private func timedDeviceEventPoll() -> (events: [PTPEvent], roundTripMilliseconds: Double?) {
+        guard commandLifecycleLock.`try`() else { return ([], nil) }
         defer { commandLifecycleLock.unlock() }
-        guard !isMediaModeActive,
+        guard !isMediaModeActive else { return ([], nil) }
+        let start = Self.monotonicNanoseconds()
+        guard
             let result = try? executeTransaction(
-                .getEventEx, parameters: [0], dataPhase: .dataIn),
-            result.operationResponse.responseCode == .ok
-        else { return [] }
+                .getEventEx, parameters: [0], dataPhase: .dataIn)
+        else { return ([], nil) }
+        let roundTrip = Double(Self.monotonicNanoseconds() &- start) / 1_000_000
+        guard result.operationResponse.responseCode == .ok else { return ([], roundTrip) }
         let events = PTPNikonEventList.parse(Array(result.data))
         stillReviewTracker.note(events)
-        return events
+        return (events, roundTrip)
     }
 
     /// Stops the event reader by closing its dedicated socket, then waits only
@@ -4866,13 +4888,6 @@ public final class PTPIPClientSession: @unchecked Sendable {
     public static let liveViewFrameIntervalNanoseconds: UInt64 =
         AndroidLiveViewPolicyWire.standardFrameIntervalNanoseconds
 
-    /// Body-capture (`GetEventEx`) poll stride: one queue poll every N delivered live-view
-    /// frames. At the 60 Hz target that is a few polls/second; brisk enough that a shutter
-    /// fired ON THE BODY reaches instant playback promptly, without a poll on every frame
-    /// stealing the transaction lock from the feed. [verify-on-HW: tune against the ZR's real
-    /// feed rate and GetEventEx cadence]
-    public static let deviceEventPollFrameStride = 8
-
     /// Fastest accepted preview pull (~60 fps).
     public static let minimumLiveViewFrameIntervalNanoseconds: UInt64 =
         AndroidLiveViewPolicyWire.minimumFrameIntervalNanoseconds
@@ -5051,13 +5066,16 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// the live-view pump thread, which is already JVM-attached for frame delivery, so the sink
     /// (a JNI callback) runs on a valid thread. The sink lock is held across delivery so a
     /// concurrent drain teardown cannot release the Kotlin listener mid-callback.
-    private func deliverPolledDeviceEvents() {
-        let events = pollDeviceEvents()
-        guard !events.isEmpty else { return }
+    /// Polls the body's event queue, hands what it held to the sink, and returns what the poll
+    /// itself cost (sink delivery excluded).
+    private func deliverPolledDeviceEvents() -> Double? {
+        let (events, roundTrip) = timedDeviceEventPoll()
+        guard !events.isEmpty else { return roundTrip }
         deviceEventSinkLock.lock()
         defer { deviceEventSinkLock.unlock() }
-        guard let sink = deviceEventSink else { return }
+        guard let sink = deviceEventSink else { return roundTrip }
         for event in events { sink(event) }
+        return roundTrip
     }
 
     /// Pump body: fetch → deliver → sleep-to-schedule, until stop, a stall, or
@@ -5070,7 +5088,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
     ) {
         let startNanos = Self.monotonicNanoseconds()
         var pollIndex: UInt64 = 0
-        var framesSinceDeviceEventPoll = 0
+        // Body-event polls are paced by what one costs on THIS link against the frames actually
+        // arriving (the shared rule iOS runs). A fixed stride of 8 turned into a visible periodic
+        // hitch on router Wi-Fi, and polled no faster on a cable that could afford it.
+        var eventPollCadence = LiveViewEventPollCadence(
+            configuredFramePeriodMilliseconds: Double(frameIntervalNanoseconds) / 1_000_000)
         // Arrival is not liveness. A wedged body keeps answering `GetLiveViewImageEx` with the
         // same cached JPEG, so every frame parses, every readout claims health, and a dead stream
         // sits there indefinitely (#283). The shared ``LiveViewWatchdog`` is the ONE definition of
@@ -5104,10 +5126,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 // the PTP-IP event socket the drain reads; so poll the queue every Nth frame, in
                 // every chrome, and route both into the SAME sink the socket drain feeds. Inline
                 // in this serial pump = inherently single-flight, one poll at most.
-                framesSinceDeviceEventPoll += 1
-                if framesSinceDeviceEventPoll >= Self.deviceEventPollFrameStride {
-                    framesSinceDeviceEventPoll = 0
-                    deliverPolledDeviceEvents()
+                let deliveredAt = Double(Self.monotonicNanoseconds()) / 1_000_000
+                if eventPollCadence.frameDelivered(atMilliseconds: deliveredAt),
+                    let roundTrip = deliverPolledDeviceEvents()
+                {
+                    eventPollCadence.pollCompleted(roundTripMilliseconds: roundTrip)
                 }
             } catch is PTPLiveViewObjectError {
                 // A single unparsable frame is stream jitter, not a stream death; skip it. The
