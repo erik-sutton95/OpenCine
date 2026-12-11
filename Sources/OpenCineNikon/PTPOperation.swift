@@ -92,6 +92,9 @@ public enum PTPOperationCode: UInt16, Sendable {
     case startMovieRecInCard = 0x920A  // no parameters, no data phase
     case endMovieRec = 0x920B  // no parameters, no data phase
     case getLiveViewImageEx = 0x9428
+    /// UINT32 largest LiveViewObject for the current size and compression; no parameters.
+    /// Nikon MTP spec (ZR). Read only by the capability scan.
+    case getLiveViewCompressedSize = 0x9423
     case changeAfArea = 0x9205  // p1 x, p2 y — moves the live-view AF area
     case afDrive = 0x90C1
     case afDriveCancel = 0x9206

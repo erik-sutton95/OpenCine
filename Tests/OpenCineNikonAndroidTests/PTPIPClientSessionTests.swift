@@ -457,6 +457,39 @@ struct PTPIPClientSessionTests {
         #expect(server.receivedPropertyWrites().map(\.data) == [Data([3]), Data([5])])
     }
 
+    /// The read-only capability scan: DeviceInfo, the vendor lists and one descriptor per
+    /// property, with no write and no serial in the text.
+    @Test func capabilityScanReadsDescriptorsAndWritesNothing() throws {
+        var options = FakeZRServer.Options()
+        options.advertisedOperations = [0x1001, 0x1014, 0x9439, 0x943A]
+        options.vendorPropertyCodes = [PTPPropertyCode.movieRecordScreenSize.rawValue]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        let writesBefore = server.receivedPropertyWrites().count
+
+        let report = session.capabilityScan(isRecording: false)
+
+        #expect(report.stop == nil)
+        #expect(report.descriptors.map(\.code) == [PTPPropertyCode.movieRecordScreenSize.rawValue])
+        #expect(server.receivedPropertyWrites().count == writesBefore)
+        #expect(!report.rendered.contains(options.serialNumber))
+    }
+
+    @Test func capabilityScanReadsNothingWhileRecording() throws {
+        let server = try FakeZRServer()
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        let operationsBefore = server.receivedOperations().count
+
+        let report = session.capabilityScan(isRecording: true)
+
+        #expect(report.stop == .recording)
+        #expect(server.receivedOperations().count == operationsBefore)
+    }
+
     @Test func rejectsRecordingWhileMediaOwnsTheCommandChannel() throws {
         let server = try FakeZRServer()
         defer { server.stop() }

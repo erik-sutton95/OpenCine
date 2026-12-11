@@ -551,6 +551,27 @@
             }
         }
 
+        /// Runs the read-only capability scan (``NikonCapabilityScanner``) one transaction at a
+        /// time through the command gate, so live view keeps getting frames in between. Reads
+        /// nothing while `isRecording`.
+        public func capabilityScan(isRecording: Bool) async -> NikonCapabilityScanReport {
+            var scanner = NikonCapabilityScanner(isRecording: isRecording)
+            let started = ProcessInfo.processInfo.systemUptime
+            while let request = scanner.nextRequest(
+                now: ProcessInfo.processInfo.systemUptime - started)
+            {
+                do {
+                    let result = try await transact(
+                        operationCode: request.operation, parameters: request.parameters,
+                        dataPhase: .dataIn)
+                    scanner.record(.answered(result.operationResponse.responseCode, result.data))
+                } catch {
+                    scanner.record(.linkFailed)
+                }
+            }
+            return scanner.report
+        }
+
         /// Nikon session live view frame j p e g.
         public func liveViewFrameJPEG() async throws -> Data {
             // Always bounded: an unbounded fetch would hold the serial transaction gate forever if

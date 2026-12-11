@@ -120,6 +120,28 @@ The same rules run in both sessions, from `OpenCineNikon`:
   delivered frames, and asks `LiveViewPollPacing` for the stride: 4 frames on a quick link, up to
   20 when one poll costs two or more frame slots.
 
+## Capability scan
+
+`NikonCapabilityScanner` is a read-only scan of the connected camera for support. Both sessions
+drive it (`NativeCameraSession.capabilityScan(isRecording:)`, Android
+`PTPIPClientSession.capabilityScan(isRecording:)`, Kotlin `SwiftCoreCameraSession.capabilityScan`),
+one transaction at a time so live view keeps running. It reads, in order:
+
+1. `GetDeviceInfo`: model, firmware version, operations and standard properties, and whether the
+   MTP object operations (0x9801 to 0x9805) are listed.
+2. The vendor lists: `GetVendorCodes` (0x9439) with parameter 0x09 (operations) and 0x0D
+   (properties), or `GetVendorPropCodes` (0x90CA) on older bodies.
+3. `GetLiveViewCompressedSize` (0x9423) where listed: the largest live-view frame for the current
+   size and compression (Nikon MTP spec, ZR).
+4. One descriptor per property: `GetDevicePropDesc` for 2-byte codes, `GetDevicePropDescEx` for
+   4-byte codes. At most 640 reads and 20 s; the report says where it stopped.
+
+It never writes and never runs while recording. That is our policy, not a camera rule: the spec
+allows these reads during a take, but each descriptor is a round trip on the link the take's
+monitor rides, and recording narrows several enums. The report keeps the model, version, codes
+and integer values only. Serial numbers, strings and arrays (owner, copyright, network names) are
+never read out: a string property shows its type alone.
+
 ## Focus-rack execution
 
 Owner-bound `NikonFocusRackAccess` executes bounded relative chunks without retries. The portable

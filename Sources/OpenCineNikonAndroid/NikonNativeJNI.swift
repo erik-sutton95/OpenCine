@@ -556,6 +556,17 @@
         return javaString(env, value)
     }
 
+    /// `NikonNative.sessionCapabilityScan(recording): String?`; the read-only capability scan
+    /// as the text a diagnostics export carries. Null when no session is active. Blocking for
+    /// up to the scan's descriptor budget; Kotlin calls it from `Dispatchers.IO`.
+    @_cdecl("Java_com_opencapture_opencine_nikon_NikonNative_sessionCapabilityScan")
+    public func swiftCoreSessionCapabilityScan(
+        env: UnsafeMutablePointer<JNIEnv?>, this _: jobject?, owner: jlong, recording: jboolean
+    ) -> jstring? {
+        guard let session = facadeSessions.session(for: Int64(owner)) else { return nil }
+        return javaString(env, session.capabilityScan(isRecording: recording != 0).rendered)
+    }
+
     /// `NikonNative.sessionLatestRoundTripMilliseconds(): Double`; latest
     /// successful serialized PTP command RTT. NaN is the explicit unavailable
     /// sentinel before a transaction and after session teardown.

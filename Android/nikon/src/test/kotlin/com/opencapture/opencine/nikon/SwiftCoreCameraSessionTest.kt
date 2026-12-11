@@ -479,6 +479,25 @@ class SwiftCoreCameraSessionTest {
     }
 
     @Test
+    fun `capability scan is null while disconnected`() = runTest {
+        assertNull(SwiftCoreCameraSession("192.168.1.1").capabilityScan(recording = false))
+    }
+
+    @Test
+    fun `capability scan reaches this session's owner with the recording state`() = runTest {
+        val bridge = FakeBridge()
+        val session = quietSession(bridge)
+        val connecting = async { session.connect() }
+        runCurrent()
+        val owner = bridge.ptpIpConnects.single().connectionOwner
+        bridge.listeners.single().onConnected("ZR", "NIKON ZR", "6001234")
+        connecting.await()
+
+        assertEquals("OpenCine Nikon capability scan v1", session.capabilityScan(recording = true))
+        assertEquals(listOf(owner to true), bridge.capabilityScans)
+    }
+
+    @Test
     fun `every session-scoped facade call is addressed to this session's own owner`() = runTest {
         val bridge = FakeBridge()
         val session = quietSession(bridge)
@@ -2036,6 +2055,14 @@ class SwiftCoreCameraSessionTest {
         override fun readProperty(connectionOwner: Long, code: Int): String? {
             owned("readProperty", connectionOwner)
             return null
+        }
+
+        val capabilityScans = mutableListOf<Pair<Long, Boolean>>()
+
+        override fun capabilityScan(connectionOwner: Long, recording: Boolean): String {
+            owned("capabilityScan", connectionOwner)
+            capabilityScans += connectionOwner to recording
+            return "OpenCine Nikon capability scan v1"
         }
 
         override fun refreshPropertySnapshot(
