@@ -2260,6 +2260,7 @@ static func PTPLiveViewObject.timecode(from: Foundation.Data) -> Timecode?
 static func PTPLiveViewObject.zoomWindow(from: Foundation.Data) -> PTPLiveViewZoomWindow?
 static func PTPLiveViewSoundIndicator.decibels(segment: Swift.Int, floorDB: Swift.Double) -> Swift.Double
 static func PTPNikonEventList.parse(_: [Swift.UInt8]) -> [PTPEvent]
+static func PTPObjectTransferCursor.chunkSize(overUSB: Swift.Bool) -> Swift.UInt64
 static func PTPPropertyCode.isMonitoredChange(_: PTPPropertyCode) -> Swift.Bool
 static func PTPPropertyCode.monitorPollOrder(isRecording: Swift.Bool, captureSelector: CameraCaptureSelector?) -> [PTPPropertyCode]
 static func PTPPropertyCode.nextMonitorPollProperty(pollIndex: Swift.Int, isRecording: Swift.Bool, captureSelector: CameraCaptureSelector?, order: [PTPPropertyCode]?) -> PTPPropertyCode
@@ -2478,6 +2479,7 @@ static let PTPLiveViewObject.headerLength: Swift.Int
 static let PTPLiveViewObject.headerLengthGen1: Swift.Int
 static let PTPLiveViewSoundIndicator.maxSegment: Swift.Int
 static let PTPObjectTransferCursor.defaultChunkSize: Swift.UInt64
+static let PTPObjectTransferCursor.wifiChunkSize: Swift.UInt64
 static let PTPPropertyCode.liveMonitorPollOrder: [PTPPropertyCode]
 static let PTPPropertyCode.recordingMonitorPollOrder: [PTPPropertyCode]
 static let PTPStorageInfo.unknownCapacityBytes: Swift.UInt64

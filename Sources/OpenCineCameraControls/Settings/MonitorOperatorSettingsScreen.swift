@@ -314,7 +314,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
             if let cache = source.cache ?? libraryCache(source) {
                 MonitorSettingsCapturedCache(source: cache.source, cacheOriginals: cache.cacheOriginals?.value,
                     cacheHelp: cache.cacheOriginals?.help ?? "", clearHelp: cache.clearHelp, feedback: source.feedback,
-                    scopeHelp: cache.scopeHelp, confirmationMessage: cache.confirmationMessage)
+                    scopeHelp: cache.scopeHelp, confirmationMessage: cache.confirmationMessage, limit: cache.limit)
             }
         }
     }
@@ -571,6 +571,7 @@ struct MonitorSettingsCapturedCache: View {
     let feedback: () -> Void
     var scopeHelp: String? = nil
     var confirmationMessage: String? = nil
+    var limit: Binding<MediaCacheLimit>? = nil
     @State private var model = MonitorSettingsCacheModel()
     private struct Request: Equatable { let identity: MonitorSettingsCacheIdentity; let revision: UInt64 }
     private var request: Request { .init(identity: source.identity, revision: source.revision) }
@@ -580,7 +581,8 @@ struct MonitorSettingsCapturedCache: View {
     var body: some View {
         MonitorCacheSettings(cacheOriginals: cacheOriginals, sizeLabel: sizeLabel, clearing: model.clearing,
             cacheHelp: cacheHelp, scopeHelp: scopeHelp ?? Self.scopeHelpText,
-            clearHelp: clearHelp, feedback: feedback, clear: model.requestClear, clearSummary: model.clearSummary)
+            clearHelp: clearHelp, feedback: feedback, clear: model.requestClear, clearSummary: model.clearSummary,
+            cacheLimit: limit)
         .confirmationDialog("Clear cache?", isPresented: confirm, titleVisibility: .visible) {
             Button("Clear", role: .destructive, action: model.clear)
             Button("Cancel", role: .cancel, action: model.cancelConfirmation)

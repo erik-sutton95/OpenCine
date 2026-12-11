@@ -110,8 +110,15 @@ public struct PTPPartialObjectRequest: Equatable, Sendable {
 /// ``advance(by:)``. This keeps range selection, ≥4 GiB handling, and progress validation in the
 /// portable Swift core.
 public struct PTPObjectTransferCursor: Equatable, Sendable {
-    /// Default transfer request size: 4 MiB, matching the existing iOS progressive-cache path.
+    /// Default transfer request size: 4 MiB, the USB read on both platforms.
     public static let defaultChunkSize: UInt64 = 4 * 1_024 * 1_024
+    /// Wi-Fi transfer request size: 1 MiB keeps one transaction below the live-view deadline.
+    public static let wifiChunkSize: UInt64 = 1_024 * 1_024
+
+    /// The request size for a link: 4 MiB over USB, 1 MiB over Wi-Fi (PTP-IP).
+    public static func chunkSize(overUSB: Bool) -> UInt64 {
+        overUSB ? defaultChunkSize : wifiChunkSize
+    }
 
     /// Creates a transfer cursor, optionally resuming from already cached bytes.
     ///
