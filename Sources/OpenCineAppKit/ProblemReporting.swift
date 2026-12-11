@@ -266,8 +266,8 @@ import UniformTypeIdentifiers
         pending = record
         status =
             record.failed
-            ? "Report couldn't be sent. Remove it and try again, or contact \(host.supportEmail)."
-            : "Waiting for a connection. Your report is saved on this phone"
+            ? localized("Report couldn't be sent. Remove it and try again, or contact \(host.supportEmail).")
+            : localized("Waiting for a connection. Your report is saved on this phone")
     }
 
     public static func retryDelay(response: HTTPURLResponse?, attempts: Int) -> TimeInterval {
@@ -298,8 +298,8 @@ import UniformTypeIdentifiers
         case unavailable(supportEmail: String)
         public var errorDescription: String? {
             switch self {
-            case .tooLarge: "This report is too large. Remove an image or shorten the description and try again."
-            case .pending: "A report is already waiting to send."
+            case .tooLarge: localized("This report is too large. Remove an image or shorten the description and try again.")
+            case .pending: localized("A report is already waiting to send.")
             case .invalid: "Describe what happened and check your optional email address."
             case .unavailable(let supportEmail):
                 "Reporting isn't available in this build. Contact \(supportEmail)."
@@ -383,8 +383,8 @@ public struct ProblemReportImage: Identifiable, Sendable, Transferable {
         case unreadable, tooLarge
         public var errorDescription: String? {
             switch self {
-            case .unreadable: "Couldn't open this image. Please choose another photo or screenshot."
-            case .tooLarge: "This image is too large to attach. Please choose a smaller image."
+            case .unreadable: localized("Couldn't open this image. Please choose another photo or screenshot.")
+            case .tooLarge: localized("This image is too large to attach. Please choose a smaller image.")
             }
         }
     }

@@ -74,7 +74,7 @@
                                     // Live View's assist inspector preview of this camera.
                                     host.settingsPreview(slot: slot)
                                         .accessibilityLabel(
-                                            "\(coordinator.cameraName(slot: slot) ?? "Camera") preview")
+                                            localized("\(coordinator.cameraName(slot: slot) ?? "Camera") preview"))
                                         .frame(maxWidth: previewWidth)
                                         .frame(maxWidth: .infinity)
                                     VStack(alignment: .leading, spacing: 10) {
@@ -165,18 +165,18 @@
             MonitorCaptureTabs(
                 options: cameras.map { coordinator.members[$0].id }, selection: selectedID,
                 title: { id in
-                    guard let slot = slot(of: id) else { return "Camera" }
+                    guard let slot = slot(of: id) else { return localized("Camera") }
                     return coordinator.presentation.letter(slot) + " \u{00B7} "
-                        + (coordinator.cameraName(slot: slot) ?? "Camera")
+                        + (coordinator.cameraName(slot: slot) ?? localized("Camera"))
                 },
                 identifier: { id in "multiview.settings.camera.\(slot(of: id) ?? 0)" },
                 accessibilityValue: { id in
                     guard let slot = slot(of: id), coordinator.members[slot].camera != nil else {
-                        return "Unavailable"
+                        return localized("Unavailable")
                     }
                     return coordinator.members[slot].recovering
-                        ? "Reconnecting"
-                        : coordinator.controlsAvailable(slot: slot) ? "Ready" : "Unavailable"
+                        ? localized("Reconnecting")
+                        : coordinator.controlsAvailable(slot: slot) ? localized("Ready") : localized("Unavailable")
                 },
                 select: { id in
                     if let slot = slot(of: id), coordinator.members[slot].camera != nil {

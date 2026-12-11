@@ -13,17 +13,17 @@ public enum MonitorDisplayMode: String, CaseIterable, Codable, Equatable, Identi
 
     public var title: String {
         switch self {
-        case .live: "Live"
-        case .clean: "Clean"
-        case .command: "Command"
+        case .live: localized("Live")
+        case .clean: localized("Clean")
+        case .command: localized("Command")
         }
     }
 
     public var settingsTitle: String {
         switch self {
-        case .live: "DISP 1 · Live"
-        case .clean: "DISP 2 · Clean"
-        case .command: "DISP 3 · Command"
+        case .live: localized("DISP 1 · Live")
+        case .clean: localized("DISP 2 · Clean")
+        case .command: localized("DISP 3 · Command")
         }
     }
 
@@ -70,25 +70,25 @@ public struct MonitorDisplayChrome: Equatable, Codable, Sendable {
 
         public var title: String {
             switch self {
-            case .statusBar: "Status Bar"
-            case .toolBar: "Tool Bar"
-            case .cameraValues: "Camera Values"
-            case .lockButton: "Lock Button"
-            case .batteries: "Batteries"
-            case .railRecord: "Record"
-            case .railMedia: "Media"
-            case .railSettings: "Settings"
-            case .zoomChip: "Zoom Chip"
-            case .gimbalStick: "Gimbal Stick"
-            case .focusBox: "Face Box"
-            case .focusAccessory: "Focus Panel"
-            case .recReadout: "REC"
-            case .timecode: "Timecode"
-            case .format: "Format"
-            case .codec: "Codec"
-            case .color: "Color"
-            case .storage: "Storage"
-            case .fps: "FPS"
+            case .statusBar: localized("Status Bar")
+            case .toolBar: localized("Tool Bar")
+            case .cameraValues: localized("Camera Values")
+            case .lockButton: localized("Lock Button")
+            case .batteries: localized("Batteries")
+            case .railRecord: localized("Record")
+            case .railMedia: localized("Media")
+            case .railSettings: localized("Settings")
+            case .zoomChip: localized("Zoom Chip")
+            case .gimbalStick: localized("Gimbal Stick")
+            case .focusBox: localized("Face Box")
+            case .focusAccessory: localized("Focus Panel")
+            case .recReadout: localized("REC")
+            case .timecode: localized("Timecode")
+            case .format: localized("Format")
+            case .codec: localized("Codec")
+            case .color: localized("Color")
+            case .storage: localized("Storage")
+            case .fps: localized("FPS")
             }
         }
     }

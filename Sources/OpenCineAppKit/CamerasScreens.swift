@@ -30,7 +30,7 @@
         @State private var adding: SavedCamera?
 
         public init(
-            model: CamerasModel, brandName: String, nearbyNote: String = "announcing over Bluetooth",
+            model: CamerasModel, brandName: String, nearbyNote: String = localized("announcing over Bluetooth"),
             safeArea: EdgeInsets = EdgeInsets(), onPair: @escaping () -> Void,
             onMedia: @escaping () -> Void, onSettings: @escaping () -> Void,
             onMultiview: (() -> Void)? = nil, onWatchFeed: (() -> Void)? = nil,

@@ -111,8 +111,8 @@ public final class MonitorControlModel {
     @ObservationIgnored private var editRevisions: [SettingKey: Int] = [:]
     @ObservationIgnored private var recordOperation: OperationID?
 
-    public static let connectFirst = "Connect the camera to use its controls."
-    public static let recordingUnknown = "Recording state is not known yet. Try again in a moment."
+    public static let connectFirst = localized("Connect the camera to use its controls.")
+    public static let recordingUnknown = localized("Recording state is not known yet. Try again in a moment.")
 
     /// `sleep` waits out the coalescing window; tests pass a manual clock.
     public init(
@@ -620,7 +620,7 @@ public final class MonitorControlModel {
             guard self.binding == current, self.recordOperation == operation else { return nil }
             self.finishRecord(
                 operation, current,
-                note: self.noteFor(receipt.stage, intent == .startRecording ? "Record" : "Stop"),
+                note: self.noteFor(receipt.stage, intent == .startRecording ? localized("Record") : localized("Stop")),
                 receipt: receipt)
             return receipt
         }
@@ -668,7 +668,7 @@ public final class MonitorControlModel {
             "\(label) was not sent: the camera state changed. Try again."
         case .rejected(.unavailable(let reason)):
             reason == .mode
-                ? "\(label) is not available in this mode." : "\(label) is not available right now."
+                ? localized("\(label) is not available in this mode.") : localized("\(label) is not available right now.")
         case .rejected:
             connectFirst
         case .failed(.notApplied):

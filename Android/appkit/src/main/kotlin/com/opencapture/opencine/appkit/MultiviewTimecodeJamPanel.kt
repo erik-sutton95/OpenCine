@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -72,14 +73,14 @@ public fun MultiviewTimecodeJamPanel(jam: MultiviewTimecodeJam, onClose: () -> U
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Timecode Jam", color = MonitorPalette.text, style = MonitorTypography.text(20f, FontWeight.SemiBold),
+                Text(stringResource(R.string.appkit_timecode_jam), color = MonitorPalette.text, style = MonitorTypography.text(20f, FontWeight.SemiBold),
                     modifier = Modifier.weight(1f))
                 Box(
                     Modifier.heightIn(min = 44.dp).monitorChromeClickable(onClickFeedback = feedback, onClick = onClose)
                         .semantics { role = Role.Button }.testTag("multiview.timecode.done").padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Done", color = MonitorPalette.accent, style = MonitorTypography.text(16f))
+                    Text(stringResource(R.string.appkit_done), color = MonitorPalette.accent, style = MonitorTypography.text(16f))
                 }
             }
             val scroll = rememberScrollState()
@@ -88,15 +89,15 @@ public fun MultiviewTimecodeJamPanel(jam: MultiviewTimecodeJam, onClose: () -> U
                     .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Heading("Mode")
+                Heading(stringResource(R.string.appkit_mode))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (mode in TimecodeJamMode.entries) {
                         Chip(mode.label, selected = jam.mode == mode, tag = "multiview.timecode.mode.${mode.label}",
                             modifier = Modifier.weight(1f), feedback = feedback) { jam.select(mode) }
                     }
                 }
-                Note("Rec Run counts only while recording. Free Run counts all the time.")
-                Heading("Start")
+                Note(stringResource(R.string.appkit_rec_run_counts_only_while_recording))
+                Heading(stringResource(R.string.appkit_start))
                 for (preset in MultiviewTimecodeJam.PRESETS) {
                     Chip(preset.label, selected = jam.start == preset, tag = "multiview.timecode.preset.${preset.label}",
                         modifier = Modifier.fillMaxWidth(), feedback = feedback) { jam.select(preset) }
@@ -112,10 +113,10 @@ public fun MultiviewTimecodeJamPanel(jam: MultiviewTimecodeJam, onClose: () -> U
                         keyboardActions = KeyboardActions(onDone = { jam.applyManualEntry() }),
                         modifier = Modifier.weight(1f).testTag("multiview.timecode.manual"),
                     )
-                    Chip("Set", selected = false, enabled = jam.manualEntryValid, tag = "multiview.timecode.set",
+                    Chip(stringResource(R.string.appkit_set), selected = false, enabled = jam.manualEntryValid, tag = "multiview.timecode.set",
                         feedback = feedback) { jam.applyManualEntry() }
                 }
-                Heading("Cameras")
+                Heading(stringResource(R.string.appkit_cameras))
                 for (camera in jam.cameras) {
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(ChipShape).background(ChipFill)
@@ -128,8 +129,7 @@ public fun MultiviewTimecodeJamPanel(jam: MultiviewTimecodeJam, onClose: () -> U
                     }
                 }
                 Note(
-                    "Each camera counts from the start written to it, a few frames apart at most. " +
-                        "Cameras that are recording or have Rec TC off are skipped.",
+                    stringResource(R.string.appkit_each_camera_counts_from_the_start),
                 )
                 Box(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(ChipShape)

@@ -28,11 +28,11 @@ public enum StationNetworkSetupContext: Sendable {
     public var prefix: String { camera == nil ? "multiview.setup" : "addSetup" }
     /// The sheet's accessibility identifier (Kotlin: the wizard's test tag).
     public var identifier: String { camera == nil ? "multiview.networkSetup" : "addSetup" }
-    public var title: String { camera == nil ? "Connect your cameras" : "Add setup" }
+    public var title: String { camera == nil ? localized("Connect your cameras") : localized("Add setup") }
     public var networkHint: String {
         camera == nil
-            ? "This iPhone joins first. Every camera you add will use the same Wi-Fi."
-            : "The camera and this iPhone must be on the same Wi-Fi."
+            ? localized("This iPhone joins first. Every camera you add will use the same Wi-Fi.")
+            : localized("The camera and this iPhone must be on the same Wi-Fi.")
     }
 }
 
@@ -138,7 +138,7 @@ public enum StationNetworkSetupRules {
         }
         return AddSetupChooser(
             title: context.camera == nil
-                ? "How will your cameras connect?" : "How should this camera connect?",
+                ? localized("How will your cameras connect?") : localized("How should this camera connect?"),
             detail: context.camera.map {
                 [$0.displayName, $0.model].filter { !$0.isEmpty }.joined(separator: " · ")
             } ?? "",
@@ -182,9 +182,9 @@ public enum StationNetworkSetupRules {
     public static func passwordNote(_ password: String, secured: Bool?) -> String? {
         guard password.isEmpty else { return nil }
         switch secured {
-        case true: return "This network is secured. Enter its password."
+        case true: return localized("This network is secured. Enter its password.")
         case false: return nil
-        default: return "Leave it empty only for an open network."
+        default: return localized("Leave it empty only for an open network.")
         }
     }
 

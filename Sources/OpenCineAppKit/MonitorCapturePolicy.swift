@@ -62,18 +62,18 @@ public struct MonitorCapturePolicy: Equatable, Sendable {
     }
 
     public var accessibilityLabel: String {
-        if photo { return "Take photo" }
-        if recording == true { return pending ? "Stopping recording" : "Stop recording" }
-        return recording == nil ? "Recording state unknown" : "Start recording"
+        if photo { return localized("Take photo") }
+        if recording == true { return pending ? localized("Stopping recording") : localized("Stop recording") }
+        return recording == nil ? localized("Recording state unknown") : localized("Start recording")
     }
 
     /// What a hold does, for the screen reader; nil where a hold is a press.
-    public var holdAccessibilityLabel: String? { offersMode ? "Shooting mode" : nil }
+    public var holdAccessibilityLabel: String? { offersMode ? localized("Shooting mode") : nil }
 
     /// Spoken beside the action, like the pre-shared Android record disc.
     public var stateDescription: String? {
         guard !photo, let recording else { return nil }
-        if recording { return "Recording" }
-        return blockedReason.map { "Standby. \($0)" } ?? "Standby"
+        if recording { return localized("Recording") }
+        return blockedReason.map { localized("Standby. \($0)") } ?? localized("Standby")
     }
 }
