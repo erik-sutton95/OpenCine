@@ -24,9 +24,11 @@
             operationPolicy: ZCameraOperationPolicy = ZCameraOperationPolicy(operations: []),
             propertiesSupported: Set<UInt16> = [],
             vendorPropertiesSupported: Set<UInt32> = [],
+            connectTrace: (@Sendable (String) -> Void)? = nil,
             onLiveViewObject: @escaping @Sendable (Data) -> Void = { _ in }
         ) {
             self.host = host
+            self.connectTrace = connectTrace
             self.transport = transport
             self.cameraName = cameraName
             self.establishmentSummary = establishmentSummary
@@ -71,14 +73,25 @@
         }
 
         private let transport: any CameraTransport
+        /// The establishment's connect-trace sink, kept for the live-view entry line. Lines are
+        /// sanitized `ConnectAttemptDiagnostic` tokens.
+        private let connectTrace: (@Sendable (String) -> Void)?
         private let onLiveViewObject: @Sendable (Data) -> Void
         private let cameraName: String?
         private var establishmentSummary: String
         private let metricsLock = NSLock()
         private(set) var lastCommandRoundTripMilliseconds: Double?
+        /// `MovieRecProhibitionCondition` as read once live view first ran; guarded by `metricsLock`.
+        private var movieRecordProhibitionAtLiveView: UInt32?
+        /// Whether this session already traced its first live-view entry; guarded by `metricsLock`.
+        private var liveViewEntryTraced = false
         /// Bytes-per-second across frame fetches. Guarded by `metricsLock` with the round-trip average
         /// above; read through `linkThroughput`.
         private var throughput = LinkThroughputSampler()
+        /// The camera magnifier's window the latest picture shows (Focus Punch), nil while the
+        /// picture is the whole frame. Taps on the picture map back through it, and recording puts
+        /// the magnifier back first.
+        private var magnifiedWindow: PTPLiveViewZoomWindow?
 
         /// The physical link kind carrying this session (drives transport labels in the UI).
         public var transportKind: CameraTransportKind { transport.kind }
@@ -183,7 +196,7 @@
                         requestPairing: requestPairing,
                         onPairingChallenge: onPairingChallenge,
                         onStage: { onEstablishmentDiagnostic?("stage:\($0)") },
-                        onConnectTrace: { onEstablishmentDiagnostic?("connect.gate \($0)") }
+                        onConnectTrace: Self.connectTraceSink(onEstablishmentDiagnostic)
                     )
                 } onCancel: {
                     // A started PTP-IP transaction outlives its caller's cancellation, so an
@@ -202,6 +215,14 @@
                 await session.shutdown()
                 throw error
             }
+        }
+
+        /// The connect-trace framing the establishment diagnostic sink reads: `connect.gate <line>`.
+        private static func connectTraceSink(
+            _ diagnostic: (@Sendable (String) -> Void)?
+        ) -> (@Sendable (String) -> Void)? {
+            guard let diagnostic else { return nil }
+            return { diagnostic("connect.gate \($0)") }
         }
 
         /// Whether a failed establishment may be retried once in place, silently. Right after a
@@ -236,6 +257,9 @@
                 .initFailed(.rejectedInitiator), .initFailed(.busy):
                 return false
             case .commandAuthorityExpired:
+                return false
+            // The body opens no session until the take ends; the recovery probes it slowly.
+            case .cameraRecording:
                 return false
             case .connectionFailed, .connectionClosed, .timeout, .unexpectedPacket,
                 .invalidPacketLength, .operationRejected, .objectRatingRejected, .initFailed:
@@ -315,8 +339,14 @@
             return PTPNikonEventList.parse(Array(result.data))
         }
 
-        /// Nikon session start live view.
+        /// Enters remote live view in the Nikon MTP spec's order (``NikonLiveViewEntry``): no
+        /// `StartLiveView` while `LiveViewProhibitionCondition` names a factor (throws
+        /// ``NikonLiveViewProhibitedError``), `DeviceReady` polled only while it answers
+        /// Device_Busy (any other refusal ends the attempt at once), and the first entry of the
+        /// session reads `MovieRecProhibitionCondition` into the connect trace, now that live view
+        /// fixes its value.
         public func startLiveView() async throws {
+            try await requireLiveViewAllowed()
             let start = try await transact(operationCode: .startLiveView)
             guard start.operationResponse.responseCode == .ok else {
                 throw NativeCameraSessionError.operationRejected(
@@ -325,14 +355,75 @@
                 )
             }
 
-            for _ in 0..<40 {
+            for _ in 0..<NikonLiveViewEntry.readinessPollLimit {
                 let ready = try await transact(operationCode: .deviceReady)
-                if ready.operationResponse.responseCode == .ok {
+                switch NikonLiveViewReadiness(response: ready.operationResponse.responseCode) {
+                case .ready:
+                    await traceFirstLiveViewEntry()
                     return
+                case .keepPolling:
+                    try await Task.sleep(
+                        for: .milliseconds(NikonLiveViewEntry.readinessPollIntervalMilliseconds))
+                case .refused(let response):
+                    traceConnect(
+                        NikonLiveViewEntry.traceLine(
+                            cameraName: cameraName, readinessRefusal: response))
+                    throw NativeCameraSessionError.operationRejected(.deviceReady, response)
                 }
-                try await Task.sleep(for: .milliseconds(50))
             }
             throw NativeCameraSessionError.timeout("Device readiness polling")
+        }
+
+        /// `MovieRecProhibitionCondition` (`0xD0A4`) as read when live view first ran this
+        /// session, or `nil` before then or when the body did not answer.
+        public var movieRecordProhibitionWhenLiveViewStarted: UInt32? {
+            metricsLock.lock()
+            defer { metricsLock.unlock() }
+            return movieRecordProhibitionAtLiveView
+        }
+
+        /// Reads `LiveViewProhibitionCondition` until ``NikonLiveViewEntry/gate(_:read:)`` says
+        /// start or refuse. A failed read is unknown and never blocks live view.
+        private func requireLiveViewAllowed() async throws {
+            guard supportsProperty(.liveViewProhibitionCondition) else { return }
+            var read = 1
+            while true {
+                let data = try? await readCameraProperty(.liveViewProhibitionCondition)
+                let prohibition = data.flatMap(NikonLiveViewProhibition.init(propertyData:))
+                switch NikonLiveViewEntry.gate(prohibition, read: read) {
+                case .start:
+                    return
+                case .wait:
+                    read += 1
+                    try await Task.sleep(
+                        for: .milliseconds(NikonLiveViewEntry.prohibitionReadIntervalMilliseconds))
+                case .refuse(let prohibition):
+                    traceConnect(
+                        NikonLiveViewEntry.traceLine(
+                            cameraName: cameraName, liveViewProhibition: prohibition))
+                    throw NikonLiveViewProhibitedError(prohibition: prohibition)
+                }
+            }
+        }
+
+        /// Diagnostics only, once per session: the record prohibition the body reports once live
+        /// view runs. Before live view the spec leaves its value unfixed.
+        private func traceFirstLiveViewEntry() async {
+            let alreadyTraced = metricsLock.withLock {
+                defer { liveViewEntryTraced = true }
+                return liveViewEntryTraced
+            }
+            guard !alreadyTraced else { return }
+            let value = (try? await readCameraProperty(.movieRecProhibitionCondition))
+                .flatMap { $0.count >= 4 ? ByteCoding.readUInt32LE(Array($0), at: 0) : nil }
+            metricsLock.withLock { movieRecordProhibitionAtLiveView = value }
+            traceConnect(
+                NikonLiveViewEntry.traceLine(cameraName: cameraName, movieRecordProhibition: value))
+        }
+
+        private func traceConnect(_ line: String?) {
+            guard let line else { return }
+            connectTrace?(line)
         }
 
         /// Nikon session stop live view.
@@ -403,8 +494,21 @@
             try await startRecording(suppliedAdmission: admission)
         }
         private func startRecording(suppliedAdmission: NikonCommandAdmission?) async throws {
-            let result = try await transact(
+            // The body refuses to record while magnified (MovieRecProhibitionCondition bit 12), so
+            // Focus Punch exits first; a body that is still settling gets one more try.
+            let exitedPunch = magnifiedWindow != nil
+            if exitedPunch {
+                try? await writeCameraProperty(
+                    NikonFocusPunch.exitWrite, suppliedAdmission: suppliedAdmission)
+                magnifiedWindow = nil
+            }
+            var result = try await transact(
                 operationCode: .startMovieRecInCard, admission: suppliedAdmission)
+            if exitedPunch, result.operationResponse.responseCode != .ok {
+                try await Task.sleep(for: .milliseconds(300))
+                result = try await transact(
+                    operationCode: .startMovieRecInCard, admission: suppliedAdmission)
+            }
             guard result.operationResponse.responseCode == .ok else {
                 throw NativeCameraSessionError.operationRejected(
                     .startMovieRecInCard, result.operationResponse.responseCode)
@@ -482,7 +586,9 @@
                 )
             }
             onLiveViewObject(result.data)
-            return try PTPLiveViewObject.frame(from: result.data)
+            let frame = try PTPLiveViewObject.frame(from: result.data)
+            magnifiedWindow = frame.zoomWindow
+            return frame
         }
 
         /// Nikon session read camera property.
@@ -561,10 +667,13 @@
         private func changeAfArea(
             x: UInt32, y: UInt32, suppliedAdmission: NikonCommandAdmission?
         ) async throws {
+            // While magnified, the point is on the magnified picture: map it back to the frame.
+            let point = magnifiedWindow.map { $0.wholePoint(x: Int(x), y: Int(y)) }
+            let parameters = point.map { [UInt32($0.x), UInt32($0.y)] } ?? [x, y]
             for attempt in 0..<4 {
                 let result = try await transact(
                     operationCode: .changeAfArea,
-                    parameters: [x, y],
+                    parameters: parameters,
                     dataPhase: .noDataOrDataIn, admission: suppliedAdmission
                 )
                 if result.operationResponse.responseCode == .ok { return }
@@ -590,9 +699,28 @@
         public func changeCameraMode(remote: Bool, admission: NikonCommandAdmission) async throws {
             try await changeCameraMode(remote: remote, suppliedAdmission: admission)
         }
+
+        /// True once the operator chose remote mode for this session (`holdRemoteMode`).
+        public var holdsRemoteMode: Bool { remoteModeLock.withLock { remoteModeHeld } }
+        private let remoteModeLock = NSLock()
+        /// Guarded by `remoteModeLock`: the shell reads it on the main actor while a command sets it.
+        private var remoteModeHeld = false
+
+        /// Enters remote mode and holds it until the session closes, so the app owns the values a
+        /// dial body keeps on its dials in PC camera mode (`NikonPCCameraMode`). Leaving remote
+        /// mode returns every host-set value to the dial positions, so while it is held a request
+        /// to return to PC camera mode (a burst bracket closing, photo mode re-entry) sends
+        /// nothing. Throws the camera's refusal (Change_CameraMode_Failed while it releases or
+        /// focuses, Access_Denied while it records) and then holds nothing.
+        public func holdRemoteMode(admission: NikonCommandAdmission? = nil) async throws {
+            try await changeCameraMode(remote: true, suppliedAdmission: admission)
+            remoteModeLock.withLock { remoteModeHeld = true }
+        }
+
         private func changeCameraMode(remote: Bool, suppliedAdmission: NikonCommandAdmission?)
             async throws
         {
+            if !remote, holdsRemoteMode { return }
             let result = try await transact(
                 operationCode: .changeCameraMode,
                 parameters: [remote ? 1 : 0],
@@ -678,6 +806,22 @@
             // a half-press, release or zoom-ring nudge (ZT-02).
             await Task { await self.abortMFDrive() }.value
             return .refused(.deviceBusy)
+        }
+
+        /// Starts the power zoom toward `direction` at a menu `speed`, or stops it when `direction`
+        /// is nil (`PowerZoomDrive` 0x9464). The body answers OK whenever a PZ lens is mounted,
+        /// moving or not, so the caller confirms motion from `FocalLength`. Throws the body's
+        /// refusal (Access_Denied without a PZ lens or during pixel shift). [verify-on-HW]
+        public func powerZoom(_ direction: NikonPowerZoomDirection?, speed: Int) async throws {
+            let result = try await transact(
+                operationCode: .powerZoomDrive,
+                parameters: NikonPowerZoom.parameters(direction, speed: speed),
+                dataPhase: .noDataOrDataIn
+            )
+            guard result.operationResponse.responseCode == .ok else {
+                throw NativeCameraSessionError.operationRejected(
+                    .powerZoomDrive, result.operationResponse.responseCode)
+            }
         }
 
         /// Captures this established session with a thread-safe, revocable operator authority.
@@ -1547,9 +1691,11 @@
                 )
                 // `Session_Already_Open` is success: over USB, ImageCaptureCore opens the PTP
                 // session itself before handing the device to the app. [VERIFY-ON-HW] on the ZR.
-                let openResponse = open.operationResponse.responseCode
-                guard openResponse == .ok || openResponse == .sessionAlreadyOpen else {
-                    throw NativeCameraSessionError.operationRejected(.openSession, openResponse)
+                switch NikonOpenSessionAnswer(open.operationResponse) {
+                case .opened: break
+                case .recording: throw NativeCameraSessionError.cameraRecording
+                case .rejected(let response):
+                    throw NativeCameraSessionError.operationRejected(.openSession, response)
                 }
             } else {
                 establishmentSummary += "openSession=icc "
@@ -1677,6 +1823,7 @@
                 operationPolicy: policy,
                 propertiesSupported: info.propertiesSupported,
                 vendorPropertiesSupported: vendorProperties,
+                connectTrace: onConnectTrace,
                 onLiveViewObject: onLiveViewObject
             )
         }
@@ -1777,24 +1924,8 @@
             }
             establishmentSummary += "appMode=0x\(String(appModeResponse.rawValue, radix: 16)) "
 
-            // Diagnostics only - and only where the Ex property surface exists. On gen 1 the probe
-            // itself would be another unknown operation fired at the body.
-            if policy.supportsExtendedPropertyOps {
-                do {
-                    let rec = try await transact(
-                        operationCode: .getDevicePropValueEx,
-                        parameters: [PTPPropertyCode.movieRecProhibitionCondition.rawValue],
-                        dataPhase: .dataIn
-                    )
-                    let value =
-                        rec.data.count >= 4
-                        ? ByteCoding.readUInt32LE(Array(rec.data), at: 0)
-                        : UInt32.max
-                    establishmentSummary += "recProhib=0x\(String(value, radix: 16)) "
-                } catch {
-                    establishmentSummary += "recProhib=err "
-                }
-            }
+            // MovieRecProhibitionCondition is no longer read here: the spec leaves its value
+            // unfixed until live view runs, so `startLiveView` reads it then.
             return appModeResponse
         }
 

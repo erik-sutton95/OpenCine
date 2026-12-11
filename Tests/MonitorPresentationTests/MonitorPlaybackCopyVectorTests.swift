@@ -46,6 +46,7 @@ import Testing
         "mute": MonitorPlaybackCopy.mute,
         "unmute": MonitorPlaybackCopy.unmute,
         "loop": MonitorPlaybackCopy.loop,
+        "rotatePicture": MonitorPlaybackCopy.rotatePicture,
         "on": MonitorPlaybackCopy.on,
         "off": MonitorPlaybackCopy.off,
         "hideControls": MonitorPlaybackCopy.hideControls,
