@@ -33,11 +33,15 @@ public fun MonitorPanelSettings(hdrDisplay: Boolean, help: String,
     MonitorPanelSettings(hdrDisplay, help, onChange, null, "", {}, feedback)
 }
 
-/** The Panel card's optional rows: HDR display, then the REC border switch (Swift `MonitorPanelSettings`). */
+/**
+ * The Panel card's optional rows: HDR display, the REC border switch, then the device battery chip's switch
+ * (Swift `MonitorPanelSettings`).
+ */
 @Composable
 public fun MonitorPanelSettings(hdrDisplay: Boolean?, help: String, onChange: (Boolean) -> Unit,
     recordingBorder: Boolean?, recordingBorderHelp: String, onRecordingBorder: (Boolean) -> Unit,
-    feedback: () -> Unit = {}) {
+    feedback: () -> Unit = {}, deviceBattery: Boolean? = null, deviceBatteryHelp: String = "",
+    onDeviceBattery: (Boolean) -> Unit = {}) {
     MonitorSettingsRowCard(title = "Panel") {
         if (hdrDisplay != null) {
             MonitorSettingsSwitchInlineRow(title = "HDR display", help = help, showTopDivider = false, isOn = hdrDisplay) {
@@ -49,6 +53,13 @@ public fun MonitorPanelSettings(hdrDisplay: Boolean?, help: String, onChange: (B
                 showTopDivider = hdrDisplay != null, isOn = recordingBorder,
                 testTag = "monitor.settings.display.recordingBorder") {
                 feedback(); onRecordingBorder(!recordingBorder)
+            }
+        }
+        if (deviceBattery != null) {
+            MonitorSettingsSwitchInlineRow(title = "Device Battery", help = deviceBatteryHelp,
+                showTopDivider = hdrDisplay != null || recordingBorder != null, isOn = deviceBattery,
+                testTag = "monitor.settings.display.deviceBattery") {
+                feedback(); onDeviceBattery(!deviceBattery)
             }
         }
     }

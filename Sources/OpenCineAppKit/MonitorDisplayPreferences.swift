@@ -293,15 +293,26 @@ public final class MonitorDisplayPreferences: @unchecked Sendable {
         public let command: String?
         /// The REC border switch. Without a key the border stays on and Settings offers no switch.
         public let recordingBorder: String?
+        /// The Touch AF switch (the live tray's AF chip). Without a key tap-to-focus stays on and
+        /// the tray offers no chip.
+        public let touchFocus: String?
+        /// The device battery chip's switch. Without a key the phone or tablet battery stays beside
+        /// the camera's and Settings offers no switch.
+        public let deviceBattery: String?
 
-        public init(live: String, clean: String, command: String? = nil, recordingBorder: String? = nil) {
+        public init(live: String, clean: String, command: String? = nil, recordingBorder: String? = nil,
+            touchFocus: String? = nil, deviceBattery: String? = nil) {
             precondition(!live.isEmpty && !clean.isEmpty && live != clean)
             precondition(command.map { !$0.isEmpty && $0 != live && $0 != clean } ?? true)
-            precondition(recordingBorder.map { !$0.isEmpty && ![live, clean, command].contains($0) } ?? true)
+            let switches = [recordingBorder, touchFocus, deviceBattery].compactMap { $0 }
+            precondition(switches.allSatisfy { !$0.isEmpty && ![live, clean, command].contains($0) }
+                && Set(switches).count == switches.count)
             self.live = live
             self.clean = clean
             self.command = command
             self.recordingBorder = recordingBorder
+            self.touchFocus = touchFocus
+            self.deviceBattery = deviceBattery
         }
     }
 
@@ -335,11 +346,38 @@ public final class MonitorDisplayPreferences: @unchecked Sendable {
     /// The red frame around the screen while the camera records. On unless the operator turned it
     /// off; an app without a key always shows it and stores nothing.
     public var recordingBorder: Bool {
-        get {
-            guard let key = keys.recordingBorder, storage.object(forKey: key) != nil else { return true }
-            return storage.bool(forKey: key)
-        }
-        set { if let key = keys.recordingBorder { storage.set(newValue, forKey: key) } }
+        get { flag(keys.recordingBorder) }
+        set { setFlag(newValue, keys.recordingBorder) }
+    }
+
+    /// Whether the app stores the Touch AF switch, so the live tray can offer its AF chip.
+    public var offersTouchFocus: Bool { keys.touchFocus != nil }
+
+    /// Tap-to-focus on the picture. On unless the operator turned it off; an app without a key
+    /// always keeps it on and stores nothing.
+    public var touchFocus: Bool {
+        get { flag(keys.touchFocus) }
+        set { setFlag(newValue, keys.touchFocus) }
+    }
+
+    /// Whether the app stores the device battery switch, so Settings can offer it.
+    public var offersDeviceBattery: Bool { keys.deviceBattery != nil }
+
+    /// This phone's or tablet's own battery chip beside the camera's. On unless the operator turned
+    /// it off (the system status bar is hidden on the monitor); without a key it always shows.
+    public var deviceBattery: Bool {
+        get { flag(keys.deviceBattery) }
+        set { setFlag(newValue, keys.deviceBattery) }
+    }
+
+    /// An on-by-default switch under an optional key.
+    private func flag(_ key: String?) -> Bool {
+        guard let key, storage.object(forKey: key) != nil else { return true }
+        return storage.bool(forKey: key)
+    }
+
+    private func setFlag(_ value: Bool, _ key: String?) {
+        if let key { storage.set(value, forKey: key) }
     }
 
     /// Whether `mode` has a stored layout, for an app that seeds one from an older store once.

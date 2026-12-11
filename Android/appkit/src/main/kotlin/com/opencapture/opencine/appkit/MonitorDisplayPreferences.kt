@@ -221,14 +221,19 @@ public class MonitorDisplayPreferences(
 ) {
     /**
      * [command] is present only for an app whose sources offer DISP 3. [recordingBorder] stores the REC
-     * border switch; without it the border stays on and Settings offers no switch.
+     * border switch; without it the border stays on and Settings offers no switch. [touchFocus] stores
+     * the Touch AF switch (the tray's AF chip) and [deviceBattery] the device battery chip's switch; each
+     * stays on without its key.
      */
     public data class Keys(public val live: String, public val clean: String, public val command: String? = null,
-        public val recordingBorder: String? = null) {
+        public val recordingBorder: String? = null, public val touchFocus: String? = null,
+        public val deviceBattery: String? = null) {
         init {
             require(live.isNotEmpty() && clean.isNotEmpty() && live != clean)
             require(command == null || command.isNotEmpty() && command != live && command != clean)
-            require(recordingBorder == null || recordingBorder.isNotEmpty() && recordingBorder !in listOf(live, clean, command))
+            val switches = listOfNotNull(recordingBorder, touchFocus, deviceBattery)
+            require(switches.all { it.isNotEmpty() && it !in listOf(live, clean, command) } &&
+                switches.toSet().size == switches.size)
         }
     }
 
@@ -251,8 +256,33 @@ public class MonitorDisplayPreferences(
      * an app without a key always shows it and stores nothing.
      */
     public var recordingBorder: Boolean
-        get() = keys.recordingBorder?.let { storage.getBoolean(it, true) } ?: true
-        set(value) { keys.recordingBorder?.let { storage.edit().putBoolean(it, value).apply() } }
+        get() = flag(keys.recordingBorder)
+        set(value) { setFlag(value, keys.recordingBorder) }
+
+    /** Whether the app stores the Touch AF switch, so the live tray can offer its AF chip. */
+    public val offersTouchFocus: Boolean get() = keys.touchFocus != null
+
+    /** Tap-to-focus on the picture. On unless the operator turned it off; without a key it stays on. */
+    public var touchFocus: Boolean
+        get() = flag(keys.touchFocus)
+        set(value) { setFlag(value, keys.touchFocus) }
+
+    /** Whether the app stores the device battery switch, so Settings can offer it. */
+    public val offersDeviceBattery: Boolean get() = keys.deviceBattery != null
+
+    /**
+     * This phone's or tablet's own battery chip beside the camera's. On unless the operator turned it off
+     * (the system status bar is hidden on the monitor); without a key it always shows.
+     */
+    public var deviceBattery: Boolean
+        get() = flag(keys.deviceBattery)
+        set(value) { setFlag(value, keys.deviceBattery) }
+
+    private fun flag(key: String?): Boolean = key?.let { storage.getBoolean(it, true) } ?: true
+
+    private fun setFlag(value: Boolean, key: String?) {
+        key?.let { storage.edit().putBoolean(it, value).apply() }
+    }
 
     /** Whether [mode] has a stored layout, for an app that seeds one from an older store once. */
     public fun hasStoredLayout(mode: MonitorDisplayMode): Boolean {

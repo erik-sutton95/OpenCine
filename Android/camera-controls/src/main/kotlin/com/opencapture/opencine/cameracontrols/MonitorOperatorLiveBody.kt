@@ -261,6 +261,8 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     focusAccessoryMounted: Boolean = true,
     /** The operator's REC border switch (the session's `recordingBorder`). */
     recordingBorder: Boolean = true,
+    /** Hold the screen's rotation: the rotation lock or the interface lock (the session's `holdsRotation`). */
+    holdsRotation: Boolean = locked,
     picture: @Composable BoxScope.() -> Unit,
     cameraPanel: @Composable (K, MonitorRect, Boolean, MonitorOperatorCaptureState<K, N>) -> Unit,
     photoRelease: (@Composable (Boolean, Modifier) -> Unit)? = null,
@@ -409,8 +411,9 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
         if (value.collapseAssists) paletteRevision++
         transitionChanged(value)
     }
-    // The interface lock also holds the screen's rotation (an inverted rig stays put).
-    MonitorRotationLockEffect(locked)
+    // The rotation lock holds the screen's turn on its own (#474); the interface lock holds it too
+    // (an inverted rig stays put).
+    MonitorRotationLockEffect(holdsRotation)
     // A quick preview hides its readouts in place inside the strip, preserving the held pointer.
     // A full bottom sheet still removes the capture slot from input and accessibility. The open
     // assist palette draws over the values it reaches and leaves them in place (owner 2026-10-30).

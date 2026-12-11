@@ -255,6 +255,19 @@ final class MonitorSettingsCompositionTests: XCTestCase {
         XCTAssertEqual(hosted.withRecordingBorder(toggle).display.recordingBorder?.help, "SIMULATED host")
     }
 
+    /// #474: the device battery switch shares the Panel card too, alone or after the REC border,
+    /// and a host's own switch wins over the display owner's.
+    func testTheDeviceBatterySwitchShowsThePanelCardOnItsOwn() {
+        let toggle = MonitorSettingsToggle(value: binding, help: MonitorSettingsCopy.deviceBattery)
+        let without = published(borrowed: true, hdr: false)
+        XCTAssertEqual(without.withDeviceBattery(nil).rows(.display, library: false), [.displaySections])
+        let offered = without.withDeviceBattery(toggle)
+        XCTAssertEqual(offered.rows(.display, library: false), [.hdrPanel, .displaySections])
+        XCTAssertEqual(offered.display.deviceBattery?.help, MonitorSettingsCopy.deviceBattery)
+        let hosted = published(borrowed: true).withDeviceBattery(.init(value: binding, help: "SIMULATED host"))
+        XCTAssertEqual(hosted.withDeviceBattery(toggle).display.deviceBattery?.help, "SIMULATED host")
+    }
+
     /// The shared scene's settings are the same typed domains a host composes: connection rows,
     /// the common Controls copy, and Help & Feedback over the shell's report and diagnostics.
     /// A2-78: one Processing card on the Link tab, after the connection and before the saved

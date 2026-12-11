@@ -454,6 +454,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     @State private var captureState = MonitorOperatorCaptureState<Key, NativeIdentity>()
     @State private var compactTelemetryMinimumStatusTop: CGFloat = 0
     @Environment(\.monitorDesktopCommands) private var desktopCommands
+    @Environment(\.monitorRotationLock) private var rotationLockHost
     /// This monitor, as the desktop window knows it: a monitor leaving clears only its own actions.
     @State private var desktopOwner = UUID()
     /// Presses from a desktop window's record and display keys.
@@ -537,7 +538,26 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 enabled: reference.isActive, hasOptions: true,
                 accessibilityLabel: MonitorReferenceCopy.title))
         }
+        // Touch AF and the rotation lock (#474): operator switches, lit while on, no options.
+        for tool in switchTools {
+            let on = switchIsOn(tool)
+            items.append(.init(id: tool.id, title: tool.chipLabel, enabled: on, hasOptions: false,
+                accessibilityLabel: tool.title, accessibilityValue: tool.spokenValue(on: on),
+                accessibilityIdentifier: tool.accessibilityIdentifier))
+        }
         return items
+    }
+    /// AF where the app stores the Touch AF switch; ROT where the app holds the screen's rotation,
+    /// never in a desktop window.
+    private var switchTools: [MonitorLiveSwitchTool] {
+        MonitorLiveSwitchTool.offered(touchFocus: session.offersTouchFocusSwitch,
+            rotationLock: rotationLockHost != nil && !desktop)
+    }
+    private func switchIsOn(_ tool: MonitorLiveSwitchTool) -> Bool {
+        switch tool {
+        case .touchFocus: session.touchFocus
+        case .rotationLock: session.rotationLocked
+        }
     }
     private var motionCovering: Bool { cameraViews.motion?.covering == true }
     private var captureSource: MonitorCaptureSourceIdentity {
@@ -639,8 +659,9 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             .onChange(of: session.locked, initial: true) { _, isLocked in
                 if desktop, isLocked { session.locked = false }
             }
-            // The interface lock also holds the screen's rotation (an inverted rig stays put).
-            .monitorHoldsRotation(locked: locked)
+            // The rotation lock holds the screen's turn on its own (#474); the interface lock holds
+            // it too (an inverted rig stays put). A desktop window never holds.
+            .monitorHoldsRotation(locked: !desktop && session.holdsRotation)
             .onChange(of: identity) { _, _ in
                 captureState.retire(); captureState.frames = [:]; dismiss(); session.finishEditing()
                 referenceOptions = false
@@ -949,7 +970,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     private func telemetry(horizontal: Bool, showsLink: Bool, showsPower: Bool) -> some View {
         MonitorOperatorTelemetry<Host.Palette>(fps: status.fps, signalBars: status.signalBars,
             camera: facts.cameraBattery, horizontal: horizontal, showsLink: showsLink, showsPower: showsPower,
-            metrics: resolvedTelemetryMetrics)
+            showsDevice: session.deviceBattery, metrics: resolvedTelemetryMetrics)
             .modifier(DescriptorEditable<Host>(section: status.fpsSection, mode: editing))
     }
     private var compactTelemetry: some View {
@@ -1108,6 +1129,8 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 onToggle: toggleTrayTool, onOptions: openOptions) { id in
                     if let tool = tools.first(where: { $0.rawValue == id })?.sharedTool { MonitorAssistToolGlyph(tool: tool, size: nil) }
                     else if id == MonitorReferenceControls.toolID { MonitorIcon.layers }
+                    else if id == MonitorLiveSwitchTool.touchFocus.id { MonitorIcon.focus }
+                    else if id == MonitorLiveSwitchTool.rotationLock.id { MonitorIcon.rotateCw }
                     else { MonitorIcon.image }
                 }.modifier(ChromeEditableModifier<Host>(section: .toolBar, mode: editing))
                 .opacity(locked ? 0.4 : 1).allowsHitTesting(!locked).position(x: frame.midX, y: frame.midY).zIndex(6)
@@ -1125,6 +1148,12 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         if id == MonitorReferenceControls.toolID, let reference = cameraViews.reference {
             assistSource?.haptics.selection()
             if !reference.toggleIfReady() { openOptions(id) }
+        } else if let tool = MonitorLiveSwitchTool(id: id), switchTools.contains(tool) {
+            assistSource?.haptics.selection()
+            switch tool {
+            case .touchFocus: session.touchFocus.toggle()
+            case .rotationLock: session.rotationLocked.toggle()
+            }
         } else if let tool = tools.first(where: { $0.rawValue == id }) {
             assistSource?.haptics.selection()
             if presentationAdmitted { assists.toggle(tool) }

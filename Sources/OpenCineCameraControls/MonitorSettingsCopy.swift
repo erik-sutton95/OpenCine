@@ -10,6 +10,9 @@ public enum MonitorSettingsCopy {
     /// The REC border switch's help (Settings > Display). Kotlin twin: `MonitorSettingsCopy.recordingBorder`.
     public static let recordingBorder =
         "A red frame around the screen while the camera records, readable from across the set. Display only."
+    /// The device battery switch's help (Settings > Display). Kotlin twin: `MonitorSettingsCopy.deviceBattery`.
+    public static let deviceBattery =
+        "This phone's or tablet's own battery beside the camera's, since the system status bar is hidden on the monitor. Off keeps only the camera battery."
     /// The Feed Upscaler help on the Link tab's Processing card, in every app (A2-78).
     public static let feedUpscaler =
         "How the live-view frame is enlarged to fill the panel. The camera sends far fewer pixels than the panel has, so something always does this. Off is a plain sample, Fast is a fixed sharpening kernel, and Quality is the OS spatial upscaler.\n\nAI is different in kind: it is a machine-learning model that INFERS detail the camera never captured. It gives the sharpest-looking picture, but the fine texture it adds is invented (plausible rather than real), so it can suggest crispness the lens did not record. Judge critical focus on Quality or Fast, and treat AI as a viewing aid rather than evidence.\n\nOnly the options this device supports are shown."
