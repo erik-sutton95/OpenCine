@@ -103,6 +103,20 @@ final class MonitorAssistResetSemanticsTests: XCTestCase {
             "The traffic-lights reset restores the default shared compensation")
     }
 
+    /// #469: a scope card's Reset restores that scope's guides; the plate opacity is one setting
+    /// shared by every scope, so no single scope's Reset changes it (Kotlin `resetSettings` alike).
+    func testScopeResetRestoresGuidesAndKeepsTheSharedOpacity() async throws {
+        var options = MonitorHistogramOptions.default
+        options.guides = MonitorScopeGuides(clip: false, crush: false, middle: false)
+        stores.histogram.options = options
+        assist.setScopeOpacity(.percent35)
+        try await tapReset(tool: .histogram)
+        XCTAssertEqual(stores.histogram.options.guides, .default)
+        XCTAssertEqual(assist.scopeOpacity, .percent35)
+        try await tapReset(tool: .waveform)
+        XCTAssertEqual(assist.scopeOpacity, .percent35)
+    }
+
     /// ZAA-227 / ZAA-228: a camera's declared defaults are where the shared Reset buttons land.
     func testResetsLandOnTheDeclaredDefaults() async throws {
         assist = MonitorAssistState(looks: SimulatedLooks(), storage: storage,

@@ -49,6 +49,7 @@ import com.opencapture.monitorui.MonitorInspector
 import com.opencapture.monitorui.MonitorPalette
 import com.opencapture.monitorui.MonitorParadeMode
 import com.opencapture.monitorui.MonitorRect
+import com.opencapture.monitorui.MonitorScopePanelMath
 import com.opencapture.monitorui.MonitorScopePanelSize
 import com.opencapture.monitorui.MonitorScopePoint
 import com.opencapture.monitorui.MonitorScopeRect
@@ -323,7 +324,8 @@ private fun WaveformOptions(state: MonitorAssistState, supportsCalibratedReferen
     com.opencapture.monitorui.MonitorScopeTraceMenu(MonitorWaveformMode.entries, state.waveMode,
         { haptics.selection(); state.setWaveform(mode = it) }, { it.label },
         state.waveBrightness, { state.setWaveform(brightness = it) }, state.waveGuides,
-        { haptics.selection(); state.setWaveform(guides = it) }, supportsCalibratedReferences)
+        { haptics.selection(); state.setWaveform(guides = it) }, supportsCalibratedReferences,
+        state.scopeOpacity, { haptics.selection(); state.updateScopeOpacity(it) })
 }
 
 @Composable
@@ -332,20 +334,25 @@ private fun ParadeOptions(state: MonitorAssistState, supportsCalibratedReference
     com.opencapture.monitorui.MonitorScopeTraceMenu(MonitorParadeMode.entries, state.paradeMode,
         { haptics.selection(); state.setParade(mode = it) }, { it.label },
         state.paradeBrightness, { state.setParade(brightness = it) }, state.paradeGuides,
-        { haptics.selection(); state.setParade(guides = it) }, supportsCalibratedReferences)
+        { haptics.selection(); state.setParade(guides = it) }, supportsCalibratedReferences,
+        state.scopeOpacity, { haptics.selection(); state.updateScopeOpacity(it) })
 }
 
 @Composable
 private fun HistogramOptions(state: MonitorAssistState, supportsCalibratedReferences: Boolean) {
+    val haptics = LocalOperatorHaptics.current
     if (!supportsCalibratedReferences) {
         Text("Encoded code percentage. Source calibration unavailable.", color = MonitorPalette.muted, fontSize = 11.sp)
+        com.opencapture.monitorui.MonitorScopeOpacityRow(state.scopeOpacity,
+            { haptics.selection(); state.updateScopeOpacity(it) })
         return
     }
-    val haptics = LocalOperatorHaptics.current
     com.opencapture.monitorui.MonitorHistogramMenu(state.histoTrafficLights,
         { haptics.selection(); state.setHistogram(traffic = !state.histoTrafficLights) },
         state.crushClipCompensation, { haptics.selection(); state.setHistogram(compensation = it) },
-        HistogramAssist.TRAFFIC_LIGHTS_HELP, HistogramAssist.COMPENSATION_HELP)
+        HistogramAssist.TRAFFIC_LIGHTS_HELP, HistogramAssist.COMPENSATION_HELP,
+        guides = state.histoGuides, onGuides = { haptics.selection(); state.setHistogram(guides = it) },
+        opacity = state.scopeOpacity, onOpacity = { haptics.selection(); state.updateScopeOpacity(it) })
 }
 
 @Composable
@@ -353,7 +360,8 @@ private fun VectorscopeOptions(state: MonitorAssistState) {
     val haptics = LocalOperatorHaptics.current
     com.opencapture.monitorui.MonitorVectorscopeMenu(state.vectorZoom,
         { haptics.selection(); state.setVectorscope(zoom = it) }, state.vectorBrightness,
-        { state.setVectorscope(brightness = it) })
+        { state.setVectorscope(brightness = it) },
+        state.scopeOpacity, { haptics.selection(); state.updateScopeOpacity(it) })
 }
 
 @Composable
@@ -710,6 +718,9 @@ private fun StackedScopePanel(
             MonitorAssistTool.DESQ,
             -> return
         }
+    // The four scopes share the operator's plate opacity and gain double-tap and pinch size (#469).
+    val scope = tool == MonitorAssistTool.WAVE || tool == MonitorAssistTool.PARADE ||
+        tool == MonitorAssistTool.HISTO || tool == MonitorAssistTool.VECTOR
     MovableAssistPanel(
         tool = tool,
         base = base,
@@ -726,12 +737,16 @@ private fun StackedScopePanel(
         fillPlate = true,
         chip = tool == MonitorAssistTool.ND,
         onFrameChanged = onFrameChanged,
+        plateAlpha = if (scope) state.scopeOpacity.fraction else 1f,
+        onResetScale = if (scope) {
+            { state.setScale(tool, MonitorScopePanelMath.DEFAULT_SCALE) }
+        } else null,
     ) {
         when (tool) {
             MonitorAssistTool.WAVE -> WaveformPanel(state, transfer, Modifier.fillMaxSize())
             MonitorAssistTool.PARADE -> ParadePanel(state, transfer, Modifier.fillMaxSize(), intensityScale = paradeIntensityScale)
             MonitorAssistTool.VECTOR -> VectorscopePanel(state, Modifier.fillMaxSize())
-            MonitorAssistTool.HISTO -> HistogramPanel(state, Modifier.fillMaxSize())
+            MonitorAssistTool.HISTO -> HistogramPanel(state, Modifier.fillMaxSize(), transfer = transfer)
             MonitorAssistTool.LIGHTS -> TrafficLightsPanel(state, Modifier.fillMaxSize())
             MonitorAssistTool.ND -> NDMeterPanel(state, Modifier.fillMaxSize())
             else -> {}

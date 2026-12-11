@@ -7,6 +7,7 @@ public typealias MonitorWaveformMode = MonitorPresentation.MonitorWaveformMode
 public typealias MonitorParadeMode = MonitorPresentation.MonitorParadeMode
 public typealias MonitorVectorscopeZoom = MonitorPresentation.MonitorVectorscopeZoom
 public typealias MonitorScopeGuides = MonitorPresentation.MonitorScopeGuides
+public typealias MonitorScopeOpacity = MonitorPresentation.MonitorScopeOpacity
 
 public enum MonitorScopeGeometry {
     /// Legacy meter axis retained for existing plot geometry goldens.

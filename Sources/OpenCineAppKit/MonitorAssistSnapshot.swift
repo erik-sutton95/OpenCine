@@ -38,6 +38,9 @@ public struct MonitorAssistSnapshot: Codable {
     public var crushClipCompensation: Int?
     public var mirrorHorizontal: Bool?
     public var mirrorVertical: Bool?
+    /// Optional, and stored as the raw percent, so settings saved before the scope opacity
+    /// (or with a value this build does not know) still decode and show the plate at 100%.
+    public var scopeOpacity: Int?
 
     @available(macOS 14, *) @MainActor
     public init<Looks>(_ s: MonitorAssistState<Looks>) {
@@ -73,6 +76,7 @@ public struct MonitorAssistSnapshot: Codable {
         crushClipCompensation = s.crushClipCompensation.rawValue
         mirrorHorizontal = s.mirrorHorizontal
         mirrorVertical = s.mirrorVertical
+        scopeOpacity = s.scopeOpacity.rawValue
     }
 
     @available(macOS 14, *) @MainActor
@@ -136,5 +140,6 @@ public struct MonitorAssistSnapshot: Codable {
         s.lutEnabled = lutArmed
         s.mirrorHorizontal = mirrorHorizontal ?? true
         s.mirrorVertical = mirrorVertical ?? false
+        s.scopeOpacity = MonitorScopeOpacity.fromPersisted(scopeOpacity)
     }
 }

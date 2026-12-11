@@ -51,6 +51,28 @@ import Testing
         #expect(other.options == .default && defaults.object(forKey: "other") == nil)
     }
 
+    /// #469: double-tap returns a scope panel to the automatic size for its canvas, and the
+    /// operator's place stays.
+    @Test func sizeResetReturnsAScopeToItsAutomaticSize() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let store = MonitorScopePanelStore<MonitorHistogramOptions>(storage: defaults, key: "histogram")
+        store.drag(to: .init(x: 210, y: 420), slot: .portrait)
+        store.endDrag(canvas: .init(x: 10, y: 20, width: 400, height: 800))
+        store.setScale(1.4)
+        #expect(store.presentationScale(width: 400, height: 800, tablet: false) == 1.4)
+        store.resetScale()
+        #expect(!store.options.hasCustomScale)
+        #expect(store.presentationScale(width: 400, height: 800, tablet: false)
+            == MonitorScopeSizing.scale(portrait: true, tablet: false))
+        #expect(store.presentationScale(width: 1180, height: 820, tablet: true)
+            == MonitorScopeSizing.scale(portrait: false, tablet: true))
+        let restored = MonitorScopePanelStore<MonitorHistogramOptions>(storage: defaults, key: "histogram")
+        #expect(!restored.options.hasCustomScale)
+        #expect(restored.options.storedCenterPortrait == .init(xFraction: 0.5, yFraction: 0.5))
+    }
+
     @Test func audioAndReferenceOwnersPreserveTheirDifferentCenterSchemas() throws {
         guard #available(macOS 14, *) else { return }
         let (defaults, domain) = try storage()
