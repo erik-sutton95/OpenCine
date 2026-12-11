@@ -256,6 +256,40 @@ import Testing
         #expect(!reloaded.falseColor && !reloaded.zebra && reloaded.peaking)
     }
 
+    /// #469: one plate opacity for every scope panel, saved with the assist settings; settings
+    /// saved before it (or a value it does not know) show the plate at 100%. Kotlin mirror:
+    /// MonitorAssistStateBehaviorTest `histogramGuidesAndScopeOpacityPersist`.
+    @Test func scopeOpacityIsOneSavedSettingThatDefaultsToFull() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let state = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(state.scopeOpacity == .percent100)
+        state.toggle(.waveform)
+        state.setScopeOpacity(.percent50)
+        #expect(state.scopeOpacity == .percent50)
+        let reloaded = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(reloaded.scopeOpacity == .percent50 && reloaded.waveform)
+
+        let stored = try #require(defaults.data(forKey: "assist"))
+        var object = try #require(try JSONSerialization.jsonObject(with: stored) as? [String: Any])
+        #expect(object["scopeOpacity"] as? Int == 50)
+        object["scopeOpacity"] = nil
+        defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
+        let older = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(older.scopeOpacity == .percent100 && older.waveform)
+
+        object["scopeOpacity"] = 42
+        defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
+        let unknown = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(unknown.scopeOpacity == .percent100 && unknown.waveform,
+            "An unknown value falls back to 100% and keeps the rest of the saved settings")
+    }
+
     /// #470: a mid-grey zebra stripes the source's calibrated 18% level, which moves with the
     /// curve and its clip ceiling; the manual level stays for skin. Kotlin mirror:
     /// MonitorAssistStateBehaviorTest `midGreyZebraFollowsTheCalibratedGrey`.

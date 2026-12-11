@@ -40,7 +40,12 @@ fun MovableAssistPanel(
     onStore: (MonitorScopeStoredCenter) -> Unit, onScale: ((Double) -> Unit)? = null,
     onOpenOptions: ((MonitorRect) -> Unit)? = null, onActivate: () -> Unit = {},
     fillPlate: Boolean = true, chip: Boolean = false,
-    onFrameChanged: ((MonitorRect?) -> Unit)? = null, content: @Composable (MonitorScopeSize) -> Unit,
+    onFrameChanged: ((MonitorRect?) -> Unit)? = null,
+    /** The operator's scope opacity for the plate only (#469); 1 draws it as before. */
+    plateAlpha: Float = 1f,
+    /** WAVE, PARADE, HISTO and VECTOR: double-tap resets the size and a pinch resizes (#469). */
+    onResetScale: (() -> Unit)? = null,
+    content: @Composable (MonitorScopeSize) -> Unit,
 ) {
     val haptics = LocalOperatorHaptics.current
     val density = LocalDensity.current.density
@@ -58,6 +63,7 @@ fun MovableAssistPanel(
         anchorOrigin = LocalLiveCanvasOrigin.current,
         onActivate = onActivate, onConfirm = { haptics.confirm() },
         fillPlate = fillPlate, chip = chip, obstacles = obstacles,
+        plateAlpha = plateAlpha, onResetScale = onResetScale,
     ) { size ->
         if (onFrameChanged == null) content(size)
         else Box(Modifier.size(size.width.dp, size.height.dp).onGloballyPositioned { coordinates ->
@@ -89,12 +95,23 @@ fun ParadePanel(state: MonitorAssistState, transfer: MonitorTransfer, modifier: 
         MonitorScopeGuides(state.paradeGuides.clip, state.paradeGuides.crush, state.paradeGuides.middle), modifier)
 }
 
+/**
+ * [transfer] gives the histogram the waveform's level axis, so a calibrated source shades the
+ * switched-on calibration bands (#469). Without it only a bundle's own axis can.
+ */
 @Composable
 fun HistogramPanel(state: MonitorAssistState, modifier: Modifier = Modifier,
-    previewBundle: ScopeAssistBundle? = null) {
+    previewBundle: ScopeAssistBundle? = null, transfer: MonitorTransfer? = null) {
     val bundle = previewBundle ?: state.scopeBundle
+    val shown = transfer?.let { bundle.resolvedTransfer(it) }
+    val axis = remember(bundle.levelAxis, shown, bundle.iso, bundle.ceiling) {
+        bundle.levelAxis ?: shown?.let {
+            ScopeLevelAxis(WaveformIre.levelTable(it, bundle.iso, bundle.ceiling), WaveformIre.middleGrayIRE(it))
+        }
+    }
     com.opencapture.monitorui.MonitorHistogramScopePlot(bundle.histogramDisplay, bundle.traffic,
-        state.histoTrafficLights && bundle.levelAxis?.supportsCalibratedReferences != false, modifier)
+        state.histoTrafficLights && bundle.levelAxis?.supportsCalibratedReferences != false, modifier,
+        axis = axis, guides = state.histoGuides)
 }
 
 @Composable

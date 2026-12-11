@@ -8,6 +8,7 @@ import com.opencapture.monitorui.MonitorGuideSafeAreaKind
 import com.opencapture.monitorui.MonitorGuideSafeAreas
 import com.opencapture.monitorui.MonitorParadeMode
 import com.opencapture.monitorui.MonitorScopeGuides
+import com.opencapture.monitorui.MonitorScopeOpacity
 import com.opencapture.monitorui.MonitorScopeStoredCenter
 import com.opencapture.monitorui.MonitorVectorscopeZoom
 import com.opencapture.monitorui.MonitorWaveformMode
@@ -445,17 +446,20 @@ class MonitorAssistStateBehaviorTest {
         state.setWaveform(MonitorWaveformMode.LUMA, 180, MonitorScopeGuides(false, false, false), 1.4)
         state.setParade(MonitorParadeMode.YRGB, 170, MonitorScopeGuides(false, false, false), 1.3)
         state.setVectorscope(MonitorVectorscopeZoom.X4, 160, 1.2)
-        state.setHistogram(false, MonitorCrushClipCompensation.ONE, 0.8)
+        state.setHistogram(false, MonitorCrushClipCompensation.ONE, 0.8, MonitorScopeGuides(false, false, false))
+        state.updateScopeOpacity(MonitorScopeOpacity.PERCENT_50)
 
         MonitorAssistTool.entries.forEach(state::resetSettings)
 
         // Resetting False Color's reference key also turns the tool on, as each card's Reset always has.
+        // Scope opacity is one setting shared by every scope; no card's Reset changes it (#469).
         val expected = MonitorAssistState().apply {
             setWaveform(scale = 1.4)
             setParade(scale = 1.3)
             setVectorscope(scale = 1.2)
             setHistogram(scale = 0.8)
             setFalseColor(reference = true)
+            updateScopeOpacity(MonitorScopeOpacity.PERCENT_50)
         }
         assertEquals(expected.encoded(), state.encoded())
     }
@@ -484,6 +488,36 @@ class MonitorAssistStateBehaviorTest {
         assertEquals(MonitorAssistDefaults.STANDARD, state.defaults)
         assertEquals(99.0, state.zebraHighlightIRE)
         assertEquals(MonitorCrushClipCompensation.ZERO, state.crushClipCompensation)
+    }
+
+    /**
+     * #469: the histogram's guides persist like the waveform's (all on by default), and one plate
+     * opacity covers every scope (100% by default, and for a value it does not know). Swift mirrors:
+     * MonitorScopeOptionsDecodingTests `testHistogramGuidesDecodeToDefaultsAndRoundTrip`,
+     * MonitorAssistStateTests `scopeOpacityIsOneSavedSettingThatDefaultsToFull`.
+     */
+    @Test
+    fun histogramGuidesAndScopeOpacityPersist() {
+        var saved: String? = null
+        val state = MonitorAssistState(onPersist = { saved = it })
+        assertEquals(MonitorScopeGuides(), state.histoGuides)
+        assertEquals(MonitorScopeOpacity.PERCENT_100, state.scopeOpacity)
+        state.setHistogram(guides = MonitorScopeGuides(clip = false, crush = true, middle = false))
+        state.updateScopeOpacity(MonitorScopeOpacity.PERCENT_35)
+        val reloaded = MonitorAssistState(encoded = saved)
+        assertEquals(MonitorScopeGuides(clip = false, crush = true, middle = false), reloaded.histoGuides)
+        assertEquals(MonitorScopeOpacity.PERCENT_35, reloaded.scopeOpacity)
+        assertEquals(35, org.json.JSONObject(saved!!).getInt("scopeOpacity"))
+
+        val older = org.json.JSONObject(saved!!).apply {
+            remove("histoGuides")
+            remove("scopeOpacity")
+        }.toString()
+        val restored = MonitorAssistState(encoded = older)
+        assertEquals(MonitorScopeGuides(), restored.histoGuides)
+        assertEquals(MonitorScopeOpacity.PERCENT_100, restored.scopeOpacity)
+        val unknown = org.json.JSONObject(saved!!).put("scopeOpacity", 42).toString()
+        assertEquals(MonitorScopeOpacity.PERCENT_100, MonitorAssistState(encoded = unknown).scopeOpacity)
     }
 
     /** An app's declared defaults seed a fresh state and are where each Reset lands (ZAA-227, ZAA-228). */

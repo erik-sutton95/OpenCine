@@ -458,6 +458,7 @@ func MonitorAssistState.nudgeLUTExposure(_: Swift.Double)<Looks where Looks : Mo
 func MonitorAssistState.offers(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> Swift.Bool
 func MonitorAssistState.persist()<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.refreshLUTCube()<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorAssistState.setScopeOpacity(_: MonitorPresentation.MonitorScopeOpacity)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.setZebraMidtoneTarget(_: OpenCineMedia.MonitorZebraMidtoneTarget)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.toggle(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.toggleCleanViewPin(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> ()
@@ -797,6 +798,7 @@ func MonitorScopePanelStore.endDrag(canvas: MonitorPresentation.MonitorRect)<Opt
 func MonitorScopePanelStore.persist()<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
 func MonitorScopePanelStore.presentationScale(in: CoreFoundation.CGRect, tablet: Swift.Bool?)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> Swift.Double
 func MonitorScopePanelStore.presentationScale(width: Swift.Double, height: Swift.Double, tablet: Swift.Bool)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> Swift.Double
+func MonitorScopePanelStore.resetScale()<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
 func MonitorScopePanelStore.sessionCenter(in: CoreFoundation.CGRect)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> CoreFoundation.CGPoint?
 func MonitorScopePanelStore.sessionPosition(in: MonitorPresentation.MonitorScopeCanvasSlot)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> MonitorPresentation.MonitorScopePoint?
 func MonitorScopePanelStore.setScale(_: Swift.Double)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
@@ -2210,6 +2212,7 @@ var MonitorAssistSnapshot.mirrorHorizontal: Swift.Bool?
 var MonitorAssistSnapshot.mirrorVertical: Swift.Bool?
 var MonitorAssistSnapshot.peakingColor: Swift.String
 var MonitorAssistSnapshot.peakingSensitivity: Swift.String
+var MonitorAssistSnapshot.scopeOpacity: Swift.Int?
 var MonitorAssistSnapshot.selectedGuides: [Swift.String]
 var MonitorAssistSnapshot.splitComparison: Swift.Bool
 var MonitorAssistSnapshot.splitVertical: Swift.Bool
@@ -2273,6 +2276,7 @@ var MonitorAssistState.peakingColor: OpenCineMedia.MonitorPeakingColor
 var MonitorAssistState.peakingSensitivity: OpenCineMedia.MonitorPeakingSense
 var MonitorAssistState.playbackEffects: OpenCineMedia.MonitorFrameEffects
 var MonitorAssistState.playbackVisibleTools: Swift.Set<MonitorPresentation.MonitorAssistSelection>
+var MonitorAssistState.scopeOpacity: MonitorPresentation.MonitorScopeOpacity
 var MonitorAssistState.selectedGuides: Swift.Set<MonitorPresentation.MonitorGuideAspect>
 var MonitorAssistState.showLUTPicker: Swift.Bool
 var MonitorAssistState.sourceCurveKnown: Swift.Bool

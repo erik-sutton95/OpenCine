@@ -20,6 +20,7 @@ import com.opencapture.monitorui.MonitorParadeMode
 import com.opencapture.monitorui.MonitorVectorscopeZoom
 import com.opencapture.monitorui.MonitorScopeStoredCenter
 import com.opencapture.monitorui.MonitorScopeGuides
+import com.opencapture.monitorui.MonitorScopeOpacity
 import com.opencapture.monitorui.MonitorScopePanelMath
 import com.opencapture.monitorui.MonitorRect
 import com.opencapture.opencine.media.MonitorNDFilterNotation
@@ -215,6 +216,8 @@ public class MonitorAssistState(
     public var paradeCenterPortrait: MonitorScopeStoredCenter? by mutableStateOf<MonitorScopeStoredCenter?>(null)
 
     public var histoTrafficLights: Boolean by mutableStateOf(true)
+    /** The histogram's calibration bands: the waveform's guides, shaded (#469). */
+    public var histoGuides: MonitorScopeGuides by mutableStateOf(MonitorScopeGuides())
     public var histoScale: Double by mutableDoubleStateOf(1.0)
     public var histoCenter: MonitorScopeStoredCenter? by mutableStateOf<MonitorScopeStoredCenter?>(null)
     public var histoCenterPortrait: MonitorScopeStoredCenter? by mutableStateOf<MonitorScopeStoredCenter?>(null)
@@ -226,6 +229,12 @@ public class MonitorAssistState(
     public var vectorCenterPortrait: MonitorScopeStoredCenter? by mutableStateOf<MonitorScopeStoredCenter?>(null)
 
     public var crushClipCompensation: MonitorCrushClipCompensation by mutableStateOf(defaults.crushClipCompensation)
+    /**
+     * How strongly the glass plate behind WAVE, PARADE, HISTO and VECTOR shows (#469). One shared
+     * setting; the traces, graticule and title stay at full strength.
+     */
+    public var scopeOpacity: MonitorScopeOpacity by mutableStateOf(MonitorScopeOpacity.DEFAULT)
+        private set
     public var lightsScale: Double by mutableDoubleStateOf(1.0)
     /** What LIGHTS draws: lamps, posts or both (the EXPO choice, #470). */
     public var trafficLightsDisplay: MonitorTrafficLightsDisplay by mutableStateOf(MonitorTrafficLightsDisplay.BOTH)
@@ -510,10 +519,18 @@ public class MonitorAssistState(
         persist()
     }
 
-    public fun setHistogram(traffic: Boolean = histoTrafficLights, compensation: MonitorCrushClipCompensation = crushClipCompensation, scale: Double = histoScale): Unit {
+    public fun setHistogram(traffic: Boolean = histoTrafficLights, compensation: MonitorCrushClipCompensation = crushClipCompensation, scale: Double = histoScale, guides: MonitorScopeGuides = histoGuides): Unit {
         histoTrafficLights = traffic
         crushClipCompensation = compensation
         histoScale = MonitorScopePanelMath.clampedScale(scale)
+        histoGuides = guides
+        persist()
+    }
+
+    /** Sets the plate opacity shared by every scope (#469) and saves it. No card's Reset changes it. */
+    public fun updateScopeOpacity(value: MonitorScopeOpacity): Unit {
+        if (value == scopeOpacity) return
+        scopeOpacity = value
         persist()
     }
 
@@ -542,7 +559,7 @@ public class MonitorAssistState(
             }
             MonitorAssistTool.WAVE -> setWaveform(MonitorWaveformMode.RGB, brightness = 100, guides = MonitorScopeGuides())
             MonitorAssistTool.PARADE -> setParade(MonitorParadeMode.RGB, brightness = 100, guides = MonitorScopeGuides())
-            MonitorAssistTool.HISTO -> setHistogram(traffic = true, compensation = defaults.crushClipCompensation)
+            MonitorAssistTool.HISTO -> setHistogram(traffic = true, compensation = defaults.crushClipCompensation, guides = MonitorScopeGuides())
             MonitorAssistTool.VECTOR -> setVectorscope(MonitorVectorscopeZoom.X1, brightness = 100)
             MonitorAssistTool.LIGHTS -> {
                 trafficLightsDisplay = MonitorTrafficLightsDisplay.BOTH
@@ -696,6 +713,7 @@ public class MonitorAssistState(
             .put("mirrorHorizontal", mirrorHorizontal)
             .put("mirrorVertical", mirrorVertical)
             .put("crushClipCompensation", crushClipCompensation.raw)
+            .put("scopeOpacity", scopeOpacity.percent)
             .put("waveMode", waveMode.label)
             .put("waveBrightness", waveBrightness)
             .put("waveGuides", encodeGuides(waveGuides))
@@ -709,6 +727,7 @@ public class MonitorAssistState(
             .put("paradeCenter", encodeCenter(paradeCenter))
             .put("paradeCenterPortrait", encodeCenter(paradeCenterPortrait))
             .put("histoTrafficLights", histoTrafficLights)
+            .put("histoGuides", encodeGuides(histoGuides))
             .put("histoScale", histoScale)
             .put("histoCenter", encodeCenter(histoCenter))
             .put("histoCenterPortrait", encodeCenter(histoCenterPortrait))
@@ -810,6 +829,7 @@ public class MonitorAssistState(
         zebraMidtoneColor = MonitorZebraPaint.fromPersisted(obj.optString("zebraMidtoneColor", MonitorZebraPaint.AMBER.label))
         zebraMidtoneTarget = MonitorZebraMidtoneTarget.fromPersisted(obj.optString("zebraMidtoneTarget", MonitorZebraMidtoneTarget.LEVEL.label))
         crushClipCompensation = MonitorCrushClipCompensation.fromRaw(obj.optInt("crushClipCompensation", defaults.crushClipCompensation.raw))
+        scopeOpacity = MonitorScopeOpacity.fromPersisted(if (obj.has("scopeOpacity")) obj.optInt("scopeOpacity") else null)
         waveMode = MonitorWaveformMode.fromPersisted(obj.optString("waveMode", MonitorWaveformMode.RGB.label))
         waveBrightness = obj.optInt("waveBrightness", 100).coerceIn(0, 200)
         waveGuides = decodeGuides(obj.optJSONObject("waveGuides"))
@@ -823,6 +843,7 @@ public class MonitorAssistState(
         paradeCenter = decodeCenter(obj.optJSONObject("paradeCenter"))
         paradeCenterPortrait = decodeCenter(obj.optJSONObject("paradeCenterPortrait"))
         histoTrafficLights = obj.optBoolean("histoTrafficLights", true)
+        histoGuides = decodeGuides(obj.optJSONObject("histoGuides"))
         histoScale = MonitorScopePanelMath.clampedScale(obj.optDouble("histoScale", 1.0))
         histoCenter = decodeCenter(obj.optJSONObject("histoCenter"))
         histoCenterPortrait = decodeCenter(obj.optJSONObject("histoCenterPortrait"))

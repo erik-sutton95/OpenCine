@@ -225,8 +225,15 @@ case MonitorReadoutInteraction.Phase.cancelled
 case MonitorReadoutInteraction.Phase.drumming
 case MonitorReadoutInteraction.Phase.idle
 case MonitorReadoutInteraction.Phase.pressing
+case MonitorScopeCalibrationBand.Kind.clip
+case MonitorScopeCalibrationBand.Kind.crush
+case MonitorScopeCalibrationBand.Kind.middle
 case MonitorScopeCanvasSlot.landscape
 case MonitorScopeCanvasSlot.portrait
+case MonitorScopeOpacity.percent100
+case MonitorScopeOpacity.percent35
+case MonitorScopeOpacity.percent50
+case MonitorScopeOpacity.percent75
 case MonitorScrollAccumulator.Device.mouse
 case MonitorScrollAccumulator.Device.trackpad
 case MonitorSettingsTab.assist
@@ -372,8 +379,10 @@ enum MonitorReadoutInteraction.Phase: Equatable, Hashable, Sendable
 enum MonitorReadoutTypography: Sendable
 enum MonitorReferenceCopy
 enum MonitorReferenceLayout
+enum MonitorScopeCalibrationBand.Kind: Equatable, Hashable, Sendable
 enum MonitorScopeCanvasSlot: Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorScopeChromeAvoidance
+enum MonitorScopeOpacity: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorScopeSizing
 enum MonitorScrollAccumulator.Device: Equatable, Hashable, Sendable
 enum MonitorSettingsCardMetrics: Sendable
@@ -494,6 +503,7 @@ func MonitorReadoutOwnership.release(_: Foundation.UUID) -> ()
 func MonitorReadoutSnapshot.changedValue(at: Swift.Double) -> Swift.String?
 func MonitorReadoutSnapshot.position(translation: Swift.Double) -> Swift.Double
 func MonitorReadoutSnapshot.selection(at: Swift.Double) -> Swift.String
+func MonitorScopeGuides.calibrationBands(middleGrayIRE: Swift.Double) -> [MonitorScopeCalibrationBand]
 func MonitorScrollAccumulator.index(from: Swift.Int, count: Swift.Int, dx: Swift.Double, dy: Swift.Double, device: MonitorScrollAccumulator.Device) -> Swift.Int?
 func MonitorScrollAccumulator.reset() -> ()
 func MonitorScrollAccumulator.steps(dx: Swift.Double, dy: Swift.Double, device: MonitorScrollAccumulator.Device) -> Swift.Int
@@ -594,7 +604,7 @@ init MonitorGuideSafeArea(kind: MonitorGuideSafeAreaKind, percent: Swift.Int)
 init MonitorGuideSafeAreas(actionSafe: Swift.Bool, actionPercent: Swift.Int, titleSafe: Swift.Bool, titlePercent: Swift.Int)
 init MonitorGuideSafeAreas(from: any Swift.Decoder) throws
 init MonitorHistogramOptions(from: any Swift.Decoder) throws
-init MonitorHistogramOptions(trafficLights: Swift.Bool, crushClipCompensation: OpenCineMedia.MonitorCrushClipCompensation, scale: Swift.Double, hasCustomScale: Swift.Bool, storedCenter: MonitorScopeStoredCenter?, storedCenterPortrait: MonitorScopeStoredCenter?)
+init MonitorHistogramOptions(trafficLights: Swift.Bool, crushClipCompensation: OpenCineMedia.MonitorCrushClipCompensation, guides: MonitorScopeGuides, scale: Swift.Double, hasCustomScale: Swift.Bool, storedCenter: MonitorScopeStoredCenter?, storedCenterPortrait: MonitorScopeStoredCenter?)
 init MonitorLaunchLayout(width: Swift.Double, height: Swift.Double, compact: Swift.Bool)
 init MonitorLayoutRegion(x: Swift.Double, y: Swift.Double, width: Swift.Double, height: Swift.Double)
 init MonitorLegalDocuments(wordmark: Swift.String, privacy: MonitorLegalDocument, terms: MonitorLegalDocument, licenses: MonitorLegalDocument, notice: MonitorLegalDocument)
@@ -635,6 +645,7 @@ init MonitorReadoutSnapshot(title: Swift.String, options: [Swift.String], select
 init MonitorReadoutValue(id: Foundation.UUID, sourceIdentity: SourceIdentity, snapshot: MonitorReadoutSnapshot, position: Swift.Double)<SourceIdentity where SourceIdentity : Swift.Hashable, SourceIdentity : Swift.Sendable>
 init MonitorRect(x: Swift.Double, y: Swift.Double, width: Swift.Double, height: Swift.Double)
 init MonitorSafeArea(top: Swift.Double, leading: Swift.Double, bottom: Swift.Double, trailing: Swift.Double)
+init MonitorScopeCalibrationBand(kind: MonitorScopeCalibrationBand.Kind, lowerIRE: Swift.Double, upperIRE: Swift.Double)
 init MonitorScopeChrome(rawValue: Swift.Int)
 init MonitorScopeGuides(clip: Swift.Bool, crush: Swift.Bool, middle: Swift.Bool)
 init MonitorScopePoint(x: Swift.Double, y: Swift.Double)
@@ -1115,7 +1126,9 @@ static func MonitorReferenceLayout.matches(saved: Swift.Double, live: Swift.Doub
 static func MonitorReferenceLayout.splitRect(in: CoreFoundation.CGRect, fraction: Swift.Double, clockwiseTurns: Swift.Int, referenceOnRight: Swift.Bool) -> CoreFoundation.CGRect
 static func MonitorScopeCanvasSlot.forSize(width: Swift.Double, height: Swift.Double) -> MonitorScopeCanvasSlot
 static func MonitorScopeChromeAvoidance.resolve(_: MonitorScopePoint, width: Swift.Double, height: Swift.Double, bottomExtent: Swift.Double, avoiding: [MonitorRect], gap: Swift.Double, clamp: (MonitorScopePoint) -> MonitorScopePoint) -> MonitorScopePoint
+static func MonitorScopeOpacity.fromPersisted(_: Swift.Int?) -> MonitorScopeOpacity
 static func MonitorScopePanelOptions.clampedScale(_: Swift.Double) -> Swift.Double
+static func MonitorScopeSizing.pinched(from: Swift.Double, magnification: Swift.Double) -> Swift.Double
 static func MonitorScopeSizing.scale(portrait: Swift.Bool, tablet: Swift.Bool, preferred: Swift.Double?) -> Swift.Double
 static func MonitorSettingsCardMetrics.contentOriginY(titleLineHeight: Swift.Double) -> Swift.Double
 static func MonitorSideRailPlan.showsLock(visible: Swift.Bool, interfaceLocked: Swift.Bool) -> Swift.Bool
@@ -1409,6 +1422,10 @@ static let MonitorScopeChrome.telemetry: MonitorScopeChrome
 static let MonitorScopeChrome.tools: MonitorScopeChrome
 static let MonitorScopeChrome.values: MonitorScopeChrome
 static let MonitorScopeGuides.default: MonitorScopeGuides
+static let MonitorScopeGuides.middleBandHalfWidthIRE: Swift.Double
+static let MonitorScopeGuides.safeBorderIRE: Swift.Double
+static let MonitorScopeOpacity.default: MonitorScopeOpacity
+static let MonitorScopeSizing.range: Swift.ClosedRange<Swift.Double>
 static let MonitorSettingsCardMetrics.rowTitlePointSize: Swift.Double
 static let MonitorSettingsCardMetrics.titleContentGap: Swift.Double
 static let MonitorSettingsCardMetrics.titleMinHeight: Swift.Double
@@ -1559,6 +1576,7 @@ struct MonitorReadoutSnapshot: Equatable, Hashable, Sendable
 struct MonitorReadoutValue<SourceIdentity where SourceIdentity : Swift.Hashable, SourceIdentity : Swift.Sendable>: Equatable, Sendable
 struct MonitorRect: Equatable, Sendable
 struct MonitorSafeArea: Equatable, Sendable
+struct MonitorScopeCalibrationBand: Equatable, Sendable
 struct MonitorScopeChrome: Equatable, ExpressibleByArrayLiteral, Hashable, OptionSet, RawRepresentable, Sendable, SetAlgebra
 struct MonitorScopeGuides: Decodable, Encodable, Equatable, Sendable
 struct MonitorScopePoint: Equatable, Sendable
@@ -1863,6 +1881,7 @@ var MonitorGuideSafeAreas.drawn: [MonitorGuideSafeArea]
 var MonitorGuideSafeAreas.titlePercent: Swift.Int
 var MonitorGuideSafeAreas.titleSafe: Swift.Bool
 var MonitorHistogramOptions.crushClipCompensation: OpenCineMedia.MonitorCrushClipCompensation
+var MonitorHistogramOptions.guides: MonitorScopeGuides
 var MonitorHistogramOptions.hasCustomScale: Swift.Bool
 var MonitorHistogramOptions.scale: Swift.Double
 var MonitorHistogramOptions.storedCenter: MonitorScopeStoredCenter?
@@ -1937,9 +1956,15 @@ var MonitorSafeArea.bottom: Swift.Double
 var MonitorSafeArea.leading: Swift.Double
 var MonitorSafeArea.top: Swift.Double
 var MonitorSafeArea.trailing: Swift.Double
+var MonitorScopeCalibrationBand.kind: MonitorScopeCalibrationBand.Kind
+var MonitorScopeCalibrationBand.lowerIRE: Swift.Double
+var MonitorScopeCalibrationBand.upperIRE: Swift.Double
 var MonitorScopeGuides.clip: Swift.Bool
 var MonitorScopeGuides.crush: Swift.Bool
 var MonitorScopeGuides.middle: Swift.Bool
+var MonitorScopeOpacity.fraction: Swift.Double
+var MonitorScopeOpacity.id: Swift.Int
+var MonitorScopeOpacity.label: Swift.String
 var MonitorScopePanelOptions.hasCustomScale: Swift.Bool
 var MonitorScopePanelOptions.scale: Swift.Double
 var MonitorScopePanelOptions.storedCenter: MonitorScopeStoredCenter?
