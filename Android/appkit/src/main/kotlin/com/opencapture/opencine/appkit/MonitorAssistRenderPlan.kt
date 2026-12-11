@@ -7,6 +7,7 @@ import com.opencapture.opencine.media.LiveFalseColorScale
 import com.opencapture.opencine.media.MonitorFalseColorCubeComponent
 import com.opencapture.opencine.media.MonitorFalseColorLattice
 import com.opencapture.opencine.media.MonitorLUTCube
+import com.opencapture.opencine.media.MonitorPeakingSensitivityScale
 import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.ScopeTapPolicy
 
@@ -90,18 +91,21 @@ public fun MonitorAssistState.renderPlan(
         falseColorWeight = raster.falseColorWeight.takeIf { falseColor },
         peaking = shown(MonitorAssistTool.PEAK),
         peakingColor = floatArrayOf(peak.first.toFloat(), peak.second.toFloat(), peak.third.toFloat()),
-        peakingRatioThreshold = peakingSensitivity.ratioThreshold.toFloat(),
-        peakingNoiseGate = (peakingSensitivity.noiseGate * (raster.noiseGateScale ?: 1f)).toFloat(),
+        peakingRatioThreshold = MonitorPeakingSensitivityScale.ratioThreshold(peakingSensitivityPercent).toFloat(),
+        peakingNoiseGate = (MonitorPeakingSensitivityScale.noiseGate(peakingSensitivityPercent) *
+            (raster.noiseGateScale ?: 1f)).toFloat(),
         zebraHighlightOn = shown(MonitorAssistTool.ZEBRA) && zebraHighlight,
         zebraHighlightCode = raster.highlightCode ?: (zebraHighlightIRE / 100.0).toFloat(),
         zebraHighlightColor = floatArrayOf(highlight.first.toFloat(), highlight.second.toFloat(), highlight.third.toFloat()),
         zebraMidtoneOn = shown(MonitorAssistTool.ZEBRA) && zebraMidtone,
-        zebraMidtoneCode = raster.midtoneCode ?: (zebraMidtoneIRE / 100.0).toFloat(),
+        zebraMidtoneCode = raster.midtoneCode
+            ?: ((transfer?.let { zebraMidtoneMonitorIRE(it, iso) } ?: zebraMidtoneIRE) / 100.0).toFloat(),
         zebraMidtoneHalf = raster.midtoneHalf ?: (5f / 255f),
         zebraMidtoneColor = floatArrayOf(midtone.first.toFloat(), midtone.second.toFloat(), midtone.third.toFloat()),
         splitComparison = splitComparison && lut != null && shown(MonitorAssistTool.LUT) &&
             (!falseColor || falseColorScale == MonitorFalseColorSelection.LIMITS),
         splitVertical = splitVertical,
+        splitBoundary = splitBoundary,
         scopeTap = ScopeTapPolicy(inspectorOnly = inspectorOnly, previewOwner = previewOwner, playback = playback,
             waveform = shown(MonitorAssistTool.WAVE) || inspector == MonitorAssistTool.WAVE,
             parade = shown(MonitorAssistTool.PARADE) || inspector == MonitorAssistTool.PARADE,
@@ -115,5 +119,6 @@ public fun MonitorAssistState.renderPlan(
             // never the operator's LUT, so toggling a look cannot move it (Swift twin
             // `MonitorAssistEngine`, `defaultScopeLook`).
             vectorLut = raster.vectorLook.takeIf { shown(MonitorAssistTool.VECTOR) || inspector == MonitorAssistTool.VECTOR }),
+        peakingMonoBackground = peakingMonoBackground,
     )
 }

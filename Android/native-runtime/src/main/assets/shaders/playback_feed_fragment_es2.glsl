@@ -13,8 +13,9 @@ uniform float uMirror;
 // Operator-selected top-to-bottom flip, separate from uFlipInputY.
 uniform float uMirrorVertical;
 uniform float uLutSize;
-// 50/50 Log-vs-LUT comparison: 1 = on, and 1 = a vertical boundary (Log left, LUT right)
-// against a horizontal one (Log top, LUT bottom). See `SplitComparison` in shared core.
+// Log-vs-LUT comparison: 0 = off, else the divider's fraction from the left or top (#474), and
+// 1 = a vertical boundary (Log left, LUT right) against a horizontal one (Log top, LUT bottom).
+// See `MonitorSplitComparison` in shared core.
 uniform float uSplitOn;
 uniform float uSplitVertical;
 uniform float uLimitsPaintSize;
@@ -182,10 +183,10 @@ vec3 sampleSourceForDisplay(vec2 coordinate) {
 // one is about where a texel lives in the input texture, and the operator's "top" is where the
 // pixel lands on screen.
 bool splitIsGradedSide(vec2 coordinate) {
-    if (uSplitOn < 0.5) {
+    if (uSplitOn <= 0.0) {
         return true;
     }
-    return uSplitVertical > 0.5 ? coordinate.x >= 0.5 : coordinate.y < 0.5;
+    return uSplitVertical > 0.5 ? coordinate.x >= uSplitOn : coordinate.y < 1.0 - uSplitOn;
 }
 
 vec3 limitsPaint(vec3 color) {
@@ -276,6 +277,9 @@ void main() {
     vec3 displaySource = sampleSourceForDisplay(sourceCoordinate);
     vec3 color =
         splitIsGradedSide(vTexSamplingCoord) ? grade(displaySource) : displaySource;
+    // Peaking's mono background (uPeakingOn 2): the picture goes to Rec.709 luma before any paint,
+    // so false colour, the strokes and zebra stay in colour over it. Same step on every shell.
+    if (uPeakingOn > 1.5) color = vec3(dot(color, LUMA_709));
 
     if (uLimitsOn > 0.5) {
         color = mix(color, limitsPaint(source), limitsWeight(source));

@@ -122,7 +122,28 @@ public class MonitorSettingsLinkSource(
     /** The saved setups, or null where the app keeps none. */
     public val savedCameras: List<MonitorSavedCameraSummary>? = null,
     public val savedCamerasHelp: String = "",
+    /** The Link Speed card after the connection facts, or null to leave it out (#464). */
+    public val linkSpeed: MonitorSettingsLinkSpeedSource? = null,
 )
+/**
+ * The Link tab's Link Speed card (#464, Swift `MonitorSettingsLinkSpeedSource`): the session's card
+ * read speed (`MediaReadSpeedLog.readout`) and the Test Link Speed button. The app owns the reads;
+ * this only shows them. [status] says why the last test gave no reading and shows over [readout];
+ * [canTest] is false while the link cannot read the card (no camera, recording, transfers).
+ */
+public class MonitorSettingsLinkSpeedSource(
+    public val readout: String?,
+    public val status: String? = null,
+    public val isTesting: Boolean,
+    public val canTest: Boolean,
+    public val test: () -> Unit,
+) {
+    /** What the Card Read Speed row shows, the same on every app. */
+    public val value: String get() = if (isTesting) "Testing…" else status ?: readout ?: "Not measured"
+}
+/** Card Read Speed help, the same on every app (Swift `MonitorSettingsLinkSpeedSource.help`). */
+public const val MONITOR_LINK_SPEED_HELP: String =
+    "Card reads over this link: the latest, its class and the session peak. Test reads the start of the largest clip on the card; downloads update it too. USB 3 reads 45 MB/s or more. Wi-Fi is fast from 8 MB/s and constrained under 3 MB/s."
 /** The Live stream card's values and actions, shown on the Sharing tab after feed sharing. */
 public class MonitorSettingsLiveStreamSource(
     public val state: com.opencapture.monitorui.LiveStreamState,
@@ -210,6 +231,9 @@ public class MonitorSettingsCachePresentation(
     public val summaryColor: Color = MonitorPalette.accent,
     public val cacheOriginals: Boolean? = null, public val setCacheOriginals: ((Boolean) -> Unit)? = null,
     public val cacheHelp: String = "Keep originals downloaded for playback.",
+    /** Shows the Cache Limit row; the host enforces the chosen size. */
+    public val cacheLimit: com.opencapture.opencine.media.MediaCacheLimit? = null,
+    public val setCacheLimit: ((com.opencapture.opencine.media.MediaCacheLimit) -> Unit)? = null,
 )
 /** Help & Feedback. Privacy and terms come from [MonitorOperatorSettingsConfiguration.legal]. */
 public class MonitorSettingsSupportSource(
@@ -475,10 +499,11 @@ private fun SettingsReadout(source: MonitorSettingsReadoutSource, first: Boolean
     MonitorSettingsInlineRow(source.title, source.help, showTopDivider = !first) { MonitorSettingsValueText(source.value ?: "--") }
 }
 @Composable
-internal fun SettingsLink(source: MonitorSettingsLinkSource) {
+internal fun SettingsLink(source: MonitorSettingsLinkSource, feedback: () -> Unit = {}) {
     MonitorLinkHealthScale(source.healthTitle, source.healthCaption, source.score ?: 0)
     MonitorConnectionSettings(source.transport, source.transportHelp, source.phase, source.phaseHelp,
         source.network?.takeIf { it.isNotEmpty() }, source.networkHelp)
+    source.linkSpeed?.let { SettingsLinkSpeed(it, feedback) }
     if (source.choices.isNotEmpty() || source.controlHolder != null) MonitorSettingsRowCard("Picture") {
         source.controlHolder?.let { SettingsReadout(it) }
         source.choices.forEach { SettingsChoice(it) }
@@ -500,6 +525,24 @@ internal fun SettingsLink(source: MonitorSettingsLinkSource) {
         }
     }
     source.savedCameras?.let { MonitorSavedCameraSettings(it, source.savedCamerasHelp) }
+}
+/** Link Speed: the card read speed readout and the Test Link Speed button (#464). */
+@Composable
+private fun SettingsLinkSpeed(source: MonitorSettingsLinkSpeedSource, feedback: () -> Unit) {
+    MonitorSettingsRowCard("Link Speed") {
+        MonitorSettingsInlineRow("Card Read Speed", MONITOR_LINK_SPEED_HELP, showTopDivider = false) {
+            Box(Modifier.testTag("monitor.link.readSpeed")) { MonitorSettingsValueText(source.value) }
+        }
+        MonitorSettingsInlineRow("Test Link Speed") {
+            Box(Modifier.testTag("monitor.link.testSpeed")) {
+                if (source.isTesting || !source.canTest) {
+                    MonitorSettingsValueText(if (source.isTesting) "Testing…" else "Test")
+                } else {
+                    MonitorSettingsTextAction("Test") { feedback(); source.test() }
+                }
+            }
+        }
+    }
 }
 @Composable
 internal fun SettingsSharing(
@@ -650,7 +693,7 @@ internal fun SettingsStorage(configuration: MonitorOperatorSettingsConfiguration
             cacheHelp = cache.cacheHelp, scopeHelp = cache.scopeHelp, clearHelp = cache.clearHelp,
             formatBytes = cache.formatBytes, feedback = configuration.feedback, checkingLabel = cache.checking,
             readFailureLabel = cache.readFailure, clearFailureLabel = cache.clearFailure,
-            summaryColor = cache.summaryColor)
+            summaryColor = cache.summaryColor, cacheLimit = cache.cacheLimit, onCacheLimit = cache.setCacheLimit)
     }
 }
 

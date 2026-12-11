@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.ensureActive
+import com.opencapture.opencine.media.MediaCacheLimit
 
 /** Namespace and shell lifetime remain independent of cache content revisions. */
 public data class MonitorSettingsCacheIdentity(public val namespace: String, public val source: String?)
@@ -101,11 +102,13 @@ public class MonitorSettingsCacheModel(private val scope: CoroutineScope) {
     private var clearTask: Job? = null
     private var countOwner: Any? = null
     private var clearOwner: Any? = null
+    /** The size shown when a clear without a host summary succeeded; the next count states the space freed. */
+    private var freedBaseline: Pair<MonitorSettingsCacheIdentity, Long>? = null
     public fun refresh(next: MonitorSettingsCacheSource): Unit {
         val changed = source?.identity != next.identity
         val oldCount = countTask
         val oldClear = if (changed) clearTask else null
-        if (changed) { clearOwner = null; clearTask = null; confirmation = null }
+        if (changed) { clearOwner = null; clearTask = null; confirmation = null; freedBaseline = null }
         sourceRevision += 1
         val revision = sourceRevision
         source = next
@@ -115,7 +118,15 @@ public class MonitorSettingsCacheModel(private val scope: CoroutineScope) {
             try {
                 val bytes = next.count()
                 if (isActive && admitsCount(next, owner)) {
-                    mutable.value = mutable.value.copy(bytes = bytes)
+                    val baseline = freedBaseline?.takeIf { it.first == next.identity }
+                    if (baseline != null) freedBaseline = null
+                    // A cache that grew meanwhile (a download landed) freed an unknown amount.
+                    if (baseline != null && bytes <= baseline.second) {
+                        mutable.value = mutable.value.copy(bytes = bytes,
+                            clearSummary = MediaCacheLimit.clearedSummary(baseline.second - bytes))
+                    } else {
+                        mutable.value = mutable.value.copy(bytes = bytes)
+                    }
                 }
             } catch (error: Exception) {
                 if (isActive && admitsCount(next, owner)) {
@@ -145,6 +156,7 @@ public class MonitorSettingsCacheModel(private val scope: CoroutineScope) {
         val captured = confirmation
         cancelConfirmation()
         if (mutable.value.clearing || captured == null || !admits(captured)) return
+        val shownBytes = mutable.value.bytes
         val owner = Any(); clearOwner = owner
         val task = scope.launch(start = CoroutineStart.LAZY) {
             if (!isActive || !admitsClear(captured, owner)) { finish(owner); return@launch }
@@ -159,6 +171,9 @@ public class MonitorSettingsCacheModel(private val scope: CoroutineScope) {
             val completionRevision = sourceRevision
             val stillOwned = isActive && admitsClear(captured, owner)
             if (succeeded && stillOwned) {
+                // A host without its own summary gets the shared one: the space freed, stated once
+                // the cache is counted again (the same words on every app and platform).
+                if (captured.clearSummary == null && shownBytes != null) freedBaseline = captured.identity to shownBytes
                 val summary = captured.clearSummary?.invoke()
                 if (clearOwner === owner && source === completionSource && sourceRevision == completionRevision) {
                     mutable.value = mutable.value.copy(clearSummary = summary)
@@ -178,7 +193,7 @@ public class MonitorSettingsCacheModel(private val scope: CoroutineScope) {
     public fun dismissError(): Unit { mutable.value = mutable.value.copy(clearFailed = false, readFailed = false, failure = null) }
     public fun retire(): Unit {
         val oldCount = countTask; val oldClear = clearTask
-        countOwner = null; clearOwner = null; source = null; confirmation = null
+        countOwner = null; clearOwner = null; source = null; confirmation = null; freedBaseline = null
         sourceRevision += 1
         countTask = null; clearTask = null
         mutable.value = MonitorSettingsCacheState()

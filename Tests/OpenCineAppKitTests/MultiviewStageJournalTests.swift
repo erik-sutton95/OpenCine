@@ -67,7 +67,8 @@ private func decode(_ json: String) throws -> Journal.Stage {
         full.lutEnabled = true
         let original = Journal.Stage(
             ssid: "Test network", hotspot: true, layout: "Grid", focusedIndex: 2,
-            cameras: [full], pendingReset: [full], returnedToCameraWiFi: false, fill: true)
+            cameras: [full], pendingReset: [full], returnedToCameraWiFi: false, fill: true,
+            remembered: [full])
         let data = try JSONEncoder().encode(original)
         #expect(try JSONDecoder().decode(Journal.Stage.self, from: data) == original)
         #expect(!String(decoding: data, as: UTF8.self).contains("password"))
@@ -79,6 +80,17 @@ private func decode(_ json: String) throws -> Journal.Stage {
         #expect(!text.contains("fill") && !text.contains("pendingReset"))
         #expect(!text.contains("bleAddress"))
         #expect(try JSONDecoder().decode(Journal.Stage.self, from: data).fill == nil)
+    }
+
+    @Test func rememberedCamerasKeepAStageWithoutANetworkAndDropWhatDoesNotFit() {
+        let remembered = [camera(slot: 0, name: "A"), camera(slot: 5, name: "Six"), camera(slot: 1, name: "")]
+        var ledger = stage(ssid: "")
+        ledger.remembered = remembered
+        let valid = ledger.validated(tileCount: 4)
+        #expect(valid != nil, "remembered cameras alone are worth keeping")
+        #expect(valid?.remembered == [remembered[0]], "an unnamed or out-of-range camera is dropped")
+        ledger.remembered = [camera(slot: 7, name: "Eight")]
+        #expect(ledger.validated(tileCount: 4) == nil, "nothing left to keep")
     }
 
     @Test func moreCamerasThanTilesIsInvalid() {

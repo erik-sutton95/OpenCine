@@ -48,6 +48,20 @@ case TargetOutcome.superseded
 case TargetOutcome.timedOut
 case TargetPolicy.eligibleSubset
 case TargetPolicy.strict
+case TimecodeJamMode.freeRun
+case TimecodeJamMode.recRun
+case TimecodeJamOutcome.mismatch(OpenCineCore.CameraTimecode, OpenCineCore.CameraTimecode)
+case TimecodeJamOutcome.refused(Swift.String)
+case TimecodeJamOutcome.skipped(TimecodeJamReadiness)
+case TimecodeJamOutcome.stored(OpenCineCore.CameraTimecode)
+case TimecodeJamOutcome.verified(OpenCineCore.CameraTimecode, Swift.Int)
+case TimecodeJamOutcome.written(OpenCineCore.CameraTimecode)
+case TimecodeJamReadiness.ready
+case TimecodeJamReadiness.recording
+case TimecodeJamReadiness.timecodeOff
+case TimecodeJamReadiness.unavailable
+case TimecodeJamStart.currentTime
+case TimecodeJamStart.manual(OpenCineCore.CameraTimecode)
 enum AdmissionReason: Equatable, Hashable, Sendable
 enum EditorLeaseRefusal: Equatable, Error, Hashable, Sendable
 enum ExclusionReason: Equatable, Hashable, Sendable
@@ -62,6 +76,11 @@ enum ResourceClaim: Decodable, Encodable, Equatable, Hashable, Sendable
 enum RoleStatus<Value where Value : Swift.Hashable, Value : Swift.Sendable>: Equatable, Hashable, Sendable
 enum TargetOutcome: Equatable, Hashable, Sendable
 enum TargetPolicy: Decodable, Encodable, Equatable, Hashable, Sendable
+enum TimecodeJam
+enum TimecodeJamMode: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum TimecodeJamOutcome: Equatable, Hashable, Sendable
+enum TimecodeJamReadiness: Equatable, Hashable, RawRepresentable, Sendable
+enum TimecodeJamStart: Equatable, Hashable, Sendable
 extension OpenCineCore.IdentityKind
 func EditorLeases.close(_: OpenCineCore.MonitorEntryID) -> ()
 func EditorLeases.closeAll() -> ()
@@ -85,6 +104,9 @@ func RecoveryBudget.exhaust() -> ()
 func RecoveryBudget.observe(healthy: Swift.Bool, at: OpenCineCore.MonotonicInstant) -> ()
 func RecoveryBudget.reset() -> ()
 func RecoveryLedger.prune(to: MulticamGroup) -> ()
+func TimecodeJamTarget.prepare() async -> TimecodeJamCamera
+func TimecodeJamTarget.readBack(origin: OpenCineCore.CameraTimecode) async -> TimecodeJamReadBack
+func TimecodeJamTarget.write(mode: TimecodeJamMode, origin: OpenCineCore.CameraTimecode) async throws -> ()
 init AdmissionFingerprint(_: OpenCineCore.CameraSnapshot)
 init EditorLeases()
 init EntrySummary(_: OpenCineCore.MonitorEntryDescriptor, at: MulticamSnapshot, telemetryMaxAge: Swift.Duration)
@@ -100,6 +122,12 @@ init ResourceBudget(qualifiedEntries: Swift.Int?, bitsPerSecond: Swift.Int?, dec
 init ResourceRequest(entry: OpenCineCore.MonitorEntryID, device: OpenCineCore.CameraDeviceID?, claims: [ResourceClaim], bitsPerSecond: Swift.Int, decoders: Swift.Int)
 init ResourceRequest(entry: OpenCineCore.MonitorEntryID, device: OpenCineCore.CameraDeviceID?, route: OpenCineCore.SavedRoute, picture: Swift.Bool, bitsPerSecond: Swift.Int)
 init TargetOutcome(_: OpenCineCore.CommandStage)
+init TimecodeJamCamera(slot: Swift.Int, name: Swift.String, readiness: TimecodeJamReadiness, framesPerSecond: Swift.Int?)
+init TimecodeJamReadBack(running: OpenCineCore.CameraTimecode?, stored: Swift.Bool?)
+init TimecodeJamRefusal(_: Swift.String)
+init TimecodeJamReport(request: TimecodeJamRequest, cameras: [TimecodeJamCamera], outcomes: [Swift.Int : TimecodeJamOutcome])
+init TimecodeJamRequest(mode: TimecodeJamMode, start: TimecodeJamStart)
+init TimecodeJamStart(label: Swift.String)
 let EditorLease.authority: OpenCineCore.ControlLeaseID?
 let EditorLease.entry: OpenCineCore.MonitorEntryID
 let EditorLease.epoch: OpenCineCore.ControlEpoch
@@ -120,6 +148,7 @@ let RecoveryBudget.limit: Swift.Int
 let RecoveryBudget.resetAfterHealthy: Swift.Duration
 let RecoveryLedger.limit: Swift.Int
 let RecoveryLedger.resetAfterHealthy: Swift.Duration
+protocol TimecodeJamTarget<Self : AnyObject, Self : Swift.Sendable>: Sendable
 static func RecordAll.note(_: TargetOutcome, direction: RecordDirection) -> Swift.String?
 static func RecordAll.plan(_: [OpenCineCore.MonitorEntryID], recording: (OpenCineCore.MonitorEntryID) -> Swift.Bool, in: MulticamGroup, at: MulticamSnapshot) -> RecordPlan
 static func RecordAll.progress(_: RecordDirection) -> Swift.String
@@ -129,9 +158,19 @@ static func RecordPlan.make(_: RecordDirection, policy: TargetPolicy, entries: [
 static func ResourceAdmission.reasons(admitting: ResourceRequest, alongside: [ResourceRequest], budget: ResourceBudget) -> [AdmissionReason]
 static func ResourceAdmission.reasons(admitting: ResourceRequest, qualification: OpenCineCore.MulticamQualification, alongside: [ResourceRequest], budget: ResourceBudget) -> [AdmissionReason]
 static func ResourceClaim.claims(for: OpenCineCore.SavedRoute) -> [ResourceClaim]
+static func TimecodeJam.label(_: OpenCineCore.CameraTimecode) -> Swift.String
+static func TimecodeJam.run(_: TimecodeJamRequest, targets: [any TimecodeJamTarget], clock: OpenCineCore.HostClock, settle: Swift.Duration, phoneSecondsOfDay: () -> Swift.Double) -> TimecodeJamReport
+static func TimecodeJam.spreadFrames(_: [TimecodeJamOutcome]) -> Swift.Int?
+static func TimecodeJam.summary(_: [TimecodeJamOutcome]) -> Swift.String
+static func TimecodeJam.value(_: TimecodeJamStart, framesPerSecond: Swift.Int?, phoneSecondsOfDay: Swift.Double) -> OpenCineCore.CameraTimecode
+static func TimecodeJam.verify(written: OpenCineCore.CameraTimecode, mode: TimecodeJamMode, framesPerSecond: Swift.Int?, elapsed: Swift.Duration, observed: OpenCineCore.CameraTimecode?, stored: Swift.Bool?) -> TimecodeJamOutcome
 static let RecordAll.changed: Swift.String
 static let RecordAll.policy: TargetPolicy
 static let RecordAll.waiting: Swift.String
+static let TimecodeJam.settle: Swift.Duration
+static let TimecodeJamRefusal.generic: Swift.String
+static let TimecodeJamStart.currentTimeLabel: Swift.String
+static let TimecodeJamStart.presets: [TimecodeJamStart]
 struct AdmissionFingerprint: Equatable, Hashable, Sendable
 struct EditorLease: Equatable, Hashable, Sendable
 struct EditorLeases: Equatable, Hashable, Sendable
@@ -150,6 +189,11 @@ struct RecoveryBudget: Equatable, Hashable, Sendable
 struct RecoveryLedger: Equatable, Hashable, Sendable
 struct ResourceBudget: Decodable, Encodable, Equatable, Hashable, Sendable
 struct ResourceRequest: Decodable, Encodable, Equatable, Hashable, Sendable
+struct TimecodeJamCamera: Equatable, Hashable, Sendable
+struct TimecodeJamReadBack: Equatable, Hashable, Sendable
+struct TimecodeJamRefusal: Equatable, Error, Hashable, Sendable
+struct TimecodeJamReport: Equatable, Hashable, Sendable
+struct TimecodeJamRequest: Equatable, Hashable, Sendable
 subscript MulticamGroup(_: OpenCineCore.MonitorEntryID) -> OpenCineCore.MonitorEntryDescriptor?
 subscript RecoveryLedger(_: OpenCineCore.MonitorEntryID) -> RecoveryBudget
 typealias EditorLeaseID = OpenCineCore.Identifier<OpenCineCore.IdentityKind.EditorLease>
@@ -207,3 +251,23 @@ var ResourceRequest.claims: [ResourceClaim]
 var ResourceRequest.decoders: Swift.Int
 var ResourceRequest.device: OpenCineCore.CameraDeviceID?
 var ResourceRequest.entry: OpenCineCore.MonitorEntryID
+var TimecodeJamCamera.framesPerSecond: Swift.Int?
+var TimecodeJamCamera.name: Swift.String
+var TimecodeJamCamera.readiness: TimecodeJamReadiness
+var TimecodeJamCamera.slot: Swift.Int
+var TimecodeJamMode.label: Swift.String
+var TimecodeJamOutcome.isJammed: Swift.Bool
+var TimecodeJamOutcome.label: Swift.String
+var TimecodeJamOutcome.offsetFrames: Swift.Int?
+var TimecodeJamReadBack.running: OpenCineCore.CameraTimecode?
+var TimecodeJamReadBack.stored: Swift.Bool?
+var TimecodeJamReadiness.reason: Swift.String?
+var TimecodeJamRefusal.message: Swift.String
+var TimecodeJamReport.cameras: [TimecodeJamCamera]
+var TimecodeJamReport.ordered: [TimecodeJamOutcome]
+var TimecodeJamReport.outcomes: [Swift.Int : TimecodeJamOutcome]
+var TimecodeJamReport.request: TimecodeJamRequest
+var TimecodeJamReport.summary: Swift.String
+var TimecodeJamRequest.mode: TimecodeJamMode
+var TimecodeJamRequest.start: TimecodeJamStart
+var TimecodeJamStart.label: Swift.String

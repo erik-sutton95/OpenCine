@@ -82,8 +82,8 @@
             XCTAssertEqual(
                 MonitorGuideAspect.ratios(for: .film).map(\.rawValue),
                 [
-                    "2.76:1", "2.39:1", "2.35:1", "2.00:1", "1.85:1", "16:9", "1.66:1", "1.43:1",
-                    "4:3",
+                    "2.76:1", "2.39:1", "2.35:1", "2.00:1", "1.85:1", "16:9", "1.66:1", "3:2",
+                    "1.43:1", "4:3",
                 ]
             )
             XCTAssertEqual(
@@ -170,7 +170,7 @@
     final class DesqueezeAssistTests: XCTestCase {
         func testPresetsAndHundredthStepsDoNotSelectANeighboringPreset() {
             XCTAssertEqual(
-                MonitorDesqueezePreset.allCases.map(\.factor), [1.1, 1.2, 1.33, 1.5, 1.6, 1.8, 2])
+                MonitorDesqueezePreset.allCases.map(\.factor), [1.1, 1.2, 1.25, 1.33, 1.5, 1.6, 1.8, 2])
             for step in 100...200 {
                 let factor = Double(step) / 100
                 XCTAssertEqual(DesqueezeAssist.snap(factor), factor, accuracy: 0.000_001)

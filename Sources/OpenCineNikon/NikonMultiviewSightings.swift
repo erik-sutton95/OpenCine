@@ -17,12 +17,18 @@ public struct NikonMultiviewCamera: Hashable, Sendable {
     public var heldByAnotherDevice: Bool
     /// The holding device's name, when its presence answer gave one.
     public var holder: String?
+    /// A pass saw the body now; false for a saved setup listed without a sighting (it may be off).
+    public var sighted: Bool
 
-    public init(host: String, name: String, heldByAnotherDevice: Bool = false, holder: String? = nil) {
+    public init(
+        host: String, name: String, heldByAnotherDevice: Bool = false, holder: String? = nil,
+        sighted: Bool = true
+    ) {
         self.host = NikonMultiview.address(host) ?? host
         self.name = name
         self.heldByAnotherDevice = heldByAnotherDevice
         self.holder = holder
+        self.sighted = sighted
     }
 
     /// The stage's id for this camera: the same for every sighting of the same host.
@@ -48,11 +54,12 @@ public struct NikonMultiviewSavedSetup: Hashable, Sendable {
 public enum NikonMultiview {
     /// Bodies are never found by probing (an Init from an idle device drops another device's
     /// session): members come from sightings. A body another device holds is refused, so the Add
-    /// list does not offer it. Every body shows its picture.
+    /// list does not offer it. Every body shows its picture. A saved setup no pass saw is listed but
+    /// not seen nearby, so Reconnect last cameras leaves it until a pass sees it.
     public static let policy = MultiviewCameraPolicy<NikonMultiviewCamera>(
         discoversByProbe: false, hostKey: { NikonDiscovery.hostKey($0) },
         qualification: { camera, _ in camera.heldByAnotherDevice ? .refused(.notReachable) : .qualified },
-        hasPreview: { _ in true })
+        hasPreview: { _ in true }, seenNearby: { $0.sighted })
 
     /// `host` as the normalized dotted IPv4 address the coordinator opens, or `nil` for a USB key,
     /// an access-point key or anything else that is not a network address.
@@ -86,7 +93,7 @@ public enum NikonMultiview {
         for setup in saved {
             guard let host = address(setup.host), !excluded.contains(host), seen.insert(host).inserted
             else { continue }
-            list.append(NikonMultiviewCamera(host: host, name: setup.name))
+            list.append(NikonMultiviewCamera(host: host, name: setup.name, sighted: false))
         }
         return list
     }
@@ -117,8 +124,9 @@ public enum NikonMultiview {
 /// passes (`NikonDiscovery.multiviewSightings`: no control-port dial, no PTP byte) merged with the
 /// saved setups, reported as the shared `NearbyCameraScanner` reports cameras, until `stop()` or
 /// cancellation. Hosts in `excludedHosts` (members and this app's own Live View) are neither dialled
-/// nor listed. A body another device holds is not reported: the coordinator keeps a camera's first
-/// report, so a body released later appears as a new camera on the next pass.
+/// nor listed. A body another device holds is not reported. Every pass reports again what it sees
+/// (saved setups included), so a body no pass reports for `sightingLifetime` leaves the Add list,
+/// and a body released later appears on the next pass.
 public final class NikonMultiviewScanner: NearbyCameraScanner, @unchecked Sendable {
     public typealias Camera = NikonMultiviewCamera
     // SAFETY: `@unchecked Sendable`: the only mutable state is `generation`, guarded by `lock`.
@@ -126,6 +134,8 @@ public final class NikonMultiviewScanner: NearbyCameraScanner, @unchecked Sendab
     private let saved: @MainActor @Sendable () -> [NikonMultiviewSavedSetup]
     private let excludedHosts: @MainActor @Sendable () -> Set<String>
     private let interval: Duration
+    /// How long a sighted body stays listed without a pass reporting it again (a few passes).
+    public let sightingLifetime: Duration?
     private let sleep: @Sendable (Duration) async throws -> Void
     private let lock = NSLock()
     private var generation = 0
@@ -134,17 +144,21 @@ public final class NikonMultiviewScanner: NearbyCameraScanner, @unchecked Sendab
     /// - `saved`: the app's saved router and hotspot setups.
     /// - `excludedHosts`: hosts a member or this app's own Live View holds, asked before each pass.
     /// - `interval`: the pause between passes (the presence sweep inside a pass keeps its own limit).
+    /// - `sightingLifetime`: how long a body stays listed after the last pass that saw it; the
+    ///   default spans about three passes, so one pass that misses a body does not drop it.
     public init(
         sightings: @escaping @Sendable (_ savedHosts: [String], _ excludedHosts: Set<String>) async -> [DiscoveredCamera],
         saved: @escaping @MainActor @Sendable () -> [NikonMultiviewSavedSetup],
         excludedHosts: @escaping @MainActor @Sendable () -> Set<String>,
         interval: Duration = .seconds(3),
+        sightingLifetime: Duration = .seconds(20),
         sleep: @escaping @Sendable (Duration) async throws -> Void = hostSleep(for:)
     ) {
         self.sightings = sightings
         self.saved = saved
         self.excludedHosts = excludedHosts
         self.interval = interval
+        self.sightingLifetime = sightingLifetime
         self.sleep = sleep
     }
 

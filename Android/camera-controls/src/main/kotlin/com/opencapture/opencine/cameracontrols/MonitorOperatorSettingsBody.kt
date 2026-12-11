@@ -143,7 +143,7 @@ private fun MonitorOperatorSettingsRows(
     val picture = inputs.picture
     if (tab == MonitorSettingsTab.DISPLAY) SettingsMonitorPresets(configuration.monitorPresets, configuration.feedback)
     when (tab) {
-        MonitorSettingsTab.LINK -> SettingsLink(configuration.link)
+        MonitorSettingsTab.LINK -> SettingsLink(configuration.link, configuration.feedback)
         MonitorSettingsTab.SHARING -> SettingsSharing(configuration.sharing, configuration.feedback, configuration.liveStream)
         MonitorSettingsTab.ASSIST -> when (picture) {
             is MonitorOperatorPictureSettings.Deployed -> AssistRows(picture.model, picture.state, picture.app, onOpenLut)
@@ -163,9 +163,12 @@ private fun MonitorOperatorSettingsRows(
             is MonitorOperatorPictureSettings.Deployed -> OperatorDisplayRows(picture.model, picture.state, picture.app)
             is MonitorOperatorPictureSettings.Configured -> {
                 val display = picture.display
-                if (display != null) OperatorDisplaySections(display.session,
-                    display.available, display.edit, revision, onPreferenceChanged, configuration.feedback,
-                    display.focusAccessory)
+                if (display != null) {
+                    RecordingBorderPanel(display.session, revision, onPreferenceChanged, configuration.feedback)
+                    OperatorDisplaySections(display.session,
+                        display.available, display.edit, revision, onPreferenceChanged, configuration.feedback,
+                        display.focusAccessory)
+                }
                 else {
                     val borrowed = requireNotNull(picture.borrowedDisplay)
                     MonitorDisplaySettings(borrowed.layoutTitle, borrowed.layoutHelp, borrowed.choices,
@@ -207,12 +210,33 @@ private fun SessionDisplaySettings(source: MonitorOperatorPictureSettings.Sessio
     val preferences = source.preferences
     val session = source.session
     MonitorPanelSettings(preferences.hdrDisplay, "Show the native monitor in HDR when the display supports it.",
-        { preferences.hdrDisplay = it; onPreferenceChanged() })
+        { preferences.hdrDisplay = it; onPreferenceChanged() },
+        session.recordingBorder.takeIf { session.offersRecordingBorderSwitch },
+        MonitorSettingsCopy.recordingBorder, { session.recordingBorder = it; onPreferenceChanged() },
+        deviceBattery = session.deviceBattery.takeIf { session.offersDeviceBatterySwitch },
+        deviceBatteryHelp = MonitorSettingsCopy.deviceBattery,
+        onDeviceBattery = { session.deviceBattery = it; onPreferenceChanged() })
     OperatorDisplaySections(session, setOf(MonitorDisplaySection.STATUS_BAR, MonitorDisplaySection.CAMERA_VALUES,
         MonitorDisplaySection.LOCK_BUTTON, MonitorDisplaySection.REC_READOUT, MonitorDisplaySection.TIMECODE,
         MonitorDisplaySection.TOOL_BAR,
         MonitorDisplaySection.RAIL_RECORD, MonitorDisplaySection.RAIL_MEDIA, MonitorDisplaySection.RAIL_SETTINGS),
         if (live) session::beginEditing else null, revision, onPreferenceChanged)
+}
+
+/**
+ * The display owner's REC border and device battery switches on the Panel card, each when the app stores it
+ * (Swift `MonitorPanelSettings`).
+ */
+@Composable
+private fun RecordingBorderPanel(session: MonitorOperatorSessionModel, revision: MutableIntState,
+    onPreferenceChanged: () -> Unit, feedback: () -> Unit) {
+    @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
+    if (!session.offersRecordingBorderSwitch && !session.offersDeviceBatterySwitch) return
+    MonitorPanelSettings(null, "", {}, session.recordingBorder.takeIf { session.offersRecordingBorderSwitch },
+        MonitorSettingsCopy.recordingBorder, { session.recordingBorder = it; onPreferenceChanged() }, feedback,
+        deviceBattery = session.deviceBattery.takeIf { session.offersDeviceBatterySwitch },
+        deviceBatteryHelp = MonitorSettingsCopy.deviceBattery,
+        onDeviceBattery = { session.deviceBattery = it; onPreferenceChanged() })
 }
 
 /** The one Display form over the session: each declared mode's chrome, its pins and its Edit view. */
