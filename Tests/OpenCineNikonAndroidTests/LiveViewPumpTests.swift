@@ -238,6 +238,43 @@ struct LiveViewPumpTests {
         #expect(server.cameraPropertyReadCount(.movieRecProhibitionCondition) == 1)
     }
 
+    /// On a quick link the body-event poll keeps the baseline cadence (one every 4 frames).
+    @Test func aCheapEventPollKeepsTheBaselineCadence() throws {
+        let (frames, polls) = try pumpAndCountEventPolls(frames: 48)
+        // Stride 4 gives frames / 4 polls; the old fixed stride of 8 gave half that.
+        #expect(polls * 6 >= frames, "frames=\(frames) polls=\(polls)")
+    }
+
+    /// When each GetEventEx costs more than two pull slots, polls spread out (stride 20) instead
+    /// of hitching the feed on a fixed cadence.
+    @Test func aCostlyEventPollIsSpreadOut() throws {
+        var options = FakeZRServer.Options()
+        options.getEventExResponseDelayMilliseconds = 45
+        let (frames, polls) = try pumpAndCountEventPolls(frames: 84, options: options)
+        // The first poll runs before anything is measured; later ones wait out the stride.
+        #expect(polls >= 1)
+        #expect(polls <= 1 + frames / 12, "frames=\(frames) polls=\(polls)")
+    }
+
+    private func pumpAndCountEventPolls(
+        frames count: Int, options: FakeZRServer.Options = FakeZRServer.Options()
+    ) throws -> (frames: Int, polls: Int) {
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        let collector = FrameCollector()
+        try session.startLiveView(
+            onFrame: { frame, timestampNanos in collector.record(frame, at: timestampNanos) },
+            onEnded: { collector.markEnded() })
+        try collector.waitForFrames(atLeast: count, timeoutSeconds: 10)
+        session.stopLiveView()
+        let operations = server.receivedOperations()
+        let start = operations.firstIndex(of: .startLiveView) ?? 0
+        let polls = operations[start...].filter { $0 == .getEventEx }.count
+        return (collector.frameCount, polls)
+    }
+
     @Test func secondStartWhileStreamingIsRejected() throws {
         let server = try FakeZRServer()
         defer { server.stop() }
