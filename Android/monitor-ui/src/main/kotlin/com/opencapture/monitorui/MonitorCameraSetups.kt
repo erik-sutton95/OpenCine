@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -147,13 +148,13 @@ internal fun MonitorSetupChips(
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (onRenameSetup != null) {
                         DropdownMenuItem(
-                            text = { Text("Rename setup") }, enabled = enabled,
+                            text = { Text(stringResource(R.string.monitor_rename_setup)) }, enabled = enabled,
                             onClick = { menu = false; if (enabled) onRenameSetup(setup) },
                         )
                     }
                     if (setup.canForget && onForgetSetup != null) {
                         DropdownMenuItem(
-                            text = { Text("Forget ${setup.title} setup", color = MonitorPalette.recording) }, enabled = enabled,
+                            text = { Text(stringResource(R.string.monitor_forget_x_setup, setup.title), color = MonitorPalette.recording) }, enabled = enabled,
                             onClick = { menu = false; if (enabled) onForgetSetup(setup) },
                         )
                     }
@@ -182,7 +183,7 @@ internal fun MonitorSetupChips(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     MonitorIcon(MonitorIcon.PLUS, null, Modifier.size(11.dp), tint = MonitorPalette.muted)
-                    Text("Add setup", color = MonitorPalette.muted, style = MonitorTypography.text(11f, FontWeight.SemiBold))
+                    Text(stringResource(R.string.monitor_add_setup), color = MonitorPalette.muted, style = MonitorTypography.text(11f, FontWeight.SemiBold))
                 }
             }
         }

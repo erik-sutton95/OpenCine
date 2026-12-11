@@ -7,6 +7,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 
 @Composable
@@ -32,7 +33,7 @@ fun MonitorAssistToolGlyph(tool: MonitorAssistTool, tint: Color, modifier: Modif
     }
     if (tool == MonitorAssistTool.EV) {
         Box(modifier, contentAlignment = Alignment.Center) {
-            Text("EV", style = MonitorTypography.text(evFontSize, FontWeight.SemiBold), color = tint, maxLines = 1)
+            Text(stringResource(R.string.monitor_ev), style = MonitorTypography.text(evFontSize, FontWeight.SemiBold), color = tint, maxLines = 1)
         }
     } else if (tool == MonitorAssistTool.DESQ) MonitorIcon(MonitorIcon.CHEVRONS_UP_DOWN, null, modifier.rotate(90f), tint)
     else if (icon == null) MonitorIcon(MonitorIcon.APERTURE, null, modifier, tint)

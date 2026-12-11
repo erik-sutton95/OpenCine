@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -33,7 +34,7 @@ fun MonitorDisplayButton(clean: Boolean, width: Float, height: Float,
     modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null) {
     MonitorDisplayButton(activeIndex = if (clean) 1 else 0, modeCount = 2,
-        description = if (clean) "DISP 2 clean" else "DISP 1 live", width = width, height = height,
+        description = if (clean) stringResource(R.string.monitor_disp_2_clean) else stringResource(R.string.monitor_disp_1_live), width = width, height = height,
         modifier = modifier, enabled = enabled, onClick = onClick, onLongClick = onLongClick)
 }
 
@@ -62,7 +63,7 @@ fun MonitorDisplayButton(activeIndex: Int?, modeCount: Int, description: String,
         .semantics { contentDescription = description; role = Role.Button },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-        Text("DISP", color = MonitorPalette.muted,
+        Text(stringResource(R.string.monitor_disp), color = MonitorPalette.muted,
             style = MonitorTypography.text(MonitorLayoutPolicy.DISP_SIZE, FontWeight.Bold)
                 .copy(letterSpacing = MonitorLayoutPolicy.DISP_TRACKING.sp))
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
