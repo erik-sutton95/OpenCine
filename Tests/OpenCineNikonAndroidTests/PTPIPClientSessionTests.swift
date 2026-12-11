@@ -367,6 +367,62 @@ struct PTPIPClientSessionTests {
         #expect(try session.pollStillReleaseReadiness() == .complete)
     }
 
+    /// A gen-3 body: pairing, app mode by operation, Ex property ops and open capture.
+    static let gen3Operations: [UInt16] = [
+        0x952B, 0x935A, 0x9435, 0x9439, 0x943A, 0x943B, 0x943C, 0x90C2, 0x9201, 0x9202,
+        0x9203, 0x9428, 0x90C7, 0x941C, 0x90C8, 0x100E, 0x9207, 0x90C0, 0x90CB, 0x920C,
+        0x1014, 0x1015, 0x1016, 0x1001, 0x1002, 0x1003, 0x9204, 0x9445, 0x9446, 0x9447,
+    ]
+
+    @Test func openCaptureStartsStopsAndReadsTheBodysRun() throws {
+        var options = FakeZRServer.Options()
+        options.advertisedOperations = Self.gen3Operations
+        options.openCaptureStartParameters = [12, 0]
+        options.openCaptureInfo = Data([0x64, 0, 2, 0, 12, 0, 0, 0, 0, 0, 0, 0])
+        options.openCaptureStopResponseCode = 0x2018
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        #expect(session.supportsOpenCapture)
+        let start = try session.startOpenCapture(.focusShift)
+        #expect(start.shots == 12 && start.message == "Camera focus shift started: 12 shots.")
+        let info = try #require(session.openCaptureInfo(.focusShift))
+        #expect(info.isRunning(.focusShift) && info.shots == 12)
+        // Capture_Already_Terminated: the run ended on its own, nothing left to stop.
+        try session.stopOpenCapture()
+        let requests = server.receivedRequests().filter {
+            [.initiateOpenCaptureV, .getOpenCaptureInfo, .terminateOpenCaptureV]
+                .contains($0.operation)
+        }
+        #expect(requests.map(\.operation) == [
+            .initiateOpenCaptureV, .getOpenCaptureInfo, .terminateOpenCaptureV,
+        ])
+        #expect(requests.map(\.parameters) == [[2], [2], []])
+    }
+
+    @Test func aRefusedOpenCaptureKeepsTheRawCodeAndAnOlderBodyIsNeverAsked() throws {
+        var options = FakeZRServer.Options()
+        options.advertisedOperations = Self.gen3Operations
+        options.openCaptureStartResponseCode = 0x200F
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        #expect(throws: NikonOpenCaptureRefusal(rawResponseCode: 0x200F)) {
+            _ = try session.startOpenCapture(.intervalTimer)
+        }
+
+        let older = try FakeZRServer()
+        defer { older.stop() }
+        let olderSession = try connect(to: older)
+        defer { olderSession.disconnect() }
+        #expect(!olderSession.supportsOpenCapture)
+        #expect(olderSession.openCaptureInfo(.focusShift) == nil)
+        #expect(!older.receivedOperations().contains(.getOpenCaptureInfo))
+    }
+
     @Test func readsTwoBytePropertiesWithStandardGetDevicePropValue() throws {
         let server = try FakeZRServer()
         defer { server.stop() }

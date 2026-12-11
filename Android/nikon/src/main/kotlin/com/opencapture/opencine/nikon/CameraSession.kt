@@ -1283,6 +1283,28 @@ public interface CameraSession {
     public suspend fun mfDrive(towardNear: Boolean, pulses: Int): MFDriveOutcome =
         MFDriveOutcome.Refused(rawResponseCode = 0)
 
+    /**
+     * The body's open capture state for [sort] (its own focus shift or interval timer run), or
+     * null when the body lacks the operations. A non-null answer is how a shell learns the body
+     * can run them.
+     */
+    public suspend fun openCaptureInfo(sort: NikonOpenCaptureSort): NikonOpenCaptureInfo? = null
+
+    /**
+     * Starts the body's own [sort] run from its menu settings. Frames arrive as
+     * [CameraSessionEvent.StillCaptureCompleted]; the end as an `OpenCaptureComplete` event
+     * ([NikonOpenCaptureCompletion.from]).
+     */
+    @Throws(NikonOpenCaptureRefusal::class)
+    public suspend fun startOpenCapture(sort: NikonOpenCaptureSort): NikonOpenCaptureStart =
+        throw NikonOpenCaptureRefusal(0x2005)
+
+    /** Stops the body's open capture run; one that already ended counts as stopped. */
+    @Throws(NikonOpenCaptureRefusal::class)
+    public suspend fun stopOpenCapture() {
+        throw NikonOpenCaptureRefusal(0x2005)
+    }
+
     /** Established native owner for a shared Swift rack controller; unavailable sessions return null. */
     public val focusRackConnectionOwner: Long? get() = null
 

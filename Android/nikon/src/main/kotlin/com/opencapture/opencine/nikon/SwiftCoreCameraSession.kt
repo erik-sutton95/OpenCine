@@ -132,6 +132,15 @@ internal interface SwiftCoreSessionBridge {
     /** Raw `sessionMFDrive` outcome; -1 is the native no-session sentinel. */
     fun mfDrive(connectionOwner: Long, towardNear: Boolean, pulses: Int): Int = -1
 
+    /** Raw `sessionStartOpenCapture` answer; -1 is the native no-session sentinel. */
+    fun startOpenCapture(connectionOwner: Long, sort: Int): Long = -1L
+
+    /** Raw `sessionStopOpenCapture` answer; -1 is the native no-session sentinel. */
+    fun stopOpenCapture(connectionOwner: Long): Int = -1
+
+    /** Native `"<condition> <shots> <seconds>"` wire, or null. */
+    fun openCaptureInfo(connectionOwner: Long, sort: Int): String? = null
+
     fun requestActiveFocusRackStop(connectionOwner: Long) = Unit
 
     /** Moves the AF area; [style] decides whether the tap also drives autofocus. */
@@ -295,6 +304,15 @@ internal interface SwiftCoreSessionBridge {
 
         override fun mfDrive(connectionOwner: Long, towardNear: Boolean, pulses: Int): Int =
             NikonNative.sessionMFDrive(connectionOwner, towardNear, pulses)
+
+        override fun startOpenCapture(connectionOwner: Long, sort: Int): Long =
+            NikonNative.sessionStartOpenCapture(connectionOwner, sort)
+
+        override fun stopOpenCapture(connectionOwner: Long): Int =
+            NikonNative.sessionStopOpenCapture(connectionOwner)
+
+        override fun openCaptureInfo(connectionOwner: Long, sort: Int): String? =
+            NikonNative.sessionOpenCaptureInfo(connectionOwner, sort)
 
         override fun requestActiveFocusRackStop(connectionOwner: Long) {
             NikonNative.sessionRequestActiveFocusRackStop(connectionOwner)
@@ -1097,6 +1115,59 @@ class SwiftCoreCameraSession internal constructor(
                 raw == 2 -> MFDriveOutcome.StepTooSmall
                 raw >= 0x10000 -> MFDriveOutcome.Refused(rawResponseCode = raw and 0xFFFF)
                 else -> MFDriveOutcome.Refused(rawResponseCode = 0)
+            }
+        }
+    }
+
+    override suspend fun openCaptureInfo(sort: NikonOpenCaptureSort): NikonOpenCaptureInfo? {
+        cameraCommandMutex.withLock {
+            if (_state.value !is CameraSessionState.Connected || !core.isAvailable) return null
+            val wire =
+                try {
+                    withContext(Dispatchers.IO + NonCancellable) {
+                        connectionOwner?.let { core.openCaptureInfo(it, sort.rawValue) }
+                    }
+                } catch (_: Throwable) {
+                    return null
+                }
+            return NikonOpenCaptureInfo.fromWire(wire)
+        }
+    }
+
+    override suspend fun startOpenCapture(sort: NikonOpenCaptureSort): NikonOpenCaptureStart {
+        cameraCommandMutex.withLock {
+            if (_state.value !is CameraSessionState.Connected || !core.isAvailable) {
+                throw NikonOpenCaptureRefusal(null)
+            }
+            val raw =
+                try {
+                    withContext(Dispatchers.IO + NonCancellable) {
+                        connectionOwner?.let { core.startOpenCapture(it, sort.rawValue) } ?: -1L
+                    }
+                } catch (_: Throwable) {
+                    throw NikonOpenCaptureRefusal(null)
+                }
+            return openCaptureStart(sort, raw)
+        }
+    }
+
+    override suspend fun stopOpenCapture() {
+        cameraCommandMutex.withLock {
+            if (_state.value !is CameraSessionState.Connected || !core.isAvailable) {
+                throw NikonOpenCaptureRefusal(null)
+            }
+            val raw =
+                try {
+                    withContext(Dispatchers.IO + NonCancellable) {
+                        connectionOwner?.let(core::stopOpenCapture) ?: -1
+                    }
+                } catch (_: Throwable) {
+                    throw NikonOpenCaptureRefusal(null)
+                }
+            when {
+                raw == 0 -> Unit
+                raw > 0 -> throw NikonOpenCaptureRefusal(raw)
+                else -> throw NikonOpenCaptureRefusal(null)
             }
         }
     }
@@ -2098,3 +2169,14 @@ class SwiftCoreCameraSession internal constructor(
         phaseLogger(phase, detail)
     }
 }
+
+/**
+ * Decodes the native `sessionStartOpenCapture` answer: shots in the low 32 bits and seconds above
+ * on success, `-(0x10000 + code)` for a body refusal, other negatives for no answer.
+ */
+internal fun openCaptureStart(sort: NikonOpenCaptureSort, raw: Long): NikonOpenCaptureStart =
+    when {
+        raw >= 0L -> NikonOpenCaptureStart(sort, raw and 0xFFFF_FFFFL, raw ushr 32)
+        raw <= -0x10000L -> throw NikonOpenCaptureRefusal((-raw - 0x10000L).toInt())
+        else -> throw NikonOpenCaptureRefusal(null)
+    }

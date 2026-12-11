@@ -3057,6 +3057,66 @@ public final class PTPIPClientSession: @unchecked Sendable {
         try transactExpectingOK(.terminateCapture, parameters: [0, 0])
     }
 
+    // MARK: - Open capture (the body's focus shift and interval timer)
+
+    /// Whether the body advertises the open capture operations (gen-3 bodies).
+    public var supportsOpenCapture: Bool {
+        mediaTransferOperations.contains(PTPOperationCode.initiateOpenCaptureV.rawValue)
+    }
+
+    /// Starts the body's own focus shift or interval timer run (`InitiateOpenCaptureV`); the body
+    /// shoots from its menu settings and raises `OpenCaptureComplete` when done. Twin of
+    /// `NativeCameraSession.startOpenCapture`. [verify-on-HW]
+    public func startOpenCapture(_ sort: NikonOpenCaptureSort) throws -> NikonOpenCaptureStart {
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        guard !isMediaModeActive else { throw PTPIPClientSessionError.mediaModeActive }
+        let result: PTPIPTransactionResult
+        do {
+            result = try executeTransaction(.initiateOpenCaptureV, parameters: [sort.rawValue])
+        } catch {
+            throw NikonOpenCaptureRefusal(rawResponseCode: nil)
+        }
+        guard result.operationResponse.responseCode == .ok else {
+            throw NikonOpenCaptureRefusal(
+                rawResponseCode: result.operationResponse.rawResponseCode)
+        }
+        return NikonOpenCaptureStart(
+            sort: sort, responseParameters: result.operationResponse.parameters)
+    }
+
+    /// Stops the body's run (`TerminateOpenCaptureV`); a run that already ended
+    /// (0x2018 Capture_Already_Terminated) counts as stopped.
+    public func stopOpenCapture() throws {
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        guard !isMediaModeActive else { throw PTPIPClientSessionError.mediaModeActive }
+        let result: PTPIPTransactionResult
+        do {
+            result = try executeTransaction(.terminateOpenCaptureV)
+        } catch {
+            throw NikonOpenCaptureRefusal(rawResponseCode: nil)
+        }
+        let code = result.operationResponse.rawResponseCode
+        guard code == PTPResponseCode.ok.rawValue || code == 0x2018 else {
+            throw NikonOpenCaptureRefusal(rawResponseCode: code)
+        }
+    }
+
+    /// The body's run state and its shots for `sort` (`GetOpenCaptureInfo`); nil when the body
+    /// lacks the operation or does not answer.
+    public func openCaptureInfo(_ sort: NikonOpenCaptureSort) -> NikonOpenCaptureInfo? {
+        guard supportsOpenCapture else { return nil }
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        guard !isMediaModeActive,
+            let result = try? executeTransaction(
+                .getOpenCaptureInfo, parameters: [sort.rawValue], dataPhase: .dataIn),
+            result.operationResponse.responseCode == .ok
+        else { return nil }
+        return NikonOpenCaptureInfo(data: result.data)
+    }
+
     /// Opens/closes the continuous-burst remote-mode bracket: host-set capture
     /// session values (the burst ceiling) only persist while remote mode is
     /// held; without it every release snaps back to a single frame. The
