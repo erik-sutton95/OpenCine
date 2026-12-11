@@ -2,6 +2,9 @@ package com.opencapture.monitorui
 
 import com.opencapture.monitorui.MultiviewArrangement.CENTER_STAGE
 import com.opencapture.monitorui.MultiviewArrangement.GRID
+import com.opencapture.monitorui.MultiviewArrangement.GRID_3X2
+import com.opencapture.monitorui.MultiviewArrangement.GRID_4X2
+import com.opencapture.monitorui.MultiviewArrangement.SIDE_BY_SIDE
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,7 +29,7 @@ class MultiviewLayoutPolicyTest {
                 trailing = if (!portrait && cutout && right) 59f else 0f,
             )
             val live = MonitorLayoutPolicy.fieldMonitor(w, h, safe.top, safe.leading, safe.bottom, safe.trailing)
-            for (arrangement in MultiviewArrangement.entries) for (selected in 0 until 4) {
+            for (arrangement in listOf(GRID, CENTER_STAGE)) for (selected in 0 until 4) {
                 val layout = MultiviewPresentationLayout.compute(w, h, safe, arrangement, selected)
                 val case = "$w x $h $safe $arrangement $selected"
                 assertEquals(4, layout.tiles.size)
@@ -246,7 +249,10 @@ class MultiviewLayoutPolicyTest {
                 val layout = MultiviewPresentationLayout.compute(w, h,
                     MultiviewSafeArea(top = 24f, bottom = 20f), arrangement, 0, topControlInset = 28f)
                 val case = "$w x $h $arrangement"
-                for (tile in layout.tiles) {
+                // Side by side hides the slots past its two.
+                val shown = layout.tiles.filter { it.height > 0 }
+                assertEquals(arrangement.capacity(4), shown.size, case)
+                for (tile in shown) {
                     assertTrue(tile.height >= 44f || tile == layout.tiles[0] && arrangement == CENTER_STAGE, case)
                     // Portrait Grid's palette grows up over the feeds; values sit in a tile.
                     if (arrangement == CENTER_STAGE) {
@@ -299,6 +305,135 @@ class MultiviewLayoutPolicyTest {
         assertEquals(left.sessionControls.maxY + 8, left.network.y)
         assertTrue(left.assists.y >= (393f + 112f) / 2)
         assertEquals(MonitorLayoutPolicy.fieldMonitor(852f, 393f, 0f, 59f, 21f, 0f).assists, left.assists)
+    }
+
+    @Test
+    fun tiledArrangementsKeepTheirFeedsApartInsideAndClearOfTheChrome() {
+        val sizes = listOf(
+            667f to 375f, 844f to 390f, 852f to 393f, 956f to 440f, 976f to 448f,
+            1133f to 744f, 1194f to 834f, 1366f to 1024f, 800f to 480f,
+        )
+        for ((width, height) in sizes) for (portrait in listOf(false, true)) {
+            val w = if (portrait) height else width
+            val h = if (portrait) width else height
+            val phone = minOf(w, h) < 600
+            val safe = MultiviewSafeArea(
+                top = if (portrait && phone) 59f else 0f, leading = if (!portrait && phone) 59f else 0f,
+                bottom = if (portrait) 34f else 21f,
+            )
+            for (arrangement in listOf(SIDE_BY_SIDE, GRID_3X2, GRID_4X2)) for (slots in listOf(4, 6, 8, 12)) {
+                val layout = MultiviewPresentationLayout.compute(w, h, safe, arrangement, 1, slots = slots)
+                val case = "$w x $h $arrangement $slots"
+                assertEquals(slots, layout.tiles.size, case)
+                val shown = layout.tiles.filter { it.height > 0 }
+                assertEquals(arrangement.capacity(slots), shown.size, case)
+                assertTrue(layout.readoutsOverlay, case)
+                assertTrue(layout.secondaryIndices.isEmpty(), case)
+                shown.forEachIndexed { index, tile ->
+                    assertTrue(tile.x >= 0 && tile.y >= 0 && tile.width >= 1, "$case: $tile")
+                    assertTrue(tile.maxX <= w + 0.1f && tile.maxY <= h + 0.1f, "$case: $tile")
+                    for (other in shown.drop(index + 1)) assertFalse(overlaps(tile, other), "$case: $tile / $other")
+                    for (control in listOf(layout.sessionControls, layout.network, layout.display, layout.record))
+                        assertFalse(overlaps(tile, control), "$case: $tile / $control")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun sideBySideShowsTwoWidescreenFeedsAndHidesTheOtherSlots() {
+        val landscape = MultiviewPresentationLayout.compute(
+            852f, 393f, MultiviewSafeArea(leading = 59f, bottom = 21f), SIDE_BY_SIDE, 0)
+        val grid = MultiviewPresentationLayout.compute(
+            852f, 393f, MultiviewSafeArea(leading = 59f, bottom = 21f), GRID, 0)
+        val a = landscape.tiles[0]
+        val b = landscape.tiles[1]
+        assertTrue(a.y == b.y && a.width == b.width && a.height == b.height && b.x > a.maxX)
+        assertEquals(16f / 9f, a.width / a.height, 0.001f)
+        // Each picture is larger than a 2 x 2 tile's, and the pair is centred in the stage.
+        assertTrue(a.width * a.height > grid.tiles[0].width * grid.tiles[0].height)
+        assertEquals((grid.tiles[0].y + grid.tiles[2].maxY) / 2, (a.y + a.maxY) / 2, 0.01f)
+        assertEquals(MonitorRect(0f, 0f, 0f, 0f), landscape.tiles[2])
+        assertEquals(MonitorRect(0f, 0f, 0f, 0f), landscape.tiles[3])
+        // The selected camera's values sit inside its tile.
+        assertEquals(a.maxY - 8f, landscape.readouts.maxY, 0.01f)
+
+        val portrait = MultiviewPresentationLayout.compute(
+            393f, 852f, MultiviewSafeArea(top = 59f, bottom = 34f), SIDE_BY_SIDE, 1)
+        val top = portrait.tiles[0]
+        val bottom = portrait.tiles[1]
+        assertTrue(top.x == bottom.x && top.width == bottom.width && top.height == bottom.height && bottom.y > top.maxY)
+        assertTrue(top.x == 15f && top.width == 393f - 30f)
+        assertEquals(16f / 9f, top.width / top.height, 0.001f)
+        assertEquals(bottom.maxY - 8f, portrait.readouts.maxY, 0.01f)
+    }
+
+    @Test
+    fun threeByTwoAndFourByTwoTurnInPortraitAndFourByTwoAddsRows() {
+        val wide = MultiviewPresentationLayout.compute(1194f, 834f, arrangement = GRID_3X2, selected = 0, slots = 6)
+        assertEquals(2, wide.tiles.map { it.y }.toSet().size)
+        assertEquals(3, wide.tiles.map { it.x }.toSet().size)
+        val tall = MultiviewPresentationLayout.compute(834f, 1194f, arrangement = GRID_3X2, selected = 0, slots = 6)
+        assertEquals(3, tall.tiles.map { it.y }.toSet().size)
+        assertEquals(2, tall.tiles.map { it.x }.toSet().size)
+
+        val eight = MultiviewPresentationLayout.compute(1194f, 834f, arrangement = GRID_4X2, selected = 0, slots = 8)
+        assertEquals(4, eight.tiles.map { it.x }.toSet().size)
+        assertEquals(2, eight.tiles.map { it.y }.toSet().size)
+        val twelve = MultiviewPresentationLayout.compute(1194f, 834f, arrangement = GRID_4X2, selected = 0, slots = 12)
+        assertEquals(4, twelve.tiles.map { it.x }.toSet().size)
+        assertEquals(3, twelve.tiles.map { it.y }.toSet().size)
+        assertTrue(twelve.tiles.all { it.height > 0 })
+        val tallEight = MultiviewPresentationLayout.compute(834f, 1194f, arrangement = GRID_4X2, selected = 0, slots = 8)
+        assertEquals(2, tallEight.tiles.map { it.x }.toSet().size)
+        assertEquals(4, tallEight.tiles.map { it.y }.toSet().size)
+
+        // 2 x 2 still shows four; a larger stage's other slots wait for a larger layout.
+        val grid = MultiviewPresentationLayout.compute(1194f, 834f, arrangement = GRID, selected = 0, slots = 6)
+        assertTrue(grid.tiles.take(4).all { it.height > 0 })
+        assertEquals(MonitorRect(0f, 0f, 0f, 0f), grid.tiles[4])
+        assertEquals(MonitorRect(0f, 0f, 0f, 0f), grid.tiles[5])
+        val center = MultiviewPresentationLayout.compute(1194f, 834f, arrangement = CENTER_STAGE, selected = 0, slots = 6)
+        assertEquals(listOf(1, 2, 3, 4, 5), center.secondaryIndices)
+    }
+
+    @Test
+    fun dragOrderPlacesEachSlotAtItsPosition() {
+        val plain = MultiviewPresentationLayout.compute(852f, 393f, arrangement = GRID, selected = 0)
+        val moved = MultiviewPresentationLayout.compute(
+            852f, 393f, arrangement = GRID, selected = 0, order = listOf(2, 0, 3, 1))
+        assertEquals(plain.tiles[0], moved.tiles[2])
+        assertEquals(plain.tiles[1], moved.tiles[0])
+        assertEquals(plain.tiles[2], moved.tiles[3])
+        assertEquals(plain.tiles[3], moved.tiles[1])
+        // Side by side shows the first two positions, whatever their slots.
+        val pair = MultiviewPresentationLayout.compute(
+            852f, 393f, arrangement = SIDE_BY_SIDE, selected = 2, order = listOf(2, 0, 3, 1))
+        assertTrue(pair.tiles[2].height > 0 && pair.tiles[0].height > 0)
+        assertTrue(pair.tiles[2].x < pair.tiles[0].x)
+        assertEquals(MonitorRect(0f, 0f, 0f, 0f), pair.tiles[1])
+        assertEquals(MonitorRect(0f, 0f, 0f, 0f), pair.tiles[3])
+        // Center stage's strip runs in position order, in both orientations.
+        for ((w, h) in listOf(852f to 393f, 393f to 852f)) {
+            val center = MultiviewPresentationLayout.compute(
+                w, h, arrangement = CENTER_STAGE, selected = 0, order = listOf(0, 3, 1, 2))
+            val strip = listOf(3, 1, 2).map { center.tiles[it].y }
+            assertEquals(strip.sorted(), strip)
+            assertEquals(3, strip.toSet().size)
+        }
+        // Anything but a permutation of the slots is slot order.
+        for (order in listOf(listOf(0, 1), listOf(0, 0, 1, 2), listOf(0, 1, 2, 4))) {
+            assertEquals(plain, MultiviewPresentationLayout.compute(852f, 393f, arrangement = GRID, selected = 0, order = order))
+        }
+    }
+
+    @Test
+    fun aHiddenSelectionPutsTheValuesInTheFirstTile() {
+        val layout = MultiviewPresentationLayout.compute(
+            852f, 393f, arrangement = SIDE_BY_SIDE, selected = 3, order = listOf(1, 0, 2, 3))
+        assertEquals(MonitorRect(0f, 0f, 0f, 0f), layout.tiles[3])
+        assertEquals(layout.tiles[1].maxY - 8f, layout.readouts.maxY, 0.01f)
+        assertEquals(layout.tiles[1].maxX, layout.readouts.maxX, 0.01f)
     }
 
     private fun intersection(a: MonitorRect, b: MonitorRect): MonitorRect? {

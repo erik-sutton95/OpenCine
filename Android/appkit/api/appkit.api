@@ -5157,33 +5157,46 @@ public final class com/opencapture/opencine/appkit/MultiviewStageKt {
 
 public final class com/opencapture/opencine/appkit/MultiviewStageLayout : java/lang/Enum {
 	public static final field CENTER_STAGE Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
+	public static final field Companion Lcom/opencapture/opencine/appkit/MultiviewStageLayout$Companion;
 	public static final field GRID Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
+	public static final field GRID_3X2 Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
+	public static final field GRID_4X2 Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
+	public static final field SIDE_BY_SIDE Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
 	public final fun getArrangement ()Lcom/opencapture/monitorui/MultiviewArrangement;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getKey ()Ljava/lang/String;
 	public final fun getRawValue ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
 	public static fun values ()[Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
+}
+
+public final class com/opencapture/opencine/appkit/MultiviewStageLayout$Companion {
+	public final fun of (Lcom/opencapture/monitorui/MultiviewArrangement;)Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
+	public final fun offered (I)Ljava/util/List;
 }
 
 public final class com/opencapture/opencine/appkit/MultiviewStagePreferences {
 	public static final field $stable I
 	public static final field Companion Lcom/opencapture/opencine/appkit/MultiviewStagePreferences$Companion;
 	public fun <init> ()V
-	public fun <init> (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;)V
-	public synthetic fun <init> (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;Ljava/util/List;)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
 	public final fun component2 ()I
 	public final fun component3 ()Z
 	public final fun component4 ()Z
 	public final fun component5 ()Z
 	public final fun component6 ()Lcom/opencapture/monitorui/MonitorToolUsageState;
-	public final fun copy (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;)Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;
+	public final fun component7 ()Ljava/util/List;
+	public final fun copy (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;Ljava/util/List;)Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;Lcom/opencapture/opencine/appkit/MultiviewStageLayout;IZZZLcom/opencapture/monitorui/MonitorToolUsageState;Ljava/util/List;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;
 	public final fun encode ()Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getClean ()Z
 	public final fun getFill ()Z
 	public final fun getLayout ()Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
+	public final fun getOrder ()Ljava/util/List;
 	public final fun getSelected ()I
 	public final fun getToolUsage ()Lcom/opencapture/monitorui/MonitorToolUsageState;
 	public final fun getToolsExpanded ()Z
@@ -5215,14 +5228,23 @@ public final class com/opencapture/opencine/appkit/MultiviewStageState {
 	public static final field $stable I
 	public fun <init> (I)V
 	public final fun attachPersistence (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
+	public final fun choose (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;Ljava/util/Set;)V
+	public final fun fits (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;I)Z
 	public final fun getClean ()Z
 	public final fun getFill ()Z
 	public final fun getLayout ()Lcom/opencapture/opencine/appkit/MultiviewStageLayout;
+	public final fun getLayouts ()Ljava/util/List;
+	public final fun getOrder ()Ljava/util/List;
 	public final fun getPreferences ()Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;
 	public final fun getSelected ()I
+	public final fun getShownSlots ()Ljava/util/List;
 	public final fun getToolUsage ()Lcom/opencapture/monitorui/MonitorToolUsageState;
 	public final fun getToolsExpanded ()Z
 	public final fun importLegacy (Lcom/opencapture/opencine/appkit/MultiviewStagePreferences;)V
+	public final fun letter (I)Ljava/lang/String;
+	public final fun move (II)V
+	public final fun position (I)I
+	public final fun reveal (Ljava/util/Set;)V
 	public final fun setClean (Z)V
 	public final fun setFill (Z)V
 	public final fun setLayout (Lcom/opencapture/opencine/appkit/MultiviewStageLayout;)V
@@ -5246,8 +5268,8 @@ public final class com/opencapture/opencine/appkit/MultiviewStageViewKt {
 
 public final class com/opencapture/opencine/appkit/MultiviewStageViewport {
 	public static final field $stable I
-	public fun <init> (FFLcom/opencapture/monitorui/MultiviewSafeArea;Lcom/opencapture/monitorui/MultiviewArrangement;IF)V
-	public synthetic fun <init> (FFLcom/opencapture/monitorui/MultiviewSafeArea;Lcom/opencapture/monitorui/MultiviewArrangement;IFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (FFLcom/opencapture/monitorui/MultiviewSafeArea;Lcom/opencapture/monitorui/MultiviewArrangement;IFILjava/util/List;)V
+	public synthetic fun <init> (FFLcom/opencapture/monitorui/MultiviewSafeArea;Lcom/opencapture/monitorui/MultiviewArrangement;IFILjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getHeight ()F
 	public final fun getLayout ()Lcom/opencapture/monitorui/MultiviewPresentationLayout;
 	public final fun getSafeArea ()Lcom/opencapture/monitorui/MultiviewSafeArea;
@@ -5255,7 +5277,7 @@ public final class com/opencapture/opencine/appkit/MultiviewStageViewport {
 }
 
 public final class com/opencapture/opencine/appkit/MultiviewStageViewportKt {
-	public static final fun MultiviewStageSurface (Lcom/opencapture/monitorui/MultiviewArrangement;ILandroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MultiviewStageSurface (Lcom/opencapture/monitorui/MultiviewArrangement;ILandroidx/compose/ui/Modifier;ILjava/util/List;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/opencapture/opencine/appkit/MultiviewTally {

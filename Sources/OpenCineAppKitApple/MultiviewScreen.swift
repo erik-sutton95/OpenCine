@@ -89,7 +89,8 @@
             NavigationStack {
                 MultiviewStageSurface(
                     arrangement: coordinator.presentation.layout.arrangement,
-                    selected: coordinator.presentation.selected
+                    selected: coordinator.presentation.selected,
+                    slots: coordinator.members.count, order: coordinator.presentation.order
                 ) { viewport in
                     stageContent(viewport: viewport)
                         .toolbar(.hidden, for: .navigationBar)
@@ -185,8 +186,8 @@
                 tiles: coordinator.members.indices.map(coordinator.stageTile), layout: layout,
                 viewport: viewport.size, safeArea: safe,
                 arrangement: Binding(
-                    get: { presentation.layout == .grid ? .grid : .centerStage },
-                    set: { presentation.layout = $0 == .grid ? .grid : .centerStage }),
+                    get: { presentation.layout.arrangement },
+                    set: { presentation.layout = MultiviewStageLayout(arrangement: $0) }),
                 selected: Binding(get: { presentation.selected }, set: { presentation.selected = $0 }),
                 fill: Binding(
                     get: { presentation.fill },

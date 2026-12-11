@@ -13,14 +13,66 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.opencapture.monitorui.MonitorToolUsageState
 import com.opencapture.monitorui.MultiviewArrangement
+import com.opencapture.monitorui.MultiviewPresentationLayout
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Stable presentation values, independent of camera membership and network cleanup. */
 public enum class MultiviewStageLayout(public val rawValue: String) {
-    GRID("2 × 2 grid"), CENTER_STAGE("Center stage");
+    GRID("2 × 2 grid"), CENTER_STAGE("Center stage"), SIDE_BY_SIDE("Side by side"),
+    GRID_3X2("3 × 2 grid"), GRID_4X2("4 × 2 grid");
 
     public val arrangement: MultiviewArrangement
-        get() = if (this == GRID) MultiviewArrangement.GRID else MultiviewArrangement.CENTER_STAGE
+        get() = when (this) {
+            GRID -> MultiviewArrangement.GRID
+            CENTER_STAGE -> MultiviewArrangement.CENTER_STAGE
+            SIDE_BY_SIDE -> MultiviewArrangement.SIDE_BY_SIDE
+            GRID_3X2 -> MultiviewArrangement.GRID_3X2
+            GRID_4X2 -> MultiviewArrangement.GRID_4X2
+        }
+
+    /** A stable name for test tags (`multiview.layout.<key>`). */
+    public val key: String
+        get() = when (this) {
+            GRID -> "grid"
+            CENTER_STAGE -> "centerStage"
+            SIDE_BY_SIDE -> "sideBySide"
+            GRID_3X2 -> "grid3x2"
+            GRID_4X2 -> "grid4x2"
+        }
+
+    /** The layout picker's name. */
+    public val title: String
+        get() = when (this) {
+            GRID -> "2 × 2"
+            CENTER_STAGE -> "Center stage"
+            SIDE_BY_SIDE -> "Side by side"
+            GRID_3X2 -> "3 × 2"
+            GRID_4X2 -> "4 × 2"
+        }
+
+    public companion object {
+        public fun of(arrangement: MultiviewArrangement): MultiviewStageLayout = when (arrangement) {
+            MultiviewArrangement.GRID -> GRID
+            MultiviewArrangement.CENTER_STAGE -> CENTER_STAGE
+            MultiviewArrangement.SIDE_BY_SIDE -> SIDE_BY_SIDE
+            MultiviewArrangement.GRID_3X2 -> GRID_3X2
+            MultiviewArrangement.GRID_4X2 -> GRID_4X2
+        }
+
+        /**
+         * The layouts a stage of [slots] offers, in picker order. A grid larger than the stage is
+         * not offered: 3 x 2 needs more than four slots and 4 x 2 more than six.
+         */
+        public fun offered(slots: Int): List<MultiviewStageLayout> =
+            listOf(CENTER_STAGE, SIDE_BY_SIDE, GRID, GRID_3X2, GRID_4X2).filter {
+                when (it) {
+                    GRID_3X2 -> slots > 4
+                    GRID_4X2 -> slots > 6
+                    else -> true
+                }
+            }
+    }
 }
 
 public data class MultiviewStagePreferences(
@@ -30,11 +82,14 @@ public data class MultiviewStagePreferences(
     public val clean: Boolean = false,
     public val toolsExpanded: Boolean = false,
     public val toolUsage: MonitorToolUsageState = MonitorToolUsageState(),
+    /** The slot at each position, from the operator's drags; empty is slot order. */
+    public val order: List<Int> = emptyList(),
 ) {
     public fun encode(): String = JSONObject()
         .put("layout", layout.rawValue).put("selected", selected).put("fill", fill)
         .put("clean", clean).put("toolsExpanded", toolsExpanded)
-        .put("toolUsage", encodeMonitorToolUsage(toolUsage)).toString()
+        .put("toolUsage", encodeMonitorToolUsage(toolUsage))
+        .apply { if (order.isNotEmpty()) put("order", JSONArray(order)) }.toString()
 
     public companion object {
         public fun decode(raw: String): MultiviewStagePreferences? = try {
@@ -48,6 +103,8 @@ public data class MultiviewStagePreferences(
                 toolsExpanded = if (obj.has("toolsExpanded")) obj.getBoolean("toolsExpanded") else false,
                 toolUsage = if (obj.has("toolUsage")) decodeMonitorToolUsage(obj.getJSONObject("toolUsage"))
                     else MonitorToolUsageState(),
+                order = obj.optJSONArray("order")?.let { array -> List(array.length()) { array.getInt(it) } }
+                    ?: emptyList(),
             )
         } catch (_: Exception) { null }
     }
@@ -80,6 +137,75 @@ public class MultiviewStageState(private val slotCount: Int) {
         get() = preferences.toolUsage
         set(value) { update(preferences.copy(toolUsage = value)) }
 
+    /** The slot at each position: the operator's drag order, slot order until the first drag. */
+    public val order: List<Int>
+        get() = MultiviewPresentationLayout.positions(preferences.order, slotCount)
+
+    /** Where [slot] is shown, counted from the first tile. */
+    public fun position(slot: Int): Int = order.indexOf(slot).takeIf { it >= 0 } ?: slot
+
+    /**
+     * The letter on a slot's tile. It follows the position, so dragging the B camera into the
+     * second tile makes it B.
+     */
+    public fun letter(slot: Int): String = MultiviewTile.letter(position(slot))
+
+    /** The layouts this stage offers, in picker order. */
+    public val layouts: List<MultiviewStageLayout>
+        get() = MultiviewStageLayout.offered(slotCount)
+
+    /** Whether [layout] has a tile for each of [cameras] cameras. */
+    public fun fits(layout: MultiviewStageLayout, cameras: Int): Boolean =
+        layout.arrangement.capacity(slotCount) >= cameras
+
+    /** The slots the layout shows, in position order. */
+    public val shownSlots: List<Int>
+        get() = order.take(layout.arrangement.capacity(slotCount))
+
+    /** A drag: [slot] trades places with the slot at [position] (a camera or an empty tile). */
+    public fun move(slot: Int, position: Int) {
+        val next = order.toMutableList()
+        val from = next.indexOf(slot)
+        if (from < 0 || position !in next.indices || from == position) return
+        next[from] = next[position]
+        next[position] = slot
+        update(preferences.copy(order = next))
+    }
+
+    /** The layout picker: [layout], with every camera in [occupied] kept on a tile. */
+    public fun choose(layout: MultiviewStageLayout, occupied: Set<Int>) {
+        update(revealing(occupied, preferences.copy(layout = layout)))
+    }
+
+    /**
+     * Keeps every camera in [occupied] on screen: a layout too small for them gives way to the
+     * smallest grid that fits (Center stage past that), and a camera at a hidden position trades
+     * places with the first empty tile shown. The selection stays on a shown tile.
+     */
+    public fun reveal(occupied: Set<Int>) {
+        update(revealing(occupied, preferences))
+    }
+
+    private fun revealing(occupied: Set<Int>, value: MultiviewStagePreferences): MultiviewStagePreferences {
+        val cameras = occupied.filter { it in 0 until slotCount }.toSet()
+        val layout = if (fits(value.layout, cameras.size)) value.layout else
+            listOf(MultiviewStageLayout.GRID, MultiviewStageLayout.GRID_3X2, MultiviewStageLayout.GRID_4X2)
+                .firstOrNull { it in layouts && fits(it, cameras.size) } ?: MultiviewStageLayout.CENTER_STAGE
+        val order = MultiviewPresentationLayout.positions(value.order, slotCount).toMutableList()
+        val capacity = layout.arrangement.capacity(slotCount)
+        for (position in capacity until slotCount) {
+            if (order[position] !in cameras) continue
+            val free = (0 until capacity).firstOrNull { order[it] !in cameras } ?: break
+            val slot = order[position]
+            order[position] = order[free]
+            order[free] = slot
+        }
+        val shown = order.take(capacity)
+        val selected = if (value.selected in shown) value.selected
+            else shown.firstOrNull { it in cameras } ?: order[0]
+        return value.copy(layout = layout, order = order, selected = selected)
+    }
+
     public fun attachPersistence(load: () -> MultiviewStagePreferences?, save: (MultiviewStagePreferences) -> Boolean) {
         this.save = save
         load()?.let {
@@ -93,8 +219,14 @@ public class MultiviewStageState(private val slotCount: Int) {
         if (!hasStoredPreferences) update(value)
     }
 
-    private fun normalized(value: MultiviewStagePreferences): MultiviewStagePreferences =
-        value.copy(selected = value.selected.coerceIn(0, slotCount - 1))
+    private fun normalized(value: MultiviewStagePreferences): MultiviewStagePreferences {
+        // Slot order is stored as no order, so a stage nobody rearranged keeps saving the same.
+        val order = MultiviewPresentationLayout.positions(value.order, slotCount)
+        return value.copy(
+            selected = value.selected.coerceIn(0, slotCount - 1),
+            order = if (order == (0 until slotCount).toList()) emptyList() else order,
+        )
+    }
 
     private fun update(value: MultiviewStagePreferences) {
         val next = normalized(value)

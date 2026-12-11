@@ -365,11 +365,26 @@ carry over.
 
 One stage for every app's multicam (feature name Multiview): `MultiviewStage` (SwiftUI,
 `MultiviewStageView.swift`; Compose, `MultiviewStageView.kt`) lays the slots out with
-`MultiviewPresentationLayout` (Grid or Center stage) and draws each slot's picture (an app slot),
+`MultiviewPresentationLayout` and draws each slot's picture (an app slot),
 identity chrome, tally, battery, readouts and options, plus close, the app's network button, the
 assist tools (`MultiviewTool`: LAYOUT, CAMERA, FIT, LUT), the program readouts, DISP and record on
 all cameras. The native canvases that keep each slot's picture host mounted live in the shared UI
 (`MultiviewStageCanvas` in MonitorUI, `MultiviewTileCanvas` in monitor-ui).
+
+Layouts (`MultiviewStageLayout`): Center stage, Side by side (two 16:9 feeds; stacked in
+portrait), 2 × 2 (one column of four in portrait), 3 × 2 and 4 × 2 (turned in portrait; 4 × 2 adds
+rows past eight slots). LAYOUT opens a picker of `MultiviewStageState.layouts`: 3 × 2 needs a stage
+of more than four slots and 4 × 2 more than six, so an app offers them only by raising its slot
+count once that many bodies are qualified. A layout with fewer tiles than cameras on the stage is
+listed but disabled, and `choose(_:occupied:)` moves a camera that would be hidden onto a shown
+tile. A long press and drag (or the Move earlier and Move later accessibility actions) trades a
+camera's tile with another's; the order is `MultiviewStagePreferences.order`, saved with the other
+presentation values, and a tile's letter follows its position (`MultiviewStageState.letter`).
+Under Center stage, trading with the main picture makes the dragged camera the main one. The
+coordinator calls `reveal(occupied:)` whenever a camera joins: a layout too small grows to the
+smallest grid that fits, and a camera past the shown tiles (Reconnect into a remembered slot)
+trades places with the first empty one. Add camera and Reconnect's first free slot follow the
+same order.
 
 Values and actions only. The app maps its cameras to `MultiviewTile` values (or uses
 `MultiviewTile(entry, summary:, snapshot:)` when its cameras report only through their

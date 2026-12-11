@@ -284,6 +284,9 @@ case MonitorZoomRulerTick.Kind.mid
 case MonitorZoomRulerTick.Kind.minor
 case MultiviewPresentationLayout.Arrangement.centerStage
 case MultiviewPresentationLayout.Arrangement.grid
+case MultiviewPresentationLayout.Arrangement.grid3x2
+case MultiviewPresentationLayout.Arrangement.grid4x2
+case MultiviewPresentationLayout.Arrangement.sideBySide
 case ReviewLaunch.Screen.cameras
 case ReviewLaunch.Screen.chromeEdit
 case ReviewLaunch.Screen.live
@@ -416,7 +419,7 @@ enum MonitorWriteCoalescer.Action<Value where Value : Swift.Equatable, Value : S
 enum MonitorZoomAttachment: Equatable, Hashable, Sendable
 enum MonitorZoomCaption
 enum MonitorZoomRulerTick.Kind: Equatable, Hashable, Sendable
-enum MultiviewPresentationLayout.Arrangement: Equatable, Hashable, Sendable
+enum MultiviewPresentationLayout.Arrangement: CaseIterable, Equatable, Hashable, Sendable
 enum ReviewLaunch.Key
 enum ReviewLaunch.Screen: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum ReviewLaunch.Source: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
@@ -556,6 +559,7 @@ func MonitorZoomScale.position(_: Swift.Double) -> Swift.Double
 func MonitorZoomScale.quantized(_: Swift.Double) -> Swift.Double
 func MonitorZoomScale.value(at: Swift.Double) -> Swift.Double
 func MonitorZoomTapStops.next(from: Swift.Double, extended: Swift.Bool) -> Swift.Double?
+func MultiviewPresentationLayout.Arrangement.capacity(slots: Swift.Int) -> Swift.Int
 func monitorCommandTileOrder(_: [Kind], all: [Kind])<Kind where Kind : Swift.Hashable> -> [Kind]
 func moveMonitorCommandTile(_: [Kind], _: Kind, targetIndex: Swift.Int, all: [Kind])<Kind where Kind : Swift.Hashable> -> [Kind]
 init CameraConnectFailure(title: Swift.String, message: Swift.String, actions: [CameraConnectFailure.Action], link: CameraConnectFailure.Action?)
@@ -694,7 +698,7 @@ init MonitorZoomRulerScale(minimum: Swift.Double, maximum: Swift.Double)
 init MonitorZoomRulerTick(value: Swift.Double, offset: Swift.Double, kind: MonitorZoomRulerTick.Kind)
 init MonitorZoomScale(minimum: Swift.Double, maximum: Swift.Double)
 init MonitorZoomTapStops(supported: [Swift.Double], extended: [Swift.Double])
-init MultiviewPresentationLayout(width: Swift.Double, height: Swift.Double, safeArea: MonitorSafeArea, arrangement: MultiviewPresentationLayout.Arrangement, selected: Swift.Int, topControlInset: Swift.Double)
+init MultiviewPresentationLayout(width: Swift.Double, height: Swift.Double, safeArea: MonitorSafeArea, arrangement: MultiviewPresentationLayout.Arrangement, selected: Swift.Int, topControlInset: Swift.Double, slots: Swift.Int, order: [Swift.Int])
 init ReviewLaunch(environment: [Swift.String : Swift.String])
 init ReviewLaunch(screen: ReviewLaunch.Screen, state: Swift.String?, layout: MonitorMediaLayout, mediaCount: Swift.Int, source: ReviewLaunch.Source, connected: Swift.Bool, settingsTab: MonitorSettingsTab?, commonControls: Swift.Bool, meteredEV: Swift.Double?)
 init ReviewLiveValues(iso: Swift.Int, shutterDenominator: Swift.Int, whiteBalanceKelvin: Swift.Int, recordWidth: Swift.Int, recordHeight: Swift.Int, framesPerSecond: Swift.Int, batteryPercent: Swift.Int, storageFreeMebibytes: Swift.Int64, storageTotalMebibytes: Swift.Int64, timecodeHours: Swift.Int, timecodeMinutes: Swift.Int, timecodeSeconds: Swift.Int)
@@ -1179,6 +1183,7 @@ static func MonitorZoomPresets.rampLabel(_: Swift.Double) -> Swift.String
 static func MonitorZoomRulerScale.readout(_: Swift.Double) -> Swift.String
 static func MonitorZoomRulerScale.tick(_: Swift.Double) -> Swift.Int
 static func MonitorZoomScale.minorTickPositions() -> [Swift.Double]
+static func MultiviewPresentationLayout.positions(_: [Swift.Int], slots: Swift.Int) -> [Swift.Int]
 static func StartupContentLayout.fit(viewportWidth: Swift.Double, viewportHeight: Swift.Double, safeArea: MonitorEdgeInsets) -> StartupContentLayout
 static func StartupDiscoveryPrimaryAction.resolve(hasSelectedCamera: Swift.Bool, isBusy: Swift.Bool, isKnownCamera: Swift.Bool) -> StartupDiscoveryPrimaryAction
 static func StartupLayoutMargins.content(for: MonitorEdgeInsets, compact: Swift.Bool) -> MonitorEdgeInsets
