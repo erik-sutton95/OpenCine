@@ -787,6 +787,35 @@ class SwiftCoreCameraSessionTest {
     }
 
     @Test
+    fun `every tap carries the operator's touch focus style, Auto until one is set`() = runTest {
+        val bridge = FakeBridge()
+        val session = connectedSession(bridge)
+
+        session.changeAfArea(CameraFocusPoint(10, 20))
+        session.setTouchFocusStyle(TouchFocusStyle.CINEMATIC)
+        session.changeAfArea(CameraFocusPoint(30, 40))
+        session.setTouchFocusStyle(TouchFocusStyle.INSTANT)
+        session.changeAfArea(CameraFocusPoint(50, 60))
+
+        assertEquals(
+            listOf(TouchFocusStyle.AUTO, TouchFocusStyle.CINEMATIC, TouchFocusStyle.INSTANT),
+            bridge.focusStyles,
+        )
+    }
+
+    @Test
+    fun `a focus pull names its own style without changing the operator's`() = runTest {
+        val bridge = FakeBridge()
+        val session = connectedSession(bridge)
+        session.setTouchFocusStyle(TouchFocusStyle.INSTANT)
+
+        session.changeAfArea(CameraFocusPoint(10, 20), TouchFocusStyle.CINEMATIC)
+        session.changeAfArea(CameraFocusPoint(30, 40))
+
+        assertEquals(listOf(TouchFocusStyle.CINEMATIC, TouchFocusStyle.INSTANT), bridge.focusStyles)
+    }
+
+    @Test
     fun `focus commands map every native result to a typed exception`() = runTest {
         val bridge = FakeBridge()
         val session = connectedSession(bridge)
@@ -1917,6 +1946,7 @@ class SwiftCoreCameraSessionTest {
         val recordingRequests = mutableListOf<Pair<Long, Boolean>>()
         val controlRequests = mutableListOf<Pair<CameraControl, String>>()
         val focusRequests = mutableListOf<CameraFocusPoint>()
+        val focusStyles = mutableListOf<TouchFocusStyle>()
         var focusResetRequests = 0
         val disconnectOwners = mutableListOf<Long>()
         private val refreshLock = Any()
@@ -2102,9 +2132,14 @@ class SwiftCoreCameraSessionTest {
             return 0
         }
 
-        override fun changeAfArea(connectionOwner: Long, point: CameraFocusPoint): Int {
+        override fun changeAfArea(
+            connectionOwner: Long, point: CameraFocusPoint, style: TouchFocusStyle,
+        ): Int {
             owned("changeAfArea", connectionOwner)
-            synchronized(focusRequests) { focusRequests += point }
+            synchronized(focusRequests) {
+                focusRequests += point
+                focusStyles += style
+            }
             return focusHandler?.invoke(point) ?: focusResult
         }
 

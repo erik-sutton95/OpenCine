@@ -94,6 +94,9 @@ public enum PTPOperationCode: UInt16, Sendable {
     case afDrive = 0x90C1
     case afDriveCancel = 0x9206
     case mfDrive = 0x9204
+    /// Starts or stops a power zoom lens (Nikon MTP spec): p1 1 start / 0 stop, p2 1 wide /
+    /// 2 tele, p3 speed 0 to 10. No data phase. OK whenever a PZ lens is mounted, moving or not.
+    case powerZoomDrive = 0x9464
     case endTracking = 0x9425  // [ZR-only · verify-on-HW]
     case changeAELock = 0x9426
     case deviceReady = 0x90C8
@@ -112,6 +115,9 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case liveViewProhibitionCondition = 0xD1A4
     case liveViewImageSize = 0xD1AC
     case liveViewImageCompression = 0xD1BC
+    /// Focus Punch (`NikonFocusPunch`): UINT16 enumeration, the camera magnifier's zoom-area width;
+    /// 0 is the entire display. Values differ per body and display (Nikon MTP spec).
+    case liveViewZoomArea = 0xD1BD
     case movieRecProhibitionCondition = 0xD0A4
     case movieRecordScreenSize = 0xD0A0
     case movieFileType = 0xD0AF
@@ -131,6 +137,9 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case movieISOSensitivity = 0x0001_D09E  // [ZR-only · verify-on-HW]
     case movieShutterMode = 0x0001_D074  // UINT8: 1 speed, 2 angle [ZR-only · verify-on-HW]
     case movieTVLockSetting = 0x0001_D00F  // movie shutter speed/angle lock
+    /// Video menu Hi-Res Zoom (UINT8: 0 off, 1 on). Not settable during a take; refused in some
+    /// formats (Nikon MTP spec).
+    case hiResZoom = 0x0001_D033
     case movieShutterSpeed = 0xD1A8
     case movieShutterAngle = 0x0001_D075  // [ZR-only · verify-on-HW]
     case movieFNumber = 0xD1A9
@@ -156,6 +165,8 @@ public enum PTPPropertyCode: UInt32, Sendable {
     // session when drifted — see `CameraClockSync` for the whole policy.
     case dateTime = 0x5011
     case lensID = 0xD0E0
+    /// Mounted Z lens facts (UINT64 bitfield, read-only, Nikon MTP spec): bit 8 power zoom.
+    case lensTypeML = 0xD0E7
     case lensFocalMin = 0xD0E3
     case lensFocalMax = 0xD0E4
     case lensApertureMin = 0xD0E5
@@ -174,6 +185,11 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case movieFocusMeteringMode = 0xD1F8  // libgphoto2 names this `MovieAfAreaMode`
     case afSubjectDetection = 0x0001_D005
     case movieAFSubjectDetection = 0x0001_D006
+    // Movie AF speed and tracking (custom settings). Nikon MTP spec: same codes, types and ranges
+    // on every Z body; none can be written during video recording. See `NikonMovieAutofocus`.
+    case movieAFSpeed = 0xD17C  // INT8 range: -5 slow to +5 fast, default 0
+    case movieAFSpeedWhenToApply = 0xD17D  // UINT8: 0 always, 1 only while recording
+    case movieAFTrackingSensitivity = 0xD17E  // UINT8 range: 1 high to 7 low, default 4
 
     // Audio + stabilisation. Value tables are app-decoded. [verify-on-HW]
     case movMicrophone = 0xD0A2

@@ -79,6 +79,10 @@
         /// Bytes-per-second across frame fetches. Guarded by `metricsLock` with the round-trip average
         /// above; read through `linkThroughput`.
         private var throughput = LinkThroughputSampler()
+        /// The camera magnifier's window the latest picture shows (Focus Punch), nil while the
+        /// picture is the whole frame. Taps on the picture map back through it, and recording puts
+        /// the magnifier back first.
+        private var magnifiedWindow: PTPLiveViewZoomWindow?
 
         /// The physical link kind carrying this session (drives transport labels in the UI).
         public var transportKind: CameraTransportKind { transport.kind }
@@ -403,8 +407,21 @@
             try await startRecording(suppliedAdmission: admission)
         }
         private func startRecording(suppliedAdmission: NikonCommandAdmission?) async throws {
-            let result = try await transact(
+            // The body refuses to record while magnified (MovieRecProhibitionCondition bit 12), so
+            // Focus Punch exits first; a body that is still settling gets one more try.
+            let exitedPunch = magnifiedWindow != nil
+            if exitedPunch {
+                try? await writeCameraProperty(
+                    NikonFocusPunch.exitWrite, suppliedAdmission: suppliedAdmission)
+                magnifiedWindow = nil
+            }
+            var result = try await transact(
                 operationCode: .startMovieRecInCard, admission: suppliedAdmission)
+            if exitedPunch, result.operationResponse.responseCode != .ok {
+                try await Task.sleep(for: .milliseconds(300))
+                result = try await transact(
+                    operationCode: .startMovieRecInCard, admission: suppliedAdmission)
+            }
             guard result.operationResponse.responseCode == .ok else {
                 throw NativeCameraSessionError.operationRejected(
                     .startMovieRecInCard, result.operationResponse.responseCode)
@@ -472,7 +489,9 @@
                 )
             }
             onLiveViewObject(result.data)
-            return try PTPLiveViewObject.frame(from: result.data)
+            let frame = try PTPLiveViewObject.frame(from: result.data)
+            magnifiedWindow = frame.zoomWindow
+            return frame
         }
 
         /// Nikon session read camera property.
@@ -551,10 +570,13 @@
         private func changeAfArea(
             x: UInt32, y: UInt32, suppliedAdmission: NikonCommandAdmission?
         ) async throws {
+            // While magnified, the point is on the magnified picture: map it back to the frame.
+            let point = magnifiedWindow.map { $0.wholePoint(x: Int(x), y: Int(y)) }
+            let parameters = point.map { [UInt32($0.x), UInt32($0.y)] } ?? [x, y]
             for attempt in 0..<4 {
                 let result = try await transact(
                     operationCode: .changeAfArea,
-                    parameters: [x, y],
+                    parameters: parameters,
                     dataPhase: .noDataOrDataIn, admission: suppliedAdmission
                 )
                 if result.operationResponse.responseCode == .ok { return }
@@ -687,6 +709,22 @@
             // a half-press, release or zoom-ring nudge (ZT-02).
             await Task { await self.abortMFDrive() }.value
             return .refused(.deviceBusy)
+        }
+
+        /// Starts the power zoom toward `direction` at a menu `speed`, or stops it when `direction`
+        /// is nil (`PowerZoomDrive` 0x9464). The body answers OK whenever a PZ lens is mounted,
+        /// moving or not, so the caller confirms motion from `FocalLength`. Throws the body's
+        /// refusal (Access_Denied without a PZ lens or during pixel shift). [verify-on-HW]
+        public func powerZoom(_ direction: NikonPowerZoomDirection?, speed: Int) async throws {
+            let result = try await transact(
+                operationCode: .powerZoomDrive,
+                parameters: NikonPowerZoom.parameters(direction, speed: speed),
+                dataPhase: .noDataOrDataIn
+            )
+            guard result.operationResponse.responseCode == .ok else {
+                throw NativeCameraSessionError.operationRejected(
+                    .powerZoomDrive, result.operationResponse.responseCode)
+            }
         }
 
         /// Captures this established session with a thread-safe, revocable operator authority.

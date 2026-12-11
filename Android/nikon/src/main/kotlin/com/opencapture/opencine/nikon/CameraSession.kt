@@ -255,6 +255,9 @@ public enum class CameraControl {
     /** Camera-advertised electronic vibration-reduction state. */
     ELECTRONIC_VR,
 
+    /** Video menu Hi-Res Zoom ([NikonHiResZoom]): `"Off"` or `"On"`. */
+    HI_RES_ZOOM,
+
     // Stills / photo-mode controls (photography pickers; the movie controls
     // above stay untouched in photo mode).
 
@@ -305,6 +308,18 @@ public enum class CameraControl {
 
     /** Movie tone (colour) of the active codec, such as `"N-Log"`; Swift picks the property. */
     MOVIE_TONE,
+
+    /** Movie AF speed, `"-5"` (slow) to `"+5"` (fast) ([NikonMovieAutofocus]). */
+    MOVIE_AF_SPEED,
+
+    /** When the movie AF speed applies: `"Always"` or `"REC only"`. */
+    MOVIE_AF_SPEED_APPLY,
+
+    /** Movie AF tracking sensitivity, `"1"` (high) to `"7"` (low). */
+    MOVIE_AF_TRACKING_SENSITIVITY,
+
+    /** The camera magnifier ([NikonFocusPunch]): `"Off"` or a magnification such as `"200%"`. */
+    FOCUS_PUNCH,
 
     /** Video exposure compensation, such as `"+0.7"` (`MovieExposureBiasCompensation` 0xD1AB). */
     EXPOSURE_COMPENSATION,
@@ -461,6 +476,8 @@ public data class CameraControlCapabilities(
     val vibrationReduction: List<String> = emptyList(),
     /** Electronic-VR states advertised by the camera. */
     val electronicVr: List<String> = emptyList(),
+    /** Hi-Res Zoom labels (`"Off"`, `"On"`) when the body describes the property, else empty. */
+    val hiResZoom: List<String> = emptyList(),
     /** Photo image-size strings enumerated by the camera, verbatim. */
     val imageSizes: List<String> = emptyList(),
     /**
@@ -486,6 +503,11 @@ public data class CameraControlCapabilities(
     val exposureCompensations: List<String> = emptyList(),
     /** Photo EV labels low to high, the same way. */
     val stillExposureCompensations: List<String> = emptyList(),
+    /**
+     * The camera magnifier's ladder from the body's own descriptor (`"Off"`, `"50%"` ...), decided
+     * by the shared Swift core ([NikonFocusPunch]). Empty when the body describes none.
+     */
+    val focusPunchSteps: List<String> = emptyList(),
     /**
      * Bit depths behind the [codecs] rows. Present only for codecs the body advertises at more
      * than one depth; the Swift core makes that call ([PTPCameraCodecFamily]), so a depth button
@@ -549,7 +571,13 @@ public data class CameraControlCapabilities(
             CameraControl.CODEC -> codecs
             CameraControl.VIBRATION_REDUCTION -> vibrationReduction
             CameraControl.ELECTRONIC_VR -> electronicVr
+            CameraControl.HI_RES_ZOOM -> hiResZoom
             CameraControl.MOVIE_TONE -> if (movieToneEditable) movieTones else emptyList()
+            // Fixed ladders on every Z body; the body is the authority.
+            CameraControl.MOVIE_AF_SPEED -> NikonMovieAutofocus.speedOptions
+            CameraControl.MOVIE_AF_SPEED_APPLY -> NikonMovieAutofocus.applyOptions
+            CameraControl.MOVIE_AF_TRACKING_SENSITIVITY -> NikonMovieAutofocus.trackingSensitivityOptions
+            CameraControl.FOCUS_PUNCH -> focusPunchSteps
             CameraControl.EXPOSURE_COMPENSATION -> exposureCompensations
             CameraControl.STILL_EXPOSURE_COMPENSATION -> stillExposureCompensations
             CameraControl.STILL_ISO -> stillIsoValues
@@ -640,6 +668,14 @@ public data class CameraPropertySnapshot(
     val focusArea: String? = null,
     /** Movie focus subject-detection label. */
     val focusSubject: String? = null,
+    /** Movie AF speed (`"-5"` to `"+5"`); null until read or on a body without it. */
+    val movieAfSpeed: String? = null,
+    /** When the movie AF speed applies (`"Always"`, `"REC only"`); null while unknown. */
+    val movieAfSpeedApply: String? = null,
+    /** Movie AF tracking sensitivity (`"1"` to `"7"`); null while unknown. */
+    val movieAfTrackingSensitivity: String? = null,
+    /** The camera magnifier: `"Off"`, a magnification such as `"200%"`, or `"On"`; null until read. */
+    val focusPunch: String? = null,
     /** Microphone sensitivity label. */
     val microphoneSensitivity: String? = null,
     /** Microphone level label. */
@@ -658,6 +694,10 @@ public data class CameraPropertySnapshot(
     val vibrationReduction: String? = null,
     /** Electronic vibration-reduction label. */
     val electronicVr: String? = null,
+    /** Whether the mounted lens is a power zoom lens ([NikonPowerZoom]); null until read. */
+    val powerZoomLens: Boolean? = null,
+    /** Video menu Hi-Res Zoom: `"Off"` or `"On"`; null on bodies without it. */
+    val hiResZoom: String? = null,
     /** Camera framing-grid label. */
     val cameraGrid: String? = null,
     /**
@@ -1245,6 +1285,32 @@ public interface CameraSession {
     ): Boolean {
         if (!admission.admits(this)) throw CameraFocusException.CommandRejected
         return changeAfArea(point)
+    }
+
+    /**
+     * Moves the autofocus area to [point] with an explicit [style] instead of the operator's: a
+     * focus pull asks for Cinematic (let continuous AF rack) or Instant (drive AF at each mark).
+     * A session without styles moves the point as [changeAfArea] does.
+     */
+    @Throws(CameraFocusException::class)
+    public suspend fun changeAfArea(point: CameraFocusPoint, style: TouchFocusStyle): Boolean =
+        changeAfArea(point)
+
+    /**
+     * Sets what a later [changeAfArea] does besides moving the point: the operator's touch focus
+     * style. The shared core applies it with the body's focus mode; it persists across reconnects
+     * of this session. A session without autofocus ignores it.
+     */
+    public fun setTouchFocusStyle(style: TouchFocusStyle) {}
+
+    /**
+     * Starts the power zoom toward [direction] at a camera-menu [speed] (-5 to +5), or stops it
+     * when [direction] is null ([NikonPowerZoom]). Accepted only means a power zoom lens is
+     * mounted; the focal length readout shows whether it moved. Callers stop on every release.
+     */
+    @Throws(CameraFocusException::class)
+    public suspend fun powerZoom(direction: PowerZoomDirection?, speed: Int) {
+        throw CameraFocusException.Unavailable
     }
 
     /**

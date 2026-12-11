@@ -89,6 +89,11 @@ public data class LiveFocusInfo(
     public val boxes: List<LiveFocusBox>,
     /** True only when this metadata comes from the debug synthetic feed. */
     public val isDebugFixture: Boolean = false,
+    /**
+     * Whether the body's AF is moving the lens now (header byte 41 on every Z body); null when the
+     * header holds neither documented value. A focus pull starts each hold when this turns false.
+     */
+    public val focusDriving: Boolean? = null,
 )
 
 /**
