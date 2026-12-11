@@ -233,6 +233,9 @@ case MonitorReadoutInteraction.Phase.cancelled
 case MonitorReadoutInteraction.Phase.drumming
 case MonitorReadoutInteraction.Phase.idle
 case MonitorReadoutInteraction.Phase.pressing
+case MonitorReferenceTapAction.capture
+case MonitorReferenceTapAction.options
+case MonitorReferenceTapAction.toggle
 case MonitorScopeCalibrationBand.Kind.clip
 case MonitorScopeCalibrationBand.Kind.crush
 case MonitorScopeCalibrationBand.Kind.middle
@@ -391,8 +394,10 @@ enum MonitorReadoutEvent<SourceIdentity where SourceIdentity : Swift.Hashable, S
 enum MonitorReadoutInteraction.Outcome: Equatable, Sendable
 enum MonitorReadoutInteraction.Phase: Equatable, Hashable, Sendable
 enum MonitorReadoutTypography: Sendable
+enum MonitorReferenceBlink
 enum MonitorReferenceCopy
 enum MonitorReferenceLayout
+enum MonitorReferenceTapAction: Equatable, Hashable, Sendable
 enum MonitorScopeCalibrationBand.Kind: Equatable, Hashable, Sendable
 enum MonitorScopeCanvasSlot: Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorScopeChromeAvoidance
@@ -1157,11 +1162,17 @@ static func MonitorPlaybackCopy.toggleValue(_: Swift.Bool) -> Swift.String
 static func MonitorPlaybackCopy.transport(reachedEnd: Swift.Bool, playing: Swift.Bool) -> Swift.String
 static func MonitorPlaybackZoom.boundPan(_: CoreFoundation.CGSize, frame: CoreFoundation.CGSize, scale: CoreGraphics.CGFloat, picture: CoreFoundation.CGSize?) -> CoreFoundation.CGSize
 static func MonitorReadoutTypography.valueSize(tablet: Swift.Bool) -> Swift.Double
+static func MonitorReferenceBlink.clamped(_: Swift.Double) -> Swift.Double
+static func MonitorReferenceBlink.seconds(tenths: Swift.Int) -> Swift.Double
+static func MonitorReferenceBlink.showsReference(elapsed: Swift.Double, interval: Swift.Double) -> Swift.Bool
+static func MonitorReferenceBlink.tenths(_: Swift.Double) -> Swift.Int
 static func MonitorReferenceCopy.dividerValue(_: Swift.Double) -> Swift.String
+static func MonitorReferenceCopy.intervalValue(_: Swift.Double) -> Swift.String
 static func MonitorReferenceCopy.state(saving: Swift.Bool, hasReference: Swift.Bool) -> Swift.String
 static func MonitorReferenceLayout.fraction(at: CoreFoundation.CGPoint, in: CoreFoundation.CGRect, clockwiseTurns: Swift.Int) -> Swift.Double
 static func MonitorReferenceLayout.matches(saved: Swift.Double, live: Swift.Double) -> Swift.Bool
 static func MonitorReferenceLayout.splitRect(in: CoreFoundation.CGRect, fraction: Swift.Double, clockwiseTurns: Swift.Int, referenceOnRight: Swift.Bool) -> CoreFoundation.CGRect
+static func MonitorReferenceTapAction.resolve(hasReference: Swift.Bool, compatible: Swift.Bool, canCapture: Swift.Bool, saving: Swift.Bool) -> MonitorReferenceTapAction
 static func MonitorScopeCanvasSlot.forSize(width: Swift.Double, height: Swift.Double) -> MonitorScopeCanvasSlot
 static func MonitorScopeChromeAvoidance.resolve(_: MonitorScopePoint, width: Swift.Double, height: Swift.Double, bottomExtent: Swift.Double, avoiding: [MonitorRect], gap: Swift.Double, clamp: (MonitorScopePoint) -> MonitorScopePoint) -> MonitorScopePoint
 static func MonitorScopeOpacity.fromPersisted(_: Swift.Int?) -> MonitorScopeOpacity
@@ -1439,7 +1450,11 @@ static let MonitorReadoutTypography.labelSize: Swift.Double
 static let MonitorReadoutTypography.labelTracking: Swift.Double
 static let MonitorReadoutTypography.phoneValueSize: Swift.Double
 static let MonitorReadoutTypography.tabletValueSize: Swift.Double
+static let MonitorReferenceBlink.range: Swift.ClosedRange<Swift.Double>
+static let MonitorReferenceBlink.standard: Swift.Double
 static let MonitorReferenceCopy.blend: Swift.String
+static let MonitorReferenceCopy.blink: Swift.String
+static let MonitorReferenceCopy.blinkInterval: Swift.String
 static let MonitorReferenceCopy.cancel: Swift.String
 static let MonitorReferenceCopy.chipLabel: Swift.String
 static let MonitorReferenceCopy.divider: Swift.String

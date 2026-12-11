@@ -37,5 +37,8 @@ class MonitorReferenceOverlayTest {
         assertEquals(0.8f, MonitorReferenceMode.SPLIT.rasterOpacity(blend = 0.4f, split = 0.8f))
         assertEquals(0f, MonitorReferenceMode.SPLIT.rasterOpacity(blend = 0.4f, split = -0.1f))
         assertEquals(1f, MonitorReferenceMode.SPLIT.rasterOpacity(blend = 0.4f, split = 1.1f))
+        // Issue #466: Blink swaps the whole picture, so its reference turn shows at full.
+        assertEquals(1f, MonitorReferenceMode.BLINK.rasterOpacity(blend = 0.4f, split = 0.8f))
+        assertEquals(listOf("BLEND", "SPLIT", "BLINK"), MonitorReferenceMode.entries.map { it.name })
     }
 }
