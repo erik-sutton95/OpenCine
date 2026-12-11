@@ -44,6 +44,22 @@
         }
     }
 
+    /// A supplied choice row (SHAPE, RATING); the host owns selection, exclusivity and filtering.
+    public struct MonitorMediaFilterChoiceSet {
+        public var options: [MonitorMediaFilterChoice]
+        public var selectedIds: Set<String>
+        public var onToggle: (String) -> Void
+
+        public init(
+            options: [MonitorMediaFilterChoice], selectedIds: Set<String>,
+            onToggle: @escaping (String) -> Void
+        ) {
+            self.options = options
+            self.selectedIds = selectedIds
+            self.onToggle = onToggle
+        }
+    }
+
     /// Observed volumes with source identities; an absent input omits storage filtering.
     public struct MonitorMediaStorageChoices {
         public var options: [MonitorMediaFilterChoice]
@@ -132,6 +148,10 @@
         public var onToggleColorID: ((String) -> Void)?
         /// The tethered review session row, shown first; nil omits it.
         public var session: MonitorMediaSessionChoices?
+        /// Upright frame shapes (WIDE, TALL, SQUARE, UNKNOWN); nil omits the row.
+        public var shapes: MonitorMediaFilterChoiceSet?
+        /// Star rating thresholds (1+ to 5+); nil omits the row.
+        public var ratings: MonitorMediaFilterChoiceSet?
 
         public init(
             formats: [String], resolutions: [String], colors: [ColorOption],
@@ -148,7 +168,9 @@
             showsInlineClear: Bool = true, hasActiveFilters: Bool? = nil,
             colorChoices: [MonitorMediaFilterChoice]? = nil, colorIDs: Set<String> = [],
             onToggleColorID: ((String) -> Void)? = nil,
-            session: MonitorMediaSessionChoices? = nil
+            session: MonitorMediaSessionChoices? = nil,
+            shapes: MonitorMediaFilterChoiceSet? = nil,
+            ratings: MonitorMediaFilterChoiceSet? = nil
         ) {
             self.formats = formats
             self.resolutions = resolutions
@@ -173,6 +195,8 @@
             self.hasActiveFilters = hasActiveFilters
             self.colorChoices = colorChoices; self.colorIDs = colorIDs; self.onToggleColorID = onToggleColorID
             self.session = session
+            self.shapes = shapes
+            self.ratings = ratings
         }
 
         private var empty: Bool {
@@ -181,6 +205,7 @@
                 && (dateWindows?.options.isEmpty ?? true)
                 && (storage?.options.isEmpty ?? true)
                 && (session?.options.isEmpty ?? true)
+                && (shapes?.options.isEmpty ?? true) && (ratings?.options.isEmpty ?? true)
         }
 
         private var active: Bool {
@@ -190,6 +215,7 @@
                 || dateStartLabel != nil || dateEndLabel != nil
                 || !(photoSizes?.selectedIds.isEmpty ?? true)
                 || dateWindows?.selectedId != nil || storage?.selectedId != nil
+                || !(shapes?.selectedIds.isEmpty ?? true) || !(ratings?.selectedIds.isEmpty ?? true)
         }
 
         public var body: some View {
@@ -207,6 +233,9 @@
                     choiceSection(
                         "SIZE", photoSizes.options, photoSizes.selectedIds, photoSizes.onToggle)
                 }
+                if let shapes, !shapes.options.isEmpty {
+                    choiceSection("SHAPE", shapes.options, shapes.selectedIds, shapes.onToggle)
+                }
                 if let dateWindows, !dateWindows.options.isEmpty {
                     choiceSection(
                         "DATE", dateWindows.options, Set(dateWindows.selectedId.map { [$0] } ?? []),
@@ -221,6 +250,9 @@
                             dateField("End", dateEndLabel, onPickEnd)
                         }
                     }
+                }
+                if let ratings, !ratings.options.isEmpty {
+                    choiceSection("RATING", ratings.options, ratings.selectedIds, ratings.onToggle)
                 }
                 if let colorChoices, !colorChoices.isEmpty {
                     choiceSection("COLOUR", colorChoices, colorIDs) { onToggleColorID?($0) }

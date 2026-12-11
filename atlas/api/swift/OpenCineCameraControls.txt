@@ -87,9 +87,11 @@ case MonitorMediaGalleryFilterAction.followLatest
 case MonitorMediaGalleryFilterAction.format(Swift.String)
 case MonitorMediaGalleryFilterAction.newSession
 case MonitorMediaGalleryFilterAction.photoSize(Swift.String)
+case MonitorMediaGalleryFilterAction.rating(Swift.String)
 case MonitorMediaGalleryFilterAction.reset
 case MonitorMediaGalleryFilterAction.resolution(Swift.String)
 case MonitorMediaGalleryFilterAction.sessionScope(Swift.String)
+case MonitorMediaGalleryFilterAction.shape(Swift.String)
 case MonitorMediaGalleryFilterAction.storage(Swift.String)
 case MonitorMediaGalleryNavigation.category(Swift.String)
 case MonitorMediaGalleryNavigation.cycleSort
@@ -509,7 +511,7 @@ init MonitorMediaCatalogThumbnail(cameraID: Swift.String, assetID: Swift.String,
 init MonitorMediaDeletionOverlay(progress: OpenCineAppKit.MonitorMediaDeletionProgress, detail: Swift.String?)
 init MonitorMediaFilterForm(presentation: MonitorMediaGalleryPresentation, onAction: (MonitorMediaGalleryFilterAction) -> Swift.Void)
 init MonitorMediaGalleryFileFacts(resolution: Swift.String?, byteCount: Swift.UInt64?, durationSeconds: Swift.Int?, dateKey: Swift.String?, colorLabel: Swift.String?, progress: Swift.Double?, transferRate: OpenCineMedia.MediaTransferRate?)
-init MonitorMediaGalleryFilters(formats: [Swift.String], resolutions: [Swift.String], photoSizes: [MonitorUI.MonitorMediaFilterChoice], dateWindows: [MonitorUI.MonitorMediaFilterChoice], storage: [MonitorUI.MonitorMediaFilterChoice], formatSelection: Swift.Set<Swift.String>, resolutionSelection: Swift.Set<Swift.String>, photoSizeSelection: Swift.Set<Swift.String>, dateWindow: Swift.String?, storageID: Swift.String?, session: MonitorMediaGallerySessionFilter?)
+init MonitorMediaGalleryFilters(formats: [Swift.String], resolutions: [Swift.String], photoSizes: [MonitorUI.MonitorMediaFilterChoice], dateWindows: [MonitorUI.MonitorMediaFilterChoice], storage: [MonitorUI.MonitorMediaFilterChoice], formatSelection: Swift.Set<Swift.String>, resolutionSelection: Swift.Set<Swift.String>, photoSizeSelection: Swift.Set<Swift.String>, dateWindow: Swift.String?, storageID: Swift.String?, session: MonitorMediaGallerySessionFilter?, shapes: [MonitorUI.MonitorMediaFilterChoice], shapeSelection: Swift.Set<Swift.String>, ratings: [MonitorUI.MonitorMediaFilterChoice], minimumRating: Swift.String?)
 init MonitorMediaGalleryPresentation(projection: OpenCineMedia.MonitorMediaProjectionResult, categories: [MonitorPresentation.MonitorMediaCategory], category: Swift.String, layout: MonitorPresentation.MonitorMediaLayout, thumbnailSize: MonitorPresentation.MonitorThumbnailSize, sortTitle: Swift.String, status: Swift.String, activeFilterCount: Swift.Int, filters: MonitorMediaGalleryFilters, storage: [MonitorMediaGalleryStorage], navigationClearsSelection: Swift.Bool, filterClearsSelection: Swift.Bool, retainsVisibleSelection: Swift.Bool)
 init MonitorMediaGallerySessionFilter(choices: [MonitorUI.MonitorMediaFilterChoice], scope: Swift.String?, followsLatest: Swift.Bool, offersNewSession: Swift.Bool)
 init MonitorMediaGalleryStorage(id: Swift.String, title: Swift.String, summary: Swift.String, selected: Swift.Bool)
@@ -860,11 +862,15 @@ let MonitorMediaGalleryFilters.dateWindow: Swift.String?
 let MonitorMediaGalleryFilters.dateWindows: [MonitorUI.MonitorMediaFilterChoice]
 let MonitorMediaGalleryFilters.formatSelection: Swift.Set<Swift.String>
 let MonitorMediaGalleryFilters.formats: [Swift.String]
+let MonitorMediaGalleryFilters.minimumRating: Swift.String?
 let MonitorMediaGalleryFilters.photoSizeSelection: Swift.Set<Swift.String>
 let MonitorMediaGalleryFilters.photoSizes: [MonitorUI.MonitorMediaFilterChoice]
+let MonitorMediaGalleryFilters.ratings: [MonitorUI.MonitorMediaFilterChoice]
 let MonitorMediaGalleryFilters.resolutionSelection: Swift.Set<Swift.String>
 let MonitorMediaGalleryFilters.resolutions: [Swift.String]
 let MonitorMediaGalleryFilters.session: MonitorMediaGallerySessionFilter?
+let MonitorMediaGalleryFilters.shapeSelection: Swift.Set<Swift.String>
+let MonitorMediaGalleryFilters.shapes: [MonitorUI.MonitorMediaFilterChoice]
 let MonitorMediaGalleryFilters.storage: [MonitorUI.MonitorMediaFilterChoice]
 let MonitorMediaGalleryFilters.storageID: Swift.String?
 let MonitorMediaGalleryPresentation.activeFilterCount: Swift.Int
