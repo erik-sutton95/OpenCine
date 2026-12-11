@@ -47,7 +47,7 @@ import Testing
     }
 
     @Test func desqueezePresetsAndHundredthsRetainTheirIdentities() {
-        #expect(MonitorDesqueezePreset.allCases.map(\.factor) == [1.1, 1.2, 1.33, 1.5, 1.6, 1.8, 2])
+        #expect(MonitorDesqueezePreset.allCases.map(\.factor) == [1.1, 1.2, 1.25, 1.33, 1.5, 1.6, 1.8, 2])
         for hundredths in 100...200 {
             let value = Double(hundredths) / 100
             #expect(MonitorAnamorphicDesqueeze.snap(value) == value)

@@ -15,6 +15,11 @@ import kotlin.math.round
  */
 public object MonitorConformPreview {
     val targetRates: List<Double> = listOf(23.976, 24.0, 25.0, 29.97, 30.0)
+    /** Timeline rates a 100p or 120p clip also conforms to: 50p and 60p timelines are a real
+     * delivery standard. Like every target, only a slower one is offered. */
+    val highFrameRateTargets: List<Double> = listOf(48.0, 50.0, 59.94, 60.0)
+    /** The capture rate from which [highFrameRateTargets] are offered (100p, with tolerance). */
+    const val highFrameRateFloor: Double = 99.0
     const val rateTolerance: Double = 0.01
     const val conformFloor: Double = 0.99
     const val audioLabel: String = "Audio muted during conform preview"
@@ -60,7 +65,8 @@ public object MonitorConformPreview {
         if (rate == null || !rate.isFinite() || rate <= 0.0) return Availability.UnknownRate
         if (source.isVariableFrameRate) return Availability.VariableRate
         if (source.isAlreadyConformed) return Availability.AlreadyConformed
-        val targets = targetRates.filter { it < rate * conformFloor }
+        val offered = targetRates + if (rate >= highFrameRateFloor) highFrameRateTargets else emptyList()
+        val targets = offered.filter { it < rate * conformFloor }
         return if (targets.isEmpty()) Availability.NotHighFrameRate else Availability.Available(targets)
     }
 

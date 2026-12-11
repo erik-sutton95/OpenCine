@@ -116,6 +116,7 @@ public enum MonitorCrushClipCompensation: Int, CaseIterable, Codable, Sendable, 
 public enum MonitorDesqueezePreset: String, CaseIterable, Codable, Sendable {
     case x11 = "1.1×"
     case x12 = "1.2×"
+    case x125 = "1.25×"
     case x133 = "1.33×"
     case x15 = "1.5×"
     case x16 = "1.6×"
@@ -123,7 +124,7 @@ public enum MonitorDesqueezePreset: String, CaseIterable, Codable, Sendable {
     case x2 = "2.0×"
     public var factor: Double {
         switch self {
-        case .x11: 1.1; case .x12: 1.2; case .x133: 1.33
+        case .x11: 1.1; case .x12: 1.2; case .x125: 1.25; case .x133: 1.33
         case .x15: 1.5; case .x16: 1.6; case .x18: 1.8; case .x2: 2
         }
     }

@@ -37,7 +37,7 @@ class MonitorAssistOptionsTest {
     }
 
     @Test fun desqueezePresetsAndHundredthsRetainTheirIdentities() {
-        assertEquals(listOf(1.1, 1.2, 1.33, 1.5, 1.6, 1.8, 2.0), MonitorDesqueezePreset.entries.map { it.factor })
+        assertEquals(listOf(1.1, 1.2, 1.25, 1.33, 1.5, 1.6, 1.8, 2.0), MonitorDesqueezePreset.entries.map { it.factor })
         for (hundredths in 100..200) {
             val value = hundredths / 100.0
             assertEquals(value, MonitorAnamorphicDesqueeze.snap(value))

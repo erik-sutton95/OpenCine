@@ -2521,10 +2521,12 @@ public final class com/opencapture/opencine/media/MonitorConformPreview {
 	public static final field INSTANCE Lcom/opencapture/opencine/media/MonitorConformPreview;
 	public static final field audioLabel Ljava/lang/String;
 	public static final field conformFloor D
+	public static final field highFrameRateFloor D
 	public static final field rateTolerance D
 	public final fun availability (Lcom/opencapture/opencine/media/MonitorConformPreview$Source;)Lcom/opencapture/opencine/media/MonitorConformPreview$Availability;
 	public final fun conformedDuration (DD)D
 	public final fun getCinemaRates ()Ljava/util/List;
+	public final fun getHighFrameRateTargets ()Ljava/util/List;
 	public final fun getTargetRates ()Ljava/util/List;
 	public final fun label (DD)Ljava/lang/String;
 	public final fun menuHeader (D)Ljava/lang/String;
@@ -2635,6 +2637,7 @@ public final class com/opencapture/opencine/media/MonitorDesqueezePreset : java/
 	public static final field Companion Lcom/opencapture/opencine/media/MonitorDesqueezePreset$Companion;
 	public static final field X110 Lcom/opencapture/opencine/media/MonitorDesqueezePreset;
 	public static final field X120 Lcom/opencapture/opencine/media/MonitorDesqueezePreset;
+	public static final field X125 Lcom/opencapture/opencine/media/MonitorDesqueezePreset;
 	public static final field X133 Lcom/opencapture/opencine/media/MonitorDesqueezePreset;
 	public static final field X150 Lcom/opencapture/opencine/media/MonitorDesqueezePreset;
 	public static final field X160 Lcom/opencapture/opencine/media/MonitorDesqueezePreset;

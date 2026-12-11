@@ -203,9 +203,12 @@ public struct MonitorDesqueezeMenu: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             MonitorSettingsInlineRow(title: "Squeeze factor", help: help, showTopDivider: false, stacked: true) {
+                // Eight presets and Custom: three rows of three.
+                let options = MonitorDesqueezePreset.allCases.map(Optional.some) + [nil]
                 VStack(spacing: 6) {
-                    choices(Array(MonitorDesqueezePreset.allCases.prefix(4)).map(Optional.some))
-                    choices(Array(MonitorDesqueezePreset.allCases.suffix(3)).map(Optional.some) + [nil])
+                    ForEach(Array(stride(from: 0, to: options.count, by: 3)), id: \.self) { start in
+                        choices(Array(options[start..<min(start + 3, options.count)]))
+                    }
                 }
             }
             if custom {
