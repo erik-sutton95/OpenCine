@@ -136,6 +136,9 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
     public var crushClipCompensation = MonitorCrushClipCompensation.zero
     public var trafficLightsScale = 1.0
     public var trafficLightsPosition: MonitorScopeStoredCenter?
+    /// How strongly the glass plate behind every scope panel shows (#469). One shared setting;
+    /// the traces, graticule and title stay at full strength.
+    public var scopeOpacity: MonitorScopeOpacity = .default
     public var lutEnabled = true
     /// The camera reports no metered EV, so the EV meter reads the picture.
     public var evMeterFromPicture = false
@@ -437,6 +440,13 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
         case .zebra: .falseColor
         default: nil
         }
+    }
+
+    /// Sets the plate opacity shared by WAVE, PARADE, HISTO and VECTOR (#469) and saves it.
+    public func setScopeOpacity(_ value: MonitorScopeOpacity) {
+        guard value != scopeOpacity else { return }
+        scopeOpacity = value
+        persist()
     }
 
     /// Switches the midtone zebra between the operator's level and 18% grey. A zone still on the

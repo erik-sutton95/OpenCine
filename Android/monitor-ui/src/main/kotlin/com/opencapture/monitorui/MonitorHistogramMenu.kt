@@ -8,13 +8,21 @@ import com.opencapture.monitorui.settings.MonitorSettingsCrushClipSegmented
 import com.opencapture.monitorui.settings.MonitorSettingsInlineRow
 import com.opencapture.monitorui.settings.MonitorSettingsSwitchInlineRow
 
+/**
+ * [guides] switches the calibration bands, the waveform's guide rows (#469), and [opacity] is the
+ * plate opacity shared by every scope; null hides either.
+ */
 @Composable
 fun MonitorHistogramMenu(trafficLights: Boolean, onTrafficLights: () -> Unit,
     compensation: MonitorCrushClipCompensation, onCompensation: (MonitorCrushClipCompensation) -> Unit,
-    trafficHelp: String, compensationHelp: String) {
+    trafficHelp: String, compensationHelp: String,
+    guides: MonitorScopeGuides? = null, onGuides: (MonitorScopeGuides) -> Unit = {},
+    opacity: MonitorScopeOpacity? = null, onOpacity: (MonitorScopeOpacity) -> Unit = {}) {
     MonitorSettingsSwitchInlineRow("Traffic Lights", isOn = trafficLights, help = trafficHelp,
         showTopDivider = false, onToggle = onTrafficLights)
     MonitorCrushClipMenu(compensation, onCompensation, compensationHelp)
+    if (guides != null) MonitorScopeGuideRows(guides, onGuides)
+    if (opacity != null) MonitorScopeOpacityRow(opacity, onOpacity)
 }
 
 /** Swift `MonitorCrushClipMenu.displayHelp`. */

@@ -55,6 +55,8 @@ import com.opencapture.monitorui.MonitorAssistTool
 import com.opencapture.monitorui.MonitorFalseColorSelection
 import com.opencapture.monitorui.MonitorParadeMode
 import com.opencapture.monitorui.MonitorScopeGuides
+import com.opencapture.monitorui.MonitorScopeOpacity
+import com.opencapture.monitorui.MONITOR_SCOPE_OPACITY_HELP
 import com.opencapture.monitorui.MonitorVectorscopeZoom
 import com.opencapture.monitorui.MonitorWaveformMode
 import com.opencapture.monitorui.MonitorZebraUnit
@@ -673,6 +675,7 @@ private fun WaveformAssistCard(assist: MonitorAssistState, help: OperatorHelpCop
         MonitorSettingsInlineRow("Brightness", help.WAVEFORM_BRIGHTNESS, stacked = true) {
             MonitorSettingsPercentSlider(value = assist.waveBrightness, range = 0..200) { assist.setWaveform(brightness = it); changed() }
         }
+        ScopeOpacityRow(assist, changed)
         ScopeGuideRows(assist.waveGuides) { assist.setWaveform(guides = it); changed() }
     }
 }
@@ -691,6 +694,7 @@ private fun ParadeAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy,
         MonitorSettingsInlineRow("Brightness", help.PARADE_BRIGHTNESS, stacked = true) {
             MonitorSettingsPercentSlider(value = assist.paradeBrightness, range = 0..200) { assist.setParade(brightness = it); changed() }
         }
+        ScopeOpacityRow(assist, changed)
         ScopeGuideRows(assist.paradeGuides) { assist.setParade(guides = it); changed() }
     }
 }
@@ -711,6 +715,8 @@ private fun HistogramAssistCard(assist: MonitorAssistState, reset: () -> Unit, c
         MonitorSettingsInlineRow(title = HistogramAssist.COMPENSATION_TITLE, help = HistogramAssist.COMPENSATION_HELP, stacked = true) {
             CrushClipControl(assist.crushClipCompensation) { assist.setHistogram(compensation = it); changed() }
         }
+        ScopeOpacityRow(assist, changed)
+        ScopeGuideRows(assist.histoGuides) { assist.setHistogram(guides = it); changed() }
     }
 }
 
@@ -728,6 +734,7 @@ private fun VectorscopeAssistCard(assist: MonitorAssistState, help: OperatorHelp
         MonitorSettingsInlineRow("Brightness", help.VECTORSCOPE_BRIGHTNESS, stacked = true) {
             MonitorSettingsPercentSlider(value = assist.vectorBrightness, range = 0..200) { assist.setVectorscope(brightness = it); changed() }
         }
+        ScopeOpacityRow(assist, changed)
     }
 }
 
@@ -749,6 +756,16 @@ private fun CrushClipControl(selected: MonitorCrushClipCompensation, onSelect: (
         options = MonitorCrushClipCompensation.entries.map { it.label to it.compactLabel },
         selectedLabel = selected.label,
     ) { label -> MonitorCrushClipCompensation.entries.firstOrNull { it.label == label }?.let(onSelect) }
+}
+
+/** The plate opacity every scope shares (#469); each scope card shows it, no card's Reset changes it. */
+@Composable
+private fun ScopeOpacityRow(assist: MonitorAssistState, changed: () -> Unit) {
+    MonitorSettingsInlineRow("Opacity", MONITOR_SCOPE_OPACITY_HELP, stacked = true) {
+        MonitorSettingsSegmented(options = MonitorScopeOpacity.entries.map { it.label }, selected = assist.scopeOpacity.label) { label ->
+            MonitorScopeOpacity.entries.firstOrNull { it.label == label }?.let { assist.updateScopeOpacity(it); changed() }
+        }
+    }
 }
 
 @Composable

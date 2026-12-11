@@ -893,7 +893,7 @@ public final class com/opencapture/monitorui/MonitorBackdropKt {
 	public static final fun getLocalMonitorBackdropSurround ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalMonitorBackdrops ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun monitorBackdropSource (Landroidx/compose/ui/Modifier;Lcom/opencapture/monitorui/MonitorBackdropSource;Landroidx/compose/ui/geometry/Rect;ZZLandroidx/compose/ui/geometry/Rect;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
-	public static final fun monitorMaterial (Landroidx/compose/ui/Modifier;Lcom/opencapture/monitorui/MonitorMaterial;Landroidx/compose/ui/graphics/Shape;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
+	public static final fun monitorMaterial (Landroidx/compose/ui/Modifier;Lcom/opencapture/monitorui/MonitorMaterial;Landroidx/compose/ui/graphics/Shape;FLandroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/opencapture/monitorui/MonitorBackdropPolicy {
@@ -2198,11 +2198,11 @@ public final class com/opencapture/monitorui/MonitorHistogramGeometry {
 public final class com/opencapture/monitorui/MonitorHistogramMenuKt {
 	public static final field MONITOR_TRAFFIC_LIGHTS_DISPLAY_HELP Ljava/lang/String;
 	public static final fun MonitorCrushClipMenu (Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
-	public static final fun MonitorHistogramMenu (ZLkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Landroidx/compose/runtime/Composer;I)V
+	public static final fun MonitorHistogramMenu (ZLkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeOpacity;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/opencapture/monitorui/MonitorHistogramScopePlotKt {
-	public static final fun MonitorHistogramScopePlot (Lcom/opencapture/opencine/media/ScopeHistogramDisplay;Lcom/opencapture/opencine/media/ScopeTrafficLightsReading;ZLandroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorHistogramScopePlot (Lcom/opencapture/opencine/media/ScopeHistogramDisplay;Lcom/opencapture/opencine/media/ScopeTrafficLightsReading;ZLandroidx/compose/ui/Modifier;Lcom/opencapture/opencine/media/ScopeLevelAxis;Lcom/opencapture/monitorui/MonitorScopeGuides;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/opencapture/monitorui/MonitorIcon : java/lang/Enum {
@@ -2698,7 +2698,8 @@ public final class com/opencapture/monitorui/MonitorMaterial {
 	public final fun copy-Iv8Zu3U (JFFF)Lcom/opencapture/monitorui/MonitorMaterial;
 	public static synthetic fun copy-Iv8Zu3U$default (Lcom/opencapture/monitorui/MonitorMaterial;JFFFILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorMaterial;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun fallbackFill-0d7_KjU ()J
+	public final fun fallbackFill-vNxB06k (F)J
+	public static synthetic fun fallbackFill-vNxB06k$default (Lcom/opencapture/monitorui/MonitorMaterial;FILjava/lang/Object;)J
 	public final fun getBlurDp ()F
 	public final fun getHairline ()F
 	public final fun getSaturation ()F
@@ -3476,7 +3477,7 @@ public final class com/opencapture/monitorui/MonitorMotionKt {
 }
 
 public final class com/opencapture/monitorui/MonitorMovableScopePanelKt {
-	public static final fun MonitorMovableScopePanel-6XKTGtk (Ljava/lang/String;Lcom/opencapture/monitorui/MonitorScopeSize;DLcom/opencapture/monitorui/MonitorScopeStoredCenter;Lcom/opencapture/monitorui/MonitorScopeRect;Lcom/opencapture/monitorui/MonitorScopeRect;Lcom/opencapture/monitorui/MonitorScopePoint;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ZZLjava/util/List;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public static final fun MonitorMovableScopePanel-LMtDlI4 (Ljava/lang/String;Lcom/opencapture/monitorui/MonitorScopeSize;DLcom/opencapture/monitorui/MonitorScopeStoredCenter;Lcom/opencapture/monitorui/MonitorScopeRect;Lcom/opencapture/monitorui/MonitorScopeRect;Lcom/opencapture/monitorui/MonitorScopePoint;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ZZLjava/util/List;FLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class com/opencapture/monitorui/MonitorNDFilterChipKt {
@@ -4441,6 +4442,31 @@ public final class com/opencapture/monitorui/MonitorReferenceSide : java/lang/En
 	public static fun values ()[Lcom/opencapture/monitorui/MonitorReferenceSide;
 }
 
+public final class com/opencapture/monitorui/MonitorScopeCalibrationBand {
+	public static final field $stable I
+	public fun <init> (Lcom/opencapture/monitorui/MonitorScopeCalibrationBand$Kind;DD)V
+	public final fun component1 ()Lcom/opencapture/monitorui/MonitorScopeCalibrationBand$Kind;
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (Lcom/opencapture/monitorui/MonitorScopeCalibrationBand$Kind;DD)Lcom/opencapture/monitorui/MonitorScopeCalibrationBand;
+	public static synthetic fun copy$default (Lcom/opencapture/monitorui/MonitorScopeCalibrationBand;Lcom/opencapture/monitorui/MonitorScopeCalibrationBand$Kind;DDILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorScopeCalibrationBand;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKind ()Lcom/opencapture/monitorui/MonitorScopeCalibrationBand$Kind;
+	public final fun getLowerIre ()D
+	public final fun getUpperIre ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/monitorui/MonitorScopeCalibrationBand$Kind : java/lang/Enum {
+	public static final field CLIP Lcom/opencapture/monitorui/MonitorScopeCalibrationBand$Kind;
+	public static final field CRUSH Lcom/opencapture/monitorui/MonitorScopeCalibrationBand$Kind;
+	public static final field MIDDLE Lcom/opencapture/monitorui/MonitorScopeCalibrationBand$Kind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/monitorui/MonitorScopeCalibrationBand$Kind;
+	public static fun values ()[Lcom/opencapture/monitorui/MonitorScopeCalibrationBand$Kind;
+}
+
 public final class com/opencapture/monitorui/MonitorScopeChrome : java/lang/Enum {
 	public static final field ASPECT_TOGGLE Lcom/opencapture/monitorui/MonitorScopeChrome;
 	public static final field Companion Lcom/opencapture/monitorui/MonitorScopeChrome$Companion;
@@ -4484,9 +4510,13 @@ public final class com/opencapture/monitorui/MonitorScopeGeometry {
 
 public final class com/opencapture/monitorui/MonitorScopeGuides {
 	public static final field $stable I
+	public static final field Companion Lcom/opencapture/monitorui/MonitorScopeGuides$Companion;
+	public static final field MIDDLE_BAND_HALF_WIDTH_IRE D
+	public static final field SAFE_BORDER_IRE D
 	public fun <init> ()V
 	public fun <init> (ZZZ)V
 	public synthetic fun <init> (ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun calibrationBands (D)Ljava/util/List;
 	public final fun component1 ()Z
 	public final fun component2 ()Z
 	public final fun component3 ()Z
@@ -4500,14 +4530,40 @@ public final class com/opencapture/monitorui/MonitorScopeGuides {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/monitorui/MonitorScopeGuides$Companion {
+}
+
 public final class com/opencapture/monitorui/MonitorScopeMenusKt {
-	public static final fun MonitorScopeTraceMenu (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;ZLandroidx/compose/runtime/Composer;II)V
-	public static final fun MonitorVectorscopeMenu (Lcom/opencapture/monitorui/MonitorVectorscopeZoom;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
+	public static final field MONITOR_SCOPE_OPACITY_HELP Ljava/lang/String;
+	public static final fun MonitorScopeGuideRows (Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;ZLandroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorScopeOpacityRow (Lcom/opencapture/monitorui/MonitorScopeOpacity;Lkotlin/jvm/functions/Function1;ZLandroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorScopeTraceMenu (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;ZLcom/opencapture/monitorui/MonitorScopeOpacity;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;III)V
+	public static final fun MonitorVectorscopeMenu (Lcom/opencapture/monitorui/MonitorVectorscopeZoom;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeOpacity;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/opencapture/monitorui/MonitorScopeOpacity : java/lang/Enum {
+	public static final field Companion Lcom/opencapture/monitorui/MonitorScopeOpacity$Companion;
+	public static final field PERCENT_100 Lcom/opencapture/monitorui/MonitorScopeOpacity;
+	public static final field PERCENT_35 Lcom/opencapture/monitorui/MonitorScopeOpacity;
+	public static final field PERCENT_50 Lcom/opencapture/monitorui/MonitorScopeOpacity;
+	public static final field PERCENT_75 Lcom/opencapture/monitorui/MonitorScopeOpacity;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getFraction ()F
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getPercent ()I
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/monitorui/MonitorScopeOpacity;
+	public static fun values ()[Lcom/opencapture/monitorui/MonitorScopeOpacity;
+}
+
+public final class com/opencapture/monitorui/MonitorScopeOpacity$Companion {
+	public final fun fromPersisted (Ljava/lang/Integer;)Lcom/opencapture/monitorui/MonitorScopeOpacity;
+	public final fun getDEFAULT ()Lcom/opencapture/monitorui/MonitorScopeOpacity;
 }
 
 public final class com/opencapture/monitorui/MonitorScopePanelMath {
 	public static final field $stable I
 	public static final field CHROME_GAP_DP F
+	public static final field DEFAULT_SCALE D
 	public static final field DRAG_HIT_PADDING_DP F
 	public static final field GRIP_BOTTOM_EXTERIOR_DP F
 	public static final field GRIP_EXTERIOR_DP F
@@ -4532,6 +4588,7 @@ public final class com/opencapture/monitorui/MonitorScopePanelMath {
 	public final fun gripVisualOrigin (F)Lcom/opencapture/monitorui/MonitorScopePoint;
 	public static synthetic fun gripVisualOrigin$default (Lcom/opencapture/monitorui/MonitorScopePanelMath;FILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorScopePoint;
 	public final fun panelSize (Lcom/opencapture/monitorui/MonitorScopeSize;D)Lcom/opencapture/monitorui/MonitorScopeSize;
+	public final fun pinchedScale (DF)D
 	public final fun resolvedCenter (Lcom/opencapture/monitorui/MonitorScopePoint;Lcom/opencapture/monitorui/MonitorScopeStoredCenter;Lcom/opencapture/monitorui/MonitorScopePoint;Lcom/opencapture/monitorui/MonitorScopeSize;Lcom/opencapture/monitorui/MonitorScopeRect;)Lcom/opencapture/monitorui/MonitorScopePoint;
 	public final fun snap (Lcom/opencapture/monitorui/MonitorScopePoint;F)Lcom/opencapture/monitorui/MonitorScopePoint;
 	public static synthetic fun snap$default (Lcom/opencapture/monitorui/MonitorScopePanelMath;Lcom/opencapture/monitorui/MonitorScopePoint;FILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorScopePoint;
@@ -6046,8 +6103,8 @@ public final class com/opencapture/monitorui/settings/MonitorAssistSettingsSecti
 
 public final class com/opencapture/monitorui/settings/MonitorAssistSettingsSection$Histogram : com/opencapture/monitorui/settings/MonitorAssistSettingsSection {
 	public static final field $stable I
-	public fun <init> (ZLkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (ZLkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZLkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeOpacity;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (ZLkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeOpacity;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun Menu (Landroidx/compose/runtime/Composer;I)V
 }
 
@@ -6065,10 +6122,10 @@ public final class com/opencapture/monitorui/settings/MonitorAssistSettingsSecti
 }
 
 public final class com/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace$Companion {
-	public final fun parade (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)Lcom/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace;
-	public static synthetic fun parade$default (Lcom/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace$Companion;Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace;
-	public final fun waveform (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)Lcom/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace;
-	public static synthetic fun waveform$default (Lcom/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace$Companion;Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace;
+	public final fun parade (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorScopeOpacity;Lkotlin/jvm/functions/Function1;)Lcom/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace;
+	public static synthetic fun parade$default (Lcom/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace$Companion;Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorScopeOpacity;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace;
+	public final fun waveform (Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorScopeOpacity;Lkotlin/jvm/functions/Function1;)Lcom/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace;
+	public static synthetic fun waveform$default (Lcom/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace$Companion;Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorScopeGuides;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorScopeOpacity;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/opencapture/monitorui/settings/MonitorAssistSettingsSection$Trace;
 }
 
 public final class com/opencapture/monitorui/settings/MonitorAssistSettingsSection$TrafficLights : com/opencapture/monitorui/settings/MonitorAssistSettingsSection {
@@ -6086,8 +6143,8 @@ public final class com/opencapture/monitorui/settings/MonitorAssistSettingsSecti
 
 public final class com/opencapture/monitorui/settings/MonitorAssistSettingsSection$Vectorscope : com/opencapture/monitorui/settings/MonitorAssistSettingsSection {
 	public static final field $stable I
-	public fun <init> (Lcom/opencapture/monitorui/MonitorVectorscopeZoom;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lcom/opencapture/monitorui/MonitorVectorscopeZoom;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/monitorui/MonitorVectorscopeZoom;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorScopeOpacity;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lcom/opencapture/monitorui/MonitorVectorscopeZoom;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorScopeOpacity;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun Menu (Landroidx/compose/runtime/Composer;I)V
 }
 

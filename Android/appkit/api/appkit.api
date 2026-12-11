@@ -646,6 +646,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getGuides ()Z
 	public final fun getHistoCenter ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
 	public final fun getHistoCenterPortrait ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
+	public final fun getHistoGuides ()Lcom/opencapture/monitorui/MonitorScopeGuides;
 	public final fun getHistoScale ()D
 	public final fun getHistoTrafficLights ()Z
 	public final fun getHistogram ()Z
@@ -680,6 +681,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getPlaybackVisibleTools ()Ljava/util/Set;
 	public final fun getScopeBundle ()Lcom/opencapture/opencine/media/ScopeAssistBundle;
 	public final fun getScopeCeiling ()Lcom/opencapture/opencine/media/ScopeClipSource;
+	public final fun getScopeOpacity ()Lcom/opencapture/monitorui/MonitorScopeOpacity;
 	public final fun getScopeStack ()Ljava/util/List;
 	public final fun getSelectedGuides ()Ljava/util/Set;
 	public final fun getSplitComparison ()Z
@@ -741,10 +743,11 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun setGuideSafeAreas (Lcom/opencapture/monitorui/MonitorGuideSafeAreas;)V
 	public final fun setHistoCenter (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
 	public final fun setHistoCenterPortrait (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
+	public final fun setHistoGuides (Lcom/opencapture/monitorui/MonitorScopeGuides;)V
 	public final fun setHistoScale (D)V
 	public final fun setHistoTrafficLights (Z)V
-	public final fun setHistogram (ZLcom/opencapture/opencine/media/MonitorCrushClipCompensation;D)V
-	public static synthetic fun setHistogram$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;ZLcom/opencapture/opencine/media/MonitorCrushClipCompensation;DILjava/lang/Object;)V
+	public final fun setHistogram (ZLcom/opencapture/opencine/media/MonitorCrushClipCompensation;DLcom/opencapture/monitorui/MonitorScopeGuides;)V
+	public static synthetic fun setHistogram$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;ZLcom/opencapture/opencine/media/MonitorCrushClipCompensation;DLcom/opencapture/monitorui/MonitorScopeGuides;ILjava/lang/Object;)V
 	public final fun setInspectorScopeDemand (Lcom/opencapture/opencine/appkit/MonitorInspectorScopeDemand;)V
 	public final fun setLightsCenter (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
 	public final fun setLightsCenterPortrait (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
@@ -817,6 +820,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun updateGuideMask (Z)V
 	public final fun updateGuideSafeAreas (Lcom/opencapture/monitorui/MonitorGuideSafeAreas;)V
 	public final fun updateLutExposure (D)V
+	public final fun updateScopeOpacity (Lcom/opencapture/monitorui/MonitorScopeOpacity;)V
 	public final fun updateTrafficLightsDisplay (Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;)V
 	public final fun updateZebraMidtoneTarget (Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;)V
 	public final fun updateZebraUnit (Lcom/opencapture/monitorui/MonitorZebraUnit;)V

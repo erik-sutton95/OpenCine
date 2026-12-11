@@ -9,12 +9,18 @@ public struct MonitorHistogramMenu: View {
     private let compensationHelp: String
     private let compact: Bool
     private let trafficFeedback: () -> Void
+    /// The calibration bands' switches, the waveform's guide rows (#469); nil hides them.
+    private let guides: Binding<MonitorScopeGuides>?
+    /// The plate opacity shared by every scope (#469); nil hides the row.
+    private let opacity: Binding<MonitorScopeOpacity>?
     public init(trafficLights: Binding<Bool>, compensation: Binding<MonitorCrushClipCompensation>,
         trafficHelp: String, compensationHelp: String, compact: Bool = false,
-        trafficFeedback: @escaping () -> Void = {}) {
+        trafficFeedback: @escaping () -> Void = {}, guides: Binding<MonitorScopeGuides>? = nil,
+        opacity: Binding<MonitorScopeOpacity>? = nil) {
         self._trafficLights = trafficLights; self._compensation = compensation
         self.trafficHelp = trafficHelp; self.compensationHelp = compensationHelp
         self.compact = compact; self.trafficFeedback = trafficFeedback
+        self.guides = guides; self.opacity = opacity
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -22,6 +28,12 @@ public struct MonitorHistogramMenu: View {
                 showTopDivider: false, stacked: compact, isOn: trafficLights,
                 feedback: trafficFeedback) { trafficLights.toggle() }
             MonitorCrushClipMenu(compensation: $compensation, help: compensationHelp, compact: compact)
+            if let guides {
+                MonitorScopeGuideRows(guides: guides, compact: compact, feedback: trafficFeedback)
+            }
+            if let opacity {
+                MonitorScopeOpacityRow(opacity: opacity, compact: compact, feedback: trafficFeedback)
+            }
         }
     }
 }
