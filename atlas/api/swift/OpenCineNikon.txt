@@ -772,6 +772,7 @@ enum NikonPowerZoom
 enum NikonPowerZoomDirection: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum NikonPreviewDemand.Mode: Equatable, Hashable, Sendable
 enum NikonRawPreviewLocator
+enum NikonRecordProhibition
 enum NikonRemoteModeText
 enum NikonSavedRecordsV0.Extra
 enum NikonScalarPropertyDescriptor.Form: Equatable, Sendable
@@ -852,6 +853,7 @@ enum WhiteBalanceKelvinPolicy: Sendable
 enum WhiteBalanceTint
 enum ZCameraBodyGeneration: Equatable, Hashable, Sendable
 extension OpenCineCameraVocabulary.ControlRefusal
+extension OpenCineCameraVocabulary.RecordInterruption
 func CameraAnnouncedPropertyQueue.cancel(_: PTPPropertyCode) -> ()
 func CameraAnnouncedPropertyQueue.nextBatch(limit: Swift.Int) -> [PTPPropertyCode]
 func CameraAnnouncedPropertyQueue.note(_: PTPPropertyCode) -> ()
@@ -1332,7 +1334,7 @@ init NikonWatchRelayState(recordState: RecordState, timecode: Timecode, mediaSta
 init NikonWatchRelayState(recordState: RecordState, timecode: Timecode, mediaStatus: MediaStatus?, media: Swift.String, cameraBatteryPercent: Swift.Int, cameraName: Swift.String, isRecording: Swift.Bool, connection: NikonWatchConnectionState, feedLive: Swift.Bool, liveFPS: Swift.String, isPhotography: Swift.Bool, shotsRemaining: Swift.String, feedAspectRatio: Swift.Double, batteryReading: OpenCineCore.BatteryReading?, batteryExhausted: Swift.Bool?)
 init PTPCameraCodecFamily(label: Swift.String, depths: [PTPCameraFileTypeMode])
 init PTPCameraFileTypeMode(raw: Swift.UInt32, label: Swift.String)
-init PTPCameraPropertySnapshot(iso: Swift.UInt32?, baseISO: Swift.String?, isoAuto: Swift.Bool?, exposureMode: Swift.String?, shutterMode: ShutterDisplayMode?, shutterLocked: Swift.Bool?, shutterSpeed: Swift.String?, shutterAngle: Swift.String?, fNumber: Swift.String?, wbMode: Swift.String?, stillWBMode: Swift.String?, wbKelvin: Swift.UInt16?, resolution: Swift.String?, fps: Swift.Int?, rawScreenSize: Swift.UInt64?, fileType: Swift.String?, batteryPercent: Swift.Int?, onExternalPower: Swift.Bool?, warningRaw: Swift.UInt8?, focalLength: Swift.String?, focalMinX100: Swift.UInt32?, focalMaxX100: Swift.UInt32?, apertureMinX100: Swift.UInt16?, powerZoomLens: Swift.Bool?, focusMode: Swift.String?, stillFocusMode: Swift.String?, focusArea: Swift.String?, focusSubject: Swift.String?, microphoneSensitivity: Swift.String?, microphoneLevel: Swift.String?, windNoiseReduction: Swift.String?, inputAttenuator: Swift.String?, audioInput: Swift.String?, audioSensitivity: Swift.String?, audio32BitFloat: Swift.String?, vibrationReduction: Swift.String?, electronicVR: Swift.String?, hiResZoom: Swift.String?, gridDisplay: Swift.String?, captureSelector: CameraCaptureSelector?, stillCaptureMode: Swift.String?, imageSize: Swift.String?, compression: Swift.String?, meteringMode: Swift.String?, flashMode: Swift.String?, exposureBias: Swift.String?, shotsRemaining: Swift.Int?, imageArea: StillImageArea?, rawCompression: Swift.String?, userModeProgram: Swift.String?, pictureControl: Swift.String?, stillToneMode: Swift.String?, evIndicatorSixths: Swift.Int?, evIndicatorLit: Swift.Bool?, movieTones: [PTPPropertyCode : NikonMovieTone], stillsCardShots: Swift.Int?, movieAutofocus: NikonMovieAutofocus, focusPunch: Swift.String?)
+init PTPCameraPropertySnapshot(iso: Swift.UInt32?, baseISO: Swift.String?, isoAuto: Swift.Bool?, exposureMode: Swift.String?, shutterMode: ShutterDisplayMode?, shutterLocked: Swift.Bool?, shutterSpeed: Swift.String?, shutterAngle: Swift.String?, fNumber: Swift.String?, wbMode: Swift.String?, stillWBMode: Swift.String?, wbKelvin: Swift.UInt16?, resolution: Swift.String?, fps: Swift.Int?, rawScreenSize: Swift.UInt64?, fileType: Swift.String?, batteryPercent: Swift.Int?, onExternalPower: Swift.Bool?, warningRaw: Swift.UInt8?, focalLength: Swift.String?, focalMinX100: Swift.UInt32?, focalMaxX100: Swift.UInt32?, apertureMinX100: Swift.UInt16?, powerZoomLens: Swift.Bool?, focusMode: Swift.String?, stillFocusMode: Swift.String?, focusArea: Swift.String?, focusSubject: Swift.String?, microphoneSensitivity: Swift.String?, microphoneLevel: Swift.String?, windNoiseReduction: Swift.String?, inputAttenuator: Swift.String?, audioInput: Swift.String?, audioSensitivity: Swift.String?, audio32BitFloat: Swift.String?, vibrationReduction: Swift.String?, electronicVR: Swift.String?, hiResZoom: Swift.String?, gridDisplay: Swift.String?, captureSelector: CameraCaptureSelector?, stillCaptureMode: Swift.String?, imageSize: Swift.String?, compression: Swift.String?, meteringMode: Swift.String?, flashMode: Swift.String?, exposureBias: Swift.String?, shotsRemaining: Swift.Int?, imageArea: StillImageArea?, rawCompression: Swift.String?, userModeProgram: Swift.String?, pictureControl: Swift.String?, stillToneMode: Swift.String?, evIndicatorSixths: Swift.Int?, evIndicatorLit: Swift.Bool?, movieTones: [PTPPropertyCode : NikonMovieTone], stillsCardShots: Swift.Int?, movieAutofocus: NikonMovieAutofocus, focusPunch: Swift.String?, movieRecProhibition: Swift.UInt32?)
 init PTPCameraPropertyWrite(property: PTPPropertyCode, data: Foundation.Data)
 init PTPCameraScreenSize(width: Swift.Int, height: Swift.Int, fps: Swift.Int)
 init PTPCameraScreenSizeMode(raw: Swift.UInt64, label: Swift.String)
@@ -1374,6 +1376,7 @@ init PosixNikonDialer(presencePort: Swift.UInt16, decodePresence: (Foundation.Da
 init ProactiveWiFiJoinSessionPolicy()
 init R3DClipIndex()
 init R3DClipIndex.Sibling(filename: Swift.String, width: Swift.UInt32, height: Swift.UInt32)
+init RecordInterruption(nikonErrorCode: Swift.UInt32?)
 init StillQualityConfiguration(rawEnabled: Swift.Bool, tier: StillQualityConfiguration.Tier, starred: Swift.Bool)
 init StillShutterHold(continuousDrive: Swift.Bool)
 init Timecode(on: Swift.Bool, hour: Swift.Int, minute: Swift.Int, second: Swift.Int, frame: Swift.Int)
@@ -1700,6 +1703,7 @@ let PTPCameraPropertySnapshot.meteringMode: Swift.String?
 let PTPCameraPropertySnapshot.microphoneLevel: Swift.String?
 let PTPCameraPropertySnapshot.microphoneSensitivity: Swift.String?
 let PTPCameraPropertySnapshot.movieAutofocus: NikonMovieAutofocus
+let PTPCameraPropertySnapshot.movieRecProhibition: Swift.UInt32?
 let PTPCameraPropertySnapshot.movieTones: [PTPPropertyCode : NikonMovieTone]
 let PTPCameraPropertySnapshot.onExternalPower: Swift.Bool?
 let PTPCameraPropertySnapshot.pictureControl: Swift.String?
@@ -2065,6 +2069,8 @@ static func NikonPowerZoom.parameters(_: NikonPowerZoomDirection?, speed: Swift.
 static func NikonPowerZoom.speedLabel(_: Swift.Int) -> Swift.String
 static func NikonRawPreviewLocator.largestPreview(inHead: [Swift.UInt8], objectSize: Swift.UInt32?) -> NikonEmbeddedPreviewRange?
 static func NikonRawPreviewLocator.taggingOrientation(_: Foundation.Data, orientation: Swift.UInt16?) -> Foundation.Data
+static func NikonRecordProhibition.blocks(_: Swift.UInt32, cameraName: Swift.String?) -> [OpenCineCameraVocabulary.RecordBlock]
+static func NikonRecordProhibition.startRefusal(response: PTPResponseCode?, prohibition: Swift.UInt32?, cameraName: Swift.String?) -> [OpenCineCameraVocabulary.RecordBlock]
 static func NikonRelayPresence.decode(_: Foundation.Data) -> NikonRelayPresence?
 static func NikonSavedRecordsV0.cameras(from: [PTPIPSavedCameraRecord]) -> [OpenCineCore.SavedCamera]
 static func NikonSavedRecordsV0.pathKind(_: OpenCineCore.RouteKind) -> CameraPath.Kind
@@ -2784,6 +2790,7 @@ var NikonMonitorRuntime.onClosed: (OpenCineCore.SessionCloseReason) -> Swift.Voi
 var NikonMonitorRuntime.onReadback: (PTPCameraPropertyWrite, Foundation.Data?) -> Swift.Void
 var NikonMonitorRuntime.onRecordCommand: (Swift.Bool, Swift.Bool) -> Swift.Void
 var NikonMonitorRuntime.onRecordQueued: (Swift.Bool) -> Swift.Void
+var NikonMonitorRuntime.onRecordRefused: (PTPResponseCode?, Swift.UInt32?) -> Swift.Void
 var NikonMonitorRuntime.session: NikonCameraSession
 var NikonMonitorRuntime.teardown: _Concurrency.Task<Swift.Void, Swift.Never>?
 var NikonMovieAutofocus.applyWhen: Swift.String?

@@ -2385,6 +2385,20 @@ public final class com/opencapture/opencine/vocabulary/NoOffer {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/vocabulary/NoticeSeverity : java/lang/Enum {
+	public static final field Companion Lcom/opencapture/opencine/vocabulary/NoticeSeverity$Companion;
+	public static final field FAILURE Lcom/opencapture/opencine/vocabulary/NoticeSeverity;
+	public static final field NEUTRAL Lcom/opencapture/opencine/vocabulary/NoticeSeverity;
+	public static final field WARNING Lcom/opencapture/opencine/vocabulary/NoticeSeverity;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/vocabulary/NoticeSeverity;
+	public static fun values ()[Lcom/opencapture/opencine/vocabulary/NoticeSeverity;
+}
+
+public final class com/opencapture/opencine/vocabulary/NoticeSeverity$Companion {
+	public final fun of (Ljava/lang/String;)Lcom/opencapture/opencine/vocabulary/NoticeSeverity;
+}
+
 public final class com/opencapture/opencine/vocabulary/PlaybackLutColor {
 	public static final field INSTANCE Lcom/opencapture/opencine/vocabulary/PlaybackLutColor;
 	public final fun bindsAutoLut (I)Z
@@ -2411,6 +2425,41 @@ public final class com/opencapture/opencine/vocabulary/ReconnectBackoff {
 	public final fun getMultiplier ()D
 }
 
+public final class com/opencapture/opencine/vocabulary/RecordBlock : java/lang/Enum {
+	public static final field ALREADY_RECORDING Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field CAMERA_BUSY Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field CARD_ERROR Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field CARD_FULL Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field CARD_UNFORMATTED Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field CARD_WRITE_PROTECTED Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field CODEC_NEEDS_FASTER_CARD Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field Companion Lcom/opencapture/opencine/vocabulary/RecordBlock$Companion;
+	public static final field HDMI_OVERLOAD Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field LENS_ERROR Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field LIVE_VIEW_OFF Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field LIVE_VIEW_ZOOMED Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field LOG_OUTPUT_ON Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field NOTICE_PREFIX Ljava/lang/String;
+	public static final field NOT_ALLOWED_NOW Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field NO_CARD Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field PHOTO_MODE Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field REFUSED Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field REMOTE_NOT_ALLOWED Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field SEQUENCE_ERROR Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field STILL_WRITING Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static final field WAITING_FOR_RECORDER Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public final fun getDetail ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getNotice ()Ljava/lang/String;
+	public final fun isAnnounced ()Z
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/vocabulary/RecordBlock;
+	public static fun values ()[Lcom/opencapture/opencine/vocabulary/RecordBlock;
+}
+
+public final class com/opencapture/opencine/vocabulary/RecordBlock$Companion {
+	public final fun primary (Ljava/util/Collection;)Lcom/opencapture/opencine/vocabulary/RecordBlock;
+}
+
 public final class com/opencapture/opencine/vocabulary/RecordConfirmationRequest {
 	public fun <init> (IZZZLcom/opencapture/opencine/vocabulary/ConnectionPhase;)V
 	public final fun component1 ()I
@@ -2429,6 +2478,21 @@ public final class com/opencapture/opencine/vocabulary/RecordConfirmationRequest
 	public final fun getShootingMode ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/vocabulary/RecordInterruption : java/lang/Enum {
+	public static final field CAMERA_ERROR Lcom/opencapture/opencine/vocabulary/RecordInterruption;
+	public static final field CARD_TOO_SLOW Lcom/opencapture/opencine/vocabulary/RecordInterruption;
+	public static final field Companion Lcom/opencapture/opencine/vocabulary/RecordInterruption$Companion;
+	public static final field NOTICE_PREFIX Ljava/lang/String;
+	public final fun getDetail ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getNotice ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/vocabulary/RecordInterruption;
+	public static fun values ()[Lcom/opencapture/opencine/vocabulary/RecordInterruption;
+}
+
+public final class com/opencapture/opencine/vocabulary/RecordInterruption$Companion {
 }
 
 public final class com/opencapture/opencine/vocabulary/RecordingFormatOffer {

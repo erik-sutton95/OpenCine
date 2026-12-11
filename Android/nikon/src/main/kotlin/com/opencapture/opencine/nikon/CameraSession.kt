@@ -2,6 +2,8 @@ package com.opencapture.opencine.nikon
 
 import com.opencapture.opencine.core.CameraTimecode
 import com.opencapture.opencine.vocabulary.ControlRefusal
+import com.opencapture.opencine.vocabulary.RecordBlock
+import com.opencapture.opencine.vocabulary.RecordInterruption
 import com.opencapture.opencine.vocabulary.StorageReadout
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -717,6 +719,12 @@ public data class CameraPropertySnapshot(
     /** Whether the body reports its exposure indicator lit (value undefined while off). */
     val evIndicatorLit: Boolean? = null,
     /**
+     * Why the camera would refuse a record start now, most actionable first; empty when nothing
+     * blocks it, null while the body has not reported (outside live view, or no such property).
+     * Decoded in Swift; a poll can be stale, so this dims the record control but never blocks it.
+     */
+    val recordBlocks: List<RecordBlock>? = null,
+    /**
      * True when the shared core wants a bounded auto-exposure re-read (P/A/S/Auto
      * or Auto ISO owns shutter, iris, and/or working ISO). Kotlin only uses this
      * as a cadence gate; it never picks the Nikon property.
@@ -830,16 +838,22 @@ public sealed interface CameraSessionEvent {
     ) : CameraSessionEvent
 
     /**
-     * Nikon MovieRecordInterrupted (`0xC105`). [errorCode] is intentionally
-     * raw: Nikon does not publish a stable table for this camera-provided
-     * value, so callers must not label it as thermal, card, or buffer failure.
+     * Nikon MovieRecordInterrupted (`0xC105`). [errorCode] is the camera's raw parameter 1;
+     * [interruption] names only what Nikon documents for it.
      */
     public data class RecordingInterrupted(
         override val rawEventCode: Int,
         override val transactionId: Long,
         override val rawParameters: List<Long>,
         val errorCode: Long?,
-    ) : CameraSessionEvent
+    ) : CameraSessionEvent {
+        /**
+         * 2 is a low-speed card error; 1 and any other value a camera error (Nikon MTP spec,
+         * ZR). Swift twin: `RecordInterruption(nikonErrorCode:)`.
+         */
+        public val interruption: RecordInterruption
+            get() = if (errorCode == 2L) RecordInterruption.CARD_TOO_SLOW else RecordInterruption.CAMERA_ERROR
+    }
 
     /**
      * Standard capture-complete (`0x400D`): a still capture run finished
@@ -890,6 +904,13 @@ public sealed class CameraRecordingException(message: String) : Exception(messag
     /** The camera received and rejected the Nikon recording command. */
     public data object CommandRejected :
         CameraRecordingException("The camera rejected the recording command.")
+
+    /**
+     * The camera refused a record start and said why: [blocks] most actionable first, decoded in
+     * Swift from MovieRecProhibitionCondition or the response code. The message is the red notice.
+     */
+    public data class Refused(val blocks: List<RecordBlock>) :
+        CameraRecordingException((RecordBlock.primary(blocks) ?: RecordBlock.REFUSED).notice)
 
     /** This session implementation has no protocol path for recording control. */
     public data object Unsupported :
@@ -1172,6 +1193,14 @@ public interface CameraSession {
     public suspend fun holdRemoteMode() {
         throw CameraControlException.UnsupportedSelection
     }
+
+    /**
+     * Why the camera refused the last record start, most actionable first; empty after an
+     * accepted start or when the camera gave no reason. Read it after
+     * [CameraRecordingException.Refused] or a `CameraRefused` record receipt.
+     */
+    public val recordRefusal: List<RecordBlock>
+        get() = emptyList()
 
     /**
      * Drives manual focus by [pulses] toward near or infinity (focus-by-wire).
