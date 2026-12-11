@@ -103,6 +103,10 @@ extension PTPPropertyCode {
         .lensApertureMin,
         // Power zoom lens flag: the W/T rocker shows only for a PZ lens.
         .lensTypeML,
+        // The lens line (#457): tele-end aperture, CPU-lens gate, and the ID for diagnostics.
+        .lensApertureMax,
+        .lensSort,
+        .lensID,
         .movieFocusMode,
         .movieFocusMeteringMode,
         .movieAFSubjectDetection,
@@ -1732,6 +1736,31 @@ extension PTPCameraPropertyDecoders {
         return "\(range) \(fNumber(apertureMinX100))"
     }
 
+    /// The monitor's lens line; see `PTPCameraPropertySnapshot.lensLine`.
+    public static func lensLine(
+        focalMinX100: UInt32?, focalMaxX100: UInt32?,
+        apertureMinX100: UInt16?, apertureMaxX100: UInt16?,
+        focalLengthX100: UInt32?, cpuLensMounted: Bool?
+    ) -> String? {
+        if cpuLensMounted == false { return "No CPU lens" }
+        guard
+            var line = lens(
+                focalMinX100: focalMinX100, focalMaxX100: focalMaxX100,
+                apertureMinX100: apertureMinX100)
+        else { return nil }
+        if let wide = apertureMinX100, wide != 0, let tele = apertureMaxX100, tele > wide,
+            tele != .max
+        {
+            line += "-\(fNumber(tele).replacingOccurrences(of: "f/", with: ""))"
+        }
+        if let focalMinX100, let focalMaxX100, focalMinX100 < focalMaxX100,
+            let focalLengthX100, (focalMinX100...focalMaxX100).contains(focalLengthX100)
+        {
+            line += " \u{00B7} \(trimmedDecimal(Double(focalLengthX100) / 100))mm"
+        }
+        return line
+    }
+
     /// Extracts enum values from a DevicePropDesc dataset. Handles 1-byte (UINT8), 2-byte (UINT16)
     /// and 4-byte (UINT32) value widths — UINT8 covers movie-AF properties like `MovieFocusMode`.
     public static func devicePropDescEnumValues(data: Data, valueByteCount: Int) -> [UInt32] {
@@ -1946,6 +1975,10 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         focalMaxX100: UInt32? = nil,
         apertureMinX100: UInt16? = nil,
         powerZoomLens: Bool? = nil,
+        apertureMaxX100: UInt16? = nil,
+        focalLengthX100: UInt32? = nil,
+        lensID: UInt16? = nil,
+        cpuLensMounted: Bool? = nil,
         focusMode: String? = nil,
         stillFocusMode: String? = nil,
         focusArea: String? = nil,
@@ -2022,6 +2055,10 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         self.focalMaxX100 = focalMaxX100
         self.apertureMinX100 = apertureMinX100
         self.powerZoomLens = powerZoomLens
+        self.apertureMaxX100 = apertureMaxX100
+        self.focalLengthX100 = focalLengthX100
+        self.lensID = lensID
+        self.cpuLensMounted = cpuLensMounted
         self.focusMode = focusMode
         self.stillFocusMode = stillFocusMode
         self.focusArea = focusArea
@@ -2110,6 +2147,17 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     public let apertureMinX100: UInt16?
     /// Whether the mounted lens is a power zoom lens (`LensTypeML` bit 8); nil until read.
     public let powerZoomLens: Bool?
+    /// The maximum aperture at the tele end (`LensApatureMax` 0xD0E6, ×100); equals the wide-end
+    /// value on a constant-aperture lens.
+    public let apertureMaxX100: UInt16?
+    /// The current focal length (`FocalLength` 0x5008, mm ×100), raw beside `focalLength`.
+    public let focalLengthX100: UInt32?
+    /// The mounted lens's bare ID (`LensID` 0xD0E0); 0 with no CPU lens. No name table exists,
+    /// so it is carried for diagnostics, not shown.
+    public let lensID: UInt16?
+    /// Whether a CPU lens is mounted (`LensSort` 0xD0E1: 0 none or non-CPU, 1 CPU). The lens
+    /// figures are undefined without one.
+    public let cpuLensMounted: Bool?
 
     // Movie AF.
     public let focusMode: String?  // MF / AF-S / AF-C / AF-F
@@ -2216,7 +2264,34 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         )
     }
 
-    /// Computed lens description.
+    /// Whether the mounted lens differs from the one in `other`: a different range or aperture
+    /// marking, two different lens IDs (two designs can share a marking and still stop down
+    /// differently) or a CPU lens swapped for a non-CPU one. A value read on one side only is
+    /// not a swap.
+    public func lensDiffers(from other: PTPCameraPropertySnapshot) -> Bool {
+        if lens != other.lens { return true }
+        if let lensID, let otherID = other.lensID, lensID != otherID { return true }
+        if let cpuLensMounted, let otherMounted = other.cpuLensMounted,
+            cpuLensMounted != otherMounted
+        {
+            return true
+        }
+        return false
+    }
+
+    /// The lens line the monitor shows: range, maximum aperture (wide to tele on a variable-
+    /// aperture zoom) and, on a zoom, the current focal length: "24-120mm f/4 · 35mm". "No CPU
+    /// lens" when `LensSort` says none is mounted, because the figures are undefined then.
+    /// Display only; `lens` stays the lens identity.
+    public var lensLine: String? {
+        PTPCameraPropertyDecoders.lensLine(
+            focalMinX100: focalMinX100, focalMaxX100: focalMaxX100,
+            apertureMinX100: apertureMinX100, apertureMaxX100: apertureMaxX100,
+            focalLengthX100: focalLengthX100, cpuLensMounted: cpuLensMounted)
+    }
+
+    /// Computed lens description: range and wide-end maximum aperture. The lens identity that
+    /// lens-change checks and focus-rack safety compare; `lensLine` is what the monitor shows.
     public var lens: String? {
         PTPCameraPropertyDecoders.lens(
             focalMinX100: focalMinX100,
@@ -2315,9 +2390,16 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         case .exposureEVStep where bytes.count >= 1:
             return replacing(exposureEVStep: bytes[0])
         case .focalLength where bytes.count >= 4:
+            let raw = ByteCoding.readUInt32LE(bytes, at: 0)
             return replacing(
-                focalLength: PTPCameraPropertyDecoders.focalLengthMillimeters(
-                    ByteCoding.readUInt32LE(bytes, at: 0)))
+                focalLength: PTPCameraPropertyDecoders.focalLengthMillimeters(raw),
+                focalLengthX100: raw)
+        case .lensApertureMax where bytes.count >= 2:
+            return replacing(apertureMaxX100: ByteCoding.readUInt16LE(bytes, at: 0))
+        case .lensID where bytes.count >= 2:
+            return replacing(lensID: ByteCoding.readUInt16LE(bytes, at: 0))
+        case .lensSort where bytes.count >= 1:
+            return replacing(cpuLensMounted: bytes[0] == 1)
         case .lensFocalMin where bytes.count >= 4:
             return replacing(focalMinX100: ByteCoding.readUInt32LE(bytes, at: 0))
         case .lensFocalMax where bytes.count >= 4:
@@ -2505,6 +2587,10 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         focalMaxX100: UInt32? = nil,
         apertureMinX100: UInt16? = nil,
         powerZoomLens: Bool? = nil,
+        apertureMaxX100: UInt16? = nil,
+        focalLengthX100: UInt32? = nil,
+        lensID: UInt16? = nil,
+        cpuLensMounted: Bool? = nil,
         focusMode: String? = nil,
         stillFocusMode: String? = nil,
         focusArea: String? = nil,
@@ -2575,6 +2661,10 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             focalMaxX100: focalMaxX100 ?? self.focalMaxX100,
             apertureMinX100: apertureMinX100 ?? self.apertureMinX100,
             powerZoomLens: powerZoomLens ?? self.powerZoomLens,
+            apertureMaxX100: apertureMaxX100 ?? self.apertureMaxX100,
+            focalLengthX100: focalLengthX100 ?? self.focalLengthX100,
+            lensID: lensID ?? self.lensID,
+            cpuLensMounted: cpuLensMounted ?? self.cpuLensMounted,
             focusMode: focusMode ?? self.focusMode,
             stillFocusMode: stillFocusMode ?? self.stillFocusMode,
             focusArea: focusArea ?? self.focusArea,
@@ -2691,7 +2781,7 @@ extension CameraDisplayState {
             liveFPS: liveFPS,
             cameraBatteryPercent: properties.batteryPercent ?? cameraBatteryPercent,
             cameraName: cameraName,
-            lens: properties.lens ?? lens,
+            lens: properties.lensLine ?? lens,
             // Real warning state (OK / CHECK / HOT) once 0xD102 is polled — never a fabricated
             // temperature number. Falls back to the existing label before the first poll.
             temperature: properties.warningRaw != nil

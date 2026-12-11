@@ -100,7 +100,8 @@ struct AndroidCameraPropertyReadbackTests {
         #expect(fields["iso"] == "800")
         #expect(fields["shutterMode"] == "angle")
         #expect(fields["temperatureStatus"] == "OK")
-        #expect(fields["lens"] == "24-70mm f/2.8")
+        // The lens line adds where the zoom is set (#457).
+        #expect(fields["lens"] == "24-70mm f/2.8 \u{00B7} 24mm")
         #expect(fields["storageFreeSpaceBytes"] != nil)
         #expect(fields["storageSlotCount"] == "1")
         #expect(fields["storageSlot.0.storageId"] == String(FakeZRMediaCard.storageID))
