@@ -749,3 +749,261 @@ public final class com/opencapture/opencine/multicam/TargetPolicy : java/lang/En
 	public static fun values ()[Lcom/opencapture/opencine/multicam/TargetPolicy;
 }
 
+public final class com/opencapture/opencine/multicam/TimecodeJam {
+	public static final field INSTANCE Lcom/opencapture/opencine/multicam/TimecodeJam;
+	public final fun getSETTLE-UwyO8pc ()J
+	public final fun label (Lcom/opencapture/opencine/core/CameraTimecode;)Ljava/lang/String;
+	public final fun run-TUY-ock (Lcom/opencapture/opencine/multicam/TimecodeJamRequest;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun run-TUY-ock$default (Lcom/opencapture/opencine/multicam/TimecodeJam;Lcom/opencapture/opencine/multicam/TimecodeJamRequest;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun spreadFrames (Ljava/util/List;)Ljava/lang/Integer;
+	public final fun summary (Ljava/util/List;)Ljava/lang/String;
+	public final fun value (Lcom/opencapture/opencine/multicam/TimecodeJamStart;Ljava/lang/Integer;D)Lcom/opencapture/opencine/core/CameraTimecode;
+	public final fun verify-gwCluXo (Lcom/opencapture/opencine/core/CameraTimecode;Lcom/opencapture/opencine/multicam/TimecodeJamMode;Ljava/lang/Integer;JLcom/opencapture/opencine/core/CameraTimecode;Ljava/lang/Boolean;)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamCamera {
+	public fun <init> (ILjava/lang/String;Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;Ljava/lang/Integer;)V
+	public synthetic fun <init> (ILjava/lang/String;Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun copy (ILjava/lang/String;Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;Ljava/lang/Integer;)Lcom/opencapture/opencine/multicam/TimecodeJamCamera;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/multicam/TimecodeJamCamera;ILjava/lang/String;Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/opencine/multicam/TimecodeJamCamera;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFramesPerSecond ()Ljava/lang/Integer;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getReadiness ()Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;
+	public final fun getSlot ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamMode : java/lang/Enum {
+	public static final field Companion Lcom/opencapture/opencine/multicam/TimecodeJamMode$Companion;
+	public static final field FREE_RUN Lcom/opencapture/opencine/multicam/TimecodeJamMode;
+	public static final field REC_RUN Lcom/opencapture/opencine/multicam/TimecodeJamMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/multicam/TimecodeJamMode;
+	public static fun values ()[Lcom/opencapture/opencine/multicam/TimecodeJamMode;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamMode$Companion {
+	public final fun of (Ljava/lang/String;)Lcom/opencapture/opencine/multicam/TimecodeJamMode;
+}
+
+public abstract interface class com/opencapture/opencine/multicam/TimecodeJamOutcome {
+	public fun getLabel ()Ljava/lang/String;
+	public fun getOffsetFrames ()Ljava/lang/Integer;
+	public fun isJammed ()Z
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamOutcome$DefaultImpls {
+	public static fun getLabel (Lcom/opencapture/opencine/multicam/TimecodeJamOutcome;)Ljava/lang/String;
+	public static fun getOffsetFrames (Lcom/opencapture/opencine/multicam/TimecodeJamOutcome;)Ljava/lang/Integer;
+	public static fun isJammed (Lcom/opencapture/opencine/multicam/TimecodeJamOutcome;)Z
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamOutcome$Mismatch : com/opencapture/opencine/multicam/TimecodeJamOutcome {
+	public fun <init> (Lcom/opencapture/opencine/core/CameraTimecode;Lcom/opencapture/opencine/core/CameraTimecode;)V
+	public final fun component1 ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public final fun component2 ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public final fun copy (Lcom/opencapture/opencine/core/CameraTimecode;Lcom/opencapture/opencine/core/CameraTimecode;)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Mismatch;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Mismatch;Lcom/opencapture/opencine/core/CameraTimecode;Lcom/opencapture/opencine/core/CameraTimecode;ILjava/lang/Object;)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Mismatch;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExpected ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public fun getLabel ()Ljava/lang/String;
+	public final fun getObserved ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public fun getOffsetFrames ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun isJammed ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamOutcome$Refused : com/opencapture/opencine/multicam/TimecodeJamOutcome {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Refused;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Refused;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Refused;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getLabel ()Ljava/lang/String;
+	public final fun getMessage ()Ljava/lang/String;
+	public fun getOffsetFrames ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun isJammed ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamOutcome$Skipped : com/opencapture/opencine/multicam/TimecodeJamOutcome {
+	public fun <init> (Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;)V
+	public final fun component1 ()Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;
+	public final fun copy (Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Skipped;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Skipped;Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;ILjava/lang/Object;)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Skipped;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getLabel ()Ljava/lang/String;
+	public fun getOffsetFrames ()Ljava/lang/Integer;
+	public final fun getReadiness ()Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;
+	public fun hashCode ()I
+	public fun isJammed ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamOutcome$Stored : com/opencapture/opencine/multicam/TimecodeJamOutcome {
+	public fun <init> (Lcom/opencapture/opencine/core/CameraTimecode;)V
+	public final fun component1 ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public final fun copy (Lcom/opencapture/opencine/core/CameraTimecode;)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Stored;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Stored;Lcom/opencapture/opencine/core/CameraTimecode;ILjava/lang/Object;)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Stored;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getLabel ()Ljava/lang/String;
+	public fun getOffsetFrames ()Ljava/lang/Integer;
+	public final fun getWritten ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public fun hashCode ()I
+	public fun isJammed ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamOutcome$Verified : com/opencapture/opencine/multicam/TimecodeJamOutcome {
+	public fun <init> (Lcom/opencapture/opencine/core/CameraTimecode;I)V
+	public final fun component1 ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public final fun component2 ()I
+	public final fun copy (Lcom/opencapture/opencine/core/CameraTimecode;I)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Verified;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Verified;Lcom/opencapture/opencine/core/CameraTimecode;IILjava/lang/Object;)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Verified;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getLabel ()Ljava/lang/String;
+	public final fun getOffset ()I
+	public fun getOffsetFrames ()Ljava/lang/Integer;
+	public final fun getWritten ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public fun hashCode ()I
+	public fun isJammed ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamOutcome$Written : com/opencapture/opencine/multicam/TimecodeJamOutcome {
+	public fun <init> (Lcom/opencapture/opencine/core/CameraTimecode;)V
+	public final fun component1 ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public final fun copy (Lcom/opencapture/opencine/core/CameraTimecode;)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Written;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Written;Lcom/opencapture/opencine/core/CameraTimecode;ILjava/lang/Object;)Lcom/opencapture/opencine/multicam/TimecodeJamOutcome$Written;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getLabel ()Ljava/lang/String;
+	public fun getOffsetFrames ()Ljava/lang/Integer;
+	public final fun getWritten ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public fun hashCode ()I
+	public fun isJammed ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamReadBack {
+	public fun <init> ()V
+	public fun <init> (Lcom/opencapture/opencine/core/CameraTimecode;Ljava/lang/Boolean;)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/core/CameraTimecode;Ljava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public final fun component2 ()Ljava/lang/Boolean;
+	public final fun copy (Lcom/opencapture/opencine/core/CameraTimecode;Ljava/lang/Boolean;)Lcom/opencapture/opencine/multicam/TimecodeJamReadBack;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/multicam/TimecodeJamReadBack;Lcom/opencapture/opencine/core/CameraTimecode;Ljava/lang/Boolean;ILjava/lang/Object;)Lcom/opencapture/opencine/multicam/TimecodeJamReadBack;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRunning ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public final fun getStored ()Ljava/lang/Boolean;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamReadiness : java/lang/Enum {
+	public static final field Companion Lcom/opencapture/opencine/multicam/TimecodeJamReadiness$Companion;
+	public static final field READY Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;
+	public static final field RECORDING Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;
+	public static final field TIMECODE_OFF Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;
+	public static final field UNAVAILABLE Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getRawValue ()Ljava/lang/String;
+	public final fun getReason ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;
+	public static fun values ()[Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamReadiness$Companion {
+	public final fun of (Ljava/lang/String;)Lcom/opencapture/opencine/multicam/TimecodeJamReadiness;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamRefusal : java/lang/Exception {
+	public static final field Companion Lcom/opencapture/opencine/multicam/TimecodeJamRefusal$Companion;
+	public static final field GENERIC Ljava/lang/String;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getMessage ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamRefusal$Companion {
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamReport {
+	public fun <init> (Lcom/opencapture/opencine/multicam/TimecodeJamRequest;Ljava/util/List;Ljava/util/Map;)V
+	public final fun component1 ()Lcom/opencapture/opencine/multicam/TimecodeJamRequest;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun copy (Lcom/opencapture/opencine/multicam/TimecodeJamRequest;Ljava/util/List;Ljava/util/Map;)Lcom/opencapture/opencine/multicam/TimecodeJamReport;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/multicam/TimecodeJamReport;Lcom/opencapture/opencine/multicam/TimecodeJamRequest;Ljava/util/List;Ljava/util/Map;ILjava/lang/Object;)Lcom/opencapture/opencine/multicam/TimecodeJamReport;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCameras ()Ljava/util/List;
+	public final fun getOrdered ()Ljava/util/List;
+	public final fun getOutcomes ()Ljava/util/Map;
+	public final fun getRequest ()Lcom/opencapture/opencine/multicam/TimecodeJamRequest;
+	public final fun getSummary ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamRequest {
+	public fun <init> ()V
+	public fun <init> (Lcom/opencapture/opencine/multicam/TimecodeJamMode;Lcom/opencapture/opencine/multicam/TimecodeJamStart;)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/multicam/TimecodeJamMode;Lcom/opencapture/opencine/multicam/TimecodeJamStart;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/opencapture/opencine/multicam/TimecodeJamMode;
+	public final fun component2 ()Lcom/opencapture/opencine/multicam/TimecodeJamStart;
+	public final fun copy (Lcom/opencapture/opencine/multicam/TimecodeJamMode;Lcom/opencapture/opencine/multicam/TimecodeJamStart;)Lcom/opencapture/opencine/multicam/TimecodeJamRequest;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/multicam/TimecodeJamRequest;Lcom/opencapture/opencine/multicam/TimecodeJamMode;Lcom/opencapture/opencine/multicam/TimecodeJamStart;ILjava/lang/Object;)Lcom/opencapture/opencine/multicam/TimecodeJamRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMode ()Lcom/opencapture/opencine/multicam/TimecodeJamMode;
+	public final fun getStart ()Lcom/opencapture/opencine/multicam/TimecodeJamStart;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/opencapture/opencine/multicam/TimecodeJamStart {
+	public static final field CURRENT_TIME_LABEL Ljava/lang/String;
+	public static final field Companion Lcom/opencapture/opencine/multicam/TimecodeJamStart$Companion;
+	public abstract fun getLabel ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamStart$Companion {
+	public static final field CURRENT_TIME_LABEL Ljava/lang/String;
+	public final fun getPRESETS ()Ljava/util/List;
+	public final fun of (Ljava/lang/String;)Lcom/opencapture/opencine/multicam/TimecodeJamStart;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamStart$CurrentTime : com/opencapture/opencine/multicam/TimecodeJamStart {
+	public static final field INSTANCE Lcom/opencapture/opencine/multicam/TimecodeJamStart$CurrentTime;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getLabel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/multicam/TimecodeJamStart$Manual : com/opencapture/opencine/multicam/TimecodeJamStart {
+	public fun <init> (Lcom/opencapture/opencine/core/CameraTimecode;)V
+	public final fun component1 ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public final fun copy (Lcom/opencapture/opencine/core/CameraTimecode;)Lcom/opencapture/opencine/multicam/TimecodeJamStart$Manual;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/multicam/TimecodeJamStart$Manual;Lcom/opencapture/opencine/core/CameraTimecode;ILjava/lang/Object;)Lcom/opencapture/opencine/multicam/TimecodeJamStart$Manual;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getLabel ()Ljava/lang/String;
+	public final fun getValue ()Lcom/opencapture/opencine/core/CameraTimecode;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/opencapture/opencine/multicam/TimecodeJamTarget {
+	public abstract fun prepare (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun readBack (Lcom/opencapture/opencine/core/CameraTimecode;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun write (Lcom/opencapture/opencine/multicam/TimecodeJamMode;Lcom/opencapture/opencine/core/CameraTimecode;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+

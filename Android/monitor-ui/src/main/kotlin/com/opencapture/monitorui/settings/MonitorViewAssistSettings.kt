@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.opencapture.monitorui.*
 import com.opencapture.opencine.media.MonitorCrushClipCompensation
+import com.opencapture.opencine.media.MonitorTrafficLightsDisplay
+import com.opencapture.opencine.media.MonitorZebraMidtoneTarget
 import com.opencapture.opencine.media.MonitorPeakingColor
 import com.opencapture.opencine.media.MonitorPeakingSense
 
@@ -44,10 +46,12 @@ sealed class MonitorAssistSettingsSection private constructor(
         private val highlightHelp: String, private val midtoneHelp: String,
         private val highlight: MonitorZebraNumberZone, private val midtone: MonitorZebraNumberZone,
         reset: (() -> Unit)? = null,
+        private val midtoneTarget: MonitorZebraMidtoneTarget? = null,
+        private val onMidtoneTarget: (MonitorZebraMidtoneTarget) -> Unit = {},
     ) : MonitorAssistSettingsSection(MonitorAssistTool.ZEBRA, reset) {
         private val units = units.toList()
         @Composable override fun Menu(): Unit = MonitorZebraMenu(units, unit, title, onUnit, unitsHelp,
-            highlightHelp, midtoneHelp, highlight, midtone)
+            highlightHelp, midtoneHelp, highlight, midtone, midtoneTarget, onMidtoneTarget)
     }
 
     /** The existing source-supplied slider policy remains available independently of direct entry. */
@@ -57,10 +61,12 @@ sealed class MonitorAssistSettingsSection private constructor(
         private val highlightHelp: String, private val midtoneHelp: String,
         private val highlight: MonitorZebraZone, private val midtone: MonitorZebraZone,
         reset: (() -> Unit)? = null,
+        private val midtoneTarget: MonitorZebraMidtoneTarget? = null,
+        private val onMidtoneTarget: (MonitorZebraMidtoneTarget) -> Unit = {},
     ) : MonitorAssistSettingsSection(MonitorAssistTool.ZEBRA, reset) {
         private val units = units.toList()
         @Composable override fun Menu(): Unit = MonitorZebraMenu(units, unit, title, onUnit, unitsHelp,
-            highlightHelp, midtoneHelp, highlight, midtone)
+            highlightHelp, midtoneHelp, highlight, midtone, midtoneTarget, onMidtoneTarget)
     }
 
     class Trace<Mode> private constructor(
@@ -69,61 +75,106 @@ sealed class MonitorAssistSettingsSection private constructor(
         private val brightness: Int, private val onBrightness: (Int) -> Unit,
         private val guides: MonitorScopeGuides, private val onGuides: (MonitorScopeGuides) -> Unit,
         reset: (() -> Unit)?,
+        private val opacity: MonitorScopeOpacity?, private val onOpacity: (MonitorScopeOpacity) -> Unit,
     ) : MonitorAssistSettingsSection(tool, reset) {
         private val modes = modes.toList()
         @Composable override fun Menu(): Unit = MonitorScopeTraceMenu(modes, mode, onMode, title,
-            brightness, onBrightness, guides, onGuides)
+            brightness, onBrightness, guides, onGuides, opacity = opacity, onOpacity = onOpacity)
 
         companion object {
+            /** [opacity] is the plate opacity shared by every scope (#469); null hides the row. */
             fun <Mode> waveform(modes: List<Mode>, mode: Mode, onMode: (Mode) -> Unit,
                 title: (Mode) -> String, brightness: Int, onBrightness: (Int) -> Unit,
                 guides: MonitorScopeGuides, onGuides: (MonitorScopeGuides) -> Unit,
-                reset: (() -> Unit)? = null): Trace<Mode> =
-                Trace(MonitorAssistTool.WAVE, modes, mode, onMode, title, brightness, onBrightness, guides, onGuides, reset)
+                reset: (() -> Unit)? = null, opacity: MonitorScopeOpacity? = null,
+                onOpacity: (MonitorScopeOpacity) -> Unit = {}): Trace<Mode> =
+                Trace(MonitorAssistTool.WAVE, modes, mode, onMode, title, brightness, onBrightness, guides, onGuides, reset,
+                    opacity, onOpacity)
 
+            /** [opacity] is the plate opacity shared by every scope (#469); null hides the row. */
             fun <Mode> parade(modes: List<Mode>, mode: Mode, onMode: (Mode) -> Unit,
                 title: (Mode) -> String, brightness: Int, onBrightness: (Int) -> Unit,
                 guides: MonitorScopeGuides, onGuides: (MonitorScopeGuides) -> Unit,
-                reset: (() -> Unit)? = null): Trace<Mode> =
-                Trace(MonitorAssistTool.PARADE, modes, mode, onMode, title, brightness, onBrightness, guides, onGuides, reset)
+                reset: (() -> Unit)? = null, opacity: MonitorScopeOpacity? = null,
+                onOpacity: (MonitorScopeOpacity) -> Unit = {}): Trace<Mode> =
+                Trace(MonitorAssistTool.PARADE, modes, mode, onMode, title, brightness, onBrightness, guides, onGuides, reset,
+                    opacity, onOpacity)
         }
     }
 
+    /** [guides] switches the calibration bands and [opacity] is the shared plate opacity (#469); null hides either. */
     class Histogram(
         private val trafficLights: Boolean, private val onTrafficLights: () -> Unit,
         private val compensation: MonitorCrushClipCompensation,
         private val onCompensation: (MonitorCrushClipCompensation) -> Unit,
         private val trafficHelp: String, private val compensationHelp: String, reset: (() -> Unit)? = null,
+        private val guides: MonitorScopeGuides? = null, private val onGuides: (MonitorScopeGuides) -> Unit = {},
+        private val opacity: MonitorScopeOpacity? = null, private val onOpacity: (MonitorScopeOpacity) -> Unit = {},
     ) : MonitorAssistSettingsSection(MonitorAssistTool.HISTO, reset) {
         @Composable override fun Menu(): Unit = MonitorHistogramMenu(trafficLights, onTrafficLights,
-            compensation, onCompensation, trafficHelp, compensationHelp)
+            compensation, onCompensation, trafficHelp, compensationHelp, guides, onGuides, opacity, onOpacity)
     }
 
+    /** [opacity] is the plate opacity shared by every scope (#469); null hides the row. */
     class Vectorscope(
         private val zoom: MonitorVectorscopeZoom, private val onZoom: (MonitorVectorscopeZoom) -> Unit,
         private val brightness: Int, private val onBrightness: (Int) -> Unit, reset: (() -> Unit)? = null,
+        private val opacity: MonitorScopeOpacity? = null, private val onOpacity: (MonitorScopeOpacity) -> Unit = {},
     ) : MonitorAssistSettingsSection(MonitorAssistTool.VECTOR, reset) {
-        @Composable override fun Menu(): Unit = MonitorVectorscopeMenu(zoom, onZoom, brightness, onBrightness)
+        @Composable override fun Menu(): Unit = MonitorVectorscopeMenu(zoom, onZoom, brightness, onBrightness,
+            opacity, onOpacity)
     }
 
-    class Peaking(
-        private val sensitivity: MonitorPeakingSense, private val color: MonitorPeakingColor,
+    /**
+     * Peaking options. The percentage constructor shows the 0 to 100% slider and, with
+     * [onMonoBackground], the mono background switch; the step constructor keeps the Low / Med /
+     * High choice for hosts that have not moved to the percentage.
+     */
+    class Peaking private constructor(
+        private val sensitivityPercent: Int, private val steps: MonitorPeakingSense?,
+        private val color: MonitorPeakingColor, private val monoBackground: Boolean,
         colors: List<MonitorSettingsColorDot>, private val sensitivityHelp: String,
-        private val colorHelp: String, private val onSensitivity: (MonitorPeakingSense) -> Unit,
-        private val onColor: (MonitorPeakingColor) -> Unit, reset: (() -> Unit)? = null,
+        private val colorHelp: String, private val monoBackgroundHelp: String?,
+        private val onSensitivityPercent: (Int) -> Unit, private val onSensitivity: (MonitorPeakingSense) -> Unit,
+        private val onColor: (MonitorPeakingColor) -> Unit, private val onMonoBackground: ((Boolean) -> Unit)?,
+        reset: (() -> Unit)?,
     ) : MonitorAssistSettingsSection(MonitorAssistTool.PEAK, reset) {
+        constructor(
+            sensitivityPercent: Int, color: MonitorPeakingColor, monoBackground: Boolean,
+            colors: List<MonitorSettingsColorDot>, sensitivityHelp: String, colorHelp: String,
+            monoBackgroundHelp: String?, onSensitivityPercent: (Int) -> Unit,
+            onColor: (MonitorPeakingColor) -> Unit, onMonoBackground: ((Boolean) -> Unit)?,
+            reset: (() -> Unit)? = null,
+        ) : this(sensitivityPercent, null, color, monoBackground, colors, sensitivityHelp, colorHelp,
+            monoBackgroundHelp, onSensitivityPercent, { onSensitivityPercent(it.percent) }, onColor,
+            onMonoBackground, reset)
+
+        constructor(
+            sensitivity: MonitorPeakingSense, color: MonitorPeakingColor,
+            colors: List<MonitorSettingsColorDot>, sensitivityHelp: String,
+            colorHelp: String, onSensitivity: (MonitorPeakingSense) -> Unit,
+            onColor: (MonitorPeakingColor) -> Unit, reset: (() -> Unit)? = null,
+        ) : this(sensitivity.percent, sensitivity, color, false, colors, sensitivityHelp, colorHelp, null,
+            { onSensitivity(MonitorPeakingSense.nearest(it)) }, onSensitivity, onColor, null, reset)
+
         private val colors = colors.toList()
-        @Composable override fun Menu(): Unit = MonitorPeakingMenu(sensitivity, color, colors,
-            sensitivityHelp, colorHelp, onSensitivity, onColor)
+        @Composable override fun Menu(): Unit = if (steps != null) {
+            MonitorPeakingMenu(steps, color, colors, sensitivityHelp, colorHelp, onSensitivity, onColor)
+        } else {
+            MonitorPeakingMenu(sensitivityPercent, color, monoBackground, colors, sensitivityHelp, colorHelp,
+                monoBackgroundHelp, onSensitivityPercent, onColor, onMonoBackground)
+        }
     }
 
     class TrafficLights(
         private val compensation: MonitorCrushClipCompensation,
         private val onCompensation: (MonitorCrushClipCompensation) -> Unit,
         private val help: String, reset: (() -> Unit)? = null,
+        private val display: MonitorTrafficLightsDisplay? = null,
+        private val onDisplay: (MonitorTrafficLightsDisplay) -> Unit = {},
     ) : MonitorAssistSettingsSection(MonitorAssistTool.LIGHTS, reset) {
         @Composable override fun Menu(): Unit = MonitorCrushClipMenu(compensation, onCompensation, help,
-            showTopDivider = false)
+            showTopDivider = false, display = display, onDisplay = onDisplay)
     }
 
     /** An unavailable source explains absence without admitting writes or offering an inert reset. */

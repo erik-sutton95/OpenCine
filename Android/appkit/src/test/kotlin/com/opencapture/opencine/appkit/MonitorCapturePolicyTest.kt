@@ -13,7 +13,8 @@ class MonitorCapturePolicyTest {
     private fun policy(
         enabled: Boolean = true, busy: Boolean = false, pending: Boolean = false, photo: Boolean = false,
         canRecord: Boolean = true, recording: Boolean? = false, offersMode: Boolean = false,
-    ) = MonitorCapturePolicy(enabled, busy, pending, photo, canRecord, recording, offersMode)
+        blockedReason: String? = null,
+    ) = MonitorCapturePolicy(enabled, busy, pending, photo, canRecord, recording, offersMode, blockedReason)
 
     private class Recorded : OperatorHaptics {
         val calls = mutableListOf<String>()
@@ -54,6 +55,22 @@ class MonitorCapturePolicyTest {
         assertEquals(1f, policy(recording = true).alpha)
         assertNull(policy(busy = true).tapAction)
         assertNull(policy(pending = true).tapAction)
+    }
+
+    /**
+     * #431: the camera's reason dims a start and is spoken, but a press still sends it: the poll can
+     * be stale, and a refused start names a fresh reason.
+     */
+    @Test fun aBlockedStartDimsButStillPresses() {
+        val full = "Not recording: The card is full."
+        assertEquals(.5f, policy(blockedReason = full).alpha)
+        assertEquals(MonitorCapturePolicy.Action.PRESS, policy(blockedReason = full).tapAction)
+        assertEquals("Standby. $full", policy(blockedReason = full).stateDescription)
+        assertEquals(1f, policy(recording = true, blockedReason = full).alpha)
+        assertEquals("Recording", policy(recording = true, blockedReason = full).stateDescription)
+        assertEquals(1f, policy(photo = true, blockedReason = full).alpha)
+        assertEquals(.4f, policy(enabled = false, blockedReason = full).alpha)
+        assertEquals(1f, policy(recording = null, blockedReason = full).alpha)
     }
 
     /** ZAA-415: the record disc speaks its state beside the action. */

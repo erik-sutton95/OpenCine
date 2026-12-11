@@ -479,6 +479,10 @@ private final class LegacyNikonPort: NikonConnectPort {
         #expect(denied.reason == .permission(.localNetwork) && denied.actions == [.openSettings, .retry])
         #expect(denied.message == "Allow Local Network" && denied.code == "org.opencapture.nikon-ptp.local-network.denied")
         #expect(NikonIntegration.failure(CocoaError(.fileNoSuchFile), message: "x").reason == .other)
+        // #429: a body refusing OpenSession while it records keeps its own code and copy.
+        let recording = NikonIntegration.failure(NativeCameraSessionError.cameraRecording, message: nil)
+        #expect(recording.code == "org.opencapture.nikon-ptp.camera.recording")
+        #expect(recording.message == "The camera is recording. It reconnects when the take ends.")
     }
 
     @Test func aRefusedWiFiJoinKeepsTheSharedCopyAndSettingsFallback() {

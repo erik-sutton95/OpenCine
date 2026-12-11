@@ -3,6 +3,9 @@ package com.opencapture.opencine.appkit.diagnostics
 import com.opencapture.opencine.media.FeedIncidentAges
 import com.opencapture.opencine.media.FeedIncidentBreadcrumb
 import com.opencapture.opencine.media.FeedIncidentBreadcrumbKind
+import com.opencapture.opencine.media.FeedIncidentConnectFailure
+import com.opencapture.opencine.media.FeedIncidentFailingStage
+import com.opencapture.opencine.media.FeedIncidentKind
 import com.opencapture.opencine.media.FeedIncidentLifecycle
 import com.opencapture.opencine.media.FeedIncidentOutcome
 import com.opencapture.opencine.media.FeedIncidentRecorder
@@ -45,6 +48,39 @@ class FeedIncidentRuntimeSourceTest {
         assertTrue(!String(bytes, Charsets.UTF_8).contains("SIMULATED-secret@example.invalid"))
         assertEquals(FeedIncidentOutcome.USER_ENDED, h.bundles().single().header.outcome)
     }
+    @Test fun aFailedConnectIsOneFinalizedIncidentWithItsClassAndNoSessionSummary() = withHarness { h ->
+        h.runtime.recordConnectFailure(cameraFamily = "nikon-z", failure = FeedIncidentConnectFailure.TIMEOUT)
+        h.writer.runAll()
+        val bundle = h.bundles().single()
+        assertEquals(FeedIncidentKind.CONNECT_FAILED, bundle.header.kind)
+        assertEquals(FeedIncidentFailingStage.PACKET, bundle.header.failingStage)
+        assertEquals(FeedIncidentOutcome.EXHAUSTED, bundle.header.outcome)
+        assertEquals("timeout", bundle.header.errorClass)
+        assertEquals("nikon-z", bundle.header.cameraFamily)
+        assertTrue(h.reporting.isFinalized(bundle))
+        assertTrue(FeedSessionSummaryStore.load(h.incidentRoot).isEmpty())
+    }
+
+    @Test fun aRetryLoopReportsOncePerClassPerInterval() = withHarness { h ->
+        h.runtime.recordConnectFailure(cameraFamily = "nikon-z", failure = FeedIncidentConnectFailure.CAMERA_SILENT)
+        h.now = 65.0
+        h.runtime.recordConnectFailure(cameraFamily = "nikon-z", failure = FeedIncidentConnectFailure.CAMERA_SILENT)
+        h.runtime.recordConnectFailure(cameraFamily = "nikon-z", failure = FeedIncidentConnectFailure.BUSY)
+        h.now = 5.0 + FeedIncidentRuntime.CONNECT_FAILURE_INTERVAL_SECONDS
+        h.runtime.recordConnectFailure(cameraFamily = "nikon-z", failure = FeedIncidentConnectFailure.CAMERA_SILENT)
+        h.writer.runAll()
+        assertEquals(listOf("busy", "cameraSilent", "cameraSilent"), h.bundles().mapNotNull { it.header.errorClass }.sorted())
+    }
+
+    @Test fun aFailedConnectLeavesTheLiveSessionAlone() = withHarness { h ->
+        val live = h.runtime.beginBoundSession(context("30000000-0000-4000-8000-000000000001"))
+        h.writer.runAll()
+        h.runtime.recordConnectFailure(cameraFamily = "nikon-z", failure = FeedIncidentConnectFailure.REFUSED)
+        h.writer.runAll()
+        assertTrue(live.isCurrent)
+        assertEquals(listOf("live"), FeedSessionSummaryStore.load(h.incidentRoot).map { it.outcome })
+    }
+
     @Test fun replacementFinalizesLivePredecessorOnceAndRejectsLateCalls() = withHarness { h ->
         val oldID = "20000000-0000-4000-8000-000000000001"
         val currentID = "20000000-0000-4000-8000-000000000002"
@@ -191,7 +227,7 @@ class FeedIncidentRuntimeSourceTest {
             val reporting = ReliabilityReporting(host, consent, dsn,
                 ReliabilityReportingGate(consent, ReliabilityReportingHostPolicy(), "192.0.2."),
                 FeedIncidentOrigin({ "test" }, redact), { NoSdk })
-            val runtime = FeedIncidentRuntime(reporting, writer, clock = { 5.0 })
+        val runtime = FeedIncidentRuntime(reporting, writer, clock = { 5.0 })
             runtime.install(root)
             writer.runAll()
             val captured = runtime.beginBoundSession(context("10000000-0000-4000-8000-000000000001"))
@@ -259,7 +295,8 @@ class FeedIncidentRuntimeSourceTest {
         val reporting = ReliabilityReporting(host, consent, dsn,
             ReliabilityReportingGate(consent, ReliabilityReportingHostPolicy(), "192.0.2."),
             FeedIncidentOrigin({ "test" }, redact), { NoSdk })
-        val runtime = FeedIncidentRuntime(reporting, writer, clock = { 5.0 })
+        var now = 5.0
+        val runtime = FeedIncidentRuntime(reporting, writer, clock = { now })
         init { runtime.install(root); writer.runAll() }
         fun bundles() = FeedIncidentStore(incidentRoot, "Host", redact).loadAll()
     }

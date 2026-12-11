@@ -87,6 +87,9 @@ case MonitorChromeStyle.desktop
 case MonitorChromeStyle.device
 case MonitorCommandHeader.hidden
 case MonitorCommandHeader.telemetry
+case MonitorCommandTileTap.explain(Swift.String)
+case MonitorCommandTileTap.none
+case MonitorCommandTileTap.open(Request)
 case MonitorDesktopStatus.Chip.Kind.battery
 case MonitorDesktopStatus.Chip.Kind.card
 case MonitorDesktopStatus.Chip.Kind.format
@@ -120,6 +123,7 @@ case MonitorGuideAspect.academy
 case MonitorGuideAspect.cinema
 case MonitorGuideAspect.cinema235
 case MonitorGuideAspect.cinema276
+case MonitorGuideAspect.custom
 case MonitorGuideAspect.euro
 case MonitorGuideAspect.feed
 case MonitorGuideAspect.hd
@@ -127,6 +131,7 @@ case MonitorGuideAspect.imax
 case MonitorGuideAspect.portrait
 case MonitorGuideAspect.social
 case MonitorGuideAspect.square
+case MonitorGuideAspect.threeTwo
 case MonitorGuideAspect.twoK
 case MonitorGuideAspect.vertical
 case MonitorGuideAspect.wide
@@ -153,6 +158,9 @@ case MonitorLevelStyle.horizon
 case MonitorLinkHealthBand.poor
 case MonitorLinkHealthBand.stable
 case MonitorLinkHealthBand.watch
+case MonitorLiveSwitchTool.pictureTurn
+case MonitorLiveSwitchTool.rotationLock
+case MonitorLiveSwitchTool.touchFocus
 case MonitorLiveViewGeometrySpace.fullScreen
 case MonitorLiveViewGeometrySpace.safeArea
 case MonitorMediaAction.back
@@ -225,8 +233,18 @@ case MonitorReadoutInteraction.Phase.cancelled
 case MonitorReadoutInteraction.Phase.drumming
 case MonitorReadoutInteraction.Phase.idle
 case MonitorReadoutInteraction.Phase.pressing
+case MonitorReferenceTapAction.capture
+case MonitorReferenceTapAction.options
+case MonitorReferenceTapAction.toggle
+case MonitorScopeCalibrationBand.Kind.clip
+case MonitorScopeCalibrationBand.Kind.crush
+case MonitorScopeCalibrationBand.Kind.middle
 case MonitorScopeCanvasSlot.landscape
 case MonitorScopeCanvasSlot.portrait
+case MonitorScopeOpacity.percent100
+case MonitorScopeOpacity.percent35
+case MonitorScopeOpacity.percent50
+case MonitorScopeOpacity.percent75
 case MonitorScrollAccumulator.Device.mouse
 case MonitorScrollAccumulator.Device.trackpad
 case MonitorSettingsTab.assist
@@ -271,6 +289,9 @@ case MonitorZoomRulerTick.Kind.mid
 case MonitorZoomRulerTick.Kind.minor
 case MultiviewPresentationLayout.Arrangement.centerStage
 case MultiviewPresentationLayout.Arrangement.grid
+case MultiviewPresentationLayout.Arrangement.grid3x2
+case MultiviewPresentationLayout.Arrangement.grid4x2
+case MultiviewPresentationLayout.Arrangement.sideBySide
 case ReviewLaunch.Screen.cameras
 case ReviewLaunch.Screen.chromeEdit
 case ReviewLaunch.Screen.live
@@ -320,6 +341,7 @@ enum MonitorChromeStyle: Equatable, Hashable, Sendable
 enum MonitorCommandDashboardLayout
 enum MonitorCommandGridLayout
 enum MonitorCommandHeader: Equatable, Hashable, Sendable
+enum MonitorCommandTileTap<Request>: Equatable
 enum MonitorDesktopStatus.Chip.Kind: Equatable, Hashable, Sendable
 enum MonitorDesktopStatus.Tint: Equatable, Hashable, Sendable
 enum MonitorDeviceOrientation: Equatable, Hashable, Sendable
@@ -331,6 +353,7 @@ enum MonitorFeedLayout
 enum MonitorGlassDensity: CaseIterable, Equatable, Hashable, Sendable
 enum MonitorGridOption: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorGuideAspect: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
+enum MonitorGuideCustomRatio
 enum MonitorGuideFamily: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorGuideMaskPolicy: Equatable, Hashable, Sendable
 enum MonitorGuideSafeAreaKind: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
@@ -343,6 +366,7 @@ enum MonitorLegalDocument: Equatable, Sendable
 enum MonitorLegalPage: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorLevelStyle: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorLinkHealthBand: Equatable, Hashable, Sendable
+enum MonitorLiveSwitchTool: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorLiveViewGeometrySpace: Equatable, Hashable, Sendable
 enum MonitorLiveViewViewport
 enum MonitorMediaAction: Equatable, Sendable
@@ -370,10 +394,14 @@ enum MonitorReadoutEvent<SourceIdentity where SourceIdentity : Swift.Hashable, S
 enum MonitorReadoutInteraction.Outcome: Equatable, Sendable
 enum MonitorReadoutInteraction.Phase: Equatable, Hashable, Sendable
 enum MonitorReadoutTypography: Sendable
+enum MonitorReferenceBlink
 enum MonitorReferenceCopy
 enum MonitorReferenceLayout
+enum MonitorReferenceTapAction: Equatable, Hashable, Sendable
+enum MonitorScopeCalibrationBand.Kind: Equatable, Hashable, Sendable
 enum MonitorScopeCanvasSlot: Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorScopeChromeAvoidance
+enum MonitorScopeOpacity: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorScopeSizing
 enum MonitorScrollAccumulator.Device: Equatable, Hashable, Sendable
 enum MonitorSettingsCardMetrics: Sendable
@@ -399,7 +427,7 @@ enum MonitorWriteCoalescer.Action<Value where Value : Swift.Equatable, Value : S
 enum MonitorZoomAttachment: Equatable, Hashable, Sendable
 enum MonitorZoomCaption
 enum MonitorZoomRulerTick.Kind: Equatable, Hashable, Sendable
-enum MultiviewPresentationLayout.Arrangement: Equatable, Hashable, Sendable
+enum MultiviewPresentationLayout.Arrangement: CaseIterable, Equatable, Hashable, Sendable
 enum ReviewLaunch.Key
 enum ReviewLaunch.Screen: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum ReviewLaunch.Source: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
@@ -425,6 +453,7 @@ func MonitorCommandGridDrag.begin(at: CoreFoundation.CGPoint, kinds: [Kind?], ce
 func MonitorCommandGridDrag.end(at: Foundation.TimeInterval)<Kind where Kind : Swift.Hashable> -> ()
 func MonitorCommandGridDrag.move(to: CoreFoundation.CGPoint, kinds: [Kind?], cell: MonitorCommandGridCell)<Kind where Kind : Swift.Hashable> -> Swift.Int?
 func MonitorCommandTile.accessibilityHint(controlsEnabled: Swift.Bool, pending: Swift.Bool, applying: Swift.Bool, reorderable: Swift.Bool)<Kind, Request where Kind : Swift.Hashable> -> Swift.String
+func MonitorCommandTile.tapAction(controlsEnabled: Swift.Bool)<Kind, Request where Kind : Swift.Hashable> -> MonitorCommandTileTap<Request>
 func MonitorDeferredSelection.cancel()<Context where Context : Swift.Equatable> -> ()
 func MonitorDeferredSelection.consume(_: MonitorDeferredSelection<Context>.Request, context: Context, options: [Swift.String], isActive: Swift.Bool)<Context where Context : Swift.Equatable> -> Swift.String?
 func MonitorDeferredSelection.schedule(_: Swift.String, context: Context)<Context where Context : Swift.Equatable> -> MonitorDeferredSelection<Context>.Request
@@ -442,14 +471,25 @@ func MonitorFloatingDrag.move(to: Position)<Position where Position : Swift.Equa
 func MonitorFocusAccessoryLayout.frame(center: MonitorScopePoint) -> MonitorRect
 func MonitorFocusAccessoryLayout.stored(center: MonitorScopePoint) -> MonitorScopeStoredCenter
 func MonitorFrameEffects.withInspectorDemand(_: MonitorAssistSelection?) -> OpenCineMedia.MonitorFrameEffects
+func MonitorGuideAspect.aspectRatio(custom: Swift.Double) -> Swift.Double
+func MonitorGuideAspect.label(custom: Swift.Double) -> Swift.String
+func MonitorGuideAspect.shortLabel(custom: Swift.Double) -> Swift.String
+func MonitorGuideSafeAreas.encode(to: any Swift.Encoder) throws -> ()
 func MonitorGuideSafeAreas.isOn(_: MonitorGuideSafeAreaKind) -> Swift.Bool
 func MonitorGuideSafeAreas.percent(_: MonitorGuideSafeAreaKind) -> Swift.Int
 func MonitorGuideSafeAreas.set(_: MonitorGuideSafeAreaKind, on: Swift.Bool) -> ()
 func MonitorGuideSafeAreas.set(_: MonitorGuideSafeAreaKind, percent: Swift.Int) -> ()
+func MonitorGuideStyle.alpha(_: Swift.Double) -> Swift.Double
+func MonitorGuideStyle.scaled(_: MonitorRect) -> MonitorRect
+func MonitorGuideStyle.setCustomRatio(_: Swift.Double) -> ()
+func MonitorGuideStyle.setFrameScale(_: Swift.Int) -> ()
+func MonitorGuideStyle.setMaskOpacity(_: Swift.Int) -> ()
+func MonitorGuideStyle.setOpacity(_: Swift.Int) -> ()
 func MonitorLayoutRegion.inset(_: MonitorEdgeInsets) -> MonitorLayoutRegion
 func MonitorLayoutRegion.insetBy(dx: Swift.Double, dy: Swift.Double) -> MonitorLayoutRegion
 func MonitorLayoutRegion.intersects(_: MonitorLayoutRegion) -> Swift.Bool
 func MonitorLayoutRegion.offsetBy(dx: Swift.Double, dy: Swift.Double) -> MonitorLayoutRegion
+func MonitorLiveSwitchTool.spokenValue(on: Swift.Bool) -> Swift.String
 func MonitorMediaContextMenu.entry(_: MonitorMediaContextMenu.Command) -> MonitorMediaContextMenu.Entry?
 func MonitorMediaDragSelection.move(to: Swift.Int) -> Swift.Bool
 func MonitorMediaMasonry.Frame.contains(x: Swift.Double, y: Swift.Double) -> Swift.Bool
@@ -494,6 +534,7 @@ func MonitorReadoutOwnership.release(_: Foundation.UUID) -> ()
 func MonitorReadoutSnapshot.changedValue(at: Swift.Double) -> Swift.String?
 func MonitorReadoutSnapshot.position(translation: Swift.Double) -> Swift.Double
 func MonitorReadoutSnapshot.selection(at: Swift.Double) -> Swift.String
+func MonitorScopeGuides.calibrationBands(middleGrayIRE: Swift.Double) -> [MonitorScopeCalibrationBand]
 func MonitorScrollAccumulator.index(from: Swift.Int, count: Swift.Int, dx: Swift.Double, dy: Swift.Double, device: MonitorScrollAccumulator.Device) -> Swift.Int?
 func MonitorScrollAccumulator.reset() -> ()
 func MonitorScrollAccumulator.steps(dx: Swift.Double, dy: Swift.Double, device: MonitorScrollAccumulator.Device) -> Swift.Int
@@ -536,6 +577,7 @@ func MonitorZoomScale.position(_: Swift.Double) -> Swift.Double
 func MonitorZoomScale.quantized(_: Swift.Double) -> Swift.Double
 func MonitorZoomScale.value(at: Swift.Double) -> Swift.Double
 func MonitorZoomTapStops.next(from: Swift.Double, extended: Swift.Bool) -> Swift.Double?
+func MultiviewPresentationLayout.Arrangement.capacity(slots: Swift.Int) -> Swift.Int
 func monitorCommandTileOrder(_: [Kind], all: [Kind])<Kind where Kind : Swift.Hashable> -> [Kind]
 func moveMonitorCommandTile(_: [Kind], _: Kind, targetIndex: Swift.Int, all: [Kind])<Kind where Kind : Swift.Hashable> -> [Kind]
 init CameraConnectFailure(title: Swift.String, message: Swift.String, actions: [CameraConnectFailure.Action], link: CameraConnectFailure.Action?)
@@ -593,13 +635,16 @@ init MonitorFocusAccessoryMetrics(inset: Swift.Double, topGap: Swift.Double, wid
 init MonitorGuideSafeArea(kind: MonitorGuideSafeAreaKind, percent: Swift.Int)
 init MonitorGuideSafeAreas(actionSafe: Swift.Bool, actionPercent: Swift.Int, titleSafe: Swift.Bool, titlePercent: Swift.Int)
 init MonitorGuideSafeAreas(from: any Swift.Decoder) throws
+init MonitorGuideStyle(from: any Swift.Decoder) throws
+init MonitorGuideStyle(opacity: Swift.Int, maskOpacity: Swift.Int, frameScale: Swift.Int, customRatio: Swift.Double)
 init MonitorHistogramOptions(from: any Swift.Decoder) throws
-init MonitorHistogramOptions(trafficLights: Swift.Bool, crushClipCompensation: OpenCineMedia.MonitorCrushClipCompensation, scale: Swift.Double, hasCustomScale: Swift.Bool, storedCenter: MonitorScopeStoredCenter?, storedCenterPortrait: MonitorScopeStoredCenter?)
+init MonitorHistogramOptions(trafficLights: Swift.Bool, crushClipCompensation: OpenCineMedia.MonitorCrushClipCompensation, guides: MonitorScopeGuides, scale: Swift.Double, hasCustomScale: Swift.Bool, storedCenter: MonitorScopeStoredCenter?, storedCenterPortrait: MonitorScopeStoredCenter?)
 init MonitorLaunchLayout(width: Swift.Double, height: Swift.Double, compact: Swift.Bool)
 init MonitorLayoutRegion(x: Swift.Double, y: Swift.Double, width: Swift.Double, height: Swift.Double)
 init MonitorLegalDocuments(wordmark: Swift.String, privacy: MonitorLegalDocument, terms: MonitorLegalDocument, licenses: MonitorLegalDocument, notice: MonitorLegalDocument)
 init MonitorLinkHealthBand(bars: Swift.Int)
 init MonitorLinkHealthBand(score: Swift.Int)
+init MonitorLiveSwitchTool(id: Swift.String)
 init MonitorMediaCategory(id: Swift.String, title: Swift.String, count: Swift.Int)
 init MonitorMediaContextMenu(item: Swift.String, favorite: Swift.Bool, permissions: MonitorMediaPermissions, selecting: Swift.Bool, selectedIDs: Swift.Set<Swift.String>, selectedPermissions: (Swift.String) -> MonitorMediaPermissions?)
 init MonitorMediaDeliveryProgressDetailsValue(filename: Swift.String?, destination: Swift.String?)
@@ -635,18 +680,19 @@ init MonitorReadoutSnapshot(title: Swift.String, options: [Swift.String], select
 init MonitorReadoutValue(id: Foundation.UUID, sourceIdentity: SourceIdentity, snapshot: MonitorReadoutSnapshot, position: Swift.Double)<SourceIdentity where SourceIdentity : Swift.Hashable, SourceIdentity : Swift.Sendable>
 init MonitorRect(x: Swift.Double, y: Swift.Double, width: Swift.Double, height: Swift.Double)
 init MonitorSafeArea(top: Swift.Double, leading: Swift.Double, bottom: Swift.Double, trailing: Swift.Double)
+init MonitorScopeCalibrationBand(kind: MonitorScopeCalibrationBand.Kind, lowerIRE: Swift.Double, upperIRE: Swift.Double)
 init MonitorScopeChrome(rawValue: Swift.Int)
 init MonitorScopeGuides(clip: Swift.Bool, crush: Swift.Bool, middle: Swift.Bool)
 init MonitorScopePoint(x: Swift.Double, y: Swift.Double)
 init MonitorScopeStoredCenter(xFraction: Swift.Double, yFraction: Swift.Double)
-init MonitorScreenPresentation(visible: Swift.Bool, interactive: Swift.Bool, dimmed: Swift.Bool, transientControlsHidden: Swift.Bool, pictureWaiting: Swift.Bool, statusMounted: Swift.Bool, powerMounted: Swift.Bool, captureMounted: Swift.Bool, captureHidden: Swift.Bool, captureInteractive: Swift.Bool, locked: Swift.Bool, popupInteractive: Swift.Bool, capturePresented: Swift.Bool, panelsRaised: Swift.Bool, recovering: Swift.Bool, statusInteractive: Swift.Bool)
+init MonitorScreenPresentation(visible: Swift.Bool, interactive: Swift.Bool, dimmed: Swift.Bool, transientControlsHidden: Swift.Bool, pictureWaiting: Swift.Bool, statusMounted: Swift.Bool, powerMounted: Swift.Bool, captureMounted: Swift.Bool, captureHidden: Swift.Bool, captureInteractive: Swift.Bool, locked: Swift.Bool, popupInteractive: Swift.Bool, capturePresented: Swift.Bool, panelsRaised: Swift.Bool, recovering: Swift.Bool, statusInteractive: Swift.Bool, recordingBorder: Swift.Bool)
 init MonitorScrollAccumulator(trackpadDistance: Swift.Double)
 init MonitorSideRailPlan(lockVisible: Swift.Bool, batteriesVisible: Swift.Bool, recordVisible: Swift.Bool, mediaVisible: Swift.Bool, settingsVisible: Swift.Bool, settingsReachable: Swift.Bool, interfaceLocked: Swift.Bool, recordingOrPending: Swift.Bool)
 init MonitorStatusPresentation(recording: Swift.Bool?, elapsedSeconds: Swift.Int?, timecode: Swift.String?, timecodePlaceholder: Swift.String)
 init MonitorSystemControlsVisibility(lock: Swift.Bool, settings: Swift.Bool, media: Swift.Bool, record: Swift.Bool, display: Swift.Bool)
 init MonitorTelemetryPadding(contentWidth: Swift.Double, availableWidth: Swift.Double, preferredWidth: Swift.Double, minimumTarget: Swift.Double, scale: Swift.Double)
 init MonitorToolUsage(scores: [Swift.String : Swift.Double], counts: [Swift.String : Swift.Int], lastUsed: [Swift.String : Swift.Double], clock: Swift.Double)
-init MonitorTrafficLightsOptions(compensation: OpenCineMedia.MonitorCrushClipCompensation, scale: Swift.Double, position: MonitorScopeStoredCenter?, positionPortrait: MonitorScopeStoredCenter?)
+init MonitorTrafficLightsOptions(compensation: OpenCineMedia.MonitorCrushClipCompensation, scale: Swift.Double, position: MonitorScopeStoredCenter?, positionPortrait: MonitorScopeStoredCenter?, display: OpenCineMedia.MonitorTrafficLightsDisplay?)
 init MonitorVectorscopeOptions(from: any Swift.Decoder) throws
 init MonitorVectorscopeOptions(zoom: MonitorVectorscopeZoom, brightness: Swift.Int, scale: Swift.Double, hasCustomScale: Swift.Bool, storedCenter: MonitorScopeStoredCenter?, storedCenterPortrait: MonitorScopeStoredCenter?)
 init MonitorWatcherChoice(id: Swift.Int, title: Swift.String)
@@ -672,7 +718,7 @@ init MonitorZoomRulerScale(minimum: Swift.Double, maximum: Swift.Double)
 init MonitorZoomRulerTick(value: Swift.Double, offset: Swift.Double, kind: MonitorZoomRulerTick.Kind)
 init MonitorZoomScale(minimum: Swift.Double, maximum: Swift.Double)
 init MonitorZoomTapStops(supported: [Swift.Double], extended: [Swift.Double])
-init MultiviewPresentationLayout(width: Swift.Double, height: Swift.Double, safeArea: MonitorSafeArea, arrangement: MultiviewPresentationLayout.Arrangement, selected: Swift.Int, topControlInset: Swift.Double)
+init MultiviewPresentationLayout(width: Swift.Double, height: Swift.Double, safeArea: MonitorSafeArea, arrangement: MultiviewPresentationLayout.Arrangement, selected: Swift.Int, topControlInset: Swift.Double, slots: Swift.Int, order: [Swift.Int])
 init ReviewLaunch(environment: [Swift.String : Swift.String])
 init ReviewLaunch(screen: ReviewLaunch.Screen, state: Swift.String?, layout: MonitorMediaLayout, mediaCount: Swift.Int, source: ReviewLaunch.Source, connected: Swift.Bool, settingsTab: MonitorSettingsTab?, commonControls: Swift.Bool, meteredEV: Swift.Double?)
 init ReviewLiveValues(iso: Swift.Int, shutterDenominator: Swift.Int, whiteBalanceKelvin: Swift.Int, recordWidth: Swift.Int, recordHeight: Swift.Int, framesPerSecond: Swift.Int, batteryPercent: Swift.Int, storageFreeMebibytes: Swift.Int64, storageTotalMebibytes: Swift.Int64, timecodeHours: Swift.Int, timecodeMinutes: Swift.Int, timecodeSeconds: Swift.Int)
@@ -1064,10 +1110,16 @@ static func MonitorDrumSelection.position(origin: Swift.Int, translation: Swift.
 static func MonitorDrumSelection.settledIndex(origin: Swift.Int, translation: Swift.Double, count: Swift.Int) -> Swift.Int?
 static func MonitorEdgeInsets.chrome(for: MonitorEdgeInsets) -> MonitorEdgeInsets
 static func MonitorExposureReadout.autoEvCaption(shutterDenom: Swift.Int) -> Swift.String
+static func MonitorGuideAspect.chipLabel(primary: MonitorGuideAspect, selected: Swift.Set<MonitorGuideAspect>, custom: Swift.Double) -> Swift.String
+static func MonitorGuideAspect.primary(last: MonitorGuideAspect, selected: Swift.Set<MonitorGuideAspect>, custom: Swift.Double) -> MonitorGuideAspect
 static func MonitorGuideAspect.ratios(for: MonitorGuideFamily) -> [MonitorGuideAspect]
+static func MonitorGuideCustomRatio.clamped(_: Swift.Double) -> Swift.Double
+static func MonitorGuideCustomRatio.label(_: Swift.Double) -> Swift.String
+static func MonitorGuideCustomRatio.parse(_: Swift.String) -> Swift.Double?
 static func MonitorGuideSafeAreas.clamped(_: Swift.Int) -> Swift.Int
 static func MonitorGuideSafeAreas.inset(_: MonitorRect, percent: Swift.Int) -> MonitorRect
 static func MonitorGuideSafeAreas.label(_: Swift.Int) -> Swift.String
+static func MonitorGuideStyle.label(_: Swift.Int) -> Swift.String
 static func MonitorHistogramOptions.clampedScale(_: Swift.Double) -> Swift.Double
 static func MonitorHorizontalLayoutDirection.resolve(deviceOrientation: MonitorDeviceOrientation, safeArea: MonitorEdgeInsets) -> MonitorHorizontalLayoutDirection
 static func MonitorHorizontalLayoutDirection.resolve(for: MonitorEdgeInsets) -> MonitorHorizontalLayoutDirection
@@ -1081,6 +1133,8 @@ static func MonitorJoystickSize.parse(_: Swift.String?) -> MonitorJoystickSize
 static func MonitorLayoutRegion.viewport(width: Swift.Double, height: Swift.Double) -> MonitorLayoutRegion
 static func MonitorLegalDocuments.bundledText(_: [Swift.String?]) -> MonitorLegalDocument
 static func MonitorLegalDocuments.resource(_: Swift.String, extension: Swift.String?, subdirectory: Swift.String?, in: Foundation.Bundle) -> Swift.String?
+static func MonitorLiveSwitchTool.offered(touchFocus: Swift.Bool, rotationLock: Swift.Bool, pictureTurn: Swift.Bool) -> [MonitorLiveSwitchTool]
+static func MonitorLiveSwitchTool.turnLabel(_: OpenCineMedia.MonitorRotationOverride) -> Swift.String
 static func MonitorLiveViewViewport.fullWidth(layoutWidth: Swift.Double, safeArea: MonitorEdgeInsets, screenWidth: Swift.Double?, geometrySpace: MonitorLiveViewGeometrySpace) -> Swift.Double
 static func MonitorMediaFilterPopupLayout.card(viewportWidth: Swift.Double, viewportHeight: Swift.Double, safeTop: Swift.Double, safeLeading: Swift.Double, safeBottom: Swift.Double, safeTrailing: Swift.Double, topControlInset: Swift.Double) -> MonitorRect
 static func MonitorMediaGalleryCopy.emptySubtitle(sourceAvailable: Swift.Bool, hasRecords: Swift.Bool, activeFilterCount: Swift.Int, tab: Swift.String) -> Swift.String
@@ -1108,14 +1162,22 @@ static func MonitorPlaybackCopy.toggleValue(_: Swift.Bool) -> Swift.String
 static func MonitorPlaybackCopy.transport(reachedEnd: Swift.Bool, playing: Swift.Bool) -> Swift.String
 static func MonitorPlaybackZoom.boundPan(_: CoreFoundation.CGSize, frame: CoreFoundation.CGSize, scale: CoreGraphics.CGFloat, picture: CoreFoundation.CGSize?) -> CoreFoundation.CGSize
 static func MonitorReadoutTypography.valueSize(tablet: Swift.Bool) -> Swift.Double
+static func MonitorReferenceBlink.clamped(_: Swift.Double) -> Swift.Double
+static func MonitorReferenceBlink.seconds(tenths: Swift.Int) -> Swift.Double
+static func MonitorReferenceBlink.showsReference(elapsed: Swift.Double, interval: Swift.Double) -> Swift.Bool
+static func MonitorReferenceBlink.tenths(_: Swift.Double) -> Swift.Int
 static func MonitorReferenceCopy.dividerValue(_: Swift.Double) -> Swift.String
+static func MonitorReferenceCopy.intervalValue(_: Swift.Double) -> Swift.String
 static func MonitorReferenceCopy.state(saving: Swift.Bool, hasReference: Swift.Bool) -> Swift.String
 static func MonitorReferenceLayout.fraction(at: CoreFoundation.CGPoint, in: CoreFoundation.CGRect, clockwiseTurns: Swift.Int) -> Swift.Double
 static func MonitorReferenceLayout.matches(saved: Swift.Double, live: Swift.Double) -> Swift.Bool
 static func MonitorReferenceLayout.splitRect(in: CoreFoundation.CGRect, fraction: Swift.Double, clockwiseTurns: Swift.Int, referenceOnRight: Swift.Bool) -> CoreFoundation.CGRect
+static func MonitorReferenceTapAction.resolve(hasReference: Swift.Bool, compatible: Swift.Bool, canCapture: Swift.Bool, saving: Swift.Bool) -> MonitorReferenceTapAction
 static func MonitorScopeCanvasSlot.forSize(width: Swift.Double, height: Swift.Double) -> MonitorScopeCanvasSlot
 static func MonitorScopeChromeAvoidance.resolve(_: MonitorScopePoint, width: Swift.Double, height: Swift.Double, bottomExtent: Swift.Double, avoiding: [MonitorRect], gap: Swift.Double, clamp: (MonitorScopePoint) -> MonitorScopePoint) -> MonitorScopePoint
+static func MonitorScopeOpacity.fromPersisted(_: Swift.Int?) -> MonitorScopeOpacity
 static func MonitorScopePanelOptions.clampedScale(_: Swift.Double) -> Swift.Double
+static func MonitorScopeSizing.pinched(from: Swift.Double, magnification: Swift.Double) -> Swift.Double
 static func MonitorScopeSizing.scale(portrait: Swift.Bool, tablet: Swift.Bool, preferred: Swift.Double?) -> Swift.Double
 static func MonitorSettingsCardMetrics.contentOriginY(titleLineHeight: Swift.Double) -> Swift.Double
 static func MonitorSideRailPlan.showsLock(visible: Swift.Bool, interfaceLocked: Swift.Bool) -> Swift.Bool
@@ -1153,6 +1215,8 @@ static func MonitorZoomPresets.rampLabel(_: Swift.Double) -> Swift.String
 static func MonitorZoomRulerScale.readout(_: Swift.Double) -> Swift.String
 static func MonitorZoomRulerScale.tick(_: Swift.Double) -> Swift.Int
 static func MonitorZoomScale.minorTickPositions() -> [Swift.Double]
+static func MultiviewPresentationLayout.picture(in: MonitorRect, fill: Swift.Bool, aspect: Swift.Double) -> MonitorRect
+static func MultiviewPresentationLayout.positions(_: [Swift.Int], slots: Swift.Int) -> [Swift.Int]
 static func StartupContentLayout.fit(viewportWidth: Swift.Double, viewportHeight: Swift.Double, safeArea: MonitorEdgeInsets) -> StartupContentLayout
 static func StartupDiscoveryPrimaryAction.resolve(hasSelectedCamera: Swift.Bool, isBusy: Swift.Bool, isKnownCamera: Swift.Bool) -> StartupDiscoveryPrimaryAction
 static func StartupLayoutMargins.content(for: MonitorEdgeInsets, compact: Swift.Bool) -> MonitorEdgeInsets
@@ -1257,11 +1321,29 @@ static let MonitorDialHaptic.coarseLimit: Swift.Int
 static let MonitorDrumSelection.pointsPerValue: Swift.Double
 static let MonitorEdgeInsets.zero: MonitorEdgeInsets
 static let MonitorFeedLayout.aspectRatio: Swift.Double
+static let MonitorGridOption.fourByFourFractions: [Swift.Double]
+static let MonitorGridOption.fourByFourTitle: Swift.String
+static let MonitorGuideCustomRatio.help: Swift.String
+static let MonitorGuideCustomRatio.range: Swift.ClosedRange<Swift.Double>
+static let MonitorGuideCustomRatio.standard: Swift.Double
+static let MonitorGuideSafeAreas.legacyActionPercent: Swift.Int
+static let MonitorGuideSafeAreas.legacyTitlePercent: Swift.Int
 static let MonitorGuideSafeAreas.percentRange: Swift.ClosedRange<Swift.Int>
+static let MonitorGuideSafeAreas.revision: Swift.Int
 static let MonitorGuideSafeAreas.sizeHelp: Swift.String
 static let MonitorGuideSafeAreas.standard: MonitorGuideSafeAreas
 static let MonitorGuideSafeAreas.standardActionPercent: Swift.Int
 static let MonitorGuideSafeAreas.standardTitlePercent: Swift.Int
+static let MonitorGuideStyle.frameScaleHelp: Swift.String
+static let MonitorGuideStyle.frameScaleSteps: [Swift.Int]
+static let MonitorGuideStyle.maskOpacityHelp: Swift.String
+static let MonitorGuideStyle.maskOpacitySteps: [Swift.Int]
+static let MonitorGuideStyle.opacityHelp: Swift.String
+static let MonitorGuideStyle.opacitySteps: [Swift.Int]
+static let MonitorGuideStyle.standard: MonitorGuideStyle
+static let MonitorGuideStyle.standardFrameScale: Swift.Int
+static let MonitorGuideStyle.standardMaskOpacity: Swift.Int
+static let MonitorGuideStyle.standardOpacity: Swift.Int
 static let MonitorHistogramOptions.brightnessRange: Swift.ClosedRange<Swift.Int>
 static let MonitorHistogramOptions.default: MonitorHistogramOptions
 static let MonitorHistogramOptions.defaultBrightness: Swift.Int
@@ -1348,6 +1430,7 @@ static let MonitorPlaybackCopy.position: Swift.String
 static let MonitorPlaybackCopy.previousClip: Swift.String
 static let MonitorPlaybackCopy.realTime: Swift.String
 static let MonitorPlaybackCopy.restart: Swift.String
+static let MonitorPlaybackCopy.rotatePicture: Swift.String
 static let MonitorPlaybackCopy.share: Swift.String
 static let MonitorPlaybackCopy.shareTitle: Swift.String
 static let MonitorPlaybackCopy.showControls: Swift.String
@@ -1367,7 +1450,11 @@ static let MonitorReadoutTypography.labelSize: Swift.Double
 static let MonitorReadoutTypography.labelTracking: Swift.Double
 static let MonitorReadoutTypography.phoneValueSize: Swift.Double
 static let MonitorReadoutTypography.tabletValueSize: Swift.Double
+static let MonitorReferenceBlink.range: Swift.ClosedRange<Swift.Double>
+static let MonitorReferenceBlink.standard: Swift.Double
 static let MonitorReferenceCopy.blend: Swift.String
+static let MonitorReferenceCopy.blink: Swift.String
+static let MonitorReferenceCopy.blinkInterval: Swift.String
 static let MonitorReferenceCopy.cancel: Swift.String
 static let MonitorReferenceCopy.chipLabel: Swift.String
 static let MonitorReferenceCopy.divider: Swift.String
@@ -1409,6 +1496,10 @@ static let MonitorScopeChrome.telemetry: MonitorScopeChrome
 static let MonitorScopeChrome.tools: MonitorScopeChrome
 static let MonitorScopeChrome.values: MonitorScopeChrome
 static let MonitorScopeGuides.default: MonitorScopeGuides
+static let MonitorScopeGuides.middleBandHalfWidthIRE: Swift.Double
+static let MonitorScopeGuides.safeBorderIRE: Swift.Double
+static let MonitorScopeOpacity.default: MonitorScopeOpacity
+static let MonitorScopeSizing.range: Swift.ClosedRange<Swift.Double>
 static let MonitorSettingsCardMetrics.rowTitlePointSize: Swift.Double
 static let MonitorSettingsCardMetrics.titleContentGap: Swift.Double
 static let MonitorSettingsCardMetrics.titleMinHeight: Swift.Double
@@ -1519,6 +1610,7 @@ struct MonitorFocusAccessoryLayout: Equatable, Sendable
 struct MonitorFocusAccessoryMetrics: Equatable, Sendable
 struct MonitorGuideSafeArea: Equatable, Identifiable, Sendable
 struct MonitorGuideSafeAreas: Decodable, Encodable, Equatable, Sendable
+struct MonitorGuideStyle: Decodable, Encodable, Equatable, Sendable
 struct MonitorHistogramOptions: Decodable, Encodable, Equatable, MonitorScopePanelOptions, Sendable
 struct MonitorLaunchLayout: Equatable, Sendable
 struct MonitorLayoutRegion: Equatable, Sendable
@@ -1559,6 +1651,7 @@ struct MonitorReadoutSnapshot: Equatable, Hashable, Sendable
 struct MonitorReadoutValue<SourceIdentity where SourceIdentity : Swift.Hashable, SourceIdentity : Swift.Sendable>: Equatable, Sendable
 struct MonitorRect: Equatable, Sendable
 struct MonitorSafeArea: Equatable, Sendable
+struct MonitorScopeCalibrationBand: Equatable, Sendable
 struct MonitorScopeChrome: Equatable, ExpressibleByArrayLiteral, Hashable, OptionSet, RawRepresentable, Sendable, SetAlgebra
 struct MonitorScopeGuides: Decodable, Encodable, Equatable, Sendable
 struct MonitorScopePoint: Equatable, Sendable
@@ -1862,7 +1955,13 @@ var MonitorGuideSafeAreas.actionSafe: Swift.Bool
 var MonitorGuideSafeAreas.drawn: [MonitorGuideSafeArea]
 var MonitorGuideSafeAreas.titlePercent: Swift.Int
 var MonitorGuideSafeAreas.titleSafe: Swift.Bool
+var MonitorGuideStyle.customRatio: Swift.Double
+var MonitorGuideStyle.frameScale: Swift.Int
+var MonitorGuideStyle.maskAlpha: Swift.Double
+var MonitorGuideStyle.maskOpacity: Swift.Int
+var MonitorGuideStyle.opacity: Swift.Int
 var MonitorHistogramOptions.crushClipCompensation: OpenCineMedia.MonitorCrushClipCompensation
+var MonitorHistogramOptions.guides: MonitorScopeGuides
 var MonitorHistogramOptions.hasCustomScale: Swift.Bool
 var MonitorHistogramOptions.scale: Swift.Double
 var MonitorHistogramOptions.storedCenter: MonitorScopeStoredCenter?
@@ -1880,6 +1979,10 @@ var MonitorLegalPage.id: Swift.String
 var MonitorLegalPage.title: Swift.String
 var MonitorLevelStyle.id: Swift.String
 var MonitorLevelStyle.title: Swift.String
+var MonitorLiveSwitchTool.accessibilityIdentifier: Swift.String
+var MonitorLiveSwitchTool.chipLabel: Swift.String
+var MonitorLiveSwitchTool.id: Swift.String
+var MonitorLiveSwitchTool.title: Swift.String
 var MonitorMediaContextMenu.Entry.destructive: Swift.Bool
 var MonitorMediaContextMenu.Entry.id: MonitorMediaContextMenu.Command
 var MonitorMediaContextMenu.commands: [MonitorMediaContextMenu.Command]
@@ -1937,9 +2040,15 @@ var MonitorSafeArea.bottom: Swift.Double
 var MonitorSafeArea.leading: Swift.Double
 var MonitorSafeArea.top: Swift.Double
 var MonitorSafeArea.trailing: Swift.Double
+var MonitorScopeCalibrationBand.kind: MonitorScopeCalibrationBand.Kind
+var MonitorScopeCalibrationBand.lowerIRE: Swift.Double
+var MonitorScopeCalibrationBand.upperIRE: Swift.Double
 var MonitorScopeGuides.clip: Swift.Bool
 var MonitorScopeGuides.crush: Swift.Bool
 var MonitorScopeGuides.middle: Swift.Bool
+var MonitorScopeOpacity.fraction: Swift.Double
+var MonitorScopeOpacity.id: Swift.Int
+var MonitorScopeOpacity.label: Swift.String
 var MonitorScopePanelOptions.hasCustomScale: Swift.Bool
 var MonitorScopePanelOptions.scale: Swift.Double
 var MonitorScopePanelOptions.storedCenter: MonitorScopeStoredCenter?
@@ -1959,6 +2068,7 @@ var MonitorScreenPresentation.panelsRaised: Swift.Bool
 var MonitorScreenPresentation.pictureWaiting: Swift.Bool
 var MonitorScreenPresentation.popupInteractive: Swift.Bool
 var MonitorScreenPresentation.powerMounted: Swift.Bool
+var MonitorScreenPresentation.recordingBorder: Swift.Bool
 var MonitorScreenPresentation.recovering: Swift.Bool
 var MonitorScreenPresentation.statusInteractive: Swift.Bool
 var MonitorScreenPresentation.statusMounted: Swift.Bool
@@ -1997,6 +2107,7 @@ var MonitorToolUsage.counts: [Swift.String : Swift.Int]
 var MonitorToolUsage.lastUsed: [Swift.String : Swift.Double]
 var MonitorToolUsage.scores: [Swift.String : Swift.Double]
 var MonitorTrafficLightsOptions.compensation: OpenCineMedia.MonitorCrushClipCompensation
+var MonitorTrafficLightsOptions.display: OpenCineMedia.MonitorTrafficLightsDisplay?
 var MonitorTrafficLightsOptions.position: MonitorScopeStoredCenter?
 var MonitorTrafficLightsOptions.positionPortrait: MonitorScopeStoredCenter?
 var MonitorTrafficLightsOptions.scale: Swift.Double

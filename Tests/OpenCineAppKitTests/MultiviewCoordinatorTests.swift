@@ -671,6 +671,200 @@ import Testing
     }
 
     @available(macOS 14, *)
+    @Test func aCameraTheScannerStopsReportingLeavesTheAddList() async throws {
+        let stage = Fixture()
+        stage.scanner.sightingLifetime = .seconds(10)
+        await stage.configure()
+        let c = stage.coordinator
+        await until { stage.scanner.scanning }
+        let quiet = FakeStationCamera(name: "Camera Quiet")
+        let steady = FakeStationCamera(name: "Camera Steady")
+        stage.scanner.see(quiet)
+        stage.scanner.see(steady)
+        try await stage.tick(.seconds(6))
+        stage.scanner.see(steady)
+        #expect(c.found == [quiet, steady], "inside its lifetime a sighting stays listed")
+        try await stage.tick(.seconds(5))
+        await until { c.found == [steady] }
+        #expect(c.pickerRows().map(\.title) == ["Camera Steady"], "no row for a quiet camera")
+        stage.scanner.see(quiet)
+        #expect(c.found == [steady, quiet], "a camera seen again comes back")
+        c.stop()
+    }
+
+    @available(macOS 14, *)
+    @Test func aScannerWithoutALifetimeKeepsItsCamerasListed() async throws {
+        let stage = Fixture()
+        await stage.configure()
+        await until { stage.scanner.scanning }
+        let camera = FakeStationCamera(name: "Camera A")
+        stage.scanner.see(camera)
+        try await stage.tick(.seconds(60))
+        try await stage.tick(.seconds(1))
+        #expect(stage.coordinator.found == [camera])
+        stage.coordinator.stop()
+    }
+
+    @available(macOS 14, *)
+    @Test func reconnectLastCamerasReopensTheClosedStagesCamerasFoundNearby() async {
+        let first = Fixture()
+        await first.configure()
+        let a = FakeStationCamera(name: "Camera A")
+        let b = FakeStationCamera(name: "Camera B")
+        first.links[0].place(a, at: "192.168.1.12")
+        first.links[2].place(b, at: "192.168.1.13")
+        await first.coordinator.add(a, slot: 0)
+        await first.coordinator.add(b, slot: 2)
+        first.coordinator.toggleLUT(slot: 2)
+        #expect(await first.coordinator.closeStage())
+
+        let second = Fixture(saved: first.journal)
+        await second.configure()
+        let c = second.coordinator
+        #expect(c.members.allSatisfy { $0.camera == nil }, "the stage still opens empty")
+        #expect(c.lastCamerasFound == 0, "nothing to reconnect before discovery finds it")
+        await until { second.scanner.scanning }
+        second.scanner.see(FakeStationCamera(name: "Camera C"))
+        second.scanner.see(b)
+        #expect(c.lastCamerasFound == 1)
+        second.scanner.see(a)
+        #expect(c.lastCamerasFound == 2, "only remembered cameras count")
+        second.links[0].place(a, at: "192.168.1.12")
+        second.links[2].place(b, at: "192.168.1.13")
+        #expect(c.reconnectLastCameras() == 2)
+        await until { c.members[0].publishing && c.members[2].publishing }
+        #expect(c.members[0].camera == a && c.members[2].camera == b, "each in its remembered slot")
+        #expect(second.links[2].opens.first?.address == "192.168.1.13", "its last address first")
+        #expect(c.members[0].lutEnabled && !c.members[2].lutEnabled, "Auto LUT choices come back")
+        #expect(second.commissioner.connects.count == 2, "through the same add as the Add list")
+        #expect(c.lastCamerasFound == 0)
+        c.stop()
+    }
+
+    @available(macOS 14, *)
+    @Test func reconnectLastCamerasIntoSideBySideKeepsEveryCameraOnATile() async {
+        let slots = [0, 2, 3]
+        let bodies = slots.map { FakeStationCamera(name: "Body \($0)") }
+        let remembered = zip(slots, bodies).map { slot, body in
+            MultiviewStageJournal.Camera(
+                slot: slot, id: body.id, name: body.name, address: "192.168.1.2\(slot)",
+                experimental: false, lutEnabled: false)
+        }
+        let stage = Fixture(
+            saved: .init(
+                ssid: "Previous network", hotspot: false, layout: "Side by side", focusedIndex: 0,
+                cameras: remembered, returnedToCameraWiFi: true))
+        await stage.configure()
+        let c = stage.coordinator
+        #expect(c.presentation.layout == .sideBySide)
+        await until { stage.scanner.scanning }
+        for (slot, body) in zip(slots, bodies) {
+            stage.scanner.see(body)
+            stage.links[slot].place(body, at: "192.168.1.2\(slot)")
+        }
+        #expect(c.reconnectLastCameras() == 3)
+        await until { slots.allSatisfy { c.members[$0].publishing } }
+        #expect(c.presentation.layout == .grid, "three cameras do not fit side by side")
+        #expect(Set(c.presentation.shownSlots).isSuperset(of: slots))
+        c.stop()
+    }
+
+    @available(macOS 14, *)
+    @Test func reconnectLastCamerasTakesTheFirstFreeTileInTheOperatorsOrder() async {
+        let body = FakeStationCamera(name: "Body A")
+        let other = FakeStationCamera(name: "Body C")
+        let stage = Fixture(
+            saved: .init(
+                ssid: "Previous network", hotspot: false, layout: "2 × 2 grid", focusedIndex: 0,
+                cameras: [
+                    .init(
+                        slot: 0, id: body.id, name: body.name, address: "192.168.1.12",
+                        experimental: false, lutEnabled: false)
+                ], returnedToCameraWiFi: true))
+        await stage.configure()
+        let c = stage.coordinator
+        c.presentation.move(3, to: 0)
+        #expect(c.presentation.order == [3, 1, 2, 0])
+        // Its remembered slot is taken by a camera added by hand.
+        stage.links[0].place(other, at: "192.168.1.14")
+        await c.add(other, slot: 0)
+        #expect(c.members[0].publishing)
+        await until { stage.scanner.scanning }
+        stage.scanner.see(body)
+        stage.links[3].place(body, at: "192.168.1.12")
+        #expect(c.reconnectLastCameras() == 1)
+        await until { c.members[3].publishing }
+        #expect(c.members[3].camera == body, "the first tile is slot 3 now")
+        c.stop()
+    }
+
+    @available(macOS 14, *)
+    @Test func reconnectLastCamerasWaitsUntilARememberedCameraIsSeenNotOnlyListed() async {
+        let body = FakeStationCamera(name: "Body A")
+        let remembered = MultiviewStageJournal.Camera(
+            slot: 0, id: body.id, name: body.name, address: "", experimental: false, lutEnabled: true)
+        let stage = Fixture(
+            saved: .init(
+                ssid: "Previous network", hotspot: false, layout: "Grid", focusedIndex: 0,
+                cameras: [remembered], returnedToCameraWiFi: true))
+        stage.scanner.sightingLifetime = .seconds(20)
+        await stage.configure()
+        let c = stage.coordinator
+        await until { stage.scanner.scanning }
+        stage.scanner.see(FakeStationCamera(id: body.id, name: "Saved Body A"))
+        #expect(c.pickerRows().count == 1, "a saved setup is listed")
+        #expect(c.lastCamerasFound == 0, "but it may be off: nothing to reconnect yet")
+        stage.scanner.see(body)
+        #expect(c.found == [body], "a repeating scanner keeps its latest report")
+        #expect(c.lastCamerasFound == 1)
+        c.stop()
+    }
+
+    @available(macOS 14, *)
+    @Test func reconnectLastCamerasRemembersThroughAStageThatAddedNone() async {
+        let remembered = journalCamera(slot: 1)
+        let stage = Fixture(
+            saved: .init(
+                ssid: "Previous network", hotspot: false, layout: "Grid", focusedIndex: 0,
+                cameras: [remembered], returnedToCameraWiFi: true))
+        await stage.configure()
+        #expect(stage.journal?.cameras == [], "this stage has no cameras yet")
+        #expect(stage.journal?.remembered == [remembered])
+        #expect(await stage.coordinator.closeStage())
+        let next = Fixture(saved: stage.journal)
+        next.coordinator.start()
+        #expect(next.coordinator.rememberedCameras == [remembered])
+        next.coordinator.stop()
+    }
+
+    @available(macOS 14, *)
+    @Test func reconnectLastCamerasWithoutACommissionerExpectsTheProvenIdentity() async {
+        let body = FakeStationCamera(name: "Body A", sightedAt: "192.168.1.13")
+        let remembered = MultiviewStageJournal.Camera(
+            slot: 1, id: body.id, name: body.name, identity: body.identity, address: "192.168.1.13",
+            experimental: false, lutEnabled: true)
+        let stage = Fixture(
+            saved: .init(
+                ssid: "Previous network", hotspot: false, layout: "Grid", focusedIndex: 0,
+                cameras: [remembered], returnedToCameraWiFi: true),
+            commissioner: false, discoversByProbe: false)
+        await stage.configure()
+        let c = stage.coordinator
+        await until { stage.scanner.scanning }
+        stage.scanner.see(body)
+        stage.links[1].place(FakeStationCamera(name: "Body Z"), at: "192.168.1.13")
+        #expect(c.reconnectLastCameras() == 1)
+        await until { c.members[1].failureMessage != nil }
+        #expect(stage.links[1].opens.first?.expecting == body.identity, "only Body A opens there")
+        #expect(!c.members[1].publishing)
+        stage.links[1].place(body, at: "192.168.1.13")
+        await c.reconnect(slot: 1)
+        #expect(c.members[1].publishing)
+        #expect(stage.links[1].opens.allSatisfy { $0.expecting == body.identity }, "Reconnect checks it too")
+        c.stop()
+    }
+
+    @available(macOS 14, *)
     @Test func withoutACommissionerTheCameraOpensAtItsSightingAndKeepsItsProvenIdentity() async {
         let stage = Fixture(commissioner: false, discoversByProbe: false)
         await stage.configure()
@@ -1202,6 +1396,44 @@ import Testing
     }
 
     @available(macOS 14, *)
+    @Test func aTileCarriesItsRecordingToneAndAudioAndTheToolsFollowTheHost() async {
+        let stage = Fixture()
+        let c = stage.coordinator
+        c.members[0].camera = FakeStationCamera(name: "Camera A")
+        c.members[1].camera = FakeStationCamera(name: "Camera B")
+        let levels = AudioLevels(left: .init(level: -12, peak: -6), right: .init(level: -40))
+        stage.host.readings[0] = MultiviewTileReadings(
+            name: "Wide", format: "3840×2160 · 25p · N-RAW", hasPicture: true, tone: "N-Log",
+            audio: levels)
+        stage.host.readings[1] = MultiviewTileReadings(name: "Close", hasPicture: true, tone: "SDR")
+        #expect(c.stageTile(0)?.formatLine == "3840×2160 · 25p · N-RAW · N-Log")
+        #expect(c.stageTile(0)?.audio == levels)
+        #expect(c.stageTile(1)?.formatLine == "SDR", "a tone alone still shows")
+        #expect(c.stageTile(1)?.audio == nil, "no levels, no meter")
+        #expect(c.toolAvailability == MultiviewToolAvailability(), "FALSE and AUDIO need the app")
+        stage.host.falseColor = true
+        stage.host.audio = true
+        #expect(
+            c.toolAvailability
+                == MultiviewToolAvailability(falseColorSlots: [0, 1], audioSlots: [0, 1]))
+    }
+
+    @available(macOS 14, *)
+    @Test func falseColorIsOneStageSwitchTheAppRepaints() async {
+        let stage = Fixture()
+        let c = stage.coordinator
+        var saved: MultiviewStagePreferences?
+        c.presentation.attachPersistence(load: { nil }, save: { saved = $0; return true })
+        #expect(!c.presentation.falseColor)
+        c.toggleFalseColor()
+        #expect(c.presentation.falseColor && saved?.falseColor == true)
+        #expect(stage.host.falseColorChanges == 1)
+        c.toggleFalseColor()
+        #expect(!c.presentation.falseColor && saved?.falseColor == false)
+        #expect(stage.host.falseColorChanges == 2)
+    }
+
+    @available(macOS 14, *)
     @Test func controlsWaitForWhatOnlyTheAppAdmits() async {
         let stage = Fixture()
         let (c, _, member) = await stage.liveMember()
@@ -1287,9 +1519,15 @@ private final class RecordingHost: MultiviewHost {
     var edits = false
     var admits = true
     var guidance: String?
+    var falseColor = false
+    var audio = false
+    var falseColorChanges = 0
 
     var pickerGuidance: String? { guidance }
     var appliesAutoLUT: Bool { autoLUT }
+    var rendersFalseColor: Bool { falseColor }
+    var reportsAudioLevels: Bool { audio }
+    func falseColorChanged() { falseColorChanges += 1 }
     var editsCameraSettings: Bool { edits }
     func readings(slot: Int) -> MultiviewTileReadings? { readings[slot] }
     func lutChanged(slot: Int) { lutChanges.append(slot) }
@@ -1340,7 +1578,8 @@ private final class Fixture {
             qualification: { camera, _ -> MulticamQualification in
                 camera.name.hasPrefix("Unqualified") ? .refused(.unsupportedConfiguration) : .qualified
             },
-            hasPreview: { !$0.name.hasPrefix("NoPreview") })
+            hasPreview: { !$0.name.hasPrefix("NoPreview") },
+            seenNearby: { !$0.name.hasPrefix("Saved") })
         let commissioning: (any StationCommissioner<FakeStationCamera>)? =
             withCommissioner ? commissioner : nil
         let describe: @MainActor (FakeStationCamera) -> StationCameraRecord = { $0.record }

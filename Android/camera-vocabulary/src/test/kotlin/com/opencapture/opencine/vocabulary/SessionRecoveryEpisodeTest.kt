@@ -32,6 +32,8 @@ class SessionRecoveryEpisodeTest {
         var stage: Stage? = null
         var sourceAtMs: Long? = null
         var presentedAtMs: Long? = null
+        var cameraRecording = false
+        var refusedWhileRecording = false
         var connects = 0
         val cleanups = mutableListOf<Cleanup>()
         val published = mutableListOf<SessionRecoveryEpisode.Snapshot>()
@@ -51,7 +53,9 @@ class SessionRecoveryEpisodeTest {
             )
 
         override fun observe() =
-            SessionRecoveryEpisode.Observation(owns, progress, stage, sourceAtMs, presentedAtMs)
+            SessionRecoveryEpisode.Observation(
+                owns, progress, stage, sourceAtMs, presentedAtMs, cameraRecording, refusedWhileRecording,
+            )
 
         override fun cleanup(kind: Cleanup, attempt: SessionRecoveryEpisode.Attempt) {
             cleanups += kind
@@ -514,5 +518,118 @@ class SessionRecoveryEpisodeTest {
         host.episode.resume()
         runCurrent()
         assertEquals(1, host.connects)
+    }
+
+    /**
+     * #429: a body recording a movie refuses a new session until the take ends (Nikon OpenSession
+     * Access_Denied). That refusal never counts, never spends the budget, and the episode asks
+     * again at the slow recording cadence until the take ends.
+     */
+    @Test
+    fun `a camera refusing a session while recording holds without spending the budget`() = runTest {
+        val host = host()
+        host.cameraRecording = true
+        host.refusedWhileRecording = true
+        host.admits = false
+        assertTrue(host.begin())
+        assertTrue(host.published.first().cameraRecording, "the drop shows the recording copy")
+        runCurrent()
+        assertEquals(1, host.connects)
+        advanceTimeBy(SessionRecoveryPolicy.RECORDING_PROBE_MS + 1)
+        runCurrent()
+        assertEquals(2, host.connects, "the next ask waits the recording cadence, not a backoff")
+        host.episode.pause()
+        host.episode.resume()
+        advanceTimeBy(600_000)
+        runCurrent()
+        assertEquals(SessionRecoveryUi.Retrying(1, 8), host.state)
+        assertTrue(host.episode.snapshot.value.cameraRecording)
+        assertFalse(host.episode.snapshot.value.reconnecting)
+        assertFalse(Cleanup.BUDGET_EXHAUSTED in host.cleanups, "the take outlasts the budget")
+        // The take ends: the next ask opens the session and the picture comes back.
+        host.cameraRecording = false
+        host.refusedWhileRecording = false
+        host.admits = true
+        val connects = host.connects
+        advanceTimeBy(SessionRecoveryPolicy.RECORDING_PROBE_MS)
+        runCurrent()
+        assertEquals(connects + 1, host.connects)
+        advanceTimeBy(1_000)
+        host.present()
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals(SessionRecoveryUi.Idle, host.state)
+        assertFalse(host.episode.snapshot.value.cameraRecording)
+    }
+
+    @Test
+    fun `the budget runs again when the camera stops answering that it records`() = runTest {
+        val host = host()
+        host.refusedWhileRecording = true
+        host.admits = false
+        assertTrue(host.begin())
+        assertFalse(host.published.first().cameraRecording)
+        advanceTimeBy(20_000)
+        runCurrent()
+        assertTrue(host.episode.snapshot.value.cameraRecording)
+        val refused = host.connects
+        // Out of range now: no answer at all, so attempts count against the remaining budget.
+        host.refusedWhileRecording = false
+        advanceTimeBy(SessionRecoveryPolicy.RECORDING_PROBE_MS)
+        runCurrent()
+        assertEquals(refused + 1, host.connects)
+        assertFalse(host.episode.snapshot.value.cameraRecording)
+        advanceTimeBy(40_000)
+        runCurrent()
+        assertEquals(SessionRecoveryUi.WaitingForOperator(8), host.state)
+        assertEquals(refused + 8, host.connects)
+    }
+
+    @Test
+    fun `recording at the drop shows the copy but an unanswered dial still counts`() = runTest {
+        val host = host()
+        host.cameraRecording = true
+        host.admits = false
+        assertTrue(host.begin())
+        assertTrue(host.episode.snapshot.value.cameraRecording)
+        advanceTimeBy(40_000)
+        runCurrent()
+        assertEquals(SessionRecoveryUi.WaitingForOperator(8), host.state)
+        assertEquals(8, host.connects, "a camera that never answers ends at the operator, as before")
+        assertTrue(host.episode.snapshot.value.cameraRecording)
+    }
+
+    /** The remaining budget after the hold: it restarts where it stopped, not from zero. */
+    @Test
+    fun `a recording hold keeps the budget left when it began`() = runTest {
+        val host = host(attemptMs = 1_000_000)
+        val gate = CompletableDeferred<Unit>()
+        host.onConnect = { gate.await() }
+        assertTrue(host.begin())
+        advanceTimeBy(60_000)
+        runCurrent()
+        // The admitted attempt ends refused while recording, 60 s into the budget.
+        host.refusedWhileRecording = true
+        host.progress = Progress.FAILED
+        host.onConnect = null
+        gate.complete(Unit)
+        runCurrent()
+        advanceTimeBy(600_000)
+        runCurrent()
+        assertIs<SessionRecoveryUi.Retrying>(host.state)
+        // The camera stops answering: 120 s of budget are left.
+        host.refusedWhileRecording = false
+        host.admits = false
+        advanceTimeBy(SessionRecoveryPolicy.RECORDING_PROBE_MS)
+        runCurrent()
+        val released = testScheduler.currentTime
+        host.admits = true
+        host.onConnect = { CompletableDeferred<Unit>().await() }
+        advanceTimeBy(SessionRecoveryPolicy.AUTOMATIC_RECOVERY_BUDGET_MS - 60_000 - 1 - (testScheduler.currentTime - released))
+        runCurrent()
+        assertIs<SessionRecoveryUi.Retrying>(host.state)
+        advanceTimeBy(2)
+        runCurrent()
+        assertIs<SessionRecoveryUi.WaitingForOperator>(host.state)
     }
 }
