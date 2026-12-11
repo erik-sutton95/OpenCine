@@ -488,4 +488,28 @@ class NikonTakeOverRecoveryTest {
         assertEquals(null, NikonTakeOverRecovery.holder(1, pause = {}) { asks += 1; null })
         assertEquals(NikonTakeOverRecovery.FIRST_ATTEMPT_ASKS, asks)
     }
+
+    /**
+     * Issue #444 (Swift twin `thePairingCodeShowsWhileTheOperatorConfirmsOnTheCamera`): the app
+     * accepts the pairing request itself, so the body's Confirm is the real gate, and the code the
+     * camera shows is on the card for the operator to match.
+     */
+    @Test
+    fun thePairingCodeShowsWhileTheOperatorConfirmsOnTheCamera() {
+        for (phase in listOf(NikonConnectionPhase.PAIRING, NikonConnectionPhase.CONFIRM_ON_CAMERA)) {
+            val detail = NikonIntegration.defaultText(phase, "Nikon ZR", pairingCode = "4821")
+            assertTrue("4821" in detail, detail)
+            assertTrue("Nikon ZR" in detail, detail)
+        }
+        assertTrue("reconnect" in NikonIntegration.defaultText(NikonConnectionPhase.CONFIRM_ON_CAMERA, "Nikon ZR", "4821"))
+
+        val plain = NikonIntegration.defaultText(NikonConnectionPhase.CONFIRM_ON_CAMERA, "Nikon ZR")
+        for (missing in listOf(null, "", "  ")) {
+            assertEquals(plain, NikonIntegration.defaultText(NikonConnectionPhase.CONFIRM_ON_CAMERA, "Nikon ZR", missing))
+        }
+        assertEquals(
+            "Establishing a secure link with Nikon ZR.",
+            NikonIntegration.defaultText(NikonConnectionPhase.HANDSHAKING, "Nikon ZR", "4821"),
+        )
+    }
 }
