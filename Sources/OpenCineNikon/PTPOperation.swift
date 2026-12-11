@@ -107,6 +107,12 @@ public enum PTPOperationCode: UInt16, Sendable {
     case deviceReady = 0x90C8
     case getEvent = 0x90C7
     case getEventEx = 0x941C
+    /// One Picture Control's DataSet: p1 item, p2 0 current / 1 default, p3 0 photo / 1 video
+    /// menu (Nikon MTP spec, ZR). Older bodies (Z6, Z6II, Z fc) have only this one.
+    case getPicCtrlData = 0x90CC
+    /// Every registered Picture Control at once: p1 0xFFFFFFFF, p2 0 photo / 1 video menu
+    /// (Nikon MTP spec, ZR).
+    case getPicCtrlDataList = 0x9443
 }
 
 /// Vendor PTP device-property codes referenced by the core.
@@ -273,6 +279,9 @@ public enum PTPPropertyCode: UInt32, Sendable {
     /// Photo image area (`CaptureAreaCrop`, UINT8) — FX/DX/1:1/16:9 sensor crop.
     case captureAreaCrop = 0xD030
     case activePicCtrlItem = 0xD200
+    /// The video menu's Picture Control (UINT16): the photo values plus 100 = Same as photo.
+    /// ZR refuses it with N-Log or HLG tone and in R3D NE (Nikon MTP spec, ZR).
+    case movieActivePicCtrlItem = 0xD237
     // Stills WB colour temperature + per-mode fine-tune pads (photo WB popup parity with
     // the movie popup; same 13×13 tune-grid encoding). [verify-on-HW]
     case wbTuneAuto = 0xD017

@@ -157,6 +157,56 @@
                 ])
         }
 
+        @Test func pictureControlNamesComeFromOneListCallWhereTheBodyHasIt() async throws {
+            let transport = ObjectTransport(operations: [.getPicCtrlDataList, .getPicCtrlData])
+            let session = try await establish(transport)
+            defer { session.close() }
+            await transport.scriptPictureControlList(Self.list(item: 203, name: "MY LOOK"))
+            await transport.clear()
+            let names = await session.readPictureControlNames(video: true)
+            #expect(names?.names == [203: "MY LOOK"])
+            let calls = await transport.calls
+            #expect(calls.map(\.operation) == [.getPicCtrlDataList])
+            #expect(calls.first?.parameters == [0xFFFF_FFFF, 1])
+        }
+
+        @Test func pictureControlNamesFallBackToOneSlotAtATime() async throws {
+            let transport = ObjectTransport(operations: [.getPicCtrlData])
+            let session = try await establish(transport)
+            defer { session.close() }
+            await transport.scriptPictureControl(item: 202, dataSet: Self.dataSet(base: 1, name: "FILM"))
+            await transport.scriptPictureControl(item: 204, dataSet: Self.dataSet(base: 0, name: "OLD"))
+            await transport.clear()
+            let names = await session.readPictureControlNames(video: false)
+            #expect(names?.names == [202: "FILM"])
+            let calls = await transport.calls
+            #expect(calls.allSatisfy { $0.operation == .getPicCtrlData })
+            #expect(calls.map(\.parameters) == (201...209).map { [UInt32($0), 0] })
+            await transport.clear()
+            _ = await session.readPictureControlNames(video: true)
+            #expect(await transport.calls.first?.parameters == [201, 0, 1])
+        }
+
+        @Test func aBodyWithNeitherOperationKeepsTheNumberedLabels() async throws {
+            let transport = ObjectTransport(operations: [.getObjectSize])
+            let session = try await establish(transport)
+            defer { session.close() }
+            await transport.clear()
+            #expect(await session.readPictureControlNames(video: false) == nil)
+            #expect(await transport.calls.isEmpty)
+        }
+
+        private static func dataSet(base: UInt16, name: String) -> [UInt8] {
+            let ascii = Array(name.utf8)
+            return ByteCoding.uint16LE(base) + ascii + [UInt8](repeating: 0, count: 34 - ascii.count)
+        }
+
+        private static func list(item: UInt16, name: String) -> Data {
+            let body = ByteCoding.uint16LE(item) + dataSet(base: 1, name: "X") + dataSet(base: 1, name: name)
+            return Data(
+                ByteCoding.uint32LE(1) + ByteCoding.uint16LE(UInt16(body.count + 2)) + body)
+        }
+
         private func establish(_ transport: ObjectTransport) async throws -> NativeCameraSession {
             try await NativeCameraSession.establish(
                 transport: transport, host: "usb:SIMULATED-transfer", cameraName: "SIMULATED",
@@ -184,6 +234,12 @@
             describeFailed = false
         }
         func failDescribe() { describeFailed = true }
+        private var pictureControlList: Data?
+        private var pictureControls: [UInt32: Data] = [:]
+        func scriptPictureControlList(_ data: Data) { pictureControlList = data }
+        func scriptPictureControl(item: UInt32, dataSet: [UInt8]) {
+            pictureControls[item] = Data(dataSet)
+        }
         private(set) var calls: [Call] = []
         init(operations: [PTPOperationCode], size: UInt64 = 100, sizePayload: Data? = nil) {
             self.operations = operations
@@ -207,6 +263,17 @@
                             ByteCoding.uint16LE(describeResponse)
                             + ByteCoding.uint32LE(transactionID ?? 1)),
                     data: describeData)
+            }
+            if operationCode == .getPicCtrlDataList || operationCode == .getPicCtrlData {
+                let data =
+                    operationCode == .getPicCtrlDataList
+                    ? pictureControlList : pictureControls[parameters.first ?? 0]
+                return PTPIPTransactionResult(
+                    operationResponse: try PTPOperationResponse(
+                        payloadBytes:
+                            ByteCoding.uint16LE(data == nil ? 0x2002 : 0x2001)
+                            + ByteCoding.uint32LE(transactionID ?? 1)),
+                    data: data ?? Data())
             }
             let response: PTPResponseCode =
                 operationCode == .getObjectSize && sizeRejected ? .unknown : .ok

@@ -380,6 +380,14 @@ extension PTPCameraPropertySnapshot {
     /// renders — same tiles, same bar, different readouts. Quality and image size live
     /// in the top bar, keeping this strip to shooting settings.
     public var photographyCaptureValues: [CameraValue] {
+        photographyCaptureValues(pictureControlNames: NikonPictureControlNames())
+    }
+
+    /// The photography strip with custom Picture Control slots shown by their stored names
+    /// (PROFILE reads "MY LOOK", not "Custom 3").
+    public func photographyCaptureValues(
+        pictureControlNames: NikonPictureControlNames
+    ) -> [CameraValue] {
         [
             CameraValue(label: "MODE", value: exposureMode ?? "—"),
             CameraValue(label: "ISO", value: iso.map(String.init) ?? "—"),
@@ -394,7 +402,9 @@ extension PTPCameraPropertySnapshot {
             CameraValue(label: "FOCUS", value: stillFocusMode ?? "—"),
             CameraValue(label: "WB", value: stillWhiteBalanceValue),
             CameraValue(label: "METER", value: meteringMode ?? "—"),
-            CameraValue(label: "PROFILE", value: compactPictureControlLabel ?? "—"),
+            CameraValue(
+                label: "PROFILE",
+                value: pictureControlNames.display(compactPictureControlLabel) ?? "\u{2014}"),
         ]
     }
 

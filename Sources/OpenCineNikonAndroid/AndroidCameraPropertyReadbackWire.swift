@@ -280,6 +280,11 @@ public struct AndroidCameraPropertyReadback: Equatable, Sendable {
     /// Why the body would refuse a record start now, decoded for this body from
     /// MovieRecProhibitionCondition; empty when it would record, nil before it was read.
     public let recordBlocks: [RecordBlock]?
+    /// Stored custom Picture Control names of the photo menu; the wire shows them in place of
+    /// "Custom n" for `pictureControl` and its options.
+    public let pictureControlNames: NikonPictureControlNames
+    /// The same for the video menu, applied to `moviePictureControl`.
+    public let moviePictureControlNames: NikonPictureControlNames
 
     /// Creates one semantic Android property-refresh readback.
     public init(
@@ -288,7 +293,9 @@ public struct AndroidCameraPropertyReadback: Equatable, Sendable {
         storage: PTPStorageInfo?,
         storageSlots: [AndroidCameraStorageSlot] = [],
         recordBlocks: [RecordBlock]? = nil,
-        controls: AndroidCameraControlCapabilities = .empty
+        controls: AndroidCameraControlCapabilities = .empty,
+        pictureControlNames: NikonPictureControlNames = NikonPictureControlNames(),
+        moviePictureControlNames: NikonPictureControlNames = NikonPictureControlNames()
     ) {
         self.result = result
         self.properties = properties
@@ -296,6 +303,8 @@ public struct AndroidCameraPropertyReadback: Equatable, Sendable {
         self.storageSlots = storageSlots
         self.recordBlocks = recordBlocks
         self.controls = controls
+        self.pictureControlNames = pictureControlNames
+        self.moviePictureControlNames = moviePictureControlNames
     }
 }
 
@@ -396,7 +405,13 @@ public enum AndroidCameraPropertyReadbackWire {
         append("exposureBias", value: properties.exposureBias, to: &fields)
         append("movieExposureBias", value: properties.movieExposureBias, to: &fields)
         append("shotsRemaining", value: properties.shotsRemaining.map(String.init), to: &fields)
-        append("pictureControl", value: properties.pictureControl, to: &fields)
+        append(
+            "pictureControl", value: readback.pictureControlNames.display(properties.pictureControl),
+            to: &fields)
+        append(
+            "moviePictureControl",
+            value: readback.moviePictureControlNames.display(properties.moviePictureControl),
+            to: &fields)
         append("imageArea", value: properties.imageArea?.label, to: &fields)
         append("rawCompression", value: properties.rawCompression, to: &fields)
         append("userModeProgram", value: properties.userModeProgram, to: &fields)
@@ -464,7 +479,9 @@ public enum AndroidCameraPropertyReadbackWire {
             "options.userModeProgram", values: controls.userModePrograms, to: &fields)
         appendOptions("options.drive", values: controls.driveModes, to: &fields)
         appendOptions("options.metering", values: controls.meteringModes, to: &fields)
-        appendOptions("options.pictureControl", values: controls.pictureControls, to: &fields)
+        appendOptions(
+            "options.pictureControl",
+            values: readback.pictureControlNames.display(controls.pictureControls), to: &fields)
         appendOptions("options.rawCompression", values: controls.rawCompressions, to: &fields)
         appendOptions("options.focusPunch", values: controls.focusPunchSteps, to: &fields)
         appendOptions(
