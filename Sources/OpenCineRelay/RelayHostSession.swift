@@ -128,7 +128,14 @@ public final class RelayHostSessionPeer: @unchecked Sendable {
     fileprivate var reader: RelayStreamBuffer?
     fileprivate var frameWrites: Set<UUID> = []
     fileprivate var stateWrites: Set<UUID> = []
+    fileprivate var receivedExtensions = false
     public init() {}
+}
+
+/// One published extension value and the peer revision it needs.
+private struct RelayHostExtension: Equatable {
+    let payload: Data
+    let minimumRevision: Int
 }
 
 /// A serial-executor host owns authorization, stream state, per-peer pressure, reconnect leases,
@@ -204,6 +211,7 @@ public final class RelayHostSession<Codec: RelayWireCodec>: @unchecked Sendable 
     private var passcode = ""
     private var allowsControl = true
     private var latestState: Codec.State?
+    private var extensions: [UInt8: RelayHostExtension] = [:]
     private var frameDepth: Int
     public init(
         codec: Codec, policy: RelayHostSessionPolicy,
@@ -302,6 +310,11 @@ public final class RelayHostSession<Codec: RelayWireCodec>: @unchecked Sendable 
             if let latestState, policy.introduction == .afterAuthorization || newlyAuthorized {
                 sendIntroductionState(latestState, to: peer)
             }
+            if policy.introduction == .afterAuthorization || newlyAuthorized
+                || !peer.receivedExtensions
+            {
+                sendExtensions(to: peer)
+            }
             if policy.sendsTokenOnHello { sendToken(to: peer) }
             peer.delivery.needsKeyframe = true
             publishAuthority()
@@ -376,6 +389,27 @@ public final class RelayHostSession<Codec: RelayWireCodec>: @unchecked Sendable 
         for peer in peers.values where current(peer) { sendState(state, to: peer) }
     }
     public func acceptLatest(state: Codec.State) { latestState = state }
+
+    /// Publishes the host's latest value of one extension message (a kind the profile lists
+    /// beyond the core kinds). Every authorized peer whose hello declared at least
+    /// `minimumRevision` receives it now and on each later join; older peers never do, so
+    /// their framing never meets a kind it does not know. Republishing identical bytes sends
+    /// nothing. The value outlives source retirement and ends with ``stop(reason:)``.
+    /// Returns false, sending nothing, for a core or unlisted kind.
+    @discardableResult public func publishExtension(
+        kind: UInt8, payload: Data, minimumRevision: Int
+    ) -> Bool {
+        guard codec.profile.isExtensionKind(kind), minimumRevision > 0 else { return false }
+        let value = RelayHostExtension(payload: payload, minimumRevision: minimumRevision)
+        guard extensions[kind] != value else { return true }
+        extensions[kind] = value
+        guard lifetime.active else { return true }
+        let wire = RelayStreamFraming.encode(kind: kind, payload: payload)
+        for peer in peers.values where current(peer) && admitsExtension(value, to: peer) {
+            onSend?(wire, peer.id, {})
+        }
+        return true
+    }
     public func broadcast(
         metadata: Codec.FrameMetadata, image: Data, admittedSource: UUID? = nil,
         jpegOnly: Bool = false
@@ -449,6 +483,7 @@ public final class RelayHostSession<Codec: RelayWireCodec>: @unchecked Sendable 
         let retired = lifetime.token
         control.resetSource()
         latestState = nil
+        extensions = [:]
         publishAuthority()
         for peer in Array(peers.values) {
             if let reason {
@@ -475,7 +510,9 @@ public final class RelayHostSession<Codec: RelayWireCodec>: @unchecked Sendable 
     }
     private func sendHello(to peer: RelayHostSessionPeer) {
         if let payload = try? codec.encodeHello(
-            .init(version: codec.profile.version, hostName: hostName, cameraName: cameraName))
+            .init(
+                version: codec.profile.version, hostName: hostName, cameraName: cameraName,
+                revision: codec.profile.declaredRevision))
         {
             onSend?(RelayStreamFraming.encode(kind: 1, payload: payload), peer.id, {})
         }
@@ -489,6 +526,19 @@ public final class RelayHostSession<Codec: RelayWireCodec>: @unchecked Sendable 
         }
     }
     private func broadcastTokens() { for peer in peers.values { sendToken(to: peer) } }
+    private func admitsExtension(_ value: RelayHostExtension, to peer: RelayHostSessionPeer)
+        -> Bool
+    {
+        peer.delivery.authorized && !peer.delivery.closing
+            && (peer.hello?.declaredRevision ?? 0) >= value.minimumRevision
+    }
+    private func sendExtensions(to peer: RelayHostSessionPeer) {
+        peer.receivedExtensions = true
+        for kind in extensions.keys.sorted() {
+            guard let value = extensions[kind], admitsExtension(value, to: peer) else { continue }
+            onSend?(RelayStreamFraming.encode(kind: kind, payload: value.payload), peer.id, {})
+        }
+    }
     private func sendState(_ state: Codec.State, to peer: RelayHostSessionPeer) {
         guard peer.delivery.admitState(maximumInFlight: policy.stateDepth) else { return }
         guard let payload = try? codec.encodeState(state) else {

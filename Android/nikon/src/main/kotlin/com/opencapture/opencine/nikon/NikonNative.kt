@@ -236,6 +236,24 @@ object NikonNative {
     /** The write response was OK, but authoritative property readback did not match. */
     const val CONTROL_COMMAND_READBACK_MISMATCH: Int = 6
 
+    /** The camera answered Device_Busy (or a release-busy code): trying again can work. */
+    const val CONTROL_COMMAND_REFUSED_BUSY: Int = 7
+
+    /** The camera's current mode or state forbids the write (Access_Denied, Invalid_Status). */
+    const val CONTROL_COMMAND_REFUSED_NOT_ALLOWED: Int = 8
+
+    /** Access_Denied while the body's Control lock readback is on for this setting. */
+    const val CONTROL_COMMAND_REFUSED_CONTROL_LOCKED: Int = 9
+
+    /** The camera does not accept the value (Invalid_DeviceProp_Value or _Format). */
+    const val CONTROL_COMMAND_REFUSED_VALUE: Int = 10
+
+    /** The camera does not support the property (DeviceProp_Not_Supported). */
+    const val CONTROL_COMMAND_REFUSED_UNSUPPORTED: Int = 11
+
+    /** Access_Denied for a value this body keeps on its dial until remote mode. */
+    const val CONTROL_COMMAND_REFUSED_DIAL_OWNED: Int = 12
+
     /** A focus command completed and the camera accepted its operation sequence. */
     const val FOCUS_COMMAND_ACCEPTED: Int = 0
 
@@ -308,6 +326,14 @@ object NikonNative {
     external fun sessionReadProperty(connectionOwner: Long, code: Int): String?
 
     /**
+     * The read-only capability scan of the owner's camera (DeviceInfo, vendor lists, one
+     * descriptor per property) as the text a diagnostics export carries. Reads nothing while
+     * [recording]. Null when no session is active. Blocking for up to the scan's budget; call
+     * from a background dispatcher.
+     */
+    external fun sessionCapabilityScan(connectionOwner: Long, recording: Boolean): String?
+
+    /**
      * Latest successful serialized PTP command round-trip duration. Native
      * returns NaN before a transaction and after disconnect; callers expose
      * that sentinel as null rather than fabricating latency.
@@ -362,6 +388,13 @@ object NikonNative {
     external fun sessionSetRecording(connectionOwner: Long, recording: Boolean): Int
 
     /**
+     * Why the owner's session's last record start was refused: the `recordBlocks` wire names
+     * (see [CameraPropertySnapshotWire.recordBlocks]), `none` when it gave no reason, or null with
+     * no session.
+     */
+    external fun sessionRecordRefusal(connectionOwner: Long): String?
+
+    /**
      * Fires one still release on the owner's session (photo mode). Returns a
      * `RECORDING_COMMAND_*` result; completion lands via [sessionPollStillRelease].
      */
@@ -381,6 +414,25 @@ object NikonNative {
     external fun sessionSetStillBurstBracket(connectionOwner: Long, active: Boolean): Int
 
     /**
+     * Enters remote mode and holds it for the session, so a dial body hands its dial values to the
+     * app; a burst bracket closing no longer leaves it. Returns the [sessionApplyControl] results.
+     */
+    external fun sessionHoldRemoteMode(connectionOwner: Long): Int
+
+    /**
+     * Starts the body's own open capture run (CaptureSort 1 interval timer, 2 focus shift).
+     * Non-negative: shots in the low 32 bits, seconds above. Negative: -1 no session, -2 busy,
+     * -3 no answer, `-(0x10000 + code)` for a body refusal. Blocking; call from IO.
+     */
+    external fun sessionStartOpenCapture(connectionOwner: Long, sort: Int): Long
+
+    /** Stops the body's open capture run: 0 stopped, -1/-2/-3 as above, else the raw refusal. */
+    external fun sessionStopOpenCapture(connectionOwner: Long): Int
+
+    /** `"<condition> <shots> <seconds>"` for the sort, or null without the operation. */
+    external fun sessionOpenCaptureInfo(connectionOwner: Long, sort: Int): String?
+
+    /**
      * One relative manual-focus drive with its classified outcome: 0 complete,
      * 1 end of travel, 2 amount too small, -1 no session, or
      * `0x10000 or responseCode` for a body refusal. Blocking; call from IO.
@@ -389,6 +441,12 @@ object NikonNative {
 
     /** Publishes a current-run stop before record-stop or teardown waits on any command lock. */
     external fun sessionRequestActiveFocusRackStop(connectionOwner: Long)
+
+    /**
+     * Starts the power zoom toward wide (1) or tele (2) at a menu speed (-5 to +5), or stops it
+     * (0). Returns a `FOCUS_COMMAND_*` code; accepted only says a PZ lens is mounted. Blocking.
+     */
+    external fun sessionPowerZoom(connectionOwner: Long, direction: Int, speed: Int): Int
 
     /** Snapshots the card's handle sets as the instant-review diff baseline. */
     external fun sessionSeedStillReviewBaseline(connectionOwner: Long): Int
@@ -430,6 +488,13 @@ object NikonNative {
      * PTP-IP/USB framing. Blocking; call from an IO dispatcher.
      */
     external fun sessionChangeAfArea(connectionOwner: Long, x: Int, y: Int): Int
+
+    /**
+     * [sessionChangeAfArea] with the operator's touch focus style
+     * ([TouchFocusStyle.nativeValue]), which the shared core applies with the body's focus mode
+     * to decide whether the tap also drives autofocus. Blocking; call from an IO dispatcher.
+     */
+    external fun sessionChangeAfAreaWithStyle(connectionOwner: Long, x: Int, y: Int, style: Int): Int
 
     /**
      * Recentres the AF area from current camera headers and focus properties,
@@ -727,7 +792,7 @@ object NikonNative {
     /**
      * Writes a 0–5 star rating and returns the camera-confirmed star count
      * after readback (`>= 0`); `-1` when the write can't be attempted or fails
-     * without a response; or the NEGATED raw PTP response code (e.g. `-0x2013`
+     * without a response; or the NEGATED raw PTP response code (e.g. `-0x200F`
      * for a state-based Access Denied) when the body refuses, so the caller can
      * name the refusal. See `ratingWriteResult`. Blocking; call from IO.
      */

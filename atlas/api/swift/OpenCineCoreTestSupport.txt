@@ -200,6 +200,7 @@ var FakeMultiviewFailure.errorDescription: Swift.String?
 var FakeMultiviewFailure.message: Swift.String
 var FakeNearbyScanner.ready: Swift.Bool
 var FakeNearbyScanner.scanning: Swift.Bool
+var FakeNearbyScanner.sightingLifetime: Swift.Duration?
 var FakeNearbyScanner.starts: Swift.Int
 var FakeNearbyScanner.stops: Swift.Int
 var FakePictureSource.descriptor: OpenCineCore.PictureSourceDescriptor

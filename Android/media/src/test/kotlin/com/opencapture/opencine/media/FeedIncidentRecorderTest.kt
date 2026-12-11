@@ -212,6 +212,43 @@ class FeedIncidentRecorderTest {
         assertNull(recorder.openHeader)
     }
 
+    @Test
+    fun `a failed connect is one exhausted incident carrying its class`() {
+        val recorder = FeedIncidentRecorder(makeIncidentId = { "inc-connect" })
+        recorder.beginSession(session())
+
+        val job = assertNotNull(recorder.noteConnectFailure(now = 3.0, failure = FeedIncidentConnectFailure.BUSY))
+
+        assertEquals(FeedIncidentPersistenceJob.Reason.OUTCOME, job.reason)
+        assertEquals(FeedIncidentKind.CONNECT_FAILED, job.bundle.header.kind)
+        assertEquals(FeedIncidentFailingStage.PACKET, job.bundle.header.failingStage)
+        assertEquals(FeedIncidentOutcome.EXHAUSTED, job.bundle.header.outcome)
+        assertEquals("busy", job.bundle.header.errorClass)
+        assertEquals(3.0, job.bundle.header.endedAtMonotonic)
+    }
+
+    @Test
+    fun `no session or an open incident records no connect failure`() {
+        assertNull(FeedIncidentRecorder().noteConnectFailure(now = 1.0, failure = FeedIncidentConnectFailure.TIMEOUT))
+        val recorder = FeedIncidentRecorder()
+        recorder.beginSession(session())
+        recorder.noteConnectFailure(now = 1.0, failure = FeedIncidentConnectFailure.TIMEOUT)
+        assertNull(recorder.noteConnectFailure(now = 2.0, failure = FeedIncidentConnectFailure.TIMEOUT))
+    }
+
+    /** The wire values are the Swift raw values, in the same order. */
+    @Test
+    fun `the connect failure vocabulary matches the shared core`() {
+        assertEquals(
+            listOf(
+                "rejectedInitiator", "busy", "connectionClosed", "timeout", "pairingUnavailable",
+                "savedProfileRequired", "unreachable", "cameraSilent", "refused", "other",
+            ),
+            FeedIncidentConnectFailure.entries.map { it.wire },
+        )
+        assertEquals(FeedIncidentKind.CONNECT_FAILED, FeedIncidentKind.fromWire("connectFailed"))
+    }
+
     private fun session() =
         FeedIncidentSessionContext(
             sessionId = "session-1",

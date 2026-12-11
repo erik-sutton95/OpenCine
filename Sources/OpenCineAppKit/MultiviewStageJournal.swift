@@ -53,11 +53,14 @@ public enum MultiviewStageJournal {
         public var pendingReset: [Camera]?
         public var returnedToCameraWiFi: Bool?
         public var fill: Bool?
+        /// The cameras of the last stage that had any, kept for Reconnect last cameras while this
+        /// stage's own `cameras` are still empty. Never reconnected without the operator.
+        public var remembered: [Camera]?
 
         public init(
             version: Int = 1, ssid: String, hotspot: Bool, layout: String, focusedIndex: Int,
             cameras: [Camera], pendingReset: [Camera]? = nil, returnedToCameraWiFi: Bool? = nil,
-            fill: Bool? = nil
+            fill: Bool? = nil, remembered: [Camera]? = nil
         ) {
             self.version = version
             self.ssid = ssid
@@ -68,14 +71,19 @@ public enum MultiviewStageJournal {
             self.pendingReset = pendingReset
             self.returnedToCameraWiFi = returnedToCameraWiFi
             self.fill = fill
+            self.remembered = remembered
         }
 
         /// The stage when it is safe to restore with `tileCount` tiles, else nil. A stage needs a
-        /// network unless it is only a cleanup ledger (no cameras, something left to reset).
+        /// network unless it is only a ledger (no cameras; something left to reset, or remembered
+        /// cameras). Remembered cameras that do not fit `tileCount` are dropped, not the stage.
         public func validated(tileCount: Int) -> Stage? {
             let cleanup = pendingReset ?? []
+            var stage = self
+            stage.remembered = remembered.map { Self.fitting($0, tileCount: tileCount) }
             guard version == 1,
-                !ssid.isEmpty || (cameras.isEmpty && !cleanup.isEmpty),
+                !ssid.isEmpty
+                    || (cameras.isEmpty && (!cleanup.isEmpty || !(stage.remembered ?? []).isEmpty)),
                 cameras.count <= tileCount,
                 (0..<tileCount).contains(focusedIndex),
                 Set(cameras.map(\.slot)).count == cameras.count,
@@ -84,7 +92,17 @@ public enum MultiviewStageJournal {
                 cleanup.allSatisfy({ !$0.name.isEmpty }),
                 cameras.allSatisfy({ (0..<tileCount).contains($0.slot) && !$0.name.isEmpty })
             else { return nil }
-            return self
+            return stage
+        }
+
+        /// `cameras` that a stage of `tileCount` tiles can hold: named, in range, one per slot and id.
+        static func fitting(_ cameras: [Camera], tileCount: Int) -> [Camera] {
+            var slots = Set<Int>()
+            var ids = Set<UUID>()
+            return cameras.filter {
+                !$0.name.isEmpty && (0..<tileCount).contains($0.slot) && slots.insert($0.slot).inserted
+                    && ids.insert($0.id).inserted
+            }
         }
     }
 

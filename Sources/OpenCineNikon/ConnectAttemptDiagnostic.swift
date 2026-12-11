@@ -91,13 +91,13 @@ public enum ConnectAttemptDiagnostic {
     }
 
     private static let allowedValues: Set<String> = [
-        "connect.gate", "connect.join", "connect.handshake", "connect.result",
+        "connect.gate", "connect.join", "connect.handshake", "connect.result", "connect.liveview",
         "event", "body", "inferred", "ops", "fallback", "pairing", "join", "ssid",
         "path", "transport", "result", "stage", "ptp",
         "gateOps", "gateFallback", "openSession", "appMode", "pairConfirm", "remoteMode",
-        "recProhib",
+        "recProhib", "lvProhib",
         "gateops", "gatefallback", "opensession", "appmode", "pairconfirm", "remotemode",
-        "recprohib",
+        "recprohib", "lvprohib",
         "known", "unknown", "none", "gen1-name",
         "attempt", "skipped", "unadvertised", "usb",
         "exact", "prefix", "skipped-on-ap", "skipped-path", "skipped-unresolvable",
