@@ -1748,6 +1748,26 @@ struct PTPIPClientSessionTests {
         #expect(server.receivedPropertyWrites().isEmpty)
     }
 
+    @Test func movieAutofocusControlsWriteTheSpecBytesWithoutADescriptor() throws {
+        let server = try FakeZRServer()
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        _ = session.refreshAndroidPropertySnapshot(.bootstrap)
+
+        try session.applyAndroidControl(.movieAFSpeed, label: "-2")
+        try session.applyAndroidControl(.movieAFSpeedApply, label: "REC only")
+        try session.applyAndroidControl(.movieAFTrackingSensitivity, label: "6")
+        #expect(
+            server.receivedPropertyWrites().map { [$0.property: $0.data] } == [
+                [0xD17C: Data([0xFE])], [0xD17D: Data([1])], [0xD17E: Data([6])],
+            ])
+        #expect(throws: PTPIPClientSessionError.self) {
+            try session.applyAndroidControl(.movieAFSpeed, label: "+6")
+        }
+        #expect(server.receivedPropertyWrites().count == 3)
+    }
+
     @Test func surfacesCameraRejectionForPropertyWrites() throws {
         var options = FakeZRServer.Options()
         options.propertyWriteResponseCode = PTPResponseCode.deviceBusy.rawValue
@@ -1882,6 +1902,25 @@ struct PTPIPClientSessionTests {
         let cancel = try #require(operations.lastIndex(of: .afDriveCancel))
         #expect(operations[cancel...].contains(.deviceReady))
         try session.changeAfArea(x: 3_024, y: 1_700)
+    }
+
+    @Test func touchFocusStyleDecidesWhetherAVideoAFCTapAlsoDrives() throws {
+        // The fake body is in video, movie AF-C: Auto and Cinematic leave the rack to the
+        // body's continuous AF, Instant half-presses as well.
+        for (style, drives) in [
+            (NikonTouchFocusStyle.auto, false), (.cinematic, false), (.instant, true),
+        ] {
+            let server = try FakeZRServer()
+            defer { server.stop() }
+            let session = try connect(to: server)
+            defer { session.disconnect() }
+            _ = session.refreshAndroidPropertySnapshot(.bootstrap)
+
+            try session.changeAfArea(x: 3_024, y: 1_700, style: style)
+            let operations = server.receivedOperations()
+            let tap = try #require(operations.lastIndex(of: .changeAfArea))
+            #expect(operations[tap...].contains(.afDrive) == drives, "\(style)")
+        }
     }
 
     @Test func changeAfAreaReadsAnUnreadDriveBackInsteadOfFailingBusy() throws {
