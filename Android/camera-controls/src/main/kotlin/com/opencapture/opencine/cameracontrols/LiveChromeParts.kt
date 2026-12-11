@@ -41,6 +41,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -150,7 +151,7 @@ fun MonitorChromeButton(
 
 @Composable
 fun LockButton(locked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    LockButton(locked, if (locked) "Unlock monitor controls" else "Lock monitor controls",
+    LockButton(locked, if (locked) stringResource(R.string.controls_unlock_monitor_controls) else stringResource(R.string.controls_lock_monitor_controls),
         modifier, enabled, onClick)
 }
 

@@ -19,9 +19,9 @@ struct MonitorSettingsCameraPresetsCard: View {
             if model.scope == nil {
                 note(CameraSettingsPresetCopy.connectFirst)
             } else {
-                MonitorSettingsInlineRow(title: "Save current settings", help: CameraSettingsPresetCopy.help,
+                MonitorSettingsInlineRow(title: localized("Save current settings"), help: CameraSettingsPresetCopy.help,
                     showTopDivider: false) {
-                    MonitorSettingsActionPill(title: "Save") {
+                    MonitorSettingsActionPill(title: localized("Save")) {
                         feedback(); name = ""; naming = true
                     }
                     .disabled(!model.canSave).opacity(model.canSave ? 1 : 0.4)
@@ -33,19 +33,19 @@ struct MonitorSettingsCameraPresetsCard: View {
             }
             if let message = model.message { note(message).accessibilityIdentifier("monitor.settings.presets.message") }
         }
-        .alert("Save preset", isPresented: $naming) {
+        .alert(localized("Save preset"), isPresented: $naming) {
             TextField(model.suggestedName, text: $name)
-            Button("Save") { model.save(name: name) }
-            Button("Cancel", role: .cancel) {}
+            Button(localized("Save")) { model.save(name: name) }
+            Button(localized("Cancel"), role: .cancel) {}
         } message: {
-            Text("Saves the camera's current exposure and white balance.")
+            Text("Saves the camera's current exposure and white balance.", bundle: .module)
         }
-        .alert("Delete preset?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+        .alert(localized("Delete preset?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
             presenting: deleting) { preset in
-            Button("Delete", role: .destructive) { model.delete(preset) }
-            Button("Cancel", role: .cancel) {}
+            Button(localized("Delete"), role: .destructive) { model.delete(preset) }
+            Button(localized("Cancel"), role: .cancel) {}
         } message: { preset in
-            Text("\(preset.name) is removed from this phone. The camera is unchanged.")
+            Text("\(preset.name) is removed from this phone. The camera is unchanged.", bundle: .module)
         }
     }
 
@@ -60,18 +60,18 @@ struct MonitorSettingsCameraPresetsCard: View {
                         .foregroundStyle(MonitorTheme.muted).lineLimit(2)
                 }
                 Spacer(minLength: 8)
-                MonitorSettingsActionPill(title: "Recall") {
+                MonitorSettingsActionPill(title: localized("Recall")) {
                     feedback()
                     Task { await model.recall(preset) }
                 }
                 .disabled(!model.canRecall).opacity(model.canRecall ? 1 : 0.4)
-                .accessibilityLabel("Recall \(preset.name)")
+                .accessibilityLabel(localized("Recall \(preset.name)"))
                 .accessibilityIdentifier("monitor.settings.presets.recall")
-                MonitorSettingsActionPill(title: "Delete", tint: MonitorTheme.muted, background: .clear) {
+                MonitorSettingsActionPill(title: localized("Delete"), tint: MonitorTheme.muted, background: .clear) {
                     feedback(); deleting = preset
                 }
                 .disabled(model.recalling)
-                .accessibilityLabel("Delete \(preset.name)")
+                .accessibilityLabel(localized("Delete \(preset.name)"))
                 .accessibilityIdentifier("monitor.settings.presets.delete")
             }
             .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 50)

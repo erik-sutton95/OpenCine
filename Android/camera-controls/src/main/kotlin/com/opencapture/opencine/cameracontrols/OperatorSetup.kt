@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -439,23 +440,23 @@ internal fun AssistRows(model: OperatorSetupModel, state: OperatorSetupState, ap
 
     MonitorExposureMeterSettings(
         isOn = assist.evMeter,
-        help = "Show the camera's exposure meter at the picture's left edge in DISP 1. Auto and Manual use the camera reading without changing exposure settings.",
+        help = stringResource(R.string.controls_show_the_camera_s_exposure_meter),
         onToggle = { assist.toggle(MonitorAssistTool.EV) },
     )
 
-    MonitorSettingsRowCard(title = "Anamorphic Desqueeze", onReset = {
+    MonitorSettingsRowCard(title = stringResource(R.string.controls_anamorphic_desqueeze), onReset = {
         assist.updateDesqueezeFactor(1.33)
         assist.selectDesqueezePreset(MonitorDesqueezePreset.X133)
         assist.updateDesqueezeDirection(MonitorDesqueezeDirection.HORIZONTAL)
     }) {
-        MonitorSettingsSwitchInlineRow("Enabled", isOn = assist.desqueeze, showTopDivider = false) {
+        MonitorSettingsSwitchInlineRow(stringResource(R.string.controls_enabled), isOn = assist.desqueeze, showTopDivider = false) {
             assist.toggle(MonitorAssistTool.DESQ)
         }
         DesqueezeOptions(assist)
     }
 
-    MonitorSettingsRowCard(title = "LUT") {
-        MonitorSettingsInlineRow("Look", app.help.LUT_LOOK, showTopDivider = false) {
+    MonitorSettingsRowCard(title = stringResource(R.string.controls_lut)) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_look), app.help.LUT_LOOK, showTopDivider = false) {
             MonitorSettingsValueText(
                 lutLookLabel(
                     selection = model.lutSelection,
@@ -465,8 +466,8 @@ internal fun AssistRows(model: OperatorSetupModel, state: OperatorSetupState, ap
                 ),
             )
         }
-        MonitorSettingsInlineRow("Choose look") {
-            MonitorSettingsActionPill(title = "Open", minimumTouchTarget = false, onClick = onOpenLut)
+        MonitorSettingsInlineRow(stringResource(R.string.controls_choose_look)) {
+            MonitorSettingsActionPill(title = stringResource(R.string.controls_open), minimumTouchTarget = false, onClick = onOpenLut)
         }
     }
 }
@@ -504,20 +505,20 @@ fun OperatorAssistCard(tool: MonitorAssistTool, assist: MonitorAssistState, help
 private fun FalseColorAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy, transfer: MonitorTransfer, ceiling: ScopeClipSource,
     reset: () -> Unit, changed: () -> Unit) {
     MonitorSettingsRowCard(
-        title = "False Color",
+        title = stringResource(R.string.controls_false_color),
         onReset = reset,
     ) {
-        MonitorSettingsInlineRow("Scale", help.FALSE_COLOR_SCALE, showTopDivider = false, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_scale), help.FALSE_COLOR_SCALE, showTopDivider = false, stacked = true) {
             MonitorSettingsSegmented(
                 options = listOf("CineStop", "Video", "IRE", "Limits"),
                 selected = assist.falseColorScale.menuLabel,
             ) { label -> assist.setFalseColor(scale = MonitorFalseColorSelection.fromMenuLabel(label)); changed() }
         }
-        MonitorSettingsInlineRow(title = "Reference key", stacked = true) {
+        MonitorSettingsInlineRow(title = stringResource(R.string.controls_reference_key), stacked = true) {
             FalseColorKey(assist.falseColorScale, transfer, ceiling)
         }
         MonitorSettingsSwitchInlineRow(
-            title = "Reference Display",
+            title = stringResource(R.string.controls_reference_display),
             isOn = assist.falseColorReference,
             help = help.FALSE_COLOR_REFERENCE,
             stacked = true,
@@ -564,20 +565,20 @@ private fun FalseColorKey(scale: MonitorFalseColorSelection, transfer: MonitorTr
 @Composable
 private fun PeakingAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy, host: AssistHost, reset: () -> Unit, changed: () -> Unit) {
     MonitorSettingsRowCard(
-        title = "Peaking",
+        title = stringResource(R.string.controls_peaking),
         onReset = reset,
     ) {
-        MonitorSettingsInlineRow("Sensitivity", help.PEAKING_SENSITIVITY, showTopDivider = false, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_sensitivity), help.PEAKING_SENSITIVITY, showTopDivider = false, stacked = true) {
             MonitorSettingsPercentSlider(assist.peakingSensitivityPercent, MonitorPeakingSensitivityScale.range) {
                 assist.updatePeakingSensitivity(it); changed()
             }
         }
-        MonitorSettingsInlineRow("Color", help.PEAKING_COLOR, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_color), help.PEAKING_COLOR, stacked = true) {
             MonitorSettingsColorDots(dots = host.peakingColors, selectedName = assist.peakingColor.label) { name ->
                 assist.setPeaking(color = MonitorPeakingColor.fromPersisted(name)); changed()
             }
         }
-        MonitorSettingsSwitchInlineRow("Mono background", assist.peakingMonoBackground,
+        MonitorSettingsSwitchInlineRow(stringResource(R.string.controls_mono_background), assist.peakingMonoBackground,
             help = help.PEAKING_MONO_BACKGROUND, testTag = "peakingMonoBackground") {
             assist.updatePeakingMonoBackground(!assist.peakingMonoBackground); changed()
         }
@@ -588,17 +589,17 @@ private fun PeakingAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy
 private fun ZebraAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy, host: AssistHost, transfer: MonitorTransfer, ceiling: ScopeClipSource,
     reset: () -> Unit, changed: () -> Unit) {
     MonitorSettingsRowCard(
-        title = "Zebra",
+        title = stringResource(R.string.controls_zebra),
         onReset = reset,
     ) {
-        MonitorSettingsInlineRow("Units", help.ZEBRA_UNITS, showTopDivider = false, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_units), help.ZEBRA_UNITS, showTopDivider = false, stacked = true) {
             MonitorSettingsSegmented(options = listOf("0-255", "IRE"), selected = assist.zebraUnit.editorLabel) { label ->
                 assist.updateZebraUnit(MonitorZebraUnit.fromEditorLabel(label)); changed()
             }
         }
         val maximum = ZebraEditor.editorMaximum(assist.zebraUnit)
         ZebraZoneRow(
-            title = "Highlight",
+            title = stringResource(R.string.controls_highlight),
             help = help.ZEBRA_HIGHLIGHT,
             enabled = assist.zebraHighlight,
             value = ZebraEditor.displayValue(assist.zebraHighlightIRE, assist.zebraUnit, transfer, ceiling),
@@ -610,7 +611,7 @@ private fun ZebraAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy, 
             onColor = { assist.setZebraHighlight(color = MonitorZebraPaint.fromPersisted(it)); changed() },
         )
         ZebraZoneRow(
-            title = "Midtone",
+            title = stringResource(R.string.controls_midtone),
             help = help.ZEBRA_MIDTONE,
             enabled = assist.zebraMidtone,
             value = ZebraEditor.displayValue(assist.zebraMidtoneIRE, assist.zebraUnit, transfer, ceiling),
@@ -622,7 +623,7 @@ private fun ZebraAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy, 
             onColor = { assist.setZebraMidtone(color = MonitorZebraPaint.fromPersisted(it)); changed() },
             fixedLevel = assist.zebraMidtoneTarget == MonitorZebraMidtoneTarget.MIDDLE_GRAY,
         )
-        MonitorSettingsInlineRow("Midtone marks", com.opencapture.monitorui.MONITOR_ZEBRA_MIDTONE_TARGET_HELP, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_midtone_marks), com.opencapture.monitorui.MONITOR_ZEBRA_MIDTONE_TARGET_HELP, stacked = true) {
             MonitorSettingsSegmented(
                 options = MonitorZebraMidtoneTarget.entries.map { it.label },
                 selected = assist.zebraMidtoneTarget.label,
@@ -648,7 +649,7 @@ private fun ZebraZoneRow(
 ) {
     MonitorSettingsSwitchInlineRow(title = title, help = help, isOn = enabled, onToggle = onEnabled)
     Column(Modifier.padding(start = 14.dp).alpha(if (enabled) 1f else 0.4f)) {
-        if (!fixedLevel) MonitorSettingsInlineRow(title = "Threshold") {
+        if (!fixedLevel) MonitorSettingsInlineRow(title = stringResource(R.string.controls_threshold)) {
             MonitorSettingsValueSlider(
                 value = value.coerceIn(0, maximum),
                 range = 0..maximum,
@@ -658,7 +659,7 @@ private fun ZebraZoneRow(
                 modifier = Modifier.semantics { contentDescription = "$title threshold" },
             )
         }
-        MonitorSettingsInlineRow(title = "Colour") {
+        MonitorSettingsInlineRow(title = stringResource(R.string.controls_colour)) {
             MonitorSettingsColorDots(dots = palette, selectedName = selectedColor, onSelect = onColor)
         }
     }
@@ -667,15 +668,15 @@ private fun ZebraZoneRow(
 @Composable
 private fun WaveformAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy, reset: () -> Unit, changed: () -> Unit) {
     MonitorSettingsRowCard(
-        title = "Waveform",
+        title = stringResource(R.string.controls_waveform),
         onReset = reset,
     ) {
-        MonitorSettingsInlineRow("Mode", showTopDivider = false, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_mode), showTopDivider = false, stacked = true) {
             MonitorSettingsSegmented(options = MonitorWaveformMode.entries.map { it.label }, selected = assist.waveMode.label) { label ->
                 assist.setWaveform(mode = MonitorWaveformMode.fromPersisted(label)); changed()
             }
         }
-        MonitorSettingsInlineRow("Brightness", help.WAVEFORM_BRIGHTNESS, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_brightness), help.WAVEFORM_BRIGHTNESS, stacked = true) {
             MonitorSettingsPercentSlider(value = assist.waveBrightness, range = 0..200) { assist.setWaveform(brightness = it); changed() }
         }
         ScopeOpacityRow(assist, changed)
@@ -686,15 +687,15 @@ private fun WaveformAssistCard(assist: MonitorAssistState, help: OperatorHelpCop
 @Composable
 private fun ParadeAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy, reset: () -> Unit, changed: () -> Unit) {
     MonitorSettingsRowCard(
-        title = "Parade",
+        title = stringResource(R.string.controls_parade),
         onReset = reset,
     ) {
-        MonitorSettingsInlineRow("Mode", showTopDivider = false, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_mode), showTopDivider = false, stacked = true) {
             MonitorSettingsSegmented(options = MonitorParadeMode.entries.map { it.label }, selected = assist.paradeMode.label) { label ->
                 assist.setParade(mode = MonitorParadeMode.fromPersisted(label)); changed()
             }
         }
-        MonitorSettingsInlineRow("Brightness", help.PARADE_BRIGHTNESS, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_brightness), help.PARADE_BRIGHTNESS, stacked = true) {
             MonitorSettingsPercentSlider(value = assist.paradeBrightness, range = 0..200) { assist.setParade(brightness = it); changed() }
         }
         ScopeOpacityRow(assist, changed)
@@ -705,7 +706,7 @@ private fun ParadeAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy,
 @Composable
 private fun HistogramAssistCard(assist: MonitorAssistState, reset: () -> Unit, changed: () -> Unit) {
     MonitorSettingsRowCard(
-        title = "Histogram",
+        title = stringResource(R.string.controls_histogram),
         onReset = reset,
     ) {
         MonitorSettingsSwitchInlineRow(
@@ -726,15 +727,15 @@ private fun HistogramAssistCard(assist: MonitorAssistState, reset: () -> Unit, c
 @Composable
 private fun VectorscopeAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy, reset: () -> Unit, changed: () -> Unit) {
     MonitorSettingsRowCard(
-        title = "Vectorscope",
+        title = stringResource(R.string.controls_vectorscope),
         onReset = reset,
     ) {
-        MonitorSettingsInlineRow("Trace Zoom", help.VECTORSCOPE_ZOOM, showTopDivider = false, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_trace_zoom), help.VECTORSCOPE_ZOOM, showTopDivider = false, stacked = true) {
             MonitorSettingsSegmented(options = MonitorVectorscopeZoom.entries.map { it.label }, selected = assist.vectorZoom.label) { label ->
                 assist.setVectorscope(zoom = MonitorVectorscopeZoom.fromPersisted(label)); changed()
             }
         }
-        MonitorSettingsInlineRow("Brightness", help.VECTORSCOPE_BRIGHTNESS, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_brightness), help.VECTORSCOPE_BRIGHTNESS, stacked = true) {
             MonitorSettingsPercentSlider(value = assist.vectorBrightness, range = 0..200) { assist.setVectorscope(brightness = it); changed() }
         }
         ScopeOpacityRow(assist, changed)
@@ -743,7 +744,7 @@ private fun VectorscopeAssistCard(assist: MonitorAssistState, help: OperatorHelp
 
 @Composable
 private fun TrafficLightsAssistCard(assist: MonitorAssistState, help: OperatorHelpCopy, reset: () -> Unit, changed: () -> Unit) {
-    MonitorSettingsRowCard(title = "Traffic Lights", onReset = reset) {
+    MonitorSettingsRowCard(title = stringResource(R.string.controls_traffic_lights), onReset = reset) {
         MonitorSettingsInlineRow(
             title = HistogramAssist.COMPENSATION_TITLE,
             help = help.TRAFFIC_LIGHTS_COMPENSATION,
@@ -764,7 +765,7 @@ private fun CrushClipControl(selected: MonitorCrushClipCompensation, onSelect: (
 /** The plate opacity every scope shares (#469); each scope card shows it, no card's Reset changes it. */
 @Composable
 private fun ScopeOpacityRow(assist: MonitorAssistState, changed: () -> Unit) {
-    MonitorSettingsInlineRow("Opacity", MONITOR_SCOPE_OPACITY_HELP, stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.controls_opacity), MONITOR_SCOPE_OPACITY_HELP, stacked = true) {
         MonitorSettingsSegmented(options = MonitorScopeOpacity.entries.map { it.label }, selected = assist.scopeOpacity.label) { label ->
             MonitorScopeOpacity.entries.firstOrNull { it.label == label }?.let { assist.updateScopeOpacity(it); changed() }
         }
@@ -773,9 +774,9 @@ private fun ScopeOpacityRow(assist: MonitorAssistState, changed: () -> Unit) {
 
 @Composable
 private fun ScopeGuideRows(guides: MonitorScopeGuides, onChange: (MonitorScopeGuides) -> Unit) {
-    MonitorSettingsSwitchInlineRow("Safe Border Clip", isOn = guides.clip, stacked = true) { onChange(guides.copy(clip = !guides.clip)) }
-    MonitorSettingsSwitchInlineRow("Safe Border Crush", isOn = guides.crush, stacked = true) { onChange(guides.copy(crush = !guides.crush)) }
-    MonitorSettingsSwitchInlineRow("Middle Gray", isOn = guides.middle, stacked = true) { onChange(guides.copy(middle = !guides.middle)) }
+    MonitorSettingsSwitchInlineRow(stringResource(R.string.controls_safe_border_clip), isOn = guides.clip, stacked = true) { onChange(guides.copy(clip = !guides.clip)) }
+    MonitorSettingsSwitchInlineRow(stringResource(R.string.controls_safe_border_crush), isOn = guides.crush, stacked = true) { onChange(guides.copy(crush = !guides.crush)) }
+    MonitorSettingsSwitchInlineRow(stringResource(R.string.controls_middle_gray), isOn = guides.middle, stacked = true) { onChange(guides.copy(middle = !guides.middle)) }
 }
 
 // Display: main's rows.
@@ -784,9 +785,9 @@ private fun ScopeGuideRows(guides: MonitorScopeGuides, onChange: (MonitorScopeGu
 @Composable
 fun OperatorDisplayRows(model: OperatorSetupModel, state: OperatorSetupState, app: OperatorSetupApp) {
     val view = LocalView.current
-    MonitorSettingsRowCard(title = "Panel") {
+    MonitorSettingsRowCard(title = stringResource(R.string.controls_panel)) {
         MonitorSettingsSwitchInlineRow(
-            title = "HDR display",
+            title = stringResource(R.string.controls_hdr_display),
             help = app.help.HDR_DISPLAY,
             showTopDivider = false,
             isOn = model.hdrDisplay,

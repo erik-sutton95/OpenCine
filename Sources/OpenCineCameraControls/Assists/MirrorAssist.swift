@@ -15,7 +15,7 @@
         public static let explanation =
             "Flips the monitor for a camera pointed back at you or mounted upside down. "
             + "The recording and the scopes are never mirrored."
-        public static let horizontalHelp = "Left-to-right, for a camera pointed back at you."
+        public static let horizontalHelp = localized("Left-to-right, for a camera pointed back at you.")
         public static let verticalHelp =
             "Top-to-bottom, for an underslung mount. Both on turns it 180°."
 

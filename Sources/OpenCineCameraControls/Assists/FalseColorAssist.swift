@@ -325,14 +325,14 @@
         public static func curveKeyLabel(_ transfer: MonitorTransfer) -> String {
             switch transfer {
             case .rec709: "709"
-            case .hdr: "HLG"
+            case .hdr: localized("HLG")
             case .dlog: "D-Log"
-            case .dlogm: "DLM ≈"
+            case .dlogm: localized("DLM ≈")
             case .dlog2: "D-Log2"
             case .ilog: "I-Log"
             case .srgb: "sRGB"
             case .nlog: "N-Log"
-            case .log3G10: "L3G10"
+            case .log3G10: localized("L3G10")
             }
         }
 
@@ -354,7 +354,7 @@
         public var displayValues: MonitorFalseColorReferenceValues {
             MonitorFalseColorReferenceValues(
                 subtitle:
-                    "\(scale.referenceScaleLabel) · \(Self.curveKeyLabel(looks.readsThroughLook(transfer: transfer, rec709: rec709) ? .rec709 : transfer))",
+                    localized("\(scale.referenceScaleLabel) · \(Self.curveKeyLabel(looks.readsThroughLook(transfer: transfer, rec709: rec709) ? .rec709 : transfer))"),
                 segments: Self.segments(
                     scale: scale, transfer: transfer, rec709: rec709, clipByte: clipByte,
                     looks: looks
@@ -465,10 +465,10 @@
         /// Reference monitor `FalseColorReference.scaleLabel`.
         public var referenceScaleLabel: String {
             switch self {
-            case .sceneStops: "CineStop"
-            case .stops: "Video"
-            case .ire: "IRE"
-            case .limits: "Limits"
+            case .sceneStops: localized("CineStop")
+            case .stops: localized("Video")
+            case .ire: localized("IRE")
+            case .limits: localized("Limits")
             }
         }
     }

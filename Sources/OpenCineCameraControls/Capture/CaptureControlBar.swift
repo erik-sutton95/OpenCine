@@ -75,7 +75,7 @@
                 columns: gridColumns, spacing: columns == 3 ? 8 : 12, equalColumns: columns == 3
             ) {
                 if !host.captureStripShowsPendingEdits || (status.isoIndex == .auto && controls.nativeISO.ceiling == true) {
-                    tile(.iso, label: "ISO", value: isoValue, widest: "25600")
+                    tile(.iso, label: localized("ISO"), value: isoValue, widest: "25600")
                 } else {
                     commonTile(.iso, key: .iso)
                 }
@@ -89,29 +89,29 @@
                             ? CaptureLists.facePriorityBadgeIcon : nil)
                 } else if (host.shutterUsesAngle && !status.isPhoto) || !host.captureStripShowsPendingEdits {
                     tile(
-                        .shutter, label: "SHUTTER", value: shutterValue,
+                        .shutter, label: localized("SHUTTER"), value: shutterValue,
                         widest: host.shutterUsesAngle && !status.isPhoto ? "346°" : "1/16000")
                 } else {
                     commonTile(.shutter, key: .shutter)
                 }
-                tile(.exposure, label: "EXPOSURE", value: expoValue, widest: "Manual")
+                tile(.exposure, label: localized("EXPOSURE"), value: expoValue, widest: "Manual")
                 meteringTile
                 if host.captureStripShowsPendingEdits, status.whiteBalance?.mode == .custom,
                     !host.autoWhiteBalanceLocked
                 {
                     commonTile(.wb, key: .whiteBalance)
                 } else {
-                    tile(.wb, label: "WB", value: wbValue, widest: "10000K", valueIcon: wbIcon)
+                    tile(.wb, label: localized("WB"), value: wbValue, widest: "10000K", valueIcon: wbIcon)
                 }
                 if controls.focus.isOffered {
-                    tile(.focus, label: "FOCUS", value: focusValue, widest: "Showcase")
+                    tile(.focus, label: localized("FOCUS"), value: focusValue, widest: "Showcase")
                 }
                 if controls.iris.isOffered {
                     tile(
-                        .aperture, label: "APERTURE", value: apertureValue, widest: "Starburst f/4")
+                        .aperture, label: localized("APERTURE"), value: apertureValue, widest: "Starburst f/4")
                 }
                 if showsAudio {
-                    tile(.audio, label: "AUDIO", value: audioValue, widest: "Spatial")
+                    tile(.audio, label: localized("AUDIO"), value: audioValue, widest: "Spatial")
                 }
             }
             .frame(maxWidth: .infinity)
@@ -157,7 +157,7 @@
                 .accessibilityIdentifier("monitor.capture.\(sheet.rawValue)")
             } else {
                 MonitorReadout(MonitorCapturePresentation.title(key) ?? "") { Text("--") }
-                    .accessibilityValue("Not set")
+                    .accessibilityValue(localized("Not set"))
             }
         }
 

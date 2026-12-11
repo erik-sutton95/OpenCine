@@ -44,27 +44,27 @@
             }
             .onAppear { model.start() }
             .onDisappear { model.close() }
-            .alert("New \(serviceName) project", isPresented: $model.showCreateProject) {
-                TextField("Project name", text: $model.newProjectName)
-                Button("Cancel", role: .cancel) { model.newProjectName = "" }
-                Button("Create") { model.createProject() }
+            .alert(localized("New \(serviceName) project"), isPresented: $model.showCreateProject) {
+                TextField(localized("Project name"), text: $model.newProjectName)
+                Button(localized("Cancel"), role: .cancel) { model.newProjectName = "" }
+                Button(localized("Create")) { model.createProject() }
                     .disabled(
                         model.newProjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     )
             } message: {
-                Text("Creates a blank project in your workspace.")
+                Text("Creates a blank project in your workspace.", bundle: .module)
             }
-            .alert("Leave camera Wi‑Fi?", isPresented: $model.showHopConfirmation) {
-                Button("Cancel", role: .cancel) {}
-                Button("Hop") { model.hopToInternet() }
+            .alert(localized("Leave camera Wi‑Fi?"), isPresented: $model.showHopConfirmation) {
+                Button(localized("Cancel"), role: .cancel) {}
+                Button(localized("Hop")) { model.hopToInternet() }
             } message: {
                 Text(
-                    "We'll hop to home Wi‑Fi or cellular so you can sign in and pick a project. The camera reconnects automatically when you're done."
+                    "We'll hop to home Wi‑Fi or cellular so you can sign in and pick a project. The camera reconnects automatically when you're done.", bundle: .module
                 )
             }
         }
         private var serviceName: String {
-            model.remotePresentation?.displayName ?? "Upload service"
+            model.remotePresentation?.displayName ?? localized("Upload service")
         }
         private var value: MonitorMediaDeliveryValue {
             typealias Value = MonitorMediaDeliveryValue
@@ -103,15 +103,15 @@
                     (remote?.savedProjectName).map {
                         "\(serviceName) needs the internet. Hop off the camera's Wi-Fi to pick a project (currently “\($0)”) and upload; the camera reconnects automatically when you're done."
                     }
-                    ?? "\(serviceName) needs the internet. Hop off the camera's Wi-Fi to sign in and pick a project; the camera reconnects automatically when you're done."
+                    ?? localized("\(serviceName) needs the internet. Hop off the camera's Wi-Fi to sign in and pick a project; the camera reconnects automatically when you're done.")
                 service = .internetGate(
                     heading: serviceName.uppercased(), message: message, busy: model.hopping)
             } else {
                 service = .projects(
-                    heading: "PROJECT",
-                    help: "Upload destination in your \(serviceName) workspace.",
+                    heading: localized("PROJECT"),
+                    help: localized("Upload destination in your \(serviceName) workspace."),
                     signInNotice: remote?.connected == false
-                        ? "Sign in to \(serviceName) from Settings → Storage to upload." : nil,
+                        ? localized("Sign in to \(serviceName) from Settings → Storage to upload.") : nil,
                     loading: model.projectsLoading, error: model.projectsError,
                     choices: model.listing == nil
                         ? nil : model.uploadableProjects.map { .init(id: $0.id, label: $0.name) },
@@ -126,29 +126,29 @@
                     filename: options.filename(configuration),
                     convertLog: convert.map {
                         .init(
-                            "Convert log",
+                            localized("Convert log"),
                             help: $0 ? options.convertHelp : options.convertUnavailableHelp,
                             isOn: configuration.convertLog, enabled: $0)
                     },
                     outputCurve: configuration.convertLog
                         ? .init(
-                            "Output curve",
+                            localized("Output curve"),
                             options: options.curves.map { .init(id: $0.id, label: $0.label) },
                             selectedID: options.curves.first {
                                 $0.value == configuration.logTransform
                             }?.id) : nil,
                     bakeLUT: .init(
-                        "Bake LUT",
+                        localized("Bake LUT"),
                         help: lut == true
                             ? options.lutLabel().map { "Apply \($0) to exports." }
                                 ?? "Apply the selected LUT to exports."
-                            : "No LUT selected. Pick one in view assists.",
+                            : localized("No LUT selected. Pick one in view assists."),
                         isOn: configuration.bakeLUT, enabled: lut == true),
                     bakeExposure: configuration.bakeLUT && exposure != nil
                         ? .init(
-                            "Bake exposure",
+                            localized("Bake exposure"),
                             help:
-                                "Write the LUT exposure pull into the file so it matches the monitor. Off bakes the cube at 0.0.",
+                                localized("Write the LUT exposure pull into the file so it matches the monitor. Off bakes the cube at 0.0."),
                             isOn: configuration.bakeLUTExposure,
                             enabled: lut == true && exposure == true) : nil,
                     format: (configuration.bakeLUT || configuration.convertLog
@@ -156,19 +156,19 @@
                         && (model.destination != .remoteUpload
                             || options.formatsForRemoteUpload == true)
                         ? .init(
-                            "Format", help: "MOV preserves quality; MP4 is more widely compatible.",
+                            "Format", help: localized("MOV preserves quality; MP4 is more widely compatible."),
                             options: options.formats.map { .init(id: $0.id, label: $0.label) },
                             selectedID: options.formats.first {
                                 $0.value == configuration.exportFormat
                             }?.id) : nil,
                     includeMetadata: .init(
-                        "Include metadata",
-                        help: "Filename, capture date, and size (best-effort JSON sidecar).",
+                        localized("Include metadata"),
+                        help: localized("Filename, capture date, and size (best-effort JSON sidecar)."),
                         isOn: configuration.includeMetadata),
                     reupload: model.offersReupload
                         ? .init(
                             "Re-upload already uploaded",
-                            help: "Skip clips already on \(serviceName) unless enabled.",
+                            help: localized("Skip clips already on \(serviceName) unless enabled."),
                             isOn: configuration.forceReupload) : nil)
             } else if !model.internetGate, model.step == .options, selection.files.count == 1 {
                 export = .init(filename: selection.files.first?.filename)
@@ -183,20 +183,20 @@
                             options: [
                                 .init(
                                     id: MonitorDeliveryPostExportAction.systemShare.rawValue,
-                                    label: "Share"),
+                                    label: localized("Share")),
                                 .init(
                                     id: MonitorDeliveryPostExportAction.saveToPhotos.rawValue,
-                                    label: "Save to Photos"),
+                                    label: localized("Save to Photos")),
                             ], selectedID: model.action.rawValue) : nil,
                     actionTitle: model.destination == .nativeShare && model.action == .saveToPhotos
-                        ? "Save to Photos" : model.destination?.actionTitle ?? "Continue",
+                        ? localized("Save to Photos") : model.destination?.actionTitle ?? localized("Continue"),
                     enabled: model.canContinue) : nil
             return .init(
                 step: model.step == .destination ? .destination : .options,
                 title: model.destination?.title(
-                    remoteDisplayName: model.remotePresentation?.displayName) ?? "Share",
+                    remoteDisplayName: model.remotePresentation?.displayName) ?? localized("Share"),
                 selectionLabel:
-                    "\(selection.files.count) clip\(selection.files.count == 1 ? "" : "s")",
+                    localized("\(selection.files.count) clip\(selection.files.count == 1 ? "" : "s")"),
                 notices: notices,
                 destinations: [MonitorDeliveryDestination.nativeShare, .remoteUpload].compactMap {
                     candidate in
@@ -207,7 +207,7 @@
                             remoteDisplayName: model.remotePresentation?.displayName),
                         subtitle: candidate == .remoteUpload && remote?.configured == true
                             && remote?.connected == false
-                            ? "Sign in from Settings → Storage first."
+                            ? localized("Sign in from Settings → Storage first.")
                             : candidate.subtitle(
                                 remoteDisplayName: model.remotePresentation?.displayName),
                         enabled: model.destinationEnabled(candidate))
@@ -225,16 +225,16 @@
                 let sum = total.addingReportingOverflow(value)
                 return sum.overflow ? UInt64.max : sum.partialValue
             }
-            let size = bytes == 0 ? "0 B" : MediaClipFormatting.byteLabel(bytes)
+            let size = bytes == 0 ? localized("0 B") : MediaClipFormatting.byteLabel(bytes)
             let label =
                 known.isEmpty
-                ? "Size unavailable" : known.count == files.count ? size : "At least \(size)"
+                ? localized("Size unavailable") : known.count == files.count ? size : "At least \(size)"
             let config = model.configuration
             let mode =
                 config?.convertLog == true
                 ? model.exportOptions?.curves.first { $0.value == config?.logTransform }?.label
-                    ?? "Converted log"
-                : config?.bakeLUT == true ? "LUT baked" : "Camera original"
+                    ?? localized("Converted log")
+                : config?.bakeLUT == true ? localized("LUT baked") : localized("Camera original")
             return "\(files.count) \(files.count == 1 ? "clip" : "clips") · \(label) · \(mode)"
         }
         private func handle(_ action: MonitorMediaDeliveryValue.Action) {

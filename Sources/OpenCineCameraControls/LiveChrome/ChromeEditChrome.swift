@@ -125,8 +125,8 @@
             .buttonStyle(.monitorTapTarget)
             .minTapTarget(MonitorChromeEditBadgeLayout.touchTarget)
             .accessibilityLabel(host.chromeSectionTitle(section))
-            .accessibilityValue(on ? "Shown" : "Hidden")
-            .accessibilityHint("Shows or hides this on \(host.chromeModeTitle(mode))")
+            .accessibilityValue(on ? localized("Shown") : localized("Hidden"))
+            .accessibilityHint(localized("Shows or hides this on \(host.chromeModeTitle(mode))"))
             .accessibilityIdentifier("monitor.chromeEdit.\(host.chromeSectionID(section))")
         }
     }
@@ -183,17 +183,17 @@
                     .frame(width: 11, height: 11)
                     .foregroundStyle(Host.Palette.accent)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Editing \(host.chromeModeTitle(mode))")
+                    Text("Editing \(host.chromeModeTitle(mode))", bundle: .module)
                         .font(MonitorTheme.font(11.5, weight: .semibold))
                         .foregroundStyle(Host.Palette.text)
-                    Text("Tap an eye to show or hide it")
+                    Text("Tap an eye to show or hide it", bundle: .module)
                         .font(MonitorTheme.font(10, weight: .regular))
                         .foregroundStyle(Host.Palette.muted)
                 }
                 Button {
                     host.endChromeEditing()
                 } label: {
-                    Text("Done")
+                    Text("Done", bundle: .module)
                         .font(MonitorTheme.font(11.5, weight: .bold))
                         .foregroundStyle(Host.Palette.background)
                         .padding(.horizontal, 12)

@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -261,9 +262,9 @@ private fun PeakingOptions(state: MonitorAssistState, host: AssistHost) {
     val haptics = LocalOperatorHaptics.current
     com.opencapture.monitorui.MonitorPeakingMenu(state.peakingSensitivityPercent, state.peakingColor,
         state.peakingMonoBackground, host.peakingColors,
-        "Higher sensitivity catches finer edges but can get noisy on detailed scenes.",
-        "Choose the edge color that stays readable over your typical scene.",
-        "Shows the picture in black and white while peaking is on, so the edges stand out. The LUT stays selected.",
+        stringResource(R.string.controls_higher_sensitivity_catches_finer_edges_but),
+        stringResource(R.string.controls_choose_the_edge_color_that_stays),
+        stringResource(R.string.controls_shows_the_picture_in_black_and),
         onSensitivityPercent = { state.updatePeakingSensitivity(it) },
         onColor = { haptics.selection(); state.setPeaking(color = it) },
         onMonoBackground = { haptics.selection(); state.updatePeakingMonoBackground(it) })
@@ -293,7 +294,7 @@ private fun FalseColorOptions(state: MonitorAssistState, transfer: MonitorTransf
         state.falseColorRec709, { haptics.selection(); state.setFalseColorRead(it) },
         falseColorReferenceValues(state, transfer, host.scopeCeiling(state), host.rec709LookCurve(transfer)), state.falseColorReference,
         { haptics.selection(); state.setFalseColor(reference = it) }, scaleHelp, readHelp,
-        "Show a compact color key over live view while False Color is active.")
+        stringResource(R.string.controls_show_a_compact_color_key_over))
 }
 
 @Composable
@@ -303,9 +304,9 @@ private fun ZebraOptions(state: MonitorAssistState, transfer: MonitorTransfer, h
     val ceiling = host.scopeCeiling(state)
     com.opencapture.monitorui.MonitorZebraMenu(MonitorZebraUnit.entries, state.zebraUnit, { it.editorLabel },
         { haptics.selection(); state.updateZebraUnit(it) },
-        "Switch between native 0-255 encoded codes and a 0-100 monitoring IRE scale.",
-        "High zebra warns when bright detail approaches clipping after the active log curve is compensated.",
-        "Midtone zebra gives a curve-compensated reference band for faces or key subject exposure.",
+        stringResource(R.string.controls_switch_between_native_0_255_encoded),
+        stringResource(R.string.controls_high_zebra_warns_when_bright_detail),
+        stringResource(R.string.controls_midtone_zebra_gives_a_curve_compensated),
         com.opencapture.monitorui.MonitorZebraZone(state.zebraHighlight,
             ZebraEditor.displayValue(state.zebraHighlightIRE, state.zebraUnit, transfer, ceiling),
             maximum, state.zebraHighlightColor, host.highlightColors,
@@ -346,7 +347,7 @@ private fun ParadeOptions(state: MonitorAssistState, supportsCalibratedReference
 private fun HistogramOptions(state: MonitorAssistState, supportsCalibratedReferences: Boolean) {
     val haptics = LocalOperatorHaptics.current
     if (!supportsCalibratedReferences) {
-        Text("Encoded code percentage. Source calibration unavailable.", color = MonitorPalette.muted, fontSize = 11.sp)
+        Text(stringResource(R.string.controls_encoded_code_percentage_source_calibration_unavailable), color = MonitorPalette.muted, fontSize = 11.sp)
         com.opencapture.monitorui.MonitorScopeOpacityRow(state.scopeOpacity,
             { haptics.selection(); state.updateScopeOpacity(it) })
         return
@@ -373,7 +374,7 @@ private fun LightsOptions(state: MonitorAssistState) {
     val haptics = LocalOperatorHaptics.current
     com.opencapture.monitorui.MonitorCrushClipMenu(state.crushClipCompensation,
         { haptics.selection(); state.setCompensation(it) },
-        "Stops of crush/clip tolerance before a channel indicator glows. Shared with the histogram traffic lights.",
+        stringResource(R.string.controls_stops_of_crush_clip_tolerance_before),
         showTopDivider = false, display = state.trafficLightsDisplay,
         onDisplay = { haptics.selection(); state.updateTrafficLightsDisplay(it) })
 }

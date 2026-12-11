@@ -23,7 +23,7 @@
         public static let panelID = "histo"
         public static let baseSize = MonitorScopePanelSize.histogram
         /// Reference monitor `ScopeMini` title / chip (`"Histo"` → HISTO, `"RGBL"`).
-        public static let panelTitle = "Histo"
+        public static let panelTitle = localized("Histo")
         public static let chip = "RGBL"
         public static let plotTop: CGFloat = MonitorWaveformAxis.titleHeight
         /// Reference monitor `histogramReferenceX(95)` clip band - on WAVE’s IRE axis.
@@ -40,10 +40,10 @@
         public static let trafficLineGap: CGFloat = MonitorUI.MonitorHistogramGeometry
             .trafficLineGap
 
-        public static let trafficLightsTitle = "Traffic Lights"
+        public static let trafficLightsTitle = localized("Traffic Lights")
         public static let trafficLightsHelp =
             "Show small RGB edge blocks for crushed and clipped channels. Clip lights from about a third of a stop under the camera's clip, the same point zebra 100% and CineStop use."
-        public static let compensationTitle = "Crush/Clip Compensation"
+        public static let compensationTitle = localized("Crush/Clip Compensation")
         public static let compensationHelp =
             "Stops of crush/clip tolerance before a traffic light glows. Shared with the goal-post meter."
 
@@ -121,7 +121,7 @@
             MonitorScopeStoredPanel(
                 store: stores.histogram, baseSize: baseSize, canvas: canvas,
                 chromeClearance: chromeClearance,
-                resizeLabel: "Resize histogram", content: content)
+                resizeLabel: localized("Resize histogram"), content: content)
         }
     }
 
