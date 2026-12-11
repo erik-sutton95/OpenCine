@@ -3750,6 +3750,7 @@ public class com/opencapture/opencine/cameracontrols/OperatorHelpCopy {
 	public final fun getLUT_LOOK ()Ljava/lang/String;
 	public final fun getPARADE_BRIGHTNESS ()Ljava/lang/String;
 	public final fun getPEAKING_COLOR ()Ljava/lang/String;
+	public final fun getPEAKING_MONO_BACKGROUND ()Ljava/lang/String;
 	public final fun getPEAKING_SENSITIVITY ()Ljava/lang/String;
 	public final fun getPHASE ()Ljava/lang/String;
 	public final fun getRECORD_CONFIRMATION ()Ljava/lang/String;

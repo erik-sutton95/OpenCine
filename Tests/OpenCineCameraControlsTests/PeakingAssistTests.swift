@@ -79,9 +79,20 @@
             PeakingAssist.selectColor("nope", assist: assist)
             XCTAssertEqual(assist.peakingColor, .blue)
 
+            PeakingAssist.selectSensitivity(percent: 62, assist: assist)
+            XCTAssertEqual(assist.peakingSensitivityPercent, 62)
+            PeakingAssist.selectSensitivity(percent: 400, assist: assist)
+            XCTAssertEqual(assist.peakingSensitivityPercent, 100)
+            PeakingAssist.setMonoBackground(true, assist: assist)
+            XCTAssertTrue(assist.peakingMonoBackground)
+            PeakingAssist.selectColor("Yellow", assist: assist)
+            XCTAssertEqual(assist.peakingColor, .yellow)
+
             PeakingAssist.reset(assist)
             XCTAssertEqual(assist.peakingColor, .red)
             XCTAssertEqual(assist.peakingSensitivity, .medium)
+            XCTAssertEqual(assist.peakingSensitivityPercent, 85)
+            XCTAssertFalse(assist.peakingMonoBackground)
             XCTAssertEqual(assist.peakingOptions, .default)
         }
     }

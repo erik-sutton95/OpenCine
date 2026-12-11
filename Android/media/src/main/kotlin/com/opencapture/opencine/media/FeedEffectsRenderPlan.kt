@@ -27,6 +27,8 @@ class FeedEffectsRenderPlan(
     val zebraMaskPolicy: MonitorZebraMaskPolicy = MonitorZebraMaskPolicy(),
     /** Where the split's divider sits ([MonitorSplitComparison], #474). */
     val splitBoundary: Double = MonitorSplitComparison.CENTERED,
+    /** With [peaking] on, the picture under the strokes is drawn as Rec.709 luma (issue #438). */
+    val peakingMonoBackground: Boolean = false,
 ) {
     val falseColorOn: Boolean
         get() = falseColorPaint != null && falseColorWeight != null
@@ -35,12 +37,24 @@ class FeedEffectsRenderPlan(
     val splitShaderValue: Float
         get() = MonitorSplitComparison.shaderValue(splitComparison, splitBoundary)
 
+    /**
+     * The one peaking flag every shell's shader reads: 0 off, 1 strokes over the picture, 2 strokes
+     * over a black-and-white picture. Carrying mono in the existing flag keeps the Vulkan JNI
+     * signature (`OpcVulkan.nativeSetFeedFlags`) that apps also call.
+     */
+    val peakingShaderFlag: Float
+        get() = when {
+            !peaking -> PEAKING_OFF
+            peakingMonoBackground -> PEAKING_ON_MONO
+            else -> PEAKING_ON
+        }
+
     /** Same look; the present tap also feeds this inspector preview owner. */
     fun withPreviewOwner(owner: Any?): FeedEffectsRenderPlan = FeedEffectsRenderPlan(
         lutCube, falseColorPaint, falseColorWeight, peaking, peakingColor, peakingRatioThreshold,
         peakingNoiseGate, zebraHighlightOn, zebraHighlightCode, zebraHighlightColor, zebraMidtoneOn,
         zebraMidtoneCode, zebraMidtoneHalf, zebraMidtoneColor, splitComparison, splitVertical,
-        scopeTap.copy(previewOwner = owner), zebraMaskPolicy, splitBoundary,
+        scopeTap.copy(previewOwner = owner), zebraMaskPolicy, splitBoundary, peakingMonoBackground,
     )
 
     /** Same shader set and cube textures; only uniforms or scope policy differ. */
@@ -86,10 +100,15 @@ class FeedEffectsRenderPlan(
             if (zebraMaskPolicy != MonitorZebraMaskPolicy()) h = 31 * h + zebraMaskPolicy.hashCode()
             // A centered divider keeps the keys a split had before it could move.
             if (splitBoundary != MonitorSplitComparison.CENTERED) h = 31 * h + splitBoundary.hashCode()
+            if (peakingMonoBackground) h = 31 * h + 2
             return h
         }
 
     companion object {
+        const val PEAKING_OFF: Float = 0f
+        const val PEAKING_ON: Float = 1f
+        const val PEAKING_ON_MONO: Float = 2f
+
         val IDENTITY =
             FeedEffectsRenderPlan(
                 lutCube = null,

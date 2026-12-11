@@ -2254,7 +2254,9 @@ var MonitorAssistSnapshot.lutExposureStops: Swift.Double?
 var MonitorAssistSnapshot.mirrorHorizontal: Swift.Bool?
 var MonitorAssistSnapshot.mirrorVertical: Swift.Bool?
 var MonitorAssistSnapshot.peakingColor: Swift.String
+var MonitorAssistSnapshot.peakingMonoBackground: Swift.Bool?
 var MonitorAssistSnapshot.peakingSensitivity: Swift.String
+var MonitorAssistSnapshot.peakingSensitivityPercent: Swift.Int?
 var MonitorAssistSnapshot.scopeOpacity: Swift.Int?
 var MonitorAssistSnapshot.selectedGuides: [Swift.String]
 var MonitorAssistSnapshot.splitBoundary: Swift.Double?
@@ -2317,7 +2319,9 @@ var MonitorAssistState.ndMeter: Swift.Bool
 var MonitorAssistState.parade: Swift.Bool
 var MonitorAssistState.peaking: Swift.Bool
 var MonitorAssistState.peakingColor: OpenCineMedia.MonitorPeakingColor
+var MonitorAssistState.peakingMonoBackground: Swift.Bool
 var MonitorAssistState.peakingSensitivity: OpenCineMedia.MonitorPeakingSense
+var MonitorAssistState.peakingSensitivityPercent: Swift.Int
 var MonitorAssistState.playbackEffects: OpenCineMedia.MonitorFrameEffects
 var MonitorAssistState.playbackVisibleTools: Swift.Set<MonitorPresentation.MonitorAssistSelection>
 var MonitorAssistState.scopeOpacity: MonitorPresentation.MonitorScopeOpacity

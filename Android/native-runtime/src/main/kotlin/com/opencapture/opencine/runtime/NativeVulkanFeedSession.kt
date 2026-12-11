@@ -342,7 +342,7 @@ class NativeVulkanFeedSession(
                 },
                 if (pictureMirrored) 1f else 0f,
                 if (pictureFlippedVertically) 1f else 0f,
-                if (plan.peaking) 1f else 0f,
+                plan.peakingShaderFlag,
                 plan.peakingRatioThreshold,
                 plan.peakingNoiseGate,
                 plan.peakingColor.getOrElse(0) { 1f },

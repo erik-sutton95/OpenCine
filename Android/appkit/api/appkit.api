@@ -676,7 +676,9 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getParadeScale ()D
 	public final fun getPeaking ()Z
 	public final fun getPeakingColor ()Lcom/opencapture/opencine/media/MonitorPeakingColor;
+	public final fun getPeakingMonoBackground ()Z
 	public final fun getPeakingSensitivity ()Lcom/opencapture/opencine/media/MonitorPeakingSense;
+	public final fun getPeakingSensitivityPercent ()I
 	public final fun getPinned ()Ljava/util/Set;
 	public final fun getPlaybackVisibleTools ()Ljava/util/Set;
 	public final fun getScopeBundle ()Lcom/opencapture/opencine/media/ScopeAssistBundle;
@@ -771,7 +773,9 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun setPeaking (Lcom/opencapture/opencine/media/MonitorPeakingColor;Lcom/opencapture/opencine/media/MonitorPeakingSense;)V
 	public static synthetic fun setPeaking$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;Lcom/opencapture/opencine/media/MonitorPeakingColor;Lcom/opencapture/opencine/media/MonitorPeakingSense;ILjava/lang/Object;)V
 	public final fun setPeakingColor (Lcom/opencapture/opencine/media/MonitorPeakingColor;)V
+	public final fun setPeakingMonoBackground (Z)V
 	public final fun setPeakingSensitivity (Lcom/opencapture/opencine/media/MonitorPeakingSense;)V
+	public final fun setPeakingSensitivityPercent (I)V
 	public final fun setPinned (Ljava/util/Set;)V
 	public final fun setScale (Lcom/opencapture/monitorui/MonitorAssistTool;D)V
 	public final fun setScopeBundle (Lcom/opencapture/opencine/media/ScopeAssistBundle;)V
@@ -823,6 +827,8 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun updateGuideMask (Z)V
 	public final fun updateGuideSafeAreas (Lcom/opencapture/monitorui/MonitorGuideSafeAreas;)V
 	public final fun updateLutExposure (D)V
+	public final fun updatePeakingMonoBackground (Z)V
+	public final fun updatePeakingSensitivity (I)V
 	public final fun updateScopeOpacity (Lcom/opencapture/monitorui/MonitorScopeOpacity;)V
 	public final fun updateTrafficLightsDisplay (Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;)V
 	public final fun updateZebraMidtoneTarget (Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;)V

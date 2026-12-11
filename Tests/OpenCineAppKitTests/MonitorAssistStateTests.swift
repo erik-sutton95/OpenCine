@@ -139,6 +139,40 @@ import Testing
         #expect(older.guideSafeAreas == .standard)
     }
 
+    /// Kotlin mirror: MonitorAssistStateBehaviorTest `peakingPercentAndMonoPersistAndOlderStepsMigrate`.
+    @Test func peakingPercentAndMonoPersistAndOlderStepsMigrate() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let state = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(state.peakingSensitivityPercent == 85 && !state.peakingMonoBackground)
+        state.peakingSensitivityPercent = 62
+        state.peakingMonoBackground = true
+        state.peakingColor = .yellow
+        state.persist()
+        let restored = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(restored.peakingSensitivityPercent == 62 && restored.peakingMonoBackground)
+        #expect(restored.peakingColor == .yellow)
+        restored.toggle(.peaking)
+        #expect(restored.effects.peakingMonoBackground && restored.effects.replacesIdentityFeed)
+
+        // Settings saved before the percentage carry only the step name.
+        for (step, percent) in [("Low", 50), ("Med", 85), ("High", 100), ("bogus", 85)] {
+            let stored = try #require(defaults.data(forKey: "assist"))
+            var object = try #require(try JSONSerialization.jsonObject(with: stored) as? [String: Any])
+            object["peakingSensitivityPercent"] = nil
+            object["peakingMonoBackground"] = nil
+            object["peakingSensitivity"] = step
+            defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
+            let older = MonitorAssistState(
+                looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+            #expect(older.peakingSensitivityPercent == percent)
+            #expect(!older.peakingMonoBackground)
+        }
+    }
+
     @Test func legacySelectionsDoNotExpandTheCurrentCatalog() throws {
         guard #available(macOS 14, *) else { return }
         #expect(MonitorAssistTool.allCases.count == 18)
