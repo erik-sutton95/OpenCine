@@ -174,6 +174,9 @@ public enum StillCapturePolicy: Sendable {
         .focusMode,
         .stillFocusMode,
         .stillFocusMeteringMode,
+        // First-generation bodies report the stills AF area here instead; each body advertises
+        // only one of the two.
+        .focusMeteringMode,
         .afSubjectDetection,
         // Focus Punch: the camera magnifier's state (`NikonFocusPunch`).
         .liveViewZoomArea,

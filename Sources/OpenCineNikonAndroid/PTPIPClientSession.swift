@@ -1948,7 +1948,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 // settings, the magnifier (refused outside live view, Not_LiveView), the power
                 // zoom lens flag and Hi-Res Zoom (only some bodies and lenses answer), UserMode
                 // (only a body with U banks has it), video exposure compensation (older bodies
-                // lack it), the timecode settings and the video card slot (Z fc has none).
+                // lack it), the timecode settings, the video card slot (Z fc has none) and each
+                // stills AF-area property (a first-generation body has only 0x501C, every later
+                // one only 0xD05D).
                 return NikonMovieToneCapability.toneProperties.contains(property)
                     || NikonMovieAutofocus.properties.contains(property)
                     || property == .liveViewZoomArea
@@ -1956,6 +1958,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
                     || property == .userMode || property == .movieExposureBiasCompensation
                     || NikonTimecodeSettings.properties.contains(property)
                     || property == .movieRecordDestination
+                    || property == .focusMeteringMode || property == .stillFocusMeteringMode
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
@@ -2306,16 +2309,22 @@ public final class PTPIPClientSession: @unchecked Sendable {
     private func refreshAndroidFocusAreaDescriptor() throws {
         androidControlCatalog.focusAreas = []
         let photography = androidPrefersPhotographyChrome
+        // A first-generation body describes its stills AF areas on 0x501C.
+        let firstGeneration = androidPropertySnapshot.stillFocusAreaProperty == .focusMeteringMode
         androidControlCatalog.focusAreas = try descriptorModesWithZRFallback(
             fallback: AndroidNikonZRControlFallback.focusAreas
         ) {
             let raw = try descriptorEnumValues(
-                photography ? .stillFocusMeteringMode : .movieFocusMeteringMode,
+                photography
+                    ? (firstGeneration ? .focusMeteringMode : .stillFocusMeteringMode)
+                    : .movieFocusMeteringMode,
                 valueByteCount: 2)
             return uniqueUInt16Modes(raw) { value in
                 let label =
                     photography
-                    ? PTPCameraPropertyDecoders.stillFocusArea(value)
+                    ? (firstGeneration
+                        ? PTPCameraPropertyDecoders.firstGenerationStillFocusArea(value)
+                        : PTPCameraPropertyDecoders.stillFocusArea(value))
                     : PTPCameraPropertyDecoders.movieFocusArea(value)
                 return label.hasPrefix("0x") ? nil : label
             }
