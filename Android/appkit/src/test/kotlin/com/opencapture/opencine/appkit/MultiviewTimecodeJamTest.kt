@@ -25,13 +25,12 @@ class MultiviewTimecodeJamTest {
     fun theTCToolIsOfferedOnlyWhereTheHostJamsAnOccupiedSlot() {
         assertEquals(MultiviewTool.TIMECODE, MultiviewTool.SCREEN.last())
         val none = MultiviewToolAvailability()
-        assertEquals(listOf(MultiviewTool.LAYOUT, MultiviewTool.FIT), none.offeredTools(MultiviewTool.SCREEN, setOf(0)))
+        // Layout, fit and guides need no camera service.
+        val always = listOf(MultiviewTool.LAYOUT, MultiviewTool.FIT, MultiviewTool.GUIDES)
+        assertEquals(always, none.offeredTools(MultiviewTool.SCREEN, setOf(0)))
         val jams = MultiviewToolAvailability(timecodeSlots = setOf(0, 1))
-        assertEquals(
-            listOf(MultiviewTool.LAYOUT, MultiviewTool.FIT, MultiviewTool.TIMECODE),
-            jams.offeredTools(MultiviewTool.SCREEN, setOf(1)),
-        )
-        assertEquals(listOf(MultiviewTool.LAYOUT, MultiviewTool.FIT), jams.offeredTools(MultiviewTool.SCREEN, setOf(2)))
+        assertEquals(always + MultiviewTool.TIMECODE, jams.offeredTools(MultiviewTool.SCREEN, setOf(1)))
+        assertEquals(always, jams.offeredTools(MultiviewTool.SCREEN, setOf(2)))
     }
 
     @Test
