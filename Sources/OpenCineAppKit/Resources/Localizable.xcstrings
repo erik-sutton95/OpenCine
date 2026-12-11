@@ -460,8 +460,15 @@
     "Leave it empty only for an open network." : {
 
     },
-    "Left %@ dBFS, right " : {
-
+    "Left %@ dBFS, right %@ dBFS" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Left %1$@ dBFS, right %2$@ dBFS"
+          }
+        }
+      }
     },
     "Live" : {
 

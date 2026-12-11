@@ -1655,8 +1655,8 @@
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(localized("Camera \(letter) audio"))
             .accessibilityValue(
-                localized("Left \(MonitorAudioReadout.label(levels.left.level)) dBFS, right ")
-                    + "\(MonitorAudioReadout.label(levels.right.level)) dBFS")
+                localized(
+                    "Left \(MonitorAudioReadout.label(levels.left.level)) dBFS, right \(MonitorAudioReadout.label(levels.right.level)) dBFS"))
         }
     }
 #endif
