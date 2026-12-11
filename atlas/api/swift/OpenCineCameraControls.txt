@@ -333,6 +333,7 @@ func MonitorOperatorLiveScreenDecoder.attach(sampleBus: OpenCineApple.LiveFrameS
 func MonitorOperatorLiveScreenDecoder.stopSimulatorSample() -> ()
 func MonitorOperatorSettingsConfiguration.withCameraPresets(_: OpenCineAppKit.CameraSettingsPresetsModel?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withLiveStream(_: OpenCineAppKitApple.LiveStreamCoordinator?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
+func MonitorOperatorSettingsConfiguration.withMonitorPresets(_: OpenCineAppKit.MonitorSetupPresetsModel?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSignalOptions.offers(_: MonitorPresentation.MonitorAssistSelection) -> Swift.Bool
 func MonitorPeakingColor.swatch(_: Palette.Type)<Palette where Palette : LiveChromePalette> -> SwiftUI.Color
 func MonitorPlaybackPresentationSource.captureClose(owner: OpenCineAppKit.MonitorOperatorMediaModel<Self.Payload, Self.Look>) -> (() async -> Swift.Bool)?
@@ -1811,6 +1812,7 @@ typealias VectorscopeAssist.Zoom = MonitorPresentation.MonitorVectorscopeZoom
 typealias WaveformAssist.Mode = MonitorPresentation.MonitorWaveformMode
 typealias WaveformAssist.Options = MonitorPresentation.MonitorWaveformOptions
 typealias ZebraAssist.StripeColor = OpenCineMedia.MonitorZebraPaint
+var AssistPanelStores.setupPart: OpenCineAppKit.MonitorSetupPart
 var AssistPanelStores.zebraUnit: ZebraAssist.Unit
 var AudioLongPressMenu.assist: OpenCineAppKit.MonitorAssistState<Looks>
 var AudioLongPressMenu.body: some SwiftUI.View

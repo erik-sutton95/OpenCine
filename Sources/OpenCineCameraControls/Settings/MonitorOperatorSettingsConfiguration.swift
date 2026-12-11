@@ -458,7 +458,7 @@ enum MonitorSettingsRow: String, Hashable, Sendable {
     case sharingUnavailable, sharing, watchers, watchFeed, liveStream
     case assistTools, assistPanels, exposureMeter, look
     case cameraPresets, gyro, safety, input, gimbal, joystick, controller
-    case hdrPanel, displaySections
+    case monitorPresets, hdrPanel, displaySections
     case gyroLogs, account, cache
     case support, diagnosticOptions, projectLegal, information
 }
@@ -487,6 +487,8 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     private(set) var cameraPresets: CameraSettingsPresetsModel?
     /// Live streaming, last on the Sharing tab.
     private(set) var liveStream: LiveStreamCoordinator?
+    /// The monitor presets card, first on the Display tab.
+    private(set) var monitorPresets: MonitorSetupPresetsModel?
 
     var assist: MonitorAssistState<Looks> { assistSource.state }
 
@@ -494,6 +496,13 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     public func withCameraPresets(_ presets: CameraSettingsPresetsModel?) -> Self {
         var copy = self
         copy.cameraPresets = presets
+        return copy
+    }
+
+    /// This configuration with the Display tab's monitor presets card (`nil` leaves it out).
+    public func withMonitorPresets(_ presets: MonitorSetupPresetsModel?) -> Self {
+        var copy = self
+        copy.monitorPresets = presets
         return copy
     }
 
@@ -623,7 +632,8 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
                 + (motion?.sensitivity == nil ? [] : [.gimbal]) + (motion?.joystick == nil ? [] : [.joystick])
                 + (motion?.controller == nil ? [] : [.controller])
         case .display:
-            return (display.hdr == nil ? [] : [.hdrPanel]) + [.displaySections]
+            return (monitorPresets == nil ? [] : [.monitorPresets]) + (display.hdr == nil ? [] : [.hdrPanel])
+                + [.displaySections]
         case .storage:
             let libraryCache = library && libraryCacheOriginals != nil
             return (gyro == nil ? [] : [.gyroLogs]) + (account == nil ? [] : [.account]) + (cache == nil && !libraryCache ? [] : [.cache])

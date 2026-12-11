@@ -288,6 +288,18 @@ composes it with a supplied capture choice and ordering. Editor sections retain 
 control sections retain native help rows and pins while offline. Apps supply saved values,
 eligibility and reset actions. Neither component creates a capture-mode preference or a namespace.
 
+Monitor presets (`MonitorSetupPresetsModel`, OpenCineAppKit and `:appkit`) save the monitor's
+setup under a name and put it back in one tap. The Display tab shows their card first when the app
+composes one (`withMonitorPresets` in SwiftUI, `monitorPresets` in Compose): Save New Preset, tap a
+row to apply it, touch and hold it to save over, rename or delete it. A preset is a set of named
+parts, each with its own capture and apply: the session owner's `setupParts` (view assists with
+their options, guides, peaking, the LUT's arming and exposure, clean-view pins and each DISP
+layout; on Android the assist state also holds the panels' sizes and places), SwiftUI's
+`AssistPanelStores.setupPart` (scope, meter and key panels: options, sizes and places),
+`MonitorToolUsagePreferences.setupPart` (the tool bar's order) and any app part, such as its LUT
+selection. No part holds a camera value or the recording format, so applying a preset never writes
+to the camera. Presets are stored as one JSON list under the app's key.
+
 `MonitorViewAssistSettings` owns the ordered common assist cards, reset headers and measured
 column admission. Sections accept finite typed common menus or their facts/actions; unsupported
 tools are omitted and unavailable sections expose no editor or reset. Apps resolve source

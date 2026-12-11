@@ -141,6 +141,7 @@ private fun MonitorOperatorSettingsRows(
     @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
     val configuration = inputs.configuration
     val picture = inputs.picture
+    if (tab == MonitorSettingsTab.DISPLAY) SettingsMonitorPresets(configuration.monitorPresets, configuration.feedback)
     when (tab) {
         MonitorSettingsTab.LINK -> SettingsLink(configuration.link)
         MonitorSettingsTab.SHARING -> SettingsSharing(configuration.sharing, configuration.feedback, configuration.liveStream)

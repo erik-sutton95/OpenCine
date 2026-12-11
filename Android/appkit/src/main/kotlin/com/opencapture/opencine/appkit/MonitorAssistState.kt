@@ -367,6 +367,20 @@ public class MonitorAssistState(
         onToggle?.invoke(tool, isPlaybackVisible(tool))
     }
 
+    /** Puts back a saved clean-view pin set (a monitor preset) and stores it. */
+    public fun restorePins(tools: Set<MonitorAssistTool>): Unit {
+        pinned = tools.filter { it in MonitorAssistTool.cleanPinCases }.toSet()
+        onPersistPins?.invoke(pinned.map { it.name }.toSet())
+    }
+
+    /** Puts back a saved [encoded] state (a monitor preset): the tools, their options, the LUT's arming
+     * and exposure and the panels' sizes and places, then stores it. Unreadable text changes nothing. */
+    public fun restore(encoded: String): Unit {
+        if (runCatching { JSONObject(encoded) }.isFailure) return
+        applyEncoded(encoded)
+        persist()
+    }
+
     public fun togglePin(tool: MonitorAssistTool): Unit {
         if (tool !in MonitorAssistTool.cleanPinCases) return
         pinned = if (tool in pinned) pinned - tool else pinned + tool

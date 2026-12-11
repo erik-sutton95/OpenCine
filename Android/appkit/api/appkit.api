@@ -713,6 +713,8 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun presentedAspect (FZZ)F
 	public static synthetic fun presentedAspect$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;FZZILjava/lang/Object;)F
 	public final fun resetSettings (Lcom/opencapture/monitorui/MonitorAssistTool;)V
+	public final fun restore (Ljava/lang/String;)V
+	public final fun restorePins (Ljava/util/Set;)V
 	public final fun selectCustomDesqueeze ()V
 	public final fun selectDesqueezePreset (Lcom/opencapture/opencine/media/MonitorDesqueezePreset;)V
 	public final fun setClean (Z)V
@@ -4326,6 +4328,92 @@ public final class com/opencapture/opencine/appkit/MonitorSettingsInternetLease 
 	public static final field $stable I
 	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcom/opencapture/opencine/appkit/MonitorSettingsInternetCleanup;)V
 	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcom/opencapture/opencine/appkit/MonitorSettingsInternetCleanup;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class com/opencapture/opencine/appkit/MonitorSetupPart {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getApply ()Lkotlin/jvm/functions/Function1;
+	public final fun getCapture ()Lkotlin/jvm/functions/Function0;
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getSummary ()Lkotlin/jvm/functions/Function1;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorSetupPartKeys {
+	public static final field $stable I
+	public static final field ASSIST Ljava/lang/String;
+	public static final field CLEAN_PINS Ljava/lang/String;
+	public static final field INSTANCE Lcom/opencapture/opencine/appkit/MonitorSetupPartKeys;
+	public static final field LOOK Ljava/lang/String;
+	public static final field PANELS Ljava/lang/String;
+	public static final field TOOL_BAR Ljava/lang/String;
+	public final fun display (Lcom/opencapture/opencine/appkit/MonitorDisplayMode;)Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorSetupPreset {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/opencapture/opencine/appkit/MonitorSetupPreset;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorSetupPreset;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorSetupPreset;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getParts ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorSetupPresetCopy {
+	public static final field $stable I
+	public static final field APPLY Ljava/lang/String;
+	public static final field DELETE Ljava/lang/String;
+	public static final field EMPTY Ljava/lang/String;
+	public static final field HELP Ljava/lang/String;
+	public static final field INSTANCE Lcom/opencapture/opencine/appkit/MonitorSetupPresetCopy;
+	public static final field NAME_LIMIT I
+	public static final field RENAME Ljava/lang/String;
+	public static final field ROW_HELP Ljava/lang/String;
+	public static final field SAVE_NEW Ljava/lang/String;
+	public static final field SAVE_OVER Ljava/lang/String;
+	public static final field TITLE Ljava/lang/String;
+	public final fun applied (Ljava/lang/String;)Ljava/lang/String;
+	public final fun deleteMessage (Ljava/lang/String;)Ljava/lang/String;
+	public final fun normalizedName (Ljava/lang/String;)Ljava/lang/String;
+	public final fun saved (Ljava/lang/String;)Ljava/lang/String;
+	public final fun suggestedName (I)Ljava/lang/String;
+	public final fun summary (Ljava/util/List;)Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorSetupPresetStore {
+	public static final field $stable I
+	public fun <init> (Landroid/content/SharedPreferences;Ljava/lang/String;)V
+	public final fun load ()Ljava/util/List;
+	public final fun save (Ljava/util/List;)V
+}
+
+public final class com/opencapture/opencine/appkit/MonitorSetupPresetsKt {
+	public static final fun getSetupPart (Lcom/opencapture/opencine/appkit/MonitorToolUsagePreferences;)Lcom/opencapture/opencine/appkit/MonitorSetupPart;
+	public static final fun getSetupParts (Lcom/opencapture/opencine/appkit/MonitorOperatorSessionModel;)Ljava/util/List;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorSetupPresetsModel {
+	public static final field $stable I
+	public fun <init> (Lcom/opencapture/opencine/appkit/MonitorSetupPresetStore;Ljava/util/List;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/appkit/MonitorSetupPresetStore;Ljava/util/List;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun apply (Ljava/lang/String;)V
+	public final fun delete (Ljava/lang/String;)V
+	public final fun getAppliedCount ()I
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getPresets ()Ljava/util/List;
+	public final fun getSuggestedName ()Ljava/lang/String;
+	public final fun rename (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun saveNew (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorSetupPreset;
+	public final fun saveOver (Ljava/lang/String;)V
+	public final fun summary (Lcom/opencapture/opencine/appkit/MonitorSetupPreset;)Ljava/lang/String;
 }
 
 public final class com/opencapture/opencine/appkit/MonitorSharingPreferences {

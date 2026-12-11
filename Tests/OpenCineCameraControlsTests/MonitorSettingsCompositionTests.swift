@@ -234,6 +234,17 @@ final class MonitorSettingsCompositionTests: XCTestCase {
         XCTAssertEqual(rows(.init(autoRotate: .init(enabled: binding, help: "SIMULATED"))), [.safety, .input])
     }
 
+    /// S11-059: monitor presets are a Display card, first on the tab, and only where the host
+    /// composes them.
+    func testMonitorPresetsLeadTheDisplayTabOnlyWhereComposed() {
+        let configuration = published(borrowed: true)
+        XCTAssertFalse(configuration.rows(.display, library: false).contains(.monitorPresets))
+        let presets = MonitorSetupPresetsModel(store: .init(storage: storage, key: "SIMULATED.presets"),
+            parts: session.setupParts)
+        XCTAssertEqual(configuration.withMonitorPresets(presets).rows(.display, library: false),
+            [.monitorPresets, .hdrPanel, .displaySections])
+    }
+
     func testAnAbsentHDRChoiceLeavesItsRowOutInsteadOfAnEmptyHelpFlag() {
         let without = published(borrowed: true, hdr: false)
         XCTAssertNil(without.display.hdr)
