@@ -58,6 +58,41 @@ struct FieldMonitorLayoutTests {
         #expect(nine.system == base.system && nine.record == base.record)
     }
 
+    /// S13-022: the camera values size grows or shrinks only the values band, on its bottom edge;
+    /// the record button, system bar and status row keep their place and size. Out-of-range sizes
+    /// clamp to 70 and 160%. Same table as Kotlin `MonitorLayoutPolicyTest`.
+    @Test func cameraValuesSizeScalesOnlyTheValuesBand() {
+        for (width, height) in [(393.0, 852.0), (852, 393), (820, 1180), (1180, 820)] {
+            let base = FieldMonitorLayout(width: width, height: height, safeArea: .init(top: 59, bottom: 34))
+            #expect(base.interfaceScale == 1)
+            #expect(
+                FieldMonitorLayout(
+                    width: width, height: height, safeArea: .init(top: 59, bottom: 34), interfaceScale: 1)
+                    == base)
+            for scale in [0.7, 1.25, 1.6] {
+                let scaled = FieldMonitorLayout(
+                    width: width, height: height, safeArea: .init(top: 59, bottom: 34),
+                    interfaceScale: scale)
+                let label = "\(width)x\(height) \(scale)"
+                #expect(abs(scaled.values.height - base.values.height * scale) < 0.001, "\(label)")
+                #expect(scaled.values.maxY == base.values.maxY, "\(label)")
+                #expect(scaled.values.width == base.values.width, "\(label)")
+                #expect(scaled.record == base.record && scaled.system == base.system, "\(label)")
+                #expect(scaled.status == base.status && scaled.settings == base.settings, "\(label)")
+                if scaled.portrait {
+                    for rect in [scaled.assists, scaled.stick, scaled.aspectToggle] {
+                        #expect(rect.maxY <= scaled.values.y, "\(label)")
+                    }
+                }
+            }
+        }
+        #expect(FieldMonitorLayout(width: 393, height: 852, interfaceScale: 3).interfaceScale == 1.6)
+        #expect(FieldMonitorLayout(width: 393, height: 852, interfaceScale: 0.1).interfaceScale == 0.7)
+        #expect(FieldMonitorLayout(width: 393, height: 852, interfaceScale: .nan).interfaceScale == 1)
+        #expect(
+            FieldMonitorLayout(width: 393, height: 852, showsValues: false, interfaceScale: 1.6).values.height == 0)
+    }
+
     @Test func portraitRevisionRestoresTopPlacementAndKeepsFocusOnTheLeft() {
         for (width, height, top) in [
             (320.0, 568.0, 24.0), (393, 852, 59), (440, 956, 62), (744, 1133, 24),

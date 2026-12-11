@@ -118,6 +118,21 @@ case MonitorPlaybackCandidate.cached(OpenCineMedia.MonitorPlaybackItem)
 case MonitorPlaybackCandidate.download(Swift.String, Swift.String, Swift.String, OpenCineMedia.MediaRepresentationRole, @escaping (any OpenCineMedia.MediaByteSink) async throws -> OpenCineMedia.MediaTransferReceipt)
 case MonitorPlaybackCandidate.hostDownload(Swift.String, Swift.String, Swift.String, OpenCineMedia.MediaRepresentationRole, MonitorPlaybackAdmission, @escaping () -> Swift.Void, @escaping (any OpenCineMedia.MediaByteSink) async throws -> OpenCineMedia.MediaTransferReceipt)
 case MonitorPlaybackCandidate.representation(OpenCineMedia.MediaRepresentationID, Swift.String, Swift.String)
+case MonitorReadoutTile.aperture
+case MonitorReadoutTile.audio
+case MonitorReadoutTile.exposureCompensation
+case MonitorReadoutTile.focus
+case MonitorReadoutTile.imageArea
+case MonitorReadoutTile.iso
+case MonitorReadoutTile.metering
+case MonitorReadoutTile.mode
+case MonitorReadoutTile.photoQuality
+case MonitorReadoutTile.photoTimer
+case MonitorReadoutTile.pictureControl
+case MonitorReadoutTile.releaseMode
+case MonitorReadoutTile.shutter
+case MonitorReadoutTile.stabilization
+case MonitorReadoutTile.whiteBalance
 case MonitorRemoteShutterPolicy.Decision.atAnchor
 case MonitorRemoteShutterPolicy.Decision.debounced
 case MonitorRemoteShutterPolicy.Decision.selfInflicted
@@ -218,6 +233,8 @@ class MonitorDeliveryPresentation<Progress where Progress : Swift.Sendable>: Obs
 class MonitorDisplayPreferences: Sendable
 class MonitorDisplaySession<Mode where Mode : Swift.Equatable>: Observable, Sendable
 class MonitorFalseColorReferencePositionStore: Observable, Sendable
+class MonitorInterfaceLayoutModel: Observable, Sendable
+class MonitorInterfaceLayoutStore: Sendable
 class MonitorInternetHop<Route>: Observable, Sendable
 class MonitorMediaCache<Payload where Payload : Swift.Sendable>: Sendable
 class MonitorMediaCacheDirectory: Sendable
@@ -292,6 +309,7 @@ enum MonitorDisplayChrome.Section: CaseIterable, Decodable, Encodable, Equatable
 enum MonitorDisplayMode: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorInputAdmission: Equatable, Sendable
 enum MonitorInputBlock: Equatable, Hashable, Sendable
+enum MonitorInterfaceLayoutCopy
 enum MonitorInternetPath
 enum MonitorMediaCacheError: Equatable, Error, Hashable, Sendable
 enum MonitorMediaCacheScanning: Equatable, Hashable, Sendable
@@ -314,6 +332,7 @@ enum MonitorOperatorCameraPanelChrome: Equatable, Hashable, Sendable
 enum MonitorOperatorLiveReadoutStyle
 enum MonitorPlaybackCandidate: Sendable
 enum MonitorPlaybackRemovalAdmission
+enum MonitorReadoutTile: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorRemoteShutterPolicy
 enum MonitorRemoteShutterPolicy.Decision: Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorReviewDuration: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
@@ -469,6 +488,7 @@ func MonitorAssistState.toggleCleanViewPin(_: MonitorPresentation.MonitorAssistS
 func MonitorAssistState.toggleGuide(_: MonitorPresentation.MonitorGuideAspect)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.togglePlayback(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAudioPreferenceStore.persist() -> ()
+func MonitorAudioPreferenceStore.resetPositions() -> ()
 func MonitorAudioPreferenceStore.setCenter(_: CoreFoundation.CGPoint, in: CoreFoundation.CGRect) -> ()
 func MonitorAudioPreferenceStore.setCenter(_: MonitorPresentation.MonitorScopePoint, canvas: MonitorPresentation.MonitorRect) -> ()
 func MonitorAudioPreferenceStore.storedCenter(in: CoreFoundation.CGRect) -> MonitorPresentation.MonitorAudioStoredCenter?
@@ -562,11 +582,23 @@ func MonitorDisplaySession.reconcile(order: [Mode])<Mode where Mode : Swift.Equa
 func MonitorDisplaySession.retireEditor()<Mode where Mode : Swift.Equatable> -> ()
 func MonitorDisplaySession.select(_: Mode, order: [Mode])<Mode where Mode : Swift.Equatable> -> Swift.Bool
 func MonitorFalseColorReferencePositionStore.persist() -> ()
+func MonitorFalseColorReferencePositionStore.resetPositions() -> ()
 func MonitorFalseColorReferencePositionStore.setCenter(_: CoreFoundation.CGPoint, in: CoreFoundation.CGRect) -> ()
 func MonitorFalseColorReferencePositionStore.setCenter(_: MonitorPresentation.MonitorScopePoint, canvas: MonitorPresentation.MonitorRect) -> ()
 func MonitorFalseColorReferencePositions.center(in: CoreFoundation.CGRect, size: CoreFoundation.CGSize, movement: CoreFoundation.CGRect, avoiding: [CoreFoundation.CGRect]) -> CoreFoundation.CGPoint
 func MonitorInteractionLifecycle.close() -> MonitorInteractionTransition
 func MonitorInteractionLifecycle.update(_: MonitorInteractionContext) -> MonitorInteractionTransition
+func MonitorInterfaceLayout.encode(to: any Swift.Encoder) throws -> ()
+func MonitorInterfaceLayout.isShown(_: MonitorReadoutTile, photo: Swift.Bool) -> Swift.Bool
+func MonitorInterfaceLayout.setShown(_: Swift.Bool, _: MonitorReadoutTile, photo: Swift.Bool) -> ()
+func MonitorInterfaceLayout.setSize(_: Swift.Int) -> ()
+func MonitorInterfaceLayoutModel.isShown(_: MonitorReadoutTile, photo: Swift.Bool) -> Swift.Bool
+func MonitorInterfaceLayoutModel.restore(_: MonitorInterfaceLayout) -> ()
+func MonitorInterfaceLayoutModel.shown(_: [Item], photo: Swift.Bool, tile: (Item) -> MonitorReadoutTile?)<Item> -> [Item]
+func MonitorInterfaceLayoutModel.stepSize(by: Swift.Int) -> ()
+func MonitorInterfaceLayoutModel.toggle(_: MonitorReadoutTile, photo: Swift.Bool) -> ()
+func MonitorInterfaceLayoutStore.load() -> MonitorInterfaceLayout
+func MonitorInterfaceLayoutStore.save(_: MonitorInterfaceLayout) -> ()
 func MonitorInternetHop.begin(_: Route, admission: () -> Swift.Bool)<Route> -> MonitorInternetHop<Route>.Token?
 func MonitorInternetHop.deliveryService(route: () -> Route?, admission: () -> Swift.Bool)<Route> -> MonitorDeliveryInternetService<MonitorInternetHop<Route>.Token>
 func MonitorInternetHop.end(_: MonitorInternetHop<Route>.Token)<Route> -> _Concurrency.Task<Swift.Void, Swift.Never>?
@@ -737,6 +769,7 @@ func MonitorMediaPlaybackModel.updateScrub(seconds: Swift.Double, admitted: Open
 func MonitorMediaPreferences.favorites() -> Swift.Set<Swift.String>
 func MonitorMediaPreferences.saveFavorites(_: Swift.Set<Swift.String>) -> ()
 func MonitorNDPreferenceStore.persist() -> ()
+func MonitorNDPreferenceStore.resetPositions() -> ()
 func MonitorOperatorCaptureInputs.columns(portrait: Swift.Bool, tablet: Swift.Bool)<Key, Section, NativeIdentity where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable> -> Swift.Int
 func MonitorOperatorCaptureInputs.cornerReadouts(holdsSetup: Swift.Bool)<Key, Section, NativeIdentity where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable> -> [MonitorOperatorLiveReadout<Key, Section>]
 func MonitorOperatorCaptureInputs.raising(_: Swift.Set<Key>)<Key, Section, NativeIdentity where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable> -> MonitorOperatorCaptureInputs<Key, Section, NativeIdentity>
@@ -803,6 +836,7 @@ func MonitorScopePanelStore.endDrag(canvas: MonitorPresentation.MonitorRect)<Opt
 func MonitorScopePanelStore.persist()<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
 func MonitorScopePanelStore.presentationScale(in: CoreFoundation.CGRect, tablet: Swift.Bool?)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> Swift.Double
 func MonitorScopePanelStore.presentationScale(width: Swift.Double, height: Swift.Double, tablet: Swift.Bool)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> Swift.Double
+func MonitorScopePanelStore.resetPositions()<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
 func MonitorScopePanelStore.sessionCenter(in: CoreFoundation.CGRect)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> CoreFoundation.CGPoint?
 func MonitorScopePanelStore.sessionPosition(in: MonitorPresentation.MonitorScopeCanvasSlot)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> MonitorPresentation.MonitorScopePoint?
 func MonitorScopePanelStore.setScale(_: Swift.Double)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
@@ -839,6 +873,7 @@ func MonitorSetupPresetsModel.saveNew(name: Swift.String) -> MonitorSetupPreset
 func MonitorSetupPresetsModel.saveOver(_: Swift.String) -> ()
 func MonitorSetupPresetsModel.summary(_: MonitorSetupPreset) -> Swift.String
 func MonitorTrafficLightsPreferenceStore.persist() -> ()
+func MonitorTrafficLightsPreferenceStore.resetPositions() -> ()
 func MonitorTransferRates.begin(_: Key, bytes: Swift.UInt64)<Key where Key : Swift.Hashable, Key : Swift.Sendable> -> ()
 func MonitorTransferRates.end(_: Key)<Key where Key : Swift.Hashable, Key : Swift.Sendable> -> ()
 func MonitorTransferRates.rate(_: Key)<Key where Key : Swift.Hashable, Key : Swift.Sendable> -> OpenCineMedia.MediaTransferRate?
@@ -1081,6 +1116,10 @@ init MonitorDisplaySession(mode: Mode)<Mode where Mode : Swift.Equatable>
 init MonitorFalseColorReferencePositionStore(storage: Foundation.UserDefaults, key: Swift.String)
 init MonitorInteractionContext(locked: Swift.Bool, covered: Swift.Bool, editing: Swift.Bool, clean: Swift.Bool, toolbarMounted: Swift.Bool, transientPanelPresented: Swift.Bool, camera: OpenCineCore.CameraSessionID?, orientationRevision: Swift.Int)
 init MonitorInteractionLifecycle()
+init MonitorInterfaceLayout(from: any Swift.Decoder) throws
+init MonitorInterfaceLayout(hiddenVideo: Swift.Set<MonitorReadoutTile>, hiddenPhoto: Swift.Set<MonitorReadoutTile>, sizePercent: Swift.Int)
+init MonitorInterfaceLayoutModel(store: MonitorInterfaceLayoutStore, videoTiles: [MonitorReadoutTile], photoTiles: [MonitorReadoutTile])
+init MonitorInterfaceLayoutStore(storage: Foundation.UserDefaults, key: Swift.String)
 init MonitorInternetHop(port: MonitorInternetHop<Route>.Port, sleep: (Swift.Duration) async -> Swift.Void)<Route>
 init MonitorInternetHop.Port(onCameraNetwork: () -> Swift.Bool, leave: (Route, @escaping () -> Swift.Bool) async -> Route?, admitsReturn: (Route) -> Swift.Bool, rejoin: (Route, @escaping () -> Swift.Bool) async -> Swift.Void, online: (() async -> Swift.Bool)?)<Route>
 init MonitorMediaCache(directory: MonitorMediaCacheDirectory, codec: any MonitorMediaCatalogCodec<Payload>, eligibility: MonitorMediaOriginalEligibility, catalogAddress: Swift.String, preservedMetadata: [Swift.String], persistEmptyCatalog: Swift.Bool, catalogStore: (any MonitorMediaCatalogByteStore)?)<Payload where Payload : Swift.Sendable>
@@ -1376,6 +1415,8 @@ let MonitorInteractionTransition.collapseAssists: Swift.Bool
 let MonitorInteractionTransition.dismissTransients: Swift.Bool
 let MonitorInteractionTransition.inputAdmission: MonitorInputAdmission?
 let MonitorInteractionTransition.retireReadout: Swift.Bool
+let MonitorInterfaceLayoutModel.photoTiles: [MonitorReadoutTile]
+let MonitorInterfaceLayoutModel.videoTiles: [MonitorReadoutTile]
 let MonitorInternetHop.Port.admitsReturn: (Route) -> Swift.Bool
 let MonitorInternetHop.Port.leave: (Route, @escaping () -> Swift.Bool) async -> Route?
 let MonitorInternetHop.Port.onCameraNetwork: () -> Swift.Bool
@@ -1731,6 +1772,8 @@ static func MonitorDisplayChrome.configurableSections(in: MonitorDisplayMode) ->
 static func MonitorDisplayChrome.defaults(for: MonitorDisplayMode) -> MonitorDisplayChrome
 static func MonitorDisplayChrome.isConfigurable(_: MonitorDisplayChrome.Section, in: MonitorDisplayMode) -> Swift.Bool
 static func MonitorDisplaySession.next(in: [Mode], after: Mode)<Mode where Mode : Swift.Equatable> -> Mode?
+static func MonitorInterfaceLayout.steppedSize(_: Swift.Int) -> Swift.Int
+static func MonitorInterfaceLayoutCopy.sizeLabel(_: Swift.Int) -> Swift.String
 static func MonitorInternetPath.satisfied() -> Swift.Bool
 static func MonitorMediaOrderedDeletion.run(_: [MonitorMediaDeletionTarget<Value, Location>], selectedCount: Swift.Int, ifCurrent: () -> Swift.Bool, port: MonitorMediaDeletionPort<Value, Location>, progress: (MonitorMediaDeletionProgress) -> Swift.Void)<Value, Location where Value : Swift.Sendable, Location : Swift.Sendable> -> Swift.Int
 static func MonitorPlaybackRemovalAdmission.accepts(removed: OpenCineMedia.MediaAssetID?, captured: OpenCineMedia.MediaAssetID, token: OpenCineMedia.MonitorPlaybackItemToken, current: OpenCineMedia.MonitorPlaybackItemToken, active: OpenCineMedia.MediaAssetID?, closed: Swift.Bool, sameComposition: Swift.Bool, sameGallery: Swift.Bool, sameContent: Swift.Bool) -> Swift.Bool
@@ -1845,6 +1888,20 @@ static let MonitorDeliveryBatchPolicy.emptySelection: Swift.String
 static let MonitorDeliveryBatchPolicy.internetFailure: Swift.String
 static let MonitorDisplayChrome.cleanDefaults: MonitorDisplayChrome
 static let MonitorDisplayChrome.liveDefaults: MonitorDisplayChrome
+static let MonitorInterfaceLayout.defaultSize: Swift.Int
+static let MonitorInterfaceLayout.sizeRange: Swift.ClosedRange<Swift.Int>
+static let MonitorInterfaceLayout.sizeStep: Swift.Int
+static let MonitorInterfaceLayoutCopy.larger: Swift.String
+static let MonitorInterfaceLayoutCopy.photoTiles: Swift.String
+static let MonitorInterfaceLayoutCopy.positionsReset: Swift.String
+static let MonitorInterfaceLayoutCopy.resetPositions: Swift.String
+static let MonitorInterfaceLayoutCopy.resetPositionsHelp: Swift.String
+static let MonitorInterfaceLayoutCopy.size: Swift.String
+static let MonitorInterfaceLayoutCopy.sizeHelp: Swift.String
+static let MonitorInterfaceLayoutCopy.smaller: Swift.String
+static let MonitorInterfaceLayoutCopy.tilesHelp: Swift.String
+static let MonitorInterfaceLayoutCopy.title: Swift.String
+static let MonitorInterfaceLayoutCopy.videoTiles: Swift.String
 static let MonitorMediaCatalogPersistence.standard: MonitorMediaCatalogPersistence
 static let MonitorOperatorLiveReadoutStyle.dimmedOpacity: Swift.Double
 static let MonitorRemoteShutterPolicy.debounceInterval: Foundation.TimeInterval
@@ -1853,6 +1910,7 @@ static let MonitorRemoteShutterPolicy.selfInflictedWindow: Foundation.TimeInterv
 static let MonitorRemoteShutterVolumeLease.hold: Foundation.TimeInterval
 static let MonitorSetupPartKeys.assist: Swift.String
 static let MonitorSetupPartKeys.cleanPins: Swift.String
+static let MonitorSetupPartKeys.interface: Swift.String
 static let MonitorSetupPartKeys.look: Swift.String
 static let MonitorSetupPartKeys.panels: Swift.String
 static let MonitorSetupPartKeys.toolBar: Swift.String
@@ -2001,6 +2059,7 @@ struct MonitorDisplayPreferences.Keys: Sendable
 struct MonitorInteractionContext: Equatable, Sendable
 struct MonitorInteractionLifecycle: Sendable
 struct MonitorInteractionTransition: Equatable, Sendable
+struct MonitorInterfaceLayout: Decodable, Encodable, Equatable, Sendable
 struct MonitorInternetHop.Port<Route>: Sendable
 struct MonitorInternetHop.Token<Route>: Equatable, Hashable, Sendable
 struct MonitorMediaCacheAddress: Equatable, Sendable
@@ -2480,6 +2539,16 @@ var MonitorInteractionContext.toolbarMounted: Swift.Bool
 var MonitorInteractionContext.transientPanelPresented: Swift.Bool
 var MonitorInteractionLifecycle.context: MonitorInteractionContext?
 var MonitorInteractionTransition.cameraReplaced: Swift.Bool
+var MonitorInterfaceLayout.hiddenPhoto: Swift.Set<MonitorReadoutTile>
+var MonitorInterfaceLayout.hiddenVideo: Swift.Set<MonitorReadoutTile>
+var MonitorInterfaceLayout.scale: Swift.Double
+var MonitorInterfaceLayout.sizePercent: Swift.Int
+var MonitorInterfaceLayoutModel.canGrow: Swift.Bool
+var MonitorInterfaceLayoutModel.canShrink: Swift.Bool
+var MonitorInterfaceLayoutModel.layout: MonitorInterfaceLayout
+var MonitorInterfaceLayoutModel.scale: Swift.Double
+var MonitorInterfaceLayoutModel.setupPart: MonitorSetupPart
+var MonitorInterfaceLayoutModel.sizePercent: Swift.Int
 var MonitorInternetHop.isActive: Swift.Bool
 var MonitorInternetHop.onCameraNetwork: Swift.Bool
 var MonitorInternetHop.token: MonitorInternetHop<Route>.Token?
@@ -2705,6 +2774,9 @@ var MonitorOperatorSessionModel.settingsScrollOffsets: [MonitorPresentation.Moni
 var MonitorOperatorSessionModel.settingsTab: MonitorPresentation.MonitorSettingsTab
 var MonitorOperatorSessionModel.setupParts: [MonitorSetupPart]
 var MonitorPlaybackScopeSession.bundle: OpenCineMedia.ScopeAssistBundle
+var MonitorReadoutTile.help: Swift.String?
+var MonitorReadoutTile.id: Swift.String
+var MonitorReadoutTile.title: Swift.String
 var MonitorRemoteShutterPresses.anchor: Swift.Float
 var MonitorRemoteShutterPresses.lastAnchorAt: Foundation.TimeInterval
 var MonitorRemoteShutterPresses.lastTriggerAt: Foundation.TimeInterval
