@@ -80,6 +80,8 @@ public struct NikonCapturePopupState: Sendable {
     /// The body's active circuit (ISO base or Auto, shutter mode, photo Auto ISO).
     public var circuitIndex: Int?
     public var codec: String = ""
+    /// The body's model name; only a ZR's ISO drum marks native bases. Empty while unknown.
+    public var cameraName: String = ""
     public var photography = false
     /// The body's white balance mode label; it picks the Kelvin or Preset tab.
     public var whiteBalanceMode: String?
@@ -249,9 +251,10 @@ extension NikonCapturePopupState {
         case .iso:
             return ISOPickerPolicy.options(
                 codec: codec, modeIndex: mode.index,
-                includingLiveISO: autoISO && isoCameraOwned ? liveISO.map(String.init) : nil)
+                includingLiveISO: autoISO && isoCameraOwned ? liveISO.map(String.init) : nil,
+                advertised: advertised)
         case .stillISO where mode.index == 0:
-            return Self.including(liveISO.map(String.init), in: mode.options)
+            return Self.including(liveISO.map(String.init), in: advertised ?? mode.options)
         case .aperture:
             return lensApertures.isEmpty ? mode.options : lensApertures
         case .codec:
@@ -272,7 +275,10 @@ extension NikonCapturePopupState {
     }
 
     func marked(_ mode: NikonLadderMode) -> Set<String> {
-        if kind == .iso { return ISOPickerPolicy.markedValues(codec: codec, modeIndex: mode.index) }
+        if kind == .iso {
+            return ISOPickerPolicy.markedValues(
+                codec: codec, modeIndex: mode.index, cameraName: cameraName)
+        }
         return mode.base.isEmpty ? [] : [mode.base]
     }
 

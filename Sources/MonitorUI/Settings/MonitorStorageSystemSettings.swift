@@ -1,4 +1,5 @@
 #if os(iOS)
+import OpenCineMedia
 import SwiftUI
 
 /// Cache scope and IO stay with the host; this section owns common cache presentation.
@@ -12,15 +13,24 @@ public struct MonitorCacheSettings: View {
     private let feedback: () -> Void
     private let clear: () -> Void
     private let clearSummary: String?
+    private let cacheLimit: Binding<MediaCacheLimit>?
+    private let limitHelp: String
 
+    /// A nil `cacheLimit` leaves the Cache Limit row out (a host that enforces no limit).
     public init(cacheOriginals: Binding<Bool>? = nil, sizeLabel: String, clearing: Bool = false,
         cacheHelp: String = "", scopeHelp: String, clearHelp: String,
-        feedback: @escaping () -> Void = {}, clear: @escaping () -> Void, clearSummary: String? = nil) {
+        feedback: @escaping () -> Void = {}, clear: @escaping () -> Void, clearSummary: String? = nil,
+        cacheLimit: Binding<MediaCacheLimit>? = nil, limitHelp: String = MonitorCacheSettings.limitHelp) {
         self.cacheOriginals = cacheOriginals; self.sizeLabel = sizeLabel; self.clearing = clearing
         self.cacheHelp = cacheHelp; self.scopeHelp = scopeHelp; self.clearHelp = clearHelp
         self.feedback = feedback; self.clear = clear
         self.clearSummary = clearSummary
+        self.cacheLimit = cacheLimit; self.limitHelp = limitHelp
     }
+
+    /// What the Cache Limit row explains, the same on every app (Kotlin `MonitorCacheSettings`).
+    public static let limitHelp =
+        "When the cache reaches this size, the clips used longest ago are removed from this phone. Clips playing, exporting or downloading are kept, and the camera card is never touched."
     public var body: some View {
         MonitorSettingsRowCard {
             if let cacheOriginals {
@@ -32,6 +42,17 @@ public struct MonitorCacheSettings: View {
             MonitorSettingsInlineRow(title: "Local Media Cache", help: scopeHelp,
                 showTopDivider: cacheOriginals != nil) {
                 MonitorSettingsValueText(value: sizeLabel)
+            }
+            if let cacheLimit {
+                MonitorSettingsInlineRow(title: "Cache Limit", help: limitHelp, stacked: true) {
+                    MonitorSettingsFractionControl(options: MediaCacheLimit.choices,
+                        selected: cacheLimit.wrappedValue, title: { "Cache limit \($0.label)" },
+                        glyph: \.label) { choice in
+                            guard choice != cacheLimit.wrappedValue else { return }
+                            feedback(); cacheLimit.wrappedValue = choice
+                        }
+                        .accessibilityIdentifier("monitor.cache.limit")
+                }
             }
             MonitorSettingsInlineRow(title: "Clear Cache", help: clearHelp) {
                 Button(action: clear) {

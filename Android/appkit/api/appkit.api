@@ -646,6 +646,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getGuides ()Z
 	public final fun getHistoCenter ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
 	public final fun getHistoCenterPortrait ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
+	public final fun getHistoGuides ()Lcom/opencapture/monitorui/MonitorScopeGuides;
 	public final fun getHistoScale ()D
 	public final fun getHistoTrafficLights ()Z
 	public final fun getHistogram ()Z
@@ -680,11 +681,14 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getPlaybackVisibleTools ()Ljava/util/Set;
 	public final fun getScopeBundle ()Lcom/opencapture/opencine/media/ScopeAssistBundle;
 	public final fun getScopeCeiling ()Lcom/opencapture/opencine/media/ScopeClipSource;
+	public final fun getScopeOpacity ()Lcom/opencapture/monitorui/MonitorScopeOpacity;
 	public final fun getScopeStack ()Ljava/util/List;
 	public final fun getSelectedGuides ()Ljava/util/Set;
+	public final fun getSplitBoundary ()D
 	public final fun getSplitComparison ()Z
 	public final fun getSplitVertical ()Z
 	public final fun getTrafficLights ()Z
+	public final fun getTrafficLightsDisplay ()Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
 	public final fun getVectorBrightness ()I
 	public final fun getVectorCenter ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
 	public final fun getVectorCenterPortrait ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
@@ -705,6 +709,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getZebraMidtone ()Z
 	public final fun getZebraMidtoneColor ()Lcom/opencapture/opencine/media/MonitorZebraPaint;
 	public final fun getZebraMidtoneIRE ()D
+	public final fun getZebraMidtoneTarget ()Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
 	public final fun getZebraUnit ()Lcom/opencapture/monitorui/MonitorZebraUnit;
 	public final fun isOn (Lcom/opencapture/monitorui/MonitorAssistTool;)Z
 	public final fun isPlaybackVisible (Lcom/opencapture/monitorui/MonitorAssistTool;)Z
@@ -739,10 +744,11 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun setGuideSafeAreas (Lcom/opencapture/monitorui/MonitorGuideSafeAreas;)V
 	public final fun setHistoCenter (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
 	public final fun setHistoCenterPortrait (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
+	public final fun setHistoGuides (Lcom/opencapture/monitorui/MonitorScopeGuides;)V
 	public final fun setHistoScale (D)V
 	public final fun setHistoTrafficLights (Z)V
-	public final fun setHistogram (ZLcom/opencapture/opencine/media/MonitorCrushClipCompensation;D)V
-	public static synthetic fun setHistogram$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;ZLcom/opencapture/opencine/media/MonitorCrushClipCompensation;DILjava/lang/Object;)V
+	public final fun setHistogram (ZLcom/opencapture/opencine/media/MonitorCrushClipCompensation;DLcom/opencapture/monitorui/MonitorScopeGuides;)V
+	public static synthetic fun setHistogram$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;ZLcom/opencapture/opencine/media/MonitorCrushClipCompensation;DLcom/opencapture/monitorui/MonitorScopeGuides;ILjava/lang/Object;)V
 	public final fun setInspectorScopeDemand (Lcom/opencapture/opencine/appkit/MonitorInspectorScopeDemand;)V
 	public final fun setLightsCenter (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
 	public final fun setLightsCenterPortrait (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
@@ -770,6 +776,8 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun setScale (Lcom/opencapture/monitorui/MonitorAssistTool;D)V
 	public final fun setScopeBundle (Lcom/opencapture/opencine/media/ScopeAssistBundle;)V
 	public final fun setSelectedGuides (Ljava/util/Set;)V
+	public final fun setSplitBoundary (DZ)V
+	public static synthetic fun setSplitBoundary$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;DZILjava/lang/Object;)V
 	public final fun setSplitComparison (ZZ)V
 	public static synthetic fun setSplitComparison$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;ZZILjava/lang/Object;)V
 	public final fun setVectorBrightness (I)V
@@ -815,10 +823,16 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun updateGuideMask (Z)V
 	public final fun updateGuideSafeAreas (Lcom/opencapture/monitorui/MonitorGuideSafeAreas;)V
 	public final fun updateLutExposure (D)V
+	public final fun updateScopeOpacity (Lcom/opencapture/monitorui/MonitorScopeOpacity;)V
+	public final fun updateTrafficLightsDisplay (Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;)V
+	public final fun updateZebraMidtoneTarget (Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;)V
 	public final fun updateZebraUnit (Lcom/opencapture/monitorui/MonitorZebraUnit;)V
+	public final fun zebraMidtoneMonitorIRE (Lcom/opencapture/opencine/media/MonitorTransfer;Ljava/lang/Integer;Lcom/opencapture/opencine/media/ScopeClipSource;)D
+	public static synthetic fun zebraMidtoneMonitorIRE$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;Lcom/opencapture/opencine/media/MonitorTransfer;Ljava/lang/Integer;Lcom/opencapture/opencine/media/ScopeClipSource;ILjava/lang/Object;)D
 }
 
 public final class com/opencapture/opencine/appkit/MonitorAssistState$Companion {
+	public final fun exclusiveRival (Lcom/opencapture/monitorui/MonitorAssistTool;)Lcom/opencapture/monitorui/MonitorAssistTool;
 	public final fun getDefaultPinned ()Ljava/util/Set;
 	public final fun getDefaultScopeStack ()Ljava/util/List;
 	public final fun getLookOverlayTools ()Ljava/util/Set;
@@ -847,7 +861,7 @@ public final class com/opencapture/opencine/appkit/MonitorBitmapDecoder {
 }
 
 public final class com/opencapture/opencine/appkit/MonitorCaptureButtonKt {
-	public static final fun MonitorCaptureButton (Lcom/opencapture/opencine/appkit/MonitorControlModel;FZLandroidx/compose/ui/Modifier;ZZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorCaptureButton (Lcom/opencapture/opencine/appkit/MonitorControlModel;FZLandroidx/compose/ui/Modifier;ZZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class com/opencapture/opencine/appkit/MonitorCaptureChoice {
@@ -893,8 +907,8 @@ public final class com/opencapture/opencine/appkit/MonitorCaptureField {
 
 public final class com/opencapture/opencine/appkit/MonitorCapturePolicy {
 	public static final field $stable I
-	public fun <init> (ZZZZZLjava/lang/Boolean;Z)V
-	public synthetic fun <init> (ZZZZZLjava/lang/Boolean;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZZZZZLjava/lang/Boolean;ZLjava/lang/String;)V
+	public synthetic fun <init> (ZZZZZLjava/lang/Boolean;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
 	public final fun component2 ()Z
 	public final fun component3 ()Z
@@ -902,11 +916,13 @@ public final class com/opencapture/opencine/appkit/MonitorCapturePolicy {
 	public final fun component5 ()Z
 	public final fun component6 ()Ljava/lang/Boolean;
 	public final fun component7 ()Z
-	public final fun copy (ZZZZZLjava/lang/Boolean;Z)Lcom/opencapture/opencine/appkit/MonitorCapturePolicy;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorCapturePolicy;ZZZZZLjava/lang/Boolean;ZILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorCapturePolicy;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun copy (ZZZZZLjava/lang/Boolean;ZLjava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorCapturePolicy;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorCapturePolicy;ZZZZZLjava/lang/Boolean;ZLjava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorCapturePolicy;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAccessibilityLabel ()Ljava/lang/String;
 	public final fun getAlpha ()F
+	public final fun getBlockedReason ()Ljava/lang/String;
 	public final fun getBusy ()Z
 	public final fun getCanRecord ()Z
 	public final fun getEnabled ()Z
@@ -2002,26 +2018,46 @@ public final class com/opencapture/opencine/appkit/MonitorDisplayPreferences {
 	public fun <init> (Landroid/content/SharedPreferences;Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;)V
 	public final fun getClean ()Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
 	public final fun getCommand ()Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
+	public final fun getDeviceBattery ()Z
+	public final fun getFeedRotation ()Lcom/opencapture/opencine/media/MonitorRotationOverride;
 	public final fun getLive ()Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
+	public final fun getOffersDeviceBattery ()Z
+	public final fun getOffersFeedRotation ()Z
+	public final fun getOffersRecordingBorder ()Z
+	public final fun getOffersTouchFocus ()Z
+	public final fun getRecordingBorder ()Z
+	public final fun getTouchFocus ()Z
 	public final fun hasStoredLayout (Lcom/opencapture/opencine/appkit/MonitorDisplayMode;)Z
 	public final fun setClean (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;)V
 	public final fun setCommand (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;)V
+	public final fun setDeviceBattery (Z)V
+	public final fun setFeedRotation (Lcom/opencapture/opencine/media/MonitorRotationOverride;)V
 	public final fun setLive (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;)V
+	public final fun setRecordingBorder (Z)V
+	public final fun setTouchFocus (Z)V
 }
 
 public final class com/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys {
 	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getClean ()Ljava/lang/String;
 	public final fun getCommand ()Ljava/lang/String;
+	public final fun getDeviceBattery ()Ljava/lang/String;
+	public final fun getFeedRotation ()Ljava/lang/String;
 	public final fun getLive ()Ljava/lang/String;
+	public final fun getRecordingBorder ()Ljava/lang/String;
+	public final fun getTouchFocus ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -3868,18 +3904,28 @@ public final class com/opencapture/opencine/appkit/MonitorOperatorSessionModel {
 	public final fun getChrome ()Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
 	public final fun getClean ()Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
 	public final fun getCommand ()Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
+	public final fun getDeviceBattery ()Z
 	public final fun getEditingMode ()Lcom/opencapture/opencine/appkit/MonitorDisplayMode;
+	public final fun getFeedRotation ()Lcom/opencapture/opencine/media/MonitorRotationOverride;
+	public final fun getHoldsRotation ()Z
 	public final fun getInteractive ()Z
 	public final fun getLive ()Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
 	public final fun getLocked ()Z
 	public final fun getMode ()Lcom/opencapture/opencine/appkit/MonitorDisplayMode;
 	public final fun getModes ()Ljava/util/List;
+	public final fun getOffersDeviceBatterySwitch ()Z
+	public final fun getOffersFeedRotationSwitch ()Z
+	public final fun getOffersRecordingBorderSwitch ()Z
+	public final fun getOffersTouchFocusSwitch ()Z
 	public final fun getOnEditingWillBegin ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnLockWillChange ()Lkotlin/jvm/functions/Function1;
 	public final fun getOnModeWillChange ()Lkotlin/jvm/functions/Function1;
+	public final fun getRecordingBorder ()Z
 	public final fun getReturnedMode ()Lcom/opencapture/opencine/appkit/MonitorDisplayMode;
+	public final fun getRotationLocked ()Z
 	public final fun getSettingsScrollOffsets ()Ljava/util/Map;
 	public final fun getSettingsTab ()Lcom/opencapture/monitorui/settings/MonitorSettingsTab;
+	public final fun getTouchFocus ()Z
 	public final fun getZoomDialOpen ()Z
 	public final fun isEditing ()Z
 	public final fun mounts (Lcom/opencapture/opencine/appkit/MonitorDisplaySection;)Z
@@ -3888,14 +3934,19 @@ public final class com/opencapture/opencine/appkit/MonitorOperatorSessionModel {
 	public final fun select (Lcom/opencapture/opencine/appkit/MonitorDisplayMode;)Z
 	public final fun setClean (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;)V
 	public final fun setCommand (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;)V
+	public final fun setDeviceBattery (Z)V
 	public final fun setEditingMode (Lcom/opencapture/opencine/appkit/MonitorDisplayMode;)V
+	public final fun setFeedRotation (Lcom/opencapture/opencine/media/MonitorRotationOverride;)V
 	public final fun setLive (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;)V
 	public final fun setLocked (Z)V
 	public final fun setOnEditingWillBegin (Lkotlin/jvm/functions/Function0;)V
 	public final fun setOnLockWillChange (Lkotlin/jvm/functions/Function1;)V
 	public final fun setOnModeWillChange (Lkotlin/jvm/functions/Function1;)V
+	public final fun setRecordingBorder (Z)V
 	public final fun setReturnedMode (Lcom/opencapture/opencine/appkit/MonitorDisplayMode;)V
+	public final fun setRotationLocked (Z)V
 	public final fun setSettingsTab (Lcom/opencapture/monitorui/settings/MonitorSettingsTab;)V
+	public final fun setTouchFocus (Z)V
 	public final fun setZoomDialOpen (Z)V
 	public final fun synchronize (Ljava/lang/String;)V
 	public final fun toggle (Lcom/opencapture/opencine/appkit/MonitorDisplaySection;Lcom/opencapture/opencine/appkit/MonitorDisplayMode;)V
@@ -4142,14 +4193,14 @@ public final class com/opencapture/opencine/appkit/MonitorRotationLockEffectKt {
 }
 
 public final class com/opencapture/opencine/appkit/MonitorScreenKt {
-	public static final fun MonitorScreen (Lcom/opencapture/opencine/appkit/MonitorControlModel;Lcom/opencapture/monitorui/MonitorFieldLayout;Lcom/opencapture/opencine/appkit/MonitorScreenPresentation;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public static final fun MonitorScreen (Lcom/opencapture/opencine/appkit/MonitorControlModel;Lcom/opencapture/monitorui/MonitorFieldLayout;Lcom/opencapture/opencine/appkit/MonitorScreenPresentation;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class com/opencapture/opencine/appkit/MonitorScreenPresentation {
 	public static final field $stable I
 	public fun <init> ()V
-	public fun <init> (ZZZZZZZZZZZZZZZZZ)V
-	public synthetic fun <init> (ZZZZZZZZZZZZZZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZZZZZZZZZZZZZZZZZZ)V
+	public synthetic fun <init> (ZZZZZZZZZZZZZZZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
 	public final fun component10 ()Z
 	public final fun component11 ()Z
@@ -4159,6 +4210,7 @@ public final class com/opencapture/opencine/appkit/MonitorScreenPresentation {
 	public final fun component15 ()Z
 	public final fun component16 ()Z
 	public final fun component17 ()Z
+	public final fun component18 ()Z
 	public final fun component2 ()Z
 	public final fun component3 ()Z
 	public final fun component4 ()Z
@@ -4167,8 +4219,8 @@ public final class com/opencapture/opencine/appkit/MonitorScreenPresentation {
 	public final fun component7 ()Z
 	public final fun component8 ()Z
 	public final fun component9 ()Z
-	public final fun copy (ZZZZZZZZZZZZZZZZZ)Lcom/opencapture/opencine/appkit/MonitorScreenPresentation;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorScreenPresentation;ZZZZZZZZZZZZZZZZZILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorScreenPresentation;
+	public final fun copy (ZZZZZZZZZZZZZZZZZZ)Lcom/opencapture/opencine/appkit/MonitorScreenPresentation;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorScreenPresentation;ZZZZZZZZZZZZZZZZZZILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorScreenPresentation;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCaptureHidden ()Z
 	public final fun getCaptureInteractive ()Z
@@ -4181,6 +4233,7 @@ public final class com/opencapture/opencine/appkit/MonitorScreenPresentation {
 	public final fun getPictureWaiting ()Z
 	public final fun getPopupInteractive ()Z
 	public final fun getPowerMounted ()Z
+	public final fun getRecordingBorder ()Z
 	public final fun getRecovering ()Z
 	public final fun getStatusHidden ()Z
 	public final fun getStatusInteractive ()Z
@@ -5908,6 +5961,7 @@ public final class com/opencapture/opencine/appkit/diagnostics/FeedIncidentProdu
 
 public final class com/opencapture/opencine/appkit/diagnostics/FeedIncidentRuntime : com/opencapture/opencine/media/FeedIncidentSink {
 	public static final field $stable I
+	public static final field CONNECT_FAILURE_INTERVAL_SECONDS D
 	public static final field Companion Lcom/opencapture/opencine/appkit/diagnostics/FeedIncidentRuntime$Companion;
 	public fun <init> (Lcom/opencapture/opencine/appkit/diagnostics/ReliabilityReporting;)V
 	public fun <init> (Lcom/opencapture/opencine/appkit/diagnostics/ReliabilityReporting;Lkotlin/jvm/functions/Function0;)V
@@ -5929,6 +5983,8 @@ public final class com/opencapture/opencine/appkit/diagnostics/FeedIncidentRunti
 	public fun noteTestSource (Lcom/opencapture/opencine/media/FeedIncidentTestSource;)V
 	public fun noteUnexpectedDisconnect (D)V
 	public fun recordBreadcrumb (Lcom/opencapture/opencine/media/FeedIncidentBreadcrumb;)V
+	public final fun recordConnectFailure (Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;)V
+	public static synthetic fun recordConnectFailure$default (Lcom/opencapture/opencine/appkit/diagnostics/FeedIncidentRuntime;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;ILjava/lang/Object;)V
 	public fun recordRepair (Lcom/opencapture/opencine/media/FeedRepairRecord;)V
 	public final fun reportExtras ()Ljava/util/List;
 	public final fun sessionContext (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)Lcom/opencapture/opencine/media/FeedIncidentSessionContext;

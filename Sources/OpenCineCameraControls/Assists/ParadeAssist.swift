@@ -79,9 +79,11 @@
         @MainActor
         public static func longPressMenu(
             options: Binding<Options>, haptics: OperatorHaptics,
-            compact: Bool = false, supportsCalibratedReferences: Bool = true
+            compact: Bool = false, supportsCalibratedReferences: Bool = true,
+            opacity: Binding<MonitorScopeOpacity>? = nil
         ) -> ParadeLongPressMenu {
-            ParadeLongPressMenu(options: options, haptics: haptics, compact: compact, supportsCalibratedReferences: supportsCalibratedReferences)
+            ParadeLongPressMenu(options: options, haptics: haptics, compact: compact, supportsCalibratedReferences: supportsCalibratedReferences,
+                opacity: opacity)
         }
 
         /// Binds the shared parade store. `assist` is unused - parade options live off
@@ -91,7 +93,8 @@
             assist: MonitorAssistState<Looks>, stores: AssistPanelStores, haptics: OperatorHaptics,
             compact: Bool = false, supportsCalibratedReferences: Bool = true
         ) -> ParadeLongPressMenu {
-            longPressMenu(options: stores.parade.optionsBinding, haptics: haptics, compact: compact, supportsCalibratedReferences: supportsCalibratedReferences)
+            longPressMenu(options: stores.parade.optionsBinding, haptics: haptics, compact: compact, supportsCalibratedReferences: supportsCalibratedReferences,
+                opacity: assist.scopeOpacityBinding)
         }
 
         /// Direct drag + L-corner resize wrapper (the reference monitor `MovablePanel` id `"parade"`).
@@ -116,14 +119,18 @@
         public var haptics: OperatorHaptics
         public var compact: Bool = false
         public var supportsCalibratedReferences: Bool = true
+        /// The plate opacity shared by every scope (#469); nil hides the row.
+        public var opacity: Binding<MonitorScopeOpacity>?
 
         public init(
-            options: Binding<ParadeAssist.Options>, haptics: OperatorHaptics, compact: Bool = false, supportsCalibratedReferences: Bool = true
+            options: Binding<ParadeAssist.Options>, haptics: OperatorHaptics, compact: Bool = false, supportsCalibratedReferences: Bool = true,
+            opacity: Binding<MonitorScopeOpacity>? = nil
         ) {
             _options = options
             self.haptics = haptics
             self.compact = compact
             self.supportsCalibratedReferences = supportsCalibratedReferences
+            self.opacity = opacity
         }
         public var body: some View { assistMenu.buttonStyle(.monitorTapTarget) }
 
@@ -143,7 +150,8 @@
                 compact: compact,
                 modeFeedback: {
                     haptics.selection()
-                }, guideFeedback: { haptics.selection() }, supportsCalibratedReferences: supportsCalibratedReferences)
+                }, guideFeedback: { haptics.selection() }, supportsCalibratedReferences: supportsCalibratedReferences,
+                opacity: opacity)
         }
     }
 #endif
