@@ -209,6 +209,14 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case electronicFrontCurtainShutter = 0xD20D  // stills-only; not polled
     case movieVibrationReduction = 0xD1F9
 
+    // Timecode: the video recording menu's "Time codes". Nikon MTP spec (ZR, Z9, Z8, Z6III, Zf and
+    // the older Z bodies except the Z50); none can be set during video recording, and the last
+    // three are refused while recording timecode is off. See `NikonTimecodeSettings`.
+    case recordTimeCodes = 0xD1FB  // UINT8: 0 off, 1 on, 2 on with HDMI output
+    case countUpMethod = 0xD1FC  // UINT8: 0 Rec Run, 1 Free Run
+    case timeCodeOrigin = 0xD1FD  // AUINT8 [mode, hour, minute, second, frame]
+    case dropFrame = 0xD1FE  // UINT8: 0 off, 1 on
+
     // Still / photo-mode controls (cross-body Z-series). Polled when
     // `LiveViewSelector` reports photo mode; movie-path props stay preferred in video.
     /// Photo vs video live-view selector (`PTP_DPC_NIKON_LiveViewSelector`). UINT8: 0 photo, 1 video.
