@@ -2071,6 +2071,21 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         )
     }
 
+    /// Whether the mounted lens differs from the one in `other`: a different range or aperture
+    /// marking, two different lens IDs (two designs can share a marking and still stop down
+    /// differently) or a CPU lens swapped for a non-CPU one. A value read on one side only is
+    /// not a swap.
+    public func lensDiffers(from other: PTPCameraPropertySnapshot) -> Bool {
+        if lens != other.lens { return true }
+        if let lensID, let otherID = other.lensID, lensID != otherID { return true }
+        if let cpuLensMounted, let otherMounted = other.cpuLensMounted,
+            cpuLensMounted != otherMounted
+        {
+            return true
+        }
+        return false
+    }
+
     /// The lens line the monitor shows: range, maximum aperture (wide to tele on a variable-
     /// aperture zoom) and, on a zoom, the current focal length: "24-120mm f/4 · 35mm". "No CPU
     /// lens" when `LensSort` says none is mounted, because the figures are undefined then.

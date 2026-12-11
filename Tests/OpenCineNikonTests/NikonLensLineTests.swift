@@ -62,6 +62,22 @@ import Testing
         #expect(PTPCameraPropertySnapshot().lensLine == nil)
     }
 
+    @Test func aLensSwapIsSeenEvenWhenTheMarkingIsTheSame() {
+        let marking: [(PTPPropertyCode, [UInt8])] = [
+            (.lensFocalMin, u32(2_400)), (.lensFocalMax, u32(7_000)), (.lensApertureMin, u16(280)),
+        ]
+        let first = snapshot(marking + [(.lensID, u16(0x00A3)), (.lensSort, [1])])
+        let sameDesign = snapshot(marking + [(.lensID, u16(0x00A3)), (.lensSort, [1])])
+        let otherDesign = snapshot(marking + [(.lensID, u16(0x00B8)), (.lensSort, [1])])
+        #expect(!first.lensDiffers(from: sameDesign))
+        #expect(first.lensDiffers(from: otherDesign))
+        // A lens ID not read yet on one side is not a swap.
+        #expect(!snapshot(marking).lensDiffers(from: first))
+        // Swapping to a non-CPU lens can leave the old range in place.
+        #expect(first.lensDiffers(from: snapshot(marking + [(.lensID, u16(0)), (.lensSort, [0])])))
+        #expect(first.lensDiffers(from: snapshot([(.lensFocalMin, u32(5_000))])))
+    }
+
     @Test func theMonitorShowsTheLensLineAndPollsItsProperties() {
         let zoom = snapshot([
             (.lensFocalMin, u32(2_400)), (.lensFocalMax, u32(7_000)),
