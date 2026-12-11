@@ -10,6 +10,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -343,13 +344,13 @@ public fun MonitorOperatorMediaUnavailable(closeEnabled: Boolean = true, close: 
     Column(Modifier.fillMaxSize().background(Color.Black).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Media unavailable", color = LiveDesign.text, style = LiveType.ui(20f, FontWeight.SemiBold),
+        Text(stringResource(R.string.controls_media_unavailable), color = LiveDesign.text, style = LiveType.ui(20f, FontWeight.SemiBold),
             modifier = Modifier.testTag("monitor.media.unavailable"))
-        Text("This media is no longer available.", color = LiveDesign.muted,
+        Text(stringResource(R.string.controls_this_media_is_no_longer_available), color = LiveDesign.muted,
             style = LiveType.ui(14f, FontWeight.Medium))
         TextButton(onClick = close, enabled = closeEnabled,
             modifier = Modifier.testTag("monitor.media.unavailable.close").semantics { contentDescription = "Close" }) {
-            Text("Close", color = LiveDesign.text, style = LiveType.ui(14f, FontWeight.SemiBold))
+            Text(stringResource(R.string.controls_close), color = LiveDesign.text, style = LiveType.ui(14f, FontWeight.SemiBold))
         }
     }
 }

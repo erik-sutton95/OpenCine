@@ -41,6 +41,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -538,13 +539,13 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                 navigationHidden = state.preview != null || (panel != null && !layout.portrait), interactive = accepts,
                 lock = { enabled ->
                     if (returnToStage == null) LockButton(locked, edit(sections.lock).testTag("monitor.system.lock"), enabled) { if (exposed) setLocked(!locked) }
-                    else MonitorChromeButton(MonitorIcon.LAYOUT_GRID, "Return to Multiview", edit(sections.lock)) {
+                    else MonitorChromeButton(MonitorIcon.LAYOUT_GRID, stringResource(R.string.controls_return_to_multiview), edit(sections.lock)) {
                         if (enabled && exposed) returnToStage()
                     }
-                }, settings = { enabled -> MonitorChromeButton(MonitorIcon.SETTINGS, "Operator Setup", edit(sections.settings)
+                }, settings = { enabled -> MonitorChromeButton(MonitorIcon.SETTINGS, stringResource(R.string.controls_operator_setup), edit(sections.settings)
                     .testTag("monitor.system.settings")) { if (enabled && interactive) { dismiss(); settings() } }
                 }, media = { enabled -> MonitorChromeButton(if (photo) MonitorIcon.IMAGE else MonitorIcon.FILM,
-                    "Media", edit(sections.media).testTag("monitor.system.media")) { if (enabled && interactive) { dismiss(); media() } } },
+                    stringResource(R.string.controls_media), edit(sections.media).testTag("monitor.system.media")) { if (enabled && interactive) { dismiss(); media() } } },
                 record = { enabled ->
                     val decoration = edit(sections.record).testTag("monitor.system.record")
                     if (photo) photoRelease?.invoke(enabled && admitted && recordEnabled, decoration)
@@ -553,7 +554,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                         openMode = openMode?.let { action -> { if (admits() && recordEnabled) action() } }, onConfirmingChange = onRecordConfirming,
                         blockedReason = recordBlockedReason)
                 }, display = { enabled -> MonitorDisplayButton(displayIndex, displayCount,
-                    displayTitle ?: displayIndex?.let { "DISP ${it + 1}" } ?: "Display mode unavailable",
+                    displayTitle ?: displayIndex?.let { "DISP ${it + 1}" } ?: stringResource(R.string.controls_display_mode_unavailable),
                     layout.display.width, layout.display.height, (sections.display?.let { edit(it) } ?: Modifier).testTag("monitor.system.display"), enabled = enabled && interactive,
                     onClick = cycleDisplay, onLongClick = null, onClickFeedback = { displayHaptics.selection() }) })
         }, tools = { accepts ->

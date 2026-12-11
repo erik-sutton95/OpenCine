@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -252,14 +253,14 @@ fun <C, F, P, X, H> MonitorOperatorDeliveryPopupOverlay(
                     else MonitorIcon(MonitorIcon.SHARE, null, Modifier.size(18.dp), MonitorPalette.text) })
         }
     }
-    if (showCreate) AlertDialog(onDismissRequest = { showCreate = false }, title = { Text("New $serviceName project") },
-        text = { Column { Text("Creates a blank project in your workspace."); TextField(name, { name = it }, label = { Text("Project name") }) } },
-        confirmButton = { TextButton(enabled = name.trim().isNotEmpty(), onClick = { val captured = name; name = ""; showCreate = false; model.createProject(captured) }) { Text("Create") } },
-        dismissButton = { TextButton(onClick = { name = ""; showCreate = false }) { Text("Cancel") } })
-    if (showHop) AlertDialog(onDismissRequest = { showHop = false }, title = { Text("Leave camera Wi-Fi?") },
-        text = { Text("We'll hop to home Wi-Fi or cellular so you can sign in and pick a project. The camera reconnects automatically when you're done.") },
-        confirmButton = { TextButton(onClick = { showHop = false; model.hopToInternet() }) { Text("Hop") } },
-        dismissButton = { TextButton(onClick = { showHop = false }) { Text("Cancel") } })
+    if (showCreate) AlertDialog(onDismissRequest = { showCreate = false }, title = { Text(stringResource(R.string.controls_new_x_project, serviceName)) },
+        text = { Column { Text(stringResource(R.string.controls_creates_a_blank_project_in_your)); TextField(name, { name = it }, label = { Text(stringResource(R.string.controls_project_name)) }) } },
+        confirmButton = { TextButton(enabled = name.trim().isNotEmpty(), onClick = { val captured = name; name = ""; showCreate = false; model.createProject(captured) }) { Text(stringResource(R.string.controls_create)) } },
+        dismissButton = { TextButton(onClick = { name = ""; showCreate = false }) { Text(stringResource(R.string.controls_cancel)) } })
+    if (showHop) AlertDialog(onDismissRequest = { showHop = false }, title = { Text(stringResource(R.string.controls_leave_camera_wi_fi)) },
+        text = { Text(stringResource(R.string.controls_we_ll_hop_to_home_wi)) },
+        confirmButton = { TextButton(onClick = { showHop = false; model.hopToInternet() }) { Text(stringResource(R.string.controls_hop)) } },
+        dismissButton = { TextButton(onClick = { showHop = false }) { Text(stringResource(R.string.controls_cancel)) } })
 }
 
 /**

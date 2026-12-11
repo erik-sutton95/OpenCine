@@ -55,6 +55,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -216,7 +217,7 @@ fun LiveGimbalSheetHost(
         block()
     }
     MonitorInspector(
-        title = "Gimbal",
+        title = stringResource(R.string.controls_gimbal),
         viewportWidth = layout.viewportWidth,
         viewportHeight = layout.viewportHeight,
         onDismiss = { model.liveGimbalPanel = LiveGimbalPanel.NONE },
@@ -237,8 +238,8 @@ fun LiveGimbalSheetHost(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Motion Control", style = LiveType.ui(11.5f, FontWeight.SemiBold))
-                    Text("${program.summary} · Experimental", color = LiveDesign.muted, style = LiveType.ui(9f))
+                    Text(stringResource(R.string.controls_motion_control), style = LiveType.ui(11.5f, FontWeight.SemiBold))
+                    Text(stringResource(R.string.controls_x_experimental, program.summary), color = LiveDesign.muted, style = LiveType.ui(9f))
                 }
                 MonitorIcon(MonitorIcon.CHEVRON_RIGHT, null, Modifier.size(15.dp), LiveDesign.accent)
             }
@@ -565,7 +566,7 @@ private fun LiveGimbalEditor(model: GimbalChromeHost, program: GimbalProgram, ru
     ) {
         Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp).testTag("motion.header"),
             verticalAlignment = Alignment.CenterVertically) {
-            Text("MOTION CONTROL", color = LiveDesign.text,
+            Text(stringResource(R.string.controls_motion_control_caps), color = LiveDesign.text,
                 style = LiveType.ui(9f, FontWeight.SemiBold).copy(letterSpacing = 1.6.sp),
                 modifier = Modifier.weight(1f))
             Box(
@@ -576,7 +577,7 @@ private fun LiveGimbalEditor(model: GimbalChromeHost, program: GimbalProgram, ru
             ) {
                 MonitorIcon(
                     MonitorIcon.MINIMIZE,
-                    contentDescription = "Minimize",
+                    contentDescription = stringResource(R.string.controls_minimize),
                     modifier = Modifier.size(16.dp),
                     tint = LiveDesign.text,
                 )
@@ -620,8 +621,8 @@ private fun LiveGimbalEditor(model: GimbalChromeHost, program: GimbalProgram, ru
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Loop", color = LiveDesign.text, style = LiveType.ui(13f, FontWeight.SemiBold))
-                    Text("Repeat back and forth until Stop.", color = LiveDesign.secondary, style = LiveType.ui(9.5f))
+                    Text(stringResource(R.string.controls_loop), color = LiveDesign.text, style = LiveType.ui(13f, FontWeight.SemiBold))
+                    Text(stringResource(R.string.controls_repeat_back_and_forth_until_stop), color = LiveDesign.secondary, style = LiveType.ui(9.5f))
                 }
                 MonitorSwitchGraphic(program.loop)
             }
@@ -633,7 +634,7 @@ private fun LiveGimbalEditor(model: GimbalChromeHost, program: GimbalProgram, ru
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).testTag("motion.actions"),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!running) {
-                Chip("Clear", selected = false, modifier = Modifier.weight(1f).height(44.dp).testTag("motion.clear")) {
+                Chip(stringResource(R.string.controls_clear), selected = false, modifier = Modifier.weight(1f).height(44.dp).testTag("motion.clear")) {
                     model.clearGimbalProgram()
                 }
                 Chip(GimbalHudCopy.RUN, selected = model.canRunProgrammedMove,
@@ -642,17 +643,17 @@ private fun LiveGimbalEditor(model: GimbalChromeHost, program: GimbalProgram, ru
             } else {
                 if (countdown == null) {
                     if (paused) {
-                        Chip("Restart", selected = false,
+                        Chip(stringResource(R.string.controls_restart), selected = false,
                             modifier = Modifier.weight(1f).height(44.dp).testTag("motion.restart")) {
                             model.restartProgrammedMove()
                         }
                     }
-                    Chip(if (paused) "Resume" else "Pause", selected = true,
+                    Chip(if (paused) stringResource(R.string.controls_resume) else stringResource(R.string.controls_pause), selected = true,
                         modifier = Modifier.weight(1f).height(44.dp).testTag("motion.pauseResume")) {
                         if (paused) model.resumeProgrammedMove() else model.pauseProgrammedMove()
                     }
                 }
-                Chip(countdown?.let { "Stop · $it" } ?: "Stop", selected = true,
+                Chip(countdown?.let { "Stop · $it" } ?: stringResource(R.string.controls_stop), selected = true,
                     modifier = Modifier.weight(1f).height(44.dp).testTag("motion.startStop")) { model.cancelProgrammedMove() }
             }
         }
@@ -693,7 +694,7 @@ private fun waypointRow(
                     contentDescription = if (set) "Reset waypoint ${slot.letter}" else "Set waypoint ${slot.letter}"
                     role = Role.Button
                 }, contentAlignment = Alignment.Center) {
-                Text(if (set) "RESET" else "SET",
+                Text(if (set) stringResource(R.string.controls_reset_caps) else stringResource(R.string.controls_set),
                     color = if (set) androidx.compose.ui.graphics.Color(0xFFDFE4E4)
                         else androidx.compose.ui.graphics.Color(0xFF08191F),
                     style = LiveType.ui(10f, FontWeight.Bold).copy(letterSpacing = .6.sp),
@@ -705,14 +706,14 @@ private fun waypointRow(
             if (set) {
                 Box(Modifier.size(44.dp).chromeClickable(onClick = { model.clearGimbalWaypoint(slot) }),
                     contentAlignment = Alignment.Center) {
-                    MonitorIcon(MonitorIcon.X, contentDescription = "Clear ${slot.letter}",
+                    MonitorIcon(MonitorIcon.X, contentDescription = stringResource(R.string.controls_clear_x, slot.letter),
                         modifier = Modifier.size(12.dp), tint = LiveDesign.muted)
                 }
             }
         }
         if (set && duration != null && floor != null) {
             Row(Modifier.fillMaxWidth().padding(bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (slot == GimbalWaypointSlot.B) "A → B" else "B → C",
+                Text(if (slot == GimbalWaypointSlot.B) stringResource(R.string.controls_a_b) else stringResource(R.string.controls_b_c),
                     style = LiveType.ui(8.5f, FontWeight.SemiBold), color = LiveDesign.muted,
                     modifier = Modifier.weight(1f))
                 val haptics = LocalOperatorHaptics.current
@@ -750,14 +751,14 @@ private fun LiveGimbalRunPill(model: GimbalChromeHost, program: GimbalProgram, r
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (running && countdown == null) {
-            Text(if (paused) "RESUME" else "PAUSE", color = LiveDesign.text,
+            Text(if (paused) stringResource(R.string.controls_resume_caps) else stringResource(R.string.controls_pause_caps), color = LiveDesign.text,
                 style = LiveType.ui(13f, FontWeight.Bold),
                 modifier = Modifier.testTag("motion.pauseResume")
                     .chromeClickable(onClick = {
                         if (paused) model.resumeProgrammedMove() else model.pauseProgrammedMove()
                     }).padding(horizontal = 14.dp, vertical = 12.dp))
         }
-        Text(countdown?.let { "STOP · $it" } ?: if (running) "STOP" else GimbalHudCopy.RUN.uppercase(),
+        Text(countdown?.let { "STOP · $it" } ?: if (running) stringResource(R.string.controls_stop_caps) else GimbalHudCopy.RUN.uppercase(),
             color = LiveDesign.text, style = LiveType.ui(13f, FontWeight.Bold),
             modifier = Modifier.testTag("motion.startStop")
                 .chromeClickable(enabled = model.canRunProgrammedMove || running,
@@ -772,7 +773,7 @@ private fun LiveGimbalRunPill(model: GimbalChromeHost, program: GimbalProgram, r
         ) {
             MonitorIcon(
                 MonitorIcon.MAXIMIZE,
-                contentDescription = "Expand Motion Control",
+                contentDescription = stringResource(R.string.controls_expand_motion_control),
                 modifier = Modifier.size(16.dp),
                 tint = LiveDesign.text,
             )

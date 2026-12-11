@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -105,12 +106,12 @@ public fun MonitorFocusPullTransport(state: MonitorFocusPullPanelState, actions:
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("FOCUS PULL", style = LiveType.ui(10f, FontWeight.SemiBold).copy(letterSpacing = .6.sp), color = LiveDesign.muted)
+            Text(stringResource(R.string.controls_focus_pull), style = LiveType.ui(10f, FontWeight.SemiBold).copy(letterSpacing = .6.sp), color = LiveDesign.muted)
             Text(state.modes.getOrNull(state.mode).orEmpty(), style = LiveType.ui(10f, FontWeight.SemiBold), color = LiveDesign.accent)
             Spacer(Modifier.weight(1f))
             if (!state.running) {
                 Text(
-                    "Edit",
+                    stringResource(R.string.controls_edit),
                     style = LiveType.ui(11f, FontWeight.SemiBold),
                     modifier = Modifier.testTag("focusPull.edit").chromeClickable { actions.expand(true) }.padding(4.dp),
                 )
@@ -125,10 +126,10 @@ public fun MonitorFocusPullTransport(state: MonitorFocusPullPanelState, actions:
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.running) {
-                FocusPullButton("Next", "focusPull.next", Modifier.weight(1f), onClick = actions.next)
-                FocusPullButton("Stop", "focusPull.stop", Modifier.weight(1f), tint = MonitorPalette.recording, onClick = actions.stop)
+                FocusPullButton(stringResource(R.string.controls_next), "focusPull.next", Modifier.weight(1f), onClick = actions.next)
+                FocusPullButton(stringResource(R.string.controls_stop), "focusPull.stop", Modifier.weight(1f), tint = MonitorPalette.recording, onClick = actions.stop)
             } else {
-                FocusPullButton("Run", "focusPull.run", Modifier.weight(1f), tint = LiveDesign.accent, enabled = state.canRun, onClick = actions.run)
+                FocusPullButton(stringResource(R.string.controls_run), "focusPull.run", Modifier.weight(1f), tint = LiveDesign.accent, enabled = state.canRun, onClick = actions.run)
             }
         }
     }
@@ -142,10 +143,10 @@ public fun MonitorFocusPullSetup(state: MonitorFocusPullPanelState, actions: Mon
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("FOCUS PULL", style = LiveType.ui(11f, FontWeight.SemiBold).copy(letterSpacing = .6.sp))
+            Text(stringResource(R.string.controls_focus_pull), style = LiveType.ui(11f, FontWeight.SemiBold).copy(letterSpacing = .6.sp))
             Spacer(Modifier.weight(1f))
             Text(
-                "Done",
+                stringResource(R.string.controls_done),
                 style = LiveType.ui(11f, FontWeight.SemiBold),
                 color = LiveDesign.accent,
                 modifier = Modifier.testTag("focusPull.done").chromeClickable { actions.expand(false) }.padding(4.dp),
@@ -153,7 +154,7 @@ public fun MonitorFocusPullSetup(state: MonitorFocusPullPanelState, actions: Mon
         }
         ModeBar(tabs = state.modes, selected = state.mode, enabled = state.editable, onSelect = actions.selectMode)
         PrefToggle(
-            title = "Add points",
+            title = stringResource(R.string.controls_add_points),
             help =
                 if (state.addingPoints) {
                     "Tap the picture to place marks, up to ${state.capacity}. Drag a mark to move it."
@@ -171,7 +172,7 @@ public fun MonitorFocusPullSetup(state: MonitorFocusPullPanelState, actions: Mon
             state.marks.forEachIndexed { index, mark ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MonitorFocusPullMarkBadge(index + 1, mark.active, mark.missed)
-                    HoldRow(null, state.holds, mark.hold, state.editable, "focusPull.hold.${index + 1}", Modifier.weight(1f)) {
+                    HoldRow(null, state.holds, mark.hold, state.editable, stringResource(R.string.controls_focuspull_hold_x, index + 1), Modifier.weight(1f)) {
                         actions.setHold(mark.id, it)
                     }
                     Text(
@@ -187,19 +188,19 @@ public fun MonitorFocusPullSetup(state: MonitorFocusPullPanelState, actions: Mon
                 }
             }
             if (state.marks.isEmpty()) {
-                Text("No marks yet.", style = LiveType.ui(10.5f), color = LiveDesign.faint)
+                Text(stringResource(R.string.controls_no_marks_yet), style = LiveType.ui(10.5f), color = LiveDesign.faint)
             }
         }
-        HoldRow("NEW HOLD", state.holds, state.newHold, state.editable, "focusPull.newHold", Modifier.fillMaxWidth()) {
+        HoldRow(stringResource(R.string.controls_new_hold), state.holds, state.newHold, state.editable, "focusPull.newHold", Modifier.fillMaxWidth()) {
             actions.setNewHold(it)
         }
         state.unavailable?.let { Text(it, style = LiveType.ui(10f), color = LiveDesign.faint) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FocusPullButton(
-                "Clear", "focusPull.clear", Modifier.weight(1f),
+                stringResource(R.string.controls_clear), "focusPull.clear", Modifier.weight(1f),
                 enabled = state.marks.isNotEmpty() && state.editable, onClick = actions.clear,
             )
-            FocusPullButton("Run", "focusPull.runSetup", Modifier.weight(1f), tint = LiveDesign.accent, enabled = state.canRun, onClick = actions.run)
+            FocusPullButton(stringResource(R.string.controls_run), "focusPull.runSetup", Modifier.weight(1f), tint = LiveDesign.accent, enabled = state.canRun, onClick = actions.run)
         }
     }
 }
