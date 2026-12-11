@@ -333,7 +333,7 @@ init MonitorExposureMeterSettings(isOn: Swift.Bool, help: Swift.String, feedback
 init MonitorFalseColorMenu(scales: [Scale], scale: SwiftUI.Binding<Scale>, referenceEnabled: SwiftUI.Binding<Swift.Bool>, read709: SwiftUI.Binding<Swift.Bool>?, optionalReference: MonitorFalseColorReferenceValues?, title: (Scale) -> Swift.String, scaleHelp: Swift.String, readHelp: Swift.String, referenceHelp: Swift.String, compact: Swift.Bool, referenceDisplayAvailable: Swift.Bool, selectionFeedback: () -> Swift.Void, readFeedback: () -> Swift.Void, referenceFeedback: () -> Swift.Void, onReferenceEnabled: () -> Swift.Void)<Scale where Scale : Swift.Hashable>
 init MonitorFalseColorMenu(scales: [Scale], scale: SwiftUI.Binding<Scale>, referenceEnabled: SwiftUI.Binding<Swift.Bool>, read709: SwiftUI.Binding<Swift.Bool>?, reference: MonitorFalseColorReferenceValues, title: (Scale) -> Swift.String, scaleHelp: Swift.String, readHelp: Swift.String, referenceHelp: Swift.String, compact: Swift.Bool, referenceDisplayAvailable: Swift.Bool, selectionFeedback: () -> Swift.Void, readFeedback: () -> Swift.Void, referenceFeedback: () -> Swift.Void, onReferenceEnabled: () -> Swift.Void)<Scale where Scale : Swift.Hashable>
 init MonitorFalseColorReference(values: MonitorFalseColorReferenceValues, inspector: Swift.Bool)
-init MonitorFeedComparisonMarks(vertical: Swift.Bool, feed: CoreFoundation.CGRect, originalLabel: Swift.String, processedLabel: Swift.String)
+init MonitorFeedComparisonMarks(vertical: Swift.Bool, feed: CoreFoundation.CGRect, originalLabel: Swift.String, processedLabel: Swift.String, boundary: Swift.Double, onBoundary: ((Swift.Double) -> Swift.Void)?, onBoundaryEnded: (() -> Swift.Void)?)
 init MonitorFeedCrosshair(feed: CoreFoundation.CGRect)
 init MonitorFeedGrid(feed: CoreFoundation.CGRect, thirds: Swift.Bool, phi: Swift.Bool, diagonal: Swift.Bool)
 init MonitorFeedSharingHelp(sharing: Swift.String, passcode: Swift.String, controlRequests: Swift.String, priority: Swift.String, join: Swift.String)
@@ -399,10 +399,10 @@ init MonitorOperatorSafetySettings(recordConfirmation: SwiftUI.Binding<Swift.Boo
 init MonitorPage(safeArea: SwiftUI.EdgeInsets, navigationWidth: CoreGraphics.CGFloat, heading: MonitorPageHeading, backLabel: Swift.String, back: () -> Swift.Void, navigation: (Swift.Bool) -> Navigation, detail: (Swift.Bool) -> Detail)<Navigation, Detail where Navigation : SwiftUI.View, Detail : SwiftUI.View>
 init MonitorPageHeading(brand: Swift.String, title: Swift.String)
 init MonitorPanelSettings(hdrDisplay: SwiftUI.Binding<Swift.Bool>, help: Swift.String, feedback: () -> Swift.Void)
-init MonitorPanelSettings(hdrDisplay: SwiftUI.Binding<Swift.Bool>?, help: Swift.String, recordingBorder: SwiftUI.Binding<Swift.Bool>?, recordingBorderHelp: Swift.String, feedback: () -> Swift.Void)
+init MonitorPanelSettings(hdrDisplay: SwiftUI.Binding<Swift.Bool>?, help: Swift.String, recordingBorder: SwiftUI.Binding<Swift.Bool>?, recordingBorderHelp: Swift.String, deviceBattery: SwiftUI.Binding<Swift.Bool>?, deviceBatteryHelp: Swift.String, feedback: () -> Swift.Void)
 init MonitorPeakingMenu(options: SwiftUI.Binding<OpenCineMedia.MonitorPeakingOptions>, colors: [MonitorSettingsColorDot<OpenCineMedia.MonitorPeakingColor>], sensitivityHelp: Swift.String, colorHelp: Swift.String, compact: Swift.Bool, feedback: () -> Swift.Void)
 init MonitorPhotoFilmstrip(items: [Item], selected: ID, keyOf: (Item) -> ID, enabled: Swift.Bool, label: (Item) -> Swift.String, select: (ID) -> Swift.Void, thumbnail: (Item) -> Thumbnail)<Item, ID, Thumbnail where ID : Swift.Hashable, Thumbnail : SwiftUI.View>
-init MonitorPictureFocusInteraction(locked: Swift.Bool, current: () -> Swift.Bool, tap: (CoreFoundation.CGPoint) -> Swift.Void, toggleLock: () -> Swift.Void)
+init MonitorPictureFocusInteraction(locked: Swift.Bool, touch: Swift.Bool, current: () -> Swift.Bool, tap: (CoreFoundation.CGPoint) -> Swift.Void, toggleLock: () -> Swift.Void)
 init MonitorPlaybackActions(back: () -> Swift.Void, play: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Bool) -> Swift.Void, restart: (OpenCineMedia.MonitorPlaybackItemToken) -> Swift.Void, seekBy: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Double) -> Swift.Void, mute: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Bool) -> Swift.Void, loop: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Bool) -> Swift.Void, conform: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Double?) -> Swift.Void, adjacent: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Int) -> Swift.Void, favorite: (OpenCineMedia.MonitorPlaybackItemToken) -> Swift.Void, share: (OpenCineMedia.MonitorPlaybackItemToken) -> Swift.Void, delete: ((OpenCineMedia.MonitorPlaybackItemToken) -> Swift.Void)?, beginScrub: (OpenCineMedia.MonitorPlaybackItemToken) -> OpenCineMedia.MonitorPlaybackScrubToken?, updateScrub: (OpenCineMedia.MonitorPlaybackScrubToken, Swift.Double) -> Swift.Void, updateFrameScrub: (OpenCineMedia.MonitorPlaybackScrubToken, Swift.Double, Swift.Double) -> Swift.Void, commitScrub: (OpenCineMedia.MonitorPlaybackScrubToken) -> Swift.Void, cancelScrub: (OpenCineMedia.MonitorPlaybackScrubToken, MonitorPresentation.MonitorEditingCancellation) -> Swift.Void)
 init MonitorPlaybackChip(title: Swift.String?, active: Swift.Bool, destructive: Swift.Bool, enabled: Swift.Bool, icon: () -> Icon)<Icon where Icon : SwiftUI.View>
 init MonitorPlaybackDeletionActions(capture: (OpenCineMedia.MonitorPlaybackItemToken) -> OpenCineMedia.MonitorPlaybackDeletionConfirmation?, isCurrent: (Foundation.UUID) -> Swift.Bool, confirm: (Foundation.UUID) -> Swift.Void, cancel: (Foundation.UUID) -> Swift.Void)
@@ -558,6 +558,7 @@ let MonitorPictureFocusInteraction.current: () -> Swift.Bool
 let MonitorPictureFocusInteraction.locked: Swift.Bool
 let MonitorPictureFocusInteraction.tap: (CoreFoundation.CGPoint) -> Swift.Void
 let MonitorPictureFocusInteraction.toggleLock: () -> Swift.Void
+let MonitorPictureFocusInteraction.touch: Swift.Bool
 let MonitorPlaybackCanvasContext.assistExpanded: Swift.Bool
 let MonitorPlaybackCanvasContext.canvas: CoreFoundation.CGSize
 let MonitorPlaybackCanvasContext.chromeVisible: Swift.Bool
@@ -1458,6 +1459,7 @@ var MonitorPageHeading.body: some SwiftUI.View
 var MonitorPanelSettings.body: some SwiftUI.View
 var MonitorPeakingMenu.body: some SwiftUI.View
 var MonitorPhotoFilmstrip.body: some SwiftUI.View
+var MonitorPictureFocusInteraction.acceptsTouches: Swift.Bool
 var MonitorPlaybackActions.adjacent: (OpenCineMedia.MonitorPlaybackItemToken, Swift.Int) -> Swift.Void
 var MonitorPlaybackActions.back: () -> Swift.Void
 var MonitorPlaybackActions.beginScrub: (OpenCineMedia.MonitorPlaybackItemToken) -> OpenCineMedia.MonitorPlaybackScrubToken?

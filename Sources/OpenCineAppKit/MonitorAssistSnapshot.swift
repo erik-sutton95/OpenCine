@@ -33,6 +33,8 @@ public struct MonitorAssistSnapshot: Codable {
     public var desqueezeHorizontal: Bool
     public var splitComparison: Bool
     public var splitVertical: Bool
+    /// Optional so settings saved before the draggable divider still decode (centered).
+    public var splitBoundary: Double?
     public var lutArmed: Bool
     public var lutExposureStops: Double?
     public var crushClipCompensation: Int?
@@ -71,6 +73,7 @@ public struct MonitorAssistSnapshot: Codable {
         desqueezeHorizontal = s.desqueezeHorizontal
         splitComparison = s.splitComparison
         splitVertical = s.splitVertical
+        splitBoundary = s.splitBoundary
         lutArmed = s.lutEnabled
         lutExposureStops = s.lutExposureStops
         crushClipCompensation = s.crushClipCompensation.rawValue
@@ -129,6 +132,7 @@ public struct MonitorAssistSnapshot: Codable {
         s.desqueezeHorizontal = desqueezeHorizontal
         s.splitComparison = splitComparison
         s.splitVertical = splitVertical
+        s.splitBoundary = splitBoundary ?? MonitorSplitComparison.centered
         if let stops = lutExposureStops {
             s.lutExposureStops = LUTExposureCompensation.snap(stops)
         }

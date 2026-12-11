@@ -133,6 +133,29 @@ class MonitorDisplayPreferencesTest {
         assertTrue(keyless.recordingBorder)
         assertEquals(setOf("monitor.recordingBorder"), memory.values.keys)
     }
+
+    /** #474: Touch AF and the device battery chip are on until turned off, each under the app's own key (Swift twin). */
+    @Test fun touchFocusAndDeviceBatteryAreOnByDefaultAndStoredOnlyUnderTheAppsKeys() {
+        val memory = DisplayPreferencesMemory()
+        val keys = MonitorDisplayPreferences.Keys("live", "clean", touchFocus = "monitor.touchFocus",
+            deviceBattery = "monitor.deviceBattery")
+        val stored = MonitorDisplayPreferences(memory.storage, keys)
+        assertTrue(stored.offersTouchFocus && stored.offersDeviceBattery)
+        assertTrue(stored.touchFocus && stored.deviceBattery)
+        stored.touchFocus = false
+        stored.deviceBattery = false
+        assertEquals("false", memory.values["monitor.touchFocus"])
+        assertEquals("false", memory.values["monitor.deviceBattery"])
+        val reread = MonitorDisplayPreferences(memory.storage, keys)
+        assertFalse(reread.touchFocus || reread.deviceBattery)
+
+        val keyless = MonitorDisplayPreferences(memory.storage, MonitorDisplayPreferences.Keys("l2", "c2"))
+        assertFalse(keyless.offersTouchFocus || keyless.offersDeviceBattery)
+        keyless.touchFocus = false
+        keyless.deviceBattery = false
+        assertTrue(keyless.touchFocus && keyless.deviceBattery)
+        assertEquals(setOf("monitor.touchFocus", "monitor.deviceBattery"), memory.values.keys)
+    }
 }
 
 /** Real SharedPreferences calls with isolated string storage (booleans as their text), no native test host. */

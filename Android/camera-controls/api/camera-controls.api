@@ -1328,7 +1328,7 @@ public final class com/opencapture/opencine/cameracontrols/LutPickerKt {
 	public static final fun LUTExposureCompensationBar (DLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun LUTPicker (Lcom/opencapture/opencine/cameracontrols/LutPickerCopy;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lcom/opencapture/opencine/cameracontrols/MonitorLutLibrary;ZZZDLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILcom/opencapture/opencine/vocabulary/CameraLUTProfile;ZLandroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;III)V
 	public static final fun LUTPicker (Ljava/util/List;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function2;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)V
-	public static final fun LUTSplitComparisonBar (ZZLjava/lang/Double;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun LUTSplitComparisonBar (ZZLjava/lang/Double;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Ljava/lang/Double;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/opencapture/opencine/cameracontrols/LutPickerLayout : java/lang/Enum {
@@ -3407,6 +3407,7 @@ public final class com/opencapture/opencine/cameracontrols/MonitorSettingsCopy {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/opencapture/opencine/cameracontrols/MonitorSettingsCopy;
 	public static final field automaticReports Ljava/lang/String;
+	public static final field deviceBattery Ljava/lang/String;
 	public static final field feedUpscaler Ljava/lang/String;
 	public static final field keepScreenAwake Ljava/lang/String;
 	public static final field recordingBorder Ljava/lang/String;

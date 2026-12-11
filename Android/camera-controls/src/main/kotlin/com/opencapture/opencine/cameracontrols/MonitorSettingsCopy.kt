@@ -13,6 +13,10 @@ public object MonitorSettingsCopy {
     public const val recordingBorder: String =
         "A red frame around the screen while the camera records, readable from across the set. Display only."
 
+    /** The device battery switch's help (Settings > Display). Swift `MonitorSettingsCopy.deviceBattery`. */
+    public const val deviceBattery: String =
+        "This phone's or tablet's own battery beside the camera's, since the system status bar is hidden on the monitor. Off keeps only the camera battery."
+
     /**
      * Automatic reports, one disclosure on every platform (A2-37). It states what the shared
      * reporter sends: crashes and hangs, live-feed reports and session health counts, with no

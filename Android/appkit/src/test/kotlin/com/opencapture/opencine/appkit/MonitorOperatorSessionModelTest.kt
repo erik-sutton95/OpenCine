@@ -276,6 +276,42 @@ class MonitorOperatorSessionModelTest {
         assertFalse(next.recordingBorder)
     }
 
+    /** #474: Touch AF and the device battery switch live with the display owner (Swift twin). */
+    @Test fun touchFocusAndDeviceBatteryPersistThroughTheDisplayOwner() = runTest {
+        val memory = DisplayPreferencesMemory()
+        val keys = MonitorDisplayPreferences.Keys("z.live", "z.clean", touchFocus = "z.touchFocus",
+            deviceBattery = "z.deviceBattery")
+        val (model) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertTrue(model.offersTouchFocusSwitch && model.touchFocus)
+        assertTrue(model.offersDeviceBatterySwitch && model.deviceBattery)
+        model.touchFocus = false
+        model.deviceBattery = false
+        val (next) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertFalse(next.touchFocus || next.deviceBattery)
+    }
+
+    /**
+     * #474: the rotation lock holds the screen's turn on its own, with every control still live; the
+     * interface lock holds it too. It lasts the app run and is never stored (Swift twin).
+     */
+    @Test fun rotationLockHoldsWithoutTheInterfaceLock() = runTest {
+        val (model) = fixture()
+        assertFalse(model.holdsRotation)
+        model.synchronize("a")
+        model.rotationLocked = true
+        assertTrue(model.holdsRotation && !model.locked)
+        assertTrue(model.select(MonitorDisplayMode.CLEAN), "the rotation lock leaves DISP usable")
+        model.rotationLocked = false
+        model.locked = true
+        assertTrue(model.holdsRotation, "the interface lock still holds the rotation")
+        model.locked = false
+        model.rotationLocked = true
+        model.synchronize("b")
+        assertTrue(model.holdsRotation, "a new monitor keeps the operator's rotation lock")
+        model.close()
+        assertTrue(model.holdsRotation)
+    }
+
     /** A1-50: the lock lives with the monitor lifetime in the one owner, not in a view. */
     @Test fun lockLastsOneMonitorLifetime() = runTest {
         val (model) = fixture()

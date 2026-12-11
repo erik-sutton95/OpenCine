@@ -394,6 +394,8 @@ public struct MonitorSettingsDisplaySource {
     /// The REC border switch, on the Panel card beside HDR. The shared screen fills it from the
     /// display owner when the app stores the switch and the host passed none.
     fileprivate(set) var recordingBorder: MonitorSettingsToggle?
+    /// The device battery chip's switch, on the Panel card after the REC border, filled the same way.
+    fileprivate(set) var deviceBattery: MonitorSettingsToggle?
     let sections: Set<MonitorDisplayChrome.Section>
     /// The host composes an on-picture focus accessory: its Focus Panel row shows.
     let focusAccessory: Bool
@@ -506,6 +508,14 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
         guard display.recordingBorder == nil else { return self }
         var copy = self
         copy.display.recordingBorder = toggle
+        return copy
+    }
+
+    /// This configuration with the Display tab's device battery switch, unless it already has one.
+    public func withDeviceBattery(_ toggle: MonitorSettingsToggle?) -> Self {
+        guard display.deviceBattery == nil else { return self }
+        var copy = self
+        copy.display.deviceBattery = toggle
         return copy
     }
 
@@ -635,7 +645,8 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
                 + (motion?.sensitivity == nil ? [] : [.gimbal]) + (motion?.joystick == nil ? [] : [.joystick])
                 + (motion?.controller == nil ? [] : [.controller])
         case .display:
-            return (display.hdr == nil && display.recordingBorder == nil ? [] : [.hdrPanel]) + [.displaySections]
+            let panel = display.hdr != nil || display.recordingBorder != nil || display.deviceBattery != nil
+            return (panel ? [.hdrPanel] : []) + [.displaySections]
         case .storage:
             let libraryCache = library && libraryCacheOriginals != nil
             return (gyro == nil ? [] : [.gyroLogs]) + (account == nil ? [] : [.account]) + (cache == nil && !libraryCache ? [] : [.cache])
