@@ -360,7 +360,7 @@ public enum AndroidCameraPropertyReadbackWire {
             append("storageFreeSpaceBytes", value: String(freeSpace), to: &fields)
         }
         appendStorageSlots(readback.storageSlots, to: &fields)
-        append("lens", value: properties.lens, to: &fields)
+        append("lens", value: properties.lensLine, to: &fields)
         append("focalLength", value: properties.focalLength, to: &fields)
         append("focusMode", value: properties.focusMode, to: &fields)
         // Both sides go over the wire because the shell, not the readback, knows which one is on
