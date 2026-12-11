@@ -30,6 +30,12 @@ enum AndroidCameraControl: Hashable, Sendable {
     case electronicVR
     /// Movie tone (SDR / HLG / N-Log) of the active codec; the session picks its property.
     case movieTone
+    /// Timecode settings: fixed spec choices on every body that has them
+    /// (`NikonTimecodeSettings`), encoded by the shared core with the body as the authority.
+    case recordTimecode
+    case timecodeCountUp
+    case timecodeDropFrame
+    case timecodeOrigin
     // Stills / photo-mode controls (photography pickers; the movie controls
     // above stay untouched in photo mode; iOS `CameraPicker.isStillPicker`).
     case stillISO
@@ -66,8 +72,10 @@ enum AndroidCameraControl: Hashable, Sendable {
     /// Exposure mode remains the one iOS-parity control whose fixed program labels are owned by
     /// the shared decoder rather than a body descriptor; the stills set mirrors iOS's
     /// label-encoded writes with the body as authority.
+    /// The timecode origin takes any spec-valid `HH:MM:SS:FF` (a reset, a jam value), not only
+    /// its listed presets: the shared core validates the label itself.
     var requiresCapabilityValidation: Bool {
-        self != .exposureMode && self != .isoAuto && !isStillControl
+        self != .exposureMode && self != .isoAuto && self != .timecodeOrigin && !isStillControl
     }
 
     /// When the capability domain is still empty (descriptor bootstrap pending, or
@@ -79,7 +87,8 @@ enum AndroidCameraControl: Hashable, Sendable {
         switch self {
         case .iso, .isoAuto, .shutter, .iris, .whiteBalance, .focusMode, .focusArea, .focusSubject,
             .exposureMode, .audioSensitivity, .audioInput, .windFilter, .attenuator,
-            .audio32BitFloat, .shutterMode, .shutterLock, .vibrationReduction, .baseISO:
+            .audio32BitFloat, .shutterMode, .shutterLock, .vibrationReduction, .baseISO,
+            .recordTimecode, .timecodeCountUp, .timecodeDropFrame, .timecodeOrigin:
             // baseISO: the capture-bar dual-base tabs always send Low/High; encode when the
             // active codec is dual-base even if the MovieBaseISO descriptor has not landed.
             true
@@ -110,6 +119,10 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .windFilter: .windFilter
         case .attenuator: .attenuator
         case .audio32BitFloat: .audio32BitFloat
+        case .recordTimecode: .recordTimecode
+        case .timecodeCountUp: .timecodeCountUp
+        case .timecodeDropFrame: .timecodeDropFrame
+        case .timecodeOrigin: .timecodeOrigin
         case .resolutionFrameRate: .resolution
         case .codec: .codec
         case .stillISO: .stillISO
@@ -154,6 +167,10 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .windFilter: self = .windFilter
         case .attenuator: self = .attenuator
         case .audio32BitFloat: self = .audio32BitFloat
+        case .recordTimecode: self = .recordTimecode
+        case .timecodeCountUp: self = .timecodeCountUp
+        case .timecodeDropFrame: self = .timecodeDropFrame
+        case .timecodeOrigin: self = .timecodeOrigin
         case .stillISO: self = .stillISO
         case .stillShutter: self = .stillShutter
         case .stillIris: self = .stillIris
@@ -220,6 +237,11 @@ enum AndroidCameraControlWire {
         case 35: return .stillUserModeProgram
         case 36: return .stillPictureControl
         case 37: return .movieTone
+        // 80 onward: the timecode block, numbered apart so parallel additions cannot collide.
+        case 80: return .recordTimecode
+        case 81: return .timecodeCountUp
+        case 82: return .timecodeDropFrame
+        case 83: return .timecodeOrigin
         default: return nil
         }
     }

@@ -368,6 +368,11 @@ private val CameraControl.nativeSelector: Int
             CameraControl.STILL_USER_MODE_PROGRAM -> 35
             CameraControl.STILL_PICTURE_CONTROL -> 36
             CameraControl.MOVIE_TONE -> 37
+            // 80 onward: the timecode block (Swift `AndroidCameraControlWire`).
+            CameraControl.RECORD_TIMECODE -> 80
+            CameraControl.TIMECODE_COUNT_UP -> 81
+            CameraControl.TIMECODE_DROP_FRAME -> 82
+            CameraControl.TIMECODE_ORIGIN -> 83
         }
 
 /**

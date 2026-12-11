@@ -1747,6 +1747,51 @@ struct PTPIPClientSessionTests {
         #expect(server.receivedPropertyWrites().isEmpty)
     }
 
+    @Test func timecodeControlsWriteTheSpecBytesAndReadBack() throws {
+        let server = try FakeZRServer()
+        defer { server.stop() }
+        server.setCameraProperty(.recordTimeCodes, data: Data([1]))
+        server.setCameraProperty(.countUpMethod, data: Data([0]))
+        server.setCameraProperty(.dropFrame, data: Data([1]))
+        server.setCameraProperty(.timeCodeOrigin, data: Data([5, 0, 0, 0, 2, 0, 0, 0, 0]))
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        let bootstrap = session.refreshAndroidPropertySnapshot(.bootstrap)
+        #expect(
+            bootstrap.properties.timecode
+                == NikonTimecodeSettings(
+                    recording: "On", countUp: "Rec Run", dropFrame: "On", origin: .currentTime))
+
+        try session.applyAndroidControl(.recordTimecode, label: "On + HDMI")
+        try session.applyAndroidControl(.timecodeCountUp, label: "Free Run")
+        try session.applyAndroidControl(.timecodeDropFrame, label: "Off")
+        // A jam value and the reset are not presets; the shared core validates them itself.
+        try session.applyAndroidControl(.timecodeOrigin, label: "01:02:03:04")
+        try session.applyAndroidControl(.timecodeOrigin, label: "Reset")
+        #expect(
+            server.receivedPropertyWrites().map { [$0.property: $0.data] } == [
+                [0xD1FB: Data([2])], [0xD1FC: Data([1])], [0xD1FE: Data([0])],
+                [0xD1FD: Data([5, 0, 0, 0, 1, 1, 2, 3, 4])],
+                [0xD1FD: Data([5, 0, 0, 0, 0, 0, 0, 0, 0])],
+            ])
+        #expect(throws: PTPIPClientSessionError.self) {
+            try session.applyAndroidControl(.timecodeOrigin, label: "25:00:00:00")
+        }
+        #expect(server.receivedPropertyWrites().count == 5)
+    }
+
+    @Test func aBodyWithoutTimecodeKeepsItUnknownAndStillRefreshes() throws {
+        var options = FakeZRServer.Options()
+        options.unsupportedPropertyCodes = Set(NikonTimecodeSettings.properties.map(\.rawValue))
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        let readback = session.refreshAndroidPropertySnapshot(.bootstrap)
+        #expect(readback.properties.timecode == NikonTimecodeSettings())
+        #expect(readback.properties.iso != nil, "the rest of the refresh still lands")
+    }
+
     @Test func surfacesCameraRejectionForPropertyWrites() throws {
         var options = FakeZRServer.Options()
         options.propertyWriteResponseCode = PTPResponseCode.deviceBusy.rawValue

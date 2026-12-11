@@ -1881,9 +1881,10 @@ public final class PTPIPClientSession: @unchecked Sendable {
             case .mediaModeActive, .mediaModeRequired:
                 return .mediaBusy
             case .operationRejected, .unsupportedProperty:
-                // A per-codec movie tone property is optional: a body without it keeps the tone
-                // unknown and must not degrade the whole refresh.
+                // A per-codec movie tone property and the timecode settings are optional: a body
+                // without one keeps it unknown and must not degrade the whole refresh.
                 return NikonMovieToneCapability.toneProperties.contains(property)
+                    || NikonTimecodeSettings.properties.contains(property)
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
@@ -3208,6 +3209,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
             return [write]
         case .exposureMode:
             return sharedControlWrites(control, label: label)
+        case .recordTimecode, .timecodeCountUp, .timecodeDropFrame, .timecodeOrigin:
+            // Fixed spec choices; the body refuses them during a take and (all but recording
+            // timecode itself) while recording timecode is off. The shells lock those pickers
+            // (`NikonTimecodeSettings.lockedReason`).
+            return sharedControlWrites(control, label: label)
         case .stillShutter:
             // Prefer the exact camera-advertised raw for the label (the stills
             // enum narrows by program/flash state); shared fraction-packing
@@ -3321,6 +3327,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .vibrationReduction: capabilities.vibrationReduction
         case .electronicVR: capabilities.electronicVR
         case .movieTone: capabilities.movieToneEditable ? capabilities.movieTones : []
+        case .recordTimecode: NikonTimecodeSettings.recordingOptions
+        case .timecodeCountUp: NikonTimecodeSettings.countUpOptions
+        case .timecodeDropFrame: NikonTimecodeSettings.dropFrameOptions
+        case .timecodeOrigin:
+            NikonTimecodeSettings.originOptions(current: androidPropertySnapshot.timecode.origin)
         case .exposureMode: []
         case .stillISO, .stillISOAuto, .stillShutter, .stillIris, .stillDrive,
             .stillFocusMode, .stillFocusArea, .stillFocusSubject, .stillMeter,

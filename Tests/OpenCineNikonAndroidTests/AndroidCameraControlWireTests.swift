@@ -45,6 +45,11 @@ struct AndroidCameraControlWireTests {
         #expect(AndroidCameraControlWire.control(selector: -1) == nil)
         #expect(AndroidCameraControlWire.control(selector: 37) == .movieTone)
         #expect(AndroidCameraControlWire.control(selector: 38) == nil)
+        #expect(AndroidCameraControlWire.control(selector: 80) == .recordTimecode)
+        #expect(AndroidCameraControlWire.control(selector: 81) == .timecodeCountUp)
+        #expect(AndroidCameraControlWire.control(selector: 82) == .timecodeDropFrame)
+        #expect(AndroidCameraControlWire.control(selector: 83) == .timecodeOrigin)
+        #expect(AndroidCameraControlWire.control(selector: 84) == nil)
     }
 
     @Test func photoModeSeedsAndPollsTheStillsPropertySet() {
