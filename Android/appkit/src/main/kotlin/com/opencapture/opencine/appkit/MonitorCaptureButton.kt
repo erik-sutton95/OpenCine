@@ -59,11 +59,12 @@ public fun MonitorCaptureButton(
     takePhoto: () -> Unit = {},
     openMode: (() -> Unit)? = null,
     onConfirmingChange: (Boolean) -> Unit = {},
+    blockedReason: String? = null,
 ): Unit {
     val state by control.state.collectAsState()
     val editor = control.recordEditor()
     val policy = MonitorCapturePolicy(enabled, busy, state.recordPending, photo, editor != null,
-        control.isRecording, openMode != null)
+        control.isRecording, openMode != null, blockedReason)
     val interactive = policy.pressAdmitted
     val haptics = LocalOperatorHaptics.current
     var approved by remember { mutableStateOf<MonitorControlModel.RecordEditor?>(null) }

@@ -52,6 +52,14 @@ public protocol MultiviewHost: AnyObject {
     var appliesAutoLUT: Bool { get }
     /// `slot`'s member changed its Auto LUT choice (`MultiviewMember.lutEnabled`): apply it.
     func lutChanged(slot: Int)
+    /// The app paints each member's picture in false color, calibrated to its recording tone:
+    /// the stage offers the FALSE tool.
+    var rendersFalseColor: Bool { get }
+    /// The stage's false color (`presentation.falseColor`) changed: repaint every member.
+    func falseColorChanged()
+    /// The app reads live audio levels from its cameras (`MultiviewTileReadings.audio`): the
+    /// stage offers the AUDIO tool and a meter on each tile that has levels.
+    var reportsAudioLevels: Bool { get }
     /// Opens the app's settings editor on `slot`, closing any other. The app opens the
     /// coordinator's editor lease (`openEditorLease`) with it and asks `editorAdmits` before each
     /// change.
@@ -85,6 +93,9 @@ extension MultiviewHost {
     public var editsCameraSettings: Bool { false }
     public var appliesAutoLUT: Bool { false }
     public func lutChanged(slot: Int) {}
+    public var rendersFalseColor: Bool { false }
+    public func falseColorChanged() {}
+    public var reportsAudioLevels: Bool { false }
     public func openCameraSettings(slot: Int) {}
     public func cameraSettings(slot: Int) -> MultiviewCameraSettingsState? { nil }
     public func admitsControls(slot: Int) -> Bool { true }
@@ -219,6 +230,13 @@ public enum MultiviewCopy {
     public static let closeCleanupFailed =
         "Some cameras could not return to their own Wi-Fi. Keep them powered on and close Multiview again to retry."
 
+    public static let reconnectLast = "Reconnect last cameras"
+
+    /// Reconnect last cameras' value: how many remembered cameras it would open now.
+    public static func lastCamerasFound(_ count: Int) -> String {
+        count == 1 ? "1 camera found" : "\(count) cameras found"
+    }
+
     /// The search line while the stage looks for a member on the shared network.
     public static func finding(attempt: Int, of passes: Int) -> String {
         "Finding camera on Wi-Fi · \(attempt) of \(passes)"
@@ -348,8 +366,12 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     /// Layout, selection and Fit/Fill.
     public let presentation: MultiviewStageState
 
-    /// Nearby cameras the Add list offers, as the scanner reported them.
+    /// Nearby cameras the Add list offers, as the scanner reported them. Where the scanner names a
+    /// `sightingLifetime`, a camera it stops reporting leaves the list.
     public var found: [Camera] = []
+    /// The cameras on the stage when it last had any (this stage's journal, or an earlier stage's),
+    /// in slot order: what Reconnect last cameras opens again.
+    public private(set) var rememberedCameras: [MultiviewStageJournal.Camera] = []
     /// A network scan holds Bluetooth.
     public var busy = false
     /// This phone is on the shared network.
@@ -401,6 +423,8 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     @ObservationIgnored private var cleanupJournalWritten = false
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var scanGeneration = 0
+    /// When the scanner last reported each found camera (by its stage id).
+    @ObservationIgnored private var sightedAt: [UUID: MonotonicInstant] = [:]
     @ObservationIgnored private var networkScanTask: Task<Void, Error>?
     @ObservationIgnored private var discovering = false
     @ObservationIgnored private var monitor: Task<Void, Never>?
@@ -564,6 +588,7 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
             if usePhoneHotspot != hotspot { usePhoneHotspot = hotspot }
         }
         ready = pathAddress() != nil
+        ageSightings()
         for slot in links.indices {
             await links[slot].keepalive()
             let member = members[slot]
@@ -606,13 +631,34 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         scanTask = Task { [weak self] in
             guard await scanner.waitUntilReady(), !Task.isCancelled, let self else { return }
             self.found.removeAll()
+            self.sightedAt.removeAll()
             await scanner.scan { [weak self] camera in
                 guard let self, self.scanGeneration == generation else { return }
-                if !self.found.contains(where: { self.sameCamera($0, camera) }) {
+                self.sightedAt[self.describe(camera).id] = self.clock.now()
+                if let index = self.found.firstIndex(where: { self.sameCamera($0, camera) }) {
+                    // A scanner that repeats its sightings keeps its latest report (a saved setup
+                    // a pass now sees); one that reports a camera once keeps its first.
+                    if scanner.sightingLifetime != nil { self.found[index] = camera }
+                } else {
                     self.found.append(camera)
                 }
             }
         }
+    }
+
+    /// Drops found cameras the scanner has not reported for its `sightingLifetime`: a camera that
+    /// went quiet is not offered for a tap that would end in "not found". A scanner without a
+    /// lifetime keeps its cameras until the scan restarts.
+    func ageSightings() {
+        guard let lifetime = scanner?.sightingLifetime, !found.isEmpty else { return }
+        let now = clock.now()
+        let quiet = found.filter { camera in
+            sightedAt[describe(camera).id].map { now - $0 > lifetime } ?? true
+        }
+        guard !quiet.isEmpty else { return }
+        let ids = Set(quiet.map { describe($0).id })
+        found.removeAll { ids.contains(describe($0).id) }
+        for id in ids { sightedAt.removeValue(forKey: id) }
     }
 
     private func stopDiscovery() {
@@ -792,18 +838,35 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
 
     /// Starts adding `camera` to `slot` unless that slot is busy.
     public func enqueueAdd(_ camera: Camera, slot: Int, experimental: Bool = false) {
+        enqueueAdd(camera, slot: slot, experimental: experimental, remembered: nil)
+    }
+
+    func enqueueAdd(
+        _ camera: Camera, slot: Int, experimental: Bool, remembered: Journal.Camera?
+    ) {
         let member = members[slot]
         guard running, networkConfigured, !closing, member.camera == nil, !member.connecting else {
             return
         }
         connectionTasks[slot]?.cancel()
-        connectionTasks[slot] = Task { await self.add(camera, slot: slot, experimental: experimental) }
+        connectionTasks[slot] = Task {
+            await self.add(camera, slot: slot, experimental: experimental, remembered: remembered)
+        }
     }
 
     /// Adds `camera` to `slot`: the host joins, the commissioner moves the camera onto the shared
     /// network (or, without one, the camera is opened where it was seen), and the camera is found
     /// and identified there before its picture starts.
     public func add(_ camera: Camera, slot: Int, experimental: Bool = false) async {
+        await add(camera, slot: slot, experimental: experimental, remembered: nil)
+    }
+
+    /// `add`, for a camera Reconnect last cameras reopens from its `remembered` record: its last
+    /// address is tried first, its Auto LUT choice returns, and where no commissioner reads its
+    /// identity again only the camera with its proven identity opens.
+    private func add(
+        _ camera: Camera, slot: Int, experimental: Bool, remembered: Journal.Camera?
+    ) async {
         let member = members[slot]
         let reasons = ResourceAdmission.reasons(
             admitting: ResourceRequest(entry: member.entryID, device: nil, claims: []),
@@ -827,9 +890,18 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
             member.address = kept.address
         }
         member.removedAddress = nil
+        if let remembered {
+            if member.address.isEmpty, StationSubnet.validAddress(remembered.address) {
+                member.address = remembered.address
+            }
+            member.lutEnabled = remembered.lutEnabled
+        }
         member.connecting = true
         var client: (any StationCommission)?
         member.camera = camera
+        // A camera added past the layout's tiles (Reconnect into a remembered slot) is moved
+        // onto a shown tile, or the layout grows to show it.
+        revealMembers()
         member.experimental = experimental
         member.networkVerified = false
         member.status =
@@ -849,7 +921,11 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
             try await joinSharedNetwork()
             guard let commissioner else {
                 stage = "LAN discovery"
-                try await discoverPreview(slot, camera: camera, identity: nil)
+                // A remembered camera's proven identity is expected again (a body's serial): a
+                // different body at its address is refused, and a later Reconnect checks it too.
+                let expected = remembered?.identity
+                if let expected { member.identity = expected }
+                try await discoverPreview(slot, camera: camera, identity: expected)
                 saveNetwork()
                 return
             }
@@ -910,6 +986,61 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
             member.camera = nil
             await add(camera, slot: slot, experimental: member.experimental)
         }
+    }
+
+    /// Keeps every member's tile on screen (see `MultiviewStageState.reveal`).
+    func revealMembers() {
+        presentation.reveal(occupied: Set(members.indices.filter { members[$0].camera != nil }))
+    }
+
+    // MARK: Reconnect last cameras
+
+    /// Remembered cameras seen nearby now, qualified and not on the stage, each with the camera the
+    /// scanner reported, in remembered slot order.
+    private var reconnectable: [(record: Journal.Camera, camera: Camera)] {
+        let offered = addable.filter(policy.seenNearby)
+        return rememberedCameras.compactMap { record in
+            offered.first { describe($0).id == record.id }.map { (record, $0) }
+        }
+    }
+
+    /// How many remembered cameras Reconnect last cameras would open now: found nearby, qualified,
+    /// not on the stage, and with a free slot for each. Zero hides the action.
+    public var lastCamerasFound: Int {
+        guard running, networkConfigured, !closing, !busy else { return 0 }
+        let free = members.filter { $0.camera == nil && !$0.connecting }.count
+        return min(free, reconnectable.count)
+    }
+
+    /// Reconnect last cameras: opens every remembered camera found nearby now through the same add
+    /// as the Add list, so the same identity checks run and a camera discovery does not offer (one
+    /// another device holds) is never taken. Each goes to its remembered slot when that is free,
+    /// else to the first free slot. Returns how many adds started.
+    @discardableResult public func reconnectLastCameras() -> Int {
+        guard lastCamerasFound > 0 else { return 0 }
+        let candidates = reconnectable
+        // The first free tile is the first in the operator's order.
+        var free = presentation.order.filter {
+            members[$0].camera == nil && !members[$0].connecting
+        }
+        var plan: [(slot: Int, record: Journal.Camera, camera: Camera)] = []
+        for candidate in candidates where free.contains(candidate.record.slot) {
+            plan.append((candidate.record.slot, candidate.record, candidate.camera))
+            free.removeAll { $0 == candidate.record.slot }
+        }
+        for candidate in candidates where !plan.contains(where: { $0.record.id == candidate.record.id }) {
+            guard let slot = free.first else { break }
+            plan.append((slot, candidate.record, candidate.camera))
+            free.removeFirst()
+        }
+        host?.log("multiview: reconnect last cameras count=\(plan.count)")
+        for entry in plan {
+            enqueueAdd(
+                entry.camera, slot: entry.slot,
+                experimental: entry.record.experimental && offersExperimentalJoin,
+                remembered: entry.record)
+        }
+        return plan.count
     }
 
     private func readd(_ slot: Int) async {
@@ -1276,9 +1407,10 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         }
     }
 
-    /// Writes the journal: presentation, members and cleanup; deletes it when nothing is left.
+    /// Writes the journal: presentation, members, cleanup and the remembered cameras; deletes it
+    /// when nothing is left.
     @discardableResult public func persistStage() -> Bool {
-        if !networkConfigured, pendingReset.isEmpty {
+        if !networkConfigured, pendingReset.isEmpty, rememberedCameras.isEmpty {
             guard cleanupJournalWritten else { return true }
             let success = journal.save(nil)
             if success { cleanupJournalWritten = false }
@@ -1293,7 +1425,8 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
                 pendingReset: running && !closing
                     ? Journal.cleanupTargets(pendingReset, including: saved) : pendingReset,
                 returnedToCameraWiFi: !running && pendingReset.isEmpty,
-                fill: presentation.fill))
+                fill: presentation.fill,
+                remembered: rememberedCameras.isEmpty ? nil : rememberedCameras))
         if !success { host?.log("multiview: could not save stage") }
         if success, !networkConfigured { cleanupJournalWritten = true }
         return success
@@ -1305,10 +1438,13 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     }
 
     /// A new stage asks for a network (with a commissioner) and starts with empty slots. A saved
-    /// stage supplies presentation and cleanup obligations only; it never chooses a network or
-    /// reconnects cameras.
+    /// stage supplies presentation, cleanup obligations and the cameras Reconnect last cameras
+    /// offers; it never chooses a network or reconnects cameras by itself.
     public func restoreStage(_ savedStage: MultiviewStageJournal.Stage?) {
         guard let stage = savedStage else { return }
+        rememberedCameras = Journal.Stage.fitting(
+            stage.cameras.isEmpty ? stage.remembered ?? [] : stage.cameras, tileCount: links.count
+        ).sorted { $0.slot < $1.slot }
         pendingReset = stage.pendingReset ?? []
         if stage.returnedToCameraWiFi != true {
             pendingReset = Journal.cleanupTargets(pendingReset, including: stage.cameras)
@@ -1316,7 +1452,7 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         cleanupJournalWritten = !pendingReset.isEmpty
         presentation.importLegacy(
             MultiviewStagePreferences(
-                layout: MultiviewStageLayout(rawValue: stage.layout) == .grid ? .grid : .centerStage,
+                layout: MultiviewStageLayout(rawValue: stage.layout) ?? .centerStage,
                 selected: stage.focusedIndex, fill: stage.fill == true))
         // Migrate unfinished camera cleanup before a new camera is added. With no cleanup,
         // retain the last preferences even if setup is cancelled.
@@ -1334,7 +1470,9 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         networkScanTask?.cancel()
         _ = try? await networkScanTask?.value
         if running {
-            pendingReset = Journal.cleanupTargets(pendingReset, including: savedCameras())
+            let saved = savedCameras()
+            pendingReset = Journal.cleanupTargets(pendingReset, including: saved)
+            if !saved.isEmpty { rememberedCameras = saved }
         }
         persistStage()
         stop()

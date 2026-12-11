@@ -106,6 +106,10 @@ public struct SessionRecoveryPolicy: Sendable, Equatable {
     /// Total elapsed budget including discovery, joins and retry backoff.
     /// Per-stage deadlines must not multiply into an indefinite recovery screen.
     public static let automaticRecoveryBudgetSeconds: Double = 180
+    /// How often a recovery asks a body that refused a session because it is recording. The
+    /// refusal costs the take nothing, so the episode keeps asking until the take ends; 5 s keeps
+    /// the radio quiet and brings the picture back soon after the operator stops.
+    public static let recordingProbeSeconds: Double = 5
 
     /// A handshake, old held image, or GPU redraw alone cannot finish recovery.
     /// Shell timestamps share one clock and describe source and display progress.
@@ -155,10 +159,11 @@ public enum SessionDropSuspect: String, CaseIterable, Equatable, Sendable {
 
 /// Operator-facing recovery copy. Never names a sister app or another brand.
 public enum SessionRecoveryCopy {
-    public static func title(_ state: SessionRecoveryState) -> String {
+    /// `cameraRecording`: the camera is still rolling as far as the recovery knows (#429).
+    public static func title(_ state: SessionRecoveryState, cameraRecording: Bool = false) -> String {
         switch state {
         case .idle: return ""
-        case .retrying: return "Reconnecting…"
+        case .retrying: return cameraRecording ? "Connection lost while recording" : "Reconnecting…"
         case .waitingForOperator: return "Camera disconnected"
         case .pausedAfterRepeatedDrops: return "Connection keeps dropping"
         case .takenOver: return "Camera taken over"
@@ -166,15 +171,22 @@ public enum SessionRecoveryCopy {
     }
 
     /// The supporting line. `dropSuspect` names a likely cause on the paused state.
+    /// `cameraRecording`: the camera is still rolling as far as the recovery knows (#429).
     public static func detail(
         _ state: SessionRecoveryState, deviceName: String,
-        dropSuspect: SessionDropSuspect? = nil
+        dropSuspect: SessionDropSuspect? = nil, cameraRecording: Bool = false
     ) -> String {
         let name = deviceName.trimmingCharacters(in: .whitespacesAndNewlines)
         let camera = name.isEmpty ? "The camera" : name
         switch state {
         case .idle:
             return ""
+        case .retrying where cameraRecording:
+            return "Camera still rolling. Reconnects when the take ends. The frame below is held, not live."
+        case .waitingForOperator(let attemptsMade) where cameraRecording:
+            // Never "turn the camera off and on": that would end the take.
+            let tries = attemptsMade == 1 ? "1 try" : "\(attemptsMade) tries"
+            return "\(camera) didn't come back after \(tries) and may still be recording. Tap Retry when it is back in range. The frame below is held, not live."
         case .retrying(let attempt, _):
             // The episode ends on its time budget, usually before `maxAttempts`: "attempt 1 of 8"
             // followed by "after 3 tries" read as two machines (hardware pass 5.1).
@@ -202,4 +214,11 @@ public enum SessionRecoveryCopy {
     }
 
     public static let heldFrameBadge = "NO LINK"
+
+    /// The in-app notice after the monitor closed or the app returned while the camera was
+    /// still recording (#429): leaving never stops a take, so the operator is told it runs on.
+    public static func stillRecordingNotice(deviceName: String) -> String {
+        let name = deviceName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return "\(name.isEmpty ? "The camera" : name) is still recording."
+    }
 }

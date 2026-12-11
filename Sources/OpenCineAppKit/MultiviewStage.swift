@@ -109,6 +109,10 @@ public struct MultiviewTile: Hashable, Sendable {
     public var actions: [MultiviewCameraAction]
     /// What VoiceOver reads after the slot letter.
     public var accessibilityValue: String
+    /// The recording tone (N-Log, SDR, HLG, R3D NE), ending the format line; nil when unknown.
+    public var tone: String?
+    /// The camera's live levels for the tile's meter; nil when it reports none.
+    public var audio: AudioLevels?
 
     public init(
         name: String, model: String = "", format: String = "", battery: Int? = nil,
@@ -118,7 +122,8 @@ public struct MultiviewTile: Hashable, Sendable {
         recordingSince: Date? = nil, recording: Bool = false, lut: Bool = false,
         note: String? = nil, tileNote: String? = nil, readouts: [MultiviewReadout] = [], status: MultiviewTileStatus? = nil,
         detail: String = "", failure: String? = nil, footnote: String? = nil,
-        actions: [MultiviewCameraAction] = [], accessibilityValue: String = ""
+        actions: [MultiviewCameraAction] = [], accessibilityValue: String = "",
+        tone: String? = nil, audio: AudioLevels? = nil
     ) {
         self.name = name
         self.model = model
@@ -142,6 +147,14 @@ public struct MultiviewTile: Hashable, Sendable {
         self.footnote = footnote
         self.actions = actions
         self.accessibilityValue = accessibilityValue
+        self.tone = tone
+        self.audio = audio
+    }
+
+    /// Resolution, rate and look, then the recording tone, so a body left in the wrong tone
+    /// shows at a glance.
+    public var formatLine: String {
+        [format, tone ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// The slot letter, A for the first.
@@ -183,6 +196,12 @@ public enum MultiviewTool: String, CaseIterable, Sendable {
     case camera = "CAMERA"
     case fit = "FIT"
     case lut = "LUT"
+    /// Frame guides on every tile's picture.
+    case guides = "GUIDES"
+    /// False color on every tile, where the app paints it.
+    case falseColor = "FALSE"
+    /// Audio meters on every tile that reports levels.
+    case audio = "AUDIO"
 }
 
 /// Slots backed by the host's currently admitted settings and native picture-look adapters.
@@ -190,10 +209,19 @@ public enum MultiviewTool: String, CaseIterable, Sendable {
 public struct MultiviewToolAvailability: Hashable, Sendable {
     public var cameraSettingsSlots: Set<Int>
     public var pictureLUTSlots: Set<Int>
+    /// Slots whose picture the app paints in false color.
+    public var falseColorSlots: Set<Int>
+    /// Slots whose camera reports live audio levels.
+    public var audioSlots: Set<Int>
 
-    public init(cameraSettingsSlots: Set<Int> = [], pictureLUTSlots: Set<Int> = []) {
+    public init(
+        cameraSettingsSlots: Set<Int> = [], pictureLUTSlots: Set<Int> = [],
+        falseColorSlots: Set<Int> = [], audioSlots: Set<Int> = []
+    ) {
         self.cameraSettingsSlots = cameraSettingsSlots
         self.pictureLUTSlots = pictureLUTSlots
+        self.falseColorSlots = falseColorSlots
+        self.audioSlots = audioSlots
     }
 
     /// Intersects executable services with the stage's current occupied, valid tile indices.
@@ -204,7 +232,9 @@ public struct MultiviewToolAvailability: Hashable, Sendable {
             switch tool {
             case .camera: !cameraSettingsSlots.isDisjoint(with: occupiedSlots)
             case .lut: !pictureLUTSlots.isDisjoint(with: occupiedSlots)
-            case .layout, .fit: true
+            case .falseColor: !falseColorSlots.isDisjoint(with: occupiedSlots)
+            case .audio: !audioSlots.isDisjoint(with: occupiedSlots)
+            case .layout, .fit, .guides: true
             }
         }
     }
