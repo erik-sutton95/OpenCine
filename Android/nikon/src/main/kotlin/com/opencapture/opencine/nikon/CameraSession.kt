@@ -1,6 +1,10 @@
 package com.opencapture.opencine.nikon
 
 import com.opencapture.opencine.core.CameraTimecode
+import com.opencapture.opencine.media.FeedIncidentConnectFailure
+import com.opencapture.opencine.vocabulary.ControlRefusal
+import com.opencapture.opencine.vocabulary.RecordBlock
+import com.opencapture.opencine.vocabulary.RecordInterruption
 import com.opencapture.opencine.vocabulary.StorageReadout
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -121,6 +125,12 @@ public enum class CameraConnectionFailure(internal val wireCode: Int) {
      * copy is [NikonBodyWake.silentMessage] with the app's camera name, as on iOS.
      */
     CAMERA_SILENT(9),
+
+    /**
+     * OpenSession was refused because the body is recording (Nikon MTP spec (ZR), section 6.2):
+     * the take is safe and the recovery waits for it to end instead of failing (#429).
+     */
+    CAMERA_RECORDING(10),
     ;
 
     /**
@@ -130,6 +140,27 @@ public enum class CameraConnectionFailure(internal val wireCode: Int) {
      */
     public val savedProfileUnavailable: Boolean
         get() = this == REJECTED_INITIATOR || this == SAVED_PROFILE_REQUIRED || this == CONNECTION_CLOSED
+
+    /**
+     * The incident class of this failure for an opt-in automatic report
+     * (`FeedIncidentRuntime.recordConnectFailure`). Swift twin:
+     * `FeedIncidentConnectFailure(nikonConnectError:)`.
+     */
+    public val incidentFailure: FeedIncidentConnectFailure
+        get() =
+            when (this) {
+                // A body still recording holds the recovery instead of failing it (#429); iOS's
+                // `.cameraRecording` reads as other too.
+                OTHER, NON_NUMERIC_HOST, CAMERA_RECORDING -> FeedIncidentConnectFailure.OTHER
+                REJECTED_INITIATOR -> FeedIncidentConnectFailure.REJECTED_INITIATOR
+                BUSY -> FeedIncidentConnectFailure.BUSY
+                CONNECTION_CLOSED -> FeedIncidentConnectFailure.CONNECTION_CLOSED
+                TIMEOUT -> FeedIncidentConnectFailure.TIMEOUT
+                PAIRING_CHALLENGE_UNAVAILABLE -> FeedIncidentConnectFailure.PAIRING_UNAVAILABLE
+                SAVED_PROFILE_REQUIRED -> FeedIncidentConnectFailure.SAVED_PROFILE_REQUIRED
+                UNREACHABLE -> FeedIncidentConnectFailure.UNREACHABLE
+                CAMERA_SILENT -> FeedIncidentConnectFailure.CAMERA_SILENT
+            }
 
     public companion object {
         /** The failure for a wire code; an unknown code (a newer core) reads as [OTHER]. */
@@ -254,6 +285,9 @@ public enum class CameraControl {
     /** Camera-advertised electronic vibration-reduction state. */
     ELECTRONIC_VR,
 
+    /** Video menu Hi-Res Zoom ([NikonHiResZoom]): `"Off"` or `"On"`. */
+    HI_RES_ZOOM,
+
     // Stills / photo-mode controls (photography pickers; the movie controls
     // above stay untouched in photo mode).
 
@@ -304,6 +338,39 @@ public enum class CameraControl {
 
     /** Movie tone (colour) of the active codec, such as `"N-Log"`; Swift picks the property. */
     MOVIE_TONE,
+
+    /** Movie AF speed, `"-5"` (slow) to `"+5"` (fast) ([NikonMovieAutofocus]). */
+    MOVIE_AF_SPEED,
+
+    /** When the movie AF speed applies: `"Always"` or `"REC only"`. */
+    MOVIE_AF_SPEED_APPLY,
+
+    /** Movie AF tracking sensitivity, `"1"` (high) to `"7"` (low). */
+    MOVIE_AF_TRACKING_SENSITIVITY,
+
+    /** The camera magnifier ([NikonFocusPunch]): `"Off"` or a magnification such as `"200%"`. */
+    FOCUS_PUNCH,
+
+    /** Video exposure compensation, such as `"+0.7"` (`MovieExposureBiasCompensation` 0xD1AB). */
+    EXPOSURE_COMPENSATION,
+
+    /** Photo exposure compensation, such as `"−1.3"` (`ExposureBiasCompensation` 0x5010). */
+    STILL_EXPOSURE_COMPENSATION,
+
+    /** Recording timecode: `"Off"`, `"On"` or `"On + HDMI"` ([NikonTimecodeSettings]). */
+    RECORD_TIMECODE,
+
+    /** Timecode count-up method: `"Rec Run"` or `"Free Run"`. */
+    TIMECODE_COUNT_UP,
+
+    /** Timecode drop frame: `"Off"` or `"On"`. */
+    TIMECODE_DROP_FRAME,
+
+    /**
+     * Timecode origin: `"00:00:00:00"` (or `"Reset"`) resets the count, `"Current time"` follows
+     * the camera clock, any other `HH:MM:SS:FF` sets a manual start.
+     */
+    TIMECODE_ORIGIN,
 
     /** The video card slot (`MovieRecordDestination`), `"Slot 1"` or `"Slot 2"`. */
     MOVIE_RECORD_SLOT,
@@ -417,6 +484,8 @@ public data class CodecBitDepthOption(
 public data class CameraControlCapabilities(
     /** Movie ISO values valid for the active codec and base-ISO circuit. */
     val isoValues: List<String> = emptyList(),
+    /** Photo ISO values the body lists (ExposureIndexEx), low to high; empty until read. */
+    val stillIsoValues: List<String> = emptyList(),
     /** Values from the active shutter angle/speed descriptor. */
     val shutterValues: List<String> = emptyList(),
     /** Apertures advertised for the mounted lens, or the body-scoped lens fallback. */
@@ -457,6 +526,8 @@ public data class CameraControlCapabilities(
     val vibrationReduction: List<String> = emptyList(),
     /** Electronic-VR states advertised by the camera. */
     val electronicVr: List<String> = emptyList(),
+    /** Hi-Res Zoom labels (`"Off"`, `"On"`) when the body describes the property, else empty. */
+    val hiResZoom: List<String> = emptyList(),
     /** Photo image-size strings enumerated by the camera, verbatim. */
     val imageSizes: List<String> = emptyList(),
     /**
@@ -478,6 +549,15 @@ public data class CameraControlCapabilities(
      * Compressed/Uncompressed pair and reject the modern trio, so this must come from the body.
      */
     val rawCompressions: List<String> = emptyList(),
+    /** Video EV labels low to high: the body's list, or its step ladder when it lists none. */
+    val exposureCompensations: List<String> = emptyList(),
+    /** Photo EV labels low to high, the same way. */
+    val stillExposureCompensations: List<String> = emptyList(),
+    /**
+     * The camera magnifier's ladder from the body's own descriptor (`"Off"`, `"50%"` ...), decided
+     * by the shared Swift core ([NikonFocusPunch]). Empty when the body describes none.
+     */
+    val focusPunchSteps: List<String> = emptyList(),
     /**
      * Bit depths behind the [codecs] rows. Present only for codecs the body advertises at more
      * than one depth; the Swift core makes that call ([PTPCameraCodecFamily]), so a depth button
@@ -541,7 +621,21 @@ public data class CameraControlCapabilities(
             CameraControl.CODEC -> codecs
             CameraControl.VIBRATION_REDUCTION -> vibrationReduction
             CameraControl.ELECTRONIC_VR -> electronicVr
+            CameraControl.HI_RES_ZOOM -> hiResZoom
             CameraControl.MOVIE_TONE -> if (movieToneEditable) movieTones else emptyList()
+            // Fixed ladders on every Z body; the body is the authority.
+            CameraControl.MOVIE_AF_SPEED -> NikonMovieAutofocus.speedOptions
+            CameraControl.MOVIE_AF_SPEED_APPLY -> NikonMovieAutofocus.applyOptions
+            CameraControl.MOVIE_AF_TRACKING_SENSITIVITY -> NikonMovieAutofocus.trackingSensitivityOptions
+            CameraControl.FOCUS_PUNCH -> focusPunchSteps
+            CameraControl.EXPOSURE_COMPENSATION -> exposureCompensations
+            CameraControl.STILL_EXPOSURE_COMPENSATION -> stillExposureCompensations
+            CameraControl.STILL_ISO -> stillIsoValues
+            // Fixed spec choices on every body that has them; the body is the authority.
+            CameraControl.RECORD_TIMECODE -> NikonTimecodeSettings.recordingOptions
+            CameraControl.TIMECODE_COUNT_UP -> NikonTimecodeSettings.countUpOptions
+            CameraControl.TIMECODE_DROP_FRAME -> NikonTimecodeSettings.dropFrameOptions
+            CameraControl.TIMECODE_ORIGIN -> NikonTimecodeSettings.originPresets
             CameraControl.MOVIE_RECORD_SLOT -> movieRecordSlots
             else -> emptyList()
         }
@@ -630,6 +724,22 @@ public data class CameraPropertySnapshot(
     val focusArea: String? = null,
     /** Movie focus subject-detection label. */
     val focusSubject: String? = null,
+    /** Movie AF speed (`"-5"` to `"+5"`); null until read or on a body without it. */
+    val movieAfSpeed: String? = null,
+    /** When the movie AF speed applies (`"Always"`, `"REC only"`); null while unknown. */
+    val movieAfSpeedApply: String? = null,
+    /** Movie AF tracking sensitivity (`"1"` to `"7"`); null while unknown. */
+    val movieAfTrackingSensitivity: String? = null,
+    /** The camera magnifier: `"Off"`, a magnification such as `"200%"`, or `"On"`; null until read. */
+    val focusPunch: String? = null,
+    /** Recording timecode (`"Off"`, `"On"`, `"On + HDMI"`); null until read or on a body without it. */
+    val recordTimecode: String? = null,
+    /** Timecode count-up method (`"Rec Run"`, `"Free Run"`); null while unknown. */
+    val timecodeCountUp: String? = null,
+    /** Timecode drop frame (`"Off"`, `"On"`); null while unknown. */
+    val timecodeDropFrame: String? = null,
+    /** Timecode origin (`"00:00:00:00"`, `HH:MM:SS:FF`, `"Current time"`); null while unknown. */
+    val timecodeOrigin: String? = null,
     /** Microphone sensitivity label. */
     val microphoneSensitivity: String? = null,
     /** Microphone level label. */
@@ -650,6 +760,10 @@ public data class CameraPropertySnapshot(
     val vibrationReduction: String? = null,
     /** Electronic vibration-reduction label. */
     val electronicVr: String? = null,
+    /** Whether the mounted lens is a power zoom lens ([NikonPowerZoom]); null until read. */
+    val powerZoomLens: Boolean? = null,
+    /** Video menu Hi-Res Zoom: `"Off"` or `"On"`; null on bodies without it. */
+    val hiResZoom: String? = null,
     /** Camera framing-grid label. */
     val cameraGrid: String? = null,
     /**
@@ -669,8 +783,10 @@ public data class CameraPropertySnapshot(
     val meteringMode: String? = null,
     /** Flash mode label. */
     val flashMode: String? = null,
-    /** Exposure-compensation label. */
+    /** Photo exposure-compensation label (`ExposureBiasCompensation` 0x5010). */
     val exposureBias: String? = null,
+    /** Video exposure-compensation label (`MovieExposureBiasCompensation` 0xD1AB). */
+    val movieExposureBias: String? = null,
     /** Frames remaining on the active card in photo mode. */
     val shotsRemaining: Int? = null,
     /** Photo sensor-crop (image area) label, such as `FX` or `16:9`. */
@@ -685,6 +801,12 @@ public data class CameraPropertySnapshot(
     val evIndicatorSixths: Int? = null,
     /** Whether the body reports its exposure indicator lit (value undefined while off). */
     val evIndicatorLit: Boolean? = null,
+    /**
+     * Why the camera would refuse a record start now, most actionable first; empty when nothing
+     * blocks it, null while the body has not reported (outside live view, or no such property).
+     * Decoded in Swift; a poll can be stale, so this dims the record control but never blocks it.
+     */
+    val recordBlocks: List<RecordBlock>? = null,
     /**
      * True when the shared core wants a bounded auto-exposure re-read (P/A/S/Auto
      * or Auto ISO owns shutter, iris, and/or working ISO). Kotlin only uses this
@@ -799,16 +921,22 @@ public sealed interface CameraSessionEvent {
     ) : CameraSessionEvent
 
     /**
-     * Nikon MovieRecordInterrupted (`0xC105`). [errorCode] is intentionally
-     * raw: Nikon does not publish a stable table for this camera-provided
-     * value, so callers must not label it as thermal, card, or buffer failure.
+     * Nikon MovieRecordInterrupted (`0xC105`). [errorCode] is the camera's raw parameter 1;
+     * [interruption] names only what Nikon documents for it.
      */
     public data class RecordingInterrupted(
         override val rawEventCode: Int,
         override val transactionId: Long,
         override val rawParameters: List<Long>,
         val errorCode: Long?,
-    ) : CameraSessionEvent
+    ) : CameraSessionEvent {
+        /**
+         * 2 is a low-speed card error; 1 and any other value a camera error (Nikon MTP spec,
+         * ZR). Swift twin: `RecordInterruption(nikonErrorCode:)`.
+         */
+        public val interruption: RecordInterruption
+            get() = if (errorCode == 2L) RecordInterruption.CARD_TOO_SLOW else RecordInterruption.CAMERA_ERROR
+    }
 
     /**
      * Standard capture-complete (`0x400D`): a still capture run finished
@@ -860,6 +988,13 @@ public sealed class CameraRecordingException(message: String) : Exception(messag
     public data object CommandRejected :
         CameraRecordingException("The camera rejected the recording command.")
 
+    /**
+     * The camera refused a record start and said why: [blocks] most actionable first, decoded in
+     * Swift from MovieRecProhibitionCondition or the response code. The message is the red notice.
+     */
+    public data class Refused(val blocks: List<RecordBlock>) :
+        CameraRecordingException((RecordBlock.primary(blocks) ?: RecordBlock.REFUSED).notice)
+
     /** This session implementation has no protocol path for recording control. */
     public data object Unsupported :
         CameraRecordingException("This camera connection cannot control recording.")
@@ -893,9 +1028,15 @@ public sealed class CameraControlException(message: String) : Exception(message)
 
     /** The camera accepted the write response but did not confirm the requested value. */
     public data object ReadbackMismatch :
-        CameraControlException(
-            "The camera did not keep that control value. Check its recording mode and try again.",
-        )
+        CameraControlException(ControlRefusal.NOT_APPLIED.detail)
+
+    /**
+     * The camera refused the write and said why, in the shared operator words of [refusal]
+     * ([ControlRefusal.detail] is the message). A [ControlRefusal.SET_ON_CAMERA_DIAL] refusal is
+     * the cue to offer [CameraSession.holdRemoteMode].
+     */
+    public data class Refused(public val refusal: ControlRefusal) :
+        CameraControlException(refusal.detail)
 
     /** The command channel failed before the camera confirmed the write. */
     public data object TransportFailed :
@@ -1134,12 +1275,54 @@ public interface CameraSession {
     }
 
     /**
+     * Enters remote mode and holds it until the session closes, so a dial body hands the values
+     * its dials keep in PC camera mode ([NikonPcCameraMode]) to the app. Leaving remote mode
+     * returns every app-set value to the dial positions, so the session never leaves it on its
+     * own. Throws [CameraControlException.Refused] when the camera refuses (busy releasing,
+     * focusing or recording).
+     */
+    @Throws(CameraControlException::class)
+    public suspend fun holdRemoteMode() {
+        throw CameraControlException.UnsupportedSelection
+    }
+
+    /**
+     * Why the camera refused the last record start, most actionable first; empty after an
+     * accepted start or when the camera gave no reason. Read it after
+     * [CameraRecordingException.Refused] or a `CameraRefused` record receipt.
+     */
+    public val recordRefusal: List<RecordBlock>
+        get() = emptyList()
+
+    /**
      * Drives manual focus by [pulses] toward near or infinity (focus-by-wire).
      * Activation-style with a bounded readiness poll inside the native
      * session; classified outcomes come back rather than exceptions.
      */
     public suspend fun mfDrive(towardNear: Boolean, pulses: Int): MFDriveOutcome =
         MFDriveOutcome.Refused(rawResponseCode = 0)
+
+    /**
+     * The body's open capture state for [sort] (its own focus shift or interval timer run), or
+     * null when the body lacks the operations. A non-null answer is how a shell learns the body
+     * can run them.
+     */
+    public suspend fun openCaptureInfo(sort: NikonOpenCaptureSort): NikonOpenCaptureInfo? = null
+
+    /**
+     * Starts the body's own [sort] run from its menu settings. Frames arrive as
+     * [CameraSessionEvent.StillCaptureCompleted]; the end as an `OpenCaptureComplete` event
+     * ([NikonOpenCaptureCompletion.from]).
+     */
+    @Throws(NikonOpenCaptureRefusal::class)
+    public suspend fun startOpenCapture(sort: NikonOpenCaptureSort): NikonOpenCaptureStart =
+        throw NikonOpenCaptureRefusal(0x2005)
+
+    /** Stops the body's open capture run; one that already ended counts as stopped. */
+    @Throws(NikonOpenCaptureRefusal::class)
+    public suspend fun stopOpenCapture() {
+        throw NikonOpenCaptureRefusal(0x2005)
+    }
 
     /** Established native owner for a shared Swift rack controller; unavailable sessions return null. */
     public val focusRackConnectionOwner: Long? get() = null
@@ -1199,6 +1382,32 @@ public interface CameraSession {
     ): Boolean {
         if (!admission.admits(this)) throw CameraFocusException.CommandRejected
         return changeAfArea(point)
+    }
+
+    /**
+     * Moves the autofocus area to [point] with an explicit [style] instead of the operator's: a
+     * focus pull asks for Cinematic (let continuous AF rack) or Instant (drive AF at each mark).
+     * A session without styles moves the point as [changeAfArea] does.
+     */
+    @Throws(CameraFocusException::class)
+    public suspend fun changeAfArea(point: CameraFocusPoint, style: TouchFocusStyle): Boolean =
+        changeAfArea(point)
+
+    /**
+     * Sets what a later [changeAfArea] does besides moving the point: the operator's touch focus
+     * style. The shared core applies it with the body's focus mode; it persists across reconnects
+     * of this session. A session without autofocus ignores it.
+     */
+    public fun setTouchFocusStyle(style: TouchFocusStyle) {}
+
+    /**
+     * Starts the power zoom toward [direction] at a camera-menu [speed] (-5 to +5), or stops it
+     * when [direction] is null ([NikonPowerZoom]). Accepted only means a power zoom lens is
+     * mounted; the focal length readout shows whether it moved. Callers stop on every release.
+     */
+    @Throws(CameraFocusException::class)
+    public suspend fun powerZoom(direction: PowerZoomDirection?, speed: Int) {
+        throw CameraFocusException.Unavailable
     }
 
     /**

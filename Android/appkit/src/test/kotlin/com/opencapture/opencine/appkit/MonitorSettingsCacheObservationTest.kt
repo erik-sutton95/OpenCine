@@ -32,13 +32,13 @@ class MonitorSettingsCacheObservationTest {
         model.retire()
     }
 
-    @Test fun absentErrorMessageAndClearReceiptRemainUnknown() = runTest {
+    @Test fun absentErrorMessageStaysUnknownAndAnEmptyClearSaysSo() = runTest {
         val model = MonitorSettingsCacheModel(backgroundScope)
         model.refresh(source(count = { throw IllegalStateException() })); runCurrent()
         assertTrue(model.state.value.readFailed); assertNull(model.state.value.failure)
         model.refresh(source()); runCurrent()
         model.requestClear(); model.clear(); runCurrent()
-        assertFalse(model.state.value.clearing); assertNull(model.state.value.clearSummary)
+        assertFalse(model.state.value.clearing); assertEquals("Nothing to remove.", model.state.value.clearSummary)
         assertEquals(0L, model.state.value.bytes)
         model.retire()
     }

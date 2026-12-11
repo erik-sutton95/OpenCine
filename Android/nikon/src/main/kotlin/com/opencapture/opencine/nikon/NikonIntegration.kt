@@ -384,15 +384,55 @@ class NikonIntegration(private val port: NikonConnectPort) : CameraIntegration {
                 (route.extras[NikonSavedRecordsV0.Extra.HOST].equals(host, ignoreCase = true) || (usb && route.kind == RouteKind.USB))
         }?.key
 
-        fun failure(reason: ConnectionFailure.Reason, code: String, message: String): ConnectionFailure = ConnectionFailure(
-            reason, null, "Couldn't connect", message,
-            if (reason == ConnectionFailure.Reason.Permission(ConnectionFailure.Permission.LOCAL_NETWORK)) {
-                listOf(RecoveryAction.OpenSettings, RecoveryAction.Retry)
-            } else {
-                listOf(RecoveryAction.Retry)
-            },
-            "${NikonOpenCineSession.INTEGRATION.rawValue}.$code",
-        )
+        /**
+         * A connect failure of [reason], headed by its cause ([headline]). A permission the phone's
+         * Settings grant (Local Network, USB camera access) offers Settings first. [usb]: the
+         * attempt was over the cable. Swift `NikonIntegration.failure`.
+         */
+        fun failure(reason: ConnectionFailure.Reason, code: String, message: String, usb: Boolean = false): ConnectionFailure =
+            ConnectionFailure(
+                reason, null, headline(reason, usb), message,
+                if (reason == ConnectionFailure.Reason.Permission(ConnectionFailure.Permission.LOCAL_NETWORK) ||
+                    reason == ConnectionFailure.Reason.Permission(ConnectionFailure.Permission.USB)
+                ) {
+                    listOf(RecoveryAction.OpenSettings, RecoveryAction.Retry)
+                } else {
+                    listOf(RecoveryAction.Retry)
+                },
+                "${NikonOpenCineSession.INTEGRATION.rawValue}.$code",
+            )
+
+        /**
+         * The failure card's headline: the cause at a glance, not one "Couldn't connect" for every
+         * failure (OpenCine #477). [usb] names the cable where a missing, silent or dropped body
+         * reads differently over it. An untyped cause stays "Couldn't connect". Swift
+         * `NikonIntegration.headline`.
+         */
+        fun headline(reason: ConnectionFailure.Reason, usb: Boolean = false): String =
+            when (reason) {
+                is ConnectionFailure.Reason.Permission ->
+                    when (reason.permission) {
+                        ConnectionFailure.Permission.LOCAL_NETWORK -> "Local Network access is off"
+                        ConnectionFailure.Permission.USB -> "USB camera access is off"
+                        else -> "A permission is off"
+                    }
+                is ConnectionFailure.Reason.RadioOff ->
+                    when (reason.radio) {
+                        ConnectionFailure.Radio.WIFI -> "Wi-Fi is off"
+                        ConnectionFailure.Radio.BLUETOOTH -> "Bluetooth is off"
+                    }
+                ConnectionFailure.Reason.NotFound -> if (usb) "The phone doesn't see the camera on USB" else "Camera not found"
+                ConnectionFailure.Reason.TimedOut -> if (usb) "The camera didn't answer over USB" else "The camera didn't answer"
+                ConnectionFailure.Reason.NotApproved -> "The camera refused the pairing"
+                ConnectionFailure.Reason.CredentialsRejected -> "The Wi-Fi password was refused"
+                ConnectionFailure.Reason.HeldElsewhere -> "Camera in use"
+                ConnectionFailure.Reason.WrongCamera -> "A different camera answered"
+                ConnectionFailure.Reason.JoinFailed -> "Couldn't join the camera's Wi-Fi"
+                ConnectionFailure.Reason.LinkLost -> if (usb) "The camera dropped off USB" else "The camera stopped responding"
+                ConnectionFailure.Reason.Unsupported -> "This setup can't connect"
+                ConnectionFailure.Reason.Cancelled -> "Connection cancelled"
+                ConnectionFailure.Reason.Other -> if (usb) "Couldn't open the camera over USB" else "Couldn't connect"
+            }
 
         /** The card's plan for a request; each step lists the app phases it covers. */
         fun plan(request: NikonConnectRequest): List<Pair<ConnectionStep, Set<NikonConnectionPhase>>> {
@@ -420,15 +460,30 @@ class NikonIntegration(private val port: NikonConnectPort) : CameraIntegration {
             RouteKind.CAPTURE_DEVICE -> "HDMI"
         }
 
-        /** The progress sheet's detail line when the app sends none (Swift `ConnectionProgressCopy.statusDetail`). */
-        fun defaultText(phase: NikonConnectionPhase, device: String): String = when (phase) {
-            NikonConnectionPhase.READY_TO_JOIN -> "Join $device's Wi‑Fi network to continue."
-            NikonConnectionPhase.JOINING_WIFI -> "Approve the network request to switch networks."
-            NikonConnectionPhase.DISCOVERING -> "Looking for $device on your network."
-            NikonConnectionPhase.HANDSHAKING -> "Establishing a secure link with $device."
-            NikonConnectionPhase.PAIRING -> "Confirm the pairing request on $device."
-            NikonConnectionPhase.CONFIRM_ON_CAMERA -> "Tap “Confirm” on $device. It will restart its Wi‑Fi, then this phone reconnects."
-            NikonConnectionPhase.PREPARING_LIVE_VIEW -> "Opening the live monitor for $device."
+        /**
+         * The progress sheet's detail line when the app sends none (Swift `ConnectionProgressCopy.statusDetail`).
+         * [pairingCode] is the code the camera's pairing challenge carried, where one was read: the
+         * pairing steps name it so the operator can check the request on the body is this phone's
+         * (#444). `null` or blank keeps the line without a code.
+         */
+        fun defaultText(phase: NikonConnectionPhase, device: String, pairingCode: String? = null): String {
+            val code = pairingCode?.trim().orEmpty()
+            return when (phase) {
+                NikonConnectionPhase.READY_TO_JOIN -> "Join $device's Wi‑Fi network to continue."
+                NikonConnectionPhase.JOINING_WIFI -> "Approve the network request to switch networks."
+                NikonConnectionPhase.DISCOVERING -> "Looking for $device on your network."
+                NikonConnectionPhase.HANDSHAKING -> "Establishing a secure link with $device."
+                NikonConnectionPhase.PAIRING ->
+                    if (code.isNotEmpty()) "Check that $device shows code $code, then confirm the request there."
+                    else "Confirm the pairing request on $device."
+                NikonConnectionPhase.CONFIRM_ON_CAMERA ->
+                    if (code.isNotEmpty()) {
+                        "Check that $device shows code $code, then tap “Confirm” there. It will restart its Wi‑Fi, then this phone reconnects."
+                    } else {
+                        "Tap “Confirm” on $device. It will restart its Wi‑Fi, then this phone reconnects."
+                    }
+                NikonConnectionPhase.PREPARING_LIVE_VIEW -> "Opening the live monitor for $device."
+            }
         }
     }
 }

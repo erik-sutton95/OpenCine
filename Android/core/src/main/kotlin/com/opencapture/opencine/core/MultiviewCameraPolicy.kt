@@ -17,16 +17,28 @@ public class MultiviewCameraPolicy<Camera>(
     hostKey: ((address: String) -> String)? = null,
     qualification: (camera: Camera, experimental: Boolean) -> MulticamQualification,
     hasPreview: (camera: Camera) -> Boolean,
+    /**
+     * Whether discovery saw this camera now, for an integration whose Add list also offers cameras
+     * it only remembers (saved setups); null when every listed camera was seen.
+     */
+    seenNearby: ((camera: Camera) -> Boolean)? = null,
 ) {
     private val qualify = qualification
     private val preview = hasPreview
     private val key = hostKey
+    private val seen = seenNearby
 
     /** Whether this camera, in this configuration, may join a stage. */
     public fun qualification(camera: Camera, experimental: Boolean): MulticamQualification = qualify(camera, experimental)
 
     /** Whether a stage shows this camera's picture; without it only the network join is checked. */
     public fun hasPreview(camera: Camera): Boolean = preview(camera)
+
+    /**
+     * Whether discovery saw this listed camera now (not only a saved setup that may be off):
+     * Reconnect last cameras opens only these.
+     */
+    public fun seenNearby(camera: Camera): Boolean = seen?.invoke(camera) ?: true
 
     /**
      * The form two addresses of this integration's cameras compare in (an integration that

@@ -13,7 +13,19 @@ data class CaptureLadder(
     val marked: Set<String> = emptySet(),
     /** Why this drum cannot change now; null when it can. */
     val lock: CaptureLock? = null,
-)
+) {
+    /**
+     * What a tap on a two-value tile writes: the other of exactly two values, when the current one
+     * is known and listed and nothing locks the setting. Null means the tap opens the picker
+     * instead. The camera's readback decides what the tile then shows. Twin of Swift `toggledValue`.
+     */
+    val toggledValue: String?
+        get() {
+            if (lock != null || values.size != 2 || values[0] == values[1]) return null
+            val index = values.indexOf(current ?: return null)
+            return if (index < 0) null else values[1 - index]
+        }
+}
 
 /**
  * Why a setting cannot change now. [RECORDING] and [CAMERA_CONTROL] freeze the whole sheet;

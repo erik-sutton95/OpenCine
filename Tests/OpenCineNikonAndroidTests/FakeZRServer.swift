@@ -132,6 +132,16 @@ final class FakeZRServer: @unchecked Sendable {
         var shortPropertyCodesAfterFirstRead: Set<UInt32> = []
         /// Deterministic command-response latency used to prove RTT is measured, not synthesized.
         var commandResponseDelayMilliseconds: UInt64 = 0
+        /// Latency added to `GetEventEx` alone: a router path where the between-frames poll
+        /// costs whole frame slots while the frame fetch itself stays quick.
+        var getEventExResponseDelayMilliseconds: UInt64 = 0
+        /// Property values the body answers with Invalid_DeviceProp_Value (0x201C), keyed by
+        /// property code. Nikon MTP spec (Z50): its LiveViewImageCompression enum is 0, 2 and 4,
+        /// so `[0xD1BC: [1, 3, 5]]` is a Z50.
+        var refusedPropertyValues: [UInt32: Set<UInt8>] = [:]
+        /// Vendor property codes GetVendorCodes (0x9439, parameter 0x0D) lists. Empty keeps the
+        /// operation unanswered (Operation_Not_Supported), as before.
+        var vendorPropertyCodes: [UInt32] = []
         /// Slot properties described with their current value, keyed by property code.
         var slotDescriptors: [UInt32: FakeZRSlotDescriptor] = [:]
         /// Ordered recording cards exposed by both storage-ID operations.
@@ -185,6 +195,19 @@ final class FakeZRServer: @unchecked Sendable {
         var mfDriveReadinessBusyPolls: Int = 0
         /// Focus-rack tests distinguish an explicit activation refusal from a lost response.
         var mfDriveResponseCode: UInt16 = 0x2001
+        /// `PowerZoomDrive` answer: OK whenever a PZ lens is mounted, moving or not.
+        var powerZoomResponseCode: UInt16 = 0x2001
+        /// `LensTypeML` bitfield; nil serves no lens facts.
+        var lensTypeML: UInt64? = nil
+        /// `HiResZoom` value; nil models a body without the property.
+        var hiResZoom: UInt8? = nil
+        /// Answer to `InitiateOpenCaptureV` (code, then p1 shots and p2 seconds).
+        var openCaptureStartResponseCode: UInt16 = 0x2001
+        var openCaptureStartParameters: [UInt32] = [20, 0]
+        /// Answer to `TerminateOpenCaptureV`.
+        var openCaptureStopResponseCode: UInt16 = 0x2001
+        /// `GetOpenCaptureInfo` dataset: version 0x0064, condition, shots, seconds.
+        var openCaptureInfo = Data([0x64, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0])
         var mfDriveReadinessResponseCode: UInt16 = 0x2001
         var disconnectsOnMFDrive = false
         /// Runs at the camera's activation boundary, before it replies.
@@ -197,6 +220,9 @@ final class FakeZRServer: @unchecked Sendable {
         var focusMetadataEnabled = true
         var focusCoordinateWidth: UInt16 = 6_048
         var focusCoordinateHeight: UInt16 = 3_400
+        /// The camera magnifier's window in the header (offsets 20 to 27: width, height, centre x,
+        /// centre y); nil leaves the display area at zero, as before.
+        var zoomWindowArea: [UInt16]?
         var focusCenterX: UInt16 = 4_200
         var focusCenterY: UInt16 = 1_200
         var focusTrackingAFActive = true
@@ -233,6 +259,12 @@ final class FakeZRServer: @unchecked Sendable {
         /// The `ExposureProgramMode` enum this body advertises. The default has NO user banks;
         /// a Zf. A body with banks lists them here.
         var exposureProgramEnum: [UInt16] = [0x8010, 0x0002, 0x0004, 0x0003, 0x0001]
+        /// `LiveViewProhibitionCondition` answers, one per read, the last repeating. Empty: the
+        /// property is unsupported (refused), which never blocks live view.
+        var liveViewProhibitionValues: [UInt32] = []
+        /// `DeviceReady` answers right after each `StartLiveView`, in order, before the ordinary
+        /// answers resume. Empty: ready at once.
+        var liveViewReadinessResponses: [UInt16] = []
     }
 
     let port: UInt16
@@ -253,6 +285,7 @@ final class FakeZRServer: @unchecked Sendable {
     private var propertyWriteLog: [FakeZRPropertyWrite] = []
     private var propertyReadCounts: [UInt32: Int] = [:]
     private var stillCaptureRequests: [[UInt32]] = []
+    private var powerZoomRequests: [[UInt32]] = []
     private var stillReleaseBusyPollsRemaining = 0
     private var mfDriveBusyPollsRemaining = 0
     private var mfDriveUnread = false
@@ -281,6 +314,8 @@ final class FakeZRServer: @unchecked Sendable {
     private var focusSubjectRaw: UInt8
     private var eventConnection: Int32 = -1
     private var queuedDeviceEvents: [(code: UInt16, parameters: [UInt32])] = []
+    private var liveViewProhibitionReads = 0
+    private var pendingLiveViewReadiness: [UInt16] = []
 
     init(options: Options = Options()) throws {
         self.options = options
@@ -398,6 +433,13 @@ final class FakeZRServer: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return requestLog
+    }
+
+    /// Parameters of each `PowerZoomDrive`, in arrival order.
+    func receivedPowerZoomRequests() -> [[UInt32]] {
+        lock.lock()
+        defer { lock.unlock() }
+        return powerZoomRequests
     }
 
     /// Parameters of each accepted still release, in arrival order.
@@ -719,7 +761,16 @@ final class FakeZRServer: @unchecked Sendable {
             sendResponse(connection, code: response, transactionID: transactionID)
         case .getDeviceInfo:
             sendDataIn(connection, data: deviceInfoDataset(), transactionID: transactionID)
+        case .getVendorCodes where !options.vendorPropertyCodes.isEmpty:
+            let codes = parameters.first == 0x0D ? options.vendorPropertyCodes : []
+            var payload = ByteCoding.uint32LE(UInt32(codes.count))
+            for code in codes { payload += ByteCoding.uint32LE(code) }
+            sendDataIn(connection, data: Data(payload), transactionID: transactionID)
         case .getEventEx:
+            if options.getEventExResponseDelayMilliseconds > 0 {
+                Thread.sleep(
+                    forTimeInterval: Double(options.getEventExResponseDelayMilliseconds) / 1_000)
+            }
             // Parameter1 = 0 tells the body to clear the queue after the read (the production
             // poll always does), so the same events are never handed out twice.
             lock.lock()
@@ -737,12 +788,15 @@ final class FakeZRServer: @unchecked Sendable {
             lock.lock()
             liveViewActive = true
             liveViewEpoch = Date()
+            pendingLiveViewReadiness = options.liveViewReadinessResponses
             lock.unlock()
             sendResponse(connection, code: 0x2001, transactionID: transactionID)
         case .deviceReady:
             lock.lock()
             let busyCode: UInt16?
-            if mfDriveBusyPollsRemaining > 0 {
+            if !pendingLiveViewReadiness.isEmpty {
+                busyCode = pendingLiveViewReadiness.removeFirst()
+            } else if mfDriveBusyPollsRemaining > 0 {
                 mfDriveBusyPollsRemaining -= 1
                 busyCode = PTPResponseCode.deviceBusy.rawValue
             } else if mfDriveUnread {
@@ -758,6 +812,12 @@ final class FakeZRServer: @unchecked Sendable {
             sendResponse(
                 connection, code: busyCode ?? options.mfDriveReadinessResponseCode,
                 transactionID: transactionID)
+        case .powerZoomDrive:
+            lock.lock()
+            powerZoomRequests.append(parameters)
+            lock.unlock()
+            sendResponse(
+                connection, code: options.powerZoomResponseCode, transactionID: transactionID)
         case .mfDrive:
             if options.disconnectsOnMFDrive {
                 shutdown(connection, Int32(SHUT_RDWR))
@@ -770,6 +830,9 @@ final class FakeZRServer: @unchecked Sendable {
             options.onMFDriveActivation?()
             sendResponse(
                 connection, code: options.mfDriveResponseCode, transactionID: transactionID)
+        case .changeCameraMode:
+            // PC camera mode and remote mode both answer OK; the log records the switch.
+            sendResponse(connection, code: 0x2001, transactionID: transactionID)
         case .initiateCaptureRecInMedia:
             lock.lock()
             let captureResponse = options.stillCaptureResponseCode
@@ -779,6 +842,17 @@ final class FakeZRServer: @unchecked Sendable {
             }
             lock.unlock()
             sendResponse(connection, code: captureResponse, transactionID: transactionID)
+        case .initiateOpenCaptureV:
+            sendResponse(
+                connection, code: options.openCaptureStartResponseCode,
+                transactionID: transactionID,
+                parameters: options.openCaptureStartResponseCode == 0x2001
+                    ? options.openCaptureStartParameters : [])
+        case .terminateOpenCaptureV:
+            sendResponse(
+                connection, code: options.openCaptureStopResponseCode, transactionID: transactionID)
+        case .getOpenCaptureInfo:
+            sendDataIn(connection, data: options.openCaptureInfo, transactionID: transactionID)
         case .terminateCapture:
             lock.lock()
             terminateCaptureCount += 1
@@ -1100,7 +1174,9 @@ final class FakeZRServer: @unchecked Sendable {
             lock.lock()
             propertyWriteLog.append(
                 FakeZRPropertyWrite(operation: operation, property: property, data: dataOut))
-            let responseCode = options.propertyWriteResponseCode
+            let refused =
+                options.refusedPropertyValues[property]?.contains(dataOut.first ?? 0) == true
+            let responseCode: UInt16 = refused ? 0x201C : options.propertyWriteResponseCode
             if responseCode == PTPResponseCode.ok.rawValue,
                 !options.ignoredPropertyWrites.contains(property)
             {
@@ -1188,6 +1264,13 @@ final class FakeZRServer: @unchecked Sendable {
         lock.unlock()
         if let overridden { return overridden }
         switch property {
+        case .liveViewProhibitionCondition:
+            guard !options.liveViewProhibitionValues.isEmpty else { return nil }
+            lock.lock()
+            let index = min(liveViewProhibitionReads, options.liveViewProhibitionValues.count - 1)
+            liveViewProhibitionReads += 1
+            lock.unlock()
+            return Data(ByteCoding.uint32LE(options.liveViewProhibitionValues[index]))
         case .movieRecProhibitionCondition:
             // 0 = nothing prohibits recording.
             return Data(ByteCoding.uint32LE(0))
@@ -1275,6 +1358,10 @@ final class FakeZRServer: @unchecked Sendable {
             return Data([2])  // SPORT
         case .electronicVR:
             return Data([1])
+        case .lensTypeML:
+            return options.lensTypeML.map { Data(ByteCoding.uint64LE($0)) }
+        case .hiResZoom:
+            return options.hiResZoom.map { Data([$0]) }
         case .movieWbTuneAuto, .movieWbTuneIncandescent, .movieWbTuneFluorescent,
             .movieWbTuneSunny, .movieWbTuneCloudy, .movieWbTuneShade,
             .movieWbTuneColorTemp, .movieWbTuneNatural:
@@ -1444,6 +1531,9 @@ final class FakeZRServer: @unchecked Sendable {
             return enumDescriptor(property: property, valueByteCount: 1, values: [[0], [1], [2]])
         case .electronicVR:
             return enumDescriptor(property: property, valueByteCount: 1, values: [[0], [1]])
+        case .hiResZoom:
+            guard options.hiResZoom != nil else { return nil }
+            return enumDescriptor(property: property, valueByteCount: 1, values: [[0], [1]])
         case .movieWbTuneAuto, .movieWbTuneIncandescent, .movieWbTuneFluorescent,
             .movieWbTuneSunny, .movieWbTuneCloudy, .movieWbTuneShade,
             .movieWbTuneColorTemp, .movieWbTuneNatural:
@@ -1476,13 +1566,16 @@ final class FakeZRServer: @unchecked Sendable {
         case .movieFocusMode, .movieAFSubjectDetection, .movieAudioInputSensitivity,
             .audioInputSelection, .movWindNoiseReduction, .movieAttenuator,
             .movie32BitFloatAudioRecording, .movieBaseISO, .movieShutterMode,
-            .movieTVLockSetting, .movieVibrationReduction, .electronicVR, .movieH265ToneMode,
+            .movieTVLockSetting, .movieVibrationReduction, .electronicVR, .hiResZoom,
+            .movieH265ToneMode,
             .movieProResToneMode, .movieNRawToneMode, .movieProResRawToneMode,
             .movieRecordDestination:
             1
-        case .movieFileType, .movieShutterAngle, .movieShutterSpeed:
+        case .movieFileType, .movieShutterAngle, .movieShutterSpeed, .movieExposureIndex,
+            .movieISOSensitivity, .exposureIndexEx:
             4
-        case .primarySlot, .activeSlot:
+        case .primarySlot, .activeSlot, .liveViewZoomArea, .movieExposureBiasCompensation,
+            .exposureBiasCompensation:
             2
         default:
             nil
@@ -1612,6 +1705,9 @@ final class FakeZRServer: @unchecked Sendable {
         }
         writeBE(options.focusCoordinateWidth, at: 16)
         writeBE(options.focusCoordinateHeight, at: 18)
+        if let window = options.zoomWindowArea, window.count == 4 {
+            for (index, value) in window.enumerated() { writeBE(value, at: 20 + index * 2) }
+        }
         header[42] = 2
         header[43] = subject ? 1 : 0
         header[44] = subject ? 2 : 1

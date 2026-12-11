@@ -46,6 +46,12 @@ class MonitorReferenceCopyVectorTest {
             val fraction = if (row[1] == "nan") Double.NaN else row[1].toDouble()
             assertEquals(row[2], MonitorReferenceCopy.dividerValue(fraction), row.toString())
         }
+        val interval = rows("interval")
+        assertTrue(interval.isNotEmpty())
+        for (row in interval) {
+            val seconds = if (row[1] == "nan") Double.NaN else row[1].toDouble()
+            assertEquals(row[2], MonitorReferenceCopy.intervalValue(seconds), row.toString())
+        }
         val state = rows("state")
         assertEquals(3, state.size)
         for (row in state) assertEquals(row[3], MonitorReferenceCopy.state(row[1] == "1", row[2] == "1"), row.toString())

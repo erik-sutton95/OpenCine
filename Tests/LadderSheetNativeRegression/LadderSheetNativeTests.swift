@@ -73,6 +73,17 @@ final class LadderSheetNativeTests: XCTestCase {
         status(app, contains: "tint=A")
     }
 
+    /// The visible Reset returns the pad to neutral with one write; at neutral it has nothing to send.
+    func testTintResetWritesNeutralOnce() throws {
+        let app = launch("tint")
+        let reset = app.buttons["capture.tint.reset"]
+        XCTAssertTrue(reset.waitForExistence(timeout: 10))
+        XCTAssertTrue(reset.isEnabled)
+        reset.tap()
+        status(app, contains: "tintWrites=1 tint=Neutral")
+        XCTAssertFalse(reset.isEnabled)
+    }
+
     private func launch(_ arguments: String...) -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .landscapeRight

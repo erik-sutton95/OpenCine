@@ -1,0 +1,63 @@
+# Golden vectors for the Nikon timecode settings, shared by both shells.
+#
+# Swift owns them in `Sources/OpenCineNikon/NikonTimecode.swift` (`NikonTimecodeSettings`,
+# `NikonTimecodeOrigin`); Kotlin re-implements the choices and rules in `Android/nikon`
+# (`NikonTimecodeSettings`). Nothing links the two, so both test suites read this file and a rule
+# edited on one side only fails a test instead of drifting. Source: Nikon MTP spec (ZR, Z9, Z8).
+#
+# Rows (tab separated):
+#   options   <setting>  <label>...                     the picker's choices in order
+#   base      <setting>  <label>                        the body's default
+#   lock      <recording 0|1>  <Rec TC label or ->  <setting>  <locked 0|1>
+#   maxFrame  <frame rate>  <highest frame or ->        manual origin frame range
+#   origin    <label>  <canonical label or ->           which labels name an origin
+options	recording	Off	On	On + HDMI
+options	countUp	Rec Run	Free Run
+options	dropFrame	Off	On
+options	origin	00:00:00:00	01:00:00:00	10:00:00:00	Current time
+base	recording	Off
+base	countUp	Rec Run
+base	dropFrame	On
+base	origin	Current time
+lock	0	On	recording	0
+lock	0	On	countUp	0
+lock	0	On	dropFrame	0
+lock	0	On	origin	0
+lock	0	On + HDMI	origin	0
+lock	0	Off	recording	0
+lock	0	Off	countUp	1
+lock	0	Off	dropFrame	1
+lock	0	Off	origin	1
+lock	0	-	countUp	0
+lock	0	-	origin	0
+lock	1	On	recording	1
+lock	1	On	countUp	1
+lock	1	-	recording	1
+lock	1	Off	origin	1
+maxFrame	23.976	23
+maxFrame	24	23
+maxFrame	25	24
+maxFrame	29.97	29
+maxFrame	30	29
+maxFrame	50	24
+maxFrame	59.94	29
+maxFrame	60	29
+maxFrame	100	24
+maxFrame	120	29
+maxFrame	200	24
+maxFrame	240	29
+maxFrame	48	-
+maxFrame	0	-
+origin	00:00:00:00	00:00:00:00
+origin	Reset	00:00:00:00
+origin	Current time	Current time
+origin	01:00:00:00	01:00:00:00
+origin	23:59:59:29	23:59:59:29
+origin	10:20:30:12	10:20:30:12
+origin	24:00:00:00	-
+origin	00:60:00:00	-
+origin	00:00:60:00	-
+origin	00:00:00:30	-
+origin	1:00:00:00	-
+origin	01:00:00	-
+origin	aa:00:00:00	-

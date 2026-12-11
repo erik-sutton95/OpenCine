@@ -96,6 +96,20 @@ case ControlFamily.timecode
 case ControlFamily.tint
 case ControlFamily.whiteBalance
 case ControlFamily.zoom
+case ControlRefusal.cameraBusy
+case ControlRefusal.controlLocked
+case ControlRefusal.notAllowedNow
+case ControlRefusal.notApplied
+case ControlRefusal.notSupported
+case ControlRefusal.refused
+case ControlRefusal.setOnCameraDial
+case ControlRefusal.valueNotAccepted
+case ControlUnavailability.cameraControlled
+case ControlUnavailability.lockedWhileRecording
+case ControlUnavailability.noEffectInMode
+case ControlUnavailability.notReported
+case ControlUnavailability.readOnlyInMode
+case ControlUnavailability.setOnCameraDial
 case CustomLUTArchiveError.duplicateFileName
 case CustomLUTArchiveError.invalidCategory
 case CustomLUTArchiveError.invalidEntry
@@ -274,12 +288,37 @@ case MediaLibraryTab.photos
 case MediaLibraryTab.videos
 case MonitorHeaderAccent.codec
 case MonitorHeaderAccent.shootingMode
+case NoticeSeverity.failure
+case NoticeSeverity.neutral
+case NoticeSeverity.warning
 case OfficialDJILUT.action6DLogM
 case OfficialDJILUT.nanoDLogM
 case OfficialDJILUT.pocketDLog
 case OfficialDJILUT.pocketDLog2
 case OfficialPocketLUT.dLog2ToRec709
 case OfficialPocketLUT.dLogToRec709
+case RecordBlock.alreadyRecording
+case RecordBlock.cameraBusy
+case RecordBlock.cardError
+case RecordBlock.cardFull
+case RecordBlock.cardUnformatted
+case RecordBlock.cardWriteProtected
+case RecordBlock.codecNeedsFasterCard
+case RecordBlock.hdmiOverload
+case RecordBlock.lensError
+case RecordBlock.liveViewOff
+case RecordBlock.liveViewZoomed
+case RecordBlock.logOutputOn
+case RecordBlock.noCard
+case RecordBlock.notAllowedNow
+case RecordBlock.photoMode
+case RecordBlock.refused
+case RecordBlock.remoteNotAllowed
+case RecordBlock.sequenceError
+case RecordBlock.stillWriting
+case RecordBlock.waitingForRecorder
+case RecordInterruption.cameraError
+case RecordInterruption.cardTooSlow
 case SelfieFlip.off
 case SelfieFlip.on
 case SessionDropSuspect.otherDeviceScanning
@@ -363,6 +402,8 @@ enum ColorMode: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum ControlCapabilityVectors
 enum ControlFamily: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum ControlHud
+enum ControlRefusal: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum ControlUnavailability: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum CustomLUTArchiveError: Equatable, Error, LocalizedError, Sendable
 enum CustomLUTSlot: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum CustomLUTStoreError: Error, LocalizedError, Sendable
@@ -430,9 +471,12 @@ enum MediaLibraryTab: CaseIterable, Equatable, Hashable, RawRepresentable, Senda
 enum MediaListCommand
 enum MonitorFeedEffectsWire
 enum MonitorHeaderAccent: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum NoticeSeverity: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum OfficialDJILUT: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum OfficialPocketLUT: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum PlaybackLUTColor: Sendable
+enum RecordBlock: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum RecordInterruption: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum SceneFacePolicy
 enum SelfieFlip: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum SessionDropSuspect: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
@@ -470,6 +514,8 @@ func ColorMode.label(for: CameraBodyFamily, in: CameraLabelProfile) -> Swift.Str
 func ColorMode.label(in: CameraLabelProfile) -> Swift.String
 func ControlCapabilities.restricting(_: [ControlFamily : ControlStatus]) -> ControlCapabilities
 func ControlCapabilities.status(_: ControlFamily) -> ControlStatus
+func ControlRefusal.notice(setting: Swift.String) -> Swift.String
+func ControlUnavailability.notice(setting: Swift.String) -> Swift.String
 func CustomLUTStore.category(named: Swift.String) throws -> CustomLUTStore
 func CustomLUTStore.clear(_: CustomLUTSlot) throws -> ()
 func CustomLUTStore.cube(_: CustomLUTSlot) -> OpenCineMedia.CubeLUT?
@@ -601,15 +647,16 @@ init MonitorLinkMeter()
 init MonitorLutPackImportResult(importedCount: Swift.Int, foundCubeEntries: Swift.Int?, rejectedCubeEntries: Swift.Int, notAnArchive: Swift.Bool, archiveError: Swift.String?)
 init MonitorTransfer(_: ColorMode)
 init NoOffer()
+init NoticeSeverity(notice: Swift.String)
 init ReconnectBackoff(baseSeconds: Swift.Double, maxSeconds: Swift.Double, multiplier: Swift.Double, jitterFraction: Swift.Double)
 init RecordingFormatOffer(frameRate: SettingOffer?, fallbacks: [ShootingMode : [VideoFormat]])
 init SessionDropStormGuard()
 init SessionRecoveryDrive()
 init SessionRecoveryEpisode(port: SessionRecoveryEpisode.Port, attemptDeadline: SessionRecoveryEpisode.AttemptDeadline, timing: SessionRecoveryEpisode.Timing, changed: (SessionRecoveryEpisode.Snapshot, Foundation.UUID?) -> Swift.Void)
 init SessionRecoveryEpisode.AttemptDeadline(attempt: Swift.Duration, stages: [SessionRecoveryEpisode.Stage : Swift.Duration])
-init SessionRecoveryEpisode.Observation(ownsConnection: Swift.Bool?, progress: SessionRecoveryEpisode.Progress, stage: SessionRecoveryEpisode.Stage?, sourceAt: Foundation.TimeInterval?, presentedAt: Foundation.TimeInterval?)
+init SessionRecoveryEpisode.Observation(ownsConnection: Swift.Bool?, progress: SessionRecoveryEpisode.Progress, stage: SessionRecoveryEpisode.Stage?, sourceAt: Foundation.TimeInterval?, presentedAt: Foundation.TimeInterval?, cameraRecording: Swift.Bool, refusedWhileRecording: Swift.Bool)
 init SessionRecoveryEpisode.Port(observe: () -> SessionRecoveryEpisode.Observation, cleanup: (SessionRecoveryEpisode.Cleanup, SessionRecoveryEpisode.Attempt) -> Swift.Void, connect: (SessionRecoveryEpisode.Attempt) async throws -> Swift.Bool, currentRun: () -> Foundation.UUID?, retireRun: () -> Swift.Void, holder: ((SessionRecoveryEpisode.Attempt, Swift.Int) async -> Swift.String?)?)
-init SessionRecoveryEpisode.Snapshot(state: SessionRecoveryState, targetID: Swift.String?, holdsPicture: Swift.Bool, cardGraceElapsed: Swift.Bool, reconnecting: Swift.Bool)
+init SessionRecoveryEpisode.Snapshot(state: SessionRecoveryState, targetID: Swift.String?, holdsPicture: Swift.Bool, cardGraceElapsed: Swift.Bool, reconnecting: Swift.Bool, cameraRecording: Swift.Bool)
 init SessionRecoveryEpisode.Timing(monotonicNow: () -> _Concurrency.ContinuousClock.Instant, uptime: () -> Foundation.TimeInterval, wallNow: () -> Foundation.TimeInterval, sleep: (Swift.Duration) async throws -> Swift.Void, jitter: () -> Swift.Double)
 init SessionRecoveryPolicy(backoff: ReconnectBackoff, maxAutomaticAttempts: Swift.Int)
 init SettingOffer(_: OpenCineCore.SettingDescriptor)
@@ -950,11 +997,13 @@ static func MonitorFeedEffectsWire.readsRec709Look(_: Swift.Int) -> Swift.Bool
 static func MonitorLinkMeter.chipLabel(connection: CameraConnectionPhase, feedRecovering: Swift.Bool, sessionRecovering: Swift.Bool, formattedFPS: Swift.String, measuredFPS: Swift.Double) -> Swift.String
 static func MonitorTransfer.known(_: ColorMode?) -> OpenCineMedia.MonitorTransfer?
 static func PlaybackLUTColor.resolve(clip: ColorMode?, live: ColorMode?, last: ColorMode?) -> ColorMode?
+static func RecordBlock.primary(_: some Swift.Collection<RecordBlock>) -> RecordBlock?
 static func SceneFacePolicy.assignments(detections: [TrackingBox], previous: [TrackingBox], minIoU: Swift.Double, maxCenterDistance: Swift.Double?) -> [Swift.Int : Swift.Int]
 static func SceneFacePolicy.conceals(_: TrackingBox, _: TrackingBox) -> Swift.Bool
 static func SceneFacePolicy.dimmed(faces: [TrackingBox], hiding: TrackingBox?, occluder: TrackingBox?) -> [TrackingBox]
-static func SessionRecoveryCopy.detail(_: SessionRecoveryState, deviceName: Swift.String, dropSuspect: SessionDropSuspect?) -> Swift.String
-static func SessionRecoveryCopy.title(_: SessionRecoveryState) -> Swift.String
+static func SessionRecoveryCopy.detail(_: SessionRecoveryState, deviceName: Swift.String, dropSuspect: SessionDropSuspect?, cameraRecording: Swift.Bool) -> Swift.String
+static func SessionRecoveryCopy.stillRecordingNotice(deviceName: Swift.String) -> Swift.String
+static func SessionRecoveryCopy.title(_: SessionRecoveryState, cameraRecording: Swift.Bool) -> Swift.String
 static func SessionRecoveryPolicy.hasFreshPicture(attemptStartedAt: Swift.Double, now: Swift.Double, lastSourceFrameAt: Swift.Double?, lastPresentedAt: Swift.Double?, maxAge: Swift.Double) -> Swift.Bool
 static func SessionRecoveryPolicy.shouldBegin(_: SessionRecoveryTrigger) -> Swift.Bool
 static func ShootingMode.fromStatus(_: Swift.Int) -> ShootingMode?
@@ -1134,6 +1183,8 @@ static let MediaListCommand.sdStorage: Swift.Int
 static let MonitorFeedEffectsWire.assistScalarCount: Swift.Int
 static let MonitorFeedEffectsWire.falseColorCubeSize: Swift.Int
 static let MonitorLinkMeter.idle: Swift.String
+static let RecordBlock.noticePrefix: Swift.String
+static let RecordInterruption.noticePrefix: Swift.String
 static let SceneFacePolicy.dimOpacity: Swift.Double
 static let SceneFacePolicy.maxFaces: Swift.Int
 static let SceneFacePolicy.minMatchIoU: Swift.Double
@@ -1145,6 +1196,7 @@ static let SessionRecoveryDrive.cardGraceSeconds: Swift.Double
 static let SessionRecoveryEpisode.cardGraceSeconds: Swift.Double
 static let SessionRecoveryPolicy.automaticRecoveryBudgetSeconds: Swift.Double
 static let SessionRecoveryPolicy.monitor: SessionRecoveryPolicy
+static let SessionRecoveryPolicy.recordingProbeSeconds: Swift.Double
 static let ShootingMode.photoRawPocket3AndNano: Swift.UInt8
 static let TrackingBox.mimoMinimumSide: Swift.Double
 static let TrackingBox.minimumNormalizedSize: Swift.Double
@@ -1390,6 +1442,7 @@ var CaptureCodecColorChoices.showsCodec: Swift.Bool
 var CaptureCodecColorChoices.showsColor: Swift.Bool
 var CaptureCodecColorChoices.title: Swift.String
 var CaptureCodecColorReadout.popup: CaptureCodecColorPopup
+var CaptureLadder.toggledValue: Swift.String?
 var CaptureLock.freezesSheet: Swift.Bool
 var CaptureNativeISOCapabilities.ceiling: Swift.Bool?
 var CaptureNativeISOCapabilities.hop: Swift.Bool?
@@ -1432,10 +1485,13 @@ var ControlCapability.isShown: Swift.Bool
 var ControlCapability.offer: Offer?
 var ControlCapability.status: ControlStatus
 var ControlCapability.support: OpenCineCore.SupportStatus
+var ControlRefusal.detail: Swift.String
+var ControlRefusal.isTransient: Swift.Bool
 var ControlStatus.access: OpenCineCore.SettingAccess
 var ControlStatus.isOffered: Swift.Bool
 var ControlStatus.isShown: Swift.Bool
 var ControlStatus.support: OpenCineCore.SupportStatus
+var ControlUnavailability.detail: Swift.String
 var CustomLUTArchiveError.errorDescription: Swift.String?
 var CustomLUTSlot.others: [CustomLUTSlot]
 var CustomLUTSlot.selection: LUTSelection
@@ -1614,6 +1670,11 @@ var ReconnectBackoff.baseSeconds: Swift.Double
 var ReconnectBackoff.jitterFraction: Swift.Double
 var ReconnectBackoff.maxSeconds: Swift.Double
 var ReconnectBackoff.multiplier: Swift.Double
+var RecordBlock.detail: Swift.String
+var RecordBlock.isAnnounced: Swift.Bool
+var RecordBlock.notice: Swift.String
+var RecordInterruption.detail: Swift.String
+var RecordInterruption.notice: Swift.String
 var RecordingFormatOffer.fallbacks: [ShootingMode : [VideoFormat]]
 var RecordingFormatOffer.frameRate: SettingOffer?
 var SelfieFlip.isOn: Swift.Bool
@@ -1628,9 +1689,11 @@ var SessionRecoveryDrive.state: SessionRecoveryState
 var SessionRecoveryEpisode.Attempt.isCurrent: Swift.Bool
 var SessionRecoveryEpisode.AttemptDeadline.attempt: Swift.Duration
 var SessionRecoveryEpisode.AttemptDeadline.stages: [SessionRecoveryEpisode.Stage : Swift.Duration]
+var SessionRecoveryEpisode.Observation.cameraRecording: Swift.Bool
 var SessionRecoveryEpisode.Observation.ownsConnection: Swift.Bool?
 var SessionRecoveryEpisode.Observation.presentedAt: Foundation.TimeInterval?
 var SessionRecoveryEpisode.Observation.progress: SessionRecoveryEpisode.Progress
+var SessionRecoveryEpisode.Observation.refusedWhileRecording: Swift.Bool
 var SessionRecoveryEpisode.Observation.sourceAt: Foundation.TimeInterval?
 var SessionRecoveryEpisode.Observation.stage: SessionRecoveryEpisode.Stage?
 var SessionRecoveryEpisode.Port.cleanup: (SessionRecoveryEpisode.Cleanup, SessionRecoveryEpisode.Attempt) -> Swift.Void
@@ -1639,6 +1702,7 @@ var SessionRecoveryEpisode.Port.currentRun: () -> Foundation.UUID?
 var SessionRecoveryEpisode.Port.holder: (SessionRecoveryEpisode.Attempt, Swift.Int) async -> Swift.String?
 var SessionRecoveryEpisode.Port.observe: () -> SessionRecoveryEpisode.Observation
 var SessionRecoveryEpisode.Port.retireRun: () -> Swift.Void
+var SessionRecoveryEpisode.Snapshot.cameraRecording: Swift.Bool
 var SessionRecoveryEpisode.Snapshot.cardGraceElapsed: Swift.Bool
 var SessionRecoveryEpisode.Snapshot.holdsPicture: Swift.Bool
 var SessionRecoveryEpisode.Snapshot.reconnecting: Swift.Bool
