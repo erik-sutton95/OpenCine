@@ -174,8 +174,8 @@ public final class com/opencapture/monitorui/LiveMonitorLayout {
 }
 
 public final class com/opencapture/monitorui/LiveMonitorLayout$Companion {
-	public final fun fieldMonitor (FFFFFFZFLjava/lang/Float;ZZZFLcom/opencapture/monitorui/MonitorJoystickSize;Ljava/lang/Integer;)Lcom/opencapture/monitorui/LiveMonitorLayout;
-	public static synthetic fun fieldMonitor$default (Lcom/opencapture/monitorui/LiveMonitorLayout$Companion;FFFFFFZFLjava/lang/Float;ZZZFLcom/opencapture/monitorui/MonitorJoystickSize;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/monitorui/LiveMonitorLayout;
+	public final fun fieldMonitor (FFFFFFZFLjava/lang/Float;ZZZFLcom/opencapture/monitorui/MonitorJoystickSize;Ljava/lang/Integer;F)Lcom/opencapture/monitorui/LiveMonitorLayout;
+	public static synthetic fun fieldMonitor$default (Lcom/opencapture/monitorui/LiveMonitorLayout$Companion;FFFFFFZFLjava/lang/Float;ZZZFLcom/opencapture/monitorui/MonitorJoystickSize;Ljava/lang/Integer;FILjava/lang/Object;)Lcom/opencapture/monitorui/LiveMonitorLayout;
 	public final fun fit (FFFFFFZFLjava/lang/Float;Z)Lcom/opencapture/monitorui/LiveMonitorLayout;
 	public static synthetic fun fit$default (Lcom/opencapture/monitorui/LiveMonitorLayout$Companion;FFFFFFZFLjava/lang/Float;ZILjava/lang/Object;)Lcom/opencapture/monitorui/LiveMonitorLayout;
 	public final fun isWidthConstrained (FFF)Z
@@ -1523,8 +1523,8 @@ public final class com/opencapture/monitorui/MonitorFeedMarksKt {
 
 public final class com/opencapture/monitorui/MonitorFieldLayout {
 	public static final field $stable I
-	public fun <init> (Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;ZZZFLcom/opencapture/monitorui/MonitorRect;)V
-	public synthetic fun <init> (Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;ZZZFLcom/opencapture/monitorui/MonitorRect;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;ZZZFLcom/opencapture/monitorui/MonitorRect;F)V
+	public synthetic fun <init> (Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;ZZZFLcom/opencapture/monitorui/MonitorRect;FILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun aeUnlock (Z)Lcom/opencapture/monitorui/MonitorRect;
 	public final fun component1 ()Lcom/opencapture/monitorui/MonitorRect;
 	public final fun component10 ()Lcom/opencapture/monitorui/MonitorRect;
@@ -1542,6 +1542,7 @@ public final class com/opencapture/monitorui/MonitorFieldLayout {
 	public final fun component21 ()Z
 	public final fun component22 ()F
 	public final fun component23 ()Lcom/opencapture/monitorui/MonitorRect;
+	public final fun component24 ()F
 	public final fun component3 ()Lcom/opencapture/monitorui/MonitorRect;
 	public final fun component4 ()Lcom/opencapture/monitorui/MonitorRect;
 	public final fun component5 ()Lcom/opencapture/monitorui/MonitorRect;
@@ -1549,8 +1550,8 @@ public final class com/opencapture/monitorui/MonitorFieldLayout {
 	public final fun component7 ()Lcom/opencapture/monitorui/MonitorRect;
 	public final fun component8 ()Lcom/opencapture/monitorui/MonitorRect;
 	public final fun component9 ()Lcom/opencapture/monitorui/MonitorRect;
-	public final fun copy (Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;ZZZFLcom/opencapture/monitorui/MonitorRect;)Lcom/opencapture/monitorui/MonitorFieldLayout;
-	public static synthetic fun copy$default (Lcom/opencapture/monitorui/MonitorFieldLayout;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;ZZZFLcom/opencapture/monitorui/MonitorRect;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorFieldLayout;
+	public final fun copy (Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;ZZZFLcom/opencapture/monitorui/MonitorRect;F)Lcom/opencapture/monitorui/MonitorFieldLayout;
+	public static synthetic fun copy$default (Lcom/opencapture/monitorui/MonitorFieldLayout;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;ZZZFLcom/opencapture/monitorui/MonitorRect;FILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorFieldLayout;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun focusReset (Z)Lcom/opencapture/monitorui/MonitorRect;
 	public final fun getAppBadge ()Lcom/opencapture/monitorui/MonitorRect;
@@ -1563,6 +1564,7 @@ public final class com/opencapture/monitorui/MonitorFieldLayout {
 	public final fun getGauges ()Lcom/opencapture/monitorui/MonitorRect;
 	public final fun getGimbal ()Lcom/opencapture/monitorui/MonitorRect;
 	public final fun getHeadTrack ()Lcom/opencapture/monitorui/MonitorRect;
+	public final fun getInterfaceScale ()F
 	public final fun getLock ()Lcom/opencapture/monitorui/MonitorRect;
 	public final fun getMedia ()Lcom/opencapture/monitorui/MonitorRect;
 	public final fun getPicture ()Lcom/opencapture/monitorui/MonitorRect;
@@ -2531,10 +2533,11 @@ public final class com/opencapture/monitorui/MonitorLayoutPolicy {
 	public final fun capturePanelBottomCorner (ZZ)F
 	public final fun capturePanelTopCorner (ZZ)F
 	public final fun captureTopPadding (ZZZ)F
+	public final fun clampedInterfaceScale (F)F
 	public final fun compactCaptureBottomPadding (F)F
 	public final fun cutoutPhoneCornerInset (FZZ)F
-	public final fun fieldMonitor (FFFFFFFZZFZLcom/opencapture/monitorui/MonitorJoystickSize;Ljava/lang/Integer;)Lcom/opencapture/monitorui/MonitorFieldLayout;
-	public static synthetic fun fieldMonitor$default (Lcom/opencapture/monitorui/MonitorLayoutPolicy;FFFFFFFZZFZLcom/opencapture/monitorui/MonitorJoystickSize;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorFieldLayout;
+	public final fun fieldMonitor (FFFFFFFZZFZLcom/opencapture/monitorui/MonitorJoystickSize;Ljava/lang/Integer;F)Lcom/opencapture/monitorui/MonitorFieldLayout;
+	public static synthetic fun fieldMonitor$default (Lcom/opencapture/monitorui/MonitorLayoutPolicy;FFFFFFFZZFZLcom/opencapture/monitorui/MonitorJoystickSize;Ljava/lang/Integer;FILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorFieldLayout;
 	public final fun fieldMonitorAssists (FFFF)Lcom/opencapture/monitorui/MonitorRect;
 	public final fun headTrack (Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;)Lcom/opencapture/monitorui/MonitorRect;
 	public final fun landscapeAssists (FZFF)Lcom/opencapture/monitorui/MonitorRect;
@@ -2551,8 +2554,8 @@ public final class com/opencapture/monitorui/MonitorLayoutPolicy {
 	public static synthetic fun mediaFilterPopup$default (Lcom/opencapture/monitorui/MonitorLayoutPolicy;FFFFFFFILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorRect;
 	public final fun pageSideInsets (ZFF)Lkotlin/Pair;
 	public final fun popupTopMargin (F)F
-	public final fun portrait (FFFFZZFLjava/lang/Integer;)Lcom/opencapture/monitorui/MonitorPortraitLayout;
-	public static synthetic fun portrait$default (Lcom/opencapture/monitorui/MonitorLayoutPolicy;FFFFZZFLjava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorPortraitLayout;
+	public final fun portrait (FFFFZZFLjava/lang/Integer;F)Lcom/opencapture/monitorui/MonitorPortraitLayout;
+	public static synthetic fun portrait$default (Lcom/opencapture/monitorui/MonitorLayoutPolicy;FFFFZZFLjava/lang/Integer;FILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorPortraitLayout;
 	public final fun portraitAspect (FF)Lcom/opencapture/monitorui/MonitorRect;
 	public final fun portraitAssists (FZ)Lcom/opencapture/monitorui/MonitorRect;
 	public final fun portraitGimbal (Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;)Lcom/opencapture/monitorui/MonitorRect;

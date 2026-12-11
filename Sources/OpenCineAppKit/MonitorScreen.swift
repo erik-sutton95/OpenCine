@@ -124,7 +124,13 @@
                             hidden: !presentation.visible || presentation.transientControlsHidden))
                 }
                 if presentation.captureMounted {
+                    // The camera values size: the strip lays out at its usual size and draws scaled
+                    // to fill the band, which the layout already grew or shrank by the same factor.
+                    let scale = CGFloat(layout.interfaceScale)
                     MonitorScreenSlot(content: capture)
+                        .frame(width: layout.values.width / scale, height: layout.values.height / scale,
+                            alignment: .bottom)
+                        .scaleEffect(scale, anchor: .bottom)
                         .frame(width: layout.values.width, height: layout.values.height, alignment: .bottom)
                         .position(x: layout.values.midX, y: layout.values.midY)
                         .opacity(presentation.captureHidden ? 0 : (presentation.locked ? 0.4 : 1))
