@@ -13,6 +13,7 @@
 #   started   <sort>  <shots>  <seconds>  <text>
 #   complete  <sort>  <transaction>  <end factor hex>  <on camera 0|1>  <text>
 #   refusal   <sort>  <response code hex>  <text>
+#   skip      <skip count>  <text>                         event CaptureSkip 0xC103, p1 the count
 # Sorts: focusShift, intervalTimer. Conditions: stopped, intervalTimer, focusShift, other.
 info	6400020014000000	-	0	0
 info	640002001400000000000000	focusShift	20	0
@@ -37,3 +38,5 @@ refusal	focusShift	2019	Camera focus shift refused: the camera is busy. Try agai
 refusal	focusShift	2005	Camera focus shift is not available on this camera.
 refusal	intervalTimer	2006	Camera interval timer is not available on this camera.
 refusal	focusShift	2002	Camera focus shift refused (0x2002).
+skip	1	Camera interval timer skipped 1 frame.
+skip	3	Camera interval timer skipped 3 frames.

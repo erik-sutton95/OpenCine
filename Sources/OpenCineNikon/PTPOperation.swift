@@ -224,6 +224,10 @@ public enum PTPPropertyCode: UInt32, Sendable {
     // Open capture: the body's own focus shift and interval timer runs (InitiateOpenCaptureV
     // 0x9445). Nikon MTP spec (ZR, Z9, Z8, Z6III, Zf, Z5II, Z50II). See `NikonOpenCapture`.
     case specialShootingMode = 0x0001_D002  // UINT8 read-only: 0 off, 1 interval, 2 focus shift
+    // Long exposures (#459). Nikon MTP spec (ZR, Z9, Z8, Z6III, Zf, Z5II, Z50II, Z6II, Z7II, Z30,
+    // Zfc). The body raises DevicePropChanged for the countdown only while such a frame runs.
+    case extendedShutterSpeedsManual = 0xD16E  // UINT8: 0 off, 1 on (speeds past 30 s in M)
+    case remainingExposureTime = 0xD0BE  // UINT16 read-only: seconds left, 0 to 900
     /// Photo image area (`CaptureAreaCrop`, UINT8) — FX/DX/1:1/16:9 sensor crop.
     case captureAreaCrop = 0xD030
     case activePicCtrlItem = 0xD200

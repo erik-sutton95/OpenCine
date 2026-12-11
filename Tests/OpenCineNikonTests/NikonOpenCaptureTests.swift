@@ -96,6 +96,17 @@ import Testing
         #expect(PTPEvent(eventCode: 0xC10F, parameters: []).openCaptureCompletion != nil)
     }
 
+    @Test func captureSkipEventsReadAsTheFixtureSays() throws {
+        let rows = Self.rows("skip")
+        #expect(rows.count >= 2)
+        for row in rows {
+            let event = PTPEvent(eventCode: 0xC103, parameters: [UInt32(row[1])!])
+            let skip = try #require(event.captureSkip, "\(row)")
+            #expect(skip.message == row[2], "\(row)")
+        }
+        #expect(PTPEvent(eventCode: 0xC10F, parameters: [1]).captureSkip == nil)
+    }
+
     @Test func refusalsReadAsTheFixtureSays() {
         let rows = Self.rows("refusal")
         #expect(rows.count >= 8)

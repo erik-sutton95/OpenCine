@@ -199,6 +199,33 @@ case NikonFocusStackRun.Action.drive(Swift.Bool, Swift.UInt32)
 case NikonFocusStackRun.Action.finished(NikonFocusStackOutcome)
 case NikonFocusStackRun.Action.pause
 case NikonFocusStackRun.Action.shoot(Swift.Int)
+case NikonIntervalFinish.duration
+case NikonIntervalFinish.shots
+case NikonIntervalFinish.stopped
+case NikonIntervalOutcome.Reason.completed
+case NikonIntervalOutcome.Reason.failed
+case NikonIntervalOutcome.Reason.stopped
+case NikonIntervalRun.Action.close
+case NikonIntervalRun.Action.expose(Swift.Int, Swift.Double?)
+case NikonIntervalRun.Action.finished(NikonIntervalOutcome)
+case NikonIntervalRun.Action.paused
+case NikonIntervalRun.Action.wait(Swift.Double)
+case NikonIntervalRun.Phase.delay(Swift.Double)
+case NikonIntervalRun.Phase.exposing(Swift.Int, Swift.Double)
+case NikonIntervalRun.Phase.finished(NikonIntervalOutcome)
+case NikonIntervalRun.Phase.idle
+case NikonIntervalRun.Phase.paused
+case NikonIntervalRun.Phase.waiting(Swift.Double)
+case NikonIntervalSettings.Field.delay
+case NikonIntervalSettings.Field.duration
+case NikonIntervalSettings.Field.gap
+case NikonIntervalSettings.Field.open
+case NikonIntervalSettings.Field.shots
+case NikonIntervalShutter.bulb
+case NikonIntervalShutter.camera
+case NikonIntervalShutter.time
+case NikonIntervalSpacing.gap
+case NikonIntervalSpacing.interval
 case NikonLadderControl.autoISO
 case NikonLadderControl.baseISO
 case NikonLadderControl.shutterMode
@@ -465,6 +492,7 @@ case PTPPropertyCode.exposureMeteringMode
 case PTPPropertyCode.exposureProgramMode
 case PTPPropertyCode.exposureRemaining
 case PTPPropertyCode.exposureTime
+case PTPPropertyCode.extendedShutterSpeedsManual
 case PTPPropertyCode.fNumber
 case PTPPropertyCode.flashMode
 case PTPPropertyCode.focalLength
@@ -519,6 +547,7 @@ case PTPPropertyCode.movieWhiteBalance
 case PTPPropertyCode.primarySlot
 case PTPPropertyCode.rawCompressionType
 case PTPPropertyCode.recordingMedia
+case PTPPropertyCode.remainingExposureTime
 case PTPPropertyCode.specialShootingMode
 case PTPPropertyCode.stillCaptureMode
 case PTPPropertyCode.stillFocusMeteringMode
@@ -705,6 +734,7 @@ enum NikonBootstrapObservation: Sendable
 enum NikonCameraBatteryGauge.Urgency: Equatable, Hashable, Sendable
 enum NikonCameraBatteryGauge: Equatable, Sendable
 enum NikonCapturePopupKind: Equatable, Hashable, Sendable
+enum NikonClockText
 enum NikonConnectRequest: Equatable, Sendable
 enum NikonControlSetting: Equatable, Hashable, Sendable
 enum NikonDescriptorOptionOrigin: Equatable, Hashable, RawRepresentable, Sendable
@@ -720,6 +750,14 @@ enum NikonFocusStackOutcome.Failure: Equatable, Hashable, Sendable
 enum NikonFocusStackOutcome: Equatable, Sendable
 enum NikonFocusStackRun.Action: Equatable, Sendable
 enum NikonGyroCamera
+enum NikonIntervalFinish: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum NikonIntervalOutcome.Reason: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum NikonIntervalPresets
+enum NikonIntervalRun.Action: Equatable, Sendable
+enum NikonIntervalRun.Phase: Equatable, Sendable
+enum NikonIntervalSettings.Field: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum NikonIntervalShutter: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum NikonIntervalSpacing: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum NikonLadderControl: Equatable, Hashable, Sendable
 enum NikonLiveViewPump.Outcome: Equatable, Sendable
 enum NikonMediaCategory: Equatable, Hashable, Sendable
@@ -1022,6 +1060,27 @@ func NikonGyroCameraAdapter.writeStabilization(_: [Swift.String : Swift.String])
 func NikonIntegration.connect(_: OpenCineCore.ConnectTarget) -> _Concurrency.AsyncStream<OpenCineCore.ConnectionEvent>
 func NikonIntegration.discover(_: OpenCineCore.DiscoveryMode) -> _Concurrency.AsyncStream<[OpenCineCore.NearbyCamera]>
 func NikonIntegration.forget(_: OpenCineCore.SavedCamera) async -> ()
+func NikonIntervalRun.exposureEnded(succeeded: Swift.Bool, at: Swift.Double) -> NikonIntervalRun.Action?
+func NikonIntervalRun.overlayLabel(at: Swift.Double, showCountdown: Swift.Bool, showProgress: Swift.Bool) -> Swift.String?
+func NikonIntervalRun.pause(at: Swift.Double) -> NikonIntervalRun.Action?
+func NikonIntervalRun.resume(at: Swift.Double) -> NikonIntervalRun.Action?
+func NikonIntervalRun.secondsUntilNextFrame(at: Swift.Double) -> Swift.Double?
+func NikonIntervalRun.start(at: Swift.Double) -> NikonIntervalRun.Action?
+func NikonIntervalRun.statusLabel(at: Swift.Double) -> Swift.String
+func NikonIntervalRun.stop(at: Swift.Double) -> NikonIntervalRun.Action?
+func NikonIntervalRun.waitEnded(at: Swift.Double) -> NikonIntervalRun.Action?
+func NikonIntervalSettings.blockedReason(isPhotography: Swift.Bool, exposureMode: Swift.String?, offersTime: Swift.Bool) -> Swift.String?
+func NikonIntervalSettings.clipSeconds(cameraExposure: Swift.Double?) -> Swift.Double?
+func NikonIntervalSettings.estimatedSeconds(cameraExposure: Swift.Double?) -> Swift.Double?
+func NikonIntervalSettings.exposureSeconds(cameraExposure: Swift.Double?) -> Swift.Double
+func NikonIntervalSettings.label(_: NikonIntervalSettings.Field) -> Swift.String
+func NikonIntervalSettings.plannedFrames(cameraExposure: Swift.Double?) -> Swift.Int?
+func NikonIntervalSettings.setting(_: NikonIntervalSettings.Field, to: Swift.Double) -> NikonIntervalSettings
+func NikonIntervalSettings.stepping(_: NikonIntervalSettings.Field, by: Swift.Int) -> NikonIntervalSettings
+func NikonIntervalSettings.value(_: NikonIntervalSettings.Field) -> Swift.Double
+func NikonIntervalSettings.with(finish: NikonIntervalFinish) -> NikonIntervalSettings
+func NikonIntervalSettings.with(shutter: NikonIntervalShutter) -> NikonIntervalSettings
+func NikonIntervalSettings.with(spacing: NikonIntervalSpacing) -> NikonIntervalSettings
 func NikonLiveViewPump.drain() async -> ()
 func NikonLiveViewPump.run(demand: () -> NikonPreviewDemand, isCurrent: () -> Swift.Bool, consume: (PTPLiveViewFrame, NikonLiveViewPump.Delivery) async -> Swift.Bool, safePoint: (Swift.Int, Swift.Bool) async -> Swift.Void, applied: (NikonPreviewDemand) -> Swift.Void, resetCadence: () -> Swift.Void, health: (NikonLiveViewPump.Health) -> Swift.Void) async -> NikonLiveViewPump.Outcome
 func NikonMediaCatalogRecordSource.mediaCatalogRecord(_: OpenCineMedia.MediaAssetID, binding: OpenCineMedia.MediaBrowseBinding) -> NikonMediaCatalogRecord?
@@ -1232,6 +1291,7 @@ init NikonBodyWake.DialFailure(underlying: any Swift.Error, wakeWorthy: Swift.Bo
 init NikonBodyWake.SilentError(deviceName: Swift.String)
 init NikonCameraSession(driver: any NikonControlDriver, serialNumber: Swift.String, recordObservationTimeout: Swift.Duration, now: () -> OpenCineCore.MonotonicInstant, onClose: (OpenCineCore.SessionCloseReason) -> Swift.Void)
 init NikonCapturePopupState(kind: NikonCapturePopupKind, title: Swift.String, subtitle: Swift.String, modes: [NikonLadderMode])
+init NikonCaptureSkip(skipCount: Swift.UInt32)
 init NikonCardSlotReadout(cards: [NikonStorageCard], primarySlot: NikonScalarPropertyDescriptor?, activeSlot: NikonScalarPropertyDescriptor?)
 init NikonCardSlotReadout(storage: [(id: Swift.UInt32, info: PTPStorageInfo)], primarySlot: NikonScalarPropertyDescriptor?, activeSlot: NikonScalarPropertyDescriptor?)
 init NikonCommandAdmission(owner: NikonCommandOwner, isCurrent: () -> Swift.Bool)
@@ -1253,6 +1313,11 @@ init NikonFocusStackSettings(frames: Swift.Int, step: Swift.Int, direction: Niko
 init NikonGallerySourceItem(id: OpenCineMedia.MediaAssetID, legacyID: Swift.String, namespace: Swift.String, filename: Swift.String, captureDate: Swift.String, pixelWidth: Swift.UInt32?, pixelHeight: Swift.UInt32?, sourcePixelWidth: Swift.UInt32?, storageID: Swift.UInt32?, storageMembership: Swift.Set<Swift.UInt32>?, handle: Swift.UInt32?, favorite: Swift.Bool, rating: Swift.Int?, localEligible: Swift.Bool?)
 init NikonGyroCameraAdapter(write: ([PTPCameraPropertyWrite]) async -> Swift.Bool)
 init NikonIntegration(port: any NikonConnectPort)
+init NikonIntervalOutcome(reason: NikonIntervalOutcome.Reason, frames: Swift.Int, failedReleases: Swift.Int)
+init NikonIntervalPreset(name: Swift.String, settings: NikonIntervalSettings)
+init NikonIntervalRun(settings: NikonIntervalSettings)
+init NikonIntervalSettings(shutter: NikonIntervalShutter, openSeconds: Swift.Double, finish: NikonIntervalFinish, shots: Swift.Int, durationSeconds: Swift.Double, delaySeconds: Swift.Double, gapSeconds: Swift.Double, spacing: NikonIntervalSpacing)
+init NikonIntervalSettings(spec: Swift.String)
 init NikonLadderMode(index: Swift.Int, title: Swift.String, detail: Swift.String?, options: [Swift.String], base: Swift.String, current: Swift.String, disabled: Swift.Bool, advertised: [Swift.String]?)
 init NikonLiveViewPump(link: any NikonMonitorLink, now: () -> Foundation.Date, sleep: (Swift.Duration) async -> Swift.Void)
 init NikonLocalInterface(name: Swift.String, address: Swift.String, netmask: Swift.String?)
@@ -1445,6 +1510,7 @@ let NikonBodyWake.DialFailure.underlying: any Swift.Error
 let NikonBodyWake.DialFailure.wakeWorthy: Swift.Bool
 let NikonBodyWake.SilentError.deviceName: Swift.String
 let NikonCameraSession.id: OpenCineCore.CameraSessionID
+let NikonCaptureSkip.skipCount: Swift.UInt32
 let NikonCardSlotReadout.activeSlot: NikonScalarPropertyDescriptor?
 let NikonCardSlotReadout.cards: [NikonStorageCard]
 let NikonCardSlotReadout.primarySlot: NikonScalarPropertyDescriptor?
@@ -1488,6 +1554,20 @@ let NikonGallerySourceItem.storageMembership: Swift.Set<Swift.UInt32>?
 let NikonGyroCameraAdapter.providesLevel: Swift.Bool
 let NikonIntegration.discoveryModes: Swift.Set<OpenCineCore.DiscoveryMode>
 let NikonIntegration.profiles: [OpenCineCore.CameraProfile]
+let NikonIntervalOutcome.failedReleases: Swift.Int
+let NikonIntervalOutcome.frames: Swift.Int
+let NikonIntervalOutcome.reason: NikonIntervalOutcome.Reason
+let NikonIntervalPreset.name: Swift.String
+let NikonIntervalPreset.settings: NikonIntervalSettings
+let NikonIntervalRun.settings: NikonIntervalSettings
+let NikonIntervalSettings.delaySeconds: Swift.Double
+let NikonIntervalSettings.durationSeconds: Swift.Double
+let NikonIntervalSettings.finish: NikonIntervalFinish
+let NikonIntervalSettings.gapSeconds: Swift.Double
+let NikonIntervalSettings.openSeconds: Swift.Double
+let NikonIntervalSettings.shots: Swift.Int
+let NikonIntervalSettings.shutter: NikonIntervalShutter
+let NikonIntervalSettings.spacing: NikonIntervalSpacing
 let NikonLadderMode.advertised: [Swift.String]?
 let NikonLadderMode.base: Swift.String
 let NikonLadderMode.current: Swift.String
@@ -1969,6 +2049,10 @@ static func NikonCameraSession.settingValue(for: OpenCineCore.SettingValue) -> (
 static func NikonCapturePopupState.including(_: Swift.String?, in: [Swift.String]) -> [Swift.String]
 static func NikonCardSlotReadout.physicalSlot(storageID: Swift.UInt32) -> Swift.Int?
 static func NikonCardSlotReadout.slot(selectedBy: NikonScalarPropertyDescriptor?) -> Swift.Int?
+static func NikonClockText.clock(_: Swift.Int) -> Swift.String
+static func NikonClockText.countdown(_: Swift.Double) -> Swift.String
+static func NikonClockText.duration(_: Swift.Double) -> Swift.String
+static func NikonClockText.elapsed(_: Swift.Double) -> Swift.String
 static func NikonDescriptorObservation.rejected(operation: PTPOperationCode, response: Swift.UInt16) -> NikonDescriptorObservation
 static func NikonDiscovery.holder(of: Swift.String, in: [Swift.String : NikonPresence]) -> Swift.String?
 static func NikonExposureSettings.aperture(_: Swift.String) -> OpenCineCore.SettingValue?
@@ -1984,6 +2068,13 @@ static func NikonGyroCamera.stabilization(from: PTPCameraPropertySnapshot) -> Op
 static func NikonGyroCamera.videoMode(from: PTPCameraPropertySnapshot) -> Swift.Bool?
 static func NikonGyroCamera.writes(for: [Swift.String : Swift.String]) -> [PTPCameraPropertyWrite]
 static func NikonIntegration.failure(_: any Swift.Error, message: Swift.String?) -> OpenCineCore.ConnectionFailure
+static func NikonIntervalPresets.decode(_: Swift.String) -> [NikonIntervalPreset]
+static func NikonIntervalPresets.encode(_: [NikonIntervalPreset]) -> Swift.String
+static func NikonIntervalPresets.removing(named: Swift.String, from: [NikonIntervalPreset]) -> [NikonIntervalPreset]
+static func NikonIntervalPresets.saving(_: NikonIntervalPreset, in: [NikonIntervalPreset]) -> [NikonIntervalPreset]
+static func NikonIntervalSettings.exposureSeconds(shutterLabel: Swift.String) -> Swift.Double?
+static func NikonIntervalSettings.options(_: NikonIntervalSettings.Field) -> [Swift.Double]
+static func NikonIntervalSettings.step(_: Swift.Double, in: [Swift.Double], by: Swift.Int) -> Swift.Double
 static func NikonLiveViewPump.isLinkLoss(_: any Swift.Error) -> Swift.Bool
 static func NikonMediaDateWindow.captureDay(_: Swift.String, calendar: Foundation.Calendar) -> Foundation.Date?
 static func NikonMediaFilterDerivation.options(for: [NikonMediaFilterItem], now: Foundation.Date, calendar: Foundation.Calendar) -> NikonMediaFilterOptions
@@ -2277,6 +2368,7 @@ static let NikonCameraSession.captureProfile: OpenCineCameraVocabulary.CameraCap
 static let NikonCameraSession.integration: OpenCineCore.IntegrationID
 static let NikonCapturePopupState.codecStepsHint: Swift.String?
 static let NikonCapturePopupState.kelvinStepsHint: Swift.String?
+static let NikonCaptureSkip.eventCode: Swift.UInt16
 static let NikonDiscovery.presenceSweepInterval: Foundation.TimeInterval
 static let NikonFocusRackCadence.fastExperimental: NikonFocusRackCadence
 static let NikonFocusRackCadence.standard: NikonFocusRackCadence
@@ -2292,6 +2384,18 @@ static let NikonFocusStackSettings.stepOptions: [Swift.Int]
 static let NikonGyroCamera.electronicVRKey: Swift.String
 static let NikonGyroCamera.movieVRKey: Swift.String
 static let NikonGyroCamera.settings: [OpenCineGyro.GyroStabilizationSetting]
+static let NikonIntervalPreset.maxNameLength: Swift.Int
+static let NikonIntervalSettings.clipFramesPerSecond: Swift.Double
+static let NikonIntervalSettings.delayRange: Swift.ClosedRange<Swift.Double>
+static let NikonIntervalSettings.durationOptions: [Swift.Double]
+static let NikonIntervalSettings.durationRange: Swift.ClosedRange<Swift.Double>
+static let NikonIntervalSettings.gapRange: Swift.ClosedRange<Swift.Double>
+static let NikonIntervalSettings.maxFailedReleasesInARow: Swift.Int
+static let NikonIntervalSettings.openOptions: [Swift.Double]
+static let NikonIntervalSettings.openRange: Swift.ClosedRange<Swift.Double>
+static let NikonIntervalSettings.shotOptions: [Swift.Double]
+static let NikonIntervalSettings.shotRange: Swift.ClosedRange<Swift.Int>
+static let NikonIntervalSettings.waitOptions: [Swift.Double]
 static let NikonMediaFilterOptions.none: NikonMediaFilterOptions
 static let NikonMemberRepair.missedFramesForStall: Swift.Int
 static let NikonMemberTiming.reconnectSettle: Swift.Duration
@@ -2420,6 +2524,7 @@ struct NikonBodyCaptureFilter: Equatable, Sendable
 struct NikonBodyWake.DialFailure: Error, Sendable
 struct NikonBodyWake.SilentError: Error, LocalizedError, Sendable
 struct NikonCapturePopupState: Sendable
+struct NikonCaptureSkip: Equatable, Sendable
 struct NikonCardSlotReadout: Equatable, Sendable
 struct NikonCommandAdmission: Sendable
 struct NikonConnection: Sendable
@@ -2434,6 +2539,10 @@ struct NikonFocusRackSafetySnapshot: Equatable, Sendable
 struct NikonFocusStackRun: Equatable, Sendable
 struct NikonFocusStackSettings: Equatable, Sendable
 struct NikonGallerySourceItem: Sendable
+struct NikonIntervalOutcome: Equatable, Sendable
+struct NikonIntervalPreset: Equatable, Sendable
+struct NikonIntervalRun: Equatable, Sendable
+struct NikonIntervalSettings: Equatable, Sendable
 struct NikonLadderMode: Sendable
 struct NikonLiveViewPump.Delivery: Sendable
 struct NikonLiveViewPump.Health: Sendable
@@ -2620,6 +2729,7 @@ var NikonCapturePopupState.tintCells: (amberBlue: Swift.Int, greenMagenta: Swift
 var NikonCapturePopupState.title: Swift.String
 var NikonCapturePopupState.typed: NikonControlSetting?
 var NikonCapturePopupState.whiteBalanceMode: Swift.String?
+var NikonCaptureSkip.message: Swift.String
 var NikonCardSlotReadout.activeSlotAlignment: [Swift.UInt8]?
 var NikonCardSlotReadout.diagnosticSummary: Swift.String
 var NikonCardSlotReadout.stillsCard: NikonStorageCard?
@@ -2667,6 +2777,23 @@ var NikonFocusStackRun.progressLabel: Swift.String
 var NikonFocusStackSettings.pulses: Swift.UInt32
 var NikonGyroCameraAdapter.stabilizationSettings: [OpenCineGyro.GyroStabilizationSetting]
 var NikonIntegration.id: OpenCineCore.IntegrationID
+var NikonIntervalFinish.label: Swift.String
+var NikonIntervalOutcome.message: Swift.String
+var NikonIntervalRun.failedReleases: Swift.Int
+var NikonIntervalRun.framesTaken: Swift.Int
+var NikonIntervalRun.isPauseRequested: Swift.Bool
+var NikonIntervalRun.isPaused: Swift.Bool
+var NikonIntervalRun.isRunning: Swift.Bool
+var NikonIntervalRun.isStopRequested: Swift.Bool
+var NikonIntervalRun.outcome: NikonIntervalOutcome?
+var NikonIntervalRun.phase: NikonIntervalRun.Phase
+var NikonIntervalRun.progressLabel: Swift.String
+var NikonIntervalSettings.spec: Swift.String
+var NikonIntervalSettings.summary: Swift.String
+var NikonIntervalShutter.isOpenExposure: Swift.Bool
+var NikonIntervalShutter.label: Swift.String
+var NikonIntervalShutter.shutterLabel: Swift.String?
+var NikonIntervalSpacing.label: Swift.String
 var NikonLocalInterface.address: Swift.String
 var NikonLocalInterface.name: Swift.String
 var NikonLocalInterface.netmask: Swift.String?
@@ -2780,6 +2907,7 @@ var PTPCameraPropertySnapshot.stillSizeCompactLabel: Swift.String?
 var PTPCameraPropertySnapshot.warningStatus: CameraWarningStatus
 var PTPCameraScreenSize.label: Swift.String
 var PTPDeviceInfoError.errorDescription: Swift.String?
+var PTPEvent.captureSkip: NikonCaptureSkip?
 var PTPEvent.changedPropertyCode: PTPPropertyCode?
 var PTPEvent.inferredRecordState: RecordState?
 var PTPEvent.openCaptureCompletion: NikonOpenCaptureCompletion?

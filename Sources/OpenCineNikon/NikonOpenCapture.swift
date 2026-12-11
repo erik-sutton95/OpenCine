@@ -182,6 +182,24 @@ public struct NikonOpenCaptureCompletion: Equatable, Sendable {
     }
 }
 
+/// `CaptureSkip` (0xC103): the body's interval timer skipped frames (p1 the count), for example
+/// while the previous frame was still being written.
+public struct NikonCaptureSkip: Equatable, Sendable {
+    public static let eventCode: UInt16 = 0xC103
+
+    public let skipCount: UInt32
+
+    public init(skipCount: UInt32) {
+        self.skipCount = skipCount
+    }
+
+    /// "Camera interval timer skipped 2 frames."
+    public var message: String {
+        "\(NikonOpenCaptureSort.intervalTimer.title) skipped \(skipCount)"
+            + " frame\(skipCount == 1 ? "" : "s")."
+    }
+}
+
 extension PTPEvent {
     /// The open capture completion this event carries; nil for every other event. Read from the
     /// raw code so `PTPEventCode` (switched over exhaustively by the shells) keeps its cases.
@@ -191,5 +209,11 @@ extension PTPEvent {
         return NikonOpenCaptureCompletion(
             startTransactionID: parameters.first ?? 0,
             endFactor: .init(rawValue: factor))
+    }
+
+    /// The interval timer's skipped frames this event reports; nil for every other event.
+    public var captureSkip: NikonCaptureSkip? {
+        guard rawEventCode == NikonCaptureSkip.eventCode else { return nil }
+        return NikonCaptureSkip(skipCount: parameters.first ?? 0)
     }
 }
