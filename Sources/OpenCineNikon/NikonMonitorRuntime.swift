@@ -48,6 +48,10 @@ public final class NikonMonitorRuntime: NikonControlDriver {
     public var onReadback: (PTPCameraPropertyWrite, Data?) -> Void = { _, _ in }
     /// A record command was accepted or refused. Confirmation still waits for observation.
     public var onRecordCommand: (Bool, Bool) -> Void = { _, _ in }
+    /// The camera refused a record start: its response and MovieRecProhibitionCondition
+    /// (`0xD0A4`) read right after, nil when either is unknown. Called before the refusal reaches
+    /// the common receipt, so the shell can name the reason (`NikonRecordProhibition`).
+    public var onRecordRefused: (PTPResponseCode?, UInt32?) -> Void = { _, _ in }
     /// An admitted record target now waits for the safe point; the legacy button can show it.
     public var onRecordQueued: (Bool) -> Void = { _ in }
     /// The common session closed; the app can retire its display projections.
@@ -179,9 +183,20 @@ public final class NikonMonitorRuntime: NikonControlDriver {
                 if case NativeCameraSessionError.commandAuthorityExpired = error {
                     common.commandAdmissionExpired(request.operation)
                 } else {
-                    common.commandFailed(
-                        request.operation,
-                        cameraRefused: NativeCameraSessionError.isCameraRefusal(error))
+                    let refused = NativeCameraSessionError.isCameraRefusal(error)
+                    if request.start, refused {
+                        // The prohibition is only defined in live view, which a start needs.
+                        let raw = try? await link.readCameraProperty(.movieRecProhibitionCondition)
+                        guard generation == current, !closed else { return true }
+                        var response: PTPResponseCode?
+                        if case NativeCameraSessionError.operationRejected(_, let code) = error {
+                            response = code
+                        }
+                        onRecordRefused(
+                            response,
+                            raw.flatMap { $0.count >= 4 ? ByteCoding.readUInt32LE(Array($0), at: 0) : nil })
+                    }
+                    common.commandFailed(request.operation, cameraRefused: refused)
                 }
                 onRecordCommand(request.start, false)
             }

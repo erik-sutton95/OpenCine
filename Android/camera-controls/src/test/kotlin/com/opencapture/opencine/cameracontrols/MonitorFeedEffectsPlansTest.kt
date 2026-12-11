@@ -105,6 +105,12 @@ class MonitorFeedEffectsPlansTest {
         assertEquals(.4f, plan.zebraMidtoneCode)
         assertEquals(.01f, plan.zebraMidtoneHalf)
         assertEquals(1600, plan.scopeTap.iso)
+        // A mid-grey zebra (#470) hands the core the source curve's 18% on the monitor axis.
+        val grey = RecordingPacker()
+        state.updateZebraMidtoneTarget(com.opencapture.opencine.media.MonitorZebraMidtoneTarget.MIDDLE_GRAY)
+        MonitorFeedEffectsPlans(grey).create(bytes, state, "off", CameraCommands.COLOR_DLOG2, 1600, dlogProfile)
+        val expected = com.opencapture.opencine.media.MonitorZebraMidtoneTarget.middleGrayIRE(MonitorTransfer.DLOG2, 1600)
+        assertEquals(listOf("scalars:${CameraCommands.COLOR_DLOG2}:1600:95.0:${expected.toFloat()}"), grey.calls)
     }
 
     @Test fun committedCustomGenerationRefreshesOnlyTheStoredLook() {
@@ -215,21 +221,25 @@ class MonitorFeedEffectsPlansTest {
      * curve brings them back with the operator's choices intact.
      */
     @Test fun anUnknownSourceCurveWithholdsCurveToolsUntilTheCameraReportsIt() {
-        val state = assist(MonitorAssistTool.FALSE, MonitorAssistTool.ZEBRA, MonitorAssistTool.LUT).apply { updateLutExposure(1.0) }
+        // False colour and zebra never stack (#470), so each waits on its own state.
+        val state = assist(MonitorAssistTool.FALSE, MonitorAssistTool.LUT).apply { updateLutExposure(1.0) }
+        val zebra = assist(MonitorAssistTool.ZEBRA, MonitorAssistTool.LUT)
         val packer = RecordingPacker()
         val plans = MonitorFeedEffectsPlans(packer)
         for (unknown in listOf(-1, CameraCommands.COLOR_DOLBY_VISION)) {
             val plan = plans.create(bytes, state, "creativeMono", unknown, 800, dlogProfile)
             assertNull(plan.falseColorPaint); assertNull(plan.falseColorWeight)
-            assertFalse(plan.zebraHighlightOn || plan.zebraMidtoneOn)
+            val zebraPlan = plans.create(bytes, zebra, "creativeMono", unknown, 800, dlogProfile)
+            assertFalse(zebraPlan.zebraHighlightOn || zebraPlan.zebraMidtoneOn)
             assertNotNull(plan.lutCube)
         }
         assertTrue(packer.calls.none { it.startsWith("paint") || it.startsWith("weight") })
         assertTrue(packer.calls.filter { it.startsWith("creative:") }.all { it.split(":")[2] == "0.0" }, "${packer.calls}")
         val known = plans.create(bytes, state, "creativeMono", CameraCommands.COLOR_DLOG, 800, dlogProfile)
-        assertNotNull(known.falseColorPaint); assertTrue(known.zebraHighlightOn)
+        assertNotNull(known.falseColorPaint)
+        assertTrue(plans.create(bytes, zebra, "creativeMono", CameraCommands.COLOR_DLOG, 800, dlogProfile).zebraHighlightOn)
         assertTrue(packer.calls.any { it.startsWith("creative:") && it.split(":")[2] == "1.0" }, "${packer.calls}")
-        assertTrue(state.isOn(MonitorAssistTool.FALSE) && state.isOn(MonitorAssistTool.ZEBRA))
+        assertTrue(state.isOn(MonitorAssistTool.FALSE) && zebra.isOn(MonitorAssistTool.ZEBRA))
     }
 
     /** The shared live palette offers false colour and zebra only with a known curve; the rest stay. */

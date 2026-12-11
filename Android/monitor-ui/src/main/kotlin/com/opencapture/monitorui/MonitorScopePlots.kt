@@ -67,8 +67,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private val Boundary = Color(220 / 255f, 235 / 255f, 225 / 255f, 0.8f)
-private val ClipColor = Color(255 / 255f, 150 / 255f, 142 / 255f, 0.8f)
-private val MiddleColor = Color(246 / 255f, 241 / 255f, 226 / 255f, 0.8f)
+/** The safe crush / clip guide colour, shared with the histogram's bands and clip tint. */
+internal val ScopeClipColor = Color(255 / 255f, 150 / 255f, 142 / 255f, 0.8f)
+/** The middle grey guide colour, shared with the histogram's middle band. */
+internal val ScopeMiddleColor = Color(246 / 255f, 241 / 255f, 226 / 255f, 0.8f)
 private val GridFaint = Color(220 / 255f, 235 / 255f, 225 / 255f, 0.10f)
 private val LumaGhost = Color(182 / 255f, 190 / 255f, 186 / 255f, 0.08f)
 private val LumaTrace = Color(222 / 255f, 230 / 255f, 224 / 255f, 1f)
@@ -187,7 +189,7 @@ fun MonitorVectorscopeScopePlot(bundle: ScopeAssistBundle,
         )
         val skin = MonitorVectorscopeGraticule.skinEnd(plot)
         drawLine(
-            MiddleColor,
+            ScopeMiddleColor,
             Offset(plot.midX, plot.midY),
             Offset(skin.x, skin.y),
             1f,
@@ -217,7 +219,7 @@ private fun DrawScope.drawWaveGuides(plot: MonitorScopeRect, guides: MonitorScop
     for (stroke in guideStrokes(guides, gray)) {
         val y = MonitorScopeGeometry.plotY(stroke.ire, plot, density)
         val isGray = kotlin.math.abs(stroke.ire - gray) < 0.05
-        val color = if (stroke.crushClip) ClipColor else if (isGray) MiddleColor else Boundary
+        val color = if (stroke.crushClip) ScopeClipColor else if (isGray) ScopeMiddleColor else Boundary
         val effect = if (stroke.dashed) PathEffect.dashPathEffect(dash) else null
         drawLine(color, Offset(plot.minX, y), Offset(plot.maxX, y), if (isGray) 1f else 1.25f, pathEffect = effect)
     }
@@ -258,8 +260,8 @@ private fun DrawScope.drawScopeTitle(measurer: TextMeasurer, title: String, chip
 private data class GuideStroke(val ire: Double, val dashed: Boolean, val crushClip: Boolean)
 private fun guideStrokes(guides: MonitorScopeGuides, gray: Double): List<GuideStroke> = buildList {
     add(GuideStroke(0.0, false, false)); add(GuideStroke(100.0, false, false))
-    if (guides.crush) add(GuideStroke(5.0, true, true))
-    if (guides.clip) add(GuideStroke(95.0, true, true))
+    if (guides.crush) add(GuideStroke(MonitorScopeGuides.SAFE_BORDER_IRE, true, true))
+    if (guides.clip) add(GuideStroke(100.0 - MonitorScopeGuides.SAFE_BORDER_IRE, true, true))
     if (guides.middle) add(GuideStroke(gray, false, false))
 }
 

@@ -24,6 +24,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.opencapture.opencine.media.ScopeHistogramDisplay
+import com.opencapture.opencine.media.ScopeLevelAxis
 import com.opencapture.opencine.media.ScopeTrafficLightsReading
 
 object MonitorHistogramGeometry {
@@ -49,7 +50,9 @@ object MonitorHistogramGeometry {
 }
 
 private val Boundary = Color(220 / 255f, 235 / 255f, 225 / 255f, 0.8f)
-private val ClipColor = Color(255 / 255f, 150 / 255f, 142 / 255f, 0.8f)
+/** The histogram's faint calibration bands (#469): the waveform guide colours at low alpha. */
+private val ClipBand = ScopeClipColor.copy(alpha = 0.12f)
+private val MiddleBand = ScopeMiddleColor.copy(alpha = 0.12f)
 private val HistoRedFill = Color(255 / 255f, 48 / 255f, 44 / 255f, 0.17f)
 private val HistoRedStroke = Color(255 / 255f, 48 / 255f, 44 / 255f, 0.96f)
 private val HistoGreenFill = Color(0f, 238 / 255f, 70 / 255f, 0.15f)
@@ -61,11 +64,17 @@ private val MeterRed = Color(255 / 255f, 92 / 255f, 82 / 255f)
 private val MeterGreen = Color(86 / 255f, 235 / 255f, 132 / 255f)
 private val MeterBlue = Color(96 / 255f, 158 / 255f, 255 / 255f)
 
+/**
+ * [axis] is the source's level axis: a calibrated one shades the switched-on [guides] as faint bands
+ * behind the traces (#469); null (or encoded code percentages) shades none.
+ */
 @Composable
 fun MonitorHistogramScopePlot(display: ScopeHistogramDisplay,
     traffic: ScopeTrafficLightsReading = ScopeTrafficLightsReading.NONE,
-    showTrafficLights: Boolean = true, modifier: Modifier = Modifier) {
+    showTrafficLights: Boolean = true, modifier: Modifier = Modifier,
+    axis: ScopeLevelAxis? = null, guides: MonitorScopeGuides = MonitorScopeGuides()) {
     val measurer = rememberTextMeasurer()
+    val bands = if (axis != null && axis.supportsCalibratedReferences) guides.calibrationBands(axis.middleGrayIre) else emptyList()
     Canvas(modifier.fillMaxSize()) {
         val d = density
         val plot = MonitorHistogramGeometry.plotRect(this.size.width, this.size.height, d)
@@ -73,11 +82,13 @@ fun MonitorHistogramScopePlot(display: ScopeHistogramDisplay,
             val y = plot.top + plot.height * step / 4f
             drawLine(Color(220 / 255f, 235 / 255f, 225 / 255f, 0.06f), Offset(plot.left, y), Offset(plot.right, y), 1f)
         }
+        drawCalibrationBands(bands, plot, d)
+        // The clip tint stays on top of the faint band, so clipping reads stronger.
         if (showTrafficLights && traffic.anyClip) {
             val clipStart = MonitorHistogramGeometry.ireX(MonitorHistogramGeometry.CLIP_ZONE_IRE, plot, d)
             val clipEnd = MonitorHistogramGeometry.ireX(100.0, plot, d)
             drawRect(
-                ClipColor.copy(alpha = 0.14f),
+                ScopeClipColor.copy(alpha = 0.14f),
                 Offset(clipStart, plot.top),
                 Size((clipEnd - clipStart).coerceAtLeast(0f), plot.height),
             )
@@ -106,6 +117,19 @@ fun MonitorHistogramScopePlot(display: ScopeHistogramDisplay,
             drawTrafficLamps(traffic, d)
         }
         drawHistogramTitle(measurer, MonitorHistogramGeometry.PANEL_TITLE.uppercase(), MonitorHistogramGeometry.CHIP)
+    }
+}
+
+/** Faint full-height bands: safe crush and clip in the clip colour, middle grey in the grey guide colour. */
+private fun DrawScope.drawCalibrationBands(bands: List<MonitorScopeCalibrationBand>, plot: Rect, density: Float) {
+    for (band in bands) {
+        val start = MonitorHistogramGeometry.ireX(band.lowerIre, plot, density)
+        val end = MonitorHistogramGeometry.ireX(band.upperIre, plot, density)
+        drawRect(
+            if (band.kind == MonitorScopeCalibrationBand.Kind.MIDDLE) MiddleBand else ClipBand,
+            Offset(start, plot.top),
+            Size((end - start).coerceAtLeast(0f), plot.height),
+        )
     }
 }
 

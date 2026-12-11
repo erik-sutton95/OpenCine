@@ -1,0 +1,124 @@
+# Nikon refusals: how a property-write answer reads (ControlRefusal(nikonResponse:)), which values
+# a body keeps on its dial in PC camera mode (NikonPCCameraMode, Kotlin NikonPcCameraMode) and the
+# Remote Mode offer text (NikonRemoteModeText). Codes from the Nikon MTP specs (Remote SDK 2.1).
+# Swift NikonControlRefusalVectorTests and Kotlin NikonControlRefusalVectorTest read these rows.
+#
+#   response  <hex response>  <control lock on>  <dial owned>  <refusal case, or - for none>
+#   dial      <camera name>  <hex property>  <true when refused in PC camera mode>
+#   control   <camera name>  <CameraControl>  <true when refused in PC camera mode>
+#   remote    <offer|action|held|refused>  <text>
+response	2001	false	false	-
+response	2019	false	false	cameraBusy
+response	2019	true	true	cameraBusy
+response	A201	false	false	cameraBusy
+response	200F	false	false	notAllowedNow
+response	200F	true	false	controlLocked
+response	200F	false	true	setOnCameraDial
+response	200F	true	true	controlLocked
+response	2013	false	false	notAllowedNow
+response	A004	false	false	notAllowedNow
+response	201C	false	false	valueNotAccepted
+response	201B	false	false	valueNotAccepted
+response	200A	false	false	notSupported
+response	2002	false	false	refused
+response	FFFF	false	false	refused
+dial	Z f	500E	true
+dial	Z f	D0B4	true
+dial	Z f	D16A	true
+dial	Z f	D1AA	true
+dial	Z f	D100	true
+dial	Z f	D1A8	true
+dial	Z f	D1AB	true
+dial	Z f	5010	false
+dial	Z f	500F	false
+dial	Z f	D1A9	false
+dial	Zf	500E	true
+dial	Zf	D0B4	true
+dial	Zf	D16A	true
+dial	Zf	D1AA	true
+dial	Zf	D100	true
+dial	Zf	D1A8	true
+dial	Zf	D1AB	true
+dial	Zf	5010	false
+dial	Zf	500F	false
+dial	Zf	D1A9	false
+dial	Z fc	500E	true
+dial	Z fc	D1AA	true
+dial	Z fc	D1AB	true
+dial	Z fc	500D	true
+dial	Z fc	500F	true
+dial	Z fc	5010	true
+dial	Z fc	D1A9	false
+dial	Z 6_3	500E	true
+dial	Z 6_3	D1AA	false
+dial	Z 6_3	D100	false
+dial	Z6III	500E	true
+dial	Z6III	D1AA	false
+dial	Z6III	D100	false
+dial	Z 5_2	500E	true
+dial	Z 5_2	D1AA	false
+dial	Z 5_2	D100	false
+dial	Z50_2	500E	true
+dial	Z50_2	D1AA	false
+dial	Z50_2	D100	false
+dial	ZR	500E	false
+dial	ZR	D1AA	false
+dial	ZR	D1A8	false
+dial	ZR	D1AB	false
+dial	Z 9	500E	false
+dial	Z 9	D1AA	false
+dial	Z 9	D1A8	false
+dial	Z 9	D1AB	false
+dial	Z 8	500E	false
+dial	Z 8	D1AA	false
+dial	Z 8	D1A8	false
+dial	Z 8	D1AB	false
+dial	Z 6_2	500E	false
+dial	Z 6_2	D1AA	false
+dial	Z 6_2	D1A8	false
+dial	Z 6_2	D1AB	false
+dial	-	500E	false
+dial	-	D1AA	false
+dial	-	D1A8	false
+dial	-	D1AB	false
+control	Z f	EXPOSURE_MODE	true
+control	Z f	ISO	true
+control	Z f	SHUTTER	true
+control	Z f	STILL_ISO	true
+control	Z f	STILL_SHUTTER	true
+control	Z f	IRIS	false
+control	Z f	WHITE_BALANCE	false
+control	Z f	STILL_IRIS	false
+control	Z fc	EXPOSURE_MODE	true
+control	Z fc	ISO	true
+control	Z fc	SHUTTER	true
+control	Z fc	STILL_ISO	true
+control	Z fc	STILL_SHUTTER	true
+control	Z fc	IRIS	false
+control	Z fc	WHITE_BALANCE	false
+control	Z fc	STILL_IRIS	false
+control	Z 6_3	EXPOSURE_MODE	true
+control	Z 6_3	ISO	false
+control	Z 6_3	SHUTTER	false
+control	Z 5_2	EXPOSURE_MODE	true
+control	Z 5_2	ISO	false
+control	Z 5_2	SHUTTER	false
+control	Z 50_2	EXPOSURE_MODE	true
+control	Z 50_2	ISO	false
+control	Z 50_2	SHUTTER	false
+control	ZR	EXPOSURE_MODE	false
+control	ZR	ISO	false
+control	ZR	SHUTTER	false
+control	Z 9	EXPOSURE_MODE	false
+control	Z 9	ISO	false
+control	Z 9	SHUTTER	false
+control	Z 8	EXPOSURE_MODE	false
+control	Z 8	ISO	false
+control	Z 8	SHUTTER	false
+control	-	EXPOSURE_MODE	false
+control	-	ISO	false
+control	-	SHUTTER	false
+remote	offer	Remote Mode lets the app set it. The camera's dials stop working until you disconnect, and leaving Remote Mode returns every setting to the dial positions.
+remote	action	Use Remote Mode
+remote	held	Remote Mode on. The camera's dials are off until you disconnect.
+remote	refused	The camera could not switch to Remote Mode now. Try again.

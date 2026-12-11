@@ -21,6 +21,8 @@ import Foundation
 import OpenCineNikon
 
 import struct OpenCineCameraVocabulary.CaptureCodecColorChoices
+import enum OpenCineCameraVocabulary.ControlRefusal
+import enum OpenCineCameraVocabulary.RecordBlock
 
 /// PTP-IP initiator identity for Android; deliberately the *same* identity iOS presents.
 ///
@@ -262,6 +264,13 @@ private enum AndroidNikonZRControlFallback {
 }
 
 /// Exact camera-advertised values retained inside the Swift session.
+/// What a body's movie ISO list depends on (OpenCine #433).
+private struct AndroidISODomain: Equatable {
+    let fileType: String?
+    let baseISO: String?
+    let tones: [PTPPropertyCode: NikonMovieTone]
+}
+
 private struct AndroidRawControlCatalog: Sendable {
     var isComplete = false
     var screenSizes: [PTPCameraScreenSizeMode] = []
@@ -285,6 +294,8 @@ private struct AndroidRawControlCatalog: Sendable {
     var whiteBalanceTints: [(label: String, amberBlue: Int, greenMagenta: Int)] = []
     var vibrationReduction: [AndroidRawControlMode<UInt8>] = []
     var electronicVR: [AndroidRawControlMode<UInt8>] = []
+    /// Hi-Res Zoom Off / On from the body's descriptor; empty on bodies without it.
+    var hiResZoom: [AndroidRawControlMode<UInt8>] = []
     var stabilizationDescriptors: [PTPPropertyCode: NikonDescriptorEvidence] = [:]
     var allowsApertureFallback = false
     var apertureDescriptorProperty: PTPPropertyCode?
@@ -302,6 +313,15 @@ private struct AndroidRawControlCatalog: Sendable {
     /// Movie tones each per-codec tone property offers (`NikonMovieToneCapability`).
     var movieTones: [PTPPropertyCode: [NikonMovieTone]] = [:]
     var rawCompressions: [AndroidRawControlMode<UInt8>] = []
+    /// Focus Punch ladder from the `LiveViewZoomArea` descriptor (`NikonFocusPunch.ladder`).
+    var focusPunchSteps: [NikonFocusPunchStep] = []
+    /// EV labels each side lists (`NikonExposureCompensation`), kept across a side that rejects
+    /// its describe so the last read list survives a photo/video switch.
+    var exposureCompensations: [String] = []
+    var stillExposureCompensations: [String] = []
+    /// ISO values the body lists, low to high, keyed by the property that lists them: the movie
+    /// codec's (`ISOPickerPolicy.descriptorProperty`) and the photo ExposureIndexEx (OpenCine #433).
+    var isos: [PTPPropertyCode: [String]] = [:]
 
     func capabilities(
         properties: PTPCameraPropertySnapshot,
@@ -391,22 +411,30 @@ private struct AndroidRawControlCatalog: Sendable {
         } else {
             irisValues = []
         }
+        // The body's own ISO list for the codec, on any body (OpenCine #433); a ZR without one
+        // keeps its ladders and other bodies fail closed.
+        let isoDescriptor = isos[ISOPickerPolicy.descriptorProperty(codec: isoCodec ?? "")]
+            .flatMap { $0.isEmpty ? nil : $0 }
         let isoValues: [String]
-        if usesNikonZRFallbacks, isoCodec != nil {
-            if showsDualBaseCircuits {
-                switch properties.baseISO {
-                case "Low": isoValues = ISOPickerPolicy.lowBaseOptions
-                case "High": isoValues = ISOPickerPolicy.highBaseOptions
-                default:
-                    // Base circuit has not landed yet; keep the dual-base drum writable
-                    // with the full union so ISO is never padlock-grayed for a late D0xx.
-                    isoValues = ISOPickerPolicy.unifiedOptions
-                }
-            } else {
+        if usesNikonZRFallbacks, let isoCodec, showsDualBaseCircuits {
+            // The body lists only its active circuit; a list from before a base switch falls
+            // back to that circuit's ladder.
+            switch properties.baseISO {
+            case "Low":
+                isoValues = ISOPickerPolicy.options(
+                    codec: isoCodec, modeIndex: 0, advertised: isoDescriptor)
+            case "High":
+                isoValues = ISOPickerPolicy.options(
+                    codec: isoCodec, modeIndex: 1, advertised: isoDescriptor)
+            default:
+                // Base circuit has not landed yet; keep the dual-base drum writable
+                // with the full union so ISO is never padlock-grayed for a late D0xx.
                 isoValues = ISOPickerPolicy.unifiedOptions
             }
+        } else if isoCodec != nil, let isoDescriptor {
+            isoValues = isoDescriptor
         } else if usesNikonZRFallbacks {
-            // Codec short label not yet known; still expose the ZR ISO ladder.
+            // Codec or its list not yet known; still expose the ZR ISO ladder.
             isoValues = ISOPickerPolicy.unifiedOptions
         } else {
             isoValues = []
@@ -434,6 +462,7 @@ private struct AndroidRawControlCatalog: Sendable {
                 ?? properties.fileType.map(MonitorTextFormat.codecShortLabel),
             whiteBalanceTint: whiteBalanceTint,
             isoValues: isoValues,
+            stillIsoValues: isos[.exposureIndexEx] ?? [],
             shutterValues: activeShutterValues,
             irisValues: irisValues,
             whiteBalanceValues: uniqueLabels(whiteBalanceValues),
@@ -461,6 +490,7 @@ private struct AndroidRawControlCatalog: Sendable {
             electronicVR:
                 recognizedCodec.map(MonitorTextFormat.isRawCodec) == false
                 ? electronicVR.map(\.label) : [],
+            hiResZoom: hiResZoom.map(\.label),
             imageSizes: imageSizes,
             exposureModes: exposureModes.map(\.label),
             userModePrograms: userModePrograms.map(\.label),
@@ -468,6 +498,13 @@ private struct AndroidRawControlCatalog: Sendable {
             meteringModes: meteringModes.map(\.label),
             pictureControls: pictureControls.map(\.label),
             rawCompressions: rawCompressions.map(\.label),
+            focusPunchSteps: focusPunchSteps.map(\.label),
+            exposureCompensations: NikonExposureCompensation.options(
+                advertised: exposureCompensations, evStep: properties.exposureEVStep,
+                photography: false),
+            stillExposureCompensations: NikonExposureCompensation.options(
+                advertised: stillExposureCompensations, evStep: properties.exposureEVStep,
+                photography: true),
             codecBitDepths: codecBitDepthWireEntries,
             codecBitDepth: currentCodecBitDepthLabel(properties.fileType),
             movieTones: movieToneChoices(properties).colors.map(\.label),
@@ -679,6 +716,13 @@ public final class PTPIPClientSession: @unchecked Sendable {
     var commandTransactionDeadlineNanoseconds: UInt64 = 15_000_000_000
 
     private var androidPropertySnapshot = PTPCameraPropertySnapshot()
+    /// The property whose write the camera refused in the last `applyAndroidControl`, so
+    /// `controlRefusal(for:)` can tell a dial value or a Control lock from a mode refusal.
+    private var lastRefusedControlProperty: UInt32?
+    /// Remote mode the operator chose for this session (`holdRemoteMode`).
+    private var remoteModeHeld = false
+    /// Why the last record start was refused (`lastRecordRefusal`); guarded by the lifecycle lock.
+    private var recordRefusal: [RecordBlock] = []
     /// A drifted body clock found at bootstrap, waiting for the first poll tick that carries the
     /// shell's authoritative record state. See `CameraClockSync` for the policy and the reason
     /// the write is deferred.
@@ -743,6 +787,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// exclusive ownership of high-level camera-changing work.
     private let focusFrameCondition = NSCondition()
     private var latestLiveViewFocus: PTPLiveViewFocusInfo?
+    /// The camera magnifier's window the latest picture shows (Focus Punch), nil while the
+    /// picture is the whole frame. Guarded by `focusFrameCondition`, like the focus above.
+    private var latestZoomWindow: PTPLiveViewZoomWindow?
     private var focusFrameGeneration: UInt64 = 0
 
     /// Event-channel ownership. PTP-IP events arrive on their own TCP socket,
@@ -1872,8 +1919,14 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 return .transportFailed
             }
             let previousFileType = androidPropertySnapshot.fileType
+            let previousISODomain = androidISODomain
             androidPropertySnapshot = androidPropertySnapshot.applying(
                 property: property, data: data)
+            // A new codec, tone or base circuit lists other ISO values: re-read them before this
+            // readback returns rather than on the slow descriptor cadence (OpenCine #433).
+            if androidControlCatalog.isComplete, androidISODomain != previousISODomain {
+                androidISODescriptorsDue = true
+            }
             if property == .movieRecordScreenSize {
                 androidScreenSizeReadbackIsCurrent = true
             } else if property == .movieFileType,
@@ -1888,9 +1941,17 @@ public final class PTPIPClientSession: @unchecked Sendable {
             case .mediaModeActive, .mediaModeRequired:
                 return .mediaBusy
             case .operationRejected, .unsupportedProperty:
-                // A per-codec movie tone property is optional: a body without it keeps the tone
-                // unknown and must not degrade the whole refresh.
+                // Optional reads: a body without one keeps it unknown and must not degrade the
+                // whole refresh. They are a per-codec movie tone property, the movie AF speed
+                // settings, the magnifier (refused outside live view, Not_LiveView), the power
+                // zoom lens flag and Hi-Res Zoom (only some bodies and lenses answer), UserMode
+                // (only a body with U banks has it) and video exposure compensation (older
+                // bodies lack it).
                 return NikonMovieToneCapability.toneProperties.contains(property)
+                    || NikonMovieAutofocus.properties.contains(property)
+                    || property == .liveViewZoomArea
+                    || property == .lensTypeML || property == .hiResZoom
+                    || property == .userMode || property == .movieExposureBiasCompensation
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
@@ -2017,8 +2078,17 @@ public final class PTPIPClientSession: @unchecked Sendable {
             refreshAndroidMeteringDescriptor,
             refreshAndroidPictureControlDescriptor,
             refreshAndroidRawCompressionDescriptor,
+            // The magnifier: a body outside live view or without it rejects the describe.
+            refreshAndroidFocusPunchDescriptor,
             // Per-codec movie tone: bodies without these properties reject the describe.
             refreshAndroidMovieToneDescriptors,
+            // Hi-Res Zoom is a video menu item only some bodies have.
+            refreshAndroidHiResZoomDescriptor,
+            // Exposure compensation: the ZR rejects each side's property on the other side.
+            refreshAndroidExposureCompensationDescriptors,
+            // ISO lists: each movie property is refused in the other codec family, and bodies
+            // without them keep the ladders.
+            refreshAndroidISODescriptors,
         ]
         var result: AndroidCameraPropertyRefreshResult = .accepted
         for refresh in refreshers {
@@ -2329,6 +2399,52 @@ public final class PTPIPClientSession: @unchecked Sendable {
         }
     }
 
+    /// The EV values each side lists (0xD1AB video, 0x5010 photo), low to high, and the body's
+    /// step (0xD056) for the ladder of a side that lists none. Each read is optional: the ZR
+    /// refuses the photo property in video and the video one in photo, and older bodies lack them.
+    private func refreshAndroidExposureCompensationDescriptors() throws {
+        for photography in [false, true] {
+            let property = NikonExposureCompensation.property(photography: photography)
+            let labels: [String]
+            do {
+                labels = NikonExposureCompensation.labels(
+                    advertised: try descriptorEnumValues(property, valueByteCount: 2)
+                        .map { Int16(truncatingIfNeeded: $0) })
+            } catch let error as PTPIPClientSessionError
+                where androidDescriptorResult(for: error) == .unsupported
+            {
+                continue
+            }
+            if photography {
+                androidControlCatalog.stillExposureCompensations = labels
+            } else {
+                androidControlCatalog.exposureCompensations = labels
+            }
+        }
+        if let step = try? readProperty(.exposureEVStep) {
+            androidPropertySnapshot = androidPropertySnapshot.applying(
+                property: .exposureEVStep, data: step)
+        }
+    }
+
+    /// The movie ISO values the body lists for the active codec and the photo ISO values
+    /// (ExposureIndexEx), low to high. Each read is optional: the body refuses the movie property
+    /// of the other codec family, and a body without one keeps the ladders.
+    private func refreshAndroidISODescriptors() throws {
+        androidISODescriptorsDue = false
+        let codec = androidPropertySnapshot.fileType ?? ""
+        for property in [ISOPickerPolicy.descriptorProperty(codec: codec), .exposureIndexEx] {
+            do {
+                androidControlCatalog.isos[property] = ISOPickerPolicy.labels(
+                    advertised: try descriptorEnumValues(property, valueByteCount: 4))
+            } catch let error as PTPIPClientSessionError
+                where androidDescriptorResult(for: error) == .unsupported
+            {
+                androidControlCatalog.isos[property] = nil
+            }
+        }
+    }
+
     private func refreshAndroidPictureControlDescriptor() throws {
         androidControlCatalog.pictureControls = []
         let raw = try descriptorEnumValues(.activePicCtrlItem, valueByteCount: 2)
@@ -2347,6 +2463,13 @@ public final class PTPIPClientSession: @unchecked Sendable {
             let label = PTPCameraPropertyDecoders.rawCompression(value)
             return label.hasPrefix("0x") ? nil : label
         }
+    }
+
+    /// The Focus Punch ladder: the body's own zoom areas, one per magnification.
+    private func refreshAndroidFocusPunchDescriptor() throws {
+        androidControlCatalog.focusPunchSteps = []
+        let raw = try descriptorEnumValues(.liveViewZoomArea, valueByteCount: 2)
+        androidControlCatalog.focusPunchSteps = NikonFocusPunch.ladder(descriptorValues: raw)
     }
 
     private func refreshAndroidAudioSensitivityDescriptor() throws {
@@ -2402,6 +2525,15 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 guard value == 0 || value == 1 else { return nil }
                 return PTPCameraPropertyDecoders.onOffLabel(value)
             }
+        }
+    }
+
+    /// Hi-Res Zoom's Off / On domain. No ZR fallback: a body that does not describe it has none.
+    private func refreshAndroidHiResZoomDescriptor() throws {
+        androidControlCatalog.hiResZoom = []
+        let raw = try descriptorEnumValues(.hiResZoom, valueByteCount: 1)
+        androidControlCatalog.hiResZoom = uniqueUInt8Modes(raw) { value in
+            value <= 1 ? NikonHiResZoom.label(raw: value) : nil
         }
     }
 
@@ -2705,11 +2837,19 @@ public final class PTPIPClientSession: @unchecked Sendable {
     private func androidPropertyReadback(
         result: AndroidCameraPropertyRefreshResult
     ) -> AndroidCameraPropertyReadback {
-        AndroidCameraPropertyReadback(
+        // Every refresh path returns here, after its own follow-up reads (a codec change rebuilds
+        // the screen sizes first), so the ISO lists a property read made stale land in this one.
+        if androidISODescriptorsDue, result != .transportFailed, result != .mediaBusy {
+            try? refreshAndroidISODescriptors()
+        }
+        return AndroidCameraPropertyReadback(
             result: result,
             properties: androidPropertySnapshot,
             storage: androidStorageInfo,
             storageSlots: androidStorageSlots,
+            recordBlocks: androidPropertySnapshot.movieRecProhibition.map {
+                NikonRecordProhibition.blocks($0, cameraName: modelName)
+            },
             controls: androidControlCatalog.capabilities(
                 properties: androidPropertySnapshot,
                 whiteBalanceTint: androidWhiteBalanceTint,
@@ -2800,9 +2940,68 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// The transaction executor serializes this with live-view frame reads,
     /// so the command runs at a safe protocol boundary rather than racing a
     /// `GetLiveViewImageEx` read on the shared command socket.
+    ///
+    /// A refused start reads MovieRecProhibitionCondition (`0xD0A4`) right after, while live
+    /// view still runs, and keeps the decoded reason in ``lastRecordRefusal``.
     public func startRecording() throws {
-        try performRecordingCommand(.startMovieRecInCard)
+        do {
+            try startMovieRecordingInCard()
+            setLastRecordRefusal([])
+        } catch PTPIPClientSessionError.operationRejected(let operation, let response) {
+            let raw = try? readProperty(.movieRecProhibitionCondition)
+            setLastRecordRefusal(
+                NikonRecordProhibition.startRefusal(
+                    response: response,
+                    prohibition: raw.flatMap {
+                        $0.count >= 4 ? ByteCoding.readUInt32LE(Array($0), at: 0) : nil
+                    },
+                    cameraName: modelName))
+            throw PTPIPClientSessionError.operationRejected(operation, response)
+        }
     }
+
+    /// `StartMovieRecInCard` under the command lifecycle lock. The body refuses to record while
+    /// magnified (MovieRecProhibitionCondition bit 12), so Focus Punch exits first; a body that is
+    /// still settling gets one more try.
+    private func startMovieRecordingInCard() throws {
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        guard !isMediaModeActive else {
+            throw PTPIPClientSessionError.mediaModeActive
+        }
+        focusFrameCondition.lock()
+        let magnified = latestZoomWindow != nil
+        latestZoomWindow = nil
+        focusFrameCondition.unlock()
+        guard magnified else {
+            try transactExpectingOK(.startMovieRecInCard)
+            return
+        }
+        try? writeCameraProperty(NikonFocusPunch.exitWrite)
+        do {
+            try transactExpectingOK(.startMovieRecInCard)
+        } catch PTPIPClientSessionError.operationRejected {
+            Thread.sleep(forTimeInterval: 0.3)
+            try transactExpectingOK(.startMovieRecInCard)
+        }
+    }
+
+    /// Why the camera refused the last record start, most actionable first; empty once a start
+    /// is accepted.
+    public var lastRecordRefusal: [RecordBlock] {
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        return recordRefusal
+    }
+
+    private func setLastRecordRefusal(_ blocks: [RecordBlock]) {
+        commandLifecycleLock.lock()
+        recordRefusal = blocks
+        commandLifecycleLock.unlock()
+    }
+
+    /// The body's model as DeviceInfo names it, or the discovery name before DeviceInfo.
+    private var modelName: String { identity.model.isEmpty ? identity.cameraName : identity.model }
 
     /// Stops movie recording with Nikon's `EndMovieRec` operation.
     public func stopRecording() throws {
@@ -2870,9 +3069,60 @@ public final class PTPIPClientSession: @unchecked Sendable {
             try writeCameraProperty(
                 PTPCameraPropertyWrite(
                     property: .burstNumber, data: Data(ByteCoding.uint16LE(65535))))
-        } else {
+        } else if !remoteModeHeld {
             try transactExpectingOK(.changeCameraMode, parameters: [0])
         }
+    }
+
+    /// True once the operator chose remote mode for this session (`holdRemoteMode`).
+    public var holdsRemoteMode: Bool {
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        return remoteModeHeld
+    }
+
+    /// Enters remote mode and holds it until the session closes, so the app owns the values a
+    /// dial body keeps on its dials in PC camera mode (`NikonPCCameraMode`). Leaving remote mode
+    /// returns every host-set value to the dial positions, so while it is held a burst bracket
+    /// closing sends nothing. Throws the camera's refusal (Change_CameraMode_Failed while it
+    /// releases or focuses, Access_Denied while it records) and then holds nothing. Swift twin of
+    /// `NativeCameraSession.holdRemoteMode`.
+    public func holdRemoteMode() throws {
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        guard !isMediaModeActive else {
+            throw PTPIPClientSessionError.mediaModeActive
+        }
+        try transactExpectingOK(.changeCameraMode, parameters: [1])
+        remoteModeHeld = true
+    }
+
+    /// The operator-facing reason a failed `applyControl` names, or nil when the camera gave no
+    /// answer (a lost link or a local precondition). Access_Denied reads as the body's Control
+    /// lock only when the lock readback is on, and as a dial value only on a body that keeps the
+    /// refused property on its dial in PC camera mode while remote mode is not held.
+    public func controlRefusal(for error: any Error) -> ControlRefusal? {
+        guard case PTPIPClientSessionError.operationRejected(_, let response) = error else {
+            return nil
+        }
+        commandLifecycleLock.lock()
+        let property = lastRefusedControlProperty
+        let held = remoteModeHeld
+        let locked = androidPropertySnapshot.shutterLocked == true
+        commandLifecycleLock.unlock()
+        let shutterProperties: Set<UInt32> = [
+            PTPPropertyCode.movieShutterSpeed.rawValue, PTPPropertyCode.movieShutterAngle.rawValue,
+        ]
+        let dialOwned =
+            !held
+            && property.map {
+                NikonPCCameraMode.isDialOwned(
+                    $0, cameraName: identity.model.isEmpty ? identity.cameraName : identity.model)
+            } == true
+        return ControlRefusal(
+            nikonResponse: response,
+            controlLockEngaged: locked && property.map(shutterProperties.contains) == true,
+            dialOwned: dialOwned)
     }
 
     // MARK: - Android live-view configuration
@@ -2960,8 +3210,14 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 String(describing: control), label)
         }
         for write in writes {
-            try writeCameraProperty(write)
+            do {
+                try writeCameraProperty(write)
+            } catch {
+                lastRefusedControlProperty = write.property.rawValue
+                throw error
+            }
         }
+        lastRefusedControlProperty = nil
         try confirmAndroidControlWrites(writes, control: control, label: label)
         if control == .shutterMode {
             // The ZR exposes the full value enum only for the active shutter
@@ -2986,6 +3242,17 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// selected codec does not advertise. A failed refresh clears this one domain and withholds
     /// the active selection until a valid D0A0 readback arrives, so the UI fails closed rather
     /// than reusing stale modes.
+    /// Set when a property read changed what the movie ISO list depends on.
+    private var androidISODescriptorsDue = false
+
+    /// What the body's movie ISO list depends on: codec, tone and base circuit.
+    private var androidISODomain: AndroidISODomain {
+        AndroidISODomain(
+            fileType: androidPropertySnapshot.fileType,
+            baseISO: androidPropertySnapshot.baseISO,
+            tones: androidPropertySnapshot.movieTones)
+    }
+
     private func refreshAndroidScreenSizeAfterCodecChange() -> AndroidCameraPropertyRefreshResult {
         androidScreenSizeReadbackIsCurrent = false
         do {
@@ -3053,7 +3320,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
             }
         }
         switch control {
-        case .iso, .isoAuto, .focusMode:
+        case .iso, .isoAuto, .focusMode, .exposureCompensation, .stillExposureCompensation:
             return sharedControlWrites(control, label: label)
         case .shutter:
             if let write = shutterDescriptorWrite(label: label) {
@@ -3204,6 +3471,14 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 label: label,
                 modes: androidControlCatalog.electronicVR,
                 property: .electronicVR)
+        case .focusPunch:
+            return NikonFocusPunch.step(label: label, in: androidControlCatalog.focusPunchSteps)
+                .map { [NikonFocusPunch.write($0)] } ?? []
+        case .hiResZoom:
+            return uint8DescriptorWrite(
+                label: label,
+                modes: androidControlCatalog.hiResZoom,
+                property: .hiResZoom)
         case .movieTone:
             guard
                 let raw = PTPCameraPropertyDecoders.fileTypeMode(
@@ -3214,6 +3489,10 @@ public final class PTPIPClientSession: @unchecked Sendable {
             else { return [] }
             return [write]
         case .exposureMode:
+            return sharedControlWrites(control, label: label)
+        case .movieAFSpeed, .movieAFSpeedApply, .movieAFTrackingSensitivity:
+            // Fixed spec ladders on every Z body. The body refuses them during a take; the
+            // shells lock these pickers then (`NikonMovieAutofocus.isWritable`).
             return sharedControlWrites(control, label: label)
         case .stillShutter:
             // Prefer the exact camera-advertised raw for the label (the stills
@@ -3327,9 +3606,14 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .codec: androidControlCatalog.codecWriteLabels
         case .vibrationReduction: capabilities.vibrationReduction
         case .electronicVR: capabilities.electronicVR
+        case .hiResZoom: capabilities.hiResZoom
         case .movieTone: capabilities.movieToneEditable ? capabilities.movieTones : []
-        case .exposureMode: []
-        case .stillISO, .stillISOAuto, .stillShutter, .stillIris, .stillDrive,
+        case .movieAFSpeed: NikonMovieAutofocus.speedOptions
+        case .movieAFSpeedApply: NikonMovieAutofocus.applyOptions
+        case .movieAFTrackingSensitivity: NikonMovieAutofocus.trackingSensitivityOptions
+        case .focusPunch: capabilities.focusPunchSteps
+        case .exposureMode, .exposureCompensation: []
+        case .stillExposureCompensation, .stillISO, .stillISOAuto, .stillShutter, .stillIris, .stillDrive,
             .stillFocusMode, .stillFocusArea, .stillFocusSubject, .stillMeter,
             .stillImageArea, .stillImageSize, .stillQuality, .stillRawCompression,
             .stillUserModeProgram, .stillPictureControl:
@@ -3596,6 +3880,23 @@ public final class PTPIPClientSession: @unchecked Sendable {
         return .refused(.deviceBusy)
     }
 
+    /// Starts the power zoom toward `direction` at a menu `speed`, or stops it when `direction` is
+    /// nil (`PowerZoomDrive` 0x9464). OK only says a PZ lens is mounted; `FocalLength` shows the
+    /// motion. A refusal throws `operationRejected`. [verify-on-HW]
+    public func powerZoom(_ direction: NikonPowerZoomDirection?, speed: Int) throws {
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        guard !isMediaModeActive else {
+            throw PTPIPClientSessionError.mediaModeActive
+        }
+        let result = try executeTransaction(
+            .powerZoomDrive, parameters: NikonPowerZoom.parameters(direction, speed: speed))
+        guard result.operationResponse.responseCode == .ok else {
+            throw PTPIPClientSessionError.operationRejected(
+                .powerZoomDrive, result.operationResponse.responseCode)
+        }
+    }
+
     /// Cancels the current prepared run before any command lock is acquired.
     public func requestActiveFocusRackStop() {
         focusRackRuns.requestStopCurrent()
@@ -3740,18 +4041,26 @@ public final class PTPIPClientSession: @unchecked Sendable {
 
     /// Moves the live-view AF area through Nikon `ChangeAfArea` while keeping
     /// coordinates semantic at the JNI boundary. The operation carries exactly
-    /// two UINT32 parameters and no host-to-camera payload.
-    public func changeAfArea(x: UInt32, y: UInt32) throws {
+    /// two UINT32 parameters and no host-to-camera payload. `style` is the operator's touch
+    /// focus setting, which decides whether the tap also drives autofocus.
+    public func changeAfArea(x: UInt32, y: UInt32, style: NikonTouchFocusStyle = .auto) throws {
         commandLifecycleLock.lock()
         defer { commandLifecycleLock.unlock() }
         guard !isMediaModeActive else {
             throw PTPIPClientSessionError.mediaModeActive
         }
+        // While magnified, the point is on the magnified picture: map it back to the frame.
+        focusFrameCondition.lock()
+        let window = latestZoomWindow
+        focusFrameCondition.unlock()
+        let point = window.map { $0.wholePoint(x: Int(x), y: Int(y)) }
+        let wholeX = point.map { UInt32($0.x) } ?? x
+        let wholeY = point.map { UInt32($0.y) } ?? y
         // A body mid-AF/mid-release answers busy for a beat; bounded retries
         // before giving up, like iOS servicing taps at tolerant safe points.
         for attempt in 0..<4 {
             do {
-                try changeAfAreaTransaction(x: x, y: y)
+                try changeAfAreaTransaction(x: wholeX, y: wholeY)
                 break
             } catch let error as PTPIPClientSessionError {
                 guard attempt < 3,
@@ -3781,7 +4090,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
             selector: androidPropertySnapshot.captureSelector)
         if StillCapturePolicy.focusPointNeedsAutofocusDrive(
             focusMode: androidPropertySnapshot.activeFocusMode(photography: photography),
-            photography: photography)
+            photography: photography, style: style)
         {
             _ = try? transactExpectingOK(.afDrive)
             for _ in 0..<4 {
@@ -4598,6 +4907,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
         do {
             focusFrameCondition.lock()
             latestLiveViewFocus = nil
+            latestZoomWindow = nil
             focusFrameGeneration = 0
             focusFrameCondition.unlock()
             try transactExpectingOK(.startLiveView)
@@ -4716,6 +5026,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 watchdog.recordGoodFrame(at: Date(), signature: LiveFrameSignature.of(frame.jpeg))
                 focusFrameCondition.lock()
                 latestLiveViewFocus = frame.focus
+                latestZoomWindow = frame.zoomWindow
                 focusFrameGeneration &+= 1
                 focusFrameCondition.broadcast()
                 focusFrameCondition.unlock()
