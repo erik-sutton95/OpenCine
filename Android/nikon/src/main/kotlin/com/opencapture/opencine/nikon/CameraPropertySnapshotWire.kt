@@ -116,6 +116,7 @@ object CameraPropertySnapshotWire {
             audioInput = value.optionalString("audioInput"),
             audioSensitivity = value.optionalString("audioSensitivity"),
             audio32BitFloat = value.optionalString("audio32BitFloat"),
+            movieRecordSlot = value.optionalString("movieRecordSlot"),
             vibrationReduction = value.optionalString("vibrationReduction"),
             electronicVr = value.optionalString("electronicVr"),
             powerZoomLens = value.optionalBoolean("powerZoomLens"),
@@ -135,6 +136,7 @@ object CameraPropertySnapshotWire {
             rawCompression = value.optionalString("rawCompression"),
             userModeProgram = value.optionalString("userModeProgram"),
             pictureControl = value.optionalString("pictureControl"),
+            moviePictureControl = value.optionalString("moviePictureControl"),
             evIndicatorSixths = value.optionalInt("evIndicatorSixths"),
             evIndicatorLit = value.optionalBoolean("evIndicatorLit"),
             recordBlocks = value.optionalString("recordBlocks")?.let(::recordBlocks),
@@ -155,6 +157,7 @@ object CameraPropertySnapshotWire {
                     windFilters = value.options("options.windFilter"),
                     attenuators = value.options("options.attenuator"),
                     audio32BitFloat = value.options("options.audio32BitFloat"),
+                    movieRecordSlots = value.options("options.movieRecordSlot"),
                     baseIso = value.options("options.baseIso"),
                     shutterModes = value.options("options.shutterMode"),
                     shutterLocks = value.options("options.shutterLock"),
@@ -394,9 +397,11 @@ object CameraPropertySnapshotWire {
     private fun Map<String, String>.recordingFormats(key: String): List<NikonRecordingFormatPresentation> =
         options(key).mapNotNull { entry ->
             val parts = entry.split(FIELD_SEPARATOR)
-            if (parts.size != 4 || parts[0].isBlank()) null else
+            // Five fields since the exact pixel size joined; a four-field entry has none.
+            if (parts.size !in 4..5 || parts[0].isBlank()) null else
                 NikonRecordingFormatPresentation(parts[0], parts[1].takeIf(String::isNotBlank),
-                    parts[2].takeIf(String::isNotBlank), parts[3].takeIf(String::isNotBlank))
+                    parts[2].takeIf(String::isNotBlank), parts[3].takeIf(String::isNotBlank),
+                    parts.getOrNull(4)?.takeIf(String::isNotBlank))
         }
 
     /** Record separator between the fields of one `options.codecBitDepth` entry. */

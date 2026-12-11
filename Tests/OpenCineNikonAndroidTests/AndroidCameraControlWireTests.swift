@@ -64,6 +64,7 @@ struct AndroidCameraControlWireTests {
         #expect(AndroidCameraControlWire.control(selector: 82) == .timecodeDropFrame)
         #expect(AndroidCameraControlWire.control(selector: 83) == .timecodeOrigin)
         #expect(AndroidCameraControlWire.control(selector: 84) == nil)
+        #expect(AndroidCameraControlWire.control(selector: 70) == .movieRecordSlot)
     }
 
     @Test func touchFocusStyleCrossesJNIAsItsKotlinOrdinal() {

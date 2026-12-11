@@ -93,15 +93,18 @@ fun MonitorInteractivePicture(source: Any, width: Float, height: Float, modifier
  * edge, a pinch or pan anywhere on the canvas moves it, and its edge stops at the canvas edge. The
  * picture keeps its frame-sized node: zoom is a transform of the one view, never a redraw.
  * [onTransform] reports the zoom; [visiblePictureRect][MonitorPlaybackZoom.visiblePictureRect] of it
- * is where the picture is seen.
+ * is where the picture is seen. [onPageSwipe] hears a sideways swipe made at 1x ([MonitorPhotoPageSwipe]).
  */
 @Composable
 fun MonitorInteractivePicture(source: Any, canvasWidth: Float, canvasHeight: Float, feed: MonitorRect,
     modifier: Modifier = Modifier, maximumZoom: Float = MonitorPlaybackZoom.MAX_SCALE, enabled: Boolean = true,
     onTransform: (MonitorPlaybackZoom) -> Unit = {},
     contentDescription: String? = null,
+    onPageSwipe: ((MonitorPhotoPageSwipe) -> Unit)? = null,
     picture: @Composable BoxScope.() -> Unit,
 ) {
+    val latestPageSwipe by rememberUpdatedState(onPageSwipe)
+    val pages = onPageSwipe != null
     var zoom by remember(source) { mutableStateOf(MonitorPlaybackZoom(maximumScale = maximumZoom)) }
     LaunchedEffect(source, feed.width, feed.height, canvasWidth, canvasHeight, enabled) {
         zoom = zoom.endGesture(canvasWidth, canvasHeight, pictureWidth = feed.width, pictureHeight = feed.height)
@@ -137,7 +140,7 @@ fun MonitorInteractivePicture(source: Any, canvasWidth: Float, canvasHeight: Flo
         }
         // The gesture well spans the canvas; at 1x it answers only on the picture's frame.
         Box(Modifier.fillMaxSize().then(accessibility)
-            .pointerInput(source, feed, canvasWidth, canvasHeight, enabled) {
+            .pointerInput(source, feed, canvasWidth, canvasHeight, enabled, pages) {
                 if (!enabled) return@pointerInput
                 detectMonitorPlaybackVideoGestures(isReady = { enabled }, isZoomed = { zoom.isZoomed },
                     config = MonitorPlaybackGestureConfig(enableTap = false, enableScrub = false, enableSwipe = false),
@@ -152,7 +155,8 @@ fun MonitorInteractivePicture(source: Any, canvasWidth: Float, canvasHeight: Flo
                     onPinchEnd = { zoom = zoom.endPinch(canvasWidth, canvasHeight, pictureWidth = feed.width, pictureHeight = feed.height) },
                     onPan = { zoom = zoom.panChangedBounded(it.x, it.y, canvasWidth, canvasHeight,
                         pictureWidth = feed.width, pictureHeight = feed.height) },
-                    onPanEnd = { zoom = zoom.endPan(canvasWidth, canvasHeight, pictureWidth = feed.width, pictureHeight = feed.height) })
+                    onPanEnd = { zoom = zoom.endPan(canvasWidth, canvasHeight, pictureWidth = feed.width, pictureHeight = feed.height) },
+                    onPageSwipe = if (pages) { page -> latestPageSwipe?.invoke(page) } else null)
             })
     }
 }

@@ -67,6 +67,27 @@ public enum AndroidPTPIPInitiator {
     }
 #endif
 
+/// Whether the custom Picture Control names need reading again: true for a new session and
+/// after a `PictureControlAdjustChanged` event. Set from the event thread, taken by the command
+/// thread; hence the lock.
+final class PictureControlNamesState: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stale = true
+    func markStale() {
+        lock.lock()
+        stale = true
+        lock.unlock()
+    }
+    /// Returns whether the names were stale and clears the flag.
+    func takeStale() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let was = stale
+        stale = false
+        return was
+    }
+}
+
 /// Errors surfaced by the facade's PTP-IP session layer.
 public enum PTPIPClientSessionError: Error, LocalizedError, Equatable {
     case connectionFailed(String)
@@ -286,6 +307,7 @@ private struct AndroidRawControlCatalog: Sendable {
     var windFilters: [AndroidRawControlMode<UInt8>] = []
     var attenuators: [AndroidRawControlMode<UInt8>] = []
     var audio32BitFloat: [AndroidRawControlMode<UInt8>] = []
+    var movieRecordSlots: [AndroidRawControlMode<UInt8>] = []
     var shutterAngles: [AndroidRawControlMode<UInt32>] = []
     var shutterSpeeds: [AndroidRawControlMode<UInt32>] = []
     var baseISO: [AndroidRawControlMode<UInt8>] = []
@@ -366,11 +388,7 @@ private struct AndroidRawControlCatalog: Sendable {
             // Camera is the source of truth: always surface the live packing even when it is not
             // (yet) in the enum list. Label from the raw bytes so body-side dial changes appear
             // immediately; write path still only uses camera-advertised catalog packs (iOS).
-            let size = PTPCameraPropertyDecoders.screenSize(raw)
-            let base = MonitorTextFormat.resolutionLabel(
-                pixelWidth: size.width,
-                pixelHeight: size.height,
-                frameRate: Double(size.fps))
+            let base = PTPCameraPropertyDecoders.screenSize(raw).modeLabel
             resolutionFrameRate = NikonZRRawCropPresentation.label(
                 baseLabel: base,
                 rawScreenSize: raw,
@@ -474,6 +492,7 @@ private struct AndroidRawControlCatalog: Sendable {
             windFilters: windFilters.map(\.label),
             attenuators: attenuators.map(\.label),
             audio32BitFloat: audio32BitFloat.map(\.label),
+            movieRecordSlots: movieRecordSlots.map(\.label),
             baseISO: showsDualBaseCircuits ? baseISO.map(\.label) : [],
             shutterModes: shutterModes.map(\.label),
             shutterLocks: shutterLocks.map(\.label),
@@ -723,6 +742,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
     private var remoteModeHeld = false
     /// Why the last record start was refused (`lastRecordRefusal`); guarded by the lifecycle lock.
     private var recordRefusal: [RecordBlock] = []
+    /// Custom Picture Control names per menu (#455), read once per connection and again after a
+    /// `PictureControlAdjustChanged` event.
+    private var androidPictureControlNames = NikonPictureControlNames()
+    private var androidMoviePictureControlNames = NikonPictureControlNames()
+    private let androidPictureControlNamesState = PictureControlNamesState()
     /// A drifted body clock found at bootstrap, waiting for the first poll tick that carries the
     /// shell's authoritative record state. See `CameraClockSync` for the policy and the reason
     /// the write is deferred.
@@ -1913,6 +1937,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
     private func refreshAndroidProperty(
         _ property: PTPPropertyCode
     ) -> AndroidCameraPropertyRefreshResult {
+        if property == .activePicCtrlItem || property == .movieActivePicCtrlItem {
+            refreshAndroidPictureControlNamesIfStale()
+        }
         do {
             let data = try readProperty(property)
             guard property != .movieRecordScreenSize || data.count >= 8 else {
@@ -1950,13 +1977,19 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 // settings, the magnifier (refused outside live view, Not_LiveView), the power
                 // zoom lens flag and Hi-Res Zoom (only some bodies and lenses answer), UserMode
                 // (only a body with U banks has it), video exposure compensation (older bodies
-                // lack it) and the timecode settings.
+                // lack it), the timecode settings, the video card slot (Z fc has none), each
+                // stills AF-area property (a first-generation body has only 0x501C, every later
+                // one only 0xD05D) and the video Picture Control (older bodies lack it, and ZR
+                // refuses it with N-Log, HLG and R3D NE).
                 return NikonMovieToneCapability.toneProperties.contains(property)
                     || NikonMovieAutofocus.properties.contains(property)
                     || property == .liveViewZoomArea
                     || property == .lensTypeML || property == .hiResZoom
                     || property == .userMode || property == .movieExposureBiasCompensation
                     || NikonTimecodeSettings.properties.contains(property)
+                    || property == .movieRecordDestination
+                    || property == .focusMeteringMode || property == .stillFocusMeteringMode
+                    || property == .movieActivePicCtrlItem
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
@@ -1999,10 +2032,13 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 try? writeCameraProperty(
                     PTPCameraPropertyWrite(property: .activeSlot, data: Data(value)))
             }
-            // The single-card readout is the stills card in photo mode; otherwise it keeps
-            // the camera's enumeration-first card, independent of the display sort.
+            // The single-card readout is the stills card in photo mode and the video card in
+            // video; otherwise it keeps the camera's enumeration-first card, independent of the
+            // display sort.
             androidStorageInfo =
-                (androidPropertySnapshot.captureSelector == .photo ? readout.stillsCard?.info : nil)
+                readout.readoutCard(
+                    photo: androidPropertySnapshot.captureSelector == .photo,
+                    movieRecordSlot: androidPropertySnapshot.movieRecordSlot)?.info
                 ?? enumerated.first?.info
             androidLastStorageRefreshAt = Date()
             return .accepted
@@ -2094,6 +2130,8 @@ public final class PTPIPClientSession: @unchecked Sendable {
             // ISO lists: each movie property is refused in the other codec family, and bodies
             // without them keep the ladders.
             refreshAndroidISODescriptors,
+            // The video card slot: the Z fc has no such property and rejects the describe.
+            refreshAndroidMovieRecordSlotDescriptor,
         ]
         var result: AndroidCameraPropertyRefreshResult = .accepted
         for refresh in refreshers {
@@ -2197,16 +2235,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
     }
 
     private static func screenSizeMode(raw: UInt64) -> PTPCameraScreenSizeMode? {
-        let size = PTPCameraPropertyDecoders.screenSize(raw)
-        guard size.width >= 640, size.width <= 8_192, size.height >= 360,
-            size.height <= 5_000, size.fps >= 1, size.fps <= 240
-        else { return nil }
-        return PTPCameraScreenSizeMode(
-            raw: raw,
-            label: MonitorTextFormat.resolutionLabel(
-                pixelWidth: size.width,
-                pixelHeight: size.height,
-                frameRate: Double(size.fps)))
+        PTPCameraPropertyDecoders.screenSizeMode(raw: raw)
     }
 
     private func refreshAndroidFileTypeDescriptor() throws {
@@ -2311,16 +2340,22 @@ public final class PTPIPClientSession: @unchecked Sendable {
     private func refreshAndroidFocusAreaDescriptor() throws {
         androidControlCatalog.focusAreas = []
         let photography = androidPrefersPhotographyChrome
+        // A first-generation body describes its stills AF areas on 0x501C.
+        let firstGeneration = androidPropertySnapshot.stillFocusAreaProperty == .focusMeteringMode
         androidControlCatalog.focusAreas = try descriptorModesWithZRFallback(
             fallback: AndroidNikonZRControlFallback.focusAreas
         ) {
             let raw = try descriptorEnumValues(
-                photography ? .stillFocusMeteringMode : .movieFocusMeteringMode,
+                photography
+                    ? (firstGeneration ? .focusMeteringMode : .stillFocusMeteringMode)
+                    : .movieFocusMeteringMode,
                 valueByteCount: 2)
             return uniqueUInt16Modes(raw) { value in
                 let label =
                     photography
-                    ? PTPCameraPropertyDecoders.stillFocusArea(value)
+                    ? (firstGeneration
+                        ? PTPCameraPropertyDecoders.firstGenerationStillFocusArea(value)
+                        : PTPCameraPropertyDecoders.stillFocusArea(value))
                     : PTPCameraPropertyDecoders.movieFocusArea(value)
                 return label.hasPrefix("0x") ? nil : label
             }
@@ -2539,6 +2574,15 @@ public final class PTPIPClientSession: @unchecked Sendable {
         let raw = try descriptorEnumValues(.hiResZoom, valueByteCount: 1)
         androidControlCatalog.hiResZoom = uniqueUInt8Modes(raw) { value in
             value <= 1 ? NikonHiResZoom.label(raw: value) : nil
+        }
+    }
+
+    /// The video slots the body offers (`MovieRecordDestination`), labelled "Slot 1" / "Slot 2".
+    private func refreshAndroidMovieRecordSlotDescriptor() throws {
+        androidControlCatalog.movieRecordSlots = []
+        let raw = try descriptorEnumValues(.movieRecordDestination, valueByteCount: 1)
+        androidControlCatalog.movieRecordSlots = uniqueUInt8Modes(raw) { value in
+            NikonCardSlots.movieRecordSlot(raw: value).map(NikonCardSlots.label(slot:))
         }
     }
 
@@ -2859,8 +2903,45 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 properties: androidPropertySnapshot,
                 whiteBalanceTint: androidWhiteBalanceTint,
                 isScreenSizeReadbackCurrent: androidScreenSizeReadbackIsCurrent,
-                usesNikonZRFallbacks: usesNikonZRFallbacks)
+                usesNikonZRFallbacks: usesNikonZRFallbacks),
+            pictureControlNames: androidPictureControlNames,
+            moviePictureControlNames: androidMoviePictureControlNames
         )
+    }
+
+    /// Reads both menus' custom Picture Control names (`GetPicCtrlDataList`, else
+    /// `GetPicCtrlData` per slot) when an event or a new connection made them stale. A body
+    /// that answers neither keeps its numbered labels.
+    private func refreshAndroidPictureControlNamesIfStale() {
+        guard androidPictureControlNamesState.takeStale() else { return }
+        androidPictureControlNames = readAndroidPictureControlNames(video: false)
+        androidMoviePictureControlNames = readAndroidPictureControlNames(video: true)
+    }
+
+    private func readAndroidPictureControlNames(video: Bool) -> NikonPictureControlNames {
+        let menu: UInt32 = video ? 1 : 0
+        // The probed DeviceInfo operations; empty (unknown) tries the list op anyway.
+        let policy = ZCameraOperationPolicy(operations: mediaTransferOperations)
+        if !policy.isKnown || policy.supports(.getPicCtrlDataList),
+            let result = try? transactExpectingOK(
+                .getPicCtrlDataList, parameters: [0xFFFF_FFFF, menu], dataPhase: .dataIn),
+            let names = NikonPictureControlNames.parseList(result.data)
+        {
+            return names
+        }
+        guard policy.supports(.getPicCtrlData) else { return NikonPictureControlNames() }
+        var names: [UInt16: String] = [:]
+        for item in NikonPictureControlNames.customItems {
+            // p2 0 = current values; the menu parameter is optional, so photo leaves it out.
+            let parameters = [UInt32(item), 0] + (video ? [menu] : [])
+            guard
+                let result = try? transactExpectingOK(
+                    .getPicCtrlData, parameters: parameters, dataPhase: .dataIn),
+                let name = NikonPictureControlNames.registrationName(inDataSet: result.data)
+            else { continue }
+            names[item] = name
+        }
+        return NikonPictureControlNames(names: names)
     }
 
     /// Preserves the most useful non-terminal reason while a bootstrap carries
@@ -3472,6 +3553,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 modes: androidControlCatalog.windFilters,
                 property: .movWindNoiseReduction)
             return writes.isEmpty ? sharedControlWrites(control, label: label) : writes
+        case .movieRecordSlot:
+            return uint8DescriptorWrite(
+                label: label,
+                modes: androidControlCatalog.movieRecordSlots,
+                property: .movieRecordDestination)
         case .attenuator:
             let writes = uint8DescriptorWrite(
                 label: label,
@@ -3614,8 +3700,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
             .stillFocusSubject, .stillMeter, .stillImageSize, .stillQuality,
             .stillRawCompression, .stillUserModeProgram, .stillPictureControl:
             // Stills writes ride the shared-core label encoders (the same
-            // byte policy iOS queues); the body stays the final authority.
-            return sharedControlWrites(control, label: label)
+            // byte policy iOS queues); the body stays the final authority. A named custom
+            // Picture Control writes as its slot.
+            let encoded =
+                control == .stillPictureControl ? androidPictureControlNames.numbered(label) : label
+            return sharedControlWrites(control, label: encoded)
         }
     }
 
@@ -3677,6 +3766,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .windFilter: capabilities.windFilters
         case .attenuator: capabilities.attenuators
         case .audio32BitFloat: capabilities.audio32BitFloat
+        case .movieRecordSlot: capabilities.movieRecordSlots
         case .baseISO: capabilities.baseISO
         case .shutterMode: capabilities.shutterModes
         case .shutterLock: capabilities.shutterLocks
@@ -4471,8 +4561,15 @@ public final class PTPIPClientSession: @unchecked Sendable {
         // Share the sink with the GetEventEx capture poll (see `pollDeviceEvents`) so both
         // channels route through one path; cleared in `finishEventDrain` before the listener
         // is released.
+        // A renamed, registered or deleted custom Picture Control (`0xC10B`) makes the stored
+        // names stale; the next Picture Control read fetches them again.
+        let namesState = androidPictureControlNamesState
+        let deliver: @Sendable (PTPEvent) -> Void = { event in
+            if event.eventCode == .pictureControlAdjustChanged { namesState.markStale() }
+            onEvent(event)
+        }
         deviceEventSinkLock.lock()
-        deviceEventSink = onEvent
+        deviceEventSink = deliver
         deviceEventSinkLock.unlock()
 
         // The instant review reads the new object's handle from `ObjectAdded` on either
@@ -4482,7 +4579,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
             runEventDrain(
                 onEvent: { event in
                     reviewTracker.note(event)
-                    onEvent(event)
+                    deliver(event)
                 },
                 onEnded: onEnded)
         }

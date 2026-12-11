@@ -22,6 +22,8 @@ public struct MonitorPlaybackInteractionOptions: Equatable, Sendable {
 /// Transient picture geometry. It has no native player or transport state.
 public struct MonitorPlaybackZoom: Equatable, Sendable {
     public static let maxScale: CGFloat = 4
+    /// A still zooms twice as far as a moving picture, so a 45 MP frame reaches its own pixels.
+    public static let stillMaxScale: CGFloat = 8
     public let maximumScale: CGFloat
     public private(set) var scale: CGFloat = 1
     public private(set) var offset: CGSize = .zero
@@ -206,6 +208,32 @@ public enum MonitorPlaybackChromeSwipe: Equatable, Sendable {
     public static func classify(dx: Double, dy: Double) -> Self {
         guard hypot(dx, dy) >= 28, abs(dy) > abs(dx) + 8, abs(dy) > 44 else { return .none }
         return dy < 0 ? .show : .hide
+    }
+}
+
+/// A sideways swipe across an unzoomed still: right to left shows the next photo, left to right
+/// the previous one. A swipe that is mostly vertical, or short, pages nowhere.
+public enum MonitorPhotoPageSwipe: Equatable, Sendable {
+    case next, previous, none
+    public static let minimumDistance: Double = 60
+    public static func classify(dx: Double, dy: Double) -> Self {
+        guard abs(dx) >= minimumDistance, abs(dx) > abs(dy) * 1.5 else { return .none }
+        return dx < 0 ? .next : .previous
+    }
+
+    /// The photo this swipe shows from `list`, the gallery's order: the neighbour of the first of
+    /// `current` (the shown shot, then the other members of its burst) that the list holds. Nil
+    /// past either end, so paging stops at the first and last photo.
+    public func neighbour<ID: Equatable>(in list: [ID], of current: [ID]) -> ID? {
+        let step: Int
+        switch self {
+        case .next: step = 1
+        case .previous: step = -1
+        case .none: return nil
+        }
+        guard let index = current.lazy.compactMap({ id in list.firstIndex(of: id) }).first else { return nil }
+        let target = index + step
+        return list.indices.contains(target) ? list[target] : nil
     }
 }
 

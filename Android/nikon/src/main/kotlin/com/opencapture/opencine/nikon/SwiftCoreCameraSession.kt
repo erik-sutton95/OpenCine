@@ -25,6 +25,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 private val defaultPtpIpInitiatorGuid: ByteArray
     get() = PtpIpInitiatorIdentity.guid
@@ -433,6 +435,8 @@ private val CameraControl.nativeSelector: Int
             CameraControl.TIMECODE_COUNT_UP -> 81
             CameraControl.TIMECODE_DROP_FRAME -> 82
             CameraControl.TIMECODE_ORIGIN -> 83
+            // 70 and up: lane L10 (#451); lower numbers are taken or reserved by other lanes.
+            CameraControl.MOVIE_RECORD_SLOT -> 70
         }
 
 /**
@@ -566,6 +570,8 @@ class SwiftCoreCameraSession internal constructor(
 
     private val _liveTimecode = MutableStateFlow<CameraTimecode?>(null)
     override val liveTimecode: StateFlow<CameraTimecode?> = _liveTimecode.asStateFlow()
+    private val _liveRemainingRecordTime = MutableStateFlow<Duration?>(null)
+    override val liveRemainingRecordTime: StateFlow<Duration?> = _liveRemainingRecordTime.asStateFlow()
 
     private val _cameraProperties = MutableStateFlow(CameraPropertySnapshot())
     override val cameraProperties: StateFlow<CameraPropertySnapshot> = _cameraProperties.asStateFlow()
@@ -661,6 +667,7 @@ class SwiftCoreCameraSession internal constructor(
             },
             onRecordingState = ::applyLiveHeaderRecordingState,
             onTimecode = ::applyLiveTimecode,
+            onRemainingRecordTime = ::applyLiveRemainingRecordTime,
             onCommandRoundTrip = { updateRoundTripMeasurement() },
             onStreamExhausted = ::markLiveViewStreamExhausted,
             onFailurePhase = { phase -> phaseLogger(phase, "") },
@@ -702,6 +709,7 @@ class SwiftCoreCameraSession internal constructor(
                             _reportedRecording.value = null
                             liveHeaderReportsRecording = true
                             _liveTimecode.value = null
+                            _liveRemainingRecordTime.value = null
                             _cameraProperties.value = _cameraProperties.value.retainingCaptureMode()
                             _reportedCameraProperties.value = CameraPropertySnapshot()
                             _propertyRefreshStatus.value = CameraPropertyRefreshStatus.Idle
@@ -722,6 +730,7 @@ class SwiftCoreCameraSession internal constructor(
                             _reportedRecording.value = null
                             liveHeaderReportsRecording = true
                             _liveTimecode.value = null
+                            _liveRemainingRecordTime.value = null
                             stopPropertyRefresh(clearSnapshot = true)
                             _latestCommandRoundTripMilliseconds.value = null
                             _connectionProgress.value =
@@ -1372,6 +1381,7 @@ class SwiftCoreCameraSession internal constructor(
                     _reportedRecording.value = null
                     liveHeaderReportsRecording = true
                     _liveTimecode.value = null
+                    _liveRemainingRecordTime.value = null
                     _cameraProperties.value = CameraPropertySnapshot()
                     _reportedCameraProperties.value = CameraPropertySnapshot()
                     _propertyRefreshStatus.value = CameraPropertyRefreshStatus.Idle
@@ -1408,6 +1418,12 @@ class SwiftCoreCameraSession internal constructor(
     private fun applyLiveTimecode(timecode: LiveFrameTimecode?) {
         if (_state.value !is CameraSessionState.Connected) return
         _liveTimecode.value = timecode?.running
+    }
+
+    /** Publishes the header's remaining record time in whole seconds while connected. */
+    private fun applyLiveRemainingRecordTime(remaining: Duration?) {
+        if (_state.value !is CameraSessionState.Connected) return
+        _liveRemainingRecordTime.value = remaining?.inWholeSeconds?.seconds
     }
 
     /** Starts the native event drain after the current connection is established. */
@@ -1499,6 +1515,7 @@ class SwiftCoreCameraSession internal constructor(
         _reportedRecording.value = null
         liveHeaderReportsRecording = true
         _liveTimecode.value = null
+        _liveRemainingRecordTime.value = null
         stopPropertyRefresh(clearSnapshot = true)
         _connectionProgress.value = CameraConnectionProgress(CameraConnectionPhase.FAILED, message)
         phaseLogger("eventChannelEnded", message)
@@ -1608,7 +1625,16 @@ class SwiftCoreCameraSession internal constructor(
             // The monitor shell owns the body-capture sync (instant playback +
             // shots refresh) off the shared event flow.
             is CameraSessionEvent.StillCaptureCompleted -> Unit
-            is CameraSessionEvent.Unknown -> Unit
+            is CameraSessionEvent.Unknown ->
+                // A renamed custom Picture Control (`0xC10B`, p2 1 = video menu): re-read that
+                // menu's item; Swift fetches the stored names again before it (#455).
+                if (code == PICTURE_CONTROL_ADJUST_CHANGED) {
+                    val video = parameters.getOrNull(1) == 1L
+                    scheduleEventPropertyRefresh(
+                        attempt,
+                        if (video) MOVIE_ACTIVE_PICTURE_CONTROL else ACTIVE_PICTURE_CONTROL,
+                    )
+                }
         }
     }
 
@@ -2055,6 +2081,9 @@ class SwiftCoreCameraSession internal constructor(
         const val MOVIE_RECORD_INTERRUPTED: Int = 0xC105
         const val MOVIE_RECORD_COMPLETE: Int = 0xC108
         const val MOVIE_RECORD_STARTED: Int = 0xC10A
+        const val PICTURE_CONTROL_ADJUST_CHANGED: Int = 0xC10B
+        const val ACTIVE_PICTURE_CONTROL: Long = 0xD200L
+        const val MOVIE_ACTIVE_PICTURE_CONTROL: Long = 0xD237L
         const val INITIATOR_GUID_BYTE_COUNT: Int = 16
     }
 

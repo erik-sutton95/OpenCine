@@ -225,7 +225,7 @@ fun MonitorDesqueezeMenu(preset: MonitorDesqueezePreset, custom: Boolean, factor
     MonitorSettingsInlineRow("Ratio", help = help, showTopDivider = false, stacked = true) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val selected = if (custom) null else preset
-            // Eight presets and Custom, three to a row.
+            // Eight presets and Custom: three rows of three.
             (MonitorDesqueezePreset.entries.map { it as MonitorDesqueezePreset? } + null).chunked(3).forEach { row ->
                 MonitorSettingsChoices(row, selected, accentSelection = true,
                     title = { it?.label ?: "Custom" }, onSelect = onSelect)

@@ -12,6 +12,22 @@ public final class com/opencapture/monitorui/BottomBarSplit {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/monitorui/CamerasPageStatus {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/lang/String;Z)Lcom/opencapture/monitorui/CamerasPageStatus;
+	public static synthetic fun copy$default (Lcom/opencapture/monitorui/CamerasPageStatus;Ljava/lang/String;ZILjava/lang/Object;)Lcom/opencapture/monitorui/CamerasPageStatus;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAttention ()Z
+	public final fun getSpoken ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/opencapture/monitorui/GimbalCluster {
 	public static final field $stable I
 	public static final field Companion Lcom/opencapture/monitorui/GimbalCluster$Companion;
@@ -959,7 +975,7 @@ public final class com/opencapture/monitorui/MonitorBrandColors {
 public final class com/opencapture/monitorui/MonitorCameraPageKt {
 	public static final fun MonitorCameraAction (Ljava/lang/String;ZZLjava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public static final fun MonitorCameraCard (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/lang/String;ZZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Ljava/util/List;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lcom/opencapture/monitorui/MonitorConnectFailure;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;IIII)V
-	public static final fun MonitorCameraPage (Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Landroidx/compose/ui/Modifier;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
+	public static final fun MonitorCameraPage (Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Landroidx/compose/ui/Modifier;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/monitorui/CamerasPageStatus;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class com/opencapture/monitorui/MonitorCameraSection {
@@ -2456,7 +2472,7 @@ public final class com/opencapture/monitorui/MonitorInstantReviewLayout {
 
 public final class com/opencapture/monitorui/MonitorInteractivePictureKt {
 	public static final fun MonitorInteractivePicture (Ljava/lang/Object;FFLandroidx/compose/ui/Modifier;FZLkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
-	public static final fun MonitorInteractivePicture (Ljava/lang/Object;FFLcom/opencapture/monitorui/MonitorRect;Landroidx/compose/ui/Modifier;FZLkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorInteractivePicture (Ljava/lang/Object;FFLcom/opencapture/monitorui/MonitorRect;Landroidx/compose/ui/Modifier;FZLkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class com/opencapture/monitorui/MonitorIosParity {
@@ -3253,8 +3269,24 @@ public final class com/opencapture/monitorui/MonitorMediaFilterChoice {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/monitorui/MonitorMediaFilterChoiceSet {
+	public static final field $stable I
+	public fun <init> (Ljava/util/List;Ljava/util/Set;Lkotlin/jvm/functions/Function1;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/Set;
+	public final fun component3 ()Lkotlin/jvm/functions/Function1;
+	public final fun copy (Ljava/util/List;Ljava/util/Set;Lkotlin/jvm/functions/Function1;)Lcom/opencapture/monitorui/MonitorMediaFilterChoiceSet;
+	public static synthetic fun copy$default (Lcom/opencapture/monitorui/MonitorMediaFilterChoiceSet;Ljava/util/List;Ljava/util/Set;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorMediaFilterChoiceSet;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOnToggle ()Lkotlin/jvm/functions/Function1;
+	public final fun getOptions ()Ljava/util/List;
+	public final fun getSelectedIds ()Ljava/util/Set;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/opencapture/monitorui/MonitorMediaFilterFormKt {
-	public static final fun MonitorMediaFilterForm (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorMediaPhotoSizeChoices;Lcom/opencapture/monitorui/MonitorMediaDateWindowChoices;Lcom/opencapture/monitorui/MonitorMediaStorageChoices;Lcom/opencapture/monitorui/MonitorMediaFilterChipLayout;ZLjava/lang/Boolean;Landroidx/compose/runtime/Composer;IIII)V
+	public static final fun MonitorMediaFilterForm (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorMediaPhotoSizeChoices;Lcom/opencapture/monitorui/MonitorMediaDateWindowChoices;Lcom/opencapture/monitorui/MonitorMediaStorageChoices;Lcom/opencapture/monitorui/MonitorMediaFilterChipLayout;ZLjava/lang/Boolean;Lcom/opencapture/monitorui/MonitorMediaSessionChoices;Lcom/opencapture/monitorui/MonitorMediaFilterChoiceSet;Lcom/opencapture/monitorui/MonitorMediaFilterChoiceSet;Landroidx/compose/runtime/Composer;IIII)V
 }
 
 public final class com/opencapture/monitorui/MonitorMediaHitRegistry {
@@ -3495,6 +3527,34 @@ public final class com/opencapture/monitorui/MonitorMediaSelectionPolicy {
 	public static synthetic fun edgeStep$default (Lcom/opencapture/monitorui/MonitorMediaSelectionPolicy;FFFFLcom/opencapture/monitorui/MonitorMediaSelectionConfiguration;ILjava/lang/Object;)F
 	public final fun edgeVelocity (FFLcom/opencapture/monitorui/MonitorMediaSelectionConfiguration;)F
 	public static synthetic fun edgeVelocity$default (Lcom/opencapture/monitorui/MonitorMediaSelectionPolicy;FFLcom/opencapture/monitorui/MonitorMediaSelectionConfiguration;ILjava/lang/Object;)F
+}
+
+public final class com/opencapture/monitorui/MonitorMediaSessionChoices {
+	public static final field $stable I
+	public static final field Companion Lcom/opencapture/monitorui/MonitorMediaSessionChoices$Companion;
+	public static final field FOLLOW_LATEST_ID Ljava/lang/String;
+	public fun <init> (Ljava/util/List;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun component4 ()Lkotlin/jvm/functions/Function1;
+	public final fun component5 ()Lkotlin/jvm/functions/Function0;
+	public final fun component6 ()Lkotlin/jvm/functions/Function0;
+	public final fun copy (Ljava/util/List;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Lcom/opencapture/monitorui/MonitorMediaSessionChoices;
+	public static synthetic fun copy$default (Lcom/opencapture/monitorui/MonitorMediaSessionChoices;Ljava/util/List;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorMediaSessionChoices;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFollowsLatest ()Z
+	public final fun getOnNewSession ()Lkotlin/jvm/functions/Function0;
+	public final fun getOnSelect ()Lkotlin/jvm/functions/Function1;
+	public final fun getOnToggleFollowLatest ()Lkotlin/jvm/functions/Function0;
+	public final fun getOptions ()Ljava/util/List;
+	public final fun getSelectedId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/monitorui/MonitorMediaSessionChoices$Companion {
 }
 
 public final class com/opencapture/monitorui/MonitorMediaStorageChoices {
@@ -3805,6 +3865,22 @@ public final class com/opencapture/monitorui/MonitorPhotoFilmstripKt {
 	public static final fun MonitorPhotoFilmstrip (Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
 }
 
+public final class com/opencapture/monitorui/MonitorPhotoPageSwipe : java/lang/Enum {
+	public static final field Companion Lcom/opencapture/monitorui/MonitorPhotoPageSwipe$Companion;
+	public static final field MINIMUM_DISTANCE F
+	public static final field NEXT Lcom/opencapture/monitorui/MonitorPhotoPageSwipe;
+	public static final field NONE Lcom/opencapture/monitorui/MonitorPhotoPageSwipe;
+	public static final field PREVIOUS Lcom/opencapture/monitorui/MonitorPhotoPageSwipe;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun neighbour (Ljava/util/List;Ljava/util/List;)Ljava/lang/Object;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/monitorui/MonitorPhotoPageSwipe;
+	public static fun values ()[Lcom/opencapture/monitorui/MonitorPhotoPageSwipe;
+}
+
+public final class com/opencapture/monitorui/MonitorPhotoPageSwipe$Companion {
+	public final fun classify (FF)Lcom/opencapture/monitorui/MonitorPhotoPageSwipe;
+}
+
 public final class com/opencapture/monitorui/MonitorPlaybackActions {
 	public static final field $stable I
 	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
@@ -3985,8 +4061,8 @@ public final class com/opencapture/monitorui/MonitorPlaybackGestureConfig {
 }
 
 public final class com/opencapture/monitorui/MonitorPlaybackGesturesKt {
-	public static final fun detectMonitorPlaybackVideoGestures (Landroidx/compose/ui/input/pointer/PointerInputScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorPlaybackGestureConfig;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun detectMonitorPlaybackVideoGestures$default (Landroidx/compose/ui/input/pointer/PointerInputScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorPlaybackGestureConfig;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun detectMonitorPlaybackVideoGestures (Landroidx/compose/ui/input/pointer/PointerInputScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorPlaybackGestureConfig;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun detectMonitorPlaybackVideoGestures$default (Landroidx/compose/ui/input/pointer/PointerInputScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorPlaybackGestureConfig;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static final fun monitorPlaybackUnitPoint-9KIMszo (JFF)Lkotlin/Pair;
 }
 
@@ -4207,6 +4283,7 @@ public final class com/opencapture/monitorui/MonitorPlaybackZoom {
 	public static final field $stable I
 	public static final field Companion Lcom/opencapture/monitorui/MonitorPlaybackZoom$Companion;
 	public static final field MAX_SCALE F
+	public static final field STILL_MAX_SCALE F
 	public fun <init> ()V
 	public fun <init> (FFFFLjava/lang/Float;FF)V
 	public synthetic fun <init> (FFFFLjava/lang/Float;FFILkotlin/jvm/internal/DefaultConstructorMarker;)V

@@ -238,6 +238,10 @@ class CameraPropertySnapshotWireTest {
         assertTrue(CameraPropertySnapshotWire.decode(validPayload()).snapshot.controlCapabilities.recordingFormats.isEmpty())
         val invalid = CameraPropertySnapshotWire.decode(validPayload() + "\noptions.recordingFormat\t4K · 25p")
         assertTrue(invalid.snapshot.controlCapabilities.recordingFormats.isEmpty())
+        val sized = CameraPropertySnapshotWire.decode(validPayload() +
+            "\noptions.recordingFormat\t$token\u001E\u001E4K\u001E30p \u00D74\u001E1920\u00D71080")
+        assertEquals(listOf(NikonRecordingFormatPresentation(token, null, "4K", "30p \u00D74", "1920\u00D71080")),
+            sized.snapshot.controlCapabilities.recordingFormats)
     }
 
     @Test fun movieAutofocusReadbackDecodesAndStaysUnknownWhenAbsent() {
@@ -258,6 +262,34 @@ class CameraPropertySnapshotWireTest {
         val caps = read.snapshot.controlCapabilities
         assertEquals(NikonMovieAutofocus.speedOptions, caps.options(CameraControl.MOVIE_AF_SPEED))
         assertEquals(NikonMovieAutofocus.applyOptions, caps.options(CameraControl.MOVIE_AF_SPEED_APPLY))
+    }
+
+    /** The video card slot and the slots on offer cross the wire as labels (Swift `movieRecordSlot`). */
+    @Test fun movieRecordSlotAndItsOptionsDecode() {
+        val decoded = CameraPropertySnapshotWire.decode(
+            validPayload() + "\nmovieRecordSlot\tSlot 2\noptions.movieRecordSlot\tSlot 1\u001FSlot 2",
+        ).snapshot
+        assertEquals("Slot 2", decoded.movieRecordSlot)
+        assertEquals(listOf("Slot 1", "Slot 2"), decoded.controlCapabilities.options(CameraControl.MOVIE_RECORD_SLOT))
+        assertEquals(null, CameraPropertySnapshotWire.decode(validPayload()).snapshot.movieRecordSlot)
+    }
+
+    @Test fun namedPictureControlsDecodeForBothMenus() {
+        val decoded =
+            CameraPropertySnapshotWire.decode(
+                validPayload() +
+                    "\npictureControl\tMY LOOK" +
+                    "\nmoviePictureControl\tSame as photo" +
+                    "\noptions.pictureControl\tStandard\u001FMY LOOK\u001FCustom 4",
+            )
+        assertTrue(decoded.isValid)
+        assertEquals("MY LOOK", decoded.snapshot.pictureControl)
+        assertEquals("Same as photo", decoded.snapshot.moviePictureControl)
+        assertEquals(
+            listOf("Standard", "MY LOOK", "Custom 4"),
+            decoded.snapshot.controlCapabilities.options(CameraControl.STILL_PICTURE_CONTROL),
+        )
+        assertEquals(null, CameraPropertySnapshotWire.decode(validPayload()).snapshot.moviePictureControl)
     }
 
     @Test fun stillToneSemanticReadbackPreservesUnknown() {

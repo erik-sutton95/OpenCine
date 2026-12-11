@@ -101,8 +101,12 @@ final class FakeZRServer: @unchecked Sendable {
         /// fake unpaired and verifies the app does not claim body confirmation.
         var confirmPairingResponseCode: UInt16 = PTPResponseCode.ok.rawValue
         var batteryPercent: UInt8 = 80
+        /// `MovieRecordDestination`: the slot the body records video to.
+        var movieRecordDestination: UInt8 = 1
         /// Properties the fake rejects as unsupported for readback tests.
         var unsupportedPropertyCodes: Set<UInt32> = []
+        /// `GetPicCtrlDataList` (0x9443) reply per menu (0 photo, 1 video); nil refuses it.
+        var pictureControlLists: [UInt32: Data] = [:]
         /// Per-property descriptor enums used to prove the app never exposes values outside the
         /// connected body's current advertised domain.
         var descriptorEnumOverrides: [PTPPropertyCode: [UInt32]] = [:]
@@ -281,6 +285,7 @@ final class FakeZRServer: @unchecked Sendable {
     private var rawOperationLog: [UInt16] = []
     private var requestLog: [FakeZRRequest] = []
     private var propertyWriteLog: [FakeZRPropertyWrite] = []
+    private var pictureControlListRequests: [[UInt32]] = []
     private var propertyReadCounts: [UInt32: Int] = [:]
     private var stillCaptureRequests: [[UInt32]] = []
     private var powerZoomRequests: [[UInt32]] = []
@@ -1192,9 +1197,26 @@ final class FakeZRServer: @unchecked Sendable {
             } else {
                 sendResponse(connection, code: responseCode, transactionID: transactionID)
             }
+        case .getPicCtrlDataList:
+            let menu = parameters.count > 1 ? parameters[1] : 0
+            lock.lock()
+            pictureControlListRequests.append(parameters)
+            lock.unlock()
+            guard let list = options.pictureControlLists[menu] else {
+                sendResponse(connection, code: 0x2005, transactionID: transactionID)
+                return
+            }
+            sendDataIn(connection, data: list, transactionID: transactionID)
         default:
             sendResponse(connection, code: 0x2005, transactionID: transactionID)
         }
+    }
+
+    /// Parameters of every `GetPicCtrlDataList` request, in order.
+    func receivedPictureControlListRequests() -> [[UInt32]] {
+        lock.lock()
+        defer { lock.unlock() }
+        return pictureControlListRequests
     }
 
     /// Drains the PTP-IP host-to-camera data phase that follows a `dataOut`
@@ -1322,6 +1344,12 @@ final class FakeZRServer: @unchecked Sendable {
             return Data(ByteCoding.uint32LE(7_000))
         case .lensApertureMin:
             return Data(ByteCoding.uint16LE(280))
+        case .lensApertureMax:
+            return Data(ByteCoding.uint16LE(280))
+        case .lensSort:
+            return Data([1])
+        case .lensID:
+            return Data(ByteCoding.uint16LE(0x00A3))
         case .movieFocusMode:
             lock.lock()
             defer { lock.unlock() }
@@ -1340,6 +1368,8 @@ final class FakeZRServer: @unchecked Sendable {
             return Data([12])
         case .movWindNoiseReduction:
             return Data([1])
+        case .movieRecordDestination:
+            return Data([options.movieRecordDestination])
         case .movieAttenuator:
             return Data([0])
         case .audioInputSelection:
@@ -1503,6 +1533,8 @@ final class FakeZRServer: @unchecked Sendable {
             return enumDescriptor(property: property, valueByteCount: 1, values: [[1], [2]])
         case .movWindNoiseReduction, .movieAttenuator, .movie32BitFloatAudioRecording:
             return enumDescriptor(property: property, valueByteCount: 1, values: [[0], [1]])
+        case .movieRecordDestination:
+            return enumDescriptor(property: property, valueByteCount: 1, values: [[1], [2]])
         case .movieShutterAngle:
             return enumDescriptor(
                 property: property,
@@ -1562,13 +1594,14 @@ final class FakeZRServer: @unchecked Sendable {
             .movie32BitFloatAudioRecording, .movieBaseISO, .movieShutterMode,
             .movieTVLockSetting, .movieVibrationReduction, .electronicVR, .hiResZoom,
             .movieH265ToneMode,
-            .movieProResToneMode, .movieNRawToneMode, .movieProResRawToneMode:
+            .movieProResToneMode, .movieNRawToneMode, .movieProResRawToneMode,
+            .movieRecordDestination:
             1
         case .movieFileType, .movieShutterAngle, .movieShutterSpeed, .movieExposureIndex,
             .movieISOSensitivity, .exposureIndexEx:
             4
         case .primarySlot, .activeSlot, .liveViewZoomArea, .movieExposureBiasCompensation,
-            .exposureBiasCompensation:
+            .exposureBiasCompensation, .activePicCtrlItem, .movieActivePicCtrlItem:
             2
         default:
             nil

@@ -264,7 +264,7 @@ func View.monitorTabSurface(selected: Swift.Bool, separator: Swift.Bool) -> some
 func View.observeMonitorWindowGeometry() -> some SwiftUI.View
 init CameraPageButtonStyle(primary: Swift.Bool, destructive: Swift.Bool)
 init CameraPairingCheckRow(_: MonitorPresentation.CameraPairingCheck)
-init CamerasPage(brandName: Swift.String, paired: [MonitorPresentation.CameraListItem], nearby: [MonitorPresentation.CameraListItem], nearbyNote: Swift.String, scanning: Swift.Bool, busy: Swift.Bool, safeArea: SwiftUI.EdgeInsets, onConnect: (Swift.String) -> Swift.Void, onPair: (Swift.String?) -> Swift.Void, onCancel: () -> Swift.Void, onMedia: () -> Swift.Void, onSettings: () -> Swift.Void, onMultiview: (() -> Swift.Void)?, onWatchFeed: (() -> Swift.Void)?, onRename: ((Swift.String, Swift.String) -> Swift.Void)?, onForget: ((Swift.String) -> Swift.Void)?, onConnectSetup: ((Swift.String, Swift.String) -> Swift.Void)?, onAddSetup: ((Swift.String) -> Swift.Void)?, onForgetSetup: ((Swift.String, Swift.String) -> Swift.Void)?, onFailureAction: ((Swift.String, Swift.String) -> Swift.Void)?)
+init CamerasPage(brandName: Swift.String, paired: [MonitorPresentation.CameraListItem], nearby: [MonitorPresentation.CameraListItem], nearbyNote: Swift.String, scanning: Swift.Bool, busy: Swift.Bool, safeArea: SwiftUI.EdgeInsets, status: MonitorPresentation.CamerasPageStatus?, onConnect: (Swift.String) -> Swift.Void, onPair: (Swift.String?) -> Swift.Void, onCancel: () -> Swift.Void, onMedia: () -> Swift.Void, onSettings: () -> Swift.Void, onMultiview: (() -> Swift.Void)?, onWatchFeed: (() -> Swift.Void)?, onRename: ((Swift.String, Swift.String) -> Swift.Void)?, onForget: ((Swift.String) -> Swift.Void)?, onConnectSetup: ((Swift.String, Swift.String) -> Swift.Void)?, onAddSetup: ((Swift.String) -> Swift.Void)?, onForgetSetup: ((Swift.String, Swift.String) -> Swift.Void)?, onFailureAction: ((Swift.String, Swift.String) -> Swift.Void)?)
 init InterfaceOrientationObserver(notificationCenter: Foundation.NotificationCenter)
 init LivePopupPlacement.Box(x: CoreGraphics.CGFloat, y: CoreGraphics.CGFloat, width: CoreGraphics.CGFloat, maxHeight: CoreGraphics.CGFloat)
 init LiveStreamGoLiveButton(control: MonitorPresentation.LiveStreamControlState, onTap: () -> Swift.Void)
@@ -355,7 +355,7 @@ init MonitorInspector(title: Swift.String, viewport: CoreFoundation.CGSize, safe
 init MonitorInspectorCard(_: Swift.String?, content: () -> Content)<Content where Content : SwiftUI.View>
 init MonitorInspectorTool(value: Value, title: Swift.String, label: Swift.String, contentStyle: MonitorInspectorTool<Value>.ContentStyle)<Value where Value : Swift.Hashable>
 init MonitorInspectorWidth(preferred: CoreGraphics.CGFloat, fraction: CoreGraphics.CGFloat)
-init MonitorInteractivePicture(source: Source, canvas: CoreFoundation.CGSize, feed: CoreFoundation.CGRect, maximumZoom: CoreGraphics.CGFloat, enabled: Swift.Bool, swipe: ((MonitorPresentation.MonitorPlaybackChromeSwipe) -> Swift.Void)?, accessibilityLabel: Swift.String?, picture: (CoreGraphics.CGFloat) -> Picture)<Source, Picture where Source : Swift.Hashable, Picture : SwiftUI.View>
+init MonitorInteractivePicture(source: Source, canvas: CoreFoundation.CGSize, feed: CoreFoundation.CGRect, maximumZoom: CoreGraphics.CGFloat, enabled: Swift.Bool, swipe: ((MonitorPresentation.MonitorPlaybackChromeSwipe) -> Swift.Void)?, accessibilityLabel: Swift.String?, pageSwipe: ((MonitorPresentation.MonitorPhotoPageSwipe) -> Swift.Void)?, picture: (CoreGraphics.CGFloat) -> Picture)<Source, Picture where Source : Swift.Hashable, Picture : SwiftUI.View>
 init MonitorInteractivePicture(source: Source, size: CoreFoundation.CGSize, maximumZoom: CoreGraphics.CGFloat, enabled: Swift.Bool, focus: MonitorPictureFocusInteraction?, swipe: ((MonitorPresentation.MonitorPlaybackChromeSwipe) -> Swift.Void)?, picture: (CoreGraphics.CGFloat) -> Picture)<Source, Picture where Source : Swift.Hashable, Picture : SwiftUI.View>
 init MonitorInteractivePicture(source: Source, size: CoreFoundation.CGSize, maximumZoom: CoreGraphics.CGFloat, enabled: Swift.Bool, focus: MonitorPictureFocusInteraction?, swipe: ((MonitorPresentation.MonitorPlaybackChromeSwipe) -> Swift.Void)?, presentationScale: CoreFoundation.CGSize, pictureOverlay: ((MonitorPresentation.MonitorPlaybackZoom) -> SwiftUI.AnyView)?, picture: (CoreGraphics.CGFloat) -> Picture)<Source, Picture where Source : Swift.Hashable, Picture : SwiftUI.View>
 init MonitorJoystickSettings(size: MonitorMotionChoiceSetting, invertPan: MonitorMotionToggleSetting, invertTilt: MonitorMotionToggleSetting, deadZone: MonitorMotionIntegerSetting, response: MonitorMotionChoiceSetting, identifierPrefix: Swift.String)
@@ -377,11 +377,13 @@ init MonitorMediaDeliveryPanel(value: MonitorPresentation.MonitorMediaDeliveryVa
 init MonitorMediaDeliveryProgress(value: MonitorPresentation.MonitorMediaDeliveryProgressValue, onCancel: (() -> Swift.Void)?, onExpand: (() -> Swift.Void)?, destinationIcon: () -> DestinationIcon)<DestinationIcon where DestinationIcon : SwiftUI.View>
 init MonitorMediaDeliveryProgressPanel(value: MonitorPresentation.MonitorMediaDeliveryProgressValue, details: MonitorPresentation.MonitorMediaDeliveryProgressDetailsValue, onCancel: (() -> Swift.Void)?, onCollapse: (() -> Swift.Void)?, destinationIcon: () -> DestinationIcon)<DestinationIcon where DestinationIcon : SwiftUI.View>
 init MonitorMediaFilterChoice(id: Swift.String, label: Swift.String)
-init MonitorMediaFilterForm(formats: [Swift.String], resolutions: [Swift.String], colors: [MonitorMediaFilterForm.ColorOption], formatSelection: Swift.Set<Swift.String>, resolutionSelection: Swift.Set<Swift.String>, colorSelection: Swift.Set<Swift.UInt8>, dateStartLabel: Swift.String?, dateEndLabel: Swift.String?, hasDates: Swift.Bool, onToggleFormat: (Swift.String) -> Swift.Void, onToggleResolution: (Swift.String) -> Swift.Void, onToggleColor: (Swift.UInt8) -> Swift.Void, onPickStart: () -> Swift.Void, onPickEnd: () -> Swift.Void, onClear: () -> Swift.Void, photoSizes: MonitorMediaPhotoSizeChoices?, dateWindows: MonitorMediaDateWindowChoices?, storage: MonitorMediaStorageChoices?, chipLayout: MonitorMediaFilterChipLayout, showsInlineClear: Swift.Bool, hasActiveFilters: Swift.Bool?, colorChoices: [MonitorMediaFilterChoice]?, colorIDs: Swift.Set<Swift.String>, onToggleColorID: ((Swift.String) -> Swift.Void)?)
+init MonitorMediaFilterChoiceSet(options: [MonitorMediaFilterChoice], selectedIds: Swift.Set<Swift.String>, onToggle: (Swift.String) -> Swift.Void)
+init MonitorMediaFilterForm(formats: [Swift.String], resolutions: [Swift.String], colors: [MonitorMediaFilterForm.ColorOption], formatSelection: Swift.Set<Swift.String>, resolutionSelection: Swift.Set<Swift.String>, colorSelection: Swift.Set<Swift.UInt8>, dateStartLabel: Swift.String?, dateEndLabel: Swift.String?, hasDates: Swift.Bool, onToggleFormat: (Swift.String) -> Swift.Void, onToggleResolution: (Swift.String) -> Swift.Void, onToggleColor: (Swift.UInt8) -> Swift.Void, onPickStart: () -> Swift.Void, onPickEnd: () -> Swift.Void, onClear: () -> Swift.Void, photoSizes: MonitorMediaPhotoSizeChoices?, dateWindows: MonitorMediaDateWindowChoices?, storage: MonitorMediaStorageChoices?, chipLayout: MonitorMediaFilterChipLayout, showsInlineClear: Swift.Bool, hasActiveFilters: Swift.Bool?, colorChoices: [MonitorMediaFilterChoice]?, colorIDs: Swift.Set<Swift.String>, onToggleColorID: ((Swift.String) -> Swift.Void)?, session: MonitorMediaSessionChoices?, shapes: MonitorMediaFilterChoiceSet?, ratings: MonitorMediaFilterChoiceSet?)
 init MonitorMediaFilterForm.ColorOption(id: Swift.UInt8, label: Swift.String)
 init MonitorMediaNavigation(categories: [MonitorMediaNavigationCategory], selectedID: Swift.String, vertical: Swift.Bool, onSelect: (Swift.String) -> Swift.Void)
 init MonitorMediaNavigationCategory(id: Swift.String, title: Swift.String, count: Swift.Int?)
 init MonitorMediaPhotoSizeChoices(options: [MonitorMediaFilterChoice], selectedIds: Swift.Set<Swift.String>, onToggle: (Swift.String) -> Swift.Void)
+init MonitorMediaSessionChoices(options: [MonitorMediaFilterChoice], selectedId: Swift.String?, followsLatest: Swift.Bool, onSelect: (Swift.String) -> Swift.Void, onToggleFollowLatest: () -> Swift.Void, onNewSession: (() -> Swift.Void)?)
 init MonitorMediaStorageChoices(options: [MonitorMediaFilterChoice], selectedId: Swift.String?, onToggle: (Swift.String) -> Swift.Void)
 init MonitorMediaToolsStage(expanded: SwiftUI.Binding<Swift.Bool>, tools: (MonitorPlaybackToolsContext) -> Tools)<Tools where Tools : SwiftUI.View>
 init MonitorMetadataRow(_: Swift.String, _: Swift.String)
@@ -807,6 +809,7 @@ static let MonitorLevelGauge.spanDeg: Swift.Double
 static let MonitorLevelGauge.thickness: CoreGraphics.CGFloat
 static let MonitorLevelGeometry.rollLiftLandscape: CoreGraphics.CGFloat
 static let MonitorLevelGeometry.rollLiftPortrait: CoreGraphics.CGFloat
+static let MonitorMediaSessionChoices.followLatestID: Swift.String
 static let MonitorMotion.chipPopDuration: Foundation.TimeInterval
 static let MonitorMotion.chipPopPeak: CoreGraphics.CGFloat
 static let MonitorMotion.chipPopPeakFraction: Swift.Double
@@ -1068,11 +1071,13 @@ struct MonitorMediaDeliveryPanel<DestinationIcon where DestinationIcon : SwiftUI
 struct MonitorMediaDeliveryProgress<DestinationIcon where DestinationIcon : SwiftUI.View>: Sendable, View
 struct MonitorMediaDeliveryProgressPanel<DestinationIcon where DestinationIcon : SwiftUI.View>: Sendable, View
 struct MonitorMediaFilterChoice: Equatable, Identifiable, Sendable
+struct MonitorMediaFilterChoiceSet
 struct MonitorMediaFilterForm.ColorOption: Equatable, Identifiable, Sendable
 struct MonitorMediaFilterForm: Sendable, View
 struct MonitorMediaNavigation: Sendable, View
 struct MonitorMediaNavigationCategory: Equatable, Identifiable, Sendable
 struct MonitorMediaPhotoSizeChoices
+struct MonitorMediaSessionChoices
 struct MonitorMediaStorageChoices
 struct MonitorMediaToolsStage<Tools where Tools : SwiftUI.View>: Sendable, View
 struct MonitorMetadataRow: Equatable, Identifiable
@@ -1245,6 +1250,7 @@ var CamerasPage.onWatchFeed: (() -> Swift.Void)?
 var CamerasPage.paired: [MonitorPresentation.CameraListItem]
 var CamerasPage.safeArea: SwiftUI.EdgeInsets
 var CamerasPage.scanning: Swift.Bool
+var CamerasPage.status: MonitorPresentation.CamerasPageStatus?
 var EnvironmentValues.interfaceLocked: Swift.Bool
 var EnvironmentValues.monitorAdaptiveTelemetryPadding: Swift.Bool
 var EnvironmentValues.monitorChromeStyle: MonitorChromeStyle
@@ -1420,6 +1426,9 @@ var MonitorMediaDeliveryProgress.body: some SwiftUI.View
 var MonitorMediaDeliveryProgressPanel.body: some SwiftUI.View
 var MonitorMediaFilterChoice.id: Swift.String
 var MonitorMediaFilterChoice.label: Swift.String
+var MonitorMediaFilterChoiceSet.onToggle: (Swift.String) -> Swift.Void
+var MonitorMediaFilterChoiceSet.options: [MonitorMediaFilterChoice]
+var MonitorMediaFilterChoiceSet.selectedIds: Swift.Set<Swift.String>
 var MonitorMediaFilterForm.ColorOption.id: Swift.UInt8
 var MonitorMediaFilterForm.ColorOption.label: Swift.String
 var MonitorMediaFilterForm.body: some SwiftUI.View
@@ -1443,14 +1452,23 @@ var MonitorMediaFilterForm.onToggleColorID: ((Swift.String) -> Swift.Void)?
 var MonitorMediaFilterForm.onToggleFormat: (Swift.String) -> Swift.Void
 var MonitorMediaFilterForm.onToggleResolution: (Swift.String) -> Swift.Void
 var MonitorMediaFilterForm.photoSizes: MonitorMediaPhotoSizeChoices?
+var MonitorMediaFilterForm.ratings: MonitorMediaFilterChoiceSet?
 var MonitorMediaFilterForm.resolutionSelection: Swift.Set<Swift.String>
 var MonitorMediaFilterForm.resolutions: [Swift.String]
+var MonitorMediaFilterForm.session: MonitorMediaSessionChoices?
+var MonitorMediaFilterForm.shapes: MonitorMediaFilterChoiceSet?
 var MonitorMediaFilterForm.showsInlineClear: Swift.Bool
 var MonitorMediaFilterForm.storage: MonitorMediaStorageChoices?
 var MonitorMediaNavigation.body: some SwiftUI.View
 var MonitorMediaPhotoSizeChoices.onToggle: (Swift.String) -> Swift.Void
 var MonitorMediaPhotoSizeChoices.options: [MonitorMediaFilterChoice]
 var MonitorMediaPhotoSizeChoices.selectedIds: Swift.Set<Swift.String>
+var MonitorMediaSessionChoices.followsLatest: Swift.Bool
+var MonitorMediaSessionChoices.onNewSession: (() -> Swift.Void)?
+var MonitorMediaSessionChoices.onSelect: (Swift.String) -> Swift.Void
+var MonitorMediaSessionChoices.onToggleFollowLatest: () -> Swift.Void
+var MonitorMediaSessionChoices.options: [MonitorMediaFilterChoice]
+var MonitorMediaSessionChoices.selectedId: Swift.String?
 var MonitorMediaStorageChoices.onToggle: (Swift.String) -> Swift.Void
 var MonitorMediaStorageChoices.options: [MonitorMediaFilterChoice]
 var MonitorMediaStorageChoices.selectedId: Swift.String?

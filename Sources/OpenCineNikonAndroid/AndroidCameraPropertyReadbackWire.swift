@@ -64,6 +64,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         windFilters: [String] = [],
         attenuators: [String] = [],
         audio32BitFloat: [String] = [],
+        movieRecordSlots: [String] = [],
         baseISO: [String] = [],
         shutterModes: [String] = [],
         shutterLocks: [String] = [],
@@ -110,6 +111,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         self.windFilters = windFilters
         self.attenuators = attenuators
         self.audio32BitFloat = audio32BitFloat
+        self.movieRecordSlots = movieRecordSlots
         self.baseISO = baseISO
         self.shutterModes = shutterModes
         self.shutterLocks = shutterLocks
@@ -173,6 +175,8 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
     public let attenuators: [String]
     /// 32-bit-float audio states valid on the body.
     public let audio32BitFloat: [String]
+    /// The video slots the body offers ("Slot 1", "Slot 2"), from `MovieRecordDestination`.
+    public let movieRecordSlots: [String]
     /// Dual-base circuits advertised by the camera.
     public let baseISO: [String]
     /// Shutter display modes advertised by the camera.
@@ -276,6 +280,11 @@ public struct AndroidCameraPropertyReadback: Equatable, Sendable {
     /// Why the body would refuse a record start now, decoded for this body from
     /// MovieRecProhibitionCondition; empty when it would record, nil before it was read.
     public let recordBlocks: [RecordBlock]?
+    /// Stored custom Picture Control names of the photo menu; the wire shows them in place of
+    /// "Custom n" for `pictureControl` and its options.
+    public let pictureControlNames: NikonPictureControlNames
+    /// The same for the video menu, applied to `moviePictureControl`.
+    public let moviePictureControlNames: NikonPictureControlNames
 
     /// Creates one semantic Android property-refresh readback.
     public init(
@@ -284,7 +293,9 @@ public struct AndroidCameraPropertyReadback: Equatable, Sendable {
         storage: PTPStorageInfo?,
         storageSlots: [AndroidCameraStorageSlot] = [],
         recordBlocks: [RecordBlock]? = nil,
-        controls: AndroidCameraControlCapabilities = .empty
+        controls: AndroidCameraControlCapabilities = .empty,
+        pictureControlNames: NikonPictureControlNames = NikonPictureControlNames(),
+        moviePictureControlNames: NikonPictureControlNames = NikonPictureControlNames()
     ) {
         self.result = result
         self.properties = properties
@@ -292,6 +303,8 @@ public struct AndroidCameraPropertyReadback: Equatable, Sendable {
         self.storageSlots = storageSlots
         self.recordBlocks = recordBlocks
         self.controls = controls
+        self.pictureControlNames = pictureControlNames
+        self.moviePictureControlNames = moviePictureControlNames
     }
 }
 
@@ -347,7 +360,7 @@ public enum AndroidCameraPropertyReadbackWire {
             append("storageFreeSpaceBytes", value: String(freeSpace), to: &fields)
         }
         appendStorageSlots(readback.storageSlots, to: &fields)
-        append("lens", value: properties.lens, to: &fields)
+        append("lens", value: properties.lensLine, to: &fields)
         append("focalLength", value: properties.focalLength, to: &fields)
         append("focusMode", value: properties.focusMode, to: &fields)
         // Both sides go over the wire because the shell, not the readback, knows which one is on
@@ -372,6 +385,9 @@ public enum AndroidCameraPropertyReadbackWire {
         append("audioInput", value: properties.audioInput, to: &fields)
         append("audioSensitivity", value: properties.audioSensitivity, to: &fields)
         append("audio32BitFloat", value: properties.audio32BitFloat, to: &fields)
+        append(
+            "movieRecordSlot", value: properties.movieRecordSlot.map(NikonCardSlots.label(slot:)),
+            to: &fields)
         append("vibrationReduction", value: properties.vibrationReduction, to: &fields)
         append("electronicVr", value: properties.electronicVR, to: &fields)
         append(
@@ -389,7 +405,13 @@ public enum AndroidCameraPropertyReadbackWire {
         append("exposureBias", value: properties.exposureBias, to: &fields)
         append("movieExposureBias", value: properties.movieExposureBias, to: &fields)
         append("shotsRemaining", value: properties.shotsRemaining.map(String.init), to: &fields)
-        append("pictureControl", value: properties.pictureControl, to: &fields)
+        append(
+            "pictureControl", value: readback.pictureControlNames.display(properties.pictureControl),
+            to: &fields)
+        append(
+            "moviePictureControl",
+            value: readback.moviePictureControlNames.display(properties.moviePictureControl),
+            to: &fields)
         append("imageArea", value: properties.imageArea?.label, to: &fields)
         append("rawCompression", value: properties.rawCompression, to: &fields)
         append("userModeProgram", value: properties.userModeProgram, to: &fields)
@@ -421,6 +443,8 @@ public enum AndroidCameraPropertyReadbackWire {
         appendOptions("options.attenuator", values: controls.attenuators, to: &fields)
         appendOptions(
             "options.audio32BitFloat", values: controls.audio32BitFloat, to: &fields)
+        appendOptions(
+            "options.movieRecordSlot", values: controls.movieRecordSlots, to: &fields)
         appendOptions("options.baseIso", values: controls.baseISO, to: &fields)
         appendOptions("options.shutterMode", values: controls.shutterModes, to: &fields)
         appendOptions("options.shutterLock", values: controls.shutterLocks, to: &fields)
@@ -431,7 +455,7 @@ public enum AndroidCameraPropertyReadbackWire {
         appendOptions(
             "options.recordingFormat",
             values: controls.recordingFormats.map {
-                [$0.token, $0.imageArea ?? "", $0.resolution, $0.frameRate].joined(
+                [$0.token, $0.imageArea ?? "", $0.resolution, $0.frameRate, $0.pixelSize].joined(
                     separator: "\u{1E}")
             }, to: &fields)
         appendOptions("options.codec", values: controls.codecs, to: &fields)
@@ -455,7 +479,9 @@ public enum AndroidCameraPropertyReadbackWire {
             "options.userModeProgram", values: controls.userModePrograms, to: &fields)
         appendOptions("options.drive", values: controls.driveModes, to: &fields)
         appendOptions("options.metering", values: controls.meteringModes, to: &fields)
-        appendOptions("options.pictureControl", values: controls.pictureControls, to: &fields)
+        appendOptions(
+            "options.pictureControl",
+            values: readback.pictureControlNames.display(controls.pictureControls), to: &fields)
         appendOptions("options.rawCompression", values: controls.rawCompressions, to: &fields)
         appendOptions("options.focusPunch", values: controls.focusPunchSteps, to: &fields)
         appendOptions(

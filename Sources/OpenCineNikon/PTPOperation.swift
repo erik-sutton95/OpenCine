@@ -107,6 +107,12 @@ public enum PTPOperationCode: UInt16, Sendable {
     case deviceReady = 0x90C8
     case getEvent = 0x90C7
     case getEventEx = 0x941C
+    /// One Picture Control's DataSet: p1 item, p2 0 current / 1 default, p3 0 photo / 1 video
+    /// menu (Nikon MTP spec, ZR). Older bodies (Z6, Z6II, Z fc) have only this one.
+    case getPicCtrlData = 0x90CC
+    /// Every registered Picture Control at once: p1 0xFFFFFFFF, p2 0 photo / 1 video menu
+    /// (Nikon MTP spec, ZR).
+    case getPicCtrlDataList = 0x9443
 }
 
 /// Vendor PTP device-property codes referenced by the core.
@@ -175,6 +181,10 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case lensFocalMin = 0xD0E3
     case lensFocalMax = 0xD0E4
     case lensApertureMin = 0xD0E5
+    /// Maximum aperture at the tele end (UINT16, ×100) (Nikon MTP spec, ZR).
+    case lensApertureMax = 0xD0E6
+    /// 0 = no lens or a non-CPU lens, 1 = CPU lens (UINT8) (Nikon MTP spec, ZR).
+    case lensSort = 0xD0E1
     case acPower = 0xD101  // non-zero on external/USB power; drives the charging indicator
     /// Exposure indicator readout (INT8, 1/6 EV steps, ±60 == ±10 EV). Read-only.
     case exposureIndicateStatus = 0xD1B1
@@ -242,6 +252,9 @@ public enum PTPPropertyCode: UInt32, Sendable {
     /// Release / drive mode (`PTP_DPC_StillCaptureMode`).
     case stillCaptureMode = 0x5013
     case burstNumber = 0x5018
+    /// The stills AF-area mode on first-generation bodies (Z 5, Z 6, Z 7, Z 50), the standard
+    /// `FocusMeteringMode` (UINT16). Later bodies use `stillFocusMeteringMode` (0xD05D) instead.
+    case focusMeteringMode = 0x501C
     case stillFocusMode = 0xD061
     case stillFocusMeteringMode = 0xD05D
     case stillISOAutoControl = 0xD054
@@ -263,9 +276,16 @@ public enum PTPPropertyCode: UInt32, Sendable {
     // Zfc). The body raises DevicePropChanged for the countdown only while such a frame runs.
     case extendedShutterSpeedsManual = 0xD16E  // UINT8: 0 off, 1 on (speeds past 30 s in M)
     case remainingExposureTime = 0xD0BE  // UINT16 read-only: seconds left, 0 to 900
+    /// Card slot the body records video to (`MovieRecordDestination`, UINT8: 1 slot 1, 2 slot 2;
+    /// Get/Set, not settable while recording). Nikon MTP spec (ZR, Z9, Z8, Z6III, Zf, Z5II).
+    /// [verify-on-HW]
+    case movieRecordDestination = 0xD0A3
     /// Photo image area (`CaptureAreaCrop`, UINT8) — FX/DX/1:1/16:9 sensor crop.
     case captureAreaCrop = 0xD030
     case activePicCtrlItem = 0xD200
+    /// The video menu's Picture Control (UINT16): the photo values plus 100 = Same as photo.
+    /// ZR refuses it with N-Log or HLG tone and in R3D NE (Nikon MTP spec, ZR).
+    case movieActivePicCtrlItem = 0xD237
     // Stills WB colour temperature + per-mode fine-tune pads (photo WB popup parity with
     // the movie popup; same 13×13 tune-grid encoding). [verify-on-HW]
     case wbTuneAuto = 0xD017

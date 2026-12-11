@@ -44,6 +44,22 @@
         }
     }
 
+    /// A supplied choice row (SHAPE, RATING); the host owns selection, exclusivity and filtering.
+    public struct MonitorMediaFilterChoiceSet {
+        public var options: [MonitorMediaFilterChoice]
+        public var selectedIds: Set<String>
+        public var onToggle: (String) -> Void
+
+        public init(
+            options: [MonitorMediaFilterChoice], selectedIds: Set<String>,
+            onToggle: @escaping (String) -> Void
+        ) {
+            self.options = options
+            self.selectedIds = selectedIds
+            self.onToggle = onToggle
+        }
+    }
+
     /// Observed volumes with source identities; an absent input omits storage filtering.
     public struct MonitorMediaStorageChoices {
         public var options: [MonitorMediaFilterChoice]
@@ -58,6 +74,33 @@
             self.selectedId = selectedId
             self.onToggle = onToggle
         }
+    }
+
+    /// A tethered review session row: an exclusive scope (this session or all media), Follow
+    /// Latest, and an optional action that starts a new session. The host owns all three.
+    public struct MonitorMediaSessionChoices {
+        public var options: [MonitorMediaFilterChoice]
+        public var selectedId: String?
+        public var followsLatest: Bool
+        public var onSelect: (String) -> Void
+        public var onToggleFollowLatest: () -> Void
+        public var onNewSession: (() -> Void)?
+
+        public init(
+            options: [MonitorMediaFilterChoice], selectedId: String?, followsLatest: Bool,
+            onSelect: @escaping (String) -> Void, onToggleFollowLatest: @escaping () -> Void,
+            onNewSession: (() -> Void)? = nil
+        ) {
+            self.options = options
+            self.selectedId = selectedId
+            self.followsLatest = followsLatest
+            self.onSelect = onSelect
+            self.onToggleFollowLatest = onToggleFollowLatest
+            self.onNewSession = onNewSession
+        }
+
+        /// The Follow Latest chip's identity in the SESSION row.
+        public static let followLatestID = "follow"
     }
 
     /// The default retains each platform's existing arrangement.
@@ -103,6 +146,12 @@
         public var colorChoices: [MonitorMediaFilterChoice]?
         public var colorIDs: Set<String>
         public var onToggleColorID: ((String) -> Void)?
+        /// The tethered review session row, shown first; nil omits it.
+        public var session: MonitorMediaSessionChoices?
+        /// Upright frame shapes (WIDE, TALL, SQUARE, UNKNOWN); nil omits the row.
+        public var shapes: MonitorMediaFilterChoiceSet?
+        /// Star rating thresholds (1+ to 5+); nil omits the row.
+        public var ratings: MonitorMediaFilterChoiceSet?
 
         public init(
             formats: [String], resolutions: [String], colors: [ColorOption],
@@ -118,7 +167,10 @@
             chipLayout: MonitorMediaFilterChipLayout = .platformDefault,
             showsInlineClear: Bool = true, hasActiveFilters: Bool? = nil,
             colorChoices: [MonitorMediaFilterChoice]? = nil, colorIDs: Set<String> = [],
-            onToggleColorID: ((String) -> Void)? = nil
+            onToggleColorID: ((String) -> Void)? = nil,
+            session: MonitorMediaSessionChoices? = nil,
+            shapes: MonitorMediaFilterChoiceSet? = nil,
+            ratings: MonitorMediaFilterChoiceSet? = nil
         ) {
             self.formats = formats
             self.resolutions = resolutions
@@ -142,6 +194,9 @@
             self.showsInlineClear = showsInlineClear
             self.hasActiveFilters = hasActiveFilters
             self.colorChoices = colorChoices; self.colorIDs = colorIDs; self.onToggleColorID = onToggleColorID
+            self.session = session
+            self.shapes = shapes
+            self.ratings = ratings
         }
 
         private var empty: Bool {
@@ -149,6 +204,8 @@
                 && (photoSizes?.options.isEmpty ?? true)
                 && (dateWindows?.options.isEmpty ?? true)
                 && (storage?.options.isEmpty ?? true)
+                && (session?.options.isEmpty ?? true)
+                && (shapes?.options.isEmpty ?? true) && (ratings?.options.isEmpty ?? true)
         }
 
         private var active: Bool {
@@ -158,10 +215,14 @@
                 || dateStartLabel != nil || dateEndLabel != nil
                 || !(photoSizes?.selectedIds.isEmpty ?? true)
                 || dateWindows?.selectedId != nil || storage?.selectedId != nil
+                || !(shapes?.selectedIds.isEmpty ?? true) || !(ratings?.selectedIds.isEmpty ?? true)
         }
 
         public var body: some View {
             VStack(alignment: .leading, spacing: 10) {
+                if let session, !session.options.isEmpty {
+                    sessionSection(session)
+                }
                 if !formats.isEmpty {
                     chipSection("FORMAT", formats, formatSelection, onToggleFormat)
                 }
@@ -171,6 +232,9 @@
                 if let photoSizes, !photoSizes.options.isEmpty {
                     choiceSection(
                         "SIZE", photoSizes.options, photoSizes.selectedIds, photoSizes.onToggle)
+                }
+                if let shapes, !shapes.options.isEmpty {
+                    choiceSection("SHAPE", shapes.options, shapes.selectedIds, shapes.onToggle)
                 }
                 if let dateWindows, !dateWindows.options.isEmpty {
                     choiceSection(
@@ -186,6 +250,9 @@
                             dateField("End", dateEndLabel, onPickEnd)
                         }
                     }
+                }
+                if let ratings, !ratings.options.isEmpty {
+                    choiceSection("RATING", ratings.options, ratings.selectedIds, ratings.onToggle)
                 }
                 if let colorChoices, !colorChoices.isEmpty {
                     choiceSection("COLOUR", colorChoices, colorIDs) { onToggleColorID?($0) }
@@ -212,6 +279,27 @@
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        private func sessionSection(_ session: MonitorMediaSessionChoices) -> some View {
+            section("SESSION") {
+                VStack(alignment: .leading, spacing: 5) {
+                    choiceGrid(
+                        session.options, Set(session.selectedId.map { [$0] } ?? []),
+                        group: "session", session.onSelect)
+                    choiceGrid(
+                        [.init(id: MonitorMediaSessionChoices.followLatestID, label: "FOLLOW LATEST")],
+                        session.followsLatest ? [MonitorMediaSessionChoices.followLatestID] : [],
+                        group: "session"
+                    ) { _ in session.onToggleFollowLatest() }
+                    if let onNewSession = session.onNewSession {
+                        Button("Start new session", action: onNewSession)
+                            .font(MonitorTheme.font(11, weight: .semibold))
+                            .foregroundStyle(MonitorTheme.accent)
+                            .accessibilityIdentifier("monitor.media.filter.session.new")
+                    }
+                }
+            }
         }
 
         private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content)

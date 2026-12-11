@@ -191,6 +191,10 @@ case MonitorMediaProjectionSort.name
 case MonitorMediaProjectionSort.newest
 case MonitorMediaProjectionSort.oldest
 case MonitorMediaProjectionSort.rating
+case MonitorMediaShape.square
+case MonitorMediaShape.tall
+case MonitorMediaShape.unknown
+case MonitorMediaShape.wide
 case MonitorMediaShareStaging.StagingError.copyFailed(Swift.String, any Swift.Error)
 case MonitorMediaShareStaging.StagingError.fileEmpty(Swift.String)
 case MonitorMediaShareStaging.StagingError.fileMissing(Swift.String)
@@ -243,6 +247,16 @@ case MonitorRotationOverride.upright
 case MonitorRotationOverride.upsideDown
 case MonitorScopeByteLayout.bgra
 case MonitorScopeByteLayout.rgba
+case MonitorTimelapseAspect.landscape
+case MonitorTimelapseAspect.portrait
+case MonitorTimelapseAspect.square
+case MonitorTimelapseCodec.h264
+case MonitorTimelapseCodec.hevc
+case MonitorTimelapseFraming.fill
+case MonitorTimelapseFraming.fit
+case MonitorTimelapseSource.originalJPEG
+case MonitorTimelapseSource.quickStitch
+case MonitorTimelapseSource.rawOriginals
 case MonitorTrafficLightsDisplay.both
 case MonitorTrafficLightsDisplay.lights
 case MonitorTrafficLightsDisplay.posts
@@ -353,6 +367,7 @@ enum MonitorFalseColorReadingDomain: Equatable, Hashable, Sendable
 enum MonitorFalseColorReferencePlan.Marker.Kind: Equatable, Hashable, Sendable
 enum MonitorFalseColorSelection: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorInspectorImageSizing
+enum MonitorMediaCaptureStamp
 enum MonitorMediaProjection
 enum MonitorMediaProjectionCategory: Equatable, Hashable, Sendable
 enum MonitorMediaProjectionExpansionEntry: Equatable, Sendable
@@ -360,6 +375,8 @@ enum MonitorMediaProjectionGroupStage: Equatable, Hashable, Sendable
 enum MonitorMediaProjectionPairRole: Equatable, Hashable, Sendable
 enum MonitorMediaProjectionSelectionScope: Equatable, Hashable, Sendable
 enum MonitorMediaProjectionSort: Equatable, Hashable, Sendable
+enum MonitorMediaRatingThreshold
+enum MonitorMediaShape: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorMediaShareStaging
 enum MonitorMediaShareStaging.StagingError: Error, LocalizedError, Sendable
 enum MonitorNDFilterNotation: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
@@ -379,9 +396,16 @@ enum MonitorQuarterTurn: CaseIterable, Equatable, Hashable, RawRepresentable, Se
 enum MonitorRotationOverride: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorScopeByteLayout: Equatable, Hashable, Sendable
 enum MonitorSplitComparison
+enum MonitorStillDecodeLimit
 enum MonitorTimecodeFormat
+enum MonitorTimelapseAspect: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MonitorTimelapseCodec: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MonitorTimelapseFraming: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MonitorTimelapseGeometry
+enum MonitorTimelapseSource: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorTrafficLightsDisplay: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorTransfer: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
+enum MonitorVideoCodec
 enum MonitorZebraMaskPolicy.HighlightMeasure: Equatable, Hashable, Sendable
 enum MonitorZebraMidtoneTarget: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorZebraPaint: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
@@ -469,6 +493,7 @@ func MonitorFrameEffects.withFaceAF(_: Swift.Bool) -> MonitorFrameEffects
 func MonitorLogDisplayTransform.map(red: Swift.Float, green: Swift.Float, blue: Swift.Float) -> (red: Swift.Float, green: Swift.Float, blue: Swift.Float)
 func MonitorLogDisplayTransform.neutralLumaCurve(cubeSize: Swift.Int, sampleCount: Swift.Int) -> [Swift.Double]
 func MonitorLogDisplayTransform.rgb(size: Swift.Int) -> [Swift.Float]
+func MonitorMediaFollowLatest.observe(listing: [MonitorMediaFollowLatest.Entry], in: MonitorMediaProjectionResult) -> MediaAssetID?
 func MonitorMediaProjectionPolicy.compare(_: MediaAssetID, _: MediaAssetID, sort: MonitorMediaProjectionSort) -> Foundation.ComparisonResult
 func MonitorMediaProjectionPolicy.groups(_: [MediaAssetID]) -> [MonitorMediaProjectionGroup]
 func MonitorMediaProjectionPolicy.prepareCategory(_: [MediaAssetID], category: MonitorMediaProjectionCategory) -> MonitorMediaProjectionCategoryFacts
@@ -507,6 +532,7 @@ func MonitorRotationOverride.resolved(auto: MonitorQuarterTurn) -> MonitorQuarte
 func MonitorSceneToneMap.displayCode(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorSceneToneMap.displayLinear(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorSceneToneMap.ire(sceneLinear: Swift.Double) -> Swift.Double
+func MonitorTimelapseSource.candidates(_: MonitorTimelapseFrame) -> [Foundation.URL]
 func MonitorTransfer.encodeLinear(_: Swift.Double) -> Swift.Double
 func MonitorTransfer.linearize(_: Swift.Double) -> Swift.Double
 func MonitorZebraMidtoneTarget.monitorIRE(level: Swift.Double, middleGrayIRE: Swift.Double) -> Swift.Double
@@ -604,14 +630,17 @@ init MonitorFalseColorPainting(bands: [LiveFalseColorBand], edgeSoftness: Swift.
 init MonitorFalseColorReferencePlan(scale: LiveFalseColorScale, transfer: MonitorTransfer, clipByte: Swift.Int, lookCurve: [Swift.Double]?, readThroughLook: Swift.Bool)
 init MonitorFrameEffects()
 init MonitorLogDisplayTransform(decode: (Swift.Double) -> Swift.Double, sourceToRec709: [Swift.Float])
+init MonitorMediaFollowLatest(isOn: Swift.Bool)
+init MonitorMediaFollowLatest.Entry(id: MediaAssetID, captureStamp: Swift.String?)
 init MonitorMediaPreparedShare(urls: [Foundation.URL], stagingCleanupURL: Foundation.URL?)
 init MonitorMediaProjectionCategoryFacts(rows: [MonitorMediaProjectionFacts], offered: MonitorMediaProjectionOffered)
-init MonitorMediaProjectionFacts(id: MediaAssetID, format: Swift.String?, resolution: Swift.String?, photoSize: Swift.String?, dateWindows: Swift.Set<Swift.String>?, storageMembership: Swift.Set<Swift.String>?, pair: MonitorMediaProjectionPair?, localEligible: Swift.Bool?, rating: Swift.Int?)
+init MonitorMediaProjectionFacts(id: MediaAssetID, format: Swift.String?, resolution: Swift.String?, photoSize: Swift.String?, dateWindows: Swift.Set<Swift.String>?, storageMembership: Swift.Set<Swift.String>?, pair: MonitorMediaProjectionPair?, localEligible: Swift.Bool?, rating: Swift.Int?, captureStamp: Swift.String?, shape: Swift.String?)
 init MonitorMediaProjectionGroup(representative: MediaAssetID, members: [MediaAssetID])
-init MonitorMediaProjectionOffered(formats: [Swift.String], resolutions: [Swift.String], photoSizes: [Swift.String], dateWindows: [Swift.String])
+init MonitorMediaProjectionOffered(formats: [Swift.String], resolutions: [Swift.String], photoSizes: [Swift.String], dateWindows: [Swift.String], shapes: [Swift.String], ratings: [Swift.Int])
 init MonitorMediaProjectionPair(identity: Swift.String, role: MonitorMediaProjectionPairRole)
-init MonitorMediaProjectionRequest(category: MonitorMediaProjectionCategory, sort: MonitorMediaProjectionSort, formats: Swift.Set<Swift.String>, resolutions: Swift.Set<Swift.String>, photoSizes: Swift.Set<Swift.String>, dateWindow: Swift.String?, storage: Swift.String?, requireLocal: Swift.Bool, selectionScope: MonitorMediaProjectionSelectionScope)
+init MonitorMediaProjectionRequest(category: MonitorMediaProjectionCategory, sort: MonitorMediaProjectionSort, formats: Swift.Set<Swift.String>, resolutions: Swift.Set<Swift.String>, photoSizes: Swift.Set<Swift.String>, dateWindow: Swift.String?, storage: Swift.String?, requireLocal: Swift.Bool, selectionScope: MonitorMediaProjectionSelectionScope, capturedSince: Swift.String?, shapes: Swift.Set<Swift.String>, minimumRating: Swift.Int?)
 init MonitorMediaReturnSession()
+init MonitorMediaTetherSession(started: Foundation.Date, timeZone: Foundation.TimeZone)
 init MonitorNDFilterSuggestion(pictureStops: Swift.Double, ndStops: Swift.Int, opticalFactor: Swift.Int, ndLabel: Swift.String, stopsLabel: Swift.String)
 init MonitorPeakingOptions(color: MonitorPeakingColor, sensitivity: MonitorPeakingSense)
 init MonitorPeakingOptions(color: MonitorPeakingColor, sensitivityPercent: Swift.Int, monoBackground: Swift.Bool)
@@ -621,7 +650,7 @@ init MonitorPeakingOverlaySpec(color: MonitorPeakingColor, sensitivityPercent: S
 init MonitorPlaybackDeletionConfirmation(id: Foundation.UUID, title: Swift.String, message: Swift.String?)
 init MonitorPlaybackItem(url: Foundation.URL, mimeType: Swift.String, sourceKey: Swift.String, role: MediaRepresentationRole, isRemote: Swift.Bool)
 init MonitorPlaybackItemToken(owner: Foundation.UUID, revision: Swift.UInt64)
-init MonitorPlaybackMetadata(duration: Swift.Double?, width: Swift.Double?, height: Swift.Double?, conform: MonitorConformPreview.Source)
+init MonitorPlaybackMetadata(duration: Swift.Double?, width: Swift.Double?, height: Swift.Double?, conform: MonitorConformPreview.Source, codec: Swift.String?)
 init MonitorPlaybackMetadataValue(_: Swift.String, _: Swift.String)
 init MonitorPlaybackScrubToken(item: MonitorPlaybackItemToken, edit: Foundation.UUID)
 init MonitorPlaybackSourceValues(availability: MonitorPlaybackAvailability?, progress: Swift.Double?, buffered: Swift.Double?, colorLabel: Swift.String?, transfer: MonitorTransfer?, clipByte: Swift.Int?, metadata: [MonitorPlaybackMetadataValue], clockStyle: MonitorPlaybackClockStyle, bufferedThroughSeconds: Swift.Double?, allowsSignalFallback: Swift.Bool, notice: Swift.String?, transferRate: Swift.String?, unavailableReason: Swift.String?)
@@ -629,6 +658,12 @@ init MonitorPreviewAdmission()
 init MonitorQuarterTurn(degreesClockwise: Swift.Double)
 init MonitorRotationOverride(turn: MonitorQuarterTurn?)
 init MonitorSceneToneMap(sceneWhite: Swift.Double, contrast: Swift.Double)
+init MonitorStillExif(camera: Swift.String?, lens: Swift.String?, iso: Swift.Int?, exposureSeconds: Swift.Double?, aperture: Swift.Double?, exposureBias: Swift.Double?, focalLength: Swift.Double?)
+init MonitorTimelapseFrame(preview: Foundation.URL?, jpeg: Foundation.URL?, raw: Foundation.URL?)
+init MonitorTimelapseGeometry.Rect(x: Swift.Double, y: Swift.Double, width: Swift.Double, height: Swift.Double)
+init MonitorTimelapseGeometry.Size(width: Swift.Int, height: Swift.Int)
+init MonitorTimelapseSettings(createAfterCapture: Swift.Bool, source: MonitorTimelapseSource, frameRate: Swift.Int, longEdge: Swift.Int, aspect: MonitorTimelapseAspect, framing: MonitorTimelapseFraming, codec: MonitorTimelapseCodec, bitrateMbps: Swift.Int)
+init MonitorTimelapseSettings(from: any Swift.Decoder) throws
 init MonitorTransferInferenceRule(fallback: MonitorTransfer, transfer: MonitorTransfer, minByte: Swift.ClosedRange<Swift.UInt8>, maxByte: Swift.ClosedRange<Swift.UInt8>)
 init MonitorZebraCodeThresholds(highlight: Swift.Double?, midtoneLower: Swift.Double?, midtoneUpper: Swift.Double?)
 init MonitorZebraMaskPolicy(highlightMeasure: MonitorZebraMaskPolicy.HighlightMeasure, rampBias: Swift.Double)
@@ -744,10 +779,13 @@ let MonitorFalseColorReferencePlan.Segment.upperFraction: Swift.Double
 let MonitorFalseColorReferencePlan.clipStops: Swift.Double
 let MonitorFalseColorReferencePlan.markers: [MonitorFalseColorReferencePlan.Marker]
 let MonitorFalseColorReferencePlan.segments: [MonitorFalseColorReferencePlan.Segment]
+let MonitorMediaFollowLatest.Entry.captureStamp: Swift.String?
+let MonitorMediaFollowLatest.Entry.id: MediaAssetID
 let MonitorMediaPreparedShare.stagingCleanupURL: Foundation.URL?
 let MonitorMediaPreparedShare.urls: [Foundation.URL]
 let MonitorMediaProjectionCategoryFacts.offered: MonitorMediaProjectionOffered
 let MonitorMediaProjectionCategoryFacts.rows: [MonitorMediaProjectionFacts]
+let MonitorMediaProjectionFacts.captureStamp: Swift.String?
 let MonitorMediaProjectionFacts.dateWindows: Swift.Set<Swift.String>?
 let MonitorMediaProjectionFacts.format: Swift.String?
 let MonitorMediaProjectionFacts.id: MediaAssetID
@@ -756,22 +794,28 @@ let MonitorMediaProjectionFacts.pair: MonitorMediaProjectionPair?
 let MonitorMediaProjectionFacts.photoSize: Swift.String?
 let MonitorMediaProjectionFacts.rating: Swift.Int?
 let MonitorMediaProjectionFacts.resolution: Swift.String?
+let MonitorMediaProjectionFacts.shape: Swift.String?
 let MonitorMediaProjectionFacts.storageMembership: Swift.Set<Swift.String>?
 let MonitorMediaProjectionGroup.members: [MediaAssetID]
 let MonitorMediaProjectionGroup.representative: MediaAssetID
 let MonitorMediaProjectionOffered.dateWindows: [Swift.String]
 let MonitorMediaProjectionOffered.formats: [Swift.String]
 let MonitorMediaProjectionOffered.photoSizes: [Swift.String]
+let MonitorMediaProjectionOffered.ratings: [Swift.Int]
 let MonitorMediaProjectionOffered.resolutions: [Swift.String]
+let MonitorMediaProjectionOffered.shapes: [Swift.String]
 let MonitorMediaProjectionPair.identity: Swift.String
 let MonitorMediaProjectionPair.role: MonitorMediaProjectionPairRole
+let MonitorMediaProjectionRequest.capturedSince: Swift.String?
 let MonitorMediaProjectionRequest.category: MonitorMediaProjectionCategory
 let MonitorMediaProjectionRequest.dateWindow: Swift.String?
 let MonitorMediaProjectionRequest.formats: Swift.Set<Swift.String>
+let MonitorMediaProjectionRequest.minimumRating: Swift.Int?
 let MonitorMediaProjectionRequest.photoSizes: Swift.Set<Swift.String>
 let MonitorMediaProjectionRequest.requireLocal: Swift.Bool
 let MonitorMediaProjectionRequest.resolutions: Swift.Set<Swift.String>
 let MonitorMediaProjectionRequest.selectionScope: MonitorMediaProjectionSelectionScope
+let MonitorMediaProjectionRequest.shapes: Swift.Set<Swift.String>
 let MonitorMediaProjectionRequest.sort: MonitorMediaProjectionSort
 let MonitorMediaProjectionRequest.storage: Swift.String?
 let MonitorMediaProjectionResult.categoryIDs: [MediaAssetID]
@@ -779,6 +823,9 @@ let MonitorMediaProjectionResult.displayIDs: [MediaAssetID]
 let MonitorMediaProjectionResult.gridIDs: [MediaAssetID]
 let MonitorMediaProjectionResult.groups: [MonitorMediaProjectionGroup]
 let MonitorMediaProjectionResult.offered: MonitorMediaProjectionOffered
+let MonitorMediaTetherSession.capturedSince: Swift.String
+let MonitorMediaTetherSession.name: Swift.String
+let MonitorMediaTetherSession.started: Foundation.Date
 let MonitorPlaybackDeletionConfirmation.id: Foundation.UUID
 let MonitorPlaybackDeletionConfirmation.message: Swift.String?
 let MonitorPlaybackDeletionConfirmation.title: Swift.String
@@ -795,6 +842,12 @@ let MonitorPlaybackScrubToken.edit: Foundation.UUID
 let MonitorPlaybackScrubToken.item: MonitorPlaybackItemToken
 let MonitorSceneToneMap.contrast: Swift.Double
 let MonitorSceneToneMap.whitePoint: Swift.Double
+let MonitorTimelapseGeometry.Rect.height: Swift.Double
+let MonitorTimelapseGeometry.Rect.width: Swift.Double
+let MonitorTimelapseGeometry.Rect.x: Swift.Double
+let MonitorTimelapseGeometry.Rect.y: Swift.Double
+let MonitorTimelapseGeometry.Size.height: Swift.Int
+let MonitorTimelapseGeometry.Size.width: Swift.Int
 let MonitorTransferInferenceRule.fallback: MonitorTransfer
 let MonitorTransferInferenceRule.maxByte: Swift.ClosedRange<Swift.UInt8>
 let MonitorTransferInferenceRule.minByte: Swift.ClosedRange<Swift.UInt8>
@@ -975,8 +1028,14 @@ static func MonitorCrushClipCompensation.fromRaw(_: Swift.Int) -> MonitorCrushCl
 static func MonitorDesqueezePreset.matching(_: Swift.Double) -> MonitorDesqueezePreset?
 static func MonitorFalseColorLattice.sceneLinear(decodedChannels: [Swift.Double], luminanceCoefficients: (red: Swift.Double, green: Swift.Double, blue: Swift.Double), tone: MonitorSceneToneMap, painting: MonitorFalseColorPainting) -> MonitorFalseColorLattice
 static func MonitorFalseColorLattice.signal(scale: LiveFalseColorScale, transfer: MonitorTransfer, clipByte: Swift.Int, rec709ClipByte: Swift.Int, lookCurve: [Swift.Double]?, readThroughLook: Swift.Bool, size: Swift.Int) -> MonitorFalseColorLattice
+static func MonitorMediaCaptureStamp.day(_: Swift.String) -> Swift.String?
+static func MonitorMediaCaptureStamp.dayLabel(_: Swift.String, currentYear: Swift.Int) -> Swift.String
+static func MonitorMediaCaptureStamp.normalized(_: Swift.String) -> Swift.String?
+static func MonitorMediaCaptureStamp.stamp(for: Foundation.Date, timeZone: Foundation.TimeZone) -> Swift.String
 static func MonitorMediaProjection.project(_: [MediaAssetID], request: MonitorMediaProjectionRequest, policy: some MonitorMediaProjectionPolicy) -> MonitorMediaProjectionResult
 static func MonitorMediaProjection.sorted(_: [MediaAssetID], sort: MonitorMediaProjectionSort, policy: some MonitorMediaProjectionPolicy) -> [MediaAssetID]
+static func MonitorMediaRatingThreshold.label(_: Swift.Int) -> Swift.String
+static func MonitorMediaShape.classify(width: Swift.Int?, height: Swift.Int?, exifOrientation: Swift.Int?) -> MonitorMediaShape
 static func MonitorMediaShareStaging.cleanupStaging(at: Foundation.URL?, stagingDirectory: Foundation.URL) -> ()
 static func MonitorMediaShareStaging.filterShareableVideos(_: [Foundation.URL], extensions: Swift.Set<Swift.String>) -> [Foundation.URL]
 static func MonitorMediaShareStaging.isShareableVideo(_: Foundation.URL, extensions: Swift.Set<Swift.String>) -> Swift.Bool
@@ -1001,9 +1060,20 @@ static func MonitorSplitComparison.clamped(_: Swift.Double) -> Swift.Double
 static func MonitorSplitComparison.isGradedSide(x: Swift.Double, y: Swift.Double, vertical: Swift.Bool, boundary: Swift.Double) -> Swift.Bool
 static func MonitorSplitComparison.shaderValue(enabled: Swift.Bool, boundary: Swift.Double) -> Swift.Float
 static func MonitorSplitComparison.spokenValue(_: Swift.Double, vertical: Swift.Bool) -> Swift.String
+static func MonitorStillDecodeLimit.longSide(physicalMemory: Swift.UInt64) -> Swift.Int
+static func MonitorStillExif.apertureLabel(_: Swift.Double) -> Swift.String
+static func MonitorStillExif.biasLabel(_: Swift.Double) -> Swift.String
+static func MonitorStillExif.cameraName(make: Swift.String?, model: Swift.String?) -> Swift.String?
+static func MonitorStillExif.focalLengthLabel(_: Swift.Double) -> Swift.String
+static func MonitorStillExif.shutterLabel(_: Swift.Double) -> Swift.String
 static func MonitorTimecodeFormat.accentComponents(in: Swift.String) -> (base: Swift.String, accent: Swift.String)
 static func MonitorTimecodeFormat.label(hours: Swift.Int, minutes: Swift.Int, seconds: Swift.Int, frames: Swift.Int?, dropFrame: Swift.Bool?) -> Swift.String?
 static func MonitorTimecodeFormat.placeholder(frames: Swift.Bool) -> Swift.String
+static func MonitorTimelapseGeometry.duration(frames: Swift.Int, frameRate: Swift.Int) -> Swift.Double
+static func MonitorTimelapseGeometry.outputSize(longEdge: Swift.Int, aspect: MonitorTimelapseAspect) -> MonitorTimelapseGeometry.Size
+static func MonitorTimelapseGeometry.placement(source: MonitorTimelapseGeometry.Size, output: MonitorTimelapseGeometry.Size, framing: MonitorTimelapseFraming) -> MonitorTimelapseGeometry.Rect
+static func MonitorVideoCodec.bitRateLabel(bytes: Swift.UInt64, seconds: Swift.Double) -> Swift.String?
+static func MonitorVideoCodec.label(fourCC: Swift.String, bitsPerComponent: Swift.Int?) -> Swift.String?
 static func MonitorZebraMidtoneTarget.middleGrayIRE(transfer: MonitorTransfer, clipByte: Swift.Int) -> Swift.Double
 static func NLog.decode(_: Swift.Double) -> Swift.Double
 static func NLog.encode(_: Swift.Double) -> Swift.Double
@@ -1166,12 +1236,19 @@ static let MonitorBackdropRenderValues.minimumIntervalNanoseconds: Swift.UInt64
 static let MonitorConformPreview.audioLabel: Swift.String
 static let MonitorConformPreview.cinemaRates: [Swift.Double]
 static let MonitorConformPreview.conformFloor: Swift.Double
+static let MonitorConformPreview.highFrameRateFloor: Swift.Double
+static let MonitorConformPreview.highFrameRateTargets: [Swift.Double]
 static let MonitorConformPreview.rateTolerance: Swift.Double
 static let MonitorConformPreview.targetRates: [Swift.Double]
 static let MonitorDeliveryExportStore.shared: MonitorDeliveryExportStore
 static let MonitorInspectorImageSizing.maximumDimension: Swift.Double
+static let MonitorMediaRatingThreshold.all: [Swift.Int]
+static let MonitorMediaShape.squareTolerance: Swift.Double
 static let MonitorMediaShareStaging.stillExtensions: Swift.Set<Swift.String>
 static let MonitorMediaShareStaging.videoExtensions: Swift.Set<Swift.String>
+static let MonitorMediaTetherSession.allScopeID: Swift.String
+static let MonitorMediaTetherSession.clockGraceSeconds: Foundation.TimeInterval
+static let MonitorMediaTetherSession.sessionScopeID: Swift.String
 static let MonitorNDFilterRecommendation.densityPerStop: Swift.Double
 static let MonitorNDFilterRecommendation.maxStops: Swift.Int
 static let MonitorNDFilterRecommendation.minStops: Swift.Int
@@ -1186,6 +1263,12 @@ static let MonitorSceneToneMap.middleGrayDisplayLinear: Swift.Double
 static let MonitorSplitComparison.boundaryRange: Swift.ClosedRange<Swift.Double>
 static let MonitorSplitComparison.centered: Swift.Double
 static let MonitorSplitComparison.step: Swift.Double
+static let MonitorStillDecodeLimit.displayLongSide: Swift.Int
+static let MonitorStillDecodeLimit.fullLongSide: Swift.Int
+static let MonitorStillDecodeLimit.reducedLongSide: Swift.Int
+static let MonitorTimelapseSettings.bitrateRange: Swift.ClosedRange<Swift.Int>
+static let MonitorTimelapseSettings.frameRateRange: Swift.ClosedRange<Swift.Int>
+static let MonitorTimelapseSettings.longEdges: [Swift.Int]
 static let Peaking.antialiasWidth: Swift.Double
 static let Peaking.closingOffsets: [(Swift.Int, Swift.Int)]
 static let Peaking.displayReferredGradientScale: Swift.Double
@@ -1301,6 +1384,8 @@ struct MonitorFalseColorReferencePlan.Segment: Sendable
 struct MonitorFalseColorReferencePlan: Sendable
 struct MonitorFrameEffects: Equatable, Sendable
 struct MonitorLogDisplayTransform: Sendable
+struct MonitorMediaFollowLatest.Entry: Equatable, Sendable
+struct MonitorMediaFollowLatest: Equatable, Sendable
 struct MonitorMediaPreparedShare: Sendable
 struct MonitorMediaProjectionCategoryFacts: Equatable, Sendable
 struct MonitorMediaProjectionFacts: Equatable, Sendable
@@ -1309,6 +1394,7 @@ struct MonitorMediaProjectionOffered: Equatable, Sendable
 struct MonitorMediaProjectionPair: Equatable, Sendable
 struct MonitorMediaProjectionRequest: Sendable
 struct MonitorMediaProjectionResult: Equatable, Sendable
+struct MonitorMediaTetherSession: Equatable, Sendable
 struct MonitorNDFilterSuggestion: Equatable, Sendable
 struct MonitorPeakingOptions: Decodable, Encodable, Equatable, Sendable
 struct MonitorPeakingOverlaySpec: Equatable, Sendable
@@ -1322,6 +1408,11 @@ struct MonitorPlaybackSourceValues: Sendable
 struct MonitorPreviewAdmission.Ticket: Equatable, Sendable
 struct MonitorPreviewAdmission: Sendable
 struct MonitorSceneToneMap: Equatable, Sendable
+struct MonitorStillExif: Equatable, Sendable
+struct MonitorTimelapseFrame: Equatable, Sendable
+struct MonitorTimelapseGeometry.Rect: Equatable, Sendable
+struct MonitorTimelapseGeometry.Size: Equatable, Sendable
+struct MonitorTimelapseSettings: Decodable, Encodable, Equatable, Sendable
 struct MonitorTransferInferenceRule: Equatable, Sendable
 struct MonitorZebraCodeThresholds: Equatable, Sendable
 struct MonitorZebraMaskPolicy: Equatable, Sendable
@@ -1731,12 +1822,14 @@ var MonitorFrameEffects.zebraHighlightIRE: Swift.Double
 var MonitorFrameEffects.zebraMidtone: Swift.Bool
 var MonitorFrameEffects.zebraMidtoneColor: MonitorZebraPaint
 var MonitorFrameEffects.zebraMidtoneIRE: Swift.Double
+var MonitorMediaFollowLatest.isOn: Swift.Bool
 var MonitorMediaProjectionExpansionEntry.id: MediaAssetID
 var MonitorMediaProjectionPolicy.groupStage: MonitorMediaProjectionGroupStage
 var MonitorMediaReturnSession.generation: Swift.Int
 var MonitorMediaReturnSession.pending: Swift.Bool
 var MonitorMediaReturnSession.task: _Concurrency.Task<Swift.Void, Swift.Never>?
 var MonitorMediaShareStaging.StagingError.errorDescription: Swift.String?
+var MonitorMediaTetherSession.scopeChoices: [(id: Swift.String, label: Swift.String)]
 var MonitorNDFilterNotation.editorLabel: Swift.String
 var MonitorNDFilterSuggestion.ndLabel: Swift.String
 var MonitorNDFilterSuggestion.ndStops: Swift.Int
@@ -1763,6 +1856,7 @@ var MonitorPeakingSense.noiseGate: Swift.Double
 var MonitorPeakingSense.percent: Swift.Int
 var MonitorPeakingSense.ratioThreshold: Swift.Double
 var MonitorPlaybackAssistService.audioLevels: MonitorAudioMeterLevels?
+var MonitorPlaybackMetadata.codec: Swift.String?
 var MonitorPlaybackMetadata.conform: MonitorConformPreview.Source
 var MonitorPlaybackMetadata.duration: Swift.Double?
 var MonitorPlaybackMetadata.height: Swift.Double?
@@ -1791,6 +1885,30 @@ var MonitorRotationOverride.label: Swift.String
 var MonitorRotationOverride.next: MonitorRotationOverride
 var MonitorRotationOverride.spokenValue: Swift.String
 var MonitorRotationOverride.turn: MonitorQuarterTurn?
+var MonitorStillExif.aperture: Swift.Double?
+var MonitorStillExif.camera: Swift.String?
+var MonitorStillExif.exposureBias: Swift.Double?
+var MonitorStillExif.exposureSeconds: Swift.Double?
+var MonitorStillExif.focalLength: Swift.Double?
+var MonitorStillExif.isEmpty: Swift.Bool
+var MonitorStillExif.iso: Swift.Int?
+var MonitorStillExif.lens: Swift.String?
+var MonitorStillExif.rows: [MonitorPlaybackMetadataValue]
+var MonitorTimelapseAspect.ratio: Swift.Double
+var MonitorTimelapseFrame.jpeg: Foundation.URL?
+var MonitorTimelapseFrame.preview: Foundation.URL?
+var MonitorTimelapseFrame.raw: Foundation.URL?
+var MonitorTimelapseSettings.aspect: MonitorTimelapseAspect
+var MonitorTimelapseSettings.bitrateMbps: Swift.Int
+var MonitorTimelapseSettings.bitsPerSecond: Swift.Int
+var MonitorTimelapseSettings.codec: MonitorTimelapseCodec
+var MonitorTimelapseSettings.createAfterCapture: Swift.Bool
+var MonitorTimelapseSettings.frameRate: Swift.Int
+var MonitorTimelapseSettings.framing: MonitorTimelapseFraming
+var MonitorTimelapseSettings.longEdge: Swift.Int
+var MonitorTimelapseSettings.outputSize: MonitorTimelapseGeometry.Size
+var MonitorTimelapseSettings.source: MonitorTimelapseSource
+var MonitorTimelapseSource.title: Swift.String
 var MonitorTrafficLightsDisplay.id: Swift.String
 var MonitorTrafficLightsDisplay.showsLights: Swift.Bool
 var MonitorTrafficLightsDisplay.showsPosts: Swift.Bool

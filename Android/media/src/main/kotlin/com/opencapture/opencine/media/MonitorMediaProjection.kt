@@ -22,6 +22,10 @@ public data class MonitorMediaProjectionFacts(
     public val pair: MonitorMediaProjectionPair? = null,
     public val localEligible: Boolean? = null,
     public val rating: Int? = null,
+    /** Camera-clock capture time ([MonitorMediaCaptureStamp]); null when unknown. */
+    public val captureStamp: String? = null,
+    /** Upright frame shape ([MonitorMediaShape.id]); null leaves the row out of SHAPE. */
+    public val shape: String? = null,
 )
 
 public data class MonitorMediaProjectionOffered(
@@ -29,6 +33,10 @@ public data class MonitorMediaProjectionOffered(
     public val resolutions: List<String> = emptyList(),
     public val photoSizes: List<String> = emptyList(),
     public val dateWindows: List<String> = emptyList(),
+    /** SHAPE choices; the projection derives them from the category rows. */
+    public val shapes: List<String> = emptyList(),
+    /** RATING thresholds ([MonitorMediaRatingThreshold]); derived like [shapes]. */
+    public val ratings: List<Int> = emptyList(),
 )
 
 public data class MonitorMediaProjectionCategoryFacts(
@@ -51,6 +59,15 @@ public data class MonitorMediaProjectionRequest(
     public val storage: String? = null,
     public val requireLocal: Boolean = false,
     public val selectionScope: MonitorMediaProjectionSelectionScope = MonitorMediaProjectionSelectionScope.REPRESENTATIVES,
+    /**
+     * A tether session scope: only captures stamped at or after this
+     * ([MonitorMediaTetherSession.capturedSince]). Unknown capture times do not match.
+     */
+    public val capturedSince: String? = null,
+    /** Upright shapes to keep ([MonitorMediaShape.id]); empty keeps every shape. */
+    public val shapes: Set<String> = emptySet(),
+    /** Keep rows rated at least this many stars; an unknown rating is no stars. */
+    public val minimumRating: Int? = null,
 )
 
 /** Immutable source policy stages only. The projection owner performs the complete common pipeline. */
@@ -138,7 +155,8 @@ public object MonitorMediaProjection {
             if (request.selectionScope == MonitorMediaProjectionSelectionScope.REPRESENTATIVES) grid else ordered,
             grid, category.offered.copy(formats = category.offered.formats.toList(),
                 resolutions = category.offered.resolutions.toList(), photoSizes = category.offered.photoSizes.toList(),
-                dateWindows = category.offered.dateWindows.toList()), groups)
+                dateWindows = category.offered.dateWindows.toList(),
+                shapes = offeredShapes(rows), ratings = offeredRatings(rows)), groups)
     }
 
     /** Stable comparison preserves supplied duplicates and source order when the policy reports a tie. */
@@ -157,7 +175,10 @@ public object MonitorMediaProjection {
             matches(request.photoSizes, row.photoSize) &&
             (request.dateWindow?.let { row.dateWindows?.contains(it) == true } ?: true) &&
             (request.storage?.let { row.storageMembership?.contains(it) == true } ?: true) &&
-            (!request.requireLocal || row.localEligible == true)
+            (!request.requireLocal || row.localEligible == true) &&
+            (request.capturedSince?.let { since -> row.captureStamp?.let { it >= since } == true } ?: true) &&
+            matches(request.shapes, row.shape) &&
+            (request.minimumRating?.let { (row.rating ?: 0) >= it } ?: true)
     }
 
     private fun admitGroups(

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.time.Duration
 
 private val noCameraSessionEvents: SharedFlow<CameraSessionEvent> =
     MutableSharedFlow<CameraSessionEvent>()
@@ -17,6 +18,7 @@ private val noCameraSessionEvents: SharedFlow<CameraSessionEvent> =
 private val noReportedRecording: StateFlow<Boolean?> = MutableStateFlow<Boolean?>(null)
 
 private val noLiveTimecode: StateFlow<CameraTimecode?> = MutableStateFlow<CameraTimecode?>(null)
+private val noLiveRemainingRecordTime: StateFlow<Duration?> = MutableStateFlow<Duration?>(null)
 
 private val noCameraProperties: StateFlow<CameraPropertySnapshot> =
     MutableStateFlow(CameraPropertySnapshot())
@@ -369,6 +371,9 @@ public enum class CameraControl {
      * the camera clock, any other `HH:MM:SS:FF` sets a manual start.
      */
     TIMECODE_ORIGIN,
+
+    /** The video card slot (`MovieRecordDestination`), `"Slot 1"` or `"Slot 2"`. */
+    MOVIE_RECORD_SLOT,
 }
 
 /** Progress of a still release as reported by polling after the release op. */
@@ -503,6 +508,8 @@ public data class CameraControlCapabilities(
     val attenuators: List<String> = emptyList(),
     /** 32-bit-float audio states valid on the connected body. */
     val audio32BitFloat: List<String> = emptyList(),
+    /** Video card slots the body offers (`"Slot 1"`, `"Slot 2"`); empty without the property. */
+    val movieRecordSlots: List<String> = emptyList(),
     /** Dual-base ISO circuits advertised by the camera. */
     val baseIso: List<String> = emptyList(),
     /** Shutter display circuits advertised by the camera. */
@@ -629,6 +636,7 @@ public data class CameraControlCapabilities(
             CameraControl.TIMECODE_COUNT_UP -> NikonTimecodeSettings.countUpOptions
             CameraControl.TIMECODE_DROP_FRAME -> NikonTimecodeSettings.dropFrameOptions
             CameraControl.TIMECODE_ORIGIN -> NikonTimecodeSettings.originPresets
+            CameraControl.MOVIE_RECORD_SLOT -> movieRecordSlots
             else -> emptyList()
         }
 }
@@ -746,6 +754,8 @@ public data class CameraPropertySnapshot(
     val audioSensitivity: String? = null,
     /** 32-bit-float audio-recording label. */
     val audio32BitFloat: String? = null,
+    /** The slot the body records video to, `"Slot 1"` or `"Slot 2"` (`MovieRecordDestination`). */
+    val movieRecordSlot: String? = null,
     /** Movie vibration-reduction label. */
     val vibrationReduction: String? = null,
     /** Electronic vibration-reduction label. */
@@ -787,6 +797,11 @@ public data class CameraPropertySnapshot(
     val userModeProgram: String? = null,
     /** Active picture-control (profile) label, such as `Standard`. */
     val pictureControl: String? = null,
+    /**
+     * The video menu's Picture Control (`MovieActivePicCtrlItem`), such as `Flat` or
+     * `Same as photo`. Custom slots read by their stored names, as [pictureControl] does.
+     */
+    val moviePictureControl: String? = null,
     /** The body's exposure-indicator needle in 1/6 EV steps (±60 == ±10 EV). */
     val evIndicatorSixths: Int? = null,
     /** Whether the body reports its exposure indicator lit (value undefined while off). */
@@ -1118,6 +1133,15 @@ public interface CameraSession {
      */
     public val liveTimecode: StateFlow<CameraTimecode?>
         get() = noLiveTimecode
+
+    /**
+     * The body's own remaining record time from the live-view header, in whole seconds (Swift
+     * `PTPLiveViewFrame.remainingRecordTime`). The body reports it only while recording, so this
+     * is `null` in standby, while no header is being read, and for sessions without a camera
+     * header.
+     */
+    public val liveRemainingRecordTime: StateFlow<Duration?>
+        get() = noLiveRemainingRecordTime
 
     /**
      * The latest display snapshot, including a session's pending control projection.

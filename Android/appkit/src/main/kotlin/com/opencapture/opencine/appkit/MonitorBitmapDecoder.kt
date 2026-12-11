@@ -15,6 +15,9 @@ public object MonitorBitmapDecoder {
     public const val THUMBNAIL_EDGE: Int = 640
     public const val LIST_THUMBNAIL_EDGE: Int = 480
     public const val PAGE_EDGE: Int = 2_048
+    /** The most pixels a full-resolution photo page decodes: 100 MB of ARGB, under the largest
+     * bitmap a Compose canvas draws, so 8x zoom reaches a 24 MP frame's own pixels. */
+    public const val FULL_PAGE_PIXELS: Int = 25_000_000
 
     /** Largest power-of-two sample that keeps both edges at or under [maxEdge]. */
     public fun sampleSize(width: Int, height: Int, maxEdge: Int): Int {
@@ -22,6 +25,29 @@ public object MonitorBitmapDecoder {
         var sample = 1
         while (maxOf(width, height) / sample > maxEdge) sample *= 2
         return sample
+    }
+
+    /** Largest power-of-two sample that keeps the decoded picture at or under [maxPixels]. */
+    public fun pixelSampleSize(width: Int, height: Int, maxPixels: Int): Int {
+        if (width <= 0 || height <= 0 || maxPixels <= 0) return 1
+        var sample = 1
+        while ((width.toLong() / sample) * (height.toLong() / sample) > maxPixels) sample *= 2
+        return sample
+    }
+
+    /** [file] decoded upright for a zoomable photo page: as many pixels as [maxPixels] allows, and
+     * at [PAGE_EDGE] when that decode does not fit in memory. */
+    public fun decodeFull(file: File, maxPixels: Int = FULL_PAGE_PIXELS, fallbackOrientation: Int? = null): Bitmap? {
+        val orientation = exifOrientation(file) ?: fallbackOrientation
+        val full = budgeted(maxPixels) { BitmapFactory.decodeFile(file.path, it) }
+        if (full != null) {
+            val upright = upright(full, orientation)
+            if (upright !== full) { full.recycle(); return upright }
+            // A turn that did not fit in memory leaves the sideways picture: decode smaller instead.
+            if (uprightTransform(orientation) == null) return full
+            full.recycle()
+        }
+        return decode(file, PAGE_EDGE, fallbackOrientation)
     }
 
     /** [file] decoded upright: by the EXIF orientation it records, else by [fallbackOrientation]
@@ -73,6 +99,13 @@ public object MonitorBitmapDecoder {
     private inline fun orientation(read: () -> ExifInterface): Int? = try {
         read().getAttributeInt(ExifInterface.TAG_ORIENTATION, 0).takeIf { it in 1..8 }
     } catch (_: java.io.IOException) { null } catch (_: RuntimeException) { null }
+
+    private inline fun budgeted(maxPixels: Int, decode: (BitmapFactory.Options) -> Bitmap?): Bitmap? = try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val _ = decode(bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null
+        else decode(BitmapFactory.Options().apply { inSampleSize = pixelSampleSize(bounds.outWidth, bounds.outHeight, maxPixels) })
+    } catch (_: OutOfMemoryError) { null } catch (_: RuntimeException) { null }
 
     private inline fun bounded(maxEdge: Int, decode: (BitmapFactory.Options) -> Bitmap?): Bitmap? = try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

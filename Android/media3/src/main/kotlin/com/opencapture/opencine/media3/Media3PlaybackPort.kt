@@ -170,10 +170,14 @@ public class Media3PlaybackPort(public val player: ExoPlayer, scope: CoroutineSc
     private fun metadata(): MonitorPlaybackMetadata {
         val video = player.videoSize
         val ratio = video.pixelWidthHeightRatio.takeIf { it.isFinite() && it > 0f } ?: 1f
-        val rate = player.videoFormat?.frameRate?.takeIf { it.isFinite() && it > 1f }?.toDouble()
+        val format = player.videoFormat
+        val rate = format?.frameRate?.takeIf { it.isFinite() && it > 1f }?.toDouble()
+        val codec = format?.let {
+            MonitorVideoCodec.trackLabel(it.sampleMimeType, it.codecs, it.colorInfo?.lumaBitdepth?.takeIf { bits -> bits > 0 })
+        }
         return MonitorPlaybackMetadata(player.duration.takeIf { it > 0 }?.div(1000.0),
             video.width.takeIf { it > 1 }?.let { it * ratio.toDouble() }, video.height.takeIf { it > 1 }?.toDouble(),
-            MonitorConformPreview.probe(nominalFrameRate = rate, listedRate = token?.let(listedFrameRate)))
+            MonitorConformPreview.probe(nominalFrameRate = rate, listedRate = token?.let(listedFrameRate)), codec)
     }
     override fun play(rate: Double, token: MonitorPlaybackItemToken) {
         if (closed || this.token != token || !admitted(token) || !rate.isFinite() || rate <= 0) return

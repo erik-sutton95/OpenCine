@@ -122,6 +122,26 @@ struct NikonCameraSessionTests {
         #expect(StorageReadoutCycle.forms(storage, photo: true) == ["470GB", "47%"])
     }
 
+    /// The body reports its remaining time only while recording: rolling, its figure replaces the
+    /// estimate unmarked; in standby, or rolling without a figure, the marked estimate stays.
+    @Test func recordingUsesTheBodysRemainingTimeAndStandbyKeepsTheEstimate() throws {
+        var facts = Self.movieFacts(codec: "R3D NE 12-bit R3D")
+        facts.reported = PTPCameraPropertySnapshot(
+            resolution: "6048x3402", fps: 25, fileType: "R3D NE 12-bit R3D", captureSelector: .video)
+        facts.storage = PTPStorageInfo(totalCapacityBytes: 1_000_000_000_000, freeSpaceBytes: 470_000_000_000)
+        facts.remainingRecordTime = .seconds(85 * 60 + 30)
+        let driver = Driver(facts)
+        let session = NikonCameraSession(driver: driver, serialNumber: "3000123")
+        #expect(StorageReadoutCycle.forms(session.refresh().storage, photo: false).last == "~40 Min")
+        driver.nikonControlFacts.recording = true
+        let rolling = try #require(session.refresh().storage.value?.first?.remainingRecordingTime)
+        #expect(rolling.value == .seconds(85 * 60 + 30))
+        #expect(rolling.origin == .cameraReported)
+        #expect(StorageReadoutCycle.forms(session.refresh().storage, photo: false).last == "1h25m")
+        driver.nikonControlFacts.remainingRecordTime = nil
+        #expect(StorageReadoutCycle.forms(session.refresh().storage, photo: false).last == "~40 Min")
+    }
+
     @Test func storageEstimateRequiresKnownFormatAndRetainsZeroAndOrigin() throws {
         let at = MonotonicInstant(.seconds(42))
         var facts = Self.movieFacts(codec: "R3D NE 12-bit R3D")

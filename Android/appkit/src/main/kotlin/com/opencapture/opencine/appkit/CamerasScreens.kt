@@ -79,6 +79,8 @@ public fun CamerasScreen(
     /** Superseded by the integration's [com.opencapture.opencine.core.IntegrationPresentation.namesSetups]; `false` still hides Rename setup. */
     renamesSetups: Boolean = true,
     onPairNearby: () -> Unit = onPair,
+    /** What the phone sees of its links, one line under the title; null hides it. */
+    phoneLinks: PhoneLinks? = null,
 ): Unit = OperatorConsentPresenter(model.consent) {
     val state by model.state.collectAsState()
     val context = LocalContext.current
@@ -117,6 +119,7 @@ public fun CamerasScreen(
         emptyMessage = "Pair a new camera to start monitoring.",
         modifier = modifier,
         scanning = state.scanning,
+        status = phoneLinks?.status,
         actions = {
             onMultiview?.let { HeaderAction(MonitorIcon.LAYOUT_GRID, "Open Multiview", !busy, it) }
             HeaderAction(MonitorIcon.FILM, "Media library", true, onMedia)

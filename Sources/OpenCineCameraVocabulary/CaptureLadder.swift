@@ -20,6 +20,16 @@ public struct CaptureLadder: Equatable, Sendable {
         self.marked = marked
         self.lock = lock
     }
+
+    /// What a tap on a two-value tile writes: the other of exactly two values, when the current one
+    /// is known and listed and nothing locks the setting. Nil means the tap opens the picker
+    /// instead. The camera's readback decides what the tile then shows.
+    public var toggledValue: String? {
+        guard lock == nil, values.count == 2, let current, let index = values.firstIndex(of: current),
+            values[0] != values[1]
+        else { return nil }
+        return values[1 - index]
+    }
 }
 
 /// Why a setting cannot change now. Recording and camera control freeze the whole sheet.

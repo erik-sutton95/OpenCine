@@ -59,18 +59,20 @@ public final class com/opencapture/opencine/appkit/AddSetupNotice {
 
 public final class com/opencapture/opencine/appkit/AddSetupOption {
 	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Lcom/opencapture/opencine/core/RouteKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
-	public synthetic fun <init> (Ljava/lang/String;Lcom/opencapture/opencine/core/RouteKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lcom/opencapture/opencine/core/RouteKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/opencapture/opencine/core/RouteKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Lcom/opencapture/opencine/core/RouteKind;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()Ljava/lang/String;
 	public final fun component6 ()Z
-	public final fun copy (Ljava/lang/String;Lcom/opencapture/opencine/core/RouteKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)Lcom/opencapture/opencine/appkit/AddSetupOption;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/AddSetupOption;Ljava/lang/String;Lcom/opencapture/opencine/core/RouteKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/opencapture/opencine/appkit/AddSetupOption;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Lcom/opencapture/opencine/core/RouteKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)Lcom/opencapture/opencine/appkit/AddSetupOption;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/AddSetupOption;Ljava/lang/String;Lcom/opencapture/opencine/core/RouteKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/AddSetupOption;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getActionTitle ()Ljava/lang/String;
+	public final fun getBadge ()Ljava/lang/String;
 	public final fun getDetail ()Ljava/lang/String;
 	public final fun getEnabled ()Z
 	public final fun getId ()Ljava/lang/String;
@@ -89,7 +91,7 @@ public final class com/opencapture/opencine/appkit/AppIntegration {
 }
 
 public final class com/opencapture/opencine/appkit/AppShellKt {
-	public static final fun AppShell (Lcom/opencapture/opencine/appkit/ShellModel;Lcom/opencapture/opencine/appkit/ShellBrand;Lcom/opencapture/opencine/appkit/ShellActions;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function4;Ljava/util/List;Lkotlin/jvm/functions/Function2;Lcom/opencapture/opencine/appkit/IntegrationPairingFlow;Lcom/opencapture/opencine/appkit/ShellCoverPresentation;Landroidx/compose/runtime/Composer;III)V
+	public static final fun AppShell (Lcom/opencapture/opencine/appkit/ShellModel;Lcom/opencapture/opencine/appkit/ShellBrand;Lcom/opencapture/opencine/appkit/ShellActions;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function4;Ljava/util/List;Lkotlin/jvm/functions/Function2;Lcom/opencapture/opencine/appkit/IntegrationPairingFlow;Lcom/opencapture/opencine/appkit/ShellCoverPresentation;Lcom/opencapture/opencine/appkit/PhoneLinks;Landroidx/compose/runtime/Composer;III)V
 	public static final fun pairPageFrame (Landroidx/compose/ui/Modifier;)Landroidx/compose/ui/Modifier;
 }
 
@@ -110,6 +112,15 @@ public final class com/opencapture/opencine/appkit/BodyRecordsV0$Dates : java/la
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/BodyRecordsV0$Dates;
 	public static fun values ()[Lcom/opencapture/opencine/appkit/BodyRecordsV0$Dates;
+}
+
+public final class com/opencapture/opencine/appkit/CableSight : java/lang/Enum {
+	public static final field CAMERA Lcom/opencapture/opencine/appkit/CableSight;
+	public static final field NOTHING Lcom/opencapture/opencine/appkit/CableSight;
+	public static final field UNKNOWN Lcom/opencapture/opencine/appkit/CableSight;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/CableSight;
+	public static fun values ()[Lcom/opencapture/opencine/appkit/CableSight;
 }
 
 public final class com/opencapture/opencine/appkit/CameraItem {
@@ -393,7 +404,7 @@ public final class com/opencapture/opencine/appkit/CamerasModel$State {
 }
 
 public final class com/opencapture/opencine/appkit/CamerasScreensKt {
-	public static final fun CamerasScreen (Lcom/opencapture/opencine/appkit/CamerasModel;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;III)V
+	public static final fun CamerasScreen (Lcom/opencapture/opencine/appkit/CamerasModel;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/appkit/PhoneLinks;Landroidx/compose/runtime/Composer;III)V
 	public static final fun PairScreen (Lcom/opencapture/opencine/appkit/CamerasModel;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/appkit/IntegrationPairingFlow;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
 }
 
@@ -863,6 +874,7 @@ public final class com/opencapture/opencine/appkit/MonitorBackdropActivationKt {
 
 public final class com/opencapture/opencine/appkit/MonitorBitmapDecoder {
 	public static final field $stable I
+	public static final field FULL_PAGE_PIXELS I
 	public static final field INSTANCE Lcom/opencapture/opencine/appkit/MonitorBitmapDecoder;
 	public static final field LIST_THUMBNAIL_EDGE I
 	public static final field PAGE_EDGE I
@@ -871,8 +883,11 @@ public final class com/opencapture/opencine/appkit/MonitorBitmapDecoder {
 	public final fun decode ([BILjava/lang/Integer;)Landroid/graphics/Bitmap;
 	public static synthetic fun decode$default (Lcom/opencapture/opencine/appkit/MonitorBitmapDecoder;Ljava/io/File;ILjava/lang/Integer;ILjava/lang/Object;)Landroid/graphics/Bitmap;
 	public static synthetic fun decode$default (Lcom/opencapture/opencine/appkit/MonitorBitmapDecoder;[BILjava/lang/Integer;ILjava/lang/Object;)Landroid/graphics/Bitmap;
+	public final fun decodeFull (Ljava/io/File;ILjava/lang/Integer;)Landroid/graphics/Bitmap;
+	public static synthetic fun decodeFull$default (Lcom/opencapture/opencine/appkit/MonitorBitmapDecoder;Ljava/io/File;ILjava/lang/Integer;ILjava/lang/Object;)Landroid/graphics/Bitmap;
 	public final fun exifOrientation (Ljava/io/File;)Ljava/lang/Integer;
 	public final fun exifOrientation ([B)Ljava/lang/Integer;
+	public final fun pixelSampleSize (III)I
 	public final fun sampleSize (III)I
 	public final fun upright (Landroid/graphics/Bitmap;Ljava/lang/Integer;)Landroid/graphics/Bitmap;
 }
@@ -4649,9 +4664,38 @@ public final class com/opencapture/opencine/appkit/MonitorStatusProjectionKt {
 	public static synthetic fun statusPresentation$default (Lcom/opencapture/opencine/appkit/MonitorControlModel;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorStatusPresentation;
 }
 
+public final class com/opencapture/opencine/appkit/MonitorStillExifReader {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/opencapture/opencine/appkit/MonitorStillExifReader;
+	public final fun read (Ljava/io/File;)Lcom/opencapture/opencine/media/MonitorStillExif;
+	public final fun read ([B)Lcom/opencapture/opencine/media/MonitorStillExif;
+}
+
 public final class com/opencapture/opencine/appkit/MonitorSystemBarsKt {
 	public static final fun applyMonitorSystemBars (Landroid/view/Window;Z)V
 	public static synthetic fun applyMonitorSystemBars$default (Landroid/view/Window;ZILjava/lang/Object;)V
+}
+
+public final class com/opencapture/opencine/appkit/MonitorTimelapseAssembler {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/opencapture/opencine/appkit/MonitorTimelapseAssembler;
+	public final fun assemble (Ljava/util/List;Lcom/opencapture/opencine/media/MonitorTimelapseSettings;Ljava/io/File;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)I
+	public static synthetic fun assemble$default (Lcom/opencapture/opencine/appkit/MonitorTimelapseAssembler;Ljava/util/List;Lcom/opencapture/opencine/media/MonitorTimelapseSettings;Ljava/io/File;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)I
+}
+
+public final class com/opencapture/opencine/appkit/MonitorTimelapseException : java/lang/IllegalStateException {
+	public static final field $stable I
+	public fun <init> (Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;Ljava/lang/String;)V
+	public final fun getFailure ()Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorTimelapseException$Failure : java/lang/Enum {
+	public static final field CANCELLED Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;
+	public static final field NO_FRAMES Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;
+	public static final field WRITER Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;
+	public static fun values ()[Lcom/opencapture/opencine/appkit/MonitorTimelapseException$Failure;
 }
 
 public final class com/opencapture/opencine/appkit/MonitorToolUsagePreferences {
@@ -5880,6 +5924,59 @@ public final class com/opencapture/opencine/appkit/PhoneBatteryReadoutKt {
 	public static final fun rememberPhoneBatteryReadout (Landroidx/compose/runtime/Composer;I)Lcom/opencapture/opencine/appkit/PhoneBatteryReadout;
 }
 
+public final class com/opencapture/opencine/appkit/PhoneLinks {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (ILcom/opencapture/opencine/appkit/PhoneLinks$WiFi;ZZZ)V
+	public synthetic fun <init> (ILcom/opencapture/opencine/appkit/PhoneLinks$WiFi;ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Lcom/opencapture/opencine/appkit/PhoneLinks$WiFi;
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun copy (ILcom/opencapture/opencine/appkit/PhoneLinks$WiFi;ZZZ)Lcom/opencapture/opencine/appkit/PhoneLinks;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/PhoneLinks;ILcom/opencapture/opencine/appkit/PhoneLinks$WiFi;ZZZILjava/lang/Object;)Lcom/opencapture/opencine/appkit/PhoneLinks;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCellular ()Z
+	public final fun getHotspotOn ()Z
+	public final fun getLocalNetworkOff ()Z
+	public final fun getStatus ()Lcom/opencapture/monitorui/CamerasPageStatus;
+	public final fun getUsbCameras ()I
+	public final fun getWiFi ()Lcom/opencapture/opencine/appkit/PhoneLinks$WiFi;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/opencapture/opencine/appkit/PhoneLinks$WiFi {
+}
+
+public final class com/opencapture/opencine/appkit/PhoneLinks$WiFi$Joined : com/opencapture/opencine/appkit/PhoneLinks$WiFi {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/PhoneLinks$WiFi$Joined;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/PhoneLinks$WiFi$Joined;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/PhoneLinks$WiFi$Joined;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/appkit/PhoneLinks$WiFi$Off : com/opencapture/opencine/appkit/PhoneLinks$WiFi {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/opencapture/opencine/appkit/PhoneLinks$WiFi$Off;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/appkit/RouteBadges {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/opencapture/opencine/appkit/RouteBadges;
+	public final fun badge (Lcom/opencapture/opencine/core/RouteKind;Lcom/opencapture/opencine/appkit/CableSight;)Ljava/lang/String;
+	public final fun preselected (Ljava/util/List;Lcom/opencapture/opencine/appkit/CableSight;)Lcom/opencapture/opencine/core/RouteKind;
+}
+
 public final class com/opencapture/opencine/appkit/SavedCamerasStore {
 	public static final field $stable I
 	public fun <init> (Lcom/opencapture/opencine/appkit/StoredString;Lcom/opencapture/opencine/appkit/SavedCamerasStore$Legacy;)V
@@ -6063,8 +6160,8 @@ public final class com/opencapture/opencine/appkit/StationNetworkSetupKt {
 	public static final fun currentNetworkSecured (Landroid/content/Context;Ljava/lang/String;)Ljava/lang/Boolean;
 	public static final fun stationNetworkSecurity (Ljava/lang/String;Ljava/util/List;Ljava/lang/Boolean;)Ljava/lang/Boolean;
 	public static final fun stationPasswordNote (Ljava/lang/String;Ljava/lang/Boolean;)Ljava/lang/String;
-	public static final fun stationSetupChooser (Lcom/opencapture/opencine/core/SavedCamera;Ljava/util/List;Lcom/opencapture/opencine/appkit/AddSetupNotice;)Lcom/opencapture/opencine/appkit/AddSetupChooser;
-	public static synthetic fun stationSetupChooser$default (Lcom/opencapture/opencine/core/SavedCamera;Ljava/util/List;Lcom/opencapture/opencine/appkit/AddSetupNotice;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/AddSetupChooser;
+	public static final fun stationSetupChooser (Lcom/opencapture/opencine/core/SavedCamera;Ljava/util/List;Lcom/opencapture/opencine/appkit/AddSetupNotice;Lcom/opencapture/opencine/appkit/CableSight;)Lcom/opencapture/opencine/appkit/AddSetupChooser;
+	public static synthetic fun stationSetupChooser$default (Lcom/opencapture/opencine/core/SavedCamera;Ljava/util/List;Lcom/opencapture/opencine/appkit/AddSetupNotice;Lcom/opencapture/opencine/appkit/CableSight;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/AddSetupChooser;
 	public static final fun validStationCredentials (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Boolean;)Z
 	public static synthetic fun validStationCredentials$default (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Boolean;ILjava/lang/Object;)Z
 }
