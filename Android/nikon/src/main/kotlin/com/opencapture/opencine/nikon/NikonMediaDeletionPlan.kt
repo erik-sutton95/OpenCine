@@ -16,6 +16,15 @@ public data class NikonMediaDeletionPlan(
     /** Cross-card copies of the same shots (backup recording, split RAW) pulled in. */
     val backupCount: Int,
 ) {
+    /**
+     * Captures (shots) the request removes: each selected item the plan did not already take
+     * along as another shot's RAW, master or backup copy. A RAW+JPEG pair is one capture.
+     */
+    val captureCount: Int get() = targets.size - pairCount - masterCount - backupCount
+
+    /** Files removed from the cards: every target is one camera object. */
+    val fileCount: Int get() = targets.size
+
     public companion object {
         /**
          * Expands a request to each shot's RAW sibling, its hidden camera master and the cross-card

@@ -123,6 +123,29 @@ class FeedIncidentRecorder(
         )
     }
 
+    /**
+     * A connect attempt that never held the camera: one CONNECT_FAILED incident, ended as
+     * EXHAUSTED at once, since there is no outage to wait out and no recovery to observe. Needs a
+     * session and no open incident; the runtime gives each attempt a recorder of its own.
+     */
+    fun noteConnectFailure(
+        now: Double,
+        wallClockMs: Long = System.currentTimeMillis(),
+        failure: FeedIncidentConnectFailure,
+    ): FeedIncidentPersistenceJob? {
+        if (session == null || open != null) return null
+        val snapshot =
+            FeedIncidentSnapshot(
+                monotonicNow = now,
+                wallClockMs = wallClockMs,
+                decoder = FeedIncidentDecoder(codec = "none", errorClass = failure.wire),
+                lifecycle = FeedIncidentLifecycle(connected = false, liveEstablished = false),
+            )
+        startIncident(snapshot, FeedIncidentKind.CONNECT_FAILED, FeedIncidentFailingStage.PACKET)
+            ?: return null
+        return noteExhausted(now)
+    }
+
     fun recordSnapshot(snapshot: FeedIncidentSnapshot): FeedIncidentPersistenceJob? {
         appendRing(snapshot)
         noteExposure(snapshot)

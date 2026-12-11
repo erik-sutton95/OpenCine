@@ -1720,7 +1720,7 @@ static void noteAhbReleased(OpcVk* r) {
 static bool feedNeedsGrade(const OpcVk* r) {
     // Fast is present of the bake (or of identity RGB), not a reason to cube.
     return r->lutSize >= 2.f || r->limitsOn > 0.5f || r->zebraHiOn > 0.5f || r->zebraMidOn > 0.5f ||
-           r->splitOn > 0.5f || r->mirror > 0.5f || r->mirrorY > 0.5f || r->peakingOn > 0.5f;
+           r->splitOn > 0.f || r->mirror > 0.5f || r->mirrorY > 0.5f || r->peakingOn > 0.5f;
 }
 
 static void beginPass(VkCommandBuffer cmd, VkRenderPass pass, VkFramebuffer fb, uint32_t w, uint32_t h,

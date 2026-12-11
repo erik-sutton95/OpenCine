@@ -26,6 +26,9 @@ public enum AndroidConnectFailure: Int32, CaseIterable, Sendable {
     /// The wake asked the network and the body never answered: asleep or not on this network.
     /// Android shows `NikonBodyWake.silentMessage` with its own camera name, the copy iOS shows.
     case cameraSilent = 9
+    /// OpenSession refused because the body is recording: the take is safe and the recovery
+    /// waits for it to end (#429). iOS `NativeCameraSessionError.cameraRecording`.
+    case cameraRecording = 10
 
     public init(_ error: Error) {
         if error is NikonBodyWake.SilentError {
@@ -52,6 +55,7 @@ public enum AndroidConnectFailure: Int32, CaseIterable, Sendable {
         case .pairingChallengeUnavailable: self = .pairingChallengeUnavailable
         case .savedProfileRequired: self = .savedProfileRequired
         case .nonNumericHost: self = .nonNumericHost
+        case .cameraRecording: self = .cameraRecording
         case .connectionFailed, .initFailed, .unexpectedPacket, .invalidPacketLength,
             .operationRejected, .unsupportedProperty, .invalidPropertyDescriptor,
             .unwritablePropertyDescriptor:

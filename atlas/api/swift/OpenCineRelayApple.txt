@@ -60,6 +60,7 @@ func RelayAppleHost.broadcastJPEGFallback(frameMetadata: Codec.FrameMetadata, im
 func RelayAppleHost.capturedCommandAdmission(for: OpenCineRelay.RelayHostControl.Admission)<Codec where Codec : OpenCineRelay.RelayWireCodec> -> () -> Swift.Bool
 func RelayAppleHost.declinePendingControl()<Codec where Codec : OpenCineRelay.RelayWireCodec> -> ()
 func RelayAppleHost.grantPendingControl()<Codec where Codec : OpenCineRelay.RelayWireCodec> -> ()
+func RelayAppleHost.publishExtension(kind: Swift.UInt8, payload: Foundation.Data, minimumRevision: Swift.Int)<Codec where Codec : OpenCineRelay.RelayWireCodec> -> Swift.Bool
 func RelayAppleHost.reclaimControl()<Codec where Codec : OpenCineRelay.RelayWireCodec> -> ()
 func RelayAppleHost.retireSource()<Codec where Codec : OpenCineRelay.RelayWireCodec> -> ()
 func RelayAppleHost.start(hostName: Swift.String, cameraName: Swift.String?, servedCameraHost: Swift.String?, includePeerToPeer: Swift.Bool, preferredPort: Swift.UInt16?)<Codec where Codec : OpenCineRelay.RelayWireCodec> -> ()
@@ -165,7 +166,9 @@ var RelayAppleBrowser.onError: ((Swift.String?) -> Swift.Void)?
 var RelayAppleBrowser.onResults: (([RelayAppleDiscovery]) -> Swift.Void)?
 var RelayAppleBrowser.results: [RelayAppleDiscovery]
 var RelayAppleClient.actionRevision: Swift.UInt64
+var RelayAppleClient.hostRevision: Swift.Int?
 var RelayAppleClient.onControlToken: ((Codec.ControlToken) -> Swift.Void)?
+var RelayAppleClient.onExtension: ((Swift.UInt8, Foundation.Data) -> Swift.Void)?
 var RelayAppleClient.onFrame: ((Codec.FrameMetadata, Foundation.Data) -> Swift.Void)?
 var RelayAppleClient.onJoinDenied: ((Codec.JoinDenied) -> Swift.Void)?
 var RelayAppleClient.onReconnect: (() -> Swift.Void)?

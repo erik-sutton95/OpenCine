@@ -29,6 +29,19 @@ struct MonitorCommandDashboardTests {
         #expect(Set(moveMonitorCommandTile([.b, .b], .b, targetIndex: 5, all: order)) == Set(order))
     }
 
+    @Test func aGreyedTileExplainsItselfInsteadOfIgnoringTheTap() {
+        let writable = MonitorCommandTile(kind: Tile.a, title: "ISO", value: "800", request: Write(setting: "iso"))
+        #expect(writable.tapAction(controlsEnabled: true) == .open(Write(setting: "iso")))
+        let greyed = MonitorCommandTile<Tile, Write>(
+            kind: .b, title: "Mode", value: "M", unavailableReason: "Mode: Set on the camera dial.")
+        #expect(greyed.tapAction(controlsEnabled: true) == .explain("Mode: Set on the camera dial."))
+        // A placeholder with no reason, and every tile under the interface lock, stay silent.
+        let placeholder = MonitorCommandTile<Tile, Write>(title: "Picture Profile", value: "-", muted: true)
+        #expect(placeholder.tapAction(controlsEnabled: true) == .none)
+        #expect(writable.tapAction(controlsEnabled: false) == .none)
+        #expect(greyed.tapAction(controlsEnabled: false) == .none)
+    }
+
     @Test func tilesCarryTheHostsTypedKindAndRequest() {
         let tile = MonitorCommandTile(kind: Tile.c, title: "ISO", value: "800", request: Write(setting: "iso"))
         #expect(tile.kind == .c)
