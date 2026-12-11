@@ -2649,6 +2649,7 @@ public final class com/opencapture/monitorui/MonitorLiveLayoutKt {
 
 public final class com/opencapture/monitorui/MonitorLiveSwitchTool : java/lang/Enum {
 	public static final field Companion Lcom/opencapture/monitorui/MonitorLiveSwitchTool$Companion;
+	public static final field PICTURE_TURN Lcom/opencapture/monitorui/MonitorLiveSwitchTool;
 	public static final field ROTATION_LOCK Lcom/opencapture/monitorui/MonitorLiveSwitchTool;
 	public static final field TOUCH_FOCUS Lcom/opencapture/monitorui/MonitorLiveSwitchTool;
 	public final fun getAccessibilityIdentifier ()Ljava/lang/String;
@@ -2663,7 +2664,9 @@ public final class com/opencapture/monitorui/MonitorLiveSwitchTool : java/lang/E
 
 public final class com/opencapture/monitorui/MonitorLiveSwitchTool$Companion {
 	public final fun fromId (Ljava/lang/String;)Lcom/opencapture/monitorui/MonitorLiveSwitchTool;
-	public final fun offered (ZZ)Ljava/util/List;
+	public final fun offered (ZZZ)Ljava/util/List;
+	public static synthetic fun offered$default (Lcom/opencapture/monitorui/MonitorLiveSwitchTool$Companion;ZZZILjava/lang/Object;)Ljava/util/List;
+	public final fun turnLabel (Lcom/opencapture/opencine/media/MonitorRotationOverride;)Ljava/lang/String;
 }
 
 public final class com/opencapture/monitorui/MonitorMaterial {
@@ -3813,6 +3816,7 @@ public final class com/opencapture/monitorui/MonitorPlaybackCopy {
 	public static final field PREVIOUS_CLIP Ljava/lang/String;
 	public static final field REAL_TIME Ljava/lang/String;
 	public static final field RESTART Ljava/lang/String;
+	public static final field ROTATE_PICTURE Ljava/lang/String;
 	public static final field SHARE Ljava/lang/String;
 	public static final field SHARE_TITLE Ljava/lang/String;
 	public static final field SHOW_CONTROLS Ljava/lang/String;

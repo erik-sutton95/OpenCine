@@ -1061,7 +1061,7 @@ init MonitorDiagnosticsShareItem(url: Foundation.URL)
 init MonitorDisplayChrome(from: any Swift.Decoder) throws
 init MonitorDisplayChrome(statusBar: Swift.Bool, toolBar: Swift.Bool, cameraValues: Swift.Bool, lockButton: Swift.Bool, batteries: Swift.Bool, recReadout: Swift.Bool, timecode: Swift.Bool, format: Swift.Bool, codec: Swift.Bool, color: Swift.Bool, storage: Swift.Bool, fps: Swift.Bool, railRecord: Swift.Bool, railMedia: Swift.Bool, railSettings: Swift.Bool, zoomChip: Swift.Bool, gimbalStick: Swift.Bool, focusBox: Swift.Bool, focusAccessory: Swift.Bool)
 init MonitorDisplayPreferences(storage: Foundation.UserDefaults, keys: MonitorDisplayPreferences.Keys)
-init MonitorDisplayPreferences.Keys(live: Swift.String, clean: Swift.String, command: Swift.String?, recordingBorder: Swift.String?, touchFocus: Swift.String?, deviceBattery: Swift.String?)
+init MonitorDisplayPreferences.Keys(live: Swift.String, clean: Swift.String, command: Swift.String?, recordingBorder: Swift.String?, touchFocus: Swift.String?, deviceBattery: Swift.String?, feedRotation: Swift.String?)
 init MonitorDisplaySession(mode: Mode)<Mode where Mode : Swift.Equatable>
 init MonitorFalseColorReferencePositionStore(storage: Foundation.UserDefaults, key: Swift.String)
 init MonitorInteractionContext(locked: Swift.Bool, covered: Swift.Bool, editing: Swift.Bool, clean: Swift.Bool, toolbarMounted: Swift.Bool, transientPanelPresented: Swift.Bool, camera: OpenCineCore.CameraSessionID?, orientationRevision: Swift.Int)
@@ -1353,6 +1353,7 @@ let MonitorDiagnosticsShareItem.url: Foundation.URL
 let MonitorDisplayPreferences.Keys.clean: Swift.String
 let MonitorDisplayPreferences.Keys.command: Swift.String?
 let MonitorDisplayPreferences.Keys.deviceBattery: Swift.String?
+let MonitorDisplayPreferences.Keys.feedRotation: Swift.String?
 let MonitorDisplayPreferences.Keys.live: Swift.String
 let MonitorDisplayPreferences.Keys.recordingBorder: Swift.String?
 let MonitorDisplayPreferences.Keys.touchFocus: Swift.String?
@@ -2419,8 +2420,10 @@ var MonitorDisplayMode.title: Swift.String
 var MonitorDisplayPreferences.clean: MonitorDisplayChrome
 var MonitorDisplayPreferences.command: MonitorDisplayChrome
 var MonitorDisplayPreferences.deviceBattery: Swift.Bool
+var MonitorDisplayPreferences.feedRotation: OpenCineMedia.MonitorRotationOverride
 var MonitorDisplayPreferences.live: MonitorDisplayChrome
 var MonitorDisplayPreferences.offersDeviceBattery: Swift.Bool
+var MonitorDisplayPreferences.offersFeedRotation: Swift.Bool
 var MonitorDisplayPreferences.offersRecordingBorder: Swift.Bool
 var MonitorDisplayPreferences.offersTouchFocus: Swift.Bool
 var MonitorDisplayPreferences.recordingBorder: Swift.Bool
@@ -2654,6 +2657,7 @@ var MonitorOperatorSessionModel.clean: MonitorDisplayChrome
 var MonitorOperatorSessionModel.command: MonitorDisplayChrome
 var MonitorOperatorSessionModel.deviceBattery: Swift.Bool
 var MonitorOperatorSessionModel.editingMode: MonitorDisplayMode?
+var MonitorOperatorSessionModel.feedRotation: OpenCineMedia.MonitorRotationOverride
 var MonitorOperatorSessionModel.holdsRotation: Swift.Bool
 var MonitorOperatorSessionModel.interactive: Swift.Bool
 var MonitorOperatorSessionModel.isEditing: Swift.Bool
@@ -2662,6 +2666,7 @@ var MonitorOperatorSessionModel.locked: Swift.Bool
 var MonitorOperatorSessionModel.mode: MonitorDisplayMode
 var MonitorOperatorSessionModel.modes: [MonitorDisplayMode]
 var MonitorOperatorSessionModel.offersDeviceBatterySwitch: Swift.Bool
+var MonitorOperatorSessionModel.offersFeedRotationSwitch: Swift.Bool
 var MonitorOperatorSessionModel.offersRecordingBorderSwitch: Swift.Bool
 var MonitorOperatorSessionModel.offersTouchFocusSwitch: Swift.Bool
 var MonitorOperatorSessionModel.onEditingWillBegin: () -> Swift.Void

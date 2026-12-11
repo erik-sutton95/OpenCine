@@ -1104,6 +1104,7 @@ func PTPIPTransport.executeTransaction(operationCode: PTPOperationCode, transact
 func PTPIPTransport.nextEvent() async throws -> PTPEvent
 func PTPLiveViewFocusInfo.boxIndex(containingX: Swift.Double, y: Swift.Double, feedWidth: Swift.Double, feedHeight: Swift.Double, padding: Swift.Double) -> Swift.Int?
 func PTPLiveViewRotation.displayed(autoRotateEnabled: Swift.Bool) -> PTPLiveViewRotation
+func PTPLiveViewRotation.displayed(autoRotateEnabled: Swift.Bool, override: OpenCineMedia.MonitorRotationOverride) -> PTPLiveViewRotation
 func PTPObjectTransferCursor.advance(by: Swift.UInt64) throws -> ()
 func PTPObjectTransferCursor.nextRequest() throws -> PTPPartialObjectRequest?
 func PTPUSBReadBuffer.append(_: [Swift.UInt8]) -> ()
@@ -1279,6 +1280,7 @@ init PTPLevelAngles(roll: Swift.Double, pitch: Swift.Double, yaw: Swift.Double, 
 init PTPLiveViewAFBox(centerX: Swift.Int, centerY: Swift.Int, width: Swift.Int, height: Swift.Int)
 init PTPLiveViewFocusInfo(coordinateWidth: Swift.Int, coordinateHeight: Swift.Int, focusResult: PTPLiveViewFocusInfo.FocusResult, subjectDetectionActive: Swift.Bool, trackingAFActive: Swift.Bool, selectedBoxIndex: Swift.Int?, boxes: [PTPLiveViewAFBox])
 init PTPLiveViewFrame(jpeg: Foundation.Data, timecode: Timecode?, focus: PTPLiveViewFocusInfo?, isRecording: Swift.Bool?, level: PTPLevelAngles?, sound: PTPLiveViewSoundIndicator?, rotation: PTPLiveViewRotation)
+init PTPLiveViewRotation(turn: OpenCineMedia.MonitorQuarterTurn)
 init PTPLiveViewSoundIndicator(peakLeft: Swift.Int, peakRight: Swift.Int, currentLeft: Swift.Int, currentRight: Swift.Int)
 init PTPObjectInfo(_: Foundation.Data) throws
 init PTPObjectSize(data: Foundation.Data) throws
@@ -2720,6 +2722,7 @@ var PTPLiveViewFocusInfo.isSubjectTrackingLatched: Swift.Bool
 var PTPLiveViewObjectError.errorDescription: Swift.String?
 var PTPLiveViewRotation.displayDegreesClockwise: Swift.Double
 var PTPLiveViewRotation.isVertical: Swift.Bool
+var PTPLiveViewRotation.turn: OpenCineMedia.MonitorQuarterTurn
 var PTPObjectInfo.isMediaLibraryObject: Swift.Bool
 var PTPObjectInfo.isMovie: Swift.Bool
 var PTPObjectInfo.isR3D: Swift.Bool

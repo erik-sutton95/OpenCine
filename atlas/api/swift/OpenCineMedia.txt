@@ -214,6 +214,15 @@ case MonitorPlaybackStartTiming.afterNativeReadiness
 case MonitorPlaybackTransportState.paused
 case MonitorPlaybackTransportState.playing
 case MonitorPlaybackTransportState.waiting
+case MonitorQuarterTurn.clockwise
+case MonitorQuarterTurn.counterClockwise
+case MonitorQuarterTurn.upright
+case MonitorQuarterTurn.upsideDown
+case MonitorRotationOverride.auto
+case MonitorRotationOverride.clockwise
+case MonitorRotationOverride.counterClockwise
+case MonitorRotationOverride.upright
+case MonitorRotationOverride.upsideDown
 case MonitorScopeByteLayout.bgra
 case MonitorScopeByteLayout.rgba
 case MonitorTransfer.dlog
@@ -338,6 +347,8 @@ enum MonitorPlaybackLookTiming: Equatable, Hashable, Sendable
 enum MonitorPlaybackSceneLossPolicy: Equatable, Hashable, Sendable
 enum MonitorPlaybackStartTiming: Equatable, Hashable, Sendable
 enum MonitorPlaybackTransportState: Equatable, Hashable, Sendable
+enum MonitorQuarterTurn: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum MonitorRotationOverride: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorScopeByteLayout: Equatable, Hashable, Sendable
 enum MonitorSplitComparison
 enum MonitorTimecodeFormat
@@ -456,6 +467,9 @@ func MonitorPreviewAdmission.complete(_: MonitorPreviewAdmission.Ticket) -> ()
 func MonitorPreviewAdmission.deactivate(owner: Foundation.UUID) -> ()
 func MonitorPreviewAdmission.invalidate(owner: Foundation.UUID) -> ()
 func MonitorPreviewAdmission.isCurrent(_: MonitorPreviewAdmission.Ticket) -> Swift.Bool
+func MonitorQuarterTurn.displayAspect(_: Swift.Double) -> Swift.Double
+func MonitorQuarterTurn.sourceOffset(x: Swift.Double, y: Swift.Double) -> (x: Swift.Double, y: Swift.Double)
+func MonitorRotationOverride.resolved(auto: MonitorQuarterTurn) -> MonitorQuarterTurn
 func MonitorSceneToneMap.displayCode(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorSceneToneMap.displayLinear(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorSceneToneMap.ire(sceneLinear: Swift.Double) -> Swift.Double
@@ -570,6 +584,8 @@ init MonitorPlaybackMetadataValue(_: Swift.String, _: Swift.String)
 init MonitorPlaybackScrubToken(item: MonitorPlaybackItemToken, edit: Foundation.UUID)
 init MonitorPlaybackSourceValues(availability: MonitorPlaybackAvailability?, progress: Swift.Double?, buffered: Swift.Double?, colorLabel: Swift.String?, transfer: MonitorTransfer?, clipByte: Swift.Int?, metadata: [MonitorPlaybackMetadataValue], clockStyle: MonitorPlaybackClockStyle, bufferedThroughSeconds: Swift.Double?, allowsSignalFallback: Swift.Bool, notice: Swift.String?, transferRate: Swift.String?, unavailableReason: Swift.String?)
 init MonitorPreviewAdmission()
+init MonitorQuarterTurn(degreesClockwise: Swift.Double)
+init MonitorRotationOverride(turn: MonitorQuarterTurn?)
 init MonitorSceneToneMap(sceneWhite: Swift.Double, contrast: Swift.Double)
 init MonitorTransferInferenceRule(fallback: MonitorTransfer, transfer: MonitorTransfer, minByte: Swift.ClosedRange<Swift.UInt8>, maxByte: Swift.ClosedRange<Swift.UInt8>)
 init MonitorZebraCodeThresholds(highlight: Swift.Double?, midtoneLower: Swift.Double?, midtoneUpper: Swift.Double?)
@@ -1673,6 +1689,15 @@ var MonitorPlaybackSourceValues.sourceLabel: Swift.String?
 var MonitorPlaybackSourceValues.transfer: MonitorTransfer?
 var MonitorPlaybackSourceValues.transferRate: Swift.String?
 var MonitorPlaybackSourceValues.unavailableReason: Swift.String?
+var MonitorQuarterTurn.degreesClockwise: Swift.Double
+var MonitorQuarterTurn.isSideways: Swift.Bool
+var MonitorQuarterTurn.label: Swift.String
+var MonitorQuarterTurn.next: MonitorQuarterTurn
+var MonitorQuarterTurn.spokenValue: Swift.String
+var MonitorRotationOverride.label: Swift.String
+var MonitorRotationOverride.next: MonitorRotationOverride
+var MonitorRotationOverride.spokenValue: Swift.String
+var MonitorRotationOverride.turn: MonitorQuarterTurn?
 var MonitorTransfer.id: Swift.String
 var MonitorTransfer.label: Swift.String
 var MonitorTransfer.middleGrayEncoded: Swift.Double

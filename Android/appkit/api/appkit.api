@@ -2006,8 +2006,10 @@ public final class com/opencapture/opencine/appkit/MonitorDisplayPreferences {
 	public final fun getClean ()Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
 	public final fun getCommand ()Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
 	public final fun getDeviceBattery ()Z
+	public final fun getFeedRotation ()Lcom/opencapture/opencine/media/MonitorRotationOverride;
 	public final fun getLive ()Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
 	public final fun getOffersDeviceBattery ()Z
+	public final fun getOffersFeedRotation ()Z
 	public final fun getOffersRecordingBorder ()Z
 	public final fun getOffersTouchFocus ()Z
 	public final fun getRecordingBorder ()Z
@@ -2016,6 +2018,7 @@ public final class com/opencapture/opencine/appkit/MonitorDisplayPreferences {
 	public final fun setClean (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;)V
 	public final fun setCommand (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;)V
 	public final fun setDeviceBattery (Z)V
+	public final fun setFeedRotation (Lcom/opencapture/opencine/media/MonitorRotationOverride;)V
 	public final fun setLive (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;)V
 	public final fun setRecordingBorder (Z)V
 	public final fun setTouchFocus (Z)V
@@ -2023,20 +2026,22 @@ public final class com/opencapture/opencine/appkit/MonitorDisplayPreferences {
 
 public final class com/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys {
 	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()Ljava/lang/String;
 	public final fun component6 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorDisplayPreferences$Keys;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getClean ()Ljava/lang/String;
 	public final fun getCommand ()Ljava/lang/String;
 	public final fun getDeviceBattery ()Ljava/lang/String;
+	public final fun getFeedRotation ()Ljava/lang/String;
 	public final fun getLive ()Ljava/lang/String;
 	public final fun getRecordingBorder ()Ljava/lang/String;
 	public final fun getTouchFocus ()Ljava/lang/String;
@@ -3888,6 +3893,7 @@ public final class com/opencapture/opencine/appkit/MonitorOperatorSessionModel {
 	public final fun getCommand ()Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
 	public final fun getDeviceBattery ()Z
 	public final fun getEditingMode ()Lcom/opencapture/opencine/appkit/MonitorDisplayMode;
+	public final fun getFeedRotation ()Lcom/opencapture/opencine/media/MonitorRotationOverride;
 	public final fun getHoldsRotation ()Z
 	public final fun getInteractive ()Z
 	public final fun getLive ()Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;
@@ -3895,6 +3901,7 @@ public final class com/opencapture/opencine/appkit/MonitorOperatorSessionModel {
 	public final fun getMode ()Lcom/opencapture/opencine/appkit/MonitorDisplayMode;
 	public final fun getModes ()Ljava/util/List;
 	public final fun getOffersDeviceBatterySwitch ()Z
+	public final fun getOffersFeedRotationSwitch ()Z
 	public final fun getOffersRecordingBorderSwitch ()Z
 	public final fun getOffersTouchFocusSwitch ()Z
 	public final fun getOnEditingWillBegin ()Lkotlin/jvm/functions/Function0;
@@ -3916,6 +3923,7 @@ public final class com/opencapture/opencine/appkit/MonitorOperatorSessionModel {
 	public final fun setCommand (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;)V
 	public final fun setDeviceBattery (Z)V
 	public final fun setEditingMode (Lcom/opencapture/opencine/appkit/MonitorDisplayMode;)V
+	public final fun setFeedRotation (Lcom/opencapture/opencine/media/MonitorRotationOverride;)V
 	public final fun setLive (Lcom/opencapture/opencine/appkit/MonitorDisplayChrome;)V
 	public final fun setLocked (Z)V
 	public final fun setOnEditingWillBegin (Lkotlin/jvm/functions/Function0;)V
