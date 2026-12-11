@@ -84,6 +84,14 @@ optional `onPrivacy` and `onTerms` actions; `ShellActions.privacy` and `.terms` 
 `AppShell`. Apps keep their existing URLs or in-app legal documents. These actions do not alter
 connection state or own discovery.
 
+The cameras page can show one line under its title naming what the phone itself sees of its
+links: a camera on the cable, its Wi-Fi (by name only where the OS gives it to the app) or
+hotspot, cellular only, Local Network off. The app builds a `PhoneLinks` value from what its
+platform shows without asking for a permission and passes it as `AppShell(phoneLinks:)` (or
+`CamerasScreen(phoneLinks:)`); `PhoneLinks.status` words it as a `CamerasPageStatus` (Kotlin, in
+`monitorui`), which `CamerasPage` / `MonitorCameraPage` render with an amber dot when it needs
+attention. `nil` (Kotlin `null`) hides the line, so apps that pass nothing are unchanged.
+
 Review fixtures: `ReviewScreens` (iOS simulator only) renders camera, pairing and shell states,
 including legal links and a named single setup in phone and tablet orientations. It writes PNGs when
 `OPENCINE_SCREENSHOTS` is set (`TEST_RUNNER_OPENCINE_SCREENSHOTS=<dir> xcodebuild test -scheme
@@ -100,6 +108,14 @@ unchanged. Shared screens prefer `addSetup` and otherwise call the legacy callba
 entry does not synthesize legacy access. This preserves the erased callback's actor contract
 without sending its non-Sendable reply or view across actors. `CamerasMapping.addSetupSelection`
 reopens a failed route only while the saved route and an enabled matching option still exist.
+
+An option can carry a `badge` the chooser shows beside its title. `StationNetworkSetupRules.setupChooser`
+(Kotlin `stationSetupChooser`) sets it from `RouteBadges` and the host's `CableSight`, what the
+phone sees on its cable before any prompt: USB-C is "Best"; the hotspot is "Suggested" only when the
+phone sees no cable. `RouteBadges.preselected` names the route a host's own setup guide opens on:
+USB-C when a camera is on the cable. Android lists an attached USB device without asking; iOS
+cannot (ImageCaptureCore shows a camera only after its access prompt), so an iOS host passes
+`.unknown` and keeps its own default.
 
 Core's neutral `ConfirmationPrompt` supplies an explicit decision's copy and callbacks.
 `CamerasModel.consent` binds it to the attempt token. One shared presenter renders it
