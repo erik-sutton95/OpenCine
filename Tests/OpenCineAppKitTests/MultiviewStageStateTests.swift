@@ -170,6 +170,44 @@ import Testing
         #expect(old.order.isEmpty)
     }
 
+    @available(macOS 14, *) @Test func tileToolsStartWithMetersOnAndOlderStoresKeepThem() throws {
+        let old = try JSONDecoder().decode(
+            MultiviewStagePreferences.self, from: Data(#"{"layout":"Center stage"}"#.utf8))
+        #expect(old.audioMeters, "audio meters are on by default")
+        #expect(!old.guides && !old.guideMask && !old.falseColor)
+        #expect(old.guideRatios == [.cinema] && old.guideFamily == .film)
+        #expect(old == MultiviewStagePreferences())
+    }
+
+    @available(macOS 14, *) @Test func guidesFalseColorAndMetersAreStageSwitchesThatPersist() throws {
+        var saved: MultiviewStagePreferences?
+        let state = MultiviewStageState(slotCount: 4)
+        state.attachPersistence(load: { nil }, save: { saved = $0; return true })
+        state.toggleGuides()
+        #expect(state.guides && state.guideRatios == [.cinema], "GUIDES draws 2.39:1 first")
+        state.toggleGuide(.vertical)
+        #expect(state.guideRatios == [.cinema, .vertical], "several ratios at once")
+        state.toggleGuide(.cinema)
+        state.toggleGuide(.vertical)
+        #expect(state.guideRatios.isEmpty && !state.guides, "the last ratio off turns guides off")
+        state.toggleGuides()
+        #expect(state.guides && state.guideRatios == [.cinema], "on again starts from 2.39:1")
+        state.toggleGuide(.academy)
+        state.guideFamily = .social
+        state.guideMask = true
+        state.falseColor = true
+        state.audioMeters = false
+        let stored = try #require(saved)
+        #expect(stored.guideRatios == [.cinema, .academy] && stored.guideFamily == .social)
+        #expect(stored.guideMask && stored.falseColor && !stored.audioMeters)
+        let decoded = try JSONDecoder().decode(
+            MultiviewStagePreferences.self, from: JSONEncoder().encode(stored))
+        #expect(decoded == stored)
+        let restored = MultiviewStageState(slotCount: 4)
+        restored.attachPersistence(load: { decoded }, save: { _ in true })
+        #expect(restored.guides && restored.guideMask && restored.falseColor && !restored.audioMeters)
+    }
+
     @available(macOS 14, *) @Test func closeCopyUsesOnlyTheTypedRestoreFact() {
         #expect(
             MultiviewNetworkRestore.none.closeQuestion == "Close Multiview? Recording continues.")

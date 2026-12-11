@@ -75,11 +75,23 @@ public struct MultiviewStagePreferences: Codable, Equatable, Sendable {
     public var toolUsage: MonitorToolUsage
     /// The slot at each position, from the operator's drags; empty is slot order.
     public var order: [Int]
+    /// GUIDES: frame lines on every tile, for `guideRatios`, masked outside when `guideMask`.
+    public var guides: Bool
+    public var guideRatios: Set<MonitorGuideAspect>
+    /// The guides menu's ratio family.
+    public var guideFamily: MonitorGuideFamily
+    public var guideMask: Bool
+    /// FALSE: false color on every tile the app paints.
+    public var falseColor: Bool
+    /// AUDIO: a meter on every tile with levels. On by default: a dead B-cam mic shows at once.
+    public var audioMeters: Bool
 
     public init(
         layout: MultiviewStageLayout = .centerStage, selected: Int = 0, fill: Bool = false,
         clean: Bool = false, toolsExpanded: Bool = false, toolUsage: MonitorToolUsage = .init(),
-        order: [Int] = []
+        order: [Int] = [], guides: Bool = false, guideRatios: Set<MonitorGuideAspect> = [.cinema],
+        guideFamily: MonitorGuideFamily = .film, guideMask: Bool = false, falseColor: Bool = false,
+        audioMeters: Bool = true
     ) {
         self.layout = layout
         self.selected = selected
@@ -88,10 +100,17 @@ public struct MultiviewStagePreferences: Codable, Equatable, Sendable {
         self.toolsExpanded = toolsExpanded
         self.toolUsage = toolUsage
         self.order = order
+        self.guides = guides
+        self.guideRatios = guideRatios
+        self.guideFamily = guideFamily
+        self.guideMask = guideMask
+        self.falseColor = falseColor
+        self.audioMeters = audioMeters
     }
 
     private enum CodingKeys: String, CodingKey {
         case layout, selected, fill, clean, toolsExpanded, toolUsage, order
+        case guides, guideRatios, guideFamily, guideMask, falseColor, audioMeters
     }
 
     public init(from decoder: Decoder) throws {
@@ -104,6 +123,34 @@ public struct MultiviewStagePreferences: Codable, Equatable, Sendable {
         toolsExpanded = try values.decodeIfPresent(Bool.self, forKey: .toolsExpanded) ?? false
         toolUsage = try values.decodeIfPresent(MonitorToolUsage.self, forKey: .toolUsage) ?? .init()
         order = try values.decodeIfPresent([Int].self, forKey: .order) ?? []
+        guides = try values.decodeIfPresent(Bool.self, forKey: .guides) ?? false
+        // A ratio this build does not know is dropped, never the whole store.
+        guideRatios = Set(
+            (try values.decodeIfPresent([String].self, forKey: .guideRatios) ?? ["2.39:1"])
+                .compactMap(MonitorGuideAspect.init(rawValue:)))
+        guideFamily =
+            (try values.decodeIfPresent(String.self, forKey: .guideFamily))
+            .flatMap(MonitorGuideFamily.init(rawValue:)) ?? .film
+        guideMask = try values.decodeIfPresent(Bool.self, forKey: .guideMask) ?? false
+        falseColor = try values.decodeIfPresent(Bool.self, forKey: .falseColor) ?? false
+        audioMeters = try values.decodeIfPresent(Bool.self, forKey: .audioMeters) ?? true
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(layout, forKey: .layout)
+        try values.encode(selected, forKey: .selected)
+        try values.encode(fill, forKey: .fill)
+        try values.encode(clean, forKey: .clean)
+        try values.encode(toolsExpanded, forKey: .toolsExpanded)
+        try values.encode(toolUsage, forKey: .toolUsage)
+        try values.encode(order, forKey: .order)
+        try values.encode(guides, forKey: .guides)
+        try values.encode(guideRatios.map(\.rawValue).sorted(), forKey: .guideRatios)
+        try values.encode(guideFamily.rawValue, forKey: .guideFamily)
+        try values.encode(guideMask, forKey: .guideMask)
+        try values.encode(falseColor, forKey: .falseColor)
+        try values.encode(audioMeters, forKey: .audioMeters)
     }
 }
 
@@ -168,6 +215,65 @@ public final class MultiviewStageState {
             next.toolUsage = newValue
             update(next)
         }
+    }
+
+    public var guides: Bool {
+        get { preferences.guides }
+        set {
+            var next = preferences
+            next.guides = newValue
+            update(next)
+        }
+    }
+    public var guideRatios: Set<MonitorGuideAspect> { preferences.guideRatios }
+    public var guideFamily: MonitorGuideFamily {
+        get { preferences.guideFamily }
+        set {
+            var next = preferences
+            next.guideFamily = newValue
+            update(next)
+        }
+    }
+    public var guideMask: Bool {
+        get { preferences.guideMask }
+        set {
+            var next = preferences
+            next.guideMask = newValue
+            update(next)
+        }
+    }
+    public var falseColor: Bool {
+        get { preferences.falseColor }
+        set {
+            var next = preferences
+            next.falseColor = newValue
+            update(next)
+        }
+    }
+    public var audioMeters: Bool {
+        get { preferences.audioMeters }
+        set {
+            var next = preferences
+            next.audioMeters = newValue
+            update(next)
+        }
+    }
+
+    /// The GUIDES tool: off, or on with the chosen ratios (2.39:1 when none is left).
+    public func toggleGuides() {
+        var next = preferences
+        next.guides.toggle()
+        if next.guides && next.guideRatios.isEmpty { next.guideRatios = [.cinema] }
+        update(next)
+    }
+
+    /// A ratio in the guides menu, as Live View's: several may show at once, and the last one off
+    /// turns guides off.
+    public func toggleGuide(_ ratio: MonitorGuideAspect) {
+        var next = preferences
+        if next.guideRatios.remove(ratio) == nil { next.guideRatios.insert(ratio) }
+        next.guides = !next.guideRatios.isEmpty
+        update(next)
     }
 
     /// The slot at each position: the operator's drag order, slot order until the first drag.

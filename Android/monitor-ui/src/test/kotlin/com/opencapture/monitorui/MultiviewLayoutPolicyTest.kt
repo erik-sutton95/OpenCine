@@ -436,6 +436,24 @@ class MultiviewLayoutPolicyTest {
         assertEquals(layout.tiles[1].maxX, layout.readouts.maxX, 0.01f)
     }
 
+    @Test
+    fun aTilesPictureFitsInsideItOrFillsPastItsEdges() {
+        val tile = MonitorRect(10f, 20f, 400f, 300f)
+        assertEquals(MonitorRect(10f, 57.5f, 400f, 225f), MultiviewPresentationLayout.picture(tile, fill = false), "16:9 letterboxed")
+        val fill = MultiviewPresentationLayout.picture(tile, fill = true)
+        assertEquals(1600f / 3f, fill.width, 0.01f)
+        assertEquals(300f, fill.height, 0.01f)
+        assertEquals(tile.midX, fill.midX, 0.01f, "cropped at the sides")
+        assertEquals(20f, fill.y, 0.01f)
+        val tall = MonitorRect(0f, 0f, 160f, 400f)
+        assertEquals(MonitorRect(0f, 155f, 160f, 90f), MultiviewPresentationLayout.picture(tall, fill = false))
+        val wide = MultiviewPresentationLayout.picture(tile, fill = false, aspect = 4f / 3f)
+        assertEquals(400f, wide.width, 0.01f, "a 4:3 picture fills a 4:3 tile")
+        assertEquals(300f, wide.height, 0.01f)
+        assertEquals(20f, wide.y, 0.01f)
+        assertEquals(MonitorRect(0f, 0f, 0f, 0f), MultiviewPresentationLayout.picture(MonitorRect(0f, 0f, 0f, 0f), fill = true))
+    }
+
     private fun intersection(a: MonitorRect, b: MonitorRect): MonitorRect? {
         val left = maxOf(a.x, b.x)
         val top = maxOf(a.y, b.y)

@@ -77,6 +77,22 @@ data class MultiviewPresentationLayout(
         }
 
         /**
+         * Where a tile's picture lies: inside [tile] (Fit, letterboxed) or covering it (Fill, cropped
+         * at the edges), centred, for a picture [aspect] wide. Frame guides are drawn on this rect,
+         * so a guide marks the same part of the picture in Fit and Fill.
+         */
+        fun picture(tile: MonitorRect, fill: Boolean, aspect: Float = 16f / 9f): MonitorRect {
+            if (tile.width <= 0f || tile.height <= 0f || aspect <= 0f) return MonitorRect(0f, 0f, 0f, 0f)
+            // Fit meets the tile's narrower side, Fill its wider one.
+            val matchesWidth = (tile.width / tile.height > aspect) == fill
+            val width = if (matchesWidth) tile.width else tile.height * aspect
+            val height = if (matchesWidth) tile.width / aspect else tile.height
+            return MonitorRect(
+                tile.x + (tile.width - width) / 2f, tile.y + (tile.height - height) / 2f, width, height,
+            )
+        }
+
+        /**
          * [slots] is the stage's camera slots (`tiles` has one rectangle per slot). [order] is the
          * slot shown at each position, the operator's drag order; anything but a permutation of
          * the slots means slot order. A slot past the arrangement's capacity gets an empty

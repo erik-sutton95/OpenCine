@@ -1396,6 +1396,44 @@ import Testing
     }
 
     @available(macOS 14, *)
+    @Test func aTileCarriesItsRecordingToneAndAudioAndTheToolsFollowTheHost() async {
+        let stage = Fixture()
+        let c = stage.coordinator
+        c.members[0].camera = FakeStationCamera(name: "Camera A")
+        c.members[1].camera = FakeStationCamera(name: "Camera B")
+        let levels = AudioLevels(left: .init(level: -12, peak: -6), right: .init(level: -40))
+        stage.host.readings[0] = MultiviewTileReadings(
+            name: "Wide", format: "3840×2160 · 25p · N-RAW", hasPicture: true, tone: "N-Log",
+            audio: levels)
+        stage.host.readings[1] = MultiviewTileReadings(name: "Close", hasPicture: true, tone: "SDR")
+        #expect(c.stageTile(0)?.formatLine == "3840×2160 · 25p · N-RAW · N-Log")
+        #expect(c.stageTile(0)?.audio == levels)
+        #expect(c.stageTile(1)?.formatLine == "SDR", "a tone alone still shows")
+        #expect(c.stageTile(1)?.audio == nil, "no levels, no meter")
+        #expect(c.toolAvailability == MultiviewToolAvailability(), "FALSE and AUDIO need the app")
+        stage.host.falseColor = true
+        stage.host.audio = true
+        #expect(
+            c.toolAvailability
+                == MultiviewToolAvailability(falseColorSlots: [0, 1], audioSlots: [0, 1]))
+    }
+
+    @available(macOS 14, *)
+    @Test func falseColorIsOneStageSwitchTheAppRepaints() async {
+        let stage = Fixture()
+        let c = stage.coordinator
+        var saved: MultiviewStagePreferences?
+        c.presentation.attachPersistence(load: { nil }, save: { saved = $0; return true })
+        #expect(!c.presentation.falseColor)
+        c.toggleFalseColor()
+        #expect(c.presentation.falseColor && saved?.falseColor == true)
+        #expect(stage.host.falseColorChanges == 1)
+        c.toggleFalseColor()
+        #expect(!c.presentation.falseColor && saved?.falseColor == false)
+        #expect(stage.host.falseColorChanges == 2)
+    }
+
+    @available(macOS 14, *)
     @Test func controlsWaitForWhatOnlyTheAppAdmits() async {
         let stage = Fixture()
         let (c, _, member) = await stage.liveMember()
@@ -1481,9 +1519,15 @@ private final class RecordingHost: MultiviewHost {
     var edits = false
     var admits = true
     var guidance: String?
+    var falseColor = false
+    var audio = false
+    var falseColorChanges = 0
 
     var pickerGuidance: String? { guidance }
     var appliesAutoLUT: Bool { autoLUT }
+    var rendersFalseColor: Bool { falseColor }
+    var reportsAudioLevels: Bool { audio }
+    func falseColorChanged() { falseColorChanges += 1 }
     var editsCameraSettings: Bool { edits }
     func readings(slot: Int) -> MultiviewTileReadings? { readings[slot] }
     func lutChanged(slot: Int) { lutChanges.append(slot) }

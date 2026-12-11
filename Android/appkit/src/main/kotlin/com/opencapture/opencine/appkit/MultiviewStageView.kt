@@ -73,17 +73,22 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.opencapture.monitorui.MonitorAspectGuideFrames
 import com.opencapture.monitorui.MonitorAssistIcon
 import com.opencapture.monitorui.MonitorAssistPalette
+import com.opencapture.monitorui.MonitorAudioReadout
 import com.opencapture.monitorui.MonitorAuxCircleButton
 import com.opencapture.monitorui.MonitorBatteryOutlineRow
 import com.opencapture.monitorui.MonitorGaugeBars
+import com.opencapture.monitorui.MonitorGuideAspect
+import com.opencapture.monitorui.MonitorGuidesMenu
 import com.opencapture.monitorui.MonitorIcon
 import com.opencapture.monitorui.MonitorLayoutPolicy
 import com.opencapture.monitorui.MonitorMaterial
 import com.opencapture.monitorui.MonitorPalette
 import com.opencapture.monitorui.MonitorRecordLamp
 import com.opencapture.monitorui.MonitorRect
+import com.opencapture.monitorui.MonitorScopeRect
 import com.opencapture.monitorui.MonitorTypography
 import com.opencapture.monitorui.MultiviewArrangement
 import com.opencapture.monitorui.MultiviewPresentationLayout
@@ -91,6 +96,7 @@ import com.opencapture.monitorui.MultiviewTileCanvas
 import com.opencapture.monitorui.monitorChromeClickable
 import com.opencapture.monitorui.monitorMaterial
 import com.opencapture.monitorui.monitorScrollFade
+import com.opencapture.opencine.core.AudioLevels
 import com.opencapture.opencine.multicam.RecordPlan
 import kotlinx.coroutines.delay
 
@@ -130,6 +136,8 @@ public class MultiviewStageActions(
     public val popupsClosed: () -> Unit = {},
     /** Tap feedback (the app's selection haptic). */
     public val feedback: () -> Unit = {},
+    /** The FALSE tool: the app turns false color on or off for every camera. */
+    public val toggleFalseColor: () -> Unit = {},
 )
 
 /** A chrome button the app adds at the stage's network slot (top, beside close). */
@@ -200,11 +208,13 @@ public fun MultiviewStage(
     val clean = presentation.clean
     val stageInteractive = interactive && LocalMultiviewStageVisible.current
     var layoutPickerOpen by remember { mutableStateOf(false) }
+    var guidesMenuOpen by remember { mutableStateOf(false) }
     // A camera being dragged onto another tile: its slot and how far, in dp.
     var drag by remember { mutableStateOf<Pair<Int, Offset>?>(null) }
     LaunchedEffect(stageInteractive) {
         if (!stageInteractive) {
             layoutPickerOpen = false
+            guidesMenuOpen = false
             drag = null
             actions.popupsClosed()
         }
@@ -257,6 +267,10 @@ public fun MultiviewStage(
                 inlineValues = overlay && arrangement != MultiviewArrangement.CENTER_STAGE,
                 reconnectLast = reconnectLast,
                 addSlot = addSlot,
+                assists = TileAssists(
+                    guides = if (presentation.guides) presentation.guideRatios else emptySet(),
+                    mask = presentation.guideMask, fill = fill, meters = presentation.audioMeters,
+                ),
                 reorder = TileReorder(
                     start = { drag = index to Offset.Zero; layoutPickerOpen = false },
                     move = { by -> drag = drag?.let { it.first to it.second + by } },
@@ -299,7 +313,8 @@ public fun MultiviewStage(
                 presentation = presentation,
                 maxExpandedHeight = if (layout.assistsHorizontal) null else layout.assists.height,
                 layoutPickerOpen = layoutPickerOpen,
-                openLayouts = { layoutPickerOpen = !layoutPickerOpen },
+                openLayouts = { guidesMenuOpen = false; layoutPickerOpen = !layoutPickerOpen },
+                openGuides = { layoutPickerOpen = false; guidesMenuOpen = true },
             )
             network?.let { NetworkButton(it, Modifier.at(layout.network), actions.feedback) }
         }
@@ -313,6 +328,101 @@ public fun MultiviewStage(
                 layoutPickerOpen = false
                 presentation.choose(choice, occupied)
                 actions.arrange(presentation.layout.arrangement)
+            }
+        }
+        if (guidesMenuOpen && stageInteractive) {
+            GuidesMenu(presentation, actions.feedback) {
+                guidesMenuOpen = false
+                actions.popupsClosed()
+            }
+        }
+    }
+}
+
+/** What the stage draws over every tile's picture: frame guides (none when empty) and meters. */
+private data class TileAssists(
+    val guides: Set<MonitorGuideAspect> = emptySet(),
+    val mask: Boolean = false,
+    val fill: Boolean = false,
+    val meters: Boolean = true,
+)
+
+/** The GUIDES options: Live View's ratio menu (family, several ratios, mask), for every tile. */
+@Composable
+private fun GuidesMenu(presentation: MultiviewStageState, feedback: () -> Unit, dismiss: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f))
+            .pointerInput(Unit) { detectTapGestures { dismiss() } }
+            .testTag("multiview.guides.dismiss"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.widthIn(max = 320.dp).fillMaxWidth().padding(horizontal = 16.dp)
+                .monitorMaterial(MonitorMaterial.Expanded, RoundedCornerShape(16.dp))
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(6.dp),
+        ) {
+            Text("GUIDES", color = MonitorPalette.muted, style = MonitorTypography.text(10f, FontWeight.SemiBold),
+                modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp).semantics { heading() })
+            MonitorGuidesMenu(
+                family = presentation.guideFamily, selected = presentation.guideRatios,
+                mask = presentation.guideMask,
+                onFamily = { presentation.guideFamily = it },
+                onToggle = { presentation.toggleGuide(it) },
+                onMask = { presentation.guideMask = it },
+                ratioFeedback = feedback,
+            )
+        }
+    }
+}
+
+/** Frame guides over one tile's picture, on the rect the picture covers in Fit or Fill. */
+@Composable
+private fun TileGuides(ratios: Set<MonitorGuideAspect>, mask: Boolean, fill: Boolean) {
+    BoxWithConstraints(Modifier.fillMaxSize().clip(TileShape).clearAndSetSemantics { }) {
+        val tile = MonitorRect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        val picture = MultiviewPresentationLayout.picture(tile, fill)
+        MonitorAspectGuideFrames(
+            selected = ratios, feed = MonitorScopeRect(picture.x, picture.y, picture.width, picture.height),
+            maskEnabled = mask,
+        )
+    }
+}
+
+private val METER_ZONES = listOf(
+    Triple(-60.0, -18.0, Color(0xFF56EB84)),
+    Triple(-18.0, -6.0, Color(0xFFF5D052)),
+    Triple(-6.0, 0.0, Color(0xFFFF5C52)),
+)
+
+/**
+ * A tile's compact audio meter: left and right bars on the dBFS scale of Live View's meters (green,
+ * yellow from -18, red from -6) with the camera's held peaks.
+ */
+@Composable
+private fun TileMeter(levels: AudioLevels, letter: String, modifier: Modifier) {
+    Canvas(
+        modifier.semantics {
+            contentDescription = "Camera $letter audio, left ${MonitorAudioReadout.label(levels.left.level)} dBFS, " +
+                "right ${MonitorAudioReadout.label(levels.right.level)} dBFS"
+        },
+    ) {
+        val gap = 2.dp.toPx()
+        val width = maxOf(1f, (size.width - gap) / 2)
+        listOf(levels.left, levels.right).forEachIndexed { index, channel ->
+            val x = index * (width + gap)
+            drawRoundRect(Color.Black.copy(alpha = 0.5f), Offset(x, 0f), Size(width, size.height), CornerRadius(1.5.dp.toPx()))
+            val level = MonitorAudioReadout.fraction(channel.level)
+            for ((from, to, color) in METER_ZONES) {
+                val low = MonitorAudioReadout.fraction(from)
+                val high = minOf(level, MonitorAudioReadout.fraction(to))
+                if (high <= low) continue
+                drawRect(color.copy(alpha = 0.92f), Offset(x, size.height * (1 - high)), Size(width, size.height * (high - low)))
+            }
+            channel.peak?.let { peak ->
+                val y = size.height * (1 - MonitorAudioReadout.fraction(peak))
+                val line = 1.5.dp.toPx()
+                drawRect(Color.White, Offset(x, maxOf(0f, y - line / 2)), Size(width, line))
             }
         }
     }
@@ -528,7 +638,7 @@ private fun AssistPalette(
     tools: List<MultiviewTool>, tiles: List<MultiviewTile?>, arrangement: MultiviewArrangement, fill: Boolean,
     lut: Boolean, closing: Boolean, selected: Int, actions: MultiviewStageActions, cell: Float, modifier: Modifier,
     horizontal: Boolean, fixed: Boolean, maxExpandedHeight: Float?, presentation: MultiviewStageState,
-    layoutPickerOpen: Boolean = false, openLayouts: () -> Unit = {},
+    layoutPickerOpen: Boolean = false, openLayouts: () -> Unit = {}, openGuides: () -> Unit = {},
 ) {
     val services = LocalMultiviewStageServices.current
     val occupied = tiles.indices.filter { tiles[it] != null }.toSet()
@@ -551,16 +661,42 @@ private fun AssistPalette(
         MultiviewTool.FIT -> if (fill) "Fit feed in frame" else "Fill frame with feed"
         MultiviewTool.LAYOUT -> "Layout"
         MultiviewTool.CAMERA -> "Camera settings"
+        MultiviewTool.GUIDES -> "Frame guides on all cameras"
+        MultiviewTool.FALSE_COLOR -> "False color on all cameras"
+        MultiviewTool.AUDIO -> "Audio meters on all cameras"
     }
-    fun isOn(tool: MultiviewTool) = (tool == MultiviewTool.LUT && lut) || (tool == MultiviewTool.LAYOUT && layoutPickerOpen)
-    fun isAvailable(tool: MultiviewTool) = (tool != MultiviewTool.LUT && tool != MultiviewTool.CAMERA) || cameras
+    fun isOn(tool: MultiviewTool) = when (tool) {
+        MultiviewTool.LUT -> lut
+        MultiviewTool.LAYOUT -> layoutPickerOpen
+        MultiviewTool.GUIDES -> presentation.guides
+        MultiviewTool.FALSE_COLOR -> presentation.falseColor
+        MultiviewTool.AUDIO -> presentation.audioMeters
+        MultiviewTool.FIT, MultiviewTool.CAMERA -> false
+    }
+    fun isAvailable(tool: MultiviewTool) = tool == MultiviewTool.LAYOUT || tool == MultiviewTool.FIT || cameras
     fun identifier(tool: MultiviewTool) = when (tool) {
         MultiviewTool.LUT -> "multiview.lut"
         MultiviewTool.FIT -> "multiview.fitFill"
         MultiviewTool.LAYOUT -> "multiview.layout"
         MultiviewTool.CAMERA -> "multiview.settings"
+        MultiviewTool.GUIDES -> "multiview.guides"
+        MultiviewTool.FALSE_COLOR -> "multiview.falseColor"
+        MultiviewTool.AUDIO -> "multiview.audio"
+    }
+    fun hasOptions(tool: MultiviewTool) =
+        tool == MultiviewTool.GUIDES || (tool == MultiviewTool.LUT && services?.configureLUT != null)
+    fun value(tool: MultiviewTool): String? = when (tool) {
+        MultiviewTool.LAYOUT -> MultiviewStageLayout.of(arrangement).title
+        MultiviewTool.GUIDES ->
+            if (presentation.guides) presentation.guideRatios.map { it.label }.sorted().joinToString(", ") else "Off"
+        MultiviewTool.FIT, MultiviewTool.CAMERA -> null
+        else -> if (isOn(tool)) "On" else "Off"
     }
     fun configure(tool: MultiviewTool) {
+        if (tool == MultiviewTool.GUIDES) {
+            openGuides()
+            return
+        }
         if (tool != MultiviewTool.LUT) return
         val slot = services?.availability?.pictureLUTSlot(selected, occupied) ?: return
         services.configureLUT?.invoke(slot)
@@ -580,17 +716,26 @@ private fun AssistPalette(
                     else selected.takeIf { it in occupied } ?: occupied.minOrNull()
                 if (slot != null) actions.openSettings(slot)
             }
+            MultiviewTool.GUIDES -> presentation.toggleGuides()
+            MultiviewTool.FALSE_COLOR -> actions.toggleFalseColor()
+            MultiviewTool.AUDIO -> presentation.audioMeters = !presentation.audioMeters
         }
     }
     val glyph: @Composable (MultiviewTool, Color, Modifier) -> Unit = { tool, tint, iconModifier ->
         val icon = when (tool) {
-            MultiviewTool.LUT -> null
             MultiviewTool.FIT -> if (fill) MonitorIcon.MINIMIZE else MonitorIcon.MAXIMIZE
             MultiviewTool.LAYOUT -> if (centerStage) MonitorIcon.LAYOUT_LIST else MonitorIcon.LAYOUT_GRID
             MultiviewTool.CAMERA -> MonitorIcon.SLIDERS_HORIZONTAL
+            else -> null
         }
-        // LUT wears the View Assist LUT glyph, as on iOS.
-        if (icon == null) MonitorAssistIcon(MonitorAssistIcon.LUT, tint, iconModifier)
+        // LUT and the picture tools wear their View Assist glyphs, as on iOS.
+        val assist = when (tool) {
+            MultiviewTool.GUIDES -> MonitorAssistIcon.FRAME_GUIDE
+            MultiviewTool.FALSE_COLOR -> MonitorAssistIcon.FALSE_COLOR
+            MultiviewTool.AUDIO -> MonitorAssistIcon.AUDIO_METERS
+            else -> MonitorAssistIcon.LUT
+        }
+        if (icon == null) MonitorAssistIcon(assist, tint, iconModifier)
         else MonitorIcon(icon, null, iconModifier, tint)
     }
     if (fixed) {
@@ -605,12 +750,13 @@ private fun AssistPalette(
                         .testTag(identifier(tool))
                         .semantics {
                             contentDescription = title(tool)
-                            if (tool == MultiviewTool.LUT) stateDescription = if (isOn(tool)) "On" else "Off"
-                            if (tool == MultiviewTool.LAYOUT) stateDescription = MultiviewStageLayout.of(arrangement).title
+                            if (tool != MultiviewTool.FIT && tool != MultiviewTool.CAMERA) {
+                                stateDescription = value(tool) ?: ""
+                            }
                             role = Role.Button
                         }
                         .monitorChromeClickable(enabled = available, onClickFeedback = actions.feedback,
-                            onLongClick = if (tool == MultiviewTool.LUT && services?.configureLUT != null) ({ configure(tool) }) else null) {
+                            onLongClick = if (hasOptions(tool)) ({ configure(tool) }) else null) {
                             toggle(tool)
                         },
                     contentAlignment = Alignment.Center,
@@ -633,18 +779,15 @@ private fun AssistPalette(
                 MultiviewTool.FIT -> if (fill) "FILL" else "FIT"
                 MultiviewTool.LAYOUT -> "LAYOUT"
                 MultiviewTool.CAMERA -> "CAM"
+                MultiviewTool.GUIDES -> "GUIDES"
+                MultiviewTool.FALSE_COLOR -> "FALSE"
+                MultiviewTool.AUDIO -> "AUDIO"
             } },
-            hasOptions = { it == MultiviewTool.LUT && services?.configureLUT != null }, onOptions = ::configure,
+            hasOptions = ::hasOptions, onOptions = ::configure,
             isAvailable = ::isAvailable,
             accessibilityLabel = ::title,
             accessibilityIdentifier = ::identifier,
-            accessibilityValue = {
-                when (it) {
-                    MultiviewTool.LUT -> if (lut) "On" else "Off"
-                    MultiviewTool.LAYOUT -> MultiviewStageLayout.of(arrangement).title
-                    else -> null
-                }
-            },
+            accessibilityValue = ::value,
             expansionAccessibilityName = "Multiview tools", expansionAccessibilityIdentifier = "multiview.tools.expand",
             cellSize = cell, maxExpandedHeight = maxExpandedHeight,
             idOf = { it.name }, usage = presentation.toolUsage, onUsageChange = { presentation.toolUsage = it },
@@ -802,6 +945,7 @@ private fun TileView(
     addSlot: Int?,
     reorder: TileReorder,
     picture: @Composable (Int) -> Unit,
+    assists: TileAssists = TileAssists(),
 ) {
     val tile = tiles[index]
     val letter = LocalTileLetter.current(index)
@@ -820,6 +964,7 @@ private fun TileView(
     Box(Modifier.fillMaxSize().background(MonitorPalette.surface, TileShape)) {
         if (tile != null) {
             picture(index)
+            if (assists.guides.isNotEmpty()) TileGuides(assists.guides, assists.mask, assists.fill)
             // A tile retains the same picture owner through layout, selection and rotation.
             Box(
                 Modifier.fillMaxSize().pointerInput(index, enabled) {
@@ -856,6 +1001,14 @@ private fun TileView(
             TileOverlay(tile, index, focused, compact, clean, enabled, footerStart, inlineValues, actions) {
                 actions.select(index)
                 optionsOpen = true
+            }
+            val audio = tile.audio
+            if (assists.meters && audio != null) {
+                TileMeter(
+                    audio, letter,
+                    Modifier.align(Alignment.CenterEnd).padding(end = if (compact) 5.dp else 8.dp)
+                        .size(if (compact) 7.dp else 9.dp, if (compact) 44.dp else 72.dp),
+                )
             }
             Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
                 DropdownMenu(
@@ -955,7 +1108,7 @@ private fun CameraMenuHeader(tile: MultiviewTile) {
             MonitorBatteryOutlineRow(tile.battery ?: -1, tile.charging, camera = true, tile.batteryBars, tile.batteryBarCount)
             Text(tile.storage, style = MonitorTypography.text(12f))
         }
-        Text("${tile.format} · ${tile.tally}", style = MonitorTypography.text(12f))
+        Text("${tile.formatLine} · ${tile.tally}", style = MonitorTypography.text(12f))
         tile.note?.let { Text(it, style = MonitorTypography.text(12f)) }
     }
 }
@@ -1121,7 +1274,7 @@ private fun TileChrome(
             Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(start = footerStart.dp).padding(edge),
         ) {
             if (!compact) {
-                Text(tile.format, color = Color.White.copy(alpha = 0.75f), style = MonitorTypography.text(small),
+                Text(tile.formatLine, color = Color.White.copy(alpha = 0.75f), style = MonitorTypography.text(small),
                     maxLines = 1)
             }
             tile.tileNote?.let {

@@ -119,6 +119,21 @@ public interface MultiviewHost {
     public fun lutChanged(slot: Int) {}
 
     /**
+     * The app paints each member's picture in false color, calibrated to its recording tone: the
+     * stage offers the FALSE tool.
+     */
+    public val rendersFalseColor: Boolean get() = false
+
+    /** The stage's false color ([MultiviewStageState.falseColor]) changed: repaint every member. */
+    public fun falseColorChanged() {}
+
+    /**
+     * The app reads live audio levels from its cameras ([MultiviewTileReadings.audio]): the stage
+     * offers the AUDIO tool and a meter on each tile that has levels.
+     */
+    public val reportsAudioLevels: Boolean get() = false
+
+    /**
      * Opens the app's settings editor on [slot], closing any other. The app opens the coordinator's
      * editor lease (`openEditorLease`) with it and asks `editorAdmits` before each change.
      */

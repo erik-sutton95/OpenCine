@@ -541,6 +541,22 @@ struct MultiviewPresentationLayoutTests {
         #expect(layout.readouts.maxX == layout.tiles[1].maxX)
     }
 
+    @Test func aTilesPictureFitsInsideItOrFillsPastItsEdges() {
+        let tile = MonitorRect(x: 10, y: 20, width: 400, height: 300)
+        let fit = MultiviewPresentationLayout.picture(in: tile, fill: false)
+        #expect(fit == MonitorRect(x: 10, y: 57.5, width: 400, height: 225), "16:9 letterboxed")
+        let fill = MultiviewPresentationLayout.picture(in: tile, fill: true)
+        #expect(abs(fill.width - 1600.0 / 3) < 0.001 && fill.height == 300)
+        #expect(abs(fill.midX - tile.midX) < 0.001 && fill.y == 20, "cropped at the sides")
+        let tall = MonitorRect(x: 0, y: 0, width: 160, height: 400)
+        #expect(MultiviewPresentationLayout.picture(in: tall, fill: false) == MonitorRect(x: 0, y: 155, width: 160, height: 90))
+        let wide = MultiviewPresentationLayout.picture(in: tile, fill: false, aspect: 4.0 / 3)
+        #expect(
+            wide.width == 400 && abs(wide.height - 300) < 0.001 && abs(wide.y - 20) < 0.001,
+            "a 4:3 picture fills a 4:3 tile")
+        #expect(MultiviewPresentationLayout.picture(in: MonitorRect(), fill: true) == MonitorRect())
+    }
+
     private func clipped(_ tile: MonitorRect, to viewport: MonitorRect) -> MonitorRect {
         .init(
             x: max(tile.x, viewport.x), y: max(tile.y, viewport.y),

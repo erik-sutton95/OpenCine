@@ -265,6 +265,22 @@ public struct MultiviewPresentationLayout: Equatable, Sendable {
         return order.count == slots && Set(order) == Set(0..<slots) ? order : Array(0..<slots)
     }
 
+    /// Where a tile's picture lies: inside `tile` (Fit, letterboxed) or covering it (Fill, cropped
+    /// at the edges), centred, for a picture `aspect` wide. Frame guides are drawn on this rect,
+    /// so a guide marks the same part of the picture in Fit and Fill.
+    public static func picture(in tile: MonitorRect, fill: Bool, aspect: Double = 16.0 / 9)
+        -> MonitorRect
+    {
+        guard tile.width > 0, tile.height > 0, aspect > 0 else { return MonitorRect() }
+        // Fit meets the tile's narrower side, Fill its wider one.
+        let matchesWidth = (tile.width / tile.height > aspect) == fill
+        let width = matchesWidth ? tile.width : tile.height * aspect
+        let height = matchesWidth ? tile.width / aspect : tile.height
+        return MonitorRect(
+            x: tile.x + (tile.width - width) / 2, y: tile.y + (tile.height - height) / 2,
+            width: width, height: height)
+    }
+
     /// `count` cells of a `columns` by `rows` grid filling `frame`, row by row. `widescreen`
     /// makes every cell 16:9 and centres the block in the frame.
     private static func tiled(

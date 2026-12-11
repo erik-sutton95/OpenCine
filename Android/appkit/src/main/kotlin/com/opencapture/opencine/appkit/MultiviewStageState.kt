@@ -11,6 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.opencapture.monitorui.MonitorGuideAspect
+import com.opencapture.monitorui.MonitorGuideFamily
 import com.opencapture.monitorui.MonitorToolUsageState
 import com.opencapture.monitorui.MultiviewArrangement
 import com.opencapture.monitorui.MultiviewPresentationLayout
@@ -84,12 +86,27 @@ public data class MultiviewStagePreferences(
     public val toolUsage: MonitorToolUsageState = MonitorToolUsageState(),
     /** The slot at each position, from the operator's drags; empty is slot order. */
     public val order: List<Int> = emptyList(),
+    /** GUIDES: frame lines on every tile, for [guideRatios], masked outside when [guideMask]. */
+    public val guides: Boolean = false,
+    public val guideRatios: Set<MonitorGuideAspect> = setOf(MonitorGuideAspect.CINEMA),
+    /** The guides menu's ratio family. */
+    public val guideFamily: MonitorGuideFamily = MonitorGuideFamily.FILM,
+    public val guideMask: Boolean = false,
+    /** FALSE: false color on every tile the app paints. */
+    public val falseColor: Boolean = false,
+    /** AUDIO: a meter on every tile with levels. On by default: a dead B-cam mic shows at once. */
+    public val audioMeters: Boolean = true,
 ) {
     public fun encode(): String = JSONObject()
         .put("layout", layout.rawValue).put("selected", selected).put("fill", fill)
         .put("clean", clean).put("toolsExpanded", toolsExpanded)
         .put("toolUsage", encodeMonitorToolUsage(toolUsage))
-        .apply { if (order.isNotEmpty()) put("order", JSONArray(order)) }.toString()
+        .apply { if (order.isNotEmpty()) put("order", JSONArray(order)) }
+        .put("guides", guides)
+        .put("guideRatios", JSONArray(guideRatios.map { it.label }.sorted()))
+        .put("guideFamily", guideFamily.label).put("guideMask", guideMask)
+        .put("falseColor", falseColor).put("audioMeters", audioMeters)
+        .toString()
 
     public companion object {
         public fun decode(raw: String): MultiviewStagePreferences? = try {
@@ -105,6 +122,17 @@ public data class MultiviewStagePreferences(
                     else MonitorToolUsageState(),
                 order = obj.optJSONArray("order")?.let { array -> List(array.length()) { array.getInt(it) } }
                     ?: emptyList(),
+                guides = obj.optBoolean("guides", false),
+                // A ratio this build does not know is dropped, never the whole store.
+                guideRatios = obj.optJSONArray("guideRatios")?.let { array ->
+                    List(array.length()) { array.getString(it) }
+                        .mapNotNull { raw -> MonitorGuideAspect.entries.firstOrNull { it.label == raw } }.toSet()
+                } ?: setOf(MonitorGuideAspect.CINEMA),
+                guideFamily = if (obj.has("guideFamily")) MonitorGuideFamily.fromPersisted(obj.getString("guideFamily"))
+                    else MonitorGuideFamily.FILM,
+                guideMask = obj.optBoolean("guideMask", false),
+                falseColor = obj.optBoolean("falseColor", false),
+                audioMeters = obj.optBoolean("audioMeters", true),
             )
         } catch (_: Exception) { null }
     }
@@ -133,6 +161,38 @@ public class MultiviewStageState(private val slotCount: Int) {
     public var toolsExpanded: Boolean
         get() = preferences.toolsExpanded
         set(value) { update(preferences.copy(toolsExpanded = value)) }
+    public var guides: Boolean
+        get() = preferences.guides
+        set(value) { update(preferences.copy(guides = value)) }
+    public val guideRatios: Set<MonitorGuideAspect> get() = preferences.guideRatios
+    public var guideFamily: MonitorGuideFamily
+        get() = preferences.guideFamily
+        set(value) { update(preferences.copy(guideFamily = value)) }
+    public var guideMask: Boolean
+        get() = preferences.guideMask
+        set(value) { update(preferences.copy(guideMask = value)) }
+    public var falseColor: Boolean
+        get() = preferences.falseColor
+        set(value) { update(preferences.copy(falseColor = value)) }
+    public var audioMeters: Boolean
+        get() = preferences.audioMeters
+        set(value) { update(preferences.copy(audioMeters = value)) }
+
+    /** The GUIDES tool: off, or on with the chosen ratios (2.39:1 when none is left). */
+    public fun toggleGuides() {
+        val on = !preferences.guides
+        val ratios = if (on && preferences.guideRatios.isEmpty()) setOf(MonitorGuideAspect.CINEMA) else preferences.guideRatios
+        update(preferences.copy(guides = on, guideRatios = ratios))
+    }
+
+    /**
+     * A ratio in the guides menu, as Live View's: several may show at once, and the last one off
+     * turns guides off.
+     */
+    public fun toggleGuide(ratio: MonitorGuideAspect) {
+        val ratios = if (ratio in preferences.guideRatios) preferences.guideRatios - ratio else preferences.guideRatios + ratio
+        update(preferences.copy(guideRatios = ratios, guides = ratios.isNotEmpty()))
+    }
     public var toolUsage: MonitorToolUsageState
         get() = preferences.toolUsage
         set(value) { update(preferences.copy(toolUsage = value)) }
