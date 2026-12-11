@@ -228,7 +228,9 @@ let package = Package(
         // legacy mirrors, the connection model, the cameras and pair screens, the root and monitor
         // lifetime (ShellModel, AppShell) and the common controls (MonitorControlModel). Never
         // imports an integration or an app; apps list their integrations.
-        .target(name: "OpenCineAppKit", dependencies: ["OpenCineCore", "OpenCineMulticam", "MonitorPresentation", "MonitorUI", "OpenCineMedia"]),
+        .target(
+            name: "OpenCineAppKit", dependencies: ["OpenCineCore", "OpenCineMulticam", "MonitorPresentation", "MonitorUI", "OpenCineMedia"],
+            resources: [.process("Resources/Localizable.xcstrings")]),
         .testTarget(
             name: "OpenCineAppKitTests",
             dependencies: [
@@ -239,7 +241,10 @@ let package = Package(
         // The Apple side of the app shell both camera apps share (head tracking, the watcher's
         // Wi-Fi join code, the HDR display state). App differences arrive as host values and
         // protocols; iOS only, empty elsewhere.
-        .target(name: "OpenCineAppKitApple", dependencies: ["OpenCineAppKit", "MonitorUI", "MonitorPresentation", "OpenCineApple", "OpenCineCore", "OpenCineMedia", "OpenCineMotion", "OpenCineRelay", "OpenCineRelayApple", "OpenCineStreaming", "OpenCineStreamingApple"]),
+        .target(
+            name: "OpenCineAppKitApple",
+            dependencies: ["OpenCineAppKit", "MonitorUI", "MonitorPresentation", "OpenCineApple", "OpenCineCore", "OpenCineMedia", "OpenCineMotion", "OpenCineRelay", "OpenCineRelayApple", "OpenCineStreaming", "OpenCineStreamingApple"],
+            resources: [.process("Resources/Localizable.xcstrings")]),
         .testTarget(name: "OpenCineAppKitAppleTests", dependencies: ["OpenCineAppKitApple", "OpenCineAppKit", "OpenCineCore", "OpenCineCoreTestSupport", "OpenCineMotion", "OpenCineApple", "OpenCineMedia", "MonitorUI", "MonitorPresentation", "OpenCineHostedAccessibility", "OpenCineHostedTestSupport", "OpenCineStreaming", "OpenCineStreamingApple"]),
         .target(name: "OpenCineFrameIOApple", dependencies: ["OpenCineFrameIO", "OpenCineAppKit", "OpenCineAppKitApple"]),
         .testTarget(

@@ -1,0 +1,285 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ preview" : {
+
+    },
+    "%lld" : {
+
+    },
+    "Allow Location to show this Mac’s Wi-Fi" : {
+
+    },
+    "Allow Location to show this iPhone’s Wi-Fi" : {
+
+    },
+    "Allow Others to Join" : {
+
+    },
+    "BEFORE YOU CONNECT" : {
+
+    },
+    "Bluetooth Remote Shutter" : {
+
+    },
+    "Calibrate Head Lock" : {
+
+    },
+    "Camera" : {
+
+    },
+    "Camera Wi-Fi" : {
+
+    },
+    "Camera picture" : {
+
+    },
+    "Camera within range" : {
+
+    },
+    "Cameras are using this network. Remove them before changing it." : {
+
+    },
+    "Cameras join %@" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Change network" : {
+
+    },
+    "Choose a known network, or Other network." : {
+
+    },
+    "Choose the network" : {
+
+    },
+    "Close anyway" : {
+
+    },
+    "Connect over Hotspot" : {
+
+    },
+    "Connect over Wi-Fi" : {
+
+    },
+    "Connected" : {
+
+    },
+    "Connected · password saved" : {
+
+    },
+    "Connecting…" : {
+
+    },
+    "Couldn't save %@ to Photos." : {
+
+    },
+    "Devices can see each other" : {
+
+    },
+    "Done" : {
+
+    },
+    "Finishing camera scan…" : {
+
+    },
+    "Guest networks with client isolation block the picture." : {
+
+    },
+    "HOTSPOT NAME" : {
+
+    },
+    "HOTSPOT PASSWORD" : {
+
+    },
+    "Hide password" : {
+
+    },
+    "Host" : {
+
+    },
+    "Hotspot" : {
+
+    },
+    "Hotspot name" : {
+
+    },
+    "IN SETTINGS › PERSONAL HOTSPOT" : {
+
+    },
+    "Join camera Wi-Fi" : {
+
+    },
+    "Lets the camera join without a prompt." : {
+
+    },
+    "Looking for networks nearby…" : {
+
+    },
+    "Maximize Compatibility" : {
+
+    },
+    "Multiview" : {
+
+    },
+    "NEARBY" : {
+
+    },
+    "NETWORK" : {
+
+    },
+    "Network name" : {
+
+    },
+    "Networks appear here as it finds them" : {
+
+    },
+    "Next" : {
+
+    },
+    "No networks found yet" : {
+
+    },
+    "OK" : {
+
+    },
+    "On the watching device, open Camera and scan this code. Tap Join Network, then return to %@ → Watch a feed." : {
+
+    },
+    "Open Settings" : {
+
+    },
+    "Other network" : {
+
+    },
+    "Other network…" : {
+
+    },
+    "PASSWORD" : {
+
+    },
+    "Password" : {
+
+    },
+    "Password saved" : {
+
+    },
+    "Personal Hotspot is on" : {
+
+    },
+    "Personal Hotspot not detected yet. It can appear once the camera joins." : {
+
+    },
+    "Ready" : {
+
+    },
+    "Reconnecting" : {
+
+    },
+    "SAVED ON THIS IPHONE" : {
+
+    },
+    "SAVED ON THIS MAC" : {
+
+    },
+    "SET" : {
+
+    },
+    "Saved in this Mac’s Keychain. Every camera you add joins it." : {
+
+    },
+    "Saved in this iPhone’s Keychain. Multiview can reuse it." : {
+
+    },
+    "Scan again" : {
+
+    },
+    "Settings › %@ › Location. Only the Wi-Fi name is used." : {
+
+    },
+    "Shared Wi-Fi" : {
+
+    },
+    "Show password" : {
+
+    },
+    "System Settings › Privacy & Security › Location Services. Only the Wi-Fi name is used." : {
+
+    },
+    "THIS IPHONE IS ON" : {
+
+    },
+    "THIS IPHONE’S HOTSPOT" : {
+
+    },
+    "THIS MAC IS ON" : {
+
+    },
+    "The camera is looking for networks…" : {
+
+    },
+    "The camera is looking for this iPhone’s hotspot…" : {
+
+    },
+    "The camera joins this network. This Mac must be on it too, by Wi-Fi or Ethernet." : {
+
+    },
+    "The camera leaves its own Wi-Fi and joins this one." : {
+
+    },
+    "The scan did not finish. Try Scan again." : {
+
+    },
+    "This Mac must be on it, by Wi-Fi or Ethernet" : {
+
+    },
+    "This Mac’s current network" : {
+
+    },
+    "This camera can’t list networks" : {
+
+    },
+    "This code shares the camera’s Wi-Fi password. Keep this phone connected to the camera; watching devices only join the shared feed." : {
+
+    },
+    "This iPhone joins it too" : {
+
+    },
+    "This iPhone’s name, as in Settings › General › About › Name." : {
+
+    },
+    "Turn on Precise Location to show this Mac’s Wi-Fi" : {
+
+    },
+    "Turn on Precise Location to show this iPhone’s Wi-Fi" : {
+
+    },
+    "Turn the camera on to find networks" : {
+
+    },
+    "Unavailable" : {
+
+    },
+    "Uses 2.4 GHz, which every %@ camera supports." : {
+
+    },
+    "WPA2 or WPA2/WPA3 mixed" : {
+
+    },
+    "WPA3-only networks can refuse some cameras." : {
+
+    },
+    "Wi-Fi code unavailable. Reconnect the camera or join its Wi-Fi in Settings." : {
+
+    },
+    "iOS keeps it private: copy it from Settings › Personal Hotspot once. It is remembered here." : {
+
+    },
+    "no SET" : {
+
+    }
+  },
+  "version" : "1.0"
+}

@@ -225,12 +225,12 @@ extension MultiviewCoordinator {
                 enabled: member.controlHost != nil && !member.recovering),
             MultiviewCameraAction(
                 MultiviewCameraAction.record,
-                recording == true ? "Stop recording" : "Start recording", kind: .record,
+                recording == true ? localized("Stop recording") : localized("Start recording"), kind: .record,
                 enabled: member.recordingAvailable && !member.recordingBusy && !groupRecordingBusy
                     && !closing),
             MultiviewCameraAction(
                 MultiviewCameraAction.lut,
-                member.lutEnabled ? "Disable Auto LUT" : "Enable Auto LUT", enabled: preview),
+                member.lutEnabled ? localized("Disable Auto LUT") : localized("Enable Auto LUT"), enabled: preview),
         ]
         if preview || member.failureMessage != nil {
             actions.append(
@@ -264,7 +264,7 @@ extension MultiviewCoordinator {
             status: showsStatus
                 ? MultiviewTileStatus(
                     text: member.recovering
-                        ? "Restoring picture…"
+                        ? localized("Restoring picture…")
                         : member.failureMessage == nil ? member.status : "Connection failed · Options",
                     detail: member.failureMessage ?? member.status,
                     inProgress: member.recovering
@@ -272,7 +272,7 @@ extension MultiviewCoordinator {
                 : nil,
             detail: member.status, failure: member.failureMessage,
             footnote: member.networkVerified && !preview
-                ? "Remove this camera to enable group recording for your other cameras." : nil,
+                ? localized("Remove this camera to enable group recording for your other cameras.") : nil,
             actions: actions, accessibilityValue: readings.accessibilityValue,
             tone: readings.tone, audio: readings.audio
         ).withPower(readings.power)

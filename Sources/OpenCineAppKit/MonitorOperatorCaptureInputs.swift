@@ -676,8 +676,8 @@ public struct MonitorOperatorCapturePopup<Key: Hashable, Section: Hashable,
                     backdrop(panel)
                     MonitorCapturePopupContainer(layout: layout, safeArea: safeArea, top: panel.top) { place in
                         let field = panel.field ?? inputs.fields[panel.key] ?? inputs.readouts.first(where: { $0.id == panel.key })?.field
-                        MonitorCapturePanel(title: panel.title ?? field?.title ?? "Camera",
-                            subtitle: panel.subtitle ?? field?.label ?? "Not set", maximumHeight: place.maximumHeight,
+                        MonitorCapturePanel(title: panel.title ?? field?.title ?? localized("Camera"),
+                            subtitle: panel.subtitle ?? field?.label ?? localized("Not set"), maximumHeight: place.maximumHeight,
                             bottomPadding: place.bottomPadding, topPadding: place.topPadding,
                             topCornerRadius: place.topCornerRadius, bottomCornerRadius: place.bottomCornerRadius,
                             edge: place.edge, close: { if enabled && currentSource() { inputs.dismiss() } }) {
@@ -697,7 +697,7 @@ public struct MonitorOperatorCapturePopup<Key: Hashable, Section: Hashable,
                 }
             } else if let preview = state.preview {
                 MonitorCapturePopupContainer(layout: layout, safeArea: safeArea, top: inputs.isTop(preview.key)) { place in
-                    MonitorCapturePanel(title: preview.snapshot.title, subtitle: "drag to set",
+                    MonitorCapturePanel(title: preview.snapshot.title, subtitle: localized("drag to set"),
                         maximumHeight: place.maximumHeight, bottomPadding: place.bottomPadding,
                         topPadding: place.topPadding, topCornerRadius: place.topCornerRadius,
                         bottomCornerRadius: place.bottomCornerRadius, kind: .compact, edge: place.edge, close: {}) {
