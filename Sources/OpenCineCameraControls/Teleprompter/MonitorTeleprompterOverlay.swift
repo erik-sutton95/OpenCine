@@ -1,5 +1,17 @@
+import MonitorPresentation
+
+extension FieldMonitorLayout {
+    // Leave room for the widest 48-point rocker and an 8-point gap on either side.
+    var teleprompterDriveDock: MonitorRect? {
+        let space = aspectToggle.x - assists.maxX
+        let height = min(280, viewport.height * 0.55)
+        guard portrait, space >= 64, assists.maxY - height >= status.maxY + 8 else { return nil }
+        return MonitorRect(
+            x: assists.maxX + (space - 48) / 2, y: assists.maxY - height, width: 48, height: height)
+    }
+}
+
 #if os(iOS)
-    import MonitorPresentation
     import MonitorUI
     import OpenCineAppKit
     import SwiftUI

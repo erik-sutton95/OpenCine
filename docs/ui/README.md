@@ -396,11 +396,14 @@ The source label shows the link's host.
 
 Standalone **Read** fills the screen. In portrait live view the reader spans
 the width between the side margins wherever it can fit the playback buttons
-and a line of text at the default size. In tighter spaces and in landscape,
-it uses the largest area clear of the camera controls, stream controls and
-zoom ruler. Text scrolls within the plate. Text size, speed, mirroring,
-backing opacity and live preview are saved per app. Closing or covering the
-reader pauses playback and keeps the current position for the next time it opens.
+and a line of text at the default size. While the portrait reader is open,
+zoom and manual focus sit between the tools and Fit/Fill buttons where space
+permits. Only the visible controls take space away from the script.
+In tighter spaces and in landscape, the reader uses the largest area clear
+of the camera controls, stream controls and zoom ruler. Text scrolls within
+the plate. Text size, speed, mirroring, backing opacity and live preview are
+saved per app. Closing or covering the reader pauses playback and keeps the
+current position for the next time it opens.
 
 ## Import rules
 

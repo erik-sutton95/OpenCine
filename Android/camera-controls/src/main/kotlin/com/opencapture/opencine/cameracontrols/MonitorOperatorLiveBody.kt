@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +42,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
@@ -292,6 +294,9 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     // Keep the renderer's existing default; shared measurement and rendering use the same value.
     val telemetryMetrics = MonitorTelemetryMetrics.PHONE
     val origin = LocalLiveCanvasOrigin.current
+    val driveDock = if (promptVisible && !locked && cameraViews.focusAccessory == null && cameraViews.focusDrive != null)
+        layout.teleprompterDriveDock else null
+    var driveHeight by remember(driveDock != null) { mutableStateOf(0f) }
     val boxes = chromeBoxes ?: remember { mutableStateMapOf<S, MonitorRect>() }
     val statusBounds = remember(boxes, sections.status, editing) {
         MonitorOperatorChromeBounds { frame ->
@@ -645,7 +650,9 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                         if (!locked && editing == null) {
                             if (cameraViews.comparison != null) add(MonitorRect(
                                 focusResetFrame.midX - 22f, focusResetFrame.midY - 65f, 44f, 30f))
-                            if (cameraViews.focusDrive != null) {
+                            if (driveDock != null) {
+                                add(driveDock.copy(y = driveDock.maxY - driveHeight, height = driveHeight))
+                            } else if (cameraViews.focusDrive != null && (!layout.portrait || cameraViews.focusAccessory == null)) {
                                 val height = minOf(280f, layout.viewport.height * .55f)
                                 add(MonitorRect(max(layout.picture.x + 30f, layout.record.x - 34f) - FOCUS_DRIVE_WIDTH / 2f,
                                     layout.picture.midY - height / 2f, FOCUS_DRIVE_WIDTH, height))
@@ -693,10 +700,17 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                     }) }
                 // Hidden under the lock like focus reset (pre-shared Z Android hid the MF strip there).
                 if (!locked && cameraViews.focusAccessory == null) cameraViews.focusDrive?.let { drive ->
-                    val height = minOf(280f, layout.viewport.height * .55f)
-                    val center = max(layout.picture.x + 30f, layout.record.x - 34f)
-                    Box(Modifier.descriptorFrame(MonitorRect(center - FOCUS_DRIVE_WIDTH / 2f, layout.picture.midY - height / 2f,
-                        FOCUS_DRIVE_WIDTH, height)).refusingInput(!(accepts && admitted))) { drive(accepts && admitted) }
+                    val placement = if (driveDock != null) {
+                        // Only the visible controls block the reader, even when the dial has room to grow.
+                        Modifier.descriptorFrame(driveDock).wrapContentHeight(Alignment.Bottom)
+                            .onSizeChanged { driveHeight = with(density) { it.height.toDp().value } }
+                    } else {
+                        val height = minOf(280f, layout.viewport.height * .55f)
+                        val center = max(layout.picture.x + 30f, layout.record.x - 34f)
+                        Modifier.descriptorFrame(MonitorRect(center - FOCUS_DRIVE_WIDTH / 2f,
+                            layout.picture.midY - height / 2f, FOCUS_DRIVE_WIDTH, height))
+                    }
+                    Box(placement.refusingInput(!(accepts && admitted))) { drive(accepts && admitted) }
                 }
                 cameraViews.focusControls?.invoke(this, accepts && admitted)
                 cameraViews.motion?.controls?.invoke(this, accepts && admitted)
@@ -856,6 +870,15 @@ public fun Modifier.monitorOperatorChromeEditable(section: MonitorDisplaySection
 internal fun Modifier.refusingInput(refused: Boolean): Modifier = if (!refused) this else pointerInput(Unit) {
     awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
 }
+
+// Keep the focus and zoom controls between the portrait tools and the aspect toggle.
+internal val MonitorFieldLayout.teleprompterDriveDock: MonitorRect?
+    get() {
+        val space = aspectToggle.x - assists.maxX
+        val height = minOf(280f, viewport.height * .55f)
+        if (!portrait || space < 64f || assists.maxY - height < status.maxY + 8f) return null
+        return MonitorRect(assists.maxX + (space - 48f) / 2f, assists.maxY - height, 48f, height)
+    }
 
 private const val FOCUS_DRIVE_WIDTH = 44f
 

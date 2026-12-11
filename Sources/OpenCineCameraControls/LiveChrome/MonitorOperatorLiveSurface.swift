@@ -1113,6 +1113,10 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             && editing == nil && !command && assists.teleprompter?.editorRequested != true
     }
 
+    private var teleprompterDriveDock: MonitorRect? {
+        teleprompterVisible && cameraViews.connection == nil ? layout.teleprompterDriveDock : nil
+    }
+
     private var teleprompterObstacles: [MonitorRect] {
         var result = cameraViews.teleprompterObstacles()
         if let frame = focusAccessoryLayout?.frame { result.append(frame) }
@@ -1120,7 +1124,8 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             if cameraViews.comparison != nil {
                 result.append(.init(x: focusResetFrame.midX - 22, y: focusResetFrame.midY - 65, width: 44, height: 30))
             }
-            if cameraViews.focusDrive != nil {
+            if cameraViews.focusDrive != nil, teleprompterDriveDock == nil,
+                !layout.portrait || cameraViews.focusAccessory == nil {
                 let height = min(280, layout.viewport.height * 0.55)
                 result.append(.init(x: max(layout.picture.x + 30, layout.record.x - 34) - 22,
                     y: layout.picture.midY - height / 2, width: 44, height: height))
@@ -1164,8 +1169,13 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             }
             // Hidden under the lock like focus reset (pre-shared Z Android hid the MF strip there).
             if !command, !locked, cameraViews.focusAccessory == nil, let drive = cameraViews.focusDrive {
-                drive.frame(height: min(280, layout.viewport.height * 0.55))
-                    .position(x: max(layout.picture.x + 30, layout.record.x - 34), y: layout.picture.midY).allowsHitTesting(admitted)
+                let dock = teleprompterDriveDock
+                // Measure the visible controls before expanding the frame for the manual focus dial.
+                drive.monitorTeleprompterObstacle(when: dock != nil)
+                    .frame(height: min(280, layout.viewport.height * 0.55), alignment: dock == nil ? .center : .bottom)
+                    .position(x: dock?.midX ?? max(layout.picture.x + 30, layout.record.x - 34),
+                        y: dock?.midY ?? layout.picture.midY)
+                    .allowsHitTesting(admitted)
             }
             if !command, facts.picture.waiting, let detail = cameraViews.waiting {
                 detail.frame(maxWidth: min(400, layout.picture.width - 32))
