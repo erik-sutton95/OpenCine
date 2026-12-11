@@ -512,4 +512,30 @@ class NikonTakeOverRecoveryTest {
             NikonIntegration.defaultText(NikonConnectionPhase.HANDSHAKING, "Nikon ZR", "4821"),
         )
     }
+
+    /** The failure card's headline names the cause (#477), with the cable named on a USB attempt. */
+    @Test
+    fun aFailureHeadlineNamesTheCause() {
+        assertEquals("The camera refused the pairing", NikonIntegration.failure(ConnectionFailure.Reason.NotApproved, "pairing.rejected", "m").title)
+        assertEquals(
+            "Local Network access is off",
+            NikonIntegration.failure(ConnectionFailure.Reason.Permission(ConnectionFailure.Permission.LOCAL_NETWORK), "ln", "m").title,
+        )
+        assertEquals("Camera in use", NikonIntegration.failure(ConnectionFailure.Reason.HeldElsewhere, "held", "m").title)
+        assertEquals("The camera didn't answer", NikonIntegration.failure(ConnectionFailure.Reason.TimedOut, "timeout", "m").title)
+        assertEquals("The camera didn't answer over USB", NikonIntegration.failure(ConnectionFailure.Reason.TimedOut, "timeout", "m", usb = true).title)
+        assertEquals("The camera stopped responding", NikonIntegration.headline(ConnectionFailure.Reason.LinkLost))
+        assertEquals("The camera dropped off USB", NikonIntegration.headline(ConnectionFailure.Reason.LinkLost, usb = true))
+        assertEquals("The phone doesn't see the camera on USB", NikonIntegration.headline(ConnectionFailure.Reason.NotFound, usb = true))
+        assertEquals("Couldn't open the camera over USB", NikonIntegration.headline(ConnectionFailure.Reason.Other, usb = true))
+        assertEquals("Couldn't connect", NikonIntegration.headline(ConnectionFailure.Reason.Other))
+    }
+
+    /** USB access turned off is one tap from its fix: the card offers Settings first (#477). */
+    @Test
+    fun usbAccessOffOffersSettings() {
+        val failure = NikonIntegration.failure(ConnectionFailure.Reason.Permission(ConnectionFailure.Permission.USB), "usb.denied", "m")
+        assertEquals("USB camera access is off", failure.title)
+        assertEquals(listOf(RecoveryAction.OpenSettings, RecoveryAction.Retry), failure.actions)
+    }
 }
