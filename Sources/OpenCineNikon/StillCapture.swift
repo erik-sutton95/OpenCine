@@ -211,12 +211,26 @@ public enum StillCapturePolicy: Sendable {
     /// body is half-pressed, so even AF-C needs the trigger there. Manual focus never drives — there
     /// is nothing to acquire and the body would only refuse it. An unknown mode keeps the old
     /// photography-only behaviour rather than guessing.
+    ///
+    /// `style` is the operator's touch focus setting (`NikonTouchFocusStyle`): `.auto` is the rule
+    /// above, `.instant` drives in every AF mode like a half-press, and `.cinematic` leaves a
+    /// continuous mode (photo AF-C included) to rack at the body's AF speed. Manual focus never
+    /// drives, whatever the style.
     public static func focusPointNeedsAutofocusDrive(
-        focusMode: String?, photography: Bool
+        focusMode: String?, photography: Bool, style: NikonTouchFocusStyle = .auto
     ) -> Bool {
-        guard let focusMode, !focusMode.isEmpty else { return photography }
-        guard !isManualFocusMode(focusMode) else { return false }
-        return photography || !isContinuousFocusMode(focusMode)
+        let known = focusMode.flatMap { $0.isEmpty ? nil : $0 }
+        if let known, isManualFocusMode(known) { return false }
+        switch style {
+        case .instant:
+            return true
+        case .cinematic:
+            guard let known else { return photography }
+            return !isContinuousFocusMode(known)
+        case .auto:
+            guard let known else { return photography }
+            return photography || !isContinuousFocusMode(known)
+        }
     }
 
     /// True for a body focus mode that keeps refocusing on its own (AF-C / AF-F).
