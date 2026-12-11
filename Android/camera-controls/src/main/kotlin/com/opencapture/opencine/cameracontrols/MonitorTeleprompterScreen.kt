@@ -55,6 +55,7 @@ import com.opencapture.monitorui.MonitorPalette
 import com.opencapture.monitorui.MonitorTeleprompterCopy as Copy
 import com.opencapture.monitorui.MonitorTypography
 import com.opencapture.monitorui.TeleprompterReader
+import com.opencapture.monitorui.TeleprompterScript
 import com.opencapture.monitorui.settings.MonitorSettingsActionPill
 import com.opencapture.monitorui.settings.MonitorSettingsRowCard
 import com.opencapture.monitorui.settings.MonitorSettingsSwitchInlineRow
@@ -129,8 +130,8 @@ public fun MonitorTeleprompterScreen(model: MonitorTeleprompterModel, onClose: (
         } else {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .testTag("teleprompter.manager.controls"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (script != null && model.candidate == null) MonitorSettingsRowCard(script.name) {
-                    ScriptNote(hostOf(script.sourceUrl) ?: Copy.saved)
+                if (script != null && model.candidate == null) MonitorSettingsRowCard(script.sourceLabel) {
+                    ScriptNote(Copy.saved)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MonitorSettingsActionPill(Copy.edit, modifier = Modifier.testTag("teleprompter.edit")) {
                             model.cancelImport(); model.pause(); draft = script.text; editing = true
@@ -163,7 +164,10 @@ public fun MonitorTeleprompterScreen(model: MonitorTeleprompterModel, onClose: (
                         ScriptNote(Copy.linkHelp)
                         ScriptField(link, { link = it }, Copy.link, true, Modifier.fillMaxWidth().testTag("teleprompter.import.url"))
                         MonitorSettingsActionPill(Copy.preview, enabled = !model.busy, modifier = Modifier.testTag("teleprompter.import.load")) {
-                            scope.launch { model.previewLink(link) }
+                            val submitted = link
+                            showLink = false
+                            link = ""
+                            scope.launch { model.previewLink(submitted) }
                         }
                     }
                     if (model.busy) {
@@ -174,8 +178,7 @@ public fun MonitorTeleprompterScreen(model: MonitorTeleprompterModel, onClose: (
                 }
                 model.candidate?.let { preview ->
                     MonitorSettingsRowCard(Copy.preview) {
-                        ScriptNote(preview.name)
-                        hostOf(preview.sourceUrl)?.let { ScriptNote(it) }
+                        ScriptNote(preview.sourceLabel)
                         Text(preview.text.take(4000), style = MonitorTypography.text(15f, FontWeight.Normal),
                             color = MonitorPalette.text, modifier = Modifier.testTag("teleprompter.import.preview"))
                         ScriptNote(if (preview.text.length > 4000) Copy.previewLimit else Copy.replaceHelp)
@@ -193,7 +196,11 @@ public fun MonitorTeleprompterScreen(model: MonitorTeleprompterModel, onClose: (
     }
 }
 
-private fun hostOf(source: String?): String? = source?.let { runCatching { URI(it).host }.getOrNull() }
+internal val TeleprompterScript.sourceLabel: String
+    get() {
+        val source = sourceUrl ?: return name
+        return runCatching { URI(source).host }.getOrNull() ?: Copy.script
+    }
 
 @Composable
 private fun ScriptField(value: String, onChange: (String) -> Unit, label: String, singleLine: Boolean, modifier: Modifier) {

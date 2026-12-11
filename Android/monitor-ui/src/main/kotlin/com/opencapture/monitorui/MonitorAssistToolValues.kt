@@ -102,7 +102,22 @@ enum class MonitorAssistTool {
         val cleanPinCases: List<MonitorAssistTool> get() = cleanPinCases(false)
 
         fun cleanPinCases(teleprompterOffered: Boolean): List<MonitorAssistTool> =
-            settingsCases.filter { it != EV } + if (teleprompterOffered) listOf(PROMPT) else emptyList()
+            offeringTeleprompter(settingsCases.filter { it != EV }, teleprompterOffered, { it }) { PROMPT }
+
+        /** One offer rule for live palette entries and clean-view pins. Preserve the host's order before ranking. */
+        fun <T> offeringTeleprompter(
+            tools: List<T>, available: Boolean, toolOf: (T) -> MonitorAssistTool?, prompt: () -> T,
+        ): List<T> = buildList {
+            var pending = available
+            for (item in tools) {
+                if (toolOf(item) != PROMPT) add(item)
+                else if (pending) {
+                    add(prompt())
+                    pending = false
+                }
+            }
+            if (pending) add(prompt())
+        }
 
         fun fromPersisted(raw: String): MonitorAssistTool? =
             entries.firstOrNull { it.name == raw || it.chipLabel == raw }

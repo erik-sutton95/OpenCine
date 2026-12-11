@@ -861,6 +861,7 @@ public final class com/opencapture/monitorui/MonitorAssistTool$Companion {
 	public final fun getSettingsCases ()Ljava/util/List;
 	public final fun getToolbarCases ()Ljava/util/List;
 	public final fun getToolbarGroups ()Ljava/util/List;
+	public final fun offeringTeleprompter (Ljava/util/List;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)Ljava/util/List;
 }
 
 public final class com/opencapture/monitorui/MonitorAssistToolKt {

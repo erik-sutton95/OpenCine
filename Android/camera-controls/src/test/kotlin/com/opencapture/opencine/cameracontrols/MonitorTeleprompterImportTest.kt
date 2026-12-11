@@ -1,5 +1,7 @@
 package com.opencapture.opencine.cameracontrols
 
+import com.opencapture.monitorui.MonitorTeleprompterCopy
+import com.opencapture.monitorui.TeleprompterScript
 import com.opencapture.monitorui.TeleprompterScriptImport
 import java.io.IOException
 import java.io.InputStream
@@ -57,20 +59,28 @@ class MonitorTeleprompterImportTest {
         }
     }
 
-    @Test fun acceptedRedirectRetainsTheOriginalRefreshURL(): Unit = runBlocking {
-        val target = "https://scripts.invalid/updated.md"
-        val source = ScriptConnection(SOURCE, location = target)
+    @Test fun acceptedRedirectShowsOnlyTheOriginalHostAndRetainsTheRefreshURL(): Unit = runBlocking {
+        val original = "$SOURCE?token=private"
+        val target = "https://cdn.invalid/updated.md"
+        val source = ScriptConnection(original, location = target)
         val destination = ScriptConnection(target, ScriptInput("# Updated\n\n- First cue".toByteArray()))
-        val script = MonitorTeleprompterImport.remote(SOURCE) { address ->
+        val script = MonitorTeleprompterImport.remote(original) { address ->
             when (address) {
-                SOURCE -> source
+                original -> source
                 target -> destination
                 else -> error("Unexpected destination")
             }
         }
         assertEquals("Updated\n\n• First cue", script.text)
-        assertEquals(SOURCE, script.sourceUrl)
+        assertEquals("scripts.invalid", script.sourceLabel)
+        assertEquals(original, script.sourceUrl)
         assertTrue(source.disconnected.isCompleted && destination.disconnected.isCompleted)
+    }
+
+    @Test fun onlyLocalScriptsShowTheirFilename() {
+        val script = TeleprompterScript("First cue", "interview.md")
+        assertEquals("interview.md", script.sourceLabel)
+        assertEquals(MonitorTeleprompterCopy.script, script.copy(sourceUrl = "invalid link").sourceLabel)
     }
 
     private companion object {

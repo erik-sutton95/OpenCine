@@ -279,10 +279,13 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
 ): Unit {
     val density = LocalDensity.current
     var managesTeleprompter by remember(teleprompter) { mutableStateOf(false) }
-    val offeredPalette = palette.filter { it.tool != MonitorAssistTool.PROMPT } +
-        if (teleprompter == null) emptyList() else listOf(MonitorOperatorPaletteItem(
+    val offeredPalette = MonitorAssistTool.offeringTeleprompter(
+        palette, teleprompter != null, MonitorOperatorPaletteItem::tool,
+    ) {
+        MonitorOperatorPaletteItem(
             "PROMPT", MonitorTeleprompterCopy.title, "PROMPT", MonitorAssistTool.PROMPT, assist.teleprompterEnabled,
-            { if (teleprompter.hasScript) assist.toggle(MonitorAssistTool.PROMPT) else managesTeleprompter = true }, true))
+            { if (teleprompter?.hasScript == true) assist.toggle(MonitorAssistTool.PROMPT) else managesTeleprompter = true }, true)
+    }
     val promptVisible = teleprompter?.hasScript == true && assist.isVisible(MonitorAssistTool.PROMPT) &&
         !covered && !command && editing == null
     if (teleprompter != null) MonitorTeleprompterLifetime(teleprompter)
