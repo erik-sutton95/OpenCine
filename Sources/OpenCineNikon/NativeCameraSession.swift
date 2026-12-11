@@ -241,6 +241,9 @@
                 return false
             case .commandAuthorityExpired:
                 return false
+            // The body opens no session until the take ends; the recovery probes it slowly.
+            case .cameraRecording:
+                return false
             case .connectionFailed, .connectionClosed, .timeout, .unexpectedPacket,
                 .invalidPacketLength, .operationRejected, .objectRatingRejected, .initFailed:
                 return true
@@ -1594,9 +1597,11 @@
                 )
                 // `Session_Already_Open` is success: over USB, ImageCaptureCore opens the PTP
                 // session itself before handing the device to the app. [VERIFY-ON-HW] on the ZR.
-                let openResponse = open.operationResponse.responseCode
-                guard openResponse == .ok || openResponse == .sessionAlreadyOpen else {
-                    throw NativeCameraSessionError.operationRejected(.openSession, openResponse)
+                switch NikonOpenSessionAnswer(open.operationResponse) {
+                case .opened: break
+                case .recording: throw NativeCameraSessionError.cameraRecording
+                case .rejected(let response):
+                    throw NativeCameraSessionError.operationRejected(.openSession, response)
                 }
             } else {
                 establishmentSummary += "openSession=icc "

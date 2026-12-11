@@ -99,6 +99,7 @@ case NativeCameraSession.MFDriveOutcome.complete
 case NativeCameraSession.MFDriveOutcome.endOfTravel
 case NativeCameraSession.MFDriveOutcome.refused(PTPResponseCode)
 case NativeCameraSession.MFDriveOutcome.stepTooSmall
+case NativeCameraSessionError.cameraRecording
 case NativeCameraSessionError.commandAuthorityExpired
 case NativeCameraSessionError.connectionClosed
 case NativeCameraSessionError.connectionFailed(Swift.String)
@@ -279,6 +280,9 @@ case NikonMulticamRefusal.photographyMode
 case NikonMultiviewLinkError.notOpen
 case NikonMultiviewLinkError.notPaired
 case NikonMultiviewLinkError.refused(NikonMemberOpenRefusal, Swift.String?)
+case NikonOpenSessionAnswer.opened
+case NikonOpenSessionAnswer.recording
+case NikonOpenSessionAnswer.rejected(PTPResponseCode)
 case NikonPowerZoomDirection.tele
 case NikonPowerZoomDirection.wide
 case NikonPreviewDemand.Mode.controlOnly
@@ -774,6 +778,7 @@ enum NikonMulticamRefusal: Equatable, Hashable, Sendable
 enum NikonMultiview
 enum NikonMultiviewCopy
 enum NikonMultiviewLinkError: Equatable, Error, LocalizedError, MultiviewLinkRefusal, Sendable
+enum NikonOpenSessionAnswer: Equatable, Sendable
 enum NikonPCCameraMode
 enum NikonPowerZoom
 enum NikonPowerZoomDirection: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
@@ -1322,6 +1327,7 @@ init NikonMultiviewCamera(host: Swift.String, name: Swift.String, heldByAnotherD
 init NikonMultiviewLink(opener: NikonMemberOpener<Transport>, conversion: (NikonMovieTone) -> Swift.String?, whiteBalancePresets: [Swift.String], isCameraRefusal: (any Swift.Error) -> Swift.Bool, isLinkFailure: (any Swift.Error) -> Swift.Bool, clock: OpenCineCore.HostClock, frameDeadline: Swift.Duration, framePace: (() -> Swift.Duration)?, pollInterval: Swift.Duration, repair: NikonMemberRepair)<Transport where Transport : NikonMultiviewTransport>
 init NikonMultiviewSavedSetup(host: Swift.String, name: Swift.String)
 init NikonMultiviewScanner(sightings: ([Swift.String], Swift.Set<Swift.String>) async -> [DiscoveredCamera], saved: () -> [NikonMultiviewSavedSetup], excludedHosts: () -> Swift.Set<Swift.String>, interval: Swift.Duration, sleep: (Swift.Duration) async throws -> Swift.Void)
+init NikonOpenSessionAnswer(_: PTPOperationResponse)
 init NikonPresence(deviceName: Swift.String, servedCamera: Swift.String?, line: Foundation.Data?)
 init NikonPreviewDemand(mode: NikonPreviewDemand.Mode, size: Swift.UInt8, compression: Swift.UInt8)
 init NikonPropertyBootstrap(link: any NikonBootstrapLink)
@@ -1987,6 +1993,7 @@ static func NativeCameraSession.establish(host: Swift.String, guid: Foundation.D
 static func NativeCameraSession.establish(transport: any CameraTransport, host: Swift.String, cameraName: Swift.String?, requestPairing: Swift.Bool, onPairingChallenge: NativePairingChallengeHandler?, onEstablishmentDiagnostic: ((Swift.String) -> Swift.Void)?, onLiveViewObject: (Foundation.Data) -> Swift.Void) throws -> NativeCameraSession
 static func NativeCameraSession.isBusyEstablishFailure(_: any Swift.Error) -> Swift.Bool
 static func NativeCameraSession.isRetryableEstablishFailure(_: any Swift.Error, requestPairing: Swift.Bool) -> Swift.Bool
+static func NativeCameraSessionError.isCameraRecording(_: any Swift.Error) -> Swift.Bool
 static func NativeCameraSessionError.isCameraRefusal(_: any Swift.Error) -> Swift.Bool
 static func NativeCameraSessionError.isLinkFailure(_: any Swift.Error) -> Swift.Bool
 static func NikonAppleGalleryProjectionPolicy.compare(_: NikonGallerySourceItem, _: NikonGallerySourceItem, sort: OpenCineMedia.MonitorMediaProjectionSort) -> Foundation.ComparisonResult

@@ -93,6 +93,9 @@ public enum PTPIPClientSessionError: Error, LocalizedError, Equatable {
     case mediaModeRequired
     case focusStateUnavailable
     case eventDrainAlreadyActive
+    /// OpenSession answered Access_Denied: the body is recording and opens no session until the
+    /// take ends (Nikon MTP spec (ZR), section 6.2; iOS `NativeCameraSessionError.cameraRecording`).
+    case cameraRecording
 
     public var errorDescription: String? {
         switch self {
@@ -120,6 +123,8 @@ public enum PTPIPClientSessionError: Error, LocalizedError, Equatable {
             return "Enter a numeric IPv4 camera address. Host names are not supported yet."
         case .savedProfileRequired:
             return "The camera requires first-time pairing before app control can start."
+        case .cameraRecording:
+            return "The camera is recording. It reconnects when the take ends."
         case .appControlUnavailable:
             return "The camera did not open app-control mode after pairing."
         case .unsupportedProperty(let code):
@@ -1350,8 +1355,10 @@ public final class PTPIPClientSession: @unchecked Sendable {
 
     private func openSession() throws {
         let open = try executeTransaction(.openSession, transactionID: 0, parameters: [1])
-        let response = open.operationResponse.responseCode
-        guard response == .ok || response == .sessionAlreadyOpen else {
+        switch NikonOpenSessionAnswer(open.operationResponse) {
+        case .opened: return
+        case .recording: throw PTPIPClientSessionError.cameraRecording
+        case .rejected(let response):
             throw PTPIPClientSessionError.operationRejected(.openSession, response)
         }
     }

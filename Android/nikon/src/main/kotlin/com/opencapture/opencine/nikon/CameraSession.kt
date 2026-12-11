@@ -122,6 +122,12 @@ public enum class CameraConnectionFailure(internal val wireCode: Int) {
      * copy is [NikonBodyWake.silentMessage] with the app's camera name, as on iOS.
      */
     CAMERA_SILENT(9),
+
+    /**
+     * OpenSession was refused because the body is recording (Nikon MTP spec (ZR), section 6.2):
+     * the take is safe and the recovery waits for it to end instead of failing (#429).
+     */
+    CAMERA_RECORDING(10),
     ;
 
     /**
