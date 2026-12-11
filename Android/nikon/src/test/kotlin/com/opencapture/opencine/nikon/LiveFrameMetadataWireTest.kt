@@ -31,6 +31,27 @@ class LiveFrameMetadataWireTest {
     }
 
     @Test
+    fun `the focus result also carries whether AF is driving`() {
+        fun focus(wire: Int) =
+            requireNotNull(
+                liveFocusInfoFromWire(
+                    hasFocus = true,
+                    coordinateWidth = 6_048,
+                    coordinateHeight = 3_400,
+                    focusResult = wire,
+                    subjectDetectionActive = false,
+                    trackingAFActive = false,
+                    selectedBoxIndex = -1,
+                    flattenedBoxes = intArrayOf(3_024, 1_700, 800, 600),
+                ),
+            )
+        // Swift sends result | 0b0100 when byte 41 is known, | 0b1000 when it says driving.
+        assertNull(focus(1).focusDriving)
+        assertEquals(LiveFocusResult.NOT_FOCUSED to true, focus(1 or 0b1100).let { it.result to it.focusDriving })
+        assertEquals(LiveFocusResult.FOCUSED to false, focus(2 or 0b0100).let { it.result to it.focusDriving })
+    }
+
+    @Test
     fun `invalid focus primitives fail closed instead of drawing off feed`() {
         assertNull(
             liveFocusInfoFromWire(

@@ -102,6 +102,115 @@ struct PickerDescriptorWireTests {
         #expect(throws: (any Error).self) { try session.applyAndroidControl(.movieTone, label: "Log3G10") }
     }
 
+    /// OpenCine #434: the video EV drum is the body's own 0xD1AB list, low to high, and a pick
+    /// writes its thousandths; a side that lists nothing gets the body's step ladder.
+    @Test func theBodysEVListReachesTheShellAndAPickWritesItsThousandths() throws {
+        var options = FakeZRServer.Options()
+        options.model = "ZR"
+        options.serialNumber = "6002199"
+        options.descriptorEnumOverrides = [
+            .movieExposureBiasCompensation: [
+                3000, 1500, 500, 0, UInt32(UInt16(bitPattern: -500)),
+                UInt32(UInt16(bitPattern: -3000)),
+            ]
+        ]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        server.setCameraProperty(
+            .movieExposureBiasCompensation, data: Data(ByteCoding.uint16LE(500)))
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        let readback = session.refreshAndroidPropertySnapshot(.bootstrap)
+        #expect(
+            readback.controls.exposureCompensations
+                == ["\u{2212}3.0", "\u{2212}0.5", "0.0", "+0.5", "+1.5", "+3.0"])
+        // The photo property lists nothing here: its thirds ladder, +5 to -5.
+        #expect(readback.controls.stillExposureCompensations.count == 31)
+        let wire = AndroidCameraPropertyReadbackWire.encode(
+            session.refreshAndroidPropertySnapshot(.bootstrap))
+        #expect(
+            wire.contains(
+                "options.exposureCompensation\t\u{2212}3.0\u{1F}\u{2212}0.5\u{1F}0.0\u{1F}+0.5"))
+
+        try session.applyAndroidControl(.exposureCompensation, label: "+1.5")
+        let writes = server.receivedPropertyWrites()
+            .filter { $0.property == PTPPropertyCode.movieExposureBiasCompensation.rawValue }
+            .map(\.data)
+        #expect(writes == [Data(ByteCoding.uint16LE(1500))])
+    }
+
+    /// OpenCine #433: a Z9 reaches its own ISO range in video and photo instead of the ZR ladder,
+    /// and a pick writes the codec's ISO property.
+    @Test func theBodysISOListsReachTheShell() throws {
+        var options = FakeZRServer.Options()
+        options.model = "Z 9"
+        options.movieFileTypeRaw = 0x0001_0A01
+        options.descriptorEnumOverrides = [
+            .movieExposureIndex: [102_400, 64, 800, 25_600, 64],
+            .exposureIndexEx: [32, 100, 102_400],
+        ]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        let readback = session.refreshAndroidPropertySnapshot(.bootstrap)
+        #expect(readback.controls.isoValues == ["64", "800", "25600", "102400"])
+        #expect(readback.controls.stillIsoValues == ["32", "100", "102400"])
+        let wire = AndroidCameraPropertyReadbackWire.encode(readback)
+        #expect(wire.contains("options.iso\t64\u{1F}800\u{1F}25600\u{1F}102400"))
+        #expect(wire.contains("options.stillIso\t32\u{1F}100\u{1F}102400"))
+
+        try session.applyAndroidControl(.iso, label: "64")
+        let writes = server.receivedPropertyWrites()
+            .filter { $0.property == PTPPropertyCode.movieExposureIndex.rawValue }
+            .map(\.data)
+        #expect(writes == [Data(ByteCoding.uint32LE(64))])
+    }
+
+    /// OpenCine #433: a codec change lists other ISO values, and the readback that saw the change
+    /// already carries them.
+    @Test func aCodecChangeRereadsTheISOList() throws {
+        var options = FakeZRServer.Options()
+        options.model = "Z 9"
+        options.movieFileTypeRaw = 0x0001_0A01
+        options.descriptorEnumOverrides = [.movieExposureIndex: [100, 800, 25_600]]
+        options.descriptorEnumOverridesAfterFirstRead = [.movieExposureIndex: [800, 1_600, 25_600]]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        #expect(
+            session.refreshAndroidPropertySnapshot(.bootstrap).controls.isoValues
+                == ["100", "800", "25600"])
+        server.setCameraProperty(.movieFileType, data: Data(ByteCoding.uint32LE(0x0002_0C02)))
+        let changed = session.refreshAndroidPropertySnapshot(
+            .propertyChanged(PTPPropertyCode.movieFileType.rawValue))
+        #expect(changed.controls.isoValues == ["800", "1600", "25600"])
+    }
+
+    /// OpenCine #433: in R3D NE the body describes only its active base circuit, so the drum takes
+    /// that list while it fits the circuit and the circuit ladder otherwise.
+    @Test func aZRR3DDrumTakesItsActiveCircuitsList() throws {
+        let sixthSteps: [UInt32] = [1_600, 1_800, 2_000, 2_200, 2_500, 6_400, 12_800, 25_600]
+        var options = FakeZRServer.Options()
+        options.descriptorEnumOverrides = [.movieISOSensitivity: sixthSteps]
+        options.descriptorEnumOverridesAfterFirstRead = [.movieISOSensitivity: [200, 400, 800]]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        let high = session.refreshAndroidPropertySnapshot(.bootstrap).controls
+        #expect(high.codec == "R3D NE")
+        #expect(high.isoValues == sixthSteps.map(String.init))
+        // A low-circuit list while the body still reports the high base is stale.
+        let stale = session.refreshAndroidPropertySnapshot(.bootstrap).controls
+        #expect(stale.isoValues == ISOPickerPolicy.highBaseOptions)
+    }
+
     @Test func r3dReportsItsFixedToneAndRefusesAToneWrite() throws {
         let server = try toneBody()
         defer { server.stop() }

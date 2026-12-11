@@ -3,14 +3,32 @@
     import MonitorUI
     import OpenCineAppKit
     import OpenCineCameraVocabulary
+    import OpenCineMedia
     import SwiftUI
 
     public struct MonitorOperatorFramingComparison {
         public let vertical: Bool
         public let originalLabel: String
         public let processedLabel: String
-        public init(vertical: Bool, originalLabel: String = "LOG", processedLabel: String = "LUT") {
+        /// Where the divider sits (`MonitorSplitComparison`).
+        public let boundary: Double
+        /// Present where the marks lie above the picture's gestures: the line then drags (#474).
+        public let onBoundary: ((Double) -> Void)?
+        /// A drag or adjustment finished, so the host can save the boundary.
+        public let onBoundaryEnded: (() -> Void)?
+        public init(vertical: Bool, originalLabel: String = "LOG", processedLabel: String = "LUT",
+            boundary: Double = MonitorSplitComparison.centered, onBoundary: ((Double) -> Void)? = nil,
+            onBoundaryEnded: (() -> Void)? = nil) {
             self.vertical = vertical; self.originalLabel = originalLabel; self.processedLabel = processedLabel
+            self.boundary = boundary; self.onBoundary = onBoundary; self.onBoundaryEnded = onBoundaryEnded
+        }
+
+        /// The assist's split with a draggable line that writes and saves its boundary.
+        @MainActor public static func dragging<Looks: MonitorLookProvider>(_ assist: MonitorAssistState<Looks>,
+            originalLabel: String = "LOG", processedLabel: String = "LUT") -> Self {
+            .init(vertical: assist.splitVertical, originalLabel: originalLabel, processedLabel: processedLabel,
+                boundary: assist.splitBoundary, onBoundary: { assist.splitBoundary = $0 },
+                onBoundaryEnded: { assist.persist() })
         }
     }
 
@@ -30,6 +48,7 @@
         }
         public var body: some View {
             ZStack {
+                Group {
                 if visible.contains(.guides) {
                     if let guideFallback { GuidesAssist.overlay(feed: feed, assist: assist, fallback: guideFallback) }
                     else {
@@ -41,11 +60,15 @@
                     MonitorFeedGrid(feed: feed, thirds: assist.gridThirds, phi: assist.gridPhi, diagonal: assist.gridDiagonal)
                 }
                 if visible.contains(.crosshair) { MonitorFeedCrosshair(feed: feed) }
+                }.allowsHitTesting(false)
+                // Only a draggable divider's band takes a touch; the marks themselves never do.
                 if let comparison {
                     MonitorFeedComparisonMarks(vertical: comparison.vertical, feed: feed,
-                        originalLabel: comparison.originalLabel, processedLabel: comparison.processedLabel)
+                        originalLabel: comparison.originalLabel, processedLabel: comparison.processedLabel,
+                        boundary: comparison.boundary, onBoundary: comparison.onBoundary,
+                        onBoundaryEnded: comparison.onBoundaryEnded)
                 }
-            }.allowsHitTesting(false)
+            }
         }
     }
 
@@ -136,7 +159,7 @@
                             $0 == .guides ? guides : $0 == .grid ? grid : crosshair
                         }), guideFallback: guideAspect,
                         comparison: assist.splitComparison && assist.isVisible(.lut)
-                            ? .init(vertical: assist.splitVertical) : nil)
+                            ? .init(vertical: assist.splitVertical, boundary: assist.splitBoundary) : nil)
                     MonitorTrackingLayer(
                         brackets: marks.brackets, focus: marks.focus, feed: focusFeed)
                 }

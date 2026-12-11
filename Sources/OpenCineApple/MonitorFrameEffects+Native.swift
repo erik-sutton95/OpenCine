@@ -28,6 +28,7 @@ extension MonitorFrameEffects {
             midtoneColor: OpenCineApple.MonitorRGB(zebraMidtoneColor.rgb))
         result.falseColorPaintsFullFrame = falseColor && falseColorScale != .limits
         result.splitComparison = splitComparison; result.splitVertical = splitVertical
+        result.splitBoundary = splitBoundary
         result.desqueezeFactor = desqueezeFactor; result.desqueezeHorizontal = desqueezeHorizontal
         return result
     }

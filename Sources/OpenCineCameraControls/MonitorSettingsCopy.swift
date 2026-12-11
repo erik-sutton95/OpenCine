@@ -7,6 +7,12 @@ public enum MonitorSettingsCopy {
         "Keeps the screen awake while this app is active. Turn off to use the device's normal auto-lock setting. The system may still dim the screen when the device is hot."
     public static let haptics = "Short confirmation pulses for switches, settings and controls."
     public static let hdrDisplay = "Show the native monitor in HDR when the display supports it."
+    /// The REC border switch's help (Settings > Display). Kotlin twin: `MonitorSettingsCopy.recordingBorder`.
+    public static let recordingBorder =
+        "A red frame around the screen while the camera records, readable from across the set. Display only."
+    /// The device battery switch's help (Settings > Display). Kotlin twin: `MonitorSettingsCopy.deviceBattery`.
+    public static let deviceBattery =
+        "This phone's or tablet's own battery beside the camera's, since the system status bar is hidden on the monitor. Off keeps only the camera battery."
     /// The Feed Upscaler help on the Link tab's Processing card, in every app (A2-78).
     public static let feedUpscaler =
         "How the live-view frame is enlarged to fill the panel. The camera sends far fewer pixels than the panel has, so something always does this. Off is a plain sample, Fast is a fixed sharpening kernel, and Quality is the OS spatial upscaler.\n\nAI is different in kind: it is a machine-learning model that INFERS detail the camera never captured. It gives the sharpest-looking picture, but the fine texture it adds is invented (plausible rather than real), so it can suggest crispness the lens did not record. Judge critical focus on Quality or Fast, and treat AI as a viewing aid rather than evidence.\n\nOnly the options this device supports are shown."
@@ -30,7 +36,7 @@ public enum MonitorSettingsCopy {
     /// websites: the random install identifier made on opt-in and deleted on opt-out, and the
     /// toggle's place. Kotlin twin: `MonitorSettingsCopy.reliabilityReportsPrivacy`.
     public static let reliabilityReportsPrivacy =
-        "Optional reliability reports\nWith your consent, configured builds send crash, hang and feed diagnostics, app/OS/device versions and session health counts through Sentry, with a random install identifier that is created when you opt in and deleted when you opt out. Automatic reports exclude all images. No footage, screenshots, raw camera packets or GPS location are included. Sentry receives the connection IP. Event storage uses Germany. Some provider processing may occur internationally.\nTurn reporting off in Operator Setup > System at any time without losing app features. This clears pending SDK uploads and deletes the install identifier, but does not delete reports already received. Contact us privately to request deletion. The website policy explains retention, transfers and your rights."
+        "Optional reliability reports\nWith your consent, configured builds send crash, hang, feed and failed-connection diagnostics (a closed failure class, never the error text), app/OS/device versions and session health counts through Sentry, with a random install identifier that is created when you opt in and deleted when you opt out. Automatic reports exclude all images. No footage, screenshots, raw camera packets or GPS location are included. Sentry receives the connection IP. Event storage uses Germany. Some provider processing may occur internationally.\nTurn reporting off in Operator Setup > System at any time without losing app features. This clears pending SDK uploads and deletes the install identifier, but does not delete reports already received. Contact us privately to request deletion. The website policy explains retention, transfers and your rights."
     public static let automaticReportsUnavailable =
         "This build cannot send automatic reports. You can still share or delete reports stored on this phone."
     public static let shareDiagnostics =
