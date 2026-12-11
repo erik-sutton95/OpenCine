@@ -2647,6 +2647,25 @@ public final class com/opencapture/monitorui/MonitorLiveLayoutKt {
 	public static synthetic fun portraitZones$default (FFFFZZFFLjava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/monitorui/PortraitZones;
 }
 
+public final class com/opencapture/monitorui/MonitorLiveSwitchTool : java/lang/Enum {
+	public static final field Companion Lcom/opencapture/monitorui/MonitorLiveSwitchTool$Companion;
+	public static final field ROTATION_LOCK Lcom/opencapture/monitorui/MonitorLiveSwitchTool;
+	public static final field TOUCH_FOCUS Lcom/opencapture/monitorui/MonitorLiveSwitchTool;
+	public final fun getAccessibilityIdentifier ()Ljava/lang/String;
+	public final fun getChipLabel ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun spokenValue (Z)Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/monitorui/MonitorLiveSwitchTool;
+	public static fun values ()[Lcom/opencapture/monitorui/MonitorLiveSwitchTool;
+}
+
+public final class com/opencapture/monitorui/MonitorLiveSwitchTool$Companion {
+	public final fun fromId (Ljava/lang/String;)Lcom/opencapture/monitorui/MonitorLiveSwitchTool;
+	public final fun offered (ZZ)Ljava/util/List;
+}
+
 public final class com/opencapture/monitorui/MonitorMaterial {
 	public static final field $stable I
 	public static final field Companion Lcom/opencapture/monitorui/MonitorMaterial$Companion;
@@ -6305,7 +6324,7 @@ public final class com/opencapture/monitorui/settings/MonitorMotionToggleSetting
 
 public final class com/opencapture/monitorui/settings/MonitorOperatorSettingsKt {
 	public static final fun MonitorOperatorSafetySettings (ZZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
-	public static final fun MonitorPanelSettings (Ljava/lang/Boolean;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/Boolean;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorPanelSettings (Ljava/lang/Boolean;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/Boolean;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Ljava/lang/Boolean;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 	public static final fun MonitorPanelSettings (ZLjava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
 }
 

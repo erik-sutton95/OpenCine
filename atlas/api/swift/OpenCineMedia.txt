@@ -339,6 +339,7 @@ enum MonitorPlaybackSceneLossPolicy: Equatable, Hashable, Sendable
 enum MonitorPlaybackStartTiming: Equatable, Hashable, Sendable
 enum MonitorPlaybackTransportState: Equatable, Hashable, Sendable
 enum MonitorScopeByteLayout: Equatable, Hashable, Sendable
+enum MonitorSplitComparison
 enum MonitorTimecodeFormat
 enum MonitorTransfer: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorZebraMaskPolicy.HighlightMeasure: Equatable, Hashable, Sendable
@@ -921,6 +922,11 @@ static func MonitorNDFilterRecommendation.pictureStops(lumaHistogram: [Swift.Int
 static func MonitorNDFilterRecommendation.reading(lumaHistogram: [Swift.Int], transfer: MonitorTransfer, noneLabel: Swift.String) -> MonitorNDFilterSuggestion?
 static func MonitorNDFilterRecommendation.stopsLabel(_: Swift.Double, noneLabel: Swift.String) -> Swift.String
 static func MonitorNDFilterRecommendation.suggestion(pictureStops: Swift.Double, noneLabel: Swift.String) -> MonitorNDFilterSuggestion?
+static func MonitorSplitComparison.boundary(at: Swift.Double, start: Swift.Double, length: Swift.Double) -> Swift.Double
+static func MonitorSplitComparison.clamped(_: Swift.Double) -> Swift.Double
+static func MonitorSplitComparison.isGradedSide(x: Swift.Double, y: Swift.Double, vertical: Swift.Bool, boundary: Swift.Double) -> Swift.Bool
+static func MonitorSplitComparison.shaderValue(enabled: Swift.Bool, boundary: Swift.Double) -> Swift.Float
+static func MonitorSplitComparison.spokenValue(_: Swift.Double, vertical: Swift.Bool) -> Swift.String
 static func MonitorTimecodeFormat.accentComponents(in: Swift.String) -> (base: Swift.String, accent: Swift.String)
 static func MonitorTimecodeFormat.label(hours: Swift.Int, minutes: Swift.Int, seconds: Swift.Int, frames: Swift.Int?, dropFrame: Swift.Bool?) -> Swift.String?
 static func MonitorTimecodeFormat.placeholder(frames: Swift.Bool) -> Swift.String
@@ -1088,6 +1094,9 @@ static let MonitorPeakingOptions.default: MonitorPeakingOptions
 static let MonitorPreviewAdmission.minimumIntervalNanoseconds: Swift.UInt64
 static let MonitorSceneToneMap.defaultContrast: Swift.Double
 static let MonitorSceneToneMap.middleGrayDisplayLinear: Swift.Double
+static let MonitorSplitComparison.boundaryRange: Swift.ClosedRange<Swift.Double>
+static let MonitorSplitComparison.centered: Swift.Double
+static let MonitorSplitComparison.step: Swift.Double
 static let Peaking.antialiasWidth: Swift.Double
 static let Peaking.closingOffsets: [(Swift.Int, Swift.Int)]
 static let Peaking.displayReferredGradientScale: Swift.Double
@@ -1603,6 +1612,7 @@ var MonitorFrameEffects.peakingSensitivity: MonitorPeakingSense
 var MonitorFrameEffects.referenceClipByte: Swift.Int
 var MonitorFrameEffects.replacesIdentityFeed: Swift.Bool
 var MonitorFrameEffects.resolvedClipByte: Swift.Int
+var MonitorFrameEffects.splitBoundary: Swift.Double
 var MonitorFrameEffects.splitComparison: Swift.Bool
 var MonitorFrameEffects.splitVertical: Swift.Bool
 var MonitorFrameEffects.trafficLights: Swift.Bool

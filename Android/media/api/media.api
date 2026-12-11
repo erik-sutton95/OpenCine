@@ -538,8 +538,8 @@ public final class com/opencapture/opencine/media/FeedDecoderErrorOrigin$Compani
 
 public final class com/opencapture/opencine/media/FeedEffectsRenderPlan {
 	public static final field Companion Lcom/opencapture/opencine/media/FeedEffectsRenderPlan$Companion;
-	public fun <init> (Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Z[FFFZF[FZFF[FZZLcom/opencapture/opencine/media/ScopeTapPolicy;Lcom/opencapture/opencine/media/MonitorZebraMaskPolicy;)V
-	public synthetic fun <init> (Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Z[FFFZF[FZFF[FZZLcom/opencapture/opencine/media/ScopeTapPolicy;Lcom/opencapture/opencine/media/MonitorZebraMaskPolicy;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Z[FFFZF[FZFF[FZZLcom/opencapture/opencine/media/ScopeTapPolicy;Lcom/opencapture/opencine/media/MonitorZebraMaskPolicy;D)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Lcom/opencapture/opencine/media/MonitorLUTCube;Z[FFFZF[FZFF[FZZLcom/opencapture/opencine/media/ScopeTapPolicy;Lcom/opencapture/opencine/media/MonitorZebraMaskPolicy;DILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getFalseColorOn ()Z
 	public final fun getFalseColorPaint ()Lcom/opencapture/opencine/media/MonitorLUTCube;
 	public final fun getFalseColorWeight ()Lcom/opencapture/opencine/media/MonitorLUTCube;
@@ -551,7 +551,9 @@ public final class com/opencapture/opencine/media/FeedEffectsRenderPlan {
 	public final fun getPeakingRatioThreshold ()F
 	public final fun getPlaybackLookKey ()I
 	public final fun getScopeTap ()Lcom/opencapture/opencine/media/ScopeTapPolicy;
+	public final fun getSplitBoundary ()D
 	public final fun getSplitComparison ()Z
+	public final fun getSplitShaderValue ()F
 	public final fun getSplitVertical ()Z
 	public final fun getZebraHighlightCode ()F
 	public final fun getZebraHighlightColor ()[F
@@ -3640,6 +3642,19 @@ public final class com/opencapture/opencine/media/MonitorScopeByteLayout : java/
 	public static fun values ()[Lcom/opencapture/opencine/media/MonitorScopeByteLayout;
 }
 
+public final class com/opencapture/opencine/media/MonitorSplitComparison {
+	public static final field BOUNDARY_MAX D
+	public static final field BOUNDARY_MIN D
+	public static final field CENTERED D
+	public static final field INSTANCE Lcom/opencapture/opencine/media/MonitorSplitComparison;
+	public static final field STEP D
+	public final fun boundary (DDD)D
+	public final fun clamped (D)D
+	public final fun isGradedSide (DDZD)Z
+	public final fun shaderValue (ZD)F
+	public final fun spokenValue (DZ)Ljava/lang/String;
+}
+
 public final class com/opencapture/opencine/media/MonitorStagedMediaShare {
 	public fun <init> (Ljava/nio/file/Path;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/nio/file/Path;
@@ -4297,6 +4312,7 @@ public final class com/opencapture/opencine/media/ScopeSampler {
 	public final fun tapSize (III)Lkotlin/Pair;
 	public static synthetic fun tapSize$default (Lcom/opencapture/opencine/media/ScopeSampler;IIIILjava/lang/Object;)Lkotlin/Pair;
 	public final fun thermalMultiplier (I)D
+	public final fun thermalMultiplier (IZ)D
 }
 
 public final class com/opencapture/opencine/media/ScopeSamples {
