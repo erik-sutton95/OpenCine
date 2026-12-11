@@ -10,6 +10,8 @@ public data class AddSetupOption(
     public val detail: String,
     public val actionTitle: String,
     public val enabled: Boolean = true,
+    /** A short word beside the title ("Best", "Suggested"): [RouteBadges]. */
+    public val badge: String? = null,
 )
 
 /** An optional host capability notice with an explicit action, such as permission for network names. */

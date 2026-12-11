@@ -38,7 +38,15 @@
                 layout {
                     ForEach(chooser.options) { option in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(option.title).font(MonitorTheme.font(15, weight: .semibold))
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(option.title).font(MonitorTheme.font(15, weight: .semibold))
+                                if let badge = option.badge {
+                                    Text(badge.uppercased())
+                                        .font(MonitorTheme.font(9, weight: .bold)).tracking(1.1)
+                                        .foregroundStyle(MonitorTheme.accent)
+                                        .accessibilityLabel(badge)
+                                }
+                            }
                             Text(option.detail).font(MonitorTheme.font(12.5)).foregroundStyle(
                                 MonitorTheme.muted
                             )

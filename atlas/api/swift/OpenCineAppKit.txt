@@ -4,6 +4,9 @@ associatedtype MonitorLookProvider.Selection
 associatedtype MonitorMediaCatalogCodec.Payload
 case BodyRecordsV0.Dates.epochMilliseconds
 case BodyRecordsV0.Dates.secondsSince2001
+case CableSight.camera
+case CableSight.nothing
+case CableSight.unknown
 case CamerasModel.Request.editRoute(OpenCineCore.SavedCamera, OpenCineCore.ConnectionRouteID)
 case CamerasModel.Request.integration(Swift.String, Swift.String)
 case CamerasModel.Request.openSettings
@@ -163,6 +166,8 @@ case MultiviewTool.layout
 case MultiviewTool.lut
 case PairingNetworkStep.ask(Swift.String?)
 case PairingNetworkStep.reuse(Swift.String)
+case PhoneLinks.WiFi.joined(Swift.String?)
+case PhoneLinks.WiFi.off
 case ProblemReportImage.ImageFailure.tooLarge
 case ProblemReportImage.ImageFailure.unreadable
 case ProblemReporting.Failure.invalid
@@ -264,6 +269,7 @@ class ReliabilityReportingURLProtocol: Foundation.URLProtocol, CVarArg, CustomDe
 class SavedCamerasStore: Sendable
 class ShellModel: Observable, Sendable
 enum BodyRecordsV0.Dates: Equatable, Hashable, Sendable
+enum CableSight: CaseIterable, Equatable, Hashable, Sendable
 enum CameraNetworkMemory
 enum CameraSettingsPresetCopy
 enum CameraSettingsPresetScope
@@ -331,6 +337,7 @@ enum MultiviewStageLayout: CaseIterable, Decodable, Encodable, Equatable, Hashab
 enum MultiviewTally
 enum MultiviewTool: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum PairingNetworkStep: Equatable, Sendable
+enum PhoneLinks.WiFi: Equatable, Sendable
 enum ProblemReportImage.ImageFailure: Equatable, Error, Hashable, LocalizedError, Sendable
 enum ProblemReporting.Failure: Error, LocalizedError, Sendable
 enum ReliabilityEnvironment: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
@@ -343,6 +350,7 @@ enum ReliabilityReportingLoadDecision: Equatable, Hashable, Sendable
 enum ReliabilityReportingNetwork
 enum ReliabilityReportingReceiptState: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum ReliabilityReportingReceipts
+enum RouteBadges
 enum ShellCoverPresentation: Equatable, Hashable, Sendable
 enum ShellModel.Cover: Equatable, Hashable, Sendable
 enum ShellModel.CoverRetention: Equatable, Hashable, Sendable
@@ -978,10 +986,10 @@ init AddSetupChooserView(chooser: AddSetupChooser, onSelect: (AddSetupOption) ->
 init AddSetupFlow(chooser: AddSetupChooser, onSelect: (AddSetupOption) -> Swift.Void, destination: ((AddSetupOption) -> SwiftUI.AnyView)?, initialSelection: Swift.String?, onDismiss: () -> Swift.Void, onNoticeAction: (Swift.String) -> Swift.Void, onCancel: () -> Swift.Void, cancelTitle: Swift.String?)
 init AddSetupFlowView(flow: AddSetupFlow)
 init AddSetupNotice(id: Swift.String, message: Swift.String, actionTitle: Swift.String)
-init AddSetupOption(id: Swift.String, kind: OpenCineCore.RouteKind, title: Swift.String, detail: Swift.String, actionTitle: Swift.String, enabled: Swift.Bool)
+init AddSetupOption(id: Swift.String, kind: OpenCineCore.RouteKind, title: Swift.String, detail: Swift.String, actionTitle: Swift.String, enabled: Swift.Bool, badge: Swift.String?)
 init AppIntegration(_: any OpenCineCore.CameraIntegration, slots: IntegrationSlots)
-init AppShell(model: ShellModel, brand: ShellBrand, actions: ShellActions, safeArea: ((SwiftUI.GeometryProxy) -> SwiftUI.EdgeInsets)?, extraNearby: [MonitorPresentation.CameraListItem], pairingFlow: IntegrationPairingFlow?, coverPresentation: ShellCoverPresentation, prePage: (SwiftUI.EdgeInsets) -> PrePage?, monitor: (ShellModel.Monitor) -> Monitor, page: (ShellModel.Cover) -> Page)<Monitor, Page, PrePage where Monitor : SwiftUI.View, Page : SwiftUI.View, PrePage : SwiftUI.View>
-init AppShell(model: ShellModel, brand: ShellBrand, actions: ShellActions, safeArea: ((SwiftUI.GeometryProxy) -> SwiftUI.EdgeInsets)?, pairingFlow: IntegrationPairingFlow?, coverPresentation: ShellCoverPresentation, monitor: (ShellModel.Monitor) -> Monitor, page: (ShellModel.Cover) -> Page)<Monitor, Page, PrePage where Monitor : SwiftUI.View, Page : SwiftUI.View, PrePage == SwiftUI.EmptyView>
+init AppShell(model: ShellModel, brand: ShellBrand, actions: ShellActions, safeArea: ((SwiftUI.GeometryProxy) -> SwiftUI.EdgeInsets)?, extraNearby: [MonitorPresentation.CameraListItem], phoneLinks: PhoneLinks?, pairingFlow: IntegrationPairingFlow?, coverPresentation: ShellCoverPresentation, prePage: (SwiftUI.EdgeInsets) -> PrePage?, monitor: (ShellModel.Monitor) -> Monitor, page: (ShellModel.Cover) -> Page)<Monitor, Page, PrePage where Monitor : SwiftUI.View, Page : SwiftUI.View, PrePage : SwiftUI.View>
+init AppShell(model: ShellModel, brand: ShellBrand, actions: ShellActions, safeArea: ((SwiftUI.GeometryProxy) -> SwiftUI.EdgeInsets)?, phoneLinks: PhoneLinks?, pairingFlow: IntegrationPairingFlow?, coverPresentation: ShellCoverPresentation, monitor: (ShellModel.Monitor) -> Monitor, page: (ShellModel.Cover) -> Page)<Monitor, Page, PrePage where Monitor : SwiftUI.View, Page : SwiftUI.View, PrePage == SwiftUI.EmptyView>
 init BodyRecordsV0(integration: OpenCineCore.IntegrationID, dates: BodyRecordsV0.Dates)
 init CameraNetworkChoice(network: Swift.String)
 init CameraNetworkPairing(store: CameraNetworkStore, password: (Swift.String) -> Swift.String?, savePassword: (OpenCineCore.StationNetwork) -> Swift.Void, currentNetwork: () async -> Swift.String?)
@@ -990,7 +998,7 @@ init CameraNetworkStore(defaults: Foundation.UserDefaults, key: Swift.String)
 init CameraSettingsPresetStore(storage: Foundation.UserDefaults, prefix: Swift.String)
 init CameraSettingsPresetsModel(store: CameraSettingsPresetStore, shell: ShellModel, admission: () -> OpenCineCore.CommandDispatchAdmission?)
 init CamerasModel(integrations: [AppIntegration], store: SavedCamerasStore, routePolicy: CamerasModel.RoutePolicy)
-init CamerasScreen(model: CamerasModel, brandName: Swift.String, nearbyNote: Swift.String, safeArea: SwiftUI.EdgeInsets, onPair: () -> Swift.Void, onMedia: () -> Swift.Void, onSettings: () -> Swift.Void, onMultiview: (() -> Swift.Void)?, onWatchFeed: (() -> Swift.Void)?, onIntegrationAction: ((Swift.String, Swift.String) -> Swift.Void)?, extraNearby: [MonitorPresentation.CameraListItem], onExtraNearby: (Swift.String) -> Swift.Void)
+init CamerasScreen(model: CamerasModel, brandName: Swift.String, nearbyNote: Swift.String, safeArea: SwiftUI.EdgeInsets, onPair: () -> Swift.Void, onMedia: () -> Swift.Void, onSettings: () -> Swift.Void, onMultiview: (() -> Swift.Void)?, onWatchFeed: (() -> Swift.Void)?, onIntegrationAction: ((Swift.String, Swift.String) -> Swift.Void)?, extraNearby: [MonitorPresentation.CameraListItem], onExtraNearby: (Swift.String) -> Swift.Void, phoneLinks: PhoneLinks?)
 init Center(_: CoreFoundation.CGPoint, in: CoreFoundation.CGRect)
 init DiagnosticJournal(subsystem: Swift.String, category: Swift.String, file: Foundation.URL?, cap: Swift.Int, redact: (Swift.String) -> Swift.String)
 init DiagnosticsDevice(hardwareClass: Swift.String, osName: Swift.String, osVersion: Swift.String)
@@ -1193,6 +1201,7 @@ init OperatorConsent()
 init OperatorConsentRequest(title: Swift.String, message: Swift.String, confirmTitle: Swift.String, cancelTitle: Swift.String, id: Swift.String, onConfirm: () -> Swift.Void, onCancel: () -> Swift.Void)
 init PairScreen(model: CamerasModel, safeArea: SwiftUI.EdgeInsets, onDone: () -> Swift.Void, onDiagnostics: () -> Swift.Void, onReportProblem: () -> Swift.Void, onWatchFeed: (() -> Swift.Void)?, pairingFlow: IntegrationPairingFlow?)
 init PairingWizard(bodies: [Swift.String], approveLines: [Swift.String], joinLines: [Swift.String], choosing: MonitorPresentation.CameraPairingInstruction?, label: Swift.String?, discoveryFailure: OpenCineCore.ConnectionFailure?, joinedNetwork: Swift.String?, vpnActive: Swift.Bool)
+init PhoneLinks(usbCameras: Swift.Int, wiFi: PhoneLinks.WiFi, hotspotOn: Swift.Bool, cellular: Swift.Bool, localNetworkOff: Swift.Bool)
 init ProblemReportSheet(reporting: ProblemReporting, isAvailable: Swift.Bool, supportEmail: Swift.String, accent: SwiftUI.Color, technicalDetails: () -> Swift.String, privacy: (@escaping () -> Swift.Void) -> Privacy)<Privacy where Privacy : SwiftUI.View>
 init ProblemReporting(host: DiagnosticsHost, gate: ReliabilityReportingGate, directory: Foundation.URL?, dsnProvider: () -> Swift.String?, sessionConfiguration: Foundation.URLSessionConfiguration?, isForeground: () -> Swift.Bool)
 init ReliabilityConsentSheet(productName: Swift.String, accent: SwiftUI.Color, onAccent: SwiftUI.Color?, onChoice: (Swift.Bool) -> Swift.Void, privacy: (@escaping () -> Swift.Void) -> Privacy)<Privacy where Privacy : SwiftUI.View>
@@ -1780,6 +1789,8 @@ static func ReliabilityReportingRedirectGuard.shouldFollow(url: Foundation.URL?,
 static func ReliabilityReportingURLProtocol.canInit(with: Foundation.URLRequest) -> Swift.Bool
 static func ReliabilityReportingURLProtocol.canonicalRequest(for: Foundation.URLRequest) -> Foundation.URLRequest
 static func ReliabilityReportingURLProtocol.makeSDKSession() -> Foundation.URLSession
+static func RouteBadges.badge(_: OpenCineCore.RouteKind, cable: CableSight) -> Swift.String?
+static func RouteBadges.preselected(_: [OpenCineCore.RouteKind], cable: CableSight) -> OpenCineCore.RouteKind?
 static func ShellModel.applyThroughLaunch(_: () -> Swift.Void) -> ()
 static func StationNetworkRows.emptyNote(host: OpenCineCore.HostDevice, locationDenied: Swift.Bool) -> Swift.String
 static func StationNetworkSetupRules.acceptsPassword(_: Swift.String, secured: Swift.Bool?) -> Swift.Bool
@@ -1788,7 +1799,7 @@ static func StationNetworkSetupRules.network(_: OpenCineCore.SavedCamera, _: Ope
 static func StationNetworkSetupRules.passwordNote(_: Swift.String, secured: Swift.Bool?) -> Swift.String?
 static func StationNetworkSetupRules.phoneNetworks(_: [Swift.String]) -> [Swift.String]
 static func StationNetworkSetupRules.security(of: Swift.String, saved: [OpenCineCore.StationNetwork], current: Swift.Bool?) -> Swift.Bool?
-static func StationNetworkSetupRules.setupChooser(context: StationNetworkSetupContext, routes: [StationSetupRoute], notice: AddSetupNotice?) -> AddSetupChooser
+static func StationNetworkSetupRules.setupChooser(context: StationNetworkSetupContext, routes: [StationSetupRoute], notice: AddSetupNotice?, cable: CableSight) -> AddSetupChooser
 static func StationSetupRoute.newCameraRoute(on: OpenCineCore.HostDevice) -> OpenCineCore.RouteKind
 static func StationSetupRoute.offered(on: OpenCineCore.HostDevice, hostRoutes: [StationSetupRoute]) -> [StationSetupRoute]
 static func StoredData.userDefaults(_: Foundation.UserDefaults, key: Swift.String) -> StoredData
@@ -2051,6 +2062,7 @@ struct NearbyCardCopy: Equatable, Sendable
 struct OperatorConsentRequest: Identifiable, Sendable
 struct PairScreen: Sendable, View
 struct PairingWizard
+struct PhoneLinks: Equatable, Sendable
 struct ProblemReportImage: Identifiable, Sendable, Transferable
 struct ProblemReportSheet<Privacy where Privacy : SwiftUI.View>: Sendable, View
 struct ProblemReporting.Pending: Decodable, Encodable, Sendable
@@ -2096,6 +2108,7 @@ var AddSetupNotice.actionTitle: Swift.String
 var AddSetupNotice.id: Swift.String
 var AddSetupNotice.message: Swift.String
 var AddSetupOption.actionTitle: Swift.String
+var AddSetupOption.badge: Swift.String?
 var AddSetupOption.detail: Swift.String
 var AddSetupOption.enabled: Swift.Bool
 var AddSetupOption.id: Swift.String
@@ -2152,6 +2165,7 @@ var CamerasScreen.onMultiview: (() -> Swift.Void)?
 var CamerasScreen.onPair: () -> Swift.Void
 var CamerasScreen.onSettings: () -> Swift.Void
 var CamerasScreen.onWatchFeed: (() -> Swift.Void)?
+var CamerasScreen.phoneLinks: PhoneLinks?
 var CamerasScreen.safeArea: SwiftUI.EdgeInsets
 var DiagnosticsDevice.hardwareClass: Swift.String
 var DiagnosticsDevice.osName: Swift.String
@@ -2908,6 +2922,12 @@ var PairingWizard.joinLines: [Swift.String]
 var PairingWizard.joinedNetwork: Swift.String?
 var PairingWizard.label: Swift.String?
 var PairingWizard.vpnActive: Swift.Bool
+var PhoneLinks.cellular: Swift.Bool
+var PhoneLinks.hotspotOn: Swift.Bool
+var PhoneLinks.localNetworkOff: Swift.Bool
+var PhoneLinks.status: MonitorPresentation.CamerasPageStatus
+var PhoneLinks.usbCameras: Swift.Int
+var PhoneLinks.wiFi: PhoneLinks.WiFi
 var ProblemReportImage.ImageFailure.errorDescription: Swift.String?
 var ProblemReportSheet.body: some SwiftUI.View
 var ProblemReporting.Failure.errorDescription: Swift.String?
