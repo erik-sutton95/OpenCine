@@ -1902,7 +1902,10 @@ public final class com/opencapture/opencine/nikon/NikonIntegration : com/opencap
 
 public final class com/opencapture/opencine/nikon/NikonIntegration$Companion {
 	public final fun defaultText (Lcom/opencapture/opencine/nikon/NikonConnectionPhase;Ljava/lang/String;)Ljava/lang/String;
-	public final fun failure (Lcom/opencapture/opencine/core/ConnectionFailure$Reason;Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/opencine/core/ConnectionFailure;
+	public final fun failure (Lcom/opencapture/opencine/core/ConnectionFailure$Reason;Ljava/lang/String;Ljava/lang/String;Z)Lcom/opencapture/opencine/core/ConnectionFailure;
+	public static synthetic fun failure$default (Lcom/opencapture/opencine/nikon/NikonIntegration$Companion;Lcom/opencapture/opencine/core/ConnectionFailure$Reason;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/opencapture/opencine/core/ConnectionFailure;
+	public final fun headline (Lcom/opencapture/opencine/core/ConnectionFailure$Reason;Z)Ljava/lang/String;
+	public static synthetic fun headline$default (Lcom/opencapture/opencine/nikon/NikonIntegration$Companion;Lcom/opencapture/opencine/core/ConnectionFailure$Reason;ZILjava/lang/Object;)Ljava/lang/String;
 	public final fun plan (Lcom/opencapture/opencine/nikon/NikonConnectRequest;)Ljava/util/List;
 }
 
