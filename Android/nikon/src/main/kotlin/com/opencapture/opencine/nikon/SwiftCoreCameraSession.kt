@@ -128,6 +128,10 @@ internal interface SwiftCoreSessionBridge {
 
     fun resetFocusPoint(connectionOwner: Long): Int = NikonNative.FOCUS_COMMAND_UNAVAILABLE
 
+    /** Raw `sessionPowerZoom` result: direction 0 stop, 1 wide, 2 tele. */
+    fun powerZoom(connectionOwner: Long, direction: Int, speed: Int): Int =
+        NikonNative.FOCUS_COMMAND_UNAVAILABLE
+
     fun seedStillReviewBaseline(connectionOwner: Long): Int = -1
 
     fun resolveNewestStillHandle(connectionOwner: Long): Int = 0
@@ -281,6 +285,9 @@ internal interface SwiftCoreSessionBridge {
         override fun resetFocusPoint(connectionOwner: Long): Int =
             NikonNative.sessionResetFocusPoint(connectionOwner)
 
+        override fun powerZoom(connectionOwner: Long, direction: Int, speed: Int): Int =
+            NikonNative.sessionPowerZoom(connectionOwner, direction, speed)
+
         override fun seedStillReviewBaseline(connectionOwner: Long): Int =
             NikonNative.sessionSeedStillReviewBaseline(connectionOwner)
 
@@ -368,6 +375,8 @@ private val CameraControl.nativeSelector: Int
             CameraControl.STILL_USER_MODE_PROGRAM -> 35
             CameraControl.STILL_PICTURE_CONTROL -> 36
             CameraControl.MOVIE_TONE -> 37
+            // 65: Hi-Res Zoom, in the focus and zoom block from 60 (Swift `AndroidCameraControlWire`).
+            CameraControl.HI_RES_ZOOM -> 65
         }
 
 /**
@@ -1120,6 +1129,31 @@ class SwiftCoreCameraSession internal constructor(
     }
 
     /** Runs the shared camera-authoritative recenter sequence on native I/O. */
+    override suspend fun powerZoom(direction: PowerZoomDirection?, speed: Int) {
+        cameraCommandMutex.withLock {
+            if (_state.value !is CameraSessionState.Connected) {
+                throw CameraFocusException.NotConnected
+            }
+            if (!core.isAvailable) {
+                throw CameraFocusException.CoreUnavailable
+            }
+            try {
+                val nativeResult =
+                    withContext(cameraCommandDispatcher + NonCancellable) {
+                        connectionOwner?.let {
+                            core.powerZoom(it, direction?.parameter ?: 0, NikonPowerZoom.clampedSpeed(speed))
+                        } ?: NikonNative.FOCUS_COMMAND_NO_SESSION
+                    }
+                updateRoundTripMeasurement(force = true)
+                nativeResult.throwIfFocusCommandFailed()
+            } catch (error: CameraFocusException) {
+                throw error
+            } catch (_: Throwable) {
+                throw CameraFocusException.TransportFailed
+            }
+        }
+    }
+
     override suspend fun resetFocusPoint() {
         focusRequestVersion.incrementAndGet()
         cameraCommandMutex.withLock {

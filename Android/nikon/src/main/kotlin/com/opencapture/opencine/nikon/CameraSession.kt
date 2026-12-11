@@ -252,6 +252,9 @@ public enum class CameraControl {
     /** Camera-advertised electronic vibration-reduction state. */
     ELECTRONIC_VR,
 
+    /** Video menu Hi-Res Zoom ([NikonHiResZoom]): `"Off"` or `"On"`. */
+    HI_RES_ZOOM,
+
     // Stills / photo-mode controls (photography pickers; the movie controls
     // above stay untouched in photo mode).
 
@@ -450,6 +453,8 @@ public data class CameraControlCapabilities(
     val vibrationReduction: List<String> = emptyList(),
     /** Electronic-VR states advertised by the camera. */
     val electronicVr: List<String> = emptyList(),
+    /** Hi-Res Zoom labels (`"Off"`, `"On"`) when the body describes the property, else empty. */
+    val hiResZoom: List<String> = emptyList(),
     /** Photo image-size strings enumerated by the camera, verbatim. */
     val imageSizes: List<String> = emptyList(),
     /**
@@ -534,6 +539,7 @@ public data class CameraControlCapabilities(
             CameraControl.CODEC -> codecs
             CameraControl.VIBRATION_REDUCTION -> vibrationReduction
             CameraControl.ELECTRONIC_VR -> electronicVr
+            CameraControl.HI_RES_ZOOM -> hiResZoom
             CameraControl.MOVIE_TONE -> if (movieToneEditable) movieTones else emptyList()
             else -> emptyList()
         }
@@ -640,6 +646,10 @@ public data class CameraPropertySnapshot(
     val vibrationReduction: String? = null,
     /** Electronic vibration-reduction label. */
     val electronicVr: String? = null,
+    /** Whether the mounted lens is a power zoom lens ([NikonPowerZoom]); null until read. */
+    val powerZoomLens: Boolean? = null,
+    /** Video menu Hi-Res Zoom: `"Off"` or `"On"`; null on bodies without it. */
+    val hiResZoom: String? = null,
     /** Camera framing-grid label. */
     val cameraGrid: String? = null,
     /**
@@ -1180,6 +1190,16 @@ public interface CameraSession {
     ): Boolean {
         if (!admission.admits(this)) throw CameraFocusException.CommandRejected
         return changeAfArea(point)
+    }
+
+    /**
+     * Starts the power zoom toward [direction] at a camera-menu [speed] (-5 to +5), or stops it
+     * when [direction] is null ([NikonPowerZoom]). Accepted only means a power zoom lens is
+     * mounted; the focal length readout shows whether it moved. Callers stop on every release.
+     */
+    @Throws(CameraFocusException::class)
+    public suspend fun powerZoom(direction: PowerZoomDirection?, speed: Int) {
+        throw CameraFocusException.Unavailable
     }
 
     /**

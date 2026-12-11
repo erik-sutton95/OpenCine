@@ -45,6 +45,10 @@ struct AndroidCameraControlWireTests {
         #expect(AndroidCameraControlWire.control(selector: -1) == nil)
         #expect(AndroidCameraControlWire.control(selector: 37) == .movieTone)
         #expect(AndroidCameraControlWire.control(selector: 38) == nil)
+        // The focus and zoom block: 65 is Hi-Res Zoom; it needs the body's own Off / On domain.
+        #expect(AndroidCameraControlWire.control(selector: 65) == .hiResZoom)
+        #expect(AndroidCameraControl.hiResZoom.sharedControl == nil)
+        #expect(!AndroidCameraControl.hiResZoom.allowsEncodeWithoutCapabilityDomain)
     }
 
     @Test func photoModeSeedsAndPollsTheStillsPropertySet() {

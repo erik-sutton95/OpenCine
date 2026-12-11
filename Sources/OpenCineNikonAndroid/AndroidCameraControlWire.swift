@@ -30,6 +30,8 @@ enum AndroidCameraControl: Hashable, Sendable {
     case electronicVR
     /// Movie tone (SDR / HLG / N-Log) of the active codec; the session picks its property.
     case movieTone
+    /// Video menu Hi-Res Zoom (Off / On); offered only when the body lists the property.
+    case hiResZoom
     // Stills / photo-mode controls (photography pickers; the movie controls
     // above stay untouched in photo mode; iOS `CameraPicker.isStillPicker`).
     case stillISO
@@ -83,7 +85,8 @@ enum AndroidCameraControl: Hashable, Sendable {
             // baseISO: the capture-bar dual-base tabs always send Low/High; encode when the
             // active codec is dual-base even if the MovieBaseISO descriptor has not landed.
             true
-        case .whiteBalanceTint, .resolutionFrameRate, .codec, .electronicVR, .movieTone:
+        case .whiteBalanceTint, .resolutionFrameRate, .codec, .electronicVR, .movieTone,
+            .hiResZoom:
             false
         default:
             // Stills controls skip capability validation outright (`isStillControl`), so this
@@ -126,7 +129,8 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .stillUserModeProgram: .stillUserModeProgram
         case .stillPictureControl: .stillPictureControl
         case .baseISO, .shutterMode, .shutterLock, .whiteBalanceTint,
-            .vibrationReduction, .electronicVR, .movieTone, .stillISOAuto, .stillImageArea:
+            .vibrationReduction, .electronicVR, .movieTone, .stillISOAuto, .stillImageArea,
+            .hiResZoom:
             // stillISOAuto / stillImageArea are session-local byte writes (no
             // shared label encoder), mirroring iOS's raw property writes.
             nil
@@ -220,6 +224,8 @@ enum AndroidCameraControlWire {
         case 35: return .stillUserModeProgram
         case 36: return .stillPictureControl
         case 37: return .movieTone
+        // 60 and up: the focus and zoom block (60 to 62 AF, 64 Punch, 65 Hi-Res Zoom).
+        case 65: return .hiResZoom
         default: return nil
         }
     }

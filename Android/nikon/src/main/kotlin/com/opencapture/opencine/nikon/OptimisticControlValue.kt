@@ -65,6 +65,7 @@ fun CameraPropertySnapshot.withOptimisticControlValue(
                 ?: copy(codecSelection = label)
         CameraControl.VIBRATION_REDUCTION -> copy(vibrationReduction = label)
         CameraControl.ELECTRONIC_VR -> copy(electronicVr = label)
+        CameraControl.HI_RES_ZOOM -> copy(hiResZoom = label)
         CameraControl.STILL_DRIVE -> copy(stillCaptureMode = label)
         CameraControl.STILL_METER -> copy(meteringMode = label)
         CameraControl.STILL_IMAGE_AREA -> copy(imageArea = label)
