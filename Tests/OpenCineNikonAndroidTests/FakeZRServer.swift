@@ -1239,6 +1239,12 @@ final class FakeZRServer: @unchecked Sendable {
             return Data(ByteCoding.uint32LE(7_000))
         case .lensApertureMin:
             return Data(ByteCoding.uint16LE(280))
+        case .lensApertureMax:
+            return Data(ByteCoding.uint16LE(280))
+        case .lensSort:
+            return Data([1])
+        case .lensID:
+            return Data(ByteCoding.uint16LE(0x00A3))
         case .movieFocusMode:
             lock.lock()
             defer { lock.unlock() }

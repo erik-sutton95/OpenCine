@@ -159,6 +159,10 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case lensFocalMin = 0xD0E3
     case lensFocalMax = 0xD0E4
     case lensApertureMin = 0xD0E5
+    /// Maximum aperture at the tele end (UINT16, ×100) (Nikon MTP spec, ZR).
+    case lensApertureMax = 0xD0E6
+    /// 0 = no lens or a non-CPU lens, 1 = CPU lens (UINT8) (Nikon MTP spec, ZR).
+    case lensSort = 0xD0E1
     case acPower = 0xD101  // non-zero on external/USB power; drives the charging indicator
     /// Exposure indicator readout (INT8, 1/6 EV steps, ±60 == ±10 EV). Read-only.
     case exposureIndicateStatus = 0xD1B1
