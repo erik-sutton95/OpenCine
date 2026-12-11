@@ -38,16 +38,20 @@ import com.opencapture.monitorui.MonitorOptionGroup
 import com.opencapture.monitorui.MonitorPalette
 import com.opencapture.monitorui.MonitorPlaybackActionChip
 import com.opencapture.monitorui.MonitorPlaybackCopy
+import com.opencapture.monitorui.MonitorReferenceBlink
 import com.opencapture.monitorui.MonitorReferenceCopy
 import com.opencapture.monitorui.MonitorReferenceMode
 import com.opencapture.monitorui.MonitorReferenceSide
+import com.opencapture.monitorui.MonitorReferenceTapAction
 import com.opencapture.monitorui.MonitorTypography
 import com.opencapture.monitorui.monitorReferenceMatches
+import com.opencapture.monitorui.monitorReferenceTapAction
 import com.opencapture.monitorui.settings.MonitorSettingsActionPill
 import com.opencapture.monitorui.settings.MonitorSettingsChoices
 import com.opencapture.monitorui.settings.MonitorSettingsInlineRow
 import com.opencapture.monitorui.settings.MonitorSettingsPercentSlider
 import com.opencapture.monitorui.settings.MonitorSettingsSwitchInlineRow
+import com.opencapture.monitorui.settings.MonitorSettingsValueSlider
 import com.opencapture.opencine.cameracontrols.MonitorOperatorPaletteItem
 import com.opencapture.opencine.cameracontrols.MonitorOperatorReference
 import com.opencapture.opencine.runtime.MonitorReferenceFrame
@@ -72,12 +76,18 @@ fun rememberMonitorOperatorReference(
     val compatible = reference != null && liveAspect != null && monitorReferenceMatches(reference.aspect, liveAspect)
     val active = compatible && canCapture && store.shown
     val save = rememberReferenceSaveFlow(store, canCapture, capture, playback = false)
+    // A tray tap with nothing saved captures and shows the frame (issue #466). Until the store
+    // has loaded, a saved file is unknown, so the tap opens the options rather than overwrite it.
+    val captureAndShow = rememberReferenceSaveFlow(store, canCapture, capture, playback = false, showOnSave = true)
+    val tap = monitorReferenceTapAction(hasReference = reference != null, compatible = compatible,
+        canCapture = canCapture && store.isLoaded, saving = store.isBusy)
     return MonitorOperatorReference(
         item = MonitorOperatorPaletteItem(MonitorReferenceCopy.CHIP_LABEL, MonitorReferenceCopy.TITLE,
-            MonitorReferenceCopy.CHIP_LABEL, null, isOn = active, toggle = { store.shown = !store.shown },
+            MonitorReferenceCopy.CHIP_LABEL, null, isOn = active,
+            toggle = { if (tap == MonitorReferenceTapAction.CAPTURE) captureAndShow() else store.shown = !store.shown },
             hasOptions = true, glyph = { tint, modifier -> MonitorIcon(MonitorIcon.LAYERS, null, modifier, tint) },
             accessibilityIdentifier = "monitor.assist.${MonitorReferenceCopy.CHIP_LABEL}"),
-        opensOptionsOnTap = !compatible || !canCapture,
+        opensOptionsOnTap = tap == MonitorReferenceTapAction.OPTIONS,
         options = { ReferenceOptions(store, canCapture, compatible, save) },
         handle = handle.takeIf { active && store.mode == MonitorReferenceMode.SPLIT },
     )
@@ -162,8 +172,7 @@ private fun ReferenceSettings(store: MonitorReferenceStore) {
     MonitorSettingsInlineRow(MonitorReferenceCopy.MODE, stacked = true) {
         // Choosing a mode also shows the comparison, as on iOS.
         MonitorSettingsChoices(MonitorReferenceMode.entries, store.mode, accentSelection = true,
-            title = { if (it == MonitorReferenceMode.BLEND) MonitorReferenceCopy.BLEND else MonitorReferenceCopy.SPLIT },
-            onSelect = { store.mode = it; store.shown = true })
+            title = ::modeTitle, onSelect = { store.mode = it; store.shown = true })
     }
     if (store.mode == MonitorReferenceMode.SPLIT) {
         MonitorSettingsInlineRow(MonitorReferenceCopy.SIDE, stacked = true) {
@@ -172,13 +181,29 @@ private fun ReferenceSettings(store: MonitorReferenceStore) {
                 onSelect = { store.splitSide = it })
         }
     }
-    MonitorSettingsInlineRow(MonitorReferenceCopy.OPACITY, stacked = true) {
-        val isSplit = store.mode == MonitorReferenceMode.SPLIT
-        val opacity = if (isSplit) store.splitOpacity else store.opacity
-        MonitorSettingsPercentSlider((opacity * 100).roundToInt(), 0..100) { percent ->
-            if (isSplit) store.splitOpacity = percent / 100f else store.opacity = percent / 100f
+    if (store.mode == MonitorReferenceMode.BLINK) {
+        // Blink swaps the whole picture, so it has an interval rather than an opacity.
+        MonitorSettingsInlineRow(MonitorReferenceCopy.BLINK_INTERVAL, stacked = true) {
+            MonitorSettingsValueSlider(MonitorReferenceBlink.tenths(store.blinkInterval), 1..100,
+                MonitorReferenceCopy.intervalValue(store.blinkInterval),
+                onChange = { store.blinkInterval = MonitorReferenceBlink.seconds(it) },
+                modifier = Modifier.testTag("monitor.reference.blinkInterval"), labelWidth = 48)
+        }
+    } else {
+        MonitorSettingsInlineRow(MonitorReferenceCopy.OPACITY, stacked = true) {
+            val isSplit = store.mode == MonitorReferenceMode.SPLIT
+            val opacity = if (isSplit) store.splitOpacity else store.opacity
+            MonitorSettingsPercentSlider((opacity * 100).roundToInt(), 0..100) { percent ->
+                if (isSplit) store.splitOpacity = percent / 100f else store.opacity = percent / 100f
+            }
         }
     }
+}
+
+private fun modeTitle(mode: MonitorReferenceMode): String = when (mode) {
+    MonitorReferenceMode.BLEND -> MonitorReferenceCopy.BLEND
+    MonitorReferenceMode.SPLIT -> MonitorReferenceCopy.SPLIT
+    MonitorReferenceMode.BLINK -> MonitorReferenceCopy.BLINK
 }
 
 /** The saved image's size and corners in the inspector; Swift twin: `MonitorReferenceControls`. */
@@ -186,9 +211,10 @@ private val IMAGE_MAX_HEIGHT = 100.dp
 private val IMAGE_CORNER = 6.dp
 
 /**
- * One capture flow for the live inspector and the paused clip: save at once when nothing is
- * saved, otherwise ask once ([MonitorConfirmPopup]) before replacing; a failed capture says so.
- * A Playback save also shows the reference for the next visit to Live View.
+ * One capture flow for the live inspector, the REF chip and the paused clip: save at once when
+ * nothing is saved, otherwise ask once ([MonitorConfirmPopup]) before replacing; a failed capture
+ * says so. A Playback save, and a first capture from the REF chip ([showOnSave]), also show the
+ * reference.
  */
 @Composable
 private fun rememberReferenceSaveFlow(
@@ -196,6 +222,7 @@ private fun rememberReferenceSaveFlow(
     canCapture: Boolean,
     capture: suspend () -> MonitorReferenceFrame?,
     playback: Boolean,
+    showOnSave: Boolean = playback,
 ): () -> Unit {
     val scope = rememberCoroutineScope()
     val captureCurrent by rememberUpdatedState(capture)
@@ -204,7 +231,7 @@ private fun rememberReferenceSaveFlow(
     var failed by remember { mutableStateOf(false) }
     fun save() {
         scope.launch {
-            if (!admitted || !store.save(showOnSave = playback) { if (admitted) captureCurrent() else null }) {
+            if (!admitted || !store.save(showOnSave = showOnSave) { if (admitted) captureCurrent() else null }) {
                 failed = true
             }
         }

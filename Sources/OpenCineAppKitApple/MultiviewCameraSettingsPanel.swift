@@ -39,7 +39,12 @@
         }
 
         /// Slots with a camera, in order.
-        private var cameras: [Int] { coordinator.members.indices.filter { coordinator.members[$0].camera != nil } }
+        /// The cameras on the stage, in tile order (their letters).
+        private var cameras: [Int] {
+            coordinator.presentation.order.filter {
+                coordinator.members.indices.contains($0) && coordinator.members[$0].camera != nil
+            }
+        }
         private var selected: Int? {
             cameras.first { coordinator.members[$0].id == selectedID }
         }
@@ -161,7 +166,7 @@
                 options: cameras.map { coordinator.members[$0].id }, selection: selectedID,
                 title: { id in
                     guard let slot = slot(of: id) else { return "Camera" }
-                    return MultiviewTile.letter(slot) + " \u{00B7} "
+                    return coordinator.presentation.letter(slot) + " \u{00B7} "
                         + (coordinator.cameraName(slot: slot) ?? "Camera")
                 },
                 identifier: { id in "multiview.settings.camera.\(slot(of: id) ?? 0)" },

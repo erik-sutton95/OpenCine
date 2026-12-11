@@ -460,15 +460,30 @@ class NikonIntegration(private val port: NikonConnectPort) : CameraIntegration {
             RouteKind.CAPTURE_DEVICE -> "HDMI"
         }
 
-        /** The progress sheet's detail line when the app sends none (Swift `ConnectionProgressCopy.statusDetail`). */
-        fun defaultText(phase: NikonConnectionPhase, device: String): String = when (phase) {
-            NikonConnectionPhase.READY_TO_JOIN -> "Join $device's Wi‑Fi network to continue."
-            NikonConnectionPhase.JOINING_WIFI -> "Approve the network request to switch networks."
-            NikonConnectionPhase.DISCOVERING -> "Looking for $device on your network."
-            NikonConnectionPhase.HANDSHAKING -> "Establishing a secure link with $device."
-            NikonConnectionPhase.PAIRING -> "Confirm the pairing request on $device."
-            NikonConnectionPhase.CONFIRM_ON_CAMERA -> "Tap “Confirm” on $device. It will restart its Wi‑Fi, then this phone reconnects."
-            NikonConnectionPhase.PREPARING_LIVE_VIEW -> "Opening the live monitor for $device."
+        /**
+         * The progress sheet's detail line when the app sends none (Swift `ConnectionProgressCopy.statusDetail`).
+         * [pairingCode] is the code the camera's pairing challenge carried, where one was read: the
+         * pairing steps name it so the operator can check the request on the body is this phone's
+         * (#444). `null` or blank keeps the line without a code.
+         */
+        fun defaultText(phase: NikonConnectionPhase, device: String, pairingCode: String? = null): String {
+            val code = pairingCode?.trim().orEmpty()
+            return when (phase) {
+                NikonConnectionPhase.READY_TO_JOIN -> "Join $device's Wi‑Fi network to continue."
+                NikonConnectionPhase.JOINING_WIFI -> "Approve the network request to switch networks."
+                NikonConnectionPhase.DISCOVERING -> "Looking for $device on your network."
+                NikonConnectionPhase.HANDSHAKING -> "Establishing a secure link with $device."
+                NikonConnectionPhase.PAIRING ->
+                    if (code.isNotEmpty()) "Check that $device shows code $code, then confirm the request there."
+                    else "Confirm the pairing request on $device."
+                NikonConnectionPhase.CONFIRM_ON_CAMERA ->
+                    if (code.isNotEmpty()) {
+                        "Check that $device shows code $code, then tap “Confirm” there. It will restart its Wi‑Fi, then this phone reconnects."
+                    } else {
+                        "Tap “Confirm” on $device. It will restart its Wi‑Fi, then this phone reconnects."
+                    }
+                NikonConnectionPhase.PREPARING_LIVE_VIEW -> "Opening the live monitor for $device."
+            }
         }
     }
 }

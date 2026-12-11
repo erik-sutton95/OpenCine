@@ -48,6 +48,10 @@ public final class MonitorFalseColorReferencePositionStore {
         let stored = MonitorFalseColorReferencePositions.Center(x: (center.x - canvas.x) / max(1, canvas.width),
             y: (center.y - canvas.y) / max(1, canvas.height))
         if canvas.height > canvas.width { positions.portrait = stored } else { positions.landscape = stored }
+        persist()
+    }
+    /// Stores `positions` as they are (a monitor preset puts saved places back).
+    public func persist() {
         guard let data = try? JSONEncoder().encode(positions) else { return }
         storage.set(data, forKey: key)
     }

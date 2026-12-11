@@ -20,6 +20,7 @@ case LiveStreamCameraRelayEvent.lost
 case MonitorDeliveryPhotosSaver.SaveError.permissionDenied
 case MonitorDeliveryPhotosSaver.SaveError.saveFailed(Swift.String)
 case MonitorReferenceStore.Mode.blend
+case MonitorReferenceStore.Mode.blink
 case MonitorReferenceStore.Mode.split
 case StationNetworkSetupView.Page.choose
 case StationNetworkSetupView.Page.hotspot
@@ -445,6 +446,7 @@ var MonitorLiveVideoView.sampleBus: OpenCineApple.LiveFrameSampleBus
 var MonitorLiveVideoView.transfer: OpenCineMedia.MonitorTransfer?
 var MonitorPlaybackAssistSession.audioLevels: OpenCineMedia.MonitorAudioMeterLevels?
 var MonitorReferenceStore.blend: Swift.Double
+var MonitorReferenceStore.blinkInterval: Swift.Double
 var MonitorReferenceStore.divider: Swift.Double
 var MonitorReferenceStore.failed: Swift.Bool
 var MonitorReferenceStore.mode: MonitorReferenceStore.Mode

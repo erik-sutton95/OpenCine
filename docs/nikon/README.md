@@ -33,6 +33,43 @@ Android JNI facade keep their imports.
 swift build && swift test --filter OpenCineNikonTests   # from the repository root
 ```
 
+## Nikon reference material
+
+This is the one statement of what Nikon material the OpenCapture apps use; OpenZCine's
+`docs/nikon-sdk.md` and handbook link here.
+
+- **What is used.** The maintainer holds a Nikon camera SDK agreement (December 2026) that lets
+  these open-source apps use the Nikon SDK as a reference. Its per-body MTP specifications
+  document operation and property codes, value encodings and command rules (which operations a
+  body refuses while recording, how to enter live view). We implement what they document in our
+  own code.
+- **What is never committed.** No SDK file is ever committed to or redistributed from any
+  repository: no headers, libraries, sample code, PDFs or text converted from them. Keep a local
+  copy outside every checkout. No long verbatim passages go into code, docs, issues or PRs;
+  state the code, its name, its encoding and the rule in our own words.
+- **How to cite.** Comments and docs cite the source as `Nikon MTP spec (<body>)`, for example
+  `Nikon MTP spec (ZR)`.
+- **What it does not cover.** The MTP specifications describe USB only. The PTP-IP handshake and
+  Wi-Fi pairing (`GetPairingInfo` `0x952B`, `ConfirmPairing` `0x935A`) are not in them and stay
+  sourced from CIPA DC-005 and hardware. A spec-documented rule is still `[verify-on-HW]` over
+  Wi-Fi until a body confirms it there.
+- **Nothing depends on it.** The apps link no Nikon library and need no Nikon file to build, run
+  or contribute.
+
+Sources, in order: PIMA 15740 (PTP) and CIPA DC-005 (PTP-IP), the Nikon MTP specifications,
+libgphoto2 (`camlibs/ptp2/ptp.h`, the public catalog that case names mirror), and hardware
+observation (OpenZCine `docs/nikon-mtp.md` has the maintenance rules).
+
+## Live-view entry
+
+`NikonLiveViewEntry`, run by `NativeCameraSession` and `PTPIPClientSession` (Nikon MTP spec, ZR,
+Z9, Z6): `StartLiveView` only while `LiveViewProhibitionCondition` (`0xD1A4`) reads 0 (a capture still
+being processed is read again for about 2 s; any other factor throws
+`NikonLiveViewProhibitedError`, whose description names it), `DeviceReady` polled only while it
+answers Device_Busy, and `MovieRecProhibitionCondition` (`0xD0A4`) read once per session after
+live view runs, when its value is fixed (iOS writes it to the connect trace; both sessions expose
+it as `movieRecordProhibitionWhenLiveViewStarted`).
+
 ## Android (`OpenCineNikonAndroid`, `Android/nikon`, `com.opencapture.opencine:nikon`)
 
 Moved from OpenZCine's Android facade and Kotlin bridge without behavior change (SHELL-04):
@@ -62,6 +99,48 @@ keeps the package and every `UsbPtpTransport` and listener implementation in min
 swift test --filter OpenCineNikonAndroidTests          # from the repository root
 (cd Android && ./gradlew :nikon:test)
 ```
+
+## Live-view quality and poll pacing
+
+The same rules run in both sessions, from `OpenCineNikon`:
+
+- **Starting quality per path.** `SetupStreamSettings.qualityBias` gives a setup the operator has
+  not tuned its starting compression. The camera access point starts Fast (Basic), USB-C starts
+  Quality (Fine, quality priority), and a router or hotspot starts from the app-wide seed. The frame
+  size stays XGA on every path, because peaking and the focus and exposure assists read that frame.
+  Both properties lock while recording, so they are set at connect, before a take.
+- **Compression the body refuses.** Nikon MTP spec (Z50): LiveViewImageCompression (0xD1BC) there
+  is 0 Basic, 2 Normal and 4 Fine, so the quality-priority bytes 1, 3 and 5 are refused.
+  `configureLiveView` then writes `LiveViewQualityBias.compressionFallback(afterRefusing:)` once:
+  the size-priority byte of the same grade. A refused size, or a write the link lost, is not
+  retried.
+- **Body-event polls between frames.** Each `GetEventEx` is a round trip the next frame queues
+  behind. iOS scales the poll stride by the session's measured round trip. The Android pump runs
+  `LiveViewEventPollCadence`, which measures the poll's own round trip and the gap between
+  delivered frames, and asks `LiveViewPollPacing` for the stride: 4 frames on a quick link, up to
+  20 when one poll costs two or more frame slots.
+
+## Capability scan
+
+`NikonCapabilityScanner` is a read-only scan of the connected camera for support. Both sessions
+drive it (`NativeCameraSession.capabilityScan(isRecording:)`, Android
+`PTPIPClientSession.capabilityScan(isRecording:)`, Kotlin `SwiftCoreCameraSession.capabilityScan`),
+one transaction at a time so live view keeps running. It reads, in order:
+
+1. `GetDeviceInfo`: model, firmware version, operations and standard properties, and whether the
+   MTP object operations (0x9801 to 0x9805) are listed.
+2. The vendor lists: `GetVendorCodes` (0x9439) with parameter 0x09 (operations) and 0x0D
+   (properties), or `GetVendorPropCodes` (0x90CA) on older bodies.
+3. `GetLiveViewCompressedSize` (0x9423) where listed: the largest live-view frame for the current
+   size and compression (Nikon MTP spec, ZR).
+4. One descriptor per property: `GetDevicePropDesc` for 2-byte codes, `GetDevicePropDescEx` for
+   4-byte codes. At most 640 reads and 20 s; the report says where it stopped.
+
+It never writes and never runs while recording. That is our policy, not a camera rule: the spec
+allows these reads during a take, but each descriptor is a round trip on the link the take's
+monitor rides, and recording narrows several enums. The report keeps the model, version, codes
+and integer values only. Serial numbers, strings and arrays (owner, copyright, network names) are
+never read out: a string property shows its type alone.
 
 ## Focus-rack execution
 

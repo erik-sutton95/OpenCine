@@ -55,6 +55,28 @@ class MonitorAssistRenderPlanTest {
         assertEquals(400, painted.scopeTap.iso)
     }
 
+    /**
+     * #474: the split's divider is the operator's, kept inside the picture, saved with the split and carried
+     * to the shaders as one value (0 off, else where the line is). A save from before it is centered.
+     */
+    @Test fun theSplitDividerPersistsAndReachesTheShaders() {
+        var saved: String? = null
+        val assist = MonitorAssistState(encoded = """{"tools":["LUT"],"splitComparison":true}""", onPersist = { saved = it })
+        val cube = MonitorLUTCube(2, ByteArray(32))
+        val raster = MonitorAssistRasterValues(lut = cube)
+        assertEquals(0.5, assist.splitBoundary)
+        assertEquals(0.5f, assist.renderPlan(MonitorTransfer.REC709, 400, raster = raster).splitShaderValue)
+        assist.setSplitBoundary(0.3)
+        val plan = assist.renderPlan(MonitorTransfer.REC709, 400, raster = raster)
+        assertEquals(0.3, plan.splitBoundary); assertEquals(0.3f, plan.splitShaderValue)
+        assist.setSplitBoundary(2.0)
+        assertEquals(0.95, assist.splitBoundary)
+        assist.setSplitBoundary(0.3)
+        assertEquals(0.3, MonitorAssistState(encoded = saved).splitBoundary)
+        assist.setSplitComparison(false)
+        assertEquals(0f, assist.renderPlan(MonitorTransfer.REC709, 400, raster = raster).splitShaderValue)
+    }
+
     /** Scopes measure the camera signal (Swift twin: `togglingTheMonitoringLUTLeavesEveryScopeUnchanged`). */
     @Test fun togglingTheMonitoringLutLeavesTheScopeTapUnchanged() {
         val scopes = listOf(MonitorAssistTool.WAVE, MonitorAssistTool.PARADE, MonitorAssistTool.HISTO,

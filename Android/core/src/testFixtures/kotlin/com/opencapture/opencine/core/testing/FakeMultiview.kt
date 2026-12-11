@@ -329,6 +329,9 @@ public class FakeMemberLink(public val fakeSession: FakeCameraSession = FakeCame
 /** Fake Bluetooth discovery of nearby cameras. Swift twin: `FakeNearbyScanner`. */
 public class FakeNearbyScanner : NearbyCameraScanner<FakeStationCamera> {
     public var ready: Boolean = true
+
+    /** The scanner's [sightingLifetimeMillis]: null keeps every camera listed until the scan restarts. */
+    override var sightingLifetimeMillis: Long? = null
     public var scanning: Boolean = false
         private set
     public var starts: Int = 0

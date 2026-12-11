@@ -115,6 +115,43 @@ class MonitorLayoutPolicyTest {
         }
     }
 
+    /**
+     * S15-001 (#476): the window decides phone or tablet, never the device. A book-style foldable
+     * takes the tablet layout on its open screen and the phone layout on its narrow cover screen;
+     * split screen takes the phone layout. Folding and unfolding give the same layout every time
+     * for the same window. Same table as Swift `FieldMonitorLayoutTests`.
+     */
+    @Test
+    fun aFoldableTakesTheLayoutOfTheWindowItHas() {
+        val windows = listOf(
+            Triple(360f, 780f, false), Triple(780f, 360f, false), // a narrow cover screen
+            Triple(412f, 915f, false), Triple(915f, 412f, false), // a wide cover screen
+            Triple(673f, 841f, true), Triple(841f, 673f, true), // an open inner screen
+            Triple(884f, 1104f, true), Triple(1104f, 884f, true), // a larger open inner screen
+            Triple(320f, 1180f, false), Triple(590f, 820f, false), // narrow and half split screen
+            Triple(678f, 820f, true), Triple(820f, 1180f, true), // two-thirds split, full screen
+            Triple(600f, 600f, true), Triple(599f, 900f, false),
+        )
+        for ((width, height, tablet) in windows) {
+            val label = "${width}x$height"
+            assertEquals(tablet, MonitorLayoutPolicy.isLargeScreen(width, height), label)
+            val layout = MonitorLayoutPolicy.fieldMonitor(width, height, safeTop = 24f, safeBottom = 20f)
+            assertEquals(tablet, layout.tablet, label)
+            assertEquals(MonitorLayoutPolicy.recordSize(tablet), layout.record.width, label)
+            val multiview = MultiviewPresentationLayout.compute(width, height,
+                arrangement = MultiviewArrangement.GRID, selected = 0)
+            assertEquals(tablet, multiview.tablet, label)
+        }
+        val closed = MonitorLayoutPolicy.fieldMonitor(412f, 915f, safeTop = 24f, safeBottom = 20f)
+        val open = MonitorLayoutPolicy.fieldMonitor(673f, 841f, safeTop = 24f, safeBottom = 20f)
+        repeat(2) {
+            assertEquals(open, MonitorLayoutPolicy.fieldMonitor(673f, 841f, safeTop = 24f, safeBottom = 20f))
+            assertEquals(closed, MonitorLayoutPolicy.fieldMonitor(412f, 915f, safeTop = 24f, safeBottom = 20f))
+        }
+        assertFalse(MonitorLayoutPolicy.isLargeScreen(Float.NaN, 900f))
+        assertFalse(MonitorLayoutPolicy.isLargeScreen(Float.POSITIVE_INFINITY, 900f))
+    }
+
     /** Six or fewer values keep the two-row band; tablets and landscape keep one row at any count. */
     @Test
     fun valueCountChangesOnlyAPortraitPhoneWithMoreThanTwoRows() {
@@ -133,6 +170,43 @@ class MonitorLayoutPolicyTest {
         assertEquals(base.values.maxY, nine.values.maxY, .01f)
         assertEquals(base.system, nine.system)
         assertEquals(base.record, nine.record)
+    }
+
+    /**
+     * S13-022: the camera values size grows or shrinks only the values band, on its bottom edge;
+     * the record button, system bar and status row keep their place and size. Out-of-range sizes
+     * clamp to 70 and 160%. Same table as Swift `FieldMonitorLayoutTests`.
+     */
+    @Test
+    fun cameraValuesSizeScalesOnlyTheValuesBand() {
+        for ((width, height) in listOf(393f to 852f, 852f to 393f, 820f to 1180f, 1180f to 820f)) {
+            val base = MonitorLayoutPolicy.fieldMonitor(width, height, safeTop = 59f, safeBottom = 34f)
+            assertEquals(1f, base.interfaceScale)
+            assertEquals(base,
+                MonitorLayoutPolicy.fieldMonitor(width, height, safeTop = 59f, safeBottom = 34f, interfaceScale = 1f))
+            for (scale in listOf(.7f, 1.25f, 1.6f)) {
+                val scaled = MonitorLayoutPolicy.fieldMonitor(width, height, safeTop = 59f, safeBottom = 34f,
+                    interfaceScale = scale)
+                val label = "${width}x$height $scale"
+                assertEquals(base.values.height * scale, scaled.values.height, .01f, label)
+                assertEquals(base.values.maxY, scaled.values.maxY, .01f, label)
+                assertEquals(base.values.width, scaled.values.width, label)
+                assertEquals(base.record, scaled.record, label)
+                assertEquals(base.system, scaled.system, label)
+                assertEquals(base.status, scaled.status, label)
+                assertEquals(base.settings, scaled.settings, label)
+                if (scaled.portrait) {
+                    for (rect in listOf(scaled.assists, scaled.stick, scaled.aspectToggle)) {
+                        assertTrue(rect.maxY <= scaled.values.y + .01f, label)
+                    }
+                }
+            }
+        }
+        assertEquals(1.6f, MonitorLayoutPolicy.fieldMonitor(393f, 852f, interfaceScale = 3f).interfaceScale)
+        assertEquals(.7f, MonitorLayoutPolicy.fieldMonitor(393f, 852f, interfaceScale = .1f).interfaceScale)
+        assertEquals(1f, MonitorLayoutPolicy.fieldMonitor(393f, 852f, interfaceScale = Float.NaN).interfaceScale)
+        assertEquals(0f,
+            MonitorLayoutPolicy.fieldMonitor(393f, 852f, showsValues = false, interfaceScale = 1.6f).values.height)
     }
 
     @Test

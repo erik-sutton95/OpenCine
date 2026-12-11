@@ -42,6 +42,8 @@ public final class MonitorTrafficLightsPreferenceStore {
     public var scale: Double
     public var position: MonitorScopeStoredCenter?
     public var positionPortrait: MonitorScopeStoredCenter?
+    /// What LIGHTS draws: lamps, posts or both (#470).
+    public var display: MonitorTrafficLightsDisplay = .both
 
     public init(storage: UserDefaults, key: String, histogram: MonitorScopePanelStore<MonitorHistogramOptions>) {
         precondition(!key.isEmpty)
@@ -51,6 +53,7 @@ public final class MonitorTrafficLightsPreferenceStore {
             compensation = snapshot.compensation
             scale = min(max(snapshot.scale, 0.6), 1.6)
             position = snapshot.position; positionPortrait = snapshot.positionPortrait
+            display = snapshot.display ?? .both
         } else {
             compensation = histogram.options.crushClipCompensation
             scale = 1; position = nil; positionPortrait = nil
@@ -59,7 +62,7 @@ public final class MonitorTrafficLightsPreferenceStore {
     }
     public func persist() {
         let snapshot = MonitorTrafficLightsOptions(compensation: compensation, scale: min(max(scale, 0.6), 1.6),
-            position: position, positionPortrait: positionPortrait)
+            position: position, positionPortrait: positionPortrait, display: display)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         storage.set(data, forKey: key)
     }

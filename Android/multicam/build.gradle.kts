@@ -26,3 +26,8 @@ dependencies {
     testImplementation(testFixtures(project(":core")))
     testImplementation(libs.kotlin.test.junit)
 }
+
+// The rule vectors the Swift multicam engine reads too (`Fixtures/multicam-timecode-jam.tsv`).
+tasks.withType<Test>().configureEach {
+    systemProperty("opencine.fixtures", rootProject.projectDir.resolve("../Fixtures").absolutePath)
+}

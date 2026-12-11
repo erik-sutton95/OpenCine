@@ -806,3 +806,40 @@ extension Data {
         return try JSONSerialization.data(withJSONObject: object)
     }
 }
+
+/// A connect attempt that never held the camera: one incident, finalized at once.
+@Suite struct FeedIncidentConnectFailureRecorderTests {
+    @Test func aFailedConnectIsOneExhaustedIncidentCarryingItsClass() throws {
+        var recorder = FeedIncidentRecorder(makeIncidentID: { "inc-connect" })
+        _ = recorder.beginSession(Fixture.context())
+
+        let recorded = recorder.noteConnectFailure(now: 3, failure: .busy)
+        let job = try #require(recorded)
+
+        #expect(job.reason == .outcome)
+        #expect(job.bundle.header.kind == .connectFailed)
+        #expect(job.bundle.header.failingStage == .packet)
+        #expect(job.bundle.header.outcome == .exhausted)
+        #expect(job.bundle.header.errorClass == "busy")
+        #expect(job.bundle.header.endedAtMonotonic == 3)
+        #expect(FeedIncidentExport.envelope(from: job.bundle).grouping.errorClass == "busy")
+    }
+
+    @Test func noSessionOrAnOpenIncidentRecordsNothing() {
+        var bare = FeedIncidentRecorder()
+        #expect(bare.noteConnectFailure(now: 1, failure: .timeout) == nil)
+
+        var busy = FeedIncidentRecorder()
+        _ = busy.beginSession(Fixture.context())
+        _ = busy.noteConnectFailure(now: 1, failure: .timeout)
+        #expect(busy.noteConnectFailure(now: 2, failure: .timeout) == nil)
+    }
+
+    @Test func theVocabularyIsClosedAndStable() {
+        #expect(
+            FeedIncidentConnectFailure.allCases.map(\.rawValue) == [
+                "rejectedInitiator", "busy", "connectionClosed", "timeout", "pairingUnavailable",
+                "savedProfileRequired", "unreachable", "cameraSilent", "refused", "other",
+            ])
+    }
+}
