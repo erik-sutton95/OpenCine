@@ -305,6 +305,12 @@ public enum class CameraControl {
 
     /** Movie tone (colour) of the active codec, such as `"N-Log"`; Swift picks the property. */
     MOVIE_TONE,
+
+    /** Video exposure compensation, such as `"+0.7"` (`MovieExposureBiasCompensation` 0xD1AB). */
+    EXPOSURE_COMPENSATION,
+
+    /** Photo exposure compensation, such as `"−1.3"` (`ExposureBiasCompensation` 0x5010). */
+    STILL_EXPOSURE_COMPENSATION,
 }
 
 /** Progress of a still release as reported by polling after the release op. */
@@ -474,6 +480,10 @@ public data class CameraControlCapabilities(
      * Compressed/Uncompressed pair and reject the modern trio, so this must come from the body.
      */
     val rawCompressions: List<String> = emptyList(),
+    /** Video EV labels low to high: the body's list, or its step ladder when it lists none. */
+    val exposureCompensations: List<String> = emptyList(),
+    /** Photo EV labels low to high, the same way. */
+    val stillExposureCompensations: List<String> = emptyList(),
     /**
      * Bit depths behind the [codecs] rows. Present only for codecs the body advertises at more
      * than one depth; the Swift core makes that call ([PTPCameraCodecFamily]), so a depth button
@@ -538,6 +548,8 @@ public data class CameraControlCapabilities(
             CameraControl.VIBRATION_REDUCTION -> vibrationReduction
             CameraControl.ELECTRONIC_VR -> electronicVr
             CameraControl.MOVIE_TONE -> if (movieToneEditable) movieTones else emptyList()
+            CameraControl.EXPOSURE_COMPENSATION -> exposureCompensations
+            CameraControl.STILL_EXPOSURE_COMPENSATION -> stillExposureCompensations
             else -> emptyList()
         }
 }
@@ -662,8 +674,10 @@ public data class CameraPropertySnapshot(
     val meteringMode: String? = null,
     /** Flash mode label. */
     val flashMode: String? = null,
-    /** Exposure-compensation label. */
+    /** Photo exposure-compensation label (`ExposureBiasCompensation` 0x5010). */
     val exposureBias: String? = null,
+    /** Video exposure-compensation label (`MovieExposureBiasCompensation` 0xD1AB). */
+    val movieExposureBias: String? = null,
     /** Frames remaining on the active card in photo mode. */
     val shotsRemaining: Int? = null,
     /** Photo sensor-crop (image area) label, such as `FX` or `16:9`. */

@@ -382,6 +382,8 @@ private val CameraControl.nativeSelector: Int
             CameraControl.STILL_USER_MODE_PROGRAM -> 35
             CameraControl.STILL_PICTURE_CONTROL -> 36
             CameraControl.MOVIE_TONE -> 37
+            CameraControl.EXPOSURE_COMPENSATION -> 38
+            CameraControl.STILL_EXPOSURE_COMPENSATION -> 39
         }
 
 /**

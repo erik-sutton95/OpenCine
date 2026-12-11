@@ -204,6 +204,12 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case exposureTime = 0x500D
     case exposureIndex = 0x500F
     case exposureBiasCompensation = 0x5010
+    /// Video exposure compensation (`MovieExposureBiasCompensation`, INT16 EV x 1000, +3 to -3 EV).
+    /// Photo uses 0x5010; the ZR refuses each on the other side (Nikon MTP spec (ZR)).
+    case movieExposureBiasCompensation = 0xD1AB
+    /// The body's exposure step (`ExposureEVStep`, UINT8): 2 = 1/3, 3 = 1/2, 6 = 1 step with 1/3
+    /// step compensation (Nikon MTP spec (ZR)).
+    case exposureEVStep = 0xD056
     /// Release / drive mode (`PTP_DPC_StillCaptureMode`).
     case stillCaptureMode = 0x5013
     case burstNumber = 0x5018

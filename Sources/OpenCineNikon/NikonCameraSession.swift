@@ -28,6 +28,9 @@ public struct NikonControlFacts: Equatable, Sendable {
     /// Actual descriptor choices for active movie shutter and aperture, excluding UI fallbacks.
     public var shutterLabels: [String] = []
     public var apertureLabels: [String] = []
+    /// The video EV values the body lists (0xD1AB descriptor), low to high; empty until read,
+    /// when the body's step ladder stands in (`NikonExposureCompensation.options`).
+    public var exposureCompensationLabels: [String] = []
     /// The live-view header's running timecode, frames included. `nil` while the body's header
     /// says timecode is off or no header has been read: never a frozen counter.
     public var timecode: CameraTimecode?
@@ -39,8 +42,9 @@ public struct NikonControlFacts: Equatable, Sendable {
         reported: PTPCameraPropertySnapshot = PTPCameraPropertySnapshot(), recording: Bool? = nil,
         whiteBalancePresets: [String] = [], connection: ConnectionState = .ready,
         shutterLabels: [String] = [], apertureLabels: [String] = [], timecode: CameraTimecode? = nil,
-        storage: PTPStorageInfo? = nil
+        storage: PTPStorageInfo? = nil, exposureCompensationLabels: [String] = []
     ) {
+        self.exposureCompensationLabels = exposureCompensationLabels
         self.holdsControl = holdsControl
         self.liveViewReady = liveViewReady
         self.reported = reported
@@ -67,6 +71,8 @@ public enum NikonControlSetting: Sendable, Equatable {
     case whiteBalance
     case shutter
     case aperture
+    /// Video exposure compensation (0xD1AB).
+    case exposureCompensation
 
     /// The common capability/editor key, distinct from the Nikon wire property family.
     public var key: SettingKey {
@@ -75,6 +81,7 @@ public enum NikonControlSetting: Sendable, Equatable {
         case .whiteBalance: .whiteBalance
         case .shutter: .shutter
         case .aperture: .aperture
+        case .exposureCompensation: .exposureCompensation
         }
     }
 
@@ -85,6 +92,7 @@ public enum NikonControlSetting: Sendable, Equatable {
         case .whiteBalance: .whiteBalanceKelvin
         case .shutter: .shutter
         case .aperture: .iris
+        case .exposureCompensation: .exposureCompensation
         }
     }
 }
@@ -622,6 +630,36 @@ public final class NikonCameraSession: CameraSession {
         ]
             + NikonExposureSettings.descriptors(
                 reported, shutterLabels: facts.shutterLabels, apertureLabels: facts.apertureLabels)
+            + exposureCompensationDescriptors(facts)
+    }
+
+    /// Video EV, once the body reports it: the body's list (or its step ladder), greyed in M
+    /// with manual ISO, where it changes nothing. Photo chrome writes the stills property, which
+    /// is outside this slice.
+    static func exposureCompensationDescriptors(_ facts: NikonControlFacts) -> [SettingDescriptor] {
+        let reported = facts.reported
+        guard reported.movieExposureBias != nil else { return [] }
+        let photography = StillCapturePolicy.prefersPhotographyChrome(
+            selector: reported.captureSelector)
+        let codec = reported.fileType ?? ""
+        let isoAutoActive = reported.isoAuto.map { _ in
+            ISOPickerPolicy.isAutoISOActive(isoAuto: reported.isoAuto, codec: codec)
+        }
+        let choices = NikonExposureCompensation.options(
+            advertised: facts.exposureCompensationLabels, evStep: reported.exposureEVStep,
+            photography: false
+        ).compactMap { NikonExposureCompensation.stops(label: $0) }
+            .map(SettingValue.exposureCompensation)
+        let greyed =
+            photography
+            || NikonExposureCompensation.unavailability(
+                mode: reported.exposureMode, userModeProgram: reported.userModeProgram,
+                isoAutoActive: isoAutoActive) != nil
+        return [
+            SettingDescriptor(
+                .exposureCompensation, domain: SettingDomain(choices: choices),
+                availability: greyed ? .unavailable(.mode) : .available)
+        ]
     }
 
     /// The setting and label the app's write encoder takes for a common value.
@@ -636,6 +674,8 @@ public final class NikonCameraSession: CameraSession {
             NikonExposureSettings.label(value).map { (.shutter, $0) }
         case .aperture:
             NikonExposureSettings.label(value).map { (.aperture, $0) }
+        case .exposureCompensation(let stops):
+            NikonExposureCompensation.label(stops: stops).map { (.exposureCompensation, $0) }
         default: nil
         }
     }
@@ -652,6 +692,8 @@ public final class NikonCameraSession: CameraSession {
                 ?? whiteBalance(preset: label)
         case .shutter: NikonExposureSettings.shutter(label)
         case .aperture: NikonExposureSettings.aperture(label)
+        case .exposureCompensation:
+            NikonExposureCompensation.stops(label: label).map(SettingValue.exposureCompensation)
         }
     }
 
@@ -684,9 +726,13 @@ public final class NikonCameraSession: CameraSession {
             ? reported.wbKelvin.map { .whiteBalance(.kelvin(Int($0))) }
             : wbMode.map(whiteBalance(preset:))
         // Photo chrome reports the stills ISO, which is not this slice's movie ISO setting.
+        let exposureCompensation =
+            reported.movieExposureBias.flatMap { NikonExposureCompensation.stops(label: $0) }
+            .map(SettingValue.exposureCompensation)
         return [
             .iso: photography ? nil : iso, .whiteBalance: whiteBalance,
             .frameRate: frameRate(reported).map(SettingValue.frameRate),
+            .exposureCompensation: photography ? nil : exposureCompensation,
         ]
             .merging(NikonExposureSettings.reported(reported)) { _, exposure in exposure }
     }

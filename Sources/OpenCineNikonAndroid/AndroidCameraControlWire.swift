@@ -30,6 +30,8 @@ enum AndroidCameraControl: Hashable, Sendable {
     case electronicVR
     /// Movie tone (SDR / HLG / N-Log) of the active codec; the session picks its property.
     case movieTone
+    /// Video exposure compensation (0xD1AB), labels such as "+0.7".
+    case exposureCompensation
     // Stills / photo-mode controls (photography pickers; the movie controls
     // above stay untouched in photo mode; iOS `CameraPicker.isStillPicker`).
     case stillISO
@@ -47,6 +49,8 @@ enum AndroidCameraControl: Hashable, Sendable {
     case stillRawCompression
     case stillUserModeProgram
     case stillPictureControl
+    /// Photo exposure compensation (0x5010).
+    case stillExposureCompensation
 
     /// Whether this is one of the photography (stills) controls. Stills writes follow the iOS
     /// pattern: fixed shared-core ladders encoded by label, the body as the final authority;
@@ -55,7 +59,8 @@ enum AndroidCameraControl: Hashable, Sendable {
         switch self {
         case .stillISO, .stillISOAuto, .stillShutter, .stillIris, .stillDrive, .stillFocusMode,
             .stillFocusArea, .stillFocusSubject, .stillMeter, .stillImageArea, .stillImageSize,
-            .stillQuality, .stillRawCompression, .stillUserModeProgram, .stillPictureControl:
+            .stillQuality, .stillRawCompression, .stillUserModeProgram, .stillPictureControl,
+            .stillExposureCompensation:
             true
         default:
             false
@@ -65,9 +70,11 @@ enum AndroidCameraControl: Hashable, Sendable {
     /// Whether a write must match the active Swift-owned capability snapshot.
     /// Exposure mode remains the one iOS-parity control whose fixed program labels are owned by
     /// the shared decoder rather than a body descriptor; the stills set mirrors iOS's
-    /// label-encoded writes with the body as authority.
+    /// label-encoded writes with the body as authority. So does exposure compensation: the
+    /// encoder accepts only steps a body lists, and the body refuses a value outside its step.
     var requiresCapabilityValidation: Bool {
-        self != .exposureMode && self != .isoAuto && !isStillControl
+        self != .exposureMode && self != .isoAuto && self != .exposureCompensation
+            && !isStillControl
     }
 
     /// When the capability domain is still empty (descriptor bootstrap pending, or
@@ -79,7 +86,8 @@ enum AndroidCameraControl: Hashable, Sendable {
         switch self {
         case .iso, .isoAuto, .shutter, .iris, .whiteBalance, .focusMode, .focusArea, .focusSubject,
             .exposureMode, .audioSensitivity, .audioInput, .windFilter, .attenuator,
-            .audio32BitFloat, .shutterMode, .shutterLock, .vibrationReduction, .baseISO:
+            .audio32BitFloat, .shutterMode, .shutterLock, .vibrationReduction, .baseISO,
+            .exposureCompensation:
             // baseISO: the capture-bar dual-base tabs always send Low/High; encode when the
             // active codec is dual-base even if the MovieBaseISO descriptor has not landed.
             true
@@ -125,6 +133,8 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .stillRawCompression: .stillRawCompression
         case .stillUserModeProgram: .stillUserModeProgram
         case .stillPictureControl: .stillPictureControl
+        case .exposureCompensation: .exposureCompensation
+        case .stillExposureCompensation: .stillExposureCompensation
         case .baseISO, .shutterMode, .shutterLock, .whiteBalanceTint,
             .vibrationReduction, .electronicVR, .movieTone, .stillISOAuto, .stillImageArea:
             // stillISOAuto / stillImageArea are session-local byte writes (no
@@ -167,6 +177,8 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .stillRawCompression: self = .stillRawCompression
         case .stillUserModeProgram: self = .stillUserModeProgram
         case .stillPictureControl: self = .stillPictureControl
+        case .exposureCompensation: self = .exposureCompensation
+        case .stillExposureCompensation: self = .stillExposureCompensation
         case .stillFlash:
             return nil
         }
@@ -220,6 +232,8 @@ enum AndroidCameraControlWire {
         case 35: return .stillUserModeProgram
         case 36: return .stillPictureControl
         case 37: return .movieTone
+        case 38: return .exposureCompensation
+        case 39: return .stillExposureCompensation
         default: return nil
         }
     }

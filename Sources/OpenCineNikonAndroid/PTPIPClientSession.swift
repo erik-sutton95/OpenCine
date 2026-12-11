@@ -299,6 +299,10 @@ private struct AndroidRawControlCatalog: Sendable {
     /// Movie tones each per-codec tone property offers (`NikonMovieToneCapability`).
     var movieTones: [PTPPropertyCode: [NikonMovieTone]] = [:]
     var rawCompressions: [AndroidRawControlMode<UInt8>] = []
+    /// EV labels each side lists (`NikonExposureCompensation`), kept across a side that rejects
+    /// its describe so the last read list survives a photo/video switch.
+    var exposureCompensations: [String] = []
+    var stillExposureCompensations: [String] = []
 
     func capabilities(
         properties: PTPCameraPropertySnapshot,
@@ -465,6 +469,12 @@ private struct AndroidRawControlCatalog: Sendable {
             meteringModes: meteringModes.map(\.label),
             pictureControls: pictureControls.map(\.label),
             rawCompressions: rawCompressions.map(\.label),
+            exposureCompensations: NikonExposureCompensation.options(
+                advertised: exposureCompensations, evStep: properties.exposureEVStep,
+                photography: false),
+            stillExposureCompensations: NikonExposureCompensation.options(
+                advertised: stillExposureCompensations, evStep: properties.exposureEVStep,
+                photography: true),
             codecBitDepths: codecBitDepthWireEntries,
             codecBitDepth: currentCodecBitDepthLabel(properties.fileType),
             movieTones: movieToneChoices(properties).colors.map(\.label),
@@ -1892,9 +1902,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
             case .operationRejected, .unsupportedProperty:
                 // A per-codec movie tone property is optional: a body without it keeps the tone
                 // unknown and must not degrade the whole refresh. So is UserMode, which only a
-                // body with U banks has.
+                // body with U banks has, and video exposure compensation, which older bodies lack.
                 return NikonMovieToneCapability.toneProperties.contains(property)
-                    || property == .userMode
+                    || property == .userMode || property == .movieExposureBiasCompensation
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
@@ -2023,6 +2033,8 @@ public final class PTPIPClientSession: @unchecked Sendable {
             refreshAndroidRawCompressionDescriptor,
             // Per-codec movie tone: bodies without these properties reject the describe.
             refreshAndroidMovieToneDescriptors,
+            // Exposure compensation: the ZR rejects each side's property on the other side.
+            refreshAndroidExposureCompensationDescriptors,
         ]
         var result: AndroidCameraPropertyRefreshResult = .accepted
         for refresh in refreshers {
@@ -2330,6 +2342,34 @@ public final class PTPIPClientSession: @unchecked Sendable {
             }
             let offered = NikonMovieToneCapability.tones(fromEnum: raw)
             if !offered.isEmpty { tones[property] = offered }
+        }
+    }
+
+    /// The EV values each side lists (0xD1AB video, 0x5010 photo), low to high, and the body's
+    /// step (0xD056) for the ladder of a side that lists none. Each read is optional: the ZR
+    /// refuses the photo property in video and the video one in photo, and older bodies lack them.
+    private func refreshAndroidExposureCompensationDescriptors() throws {
+        for photography in [false, true] {
+            let property = NikonExposureCompensation.property(photography: photography)
+            let labels: [String]
+            do {
+                labels = NikonExposureCompensation.labels(
+                    advertised: try descriptorEnumValues(property, valueByteCount: 2)
+                        .map { Int16(truncatingIfNeeded: $0) })
+            } catch let error as PTPIPClientSessionError
+                where androidDescriptorResult(for: error) == .unsupported
+            {
+                continue
+            }
+            if photography {
+                androidControlCatalog.stillExposureCompensations = labels
+            } else {
+                androidControlCatalog.exposureCompensations = labels
+            }
+        }
+        if let step = try? readProperty(.exposureEVStep) {
+            androidPropertySnapshot = androidPropertySnapshot.applying(
+                property: .exposureEVStep, data: step)
         }
     }
 
@@ -3150,7 +3190,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
             }
         }
         switch control {
-        case .iso, .isoAuto, .focusMode:
+        case .iso, .isoAuto, .focusMode, .exposureCompensation, .stillExposureCompensation:
             return sharedControlWrites(control, label: label)
         case .shutter:
             if let write = shutterDescriptorWrite(label: label) {
@@ -3425,8 +3465,8 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .vibrationReduction: capabilities.vibrationReduction
         case .electronicVR: capabilities.electronicVR
         case .movieTone: capabilities.movieToneEditable ? capabilities.movieTones : []
-        case .exposureMode: []
-        case .stillISO, .stillISOAuto, .stillShutter, .stillIris, .stillDrive,
+        case .exposureMode, .exposureCompensation: []
+        case .stillExposureCompensation, .stillISO, .stillISOAuto, .stillShutter, .stillIris, .stillDrive,
             .stillFocusMode, .stillFocusArea, .stillFocusSubject, .stillMeter,
             .stillImageArea, .stillImageSize, .stillQuality, .stillRawCompression,
             .stillUserModeProgram, .stillPictureControl:

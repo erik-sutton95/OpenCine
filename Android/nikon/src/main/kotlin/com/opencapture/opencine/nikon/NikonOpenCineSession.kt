@@ -446,7 +446,10 @@ class NikonOpenCineSession(
 
         /** Movie controls offered through the common seam; stills retain their typed adapter. */
         val CONTROLS: Set<CameraControl> =
-            setOf(CameraControl.ISO, CameraControl.WHITE_BALANCE, CameraControl.SHUTTER, CameraControl.IRIS)
+            setOf(
+                CameraControl.ISO, CameraControl.WHITE_BALANCE, CameraControl.SHUTTER, CameraControl.IRIS,
+                CameraControl.EXPOSURE_COMPENSATION,
+            )
 
         /**
          * Movie exposure, white balance and record, admitting exactly what the Swift core's
@@ -494,7 +497,38 @@ class NikonOpenCineSession(
                 SettingDescriptor(SettingKey.RECORDING),
                 // The movie rate is a common read-only observation; the format picker stays native.
                 SettingDescriptor(SettingKey.FRAME_RATE, access = SettingAccess.READ_ONLY),
-            ) + NikonExposureSettings.descriptors(properties)
+            ) + NikonExposureSettings.descriptors(properties) + exposureCompensationDescriptors(properties, codec)
+        }
+
+        /**
+         * Video EV, once the body reports it (Swift `exposureCompensationDescriptors`): the body's
+         * list or its step ladder from the core, greyed in M with manual ISO, where it changes
+         * nothing. Photo chrome writes the stills property, which is outside this slice.
+         */
+        private fun exposureCompensationDescriptors(
+            properties: CameraPropertySnapshot,
+            codec: String,
+        ): List<SettingDescriptor> {
+            if (properties.movieExposureBias == null) return emptyList()
+            val photography = properties.captureSelector.equals("photo", ignoreCase = true)
+            val isoAutoActive = properties.isoAuto?.let { IsoPickerPolicy.isAutoISOActive(it, codec) }
+            val choices =
+                properties.controlCapabilities.exposureCompensations.mapNotNull { label ->
+                    settingValue(CameraControl.EXPOSURE_COMPENSATION, label)
+                }
+            val greyed =
+                photography ||
+                    NikonExposureCompensation.unavailability(
+                        properties.exposureMode, properties.userModeProgram, isoAutoActive,
+                    ) != null
+            return listOf(
+                SettingDescriptor(
+                    SettingKey.EXPOSURE_COMPENSATION,
+                    domain = SettingDomain(choices),
+                    availability =
+                        if (greyed) Availability.Unavailable(UnavailableReason.Mode) else Availability.Available,
+                ),
+            )
         }
 
         /** The common value for a monitor label, or `null` outside this slice. */
@@ -504,6 +538,8 @@ class NikonOpenCineSession(
                 CameraControl.WHITE_BALANCE -> SettingValue.WhiteBalance(whiteBalance(label))
                 CameraControl.SHUTTER -> NikonExposureSettings.shutter(label)
                 CameraControl.IRIS -> NikonExposureSettings.aperture(label)
+                CameraControl.EXPOSURE_COMPENSATION ->
+                    NikonExposureCompensation.stops(label)?.let { SettingValue.ExposureCompensation(it) }
                 else -> null
             }
 
@@ -522,6 +558,8 @@ class NikonOpenCineSession(
                     ?.let { CameraControl.SHUTTER to it }
                 is SettingValue.Aperture -> NikonExposureSettings.label(value, properties?.controlCapabilities?.advertisedIrisValues.orEmpty())
                     ?.let { CameraControl.IRIS to it }
+                is SettingValue.ExposureCompensation ->
+                    NikonExposureCompensation.label(value.stops)?.let { CameraControl.EXPOSURE_COMPENSATION to it }
                 else -> null
             }
 
@@ -555,10 +593,14 @@ class NikonOpenCineSession(
                 } else {
                     mode?.let { SettingValue.WhiteBalance(whiteBalance(it)) }
                 }
+            val exposureCompensation =
+                properties.movieExposureBias?.let(NikonExposureCompensation::stops)
+                    ?.let { SettingValue.ExposureCompensation(it) }
             return mapOf(
                 SettingKey.ISO to iso,
                 SettingKey.WHITE_BALANCE to whiteBalance,
                 SettingKey.FRAME_RATE to frameRate(properties)?.let { SettingValue.FrameRate(it) },
+                SettingKey.EXPOSURE_COMPENSATION to if (photography) null else exposureCompensation,
             ) + NikonExposureSettings.reported(properties)
         }
 

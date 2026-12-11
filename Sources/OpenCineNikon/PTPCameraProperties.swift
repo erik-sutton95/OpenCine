@@ -40,6 +40,10 @@ public enum PTPCameraControl: Equatable, Sendable {
     case stillFocusSubject
     case stillUserModeProgram
     case stillPictureControl
+    /// Video exposure compensation (`MovieExposureBiasCompensation` 0xD1AB).
+    case exposureCompensation
+    /// Photo exposure compensation (`ExposureBiasCompensation` 0x5010).
+    case stillExposureCompensation
 }
 
 extension PTPPropertyCode {
@@ -70,6 +74,8 @@ extension PTPPropertyCode {
         // The program a U bank runs: it decides who owns ISO, shutter and iris in video too
         // (`NikonExposureProgram.effective`). Bodies without U banks do not advertise it.
         .userMode,
+        // Video exposure compensation (the photo poll reads 0x5010); older bodies lack it.
+        .movieExposureBiasCompensation,
         .exposureIndicateStatus,
         .exposureIndicateLightup,
         .batteryLevel,
@@ -411,6 +417,13 @@ public struct PTPCameraPropertyWrite: Equatable, Sendable {
             }
             return PTPCameraPropertyWrite(
                 property: .activePicCtrlItem, data: Data(ByteCoding.uint16LE(code)))
+        case .exposureCompensation, .stillExposureCompensation:
+            // INT16, EV x 1000 with thirds as 333 / 666 (`NikonExposureCompensation`).
+            guard let raw = NikonExposureCompensation.raw(label: label) else { return nil }
+            return PTPCameraPropertyWrite(
+                property: NikonExposureCompensation.property(
+                    photography: control == .stillExposureCompensation),
+                data: Data(ByteCoding.uint16LE(UInt16(bitPattern: raw))))
         case .codec, .resolution:
             // Label-based encoding is intentionally unsupported: the picker writes the camera's
             // exact advertised raw value directly via `screenSize(raw:)` / `fileType(raw:)`
@@ -1676,6 +1689,11 @@ extension PTPCameraPropertyDecoders {
     /// enumerates these properties — not just the ZR.
     public static func optionLabels(for property: PTPPropertyCode, rawValues: [UInt32]) -> [String]
     {
+        if property == .exposureBiasCompensation || property == .movieExposureBiasCompensation {
+            // A scale, not a function list: low to high whatever order the body sends (INT16).
+            return NikonExposureCompensation.labels(
+                advertised: rawValues.map { Int16(truncatingIfNeeded: $0) })
+        }
         var seen = Set<String>()
         return rawValues.compactMap { raw -> String? in
             let label: String
@@ -1842,11 +1860,15 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         evIndicatorLit: Bool? = nil,
         movieTones: [PTPPropertyCode: NikonMovieTone] = [:],
         stillsCardShots: Int? = nil,
-        movieRecProhibition: UInt32? = nil
+        movieRecProhibition: UInt32? = nil,
+        movieExposureBias: String? = nil,
+        exposureEVStep: UInt8? = nil
     ) {
         self.movieTones = movieTones
         self.stillsCardShots = stillsCardShots
         self.movieRecProhibition = movieRecProhibition
+        self.movieExposureBias = movieExposureBias
+        self.exposureEVStep = exposureEVStep
         self.iso = iso
         self.baseISO = baseISO
         self.isoAuto = isoAuto
@@ -2008,6 +2030,12 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     /// MovieRecProhibitionCondition (`0xD0A4`) as last read during live view; 0 allows recording.
     /// `NikonRecordProhibition` decodes it per body. Nil until read.
     public let movieRecProhibition: UInt32?
+    /// Video exposure compensation (`MovieExposureBiasCompensation` 0xD1AB) as a label ("+0.7");
+    /// photo's is `exposureBias` (0x5010). Nil until read or when the value is not a step.
+    public let movieExposureBias: String?
+    /// The body's exposure step (`ExposureEVStep` 0xD056): 2 thirds, 3 halves, 6 whole steps with
+    /// thirds compensation. Only the EV ladder of a body that lists no values reads it.
+    public let exposureEVStep: UInt8?
     /// Photo image area (sensor crop) from `CaptureAreaCrop`.
     public let imageArea: StillImageArea?
     /// NEF (RAW) recording compression from `RawCompressionType`.
@@ -2121,6 +2149,12 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         case .movieRecProhibitionCondition where bytes.count >= 4:
             // UINT32 bit field; only defined while live view runs (Nikon MTP spec).
             return replacing(movieRecProhibition: ByteCoding.readUInt32LE(bytes, at: 0))
+        case .movieExposureBiasCompensation where bytes.count >= 2:
+            return replacing(
+                movieExposureBias: NikonExposureCompensation.label(
+                    raw: Int16(bitPattern: ByteCoding.readUInt16LE(bytes, at: 0))))
+        case .exposureEVStep where bytes.count >= 1:
+            return replacing(exposureEVStep: bytes[0])
         case .focalLength where bytes.count >= 4:
             return replacing(
                 focalLength: PTPCameraPropertyDecoders.focalLengthMillimeters(
@@ -2322,7 +2356,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         clearsStillToneMode: Bool = false,
         movieTone: (property: PTPPropertyCode, tone: NikonMovieTone?)? = nil,
         stillsCardShots: Int?? = nil,
-        movieRecProhibition: UInt32? = nil
+        movieRecProhibition: UInt32? = nil,
+        movieExposureBias: String? = nil,
+        exposureEVStep: UInt8? = nil
     ) -> PTPCameraPropertySnapshot {
         var tones = movieTones
         if let movieTone { tones[movieTone.property] = movieTone.tone }
@@ -2381,7 +2417,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             evIndicatorLit: evIndicatorLit ?? self.evIndicatorLit,
             movieTones: tones,
             stillsCardShots: stillsCardShots ?? self.stillsCardShots,
-            movieRecProhibition: movieRecProhibition ?? self.movieRecProhibition
+            movieRecProhibition: movieRecProhibition ?? self.movieRecProhibition,
+            movieExposureBias: movieExposureBias ?? self.movieExposureBias,
+            exposureEVStep: exposureEVStep ?? self.exposureEVStep
         )
     }
 

@@ -1478,7 +1478,7 @@ final class FakeZRServer: @unchecked Sendable {
             1
         case .movieFileType, .movieShutterAngle, .movieShutterSpeed:
             4
-        case .primarySlot, .activeSlot:
+        case .primarySlot, .activeSlot, .movieExposureBiasCompensation, .exposureBiasCompensation:
             2
         default:
             nil

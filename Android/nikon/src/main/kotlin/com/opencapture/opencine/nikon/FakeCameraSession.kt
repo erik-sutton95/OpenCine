@@ -139,6 +139,10 @@ public class FakeCameraSession(
                     }
                     next.withDemoMovieTones()
                 }
+            CameraControl.EXPOSURE_COMPENSATION ->
+                mutableProperties.update { it.copy(movieExposureBias = label) }
+            CameraControl.STILL_EXPOSURE_COMPENSATION ->
+                mutableProperties.update { it.copy(exposureBias = label) }
             CameraControl.MOVIE_TONE ->
                 mutableProperties.update {
                     if (!it.controlCapabilities.movieToneEditable || label !in it.controlCapabilities.movieTones) {

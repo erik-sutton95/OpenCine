@@ -365,6 +365,8 @@ extension PTPCameraPropertySnapshot {
             CameraValue(label: "ISO", value: iso.map(String.init) ?? "—"),
             CameraValue(label: "SHUTTER", value: shutterSpeed ?? "—"),
             CameraValue(label: "IRIS", value: fNumber ?? "—"),
+            // Exposure compensation (0x5010), the photo EV chip (OpenCine #434).
+            CameraValue(label: "EV", value: exposureBias ?? CameraDisplayState.unavailableValue),
             CameraValue(label: "DRIVE", value: compactDriveLabel ?? "—"),
             // Stills AF mode (`StillFocusMode` / `FocusMode`), never the movie leftover.
             // The movie field here is how the capture bar showed AF-F or "—" while the

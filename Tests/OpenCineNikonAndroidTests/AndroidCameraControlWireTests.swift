@@ -44,7 +44,19 @@ struct AndroidCameraControlWireTests {
         #expect(AndroidCameraControlWire.control(selector: 36) == .stillPictureControl)
         #expect(AndroidCameraControlWire.control(selector: -1) == nil)
         #expect(AndroidCameraControlWire.control(selector: 37) == .movieTone)
-        #expect(AndroidCameraControlWire.control(selector: 38) == nil)
+        #expect(AndroidCameraControlWire.control(selector: 38) == .exposureCompensation)
+        #expect(AndroidCameraControlWire.control(selector: 39) == .stillExposureCompensation)
+        #expect(AndroidCameraControlWire.control(selector: 40) == nil)
+    }
+
+    /// OpenCine #434: EV writes the side's own property, encoded by the shared core; the body's
+    /// list is the authority, so no descriptor domain gates the write.
+    @Test func exposureCompensationEncodesEachSidesProperty() {
+        #expect(AndroidCameraControl.exposureCompensation.sharedControl == .exposureCompensation)
+        #expect(AndroidCameraControl.stillExposureCompensation.sharedControl == .stillExposureCompensation)
+        #expect(!AndroidCameraControl.exposureCompensation.requiresCapabilityValidation)
+        #expect(AndroidCameraControl.stillExposureCompensation.isStillControl)
+        #expect(AndroidCameraControl(.exposureCompensation) == .exposureCompensation)
     }
 
     @Test func photoModeSeedsAndPollsTheStillsPropertySet() {

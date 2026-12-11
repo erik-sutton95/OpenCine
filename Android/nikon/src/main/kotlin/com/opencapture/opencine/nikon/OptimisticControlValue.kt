@@ -74,6 +74,8 @@ fun CameraPropertySnapshot.withOptimisticControlValue(
         CameraControl.STILL_USER_MODE_PROGRAM -> copy(userModeProgram = label)
         CameraControl.STILL_PICTURE_CONTROL -> copy(pictureControl = label)
         CameraControl.MOVIE_TONE -> copy(movieTone = label)
+        CameraControl.EXPOSURE_COMPENSATION -> copy(movieExposureBias = label)
+        CameraControl.STILL_EXPOSURE_COMPENSATION -> copy(exposureBias = label)
     }
 
 /* Every label below is accepted by `PTPCameraPropertyWrite` in the shared Swift core. */
