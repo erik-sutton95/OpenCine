@@ -24,6 +24,21 @@ class CameraConnectionFailureTest {
         assertEquals(CameraConnectionFailure.OTHER, CameraConnectionFailure.fromWire(99))
     }
 
+    /** The opt-in automatic report carries a closed incident class, never the message. */
+    @Test
+    fun `each failure maps to its incident class`() {
+        assertEquals(
+            listOf(
+                "OTHER=other", "REJECTED_INITIATOR=rejectedInitiator", "BUSY=busy",
+                "CONNECTION_CLOSED=connectionClosed", "TIMEOUT=timeout",
+                "PAIRING_CHALLENGE_UNAVAILABLE=pairingUnavailable",
+                "SAVED_PROFILE_REQUIRED=savedProfileRequired", "NON_NUMERIC_HOST=other",
+                "UNREACHABLE=unreachable", "CAMERA_SILENT=cameraSilent",
+            ),
+            CameraConnectionFailure.entries.map { "$it=${it.incidentFailure.wire}" },
+        )
+    }
+
     /** iOS `isSavedProfileUnavailable`: one fresh pairing is the remedy for exactly these. */
     @Test
     fun `a saved profile is unavailable after a refusal, a required pairing or a hang up`() {

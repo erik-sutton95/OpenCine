@@ -130,6 +130,9 @@ final class FakeZRServer: @unchecked Sendable {
         var shortPropertyCodesAfterFirstRead: Set<UInt32> = []
         /// Deterministic command-response latency used to prove RTT is measured, not synthesized.
         var commandResponseDelayMilliseconds: UInt64 = 0
+        /// Vendor property codes GetVendorCodes (0x9439, parameter 0x0D) lists. Empty keeps the
+        /// operation unanswered (Operation_Not_Supported), as before.
+        var vendorPropertyCodes: [UInt32] = []
         /// Slot properties described with their current value, keyed by property code.
         var slotDescriptors: [UInt32: FakeZRSlotDescriptor] = [:]
         /// Ordered recording cards exposed by both storage-ID operations.
@@ -717,6 +720,11 @@ final class FakeZRServer: @unchecked Sendable {
             sendResponse(connection, code: response, transactionID: transactionID)
         case .getDeviceInfo:
             sendDataIn(connection, data: deviceInfoDataset(), transactionID: transactionID)
+        case .getVendorCodes where !options.vendorPropertyCodes.isEmpty:
+            let codes = parameters.first == 0x0D ? options.vendorPropertyCodes : []
+            var payload = ByteCoding.uint32LE(UInt32(codes.count))
+            for code in codes { payload += ByteCoding.uint32LE(code) }
+            sendDataIn(connection, data: Data(payload), transactionID: transactionID)
         case .getEventEx:
             // Parameter1 = 0 tells the body to clear the queue after the read (the production
             // poll always does), so the same events are never handed out twice.

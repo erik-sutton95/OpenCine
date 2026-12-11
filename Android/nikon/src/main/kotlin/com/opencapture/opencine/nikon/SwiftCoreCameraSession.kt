@@ -93,6 +93,9 @@ internal interface SwiftCoreSessionBridge {
 
     fun readProperty(connectionOwner: Long, code: Int): String?
 
+    /** The read-only capability scan as text; null when unavailable. */
+    fun capabilityScan(connectionOwner: Long, recording: Boolean): String? = null
+
     fun refreshPropertySnapshot(
         connectionOwner: Long,
         request: Int,
@@ -229,6 +232,9 @@ internal interface SwiftCoreSessionBridge {
 
         override fun readProperty(connectionOwner: Long, code: Int): String? =
             NikonNative.sessionReadProperty(connectionOwner, code)
+
+        override fun capabilityScan(connectionOwner: Long, recording: Boolean): String? =
+            NikonNative.sessionCapabilityScan(connectionOwner, recording)
 
         override fun refreshPropertySnapshot(
             connectionOwner: Long,
@@ -752,6 +758,20 @@ class SwiftCoreCameraSession internal constructor(
         if (_state.value is CameraSessionState.Connected) {
             connectionOwner?.let { owner ->
                 withContext(Dispatchers.IO) { core.readProperty(owner, code) }
+            }
+        } else {
+            null
+        }
+
+    /**
+     * Runs the read-only capability scan of the connected camera for a diagnostics export:
+     * DeviceInfo, the vendor operation and property lists and one descriptor per property, as
+     * text. Reads nothing while [recording] (the report says so). Null until connected.
+     */
+    suspend fun capabilityScan(recording: Boolean): String? =
+        if (_state.value is CameraSessionState.Connected) {
+            connectionOwner?.let { owner ->
+                withContext(Dispatchers.IO) { core.capabilityScan(owner, recording) }
             }
         } else {
             null

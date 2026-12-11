@@ -84,6 +84,7 @@ func FacadeMediaBrowseCursor.nextPage(maxObjects: Swift.Int) throws -> FacadeMed
 func PTPIPClientSession.applyControl(_: OpenCineNikon.PTPCameraControl, label: Swift.String) throws -> ()
 func PTPIPClientSession.beginMediaBrowse() throws -> FacadeMediaBrowseCursor
 func PTPIPClientSession.cancelStillReviewFetch() -> ()
+func PTPIPClientSession.capabilityScan(isRecording: Swift.Bool) -> OpenCineNikon.NikonCapabilityScanReport
 func PTPIPClientSession.changeAfArea(x: Swift.UInt32, y: Swift.UInt32) throws -> ()
 func PTPIPClientSession.configureLiveView(imageSize: Swift.UInt8, compression: Swift.UInt8, frameIntervalNanoseconds: Swift.UInt64) -> Swift.Bool
 func PTPIPClientSession.deleteObject(handle: Swift.UInt32) throws -> ()

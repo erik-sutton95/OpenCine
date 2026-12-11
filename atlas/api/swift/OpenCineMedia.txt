@@ -51,6 +51,16 @@ case FeedIncidentBreadcrumbKind.settingsEnter
 case FeedIncidentBreadcrumbKind.settingsExit
 case FeedIncidentBreadcrumbKind.surfaceAttach
 case FeedIncidentBreadcrumbKind.surfaceDetach
+case FeedIncidentConnectFailure.busy
+case FeedIncidentConnectFailure.cameraSilent
+case FeedIncidentConnectFailure.connectionClosed
+case FeedIncidentConnectFailure.other
+case FeedIncidentConnectFailure.pairingUnavailable
+case FeedIncidentConnectFailure.refused
+case FeedIncidentConnectFailure.rejectedInitiator
+case FeedIncidentConnectFailure.savedProfileRequired
+case FeedIncidentConnectFailure.timeout
+case FeedIncidentConnectFailure.unreachable
 case FeedIncidentFailingStage.accessUnit
 case FeedIncidentFailingStage.assistOutput
 case FeedIncidentFailingStage.decodeAccept
@@ -58,6 +68,7 @@ case FeedIncidentFailingStage.decodedOutput
 case FeedIncidentFailingStage.packet
 case FeedIncidentFailingStage.presentation
 case FeedIncidentKind.assistStalled
+case FeedIncidentKind.connectFailed
 case FeedIncidentKind.decoderError
 case FeedIncidentKind.freshInputStaleOutput
 case FeedIncidentKind.presentStalled
@@ -266,6 +277,7 @@ enum FeedIncidentBreadcrumbKind: Decodable, Encodable, Equatable, Hashable, RawR
 enum FeedIncidentBuildIdentity
 enum FeedIncidentClassifier: Sendable
 enum FeedIncidentCoding
+enum FeedIncidentConnectFailure: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum FeedIncidentExport: Sendable
 enum FeedIncidentFailingStage: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum FeedIncidentFileNaming: Sendable
@@ -384,6 +396,7 @@ func FeedIncidentRateSampler.sample(now: Foundation.TimeInterval, counts: FeedIn
 func FeedIncidentRecorder.beginSession(_: FeedIncidentSessionContext) -> FeedIncidentPersistenceJob?
 func FeedIncidentRecorder.endSession(now: Foundation.TimeInterval) -> FeedIncidentPersistenceJob?
 func FeedIncidentRecorder.exportOpen() -> FeedIncidentBundle?
+func FeedIncidentRecorder.noteConnectFailure(now: Foundation.TimeInterval, wallClock: Foundation.Date, failure: FeedIncidentConnectFailure) -> FeedIncidentPersistenceJob?
 func FeedIncidentRecorder.noteDecoderGeneration(_: Swift.Int) -> ()
 func FeedIncidentRecorder.noteExhausted(now: Foundation.TimeInterval) -> FeedIncidentPersistenceJob?
 func FeedIncidentRecorder.noteSocketGeneration(_: Swift.Int) -> ()

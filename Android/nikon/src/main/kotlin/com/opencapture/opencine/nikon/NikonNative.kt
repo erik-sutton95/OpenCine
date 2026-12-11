@@ -308,6 +308,14 @@ object NikonNative {
     external fun sessionReadProperty(connectionOwner: Long, code: Int): String?
 
     /**
+     * The read-only capability scan of the owner's camera (DeviceInfo, vendor lists, one
+     * descriptor per property) as the text a diagnostics export carries. Reads nothing while
+     * [recording]. Null when no session is active. Blocking for up to the scan's budget; call
+     * from a background dispatcher.
+     */
+    external fun sessionCapabilityScan(connectionOwner: Long, recording: Boolean): String?
+
+    /**
      * Latest successful serialized PTP command round-trip duration. Native
      * returns NaN before a transaction and after disconnect; callers expose
      * that sentinel as null rather than fabricating latency.
