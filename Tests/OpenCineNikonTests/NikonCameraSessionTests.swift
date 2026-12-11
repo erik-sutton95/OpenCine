@@ -247,6 +247,50 @@ struct NikonCameraSessionTests {
         #expect(session.request(.set(.iso(.manual(1600)))).stage == .failed(.notSent))
     }
 
+    /// OpenCine #434: Multiview's EV tab writes the video property through the common seam, from
+    /// the body's own list, and greys it in M with manual ISO, where it changes nothing.
+    @Test func videoExposureCompensationReachesTheWriteQueue() {
+        func facts(mode: String) -> NikonControlFacts {
+            var facts = Self.movieFacts()
+            facts.reported = PTPCameraPropertySnapshot(
+                iso: 800, isoAuto: false, exposureMode: mode, wbMode: "Auto", wbKelvin: 5560,
+                fileType: "H.265 10-bit MOV", batteryPercent: 80, captureSelector: .video,
+                movieExposureBias: "\u{2212}0.3")
+            facts.exposureCompensationLabels = ["\u{2212}0.3", "0.0", "+0.3"]
+            return facts
+        }
+        let manual = NikonCameraSession(driver: Driver(facts(mode: "M")), serialNumber: "")
+            .refresh()
+        #expect(manual.capabilities[.exposureCompensation]?.availability == .unavailable(.mode))
+        #expect(
+            manual.settings[.exposureCompensation]?.value == .exposureCompensation(Rational(-1, 3)))
+
+        let driver = Driver(facts(mode: "A"))
+        let session = NikonCameraSession(driver: driver, serialNumber: "")
+        let snapshot = session.refresh()
+        #expect(snapshot.capabilities[.exposureCompensation]?.availability == .available)
+        #expect(
+            snapshot.capabilities[.exposureCompensation]?.domain?.choices
+                == [Rational(-1, 3), Rational(0), Rational(1, 3)].map {
+                    .exposureCompensation($0)
+                })
+        #expect(
+            session.request(.set(.exposureCompensation(Rational(1, 3)))).stage == .admitted)
+        #expect(driver.queued.last?.setting == .exposureCompensation)
+        #expect(
+            driver.queued.last?.writes
+                == [
+                    PTPCameraPropertyWrite(
+                        property: .movieExposureBiasCompensation,
+                        data: Data(ByteCoding.uint16LE(333)))
+                ])
+
+        // A body that never reports video EV offers no EV control.
+        #expect(
+            NikonCameraSession(driver: Driver(Self.movieFacts()), serialNumber: "").refresh()
+                .capabilities[.exposureCompensation] == nil)
+    }
+
     @Test("Readback decides: match confirms, mismatch is not applied, a failed read is unknown")
     func readbackDecidesTheOutcome() {
         let driver = Driver(Self.movieFacts())

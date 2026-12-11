@@ -80,6 +80,8 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         pictureControls: [String] = [],
         rawCompressions: [String] = [],
         focusPunchSteps: [String] = [],
+        exposureCompensations: [String] = [],
+        stillExposureCompensations: [String] = [],
         codecBitDepths: [String] = [],
         codecBitDepth: String? = nil,
         movieTones: [String] = [],
@@ -126,6 +128,8 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         self.pictureControls = pictureControls
         self.rawCompressions = rawCompressions
         self.focusPunchSteps = focusPunchSteps
+        self.exposureCompensations = exposureCompensations
+        self.stillExposureCompensations = stillExposureCompensations
         self.codecBitDepths = codecBitDepths
         self.codecBitDepth = codecBitDepth
         self.movieTones = movieTones
@@ -207,6 +211,10 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
     /// Focus Punch ladder from the body's `LiveViewZoomArea` descriptor (`Off`, `50%` ...); empty
     /// when the body describes none (`NikonFocusPunch.ladder`).
     public let focusPunchSteps: [String]
+    /// Video EV labels low to high: the body's 0xD1AB list, or its step ladder when it lists none.
+    public let exposureCompensations: [String]
+    /// Photo EV labels low to high (0x5010), the same way.
+    public let stillExposureCompensations: [String]
     /// The bit depths behind the `codecs` rows, one entry per advertised variant of a codec the
     /// body offers at more than one depth, as `row␞caption␞writeValue` (␞ = U+001E). `writeValue`
     /// is the exact label the codec write resolves to a single advertised raw, so the shell picks
@@ -371,6 +379,7 @@ public enum AndroidCameraPropertyReadbackWire {
         append("meteringMode", value: properties.meteringMode, to: &fields)
         append("flashMode", value: properties.flashMode, to: &fields)
         append("exposureBias", value: properties.exposureBias, to: &fields)
+        append("movieExposureBias", value: properties.movieExposureBias, to: &fields)
         append("shotsRemaining", value: properties.shotsRemaining.map(String.init), to: &fields)
         append("pictureControl", value: properties.pictureControl, to: &fields)
         append("imageArea", value: properties.imageArea?.label, to: &fields)
@@ -440,6 +449,11 @@ public enum AndroidCameraPropertyReadbackWire {
         appendOptions("options.pictureControl", values: controls.pictureControls, to: &fields)
         appendOptions("options.rawCompression", values: controls.rawCompressions, to: &fields)
         appendOptions("options.focusPunch", values: controls.focusPunchSteps, to: &fields)
+        appendOptions(
+            "options.exposureCompensation", values: controls.exposureCompensations, to: &fields)
+        appendOptions(
+            "options.stillExposureCompensation", values: controls.stillExposureCompensations,
+            to: &fields)
         return fields.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n")
     }
 

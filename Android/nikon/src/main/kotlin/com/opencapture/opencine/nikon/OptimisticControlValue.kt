@@ -79,6 +79,8 @@ fun CameraPropertySnapshot.withOptimisticControlValue(
         CameraControl.MOVIE_AF_SPEED_APPLY -> copy(movieAfSpeedApply = label)
         CameraControl.MOVIE_AF_TRACKING_SENSITIVITY -> copy(movieAfTrackingSensitivity = label)
         CameraControl.FOCUS_PUNCH -> copy(focusPunch = label)
+        CameraControl.EXPOSURE_COMPENSATION -> copy(movieExposureBias = label)
+        CameraControl.STILL_EXPOSURE_COMPENSATION -> copy(exposureBias = label)
     }
 
 /* Every label below is accepted by `PTPCameraPropertyWrite` in the shared Swift core. */

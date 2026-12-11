@@ -106,6 +106,7 @@ case ControlRefusal.setOnCameraDial
 case ControlRefusal.valueNotAccepted
 case ControlUnavailability.cameraControlled
 case ControlUnavailability.lockedWhileRecording
+case ControlUnavailability.noEffectInMode
 case ControlUnavailability.notReported
 case ControlUnavailability.readOnlyInMode
 case ControlUnavailability.setOnCameraDial

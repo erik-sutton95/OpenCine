@@ -303,6 +303,10 @@ private struct AndroidRawControlCatalog: Sendable {
     var rawCompressions: [AndroidRawControlMode<UInt8>] = []
     /// Focus Punch ladder from the `LiveViewZoomArea` descriptor (`NikonFocusPunch.ladder`).
     var focusPunchSteps: [NikonFocusPunchStep] = []
+    /// EV labels each side lists (`NikonExposureCompensation`), kept across a side that rejects
+    /// its describe so the last read list survives a photo/video switch.
+    var exposureCompensations: [String] = []
+    var stillExposureCompensations: [String] = []
 
     func capabilities(
         properties: PTPCameraPropertySnapshot,
@@ -471,6 +475,12 @@ private struct AndroidRawControlCatalog: Sendable {
             pictureControls: pictureControls.map(\.label),
             rawCompressions: rawCompressions.map(\.label),
             focusPunchSteps: focusPunchSteps.map(\.label),
+            exposureCompensations: NikonExposureCompensation.options(
+                advertised: exposureCompensations, evStep: properties.exposureEVStep,
+                photography: false),
+            stillExposureCompensations: NikonExposureCompensation.options(
+                advertised: stillExposureCompensations, evStep: properties.exposureEVStep,
+                photography: true),
             codecBitDepths: codecBitDepthWireEntries,
             codecBitDepth: currentCodecBitDepthLabel(properties.fileType),
             movieTones: movieToneChoices(properties).colors.map(\.label),
@@ -1902,13 +1912,14 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 // Optional reads: a body without one keeps it unknown and must not degrade the
                 // whole refresh. They are a per-codec movie tone property, the movie AF speed
                 // settings, the magnifier (refused outside live view, Not_LiveView), the power
-                // zoom lens flag and Hi-Res Zoom (only some bodies and lenses answer), and
-                // UserMode (only a body with U banks has it).
+                // zoom lens flag and Hi-Res Zoom (only some bodies and lenses answer), UserMode
+                // (only a body with U banks has it) and video exposure compensation (older
+                // bodies lack it).
                 return NikonMovieToneCapability.toneProperties.contains(property)
                     || NikonMovieAutofocus.properties.contains(property)
                     || property == .liveViewZoomArea
                     || property == .lensTypeML || property == .hiResZoom
-                    || property == .userMode
+                    || property == .userMode || property == .movieExposureBiasCompensation
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
@@ -2041,6 +2052,8 @@ public final class PTPIPClientSession: @unchecked Sendable {
             refreshAndroidMovieToneDescriptors,
             // Hi-Res Zoom is a video menu item only some bodies have.
             refreshAndroidHiResZoomDescriptor,
+            // Exposure compensation: the ZR rejects each side's property on the other side.
+            refreshAndroidExposureCompensationDescriptors,
         ]
         var result: AndroidCameraPropertyRefreshResult = .accepted
         for refresh in refreshers {
@@ -2348,6 +2361,34 @@ public final class PTPIPClientSession: @unchecked Sendable {
             }
             let offered = NikonMovieToneCapability.tones(fromEnum: raw)
             if !offered.isEmpty { tones[property] = offered }
+        }
+    }
+
+    /// The EV values each side lists (0xD1AB video, 0x5010 photo), low to high, and the body's
+    /// step (0xD056) for the ladder of a side that lists none. Each read is optional: the ZR
+    /// refuses the photo property in video and the video one in photo, and older bodies lack them.
+    private func refreshAndroidExposureCompensationDescriptors() throws {
+        for photography in [false, true] {
+            let property = NikonExposureCompensation.property(photography: photography)
+            let labels: [String]
+            do {
+                labels = NikonExposureCompensation.labels(
+                    advertised: try descriptorEnumValues(property, valueByteCount: 2)
+                        .map { Int16(truncatingIfNeeded: $0) })
+            } catch let error as PTPIPClientSessionError
+                where androidDescriptorResult(for: error) == .unsupported
+            {
+                continue
+            }
+            if photography {
+                androidControlCatalog.stillExposureCompensations = labels
+            } else {
+                androidControlCatalog.exposureCompensations = labels
+            }
+        }
+        if let step = try? readProperty(.exposureEVStep) {
+            androidPropertySnapshot = androidPropertySnapshot.applying(
+                property: .exposureEVStep, data: step)
         }
     }
 
@@ -3210,7 +3251,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
             }
         }
         switch control {
-        case .iso, .isoAuto, .focusMode:
+        case .iso, .isoAuto, .focusMode, .exposureCompensation, .stillExposureCompensation:
             return sharedControlWrites(control, label: label)
         case .shutter:
             if let write = shutterDescriptorWrite(label: label) {
@@ -3502,8 +3543,8 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .movieAFSpeedApply: NikonMovieAutofocus.applyOptions
         case .movieAFTrackingSensitivity: NikonMovieAutofocus.trackingSensitivityOptions
         case .focusPunch: capabilities.focusPunchSteps
-        case .exposureMode: []
-        case .stillISO, .stillISOAuto, .stillShutter, .stillIris, .stillDrive,
+        case .exposureMode, .exposureCompensation: []
+        case .stillExposureCompensation, .stillISO, .stillISOAuto, .stillShutter, .stillIris, .stillDrive,
             .stillFocusMode, .stillFocusArea, .stillFocusSubject, .stillMeter,
             .stillImageArea, .stillImageSize, .stillQuality, .stillRawCompression,
             .stillUserModeProgram, .stillPictureControl:

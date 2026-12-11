@@ -1268,6 +1268,7 @@ public final class com/opencapture/opencine/vocabulary/ControlUnavailability : j
 	public static final field CAMERA_CONTROLLED Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
 	public static final field LOCKED_WHILE_RECORDING Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
 	public static final field NOT_REPORTED Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
+	public static final field NO_EFFECT_IN_MODE Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
 	public static final field READ_ONLY_IN_MODE Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
 	public static final field SET_ON_CAMERA_DIAL Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
 	public final fun getDetail ()Ljava/lang/String;
