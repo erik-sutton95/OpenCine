@@ -22,6 +22,30 @@ public struct MonitorSettingsPercentSlider: View {
     }
 }
 
+/// A whole-step slider with its own value label, such as "1.0 s". Compose twin:
+/// `MonitorSettingsValueSlider`.
+public struct MonitorSettingsValueSlider: View {
+    @Binding private var value: Int
+    private let range: ClosedRange<Int>
+    private let label: String
+    private let labelWidth: CGFloat
+    public init(value: Binding<Int>, range: ClosedRange<Int>, label: String, labelWidth: CGFloat = 40) {
+        self._value = value; self.range = range; self.label = label; self.labelWidth = labelWidth
+    }
+    public var body: some View {
+        HStack(spacing: 9) {
+            Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }),
+                in: Double(range.lowerBound)...Double(range.upperBound), step: 1)
+                .tint(MonitorTheme.accent).frame(minWidth: 120, idealWidth: 190)
+                .accessibilityValue(label)
+            Text(label)
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(MonitorTheme.text).frame(width: labelWidth, alignment: .trailing)
+                .monospacedDigit().accessibilityHidden(true)
+        }
+    }
+}
+
 public struct MonitorSettingsColorDot<Value: Hashable> {
     public let value: Value
     public let title: String

@@ -461,6 +461,7 @@ init MonitorSettingsSourceProperty(id: Swift.String, title: Swift.String, help: 
 init MonitorSettingsSwitchGraphic(isOn: Swift.Bool)
 init MonitorSettingsSwitchInlineRow(title: Swift.String, help: Swift.String?, showTopDivider: Swift.Bool, stacked: Swift.Bool, isOn: Swift.Bool, identifier: Swift.String?, feedback: () -> Swift.Void, action: () -> Swift.Void)
 init MonitorSettingsTabScrollArea(tabID: Swift.String, savedOffset: SwiftUI.Binding<CoreGraphics.CGFloat>?, content: () -> Content)<Content where Content : SwiftUI.View>
+init MonitorSettingsValueSlider(value: SwiftUI.Binding<Swift.Int>, range: Swift.ClosedRange<Swift.Int>, label: Swift.String, labelWidth: CoreGraphics.CGFloat)
 init MonitorSettingsValueText(value: Swift.String)
 init MonitorSettingsWatchersSource(watching: Swift.String, watchingHelp: Swift.String, request: MonitorSettingsWatchersSource.Request?, holder: MonitorSettingsWatchersSource.Holder?)
 init MonitorSettingsWatchersSource.Holder(name: Swift.String, help: Swift.String, reclaim: () -> Swift.Void)
@@ -1138,6 +1139,7 @@ struct MonitorSettingsSourceProperty: Identifiable
 struct MonitorSettingsSwitchGraphic: Sendable, View
 struct MonitorSettingsSwitchInlineRow: Sendable, View
 struct MonitorSettingsTabScrollArea<Content where Content : SwiftUI.View>: Sendable, View
+struct MonitorSettingsValueSlider: Sendable, View
 struct MonitorSettingsValueText: Sendable, View
 struct MonitorSettingsWatchersSource
 struct MonitorSettingsWatchersSource.Holder
@@ -1558,6 +1560,7 @@ var MonitorSettingsSourceGroups.body: some SwiftUI.View
 var MonitorSettingsSwitchGraphic.body: some SwiftUI.View
 var MonitorSettingsSwitchInlineRow.body: some SwiftUI.View
 var MonitorSettingsTabScrollArea.body: some SwiftUI.View
+var MonitorSettingsValueSlider.body: some SwiftUI.View
 var MonitorSettingsValueText.body: some SwiftUI.View
 var MonitorSnapshotRows.body: some SwiftUI.View
 var MonitorStarRating.body: some SwiftUI.View

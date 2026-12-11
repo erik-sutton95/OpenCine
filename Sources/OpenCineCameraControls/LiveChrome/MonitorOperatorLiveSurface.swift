@@ -1121,7 +1121,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         guard presentationAdmitted else { return }
         if id == MonitorReferenceControls.toolID, let reference = cameraViews.reference {
             assistSource?.haptics.selection()
-            if !reference.toggleIfReady() { openOptions(id) }
+            reference.tap { openOptions(id) }
         } else if let tool = tools.first(where: { $0.rawValue == id }) {
             assistSource?.haptics.selection()
             if presentationAdmitted { assists.toggle(tool) }

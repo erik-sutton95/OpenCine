@@ -4345,9 +4345,23 @@ public final class com/opencapture/monitorui/MonitorRect {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/monitorui/MonitorReferenceBlink {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/opencapture/monitorui/MonitorReferenceBlink;
+	public static final field MAX D
+	public static final field MIN D
+	public static final field STANDARD D
+	public final fun clamped (D)D
+	public final fun seconds (I)D
+	public final fun showsReference (DD)Z
+	public final fun tenths (D)I
+}
+
 public final class com/opencapture/monitorui/MonitorReferenceCopy {
 	public static final field $stable I
 	public static final field BLEND Ljava/lang/String;
+	public static final field BLINK Ljava/lang/String;
+	public static final field BLINK_INTERVAL Ljava/lang/String;
 	public static final field CANCEL Ljava/lang/String;
 	public static final field CHIP_LABEL Ljava/lang/String;
 	public static final field DIVIDER Ljava/lang/String;
@@ -4377,11 +4391,13 @@ public final class com/opencapture/monitorui/MonitorReferenceCopy {
 	public static final field UNAVAILABLE_TITLE Ljava/lang/String;
 	public static final field WAITING_FOR_PICTURE Ljava/lang/String;
 	public final fun dividerValue (D)Ljava/lang/String;
+	public final fun intervalValue (D)Ljava/lang/String;
 	public final fun state (ZZ)Ljava/lang/String;
 }
 
 public final class com/opencapture/monitorui/MonitorReferenceMode : java/lang/Enum {
 	public static final field BLEND Lcom/opencapture/monitorui/MonitorReferenceMode;
+	public static final field BLINK Lcom/opencapture/monitorui/MonitorReferenceMode;
 	public static final field SPLIT Lcom/opencapture/monitorui/MonitorReferenceMode;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/monitorui/MonitorReferenceMode;
@@ -4389,10 +4405,14 @@ public final class com/opencapture/monitorui/MonitorReferenceMode : java/lang/En
 }
 
 public final class com/opencapture/monitorui/MonitorReferenceOverlayKt {
-	public static final fun MonitorReferenceOverlay (Landroidx/compose/ui/graphics/ImageBitmap;Lcom/opencapture/monitorui/MonitorReferenceMode;FFLkotlin/jvm/functions/Function1;ZZLandroidx/compose/ui/Modifier;Lcom/opencapture/monitorui/MonitorReferenceSide;FLandroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorReferenceOverlay (Landroidx/compose/ui/graphics/ImageBitmap;Lcom/opencapture/monitorui/MonitorReferenceMode;FFLkotlin/jvm/functions/Function1;ZZLandroidx/compose/ui/Modifier;Lcom/opencapture/monitorui/MonitorReferenceSide;FDLandroidx/compose/runtime/Composer;III)V
 	public static final fun MonitorReferenceSplitHandle (FLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun monitorReferenceMatches (FF)Z
 	public static final fun monitorReferenceRect-Pq9zytI (JFZ)Landroidx/compose/ui/geometry/Rect;
+}
+
+public final class com/opencapture/monitorui/MonitorReferencePolicyKt {
+	public static final fun monitorReferenceTapAction (ZZZZ)Lcom/opencapture/monitorui/MonitorReferenceTapAction;
 }
 
 public final class com/opencapture/monitorui/MonitorReferenceSide : java/lang/Enum {
@@ -4401,6 +4421,15 @@ public final class com/opencapture/monitorui/MonitorReferenceSide : java/lang/En
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/monitorui/MonitorReferenceSide;
 	public static fun values ()[Lcom/opencapture/monitorui/MonitorReferenceSide;
+}
+
+public final class com/opencapture/monitorui/MonitorReferenceTapAction : java/lang/Enum {
+	public static final field CAPTURE Lcom/opencapture/monitorui/MonitorReferenceTapAction;
+	public static final field OPTIONS Lcom/opencapture/monitorui/MonitorReferenceTapAction;
+	public static final field TOGGLE Lcom/opencapture/monitorui/MonitorReferenceTapAction;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/monitorui/MonitorReferenceTapAction;
+	public static fun values ()[Lcom/opencapture/monitorui/MonitorReferenceTapAction;
 }
 
 public final class com/opencapture/monitorui/MonitorScopeChrome : java/lang/Enum {
