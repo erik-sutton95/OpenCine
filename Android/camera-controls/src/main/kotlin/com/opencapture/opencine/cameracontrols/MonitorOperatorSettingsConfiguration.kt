@@ -363,6 +363,8 @@ public class MonitorOperatorSettingsConfiguration(
     public val cameraPresets: com.opencapture.opencine.appkit.CameraSettingsPresetsModel? = null,
     /** Live streaming, when the app composes it: the card follows feed sharing on the Sharing tab. */
     public val liveStream: MonitorSettingsLiveStreamSource? = null,
+    /** The monitor presets card, first on the Display tab, when the app composes it. */
+    public val monitorPresets: com.opencapture.opencine.appkit.MonitorSetupPresetsModel? = null,
 ) {
     /** Explicit tab lists keep their order; the default includes each supplied optional domain. */
     public val tabs: List<MonitorSettingsTab> =

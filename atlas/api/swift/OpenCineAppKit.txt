@@ -251,6 +251,8 @@ class MonitorScopePanelStore<Options where Options : MonitorPresentation.Monitor
 class MonitorSettingsAccountModel: Observable, Sendable
 class MonitorSettingsCacheModel: Observable, Sendable
 class MonitorSettingsSupportModel: Observable, Sendable
+class MonitorSetupPresetStore: Sendable
+class MonitorSetupPresetsModel: Observable, Sendable
 class MonitorSharingPreferences: Sendable
 class MonitorToolUsagePreferences: Sendable
 class MonitorTrafficLightsPreferenceStore: Observable, Sendable
@@ -325,6 +327,8 @@ enum MonitorRemoteShutterPolicy.Decision: Equatable, Hashable, RawRepresentable,
 enum MonitorReviewDuration: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorScreenWakePolicy
 enum MonitorSettingsInternetCleanup: Equatable, Hashable, Sendable
+enum MonitorSetupPartKeys
+enum MonitorSetupPresetCopy
 enum MultiviewCameraAction.Kind: Equatable, Hashable, Sendable
 enum MultiviewCopy
 enum MultiviewMemberChange: Equatable, Hashable, Sendable
@@ -467,6 +471,8 @@ func MonitorAssistState.nudgeLUTExposure(_: Swift.Double)<Looks where Looks : Mo
 func MonitorAssistState.offers(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> Swift.Bool
 func MonitorAssistState.persist()<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.refreshLUTCube()<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorAssistState.restore(_: MonitorAssistSnapshot)<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorAssistState.restoreCleanViewPins(_: Swift.Set<MonitorPresentation.MonitorAssistSelection>)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.setScopeOpacity(_: MonitorPresentation.MonitorScopeOpacity)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.setZebraMidtoneTarget(_: OpenCineMedia.MonitorZebraMidtoneTarget)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.toggle(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> ()
@@ -566,6 +572,7 @@ func MonitorDisplaySession.finishEditing(order: [Mode])<Mode where Mode : Swift.
 func MonitorDisplaySession.reconcile(order: [Mode])<Mode where Mode : Swift.Equatable> -> Swift.Bool
 func MonitorDisplaySession.retireEditor()<Mode where Mode : Swift.Equatable> -> ()
 func MonitorDisplaySession.select(_: Mode, order: [Mode])<Mode where Mode : Swift.Equatable> -> Swift.Bool
+func MonitorFalseColorReferencePositionStore.persist() -> ()
 func MonitorFalseColorReferencePositionStore.setCenter(_: CoreFoundation.CGPoint, in: CoreFoundation.CGRect) -> ()
 func MonitorFalseColorReferencePositionStore.setCenter(_: MonitorPresentation.MonitorScopePoint, canvas: MonitorPresentation.MonitorRect) -> ()
 func MonitorFalseColorReferencePositions.center(in: CoreFoundation.CGRect, size: CoreFoundation.CGSize, movement: CoreFoundation.CGRect, avoiding: [CoreFoundation.CGRect]) -> CoreFoundation.CGPoint
@@ -835,6 +842,14 @@ func MonitorSettingsSupportModel.dismissReport() -> ()
 func MonitorSettingsSupportModel.prepareReport() -> ()
 func MonitorSettingsSupportModel.request(_: MonitorSettingsBrowserDestination) -> ()
 func MonitorSettingsSupportModel.retire() -> ()
+func MonitorSetupPresetStore.load() -> [MonitorSetupPreset]
+func MonitorSetupPresetStore.save(_: [MonitorSetupPreset]) -> ()
+func MonitorSetupPresetsModel.apply(_: Swift.String) -> ()
+func MonitorSetupPresetsModel.delete(_: Swift.String) -> ()
+func MonitorSetupPresetsModel.rename(_: Swift.String, to: Swift.String) -> ()
+func MonitorSetupPresetsModel.saveNew(name: Swift.String) -> MonitorSetupPreset
+func MonitorSetupPresetsModel.saveOver(_: Swift.String) -> ()
+func MonitorSetupPresetsModel.summary(_: MonitorSetupPreset) -> Swift.String
 func MonitorTrafficLightsPreferenceStore.persist() -> ()
 func MonitorTransferRates.begin(_: Key, bytes: Swift.UInt64)<Key where Key : Swift.Hashable, Key : Swift.Sendable> -> ()
 func MonitorTransferRates.end(_: Key)<Key where Key : Swift.Hashable, Key : Swift.Sendable> -> ()
@@ -1180,6 +1195,10 @@ init MonitorSettingsInternetLease(isCurrent: () -> Swift.Bool, wait: () async ->
 init MonitorSettingsReportUnavailable(supportEmail: Swift.String)
 init MonitorSettingsSupportActions(identity: Swift.AnyHashable, isCurrent: () -> Swift.Bool, requiresInternetConsent: Swift.Bool?, makeReport: () async throws -> Foundation.URL, prepareBrowser: (@escaping () -> Swift.Bool) async -> MonitorSettingsBrowserHandoff?, open: (Foundation.URL) async -> Swift.Bool, preparationChanged: (Swift.String?) -> Swift.Void, internetFailure: Swift.String?)
 init MonitorSettingsSupportModel()
+init MonitorSetupPart(key: Swift.String, capture: () -> Swift.String?, apply: (Swift.String) -> Swift.Void, summary: (Swift.String) -> [Swift.String])
+init MonitorSetupPreset(id: Swift.String, name: Swift.String, parts: [Swift.String : Swift.String])
+init MonitorSetupPresetStore(storage: Foundation.UserDefaults, key: Swift.String)
+init MonitorSetupPresetsModel(store: MonitorSetupPresetStore, parts: [MonitorSetupPart], makeID: () -> Swift.String)
 init MonitorSharingPreferences(storage: Foundation.UserDefaults, keys: MonitorSharingPreferences.Keys, defaults: MonitorSharingPreferences.Defaults, priorityRange: Swift.ClosedRange<Swift.Int>)
 init MonitorSharingPreferences.Defaults(shareThisFeed: Swift.Bool, controlRequests: Swift.Bool, broadcastPriority: Swift.Int)
 init MonitorSharingPreferences.Keys(prefix: Swift.String)
@@ -1629,6 +1648,11 @@ let MonitorSettingsCacheSource.revision: Swift.UInt64
 let MonitorSettingsReportUnavailable.supportEmail: Swift.String
 let MonitorSettingsSupportActions.identity: Swift.AnyHashable
 let MonitorSettingsSupportActions.requiresInternetConsent: Swift.Bool?
+let MonitorSetupPart.apply: (Swift.String) -> Swift.Void
+let MonitorSetupPart.capture: () -> Swift.String?
+let MonitorSetupPart.key: Swift.String
+let MonitorSetupPart.summary: (Swift.String) -> [Swift.String]
+let MonitorSetupPreset.id: Swift.String
 let MonitorSharingPreferences.Keys.broadcastPriority: Swift.String
 let MonitorSharingPreferences.Keys.controlRequests: Swift.String
 let MonitorSharingPreferences.Keys.shareThisFeed: Swift.String
@@ -1759,6 +1783,14 @@ static func MonitorRotationLock.mask(for: UIKit.UIInterfaceOrientation) -> UIKit
 static func MonitorScopePanelStore.load(storage: Foundation.UserDefaults, key: Swift.String)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> Options
 static func MonitorScreenWakePolicy.keepAwake(enabled: Swift.Bool, sceneActive: Swift.Bool) -> Swift.Bool
 static func MonitorSettingsAccountActions.overInternetHop(identity: Swift.AnyHashable, isCurrent: () -> Swift.Bool, connect: () async throws -> Swift.Void, disconnect: () -> Swift.Void, hop: MonitorInternetHop<Route>, route: () -> Route?, internetFailure: Swift.String)<Route> -> MonitorSettingsAccountActions
+static func MonitorSetupPart.codable(_: Swift.String, capture: () -> Value?, apply: (Value) -> Swift.Void, summary: (Value) -> [Swift.String])<Value where Value : Swift.Decodable, Value : Swift.Encodable> -> MonitorSetupPart
+static func MonitorSetupPartKeys.display(_: MonitorDisplayMode) -> Swift.String
+static func MonitorSetupPresetCopy.applied(_: Swift.String) -> Swift.String
+static func MonitorSetupPresetCopy.deleteMessage(_: Swift.String) -> Swift.String
+static func MonitorSetupPresetCopy.normalizedName(_: Swift.String) -> Swift.String?
+static func MonitorSetupPresetCopy.saved(_: Swift.String) -> Swift.String
+static func MonitorSetupPresetCopy.suggestedName(_: Swift.Int) -> Swift.String
+static func MonitorSetupPresetCopy.summary(_: [Swift.String]) -> Swift.String
 static func MonitorTimecodeFormat.label(_: OpenCineCore.CameraSnapshot?) -> Swift.String?
 static func MonitorTimecodeFormat.label(_: OpenCineCore.CameraTimecode, precision: OpenCineCore.TimecodePrecision?) -> Swift.String?
 static func MonitorTimecodeFormat.label(_: OpenCineCore.CameraTimecodeReading, precision: OpenCineCore.TimecodePrecision?) -> Swift.String?
@@ -1863,6 +1895,21 @@ static let MonitorRemoteShutterPolicy.debounceInterval: Foundation.TimeInterval
 static let MonitorRemoteShutterPolicy.railHeadroom: Swift.Float
 static let MonitorRemoteShutterPolicy.selfInflictedWindow: Foundation.TimeInterval
 static let MonitorRemoteShutterVolumeLease.hold: Foundation.TimeInterval
+static let MonitorSetupPartKeys.assist: Swift.String
+static let MonitorSetupPartKeys.cleanPins: Swift.String
+static let MonitorSetupPartKeys.look: Swift.String
+static let MonitorSetupPartKeys.panels: Swift.String
+static let MonitorSetupPartKeys.toolBar: Swift.String
+static let MonitorSetupPresetCopy.apply: Swift.String
+static let MonitorSetupPresetCopy.delete: Swift.String
+static let MonitorSetupPresetCopy.empty: Swift.String
+static let MonitorSetupPresetCopy.help: Swift.String
+static let MonitorSetupPresetCopy.nameLimit: Swift.Int
+static let MonitorSetupPresetCopy.rename: Swift.String
+static let MonitorSetupPresetCopy.rowHelp: Swift.String
+static let MonitorSetupPresetCopy.saveNew: Swift.String
+static let MonitorSetupPresetCopy.saveOver: Swift.String
+static let MonitorSetupPresetCopy.title: Swift.String
 static let MultiviewCameraAction.experimental: Swift.String
 static let MultiviewCameraAction.liveView: Swift.String
 static let MultiviewCameraAction.lut: Swift.String
@@ -2067,6 +2114,8 @@ struct MonitorSettingsCacheSource: Sendable
 struct MonitorSettingsInternetLease: Sendable
 struct MonitorSettingsReportUnavailable: Equatable, Error, LocalizedError, Sendable
 struct MonitorSettingsSupportActions: Sendable
+struct MonitorSetupPart: Sendable
+struct MonitorSetupPreset: Decodable, Encodable, Equatable, Identifiable, Sendable
 struct MonitorSharingPreferences.Defaults: Sendable
 struct MonitorSharingPreferences.Keys: Sendable
 struct MonitorStartupConsent: Identifiable, Sendable
@@ -2732,6 +2781,7 @@ var MonitorOperatorSessionModel.returnedMode: MonitorDisplayMode?
 var MonitorOperatorSessionModel.rotationLocked: Swift.Bool
 var MonitorOperatorSessionModel.settingsScrollOffsets: [MonitorPresentation.MonitorSettingsTab : Swift.Double]
 var MonitorOperatorSessionModel.settingsTab: MonitorPresentation.MonitorSettingsTab
+var MonitorOperatorSessionModel.setupParts: [MonitorSetupPart]
 var MonitorOperatorSessionModel.touchFocus: Swift.Bool
 var MonitorPlaybackScopeSession.bundle: OpenCineMedia.ScopeAssistBundle
 var MonitorRemoteShutterPresses.anchor: Swift.Float
@@ -2778,12 +2828,19 @@ var MonitorSettingsSupportModel.reportFailed: Swift.Bool
 var MonitorSettingsSupportModel.reportFailure: Swift.String?
 var MonitorSettingsSupportModel.reportURL: Foundation.URL?
 var MonitorSettingsSupportModel.snapshotRevision: Swift.UInt64
+var MonitorSetupPreset.name: Swift.String
+var MonitorSetupPreset.parts: [Swift.String : Swift.String]
+var MonitorSetupPresetsModel.appliedCount: Swift.Int
+var MonitorSetupPresetsModel.message: Swift.String?
+var MonitorSetupPresetsModel.presets: [MonitorSetupPreset]
+var MonitorSetupPresetsModel.suggestedName: Swift.String
 var MonitorSharingPreferences.Defaults.broadcastPriority: Swift.Int
 var MonitorSharingPreferences.Defaults.controlRequests: Swift.Bool
 var MonitorSharingPreferences.Defaults.shareThisFeed: Swift.Bool
 var MonitorSharingPreferences.broadcastPriority: Swift.Int
 var MonitorSharingPreferences.controlRequests: Swift.Bool
 var MonitorSharingPreferences.shareThisFeed: Swift.Bool
+var MonitorToolUsagePreferences.setupPart: MonitorSetupPart
 var MonitorToolUsagePreferences.value: MonitorPresentation.MonitorToolUsage
 var MonitorTrafficLightsPreferenceStore.compensation: OpenCineMedia.MonitorCrushClipCompensation
 var MonitorTrafficLightsPreferenceStore.display: OpenCineMedia.MonitorTrafficLightsDisplay

@@ -395,6 +395,21 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
         storage.set(cleanPinCases.filter { pins.contains($0) }.map(\.rawValue), forKey: keys.cleanPins)
     }
 
+    /// Puts back a saved clean-view pin set (a monitor preset) and stores it.
+    public func restoreCleanViewPins(_ tools: Set<MonitorAssistSelection>) {
+        let pins = tools.intersection(cleanPinCases)
+        cleanViewPinnedTools = pins
+        storage.set(cleanPinCases.filter { pins.contains($0) }.map(\.rawValue), forKey: keys.cleanPins)
+    }
+
+    /// Puts back a saved snapshot (a monitor preset): the tools, their options and the LUT's
+    /// arming and exposure, then stores it.
+    public func restore(_ snapshot: MonitorAssistSnapshot) {
+        snapshot.apply(to: self)
+        refreshLUTCube()
+        persist()
+    }
+
     public func isPlaybackVisible(_ tool: MonitorAssistSelection) -> Bool {
         tool != .evMeter && playbackVisibleTools.contains(tool)
     }
