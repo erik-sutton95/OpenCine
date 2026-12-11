@@ -74,7 +74,7 @@ public struct MultiviewPresentationLayout: Equatable, Sendable {
         let h = max(1, height.isFinite ? height : 1)
         let inset = max(0, topControlInset.isFinite ? topControlInset : 0)
         portrait = h > w
-        tablet = min(w, h) >= 600
+        tablet = FieldMonitorLayout.isLargeScreen(width: w, height: h)
         let banded = tablet && !portrait
         let cell = MonitorSystemButtonMetrics.side(tablet: tablet)
         controlCellSize = cell

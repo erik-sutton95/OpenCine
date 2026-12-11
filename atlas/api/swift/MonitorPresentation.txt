@@ -1047,6 +1047,7 @@ static func FieldMonitorLayout.aeUnlock(focusReset: MonitorRect, leadingColumnMa
 static func FieldMonitorLayout.appBadge(status: MonitorRect, reserved: [MonitorRect]) -> MonitorRect
 static func FieldMonitorLayout.clampedInterfaceScale(_: Swift.Double) -> Swift.Double
 static func FieldMonitorLayout.headTrack(stick: MonitorRect, zoom: MonitorRect) -> MonitorRect
+static func FieldMonitorLayout.isLargeScreen(width: Swift.Double, height: Swift.Double) -> Swift.Bool
 static func FieldMonitorLayout.landscapeBottomClearance(safeBottom: Swift.Double) -> Swift.Double
 static func FieldMonitorLayout.landscapeGaugeGap(tablet: Swift.Bool) -> Swift.Double
 static func FieldMonitorLayout.portraitHeaderSafeTop(width: Swift.Double, height: Swift.Double, safeTop: Swift.Double) -> Swift.Double
@@ -1227,6 +1228,7 @@ static func StartupSideCutoutAvoidance.resolve(for: MonitorEdgeInsets) -> Startu
 static let FieldMonitorLayout.appBadgeGap: Swift.Double
 static let FieldMonitorLayout.appBadgeWidth: Swift.Double
 static let FieldMonitorLayout.desktopStatusRowHeight: Swift.Double
+static let FieldMonitorLayout.largeScreenShortSide: Swift.Double
 static let FieldMonitorLayout.minimumTapTarget: Swift.Double
 static let FieldMonitorLayout.settingsMediaGap: Swift.Double
 static let FieldMonitorLayout.stickSide: Swift.Double

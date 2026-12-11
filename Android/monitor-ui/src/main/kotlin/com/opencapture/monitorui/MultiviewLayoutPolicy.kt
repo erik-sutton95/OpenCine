@@ -118,7 +118,7 @@ data class MultiviewPresentationLayout(
             val safeTrailing = min(w, safeArea.trailing.finiteNonnegative())
             val controlInset = min(h, topControlInset.finiteNonnegative())
             val portrait = h > w
-            val tablet = min(w, h) >= 600
+            val tablet = MonitorLayoutPolicy.isLargeScreen(w.toFloat(), h.toFloat())
             val banded = tablet && !portrait
             val focusedLandscape = !portrait && arrangement == MultiviewArrangement.CENTER_STAGE
             val cell = MonitorLayoutPolicy.assistButtonSize(tablet).toDouble()
