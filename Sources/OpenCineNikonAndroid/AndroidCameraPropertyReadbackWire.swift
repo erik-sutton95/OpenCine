@@ -71,6 +71,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         codecs: [String] = [],
         vibrationReduction: [String] = [],
         electronicVR: [String] = [],
+        hiResZoom: [String] = [],
         imageSizes: [String] = [],
         exposureModes: [String] = [],
         userModePrograms: [String] = [],
@@ -78,6 +79,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         meteringModes: [String] = [],
         pictureControls: [String] = [],
         rawCompressions: [String] = [],
+        focusPunchSteps: [String] = [],
         codecBitDepths: [String] = [],
         codecBitDepth: String? = nil,
         movieTones: [String] = [],
@@ -115,6 +117,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         self.codecs = codecs
         self.vibrationReduction = vibrationReduction
         self.electronicVR = electronicVR
+        self.hiResZoom = hiResZoom
         self.imageSizes = imageSizes
         self.exposureModes = exposureModes
         self.userModePrograms = userModePrograms
@@ -122,6 +125,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         self.meteringModes = meteringModes
         self.pictureControls = pictureControls
         self.rawCompressions = rawCompressions
+        self.focusPunchSteps = focusPunchSteps
         self.codecBitDepths = codecBitDepths
         self.codecBitDepth = codecBitDepth
         self.movieTones = movieTones
@@ -179,6 +183,8 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
     public let vibrationReduction: [String]
     /// Electronic-VR values from the camera descriptor.
     public let electronicVR: [String]
+    /// Hi-Res Zoom labels (Off / On) when the body lists the property, empty otherwise.
+    public let hiResZoom: [String]
     /// Retained scalar facts and the latest describe attempt, separate from effective options.
     public let vibrationReductionDescriptor: NikonDescriptorEvidence
     public let electronicVRDescriptor: NikonDescriptorEvidence
@@ -198,6 +204,9 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
     /// NEF (RAW) recording compressions the body advertises; the modern trio on current bodies,
     /// the Compressed/Uncompressed pair on first-generation ones.
     public let rawCompressions: [String]
+    /// Focus Punch ladder from the body's `LiveViewZoomArea` descriptor (`Off`, `50%` ...); empty
+    /// when the body describes none (`NikonFocusPunch.ladder`).
+    public let focusPunchSteps: [String]
     /// The bit depths behind the `codecs` rows, one entry per advertised variant of a codec the
     /// body offers at more than one depth, as `row␞caption␞writeValue` (␞ = U+001E). `writeValue`
     /// is the exact label the codec write resolves to a single advertised raw, so the shell picks
@@ -334,6 +343,12 @@ public enum AndroidCameraPropertyReadbackWire {
         append("stillFocusMode", value: properties.stillFocusMode, to: &fields)
         append("focusArea", value: properties.focusArea, to: &fields)
         append("focusSubject", value: properties.focusSubject, to: &fields)
+        append("movieAfSpeed", value: properties.movieAutofocus.speed, to: &fields)
+        append("movieAfSpeedApply", value: properties.movieAutofocus.applyWhen, to: &fields)
+        append(
+            "movieAfTrackingSensitivity", value: properties.movieAutofocus.trackingSensitivity,
+            to: &fields)
+        append("focusPunch", value: properties.focusPunch, to: &fields)
         append("microphoneSensitivity", value: properties.microphoneSensitivity, to: &fields)
         append("microphoneLevel", value: properties.microphoneLevel, to: &fields)
         append("windFilter", value: properties.windNoiseReduction, to: &fields)
@@ -343,6 +358,10 @@ public enum AndroidCameraPropertyReadbackWire {
         append("audio32BitFloat", value: properties.audio32BitFloat, to: &fields)
         append("vibrationReduction", value: properties.vibrationReduction, to: &fields)
         append("electronicVr", value: properties.electronicVR, to: &fields)
+        append(
+            "powerZoomLens", value: properties.powerZoomLens.map { $0 ? "true" : "false" },
+            to: &fields)
+        append("hiResZoom", value: properties.hiResZoom, to: &fields)
         append("cameraGrid", value: properties.gridDisplay, to: &fields)
         append("captureSelector", value: properties.captureSelector?.rawValue, to: &fields)
         append("stillCaptureMode", value: properties.stillCaptureMode, to: &fields)
@@ -406,6 +425,7 @@ public enum AndroidCameraPropertyReadbackWire {
         appendOptions(
             "options.vibrationReduction", values: controls.vibrationReduction, to: &fields)
         appendOptions("options.electronicVr", values: controls.electronicVR, to: &fields)
+        appendOptions("options.hiResZoom", values: controls.hiResZoom, to: &fields)
         appendDescriptor(
             "descriptor.vibrationReduction", evidence: controls.vibrationReductionDescriptor,
             to: &fields)
@@ -419,6 +439,7 @@ public enum AndroidCameraPropertyReadbackWire {
         appendOptions("options.metering", values: controls.meteringModes, to: &fields)
         appendOptions("options.pictureControl", values: controls.pictureControls, to: &fields)
         appendOptions("options.rawCompression", values: controls.rawCompressions, to: &fields)
+        appendOptions("options.focusPunch", values: controls.focusPunchSteps, to: &fields)
         return fields.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n")
     }
 

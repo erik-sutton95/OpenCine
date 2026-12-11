@@ -183,6 +183,12 @@ final class FakeZRServer: @unchecked Sendable {
         var mfDriveReadinessBusyPolls: Int = 0
         /// Focus-rack tests distinguish an explicit activation refusal from a lost response.
         var mfDriveResponseCode: UInt16 = 0x2001
+        /// `PowerZoomDrive` answer: OK whenever a PZ lens is mounted, moving or not.
+        var powerZoomResponseCode: UInt16 = 0x2001
+        /// `LensTypeML` bitfield; nil serves no lens facts.
+        var lensTypeML: UInt64? = nil
+        /// `HiResZoom` value; nil models a body without the property.
+        var hiResZoom: UInt8? = nil
         var mfDriveReadinessResponseCode: UInt16 = 0x2001
         var disconnectsOnMFDrive = false
         /// Runs at the camera's activation boundary, before it replies.
@@ -195,6 +201,9 @@ final class FakeZRServer: @unchecked Sendable {
         var focusMetadataEnabled = true
         var focusCoordinateWidth: UInt16 = 6_048
         var focusCoordinateHeight: UInt16 = 3_400
+        /// The camera magnifier's window in the header (offsets 20 to 27: width, height, centre x,
+        /// centre y); nil leaves the display area at zero, as before.
+        var zoomWindowArea: [UInt16]?
         var focusCenterX: UInt16 = 4_200
         var focusCenterY: UInt16 = 1_200
         var focusTrackingAFActive = true
@@ -251,6 +260,7 @@ final class FakeZRServer: @unchecked Sendable {
     private var propertyWriteLog: [FakeZRPropertyWrite] = []
     private var propertyReadCounts: [UInt32: Int] = [:]
     private var stillCaptureRequests: [[UInt32]] = []
+    private var powerZoomRequests: [[UInt32]] = []
     private var stillReleaseBusyPollsRemaining = 0
     private var mfDriveBusyPollsRemaining = 0
     private var mfDriveUnread = false
@@ -396,6 +406,13 @@ final class FakeZRServer: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return requestLog
+    }
+
+    /// Parameters of each `PowerZoomDrive`, in arrival order.
+    func receivedPowerZoomRequests() -> [[UInt32]] {
+        lock.lock()
+        defer { lock.unlock() }
+        return powerZoomRequests
     }
 
     /// Parameters of each accepted still release, in arrival order.
@@ -756,6 +773,12 @@ final class FakeZRServer: @unchecked Sendable {
             sendResponse(
                 connection, code: busyCode ?? options.mfDriveReadinessResponseCode,
                 transactionID: transactionID)
+        case .powerZoomDrive:
+            lock.lock()
+            powerZoomRequests.append(parameters)
+            lock.unlock()
+            sendResponse(
+                connection, code: options.powerZoomResponseCode, transactionID: transactionID)
         case .mfDrive:
             if options.disconnectsOnMFDrive {
                 shutdown(connection, Int32(SHUT_RDWR))
@@ -1274,6 +1297,10 @@ final class FakeZRServer: @unchecked Sendable {
             return Data([2])  // SPORT
         case .electronicVR:
             return Data([1])
+        case .lensTypeML:
+            return options.lensTypeML.map { Data(ByteCoding.uint64LE($0)) }
+        case .hiResZoom:
+            return options.hiResZoom.map { Data([$0]) }
         case .movieWbTuneAuto, .movieWbTuneIncandescent, .movieWbTuneFluorescent,
             .movieWbTuneSunny, .movieWbTuneCloudy, .movieWbTuneShade,
             .movieWbTuneColorTemp, .movieWbTuneNatural:
@@ -1441,6 +1468,9 @@ final class FakeZRServer: @unchecked Sendable {
             return enumDescriptor(property: property, valueByteCount: 1, values: [[0], [1], [2]])
         case .electronicVR:
             return enumDescriptor(property: property, valueByteCount: 1, values: [[0], [1]])
+        case .hiResZoom:
+            guard options.hiResZoom != nil else { return nil }
+            return enumDescriptor(property: property, valueByteCount: 1, values: [[0], [1]])
         case .movieWbTuneAuto, .movieWbTuneIncandescent, .movieWbTuneFluorescent,
             .movieWbTuneSunny, .movieWbTuneCloudy, .movieWbTuneShade,
             .movieWbTuneColorTemp, .movieWbTuneNatural:
@@ -1473,12 +1503,13 @@ final class FakeZRServer: @unchecked Sendable {
         case .movieFocusMode, .movieAFSubjectDetection, .movieAudioInputSensitivity,
             .audioInputSelection, .movWindNoiseReduction, .movieAttenuator,
             .movie32BitFloatAudioRecording, .movieBaseISO, .movieShutterMode,
-            .movieTVLockSetting, .movieVibrationReduction, .electronicVR, .movieH265ToneMode,
+            .movieTVLockSetting, .movieVibrationReduction, .electronicVR, .hiResZoom,
+            .movieH265ToneMode,
             .movieProResToneMode, .movieNRawToneMode, .movieProResRawToneMode:
             1
         case .movieFileType, .movieShutterAngle, .movieShutterSpeed:
             4
-        case .primarySlot, .activeSlot:
+        case .primarySlot, .activeSlot, .liveViewZoomArea:
             2
         default:
             nil
@@ -1608,6 +1639,9 @@ final class FakeZRServer: @unchecked Sendable {
         }
         writeBE(options.focusCoordinateWidth, at: 16)
         writeBE(options.focusCoordinateHeight, at: 18)
+        if let window = options.zoomWindowArea, window.count == 4 {
+            for (index, value) in window.enumerated() { writeBE(value, at: 20 + index * 2) }
+        }
         header[42] = 2
         header[43] = subject ? 1 : 0
         header[44] = subject ? 2 : 1
