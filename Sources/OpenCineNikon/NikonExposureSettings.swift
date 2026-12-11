@@ -107,10 +107,14 @@ public enum NikonExposureSettings {
                         : properties.shutterLocked == true ? .unavailable(.busy) : .available))
         }
         if !aperture.isEmpty || reportedAperture != nil {
+            // Outside A and M the body refuses the write and sets the iris itself.
+            let cameraOwned = NikonMovieAperture.isCameraOwned(
+                exposureMode: properties.exposureMode, userModeProgram: properties.userModeProgram)
             result.append(
                 SettingDescriptor(
                     .aperture, domain: SettingDomain(choices: aperture),
-                    availability: aperture.isEmpty ? .unavailable(.notReady) : .available))
+                    availability: aperture.isEmpty
+                        ? .unavailable(.notReady) : cameraOwned ? .unavailable(.mode) : .available))
         }
         return result
     }

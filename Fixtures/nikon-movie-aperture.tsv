@@ -1,0 +1,13 @@
+# exposureMode	userModeProgram	cameraOwned
+# Nikon MTP spec (ZR), MovieFnumber 0xD1A9: Access_Denied outside A and M. "-" is unread.
+M	-	false
+A	-	false
+P	-	true
+S	-	true
+Auto	-	true
+Portrait	-	true
+U1	A	false
+U2	M	false
+U3	P	true
+U1	-	false
+-	-	false
