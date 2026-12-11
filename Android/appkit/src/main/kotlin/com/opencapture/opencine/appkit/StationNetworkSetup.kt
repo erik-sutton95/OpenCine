@@ -1,5 +1,6 @@
 package com.opencapture.opencine.appkit
 
+import androidx.compose.ui.res.stringResource
 import com.opencapture.opencine.core.RouteKind
 import com.opencapture.opencine.core.SavedCamera
 import com.opencapture.opencine.core.StationNetwork
@@ -424,16 +425,16 @@ public fun StationNetworkSetup(
     fun networksPage(side: SetupSide?) = columns(side, 7.dp, {
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             if (!landscape) {
-                Text("Choose the network", style = setupFont(22f, FontWeight.SemiBold))
+                Text(stringResource(R.string.appkit_choose_the_network), style = setupFont(22f, FontWeight.SemiBold))
                 SetupHint(networkHint, Modifier.padding(bottom = 8.dp))
             }
             val here = current
             val hint = locationHint
             if (here != null || hint != null) {
-                SetupSectionHeader("THIS PHONE IS ON", Modifier.testTag("stationSetup.currentHeader"))
+                SetupSectionHeader(stringResource(R.string.appkit_this_phone_is_on), Modifier.testTag("stationSetup.currentHeader"))
                 SetupGroup {
                     if (here != null) {
-                        networkRow(here, if (hasPassword(here)) "Connected · password saved" else "Connected", good)
+                        networkRow(here, if (hasPassword(here)) stringResource(R.string.appkit_connected_password_saved) else stringResource(R.string.appkit_connected), good)
                     } else if (hint != null) {
                         SetupRow(MonitorIcon.WIFI, hint.first, hint.second,
                             modifier = Modifier.setupClickable(!working) {
@@ -444,11 +445,11 @@ public fun StationNetworkSetup(
                 }
             }
             if (saved.isNotEmpty()) {
-                SetupSectionHeader("SAVED ON THIS PHONE", Modifier.padding(top = 6.dp))
+                SetupSectionHeader(stringResource(R.string.appkit_saved_on_this_phone), Modifier.padding(top = 6.dp))
                 SetupGroup {
                     saved.forEachIndexed { index, name ->
                         if (index > 0) SetupDivider()
-                        networkRow(name, if (hasPassword(name)) "Password saved" else null)
+                        networkRow(name, if (hasPassword(name)) stringResource(R.string.appkit_password_saved) else null)
                     }
                 }
             }
@@ -462,7 +463,7 @@ public fun StationNetworkSetup(
             ) {
                 Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    SetupSection("NEARBY")
+                    SetupSection(stringResource(R.string.appkit_nearby))
                     if (scanning) SetupSpinner(12.dp)
                 }
                 if (!scanning && scan != null) {
@@ -471,7 +472,7 @@ public fun StationNetworkSetup(
                             .setupClickable(!working, ::rescan).testTag("stationSetup.rescan"),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("Scan again", style = setupFont(12f, FontWeight.SemiBold))
+                        Text(stringResource(R.string.appkit_scan_again), style = setupFont(12f, FontWeight.SemiBold))
                     }
                 }
             }
@@ -479,7 +480,7 @@ public fun StationNetworkSetup(
                 val nearby = found.filter { it !in saved && it != current }
                 nearby.forEachIndexed { index, name ->
                     if (index > 0) SetupDivider()
-                    networkRow(name, if (hasPassword(name)) "Password saved" else null)
+                    networkRow(name, if (hasPassword(name)) stringResource(R.string.appkit_password_saved) else null)
                 }
                 if (scan == null || scanning || nearby.isEmpty()) {
                     if (nearby.isNotEmpty()) SetupDivider()
@@ -498,7 +499,7 @@ public fun StationNetworkSetup(
     fun passwordPage(ssid: String, side: SetupSide?) {
         val summary: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SetupSectionHeader("NETWORK")
+                SetupSectionHeader(stringResource(R.string.appkit_network))
                 Row(
                     Modifier.fillMaxWidth().setupCard().padding(horizontal = 16.dp, vertical = 13.dp)
                         .semantics(mergeDescendants = true) {}.testTag("stationSetup.networkSummary"),
@@ -510,7 +511,7 @@ public fun StationNetworkSetup(
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(ssid, style = setupFont(16f, FontWeight.SemiBold))
-                        Text(if (ssid == current) "This phone’s current network" else "This phone joins it too",
+                        Text(if (ssid == current) stringResource(R.string.appkit_this_phone_s_current_network) else stringResource(R.string.appkit_this_phone_joins_it_too),
                             color = MonitorPalette.muted, style = setupFont(11.5f))
                     }
                 }
@@ -521,10 +522,10 @@ public fun StationNetworkSetup(
                 Modifier.fillMaxWidth().setupCard().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp),
             ) {
-                SetupSection("BEFORE YOU CONNECT")
-                SetupCheck("WPA2 or WPA2/WPA3 mixed", if (landscape) null else "WPA3-only networks can refuse some cameras.")
-                SetupCheck("Devices can see each other", if (landscape) null else "Guest networks with client isolation block the picture.")
-                SetupCheck("Camera within range", if (landscape) null else "The camera leaves its own Wi-Fi and joins this one.")
+                SetupSection(stringResource(R.string.appkit_before_you_connect))
+                SetupCheck(stringResource(R.string.appkit_wpa2_or_wpa2_wpa3_mixed), if (landscape) null else stringResource(R.string.appkit_wpa3_only_networks_can_refuse_some))
+                SetupCheck(stringResource(R.string.appkit_devices_can_see_each_other), if (landscape) null else stringResource(R.string.appkit_guest_networks_with_client_isolation_block))
+                SetupCheck(stringResource(R.string.appkit_camera_within_range), if (landscape) null else stringResource(R.string.appkit_the_camera_leaves_its_own_wi))
             }
         }
         LaunchedEffect(ssid) {
@@ -533,11 +534,11 @@ public fun StationNetworkSetup(
         }
         val field: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SetupSecureField("PASSWORD", password, reveal, !working, "stationSetup.password", { reveal = !reveal }) { password = it }
+                SetupSecureField(stringResource(R.string.appkit_password), password, reveal, !working, "stationSetup.password", { reveal = !reveal }) { password = it }
                 stationPasswordNote(password, securedFor(ssid))?.let {
                     Box(Modifier.testTag("stationSetup.passwordNote")) { SetupHint(it) }
                 }
-                SetupHint("Saved on this phone. Multiview can reuse it.")
+                SetupHint(stringResource(R.string.appkit_saved_on_this_phone_multiview_can))
             }
         }
         // Portrait keeps the password under the network, above the checklist.
@@ -562,16 +563,16 @@ public fun StationNetworkSetup(
             ) {
                 MonitorIcon(if (hotspotDetected) MonitorIcon.RADIO else MonitorIcon.TRIANGLE_ALERT, null, Modifier.size(18.dp), tint)
                 Text(
-                    if (hotspotDetected) "Hotspot is on" else "Hotspot not detected yet. It can appear once the camera joins.",
+                    if (hotspotDetected) stringResource(R.string.appkit_hotspot_is_on) else stringResource(R.string.appkit_hotspot_not_detected_yet_it_can),
                     color = tint, style = setupFont(13f, FontWeight.SemiBold),
                 )
             }
         }
         val checklist: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth().setupCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                SetupSection("IN SETTINGS › HOTSPOT")
-                SetupNumbered(1, "Turn on Hotspot", if (landscape) null else "Lets the camera join this phone.")
-                SetupNumbered(2, "Use the 2.4 GHz band", if (landscape) null else "Every ${brand.cameraFamily} camera supports 2.4 GHz.")
+                SetupSection(stringResource(R.string.appkit_in_settings_hotspot))
+                SetupNumbered(1, stringResource(R.string.appkit_turn_on_hotspot), if (landscape) null else stringResource(R.string.appkit_lets_the_camera_join_this_phone))
+                SetupNumbered(2, stringResource(R.string.appkit_use_the_2_4_ghz_band), if (landscape) null else stringResource(R.string.appkit_every_x_camera_supports_2_4, brand.cameraFamily))
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(MonitorPalette.tile)
                         .setupClickable(!working) { settings(Intent(Settings.ACTION_WIRELESS_SETTINGS)) },
@@ -579,15 +580,15 @@ public fun StationNetworkSetup(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     MonitorIcon(MonitorIcon.SETTINGS, null, Modifier.size(16.dp), MonitorPalette.text)
-                    Text("Open Settings", style = setupFont(13.5f, FontWeight.SemiBold))
+                    Text(stringResource(R.string.appkit_open_settings), style = setupFont(13.5f, FontWeight.SemiBold))
                 }
             }
         }
         val name: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SetupSectionHeader("HOTSPOT NAME")
+                SetupSectionHeader(stringResource(R.string.appkit_hotspot_name))
                 SetupInput(
-                    hotspotName, { hotspotTouched = true; hotspotName = it }, "Hotspot name", !working,
+                    hotspotName, { hotspotTouched = true; hotspotName = it }, stringResource(R.string.appkit_hotspot_name_2), !working,
                     Modifier.testTag("stationSetup.hotspotName").semantics { contentDescription = "Hotspot name" },
                 )
                 if (phones.size > 1 || (phones.size == 1 && phones.single() != hotspotName)) {
@@ -610,19 +611,19 @@ public fun StationNetworkSetup(
                 if (scanning && hotspotName.isEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         SetupSpinner(12.dp)
-                        SetupHint("The camera is looking for this phone’s hotspot…")
+                        SetupHint(stringResource(R.string.appkit_the_camera_is_looking_for_this))
                     }
                 } else if (!landscape) {
-                    SetupHint("The network name shown in Settings › Hotspot.")
+                    SetupHint(stringResource(R.string.appkit_the_network_name_shown_in_settings))
                 }
             }
         }
         val pass: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SetupSecureField("HOTSPOT PASSWORD", hotspotPassword, reveal, !working, "stationSetup.hotspotPassword",
+                SetupSecureField(stringResource(R.string.appkit_hotspot_password), hotspotPassword, reveal, !working, "stationSetup.hotspotPassword",
                     { reveal = !reveal }) { hotspotPassword = it }
                 if (!landscape) {
-                    SetupHint("Android keeps it private: copy it from Settings › Hotspot once. It is remembered here.")
+                    SetupHint(stringResource(R.string.appkit_android_keeps_it_private_copy_it))
                 }
             }
         }
@@ -630,7 +631,7 @@ public fun StationNetworkSetup(
             columns(side, 10.dp, {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SetupSectionHeader("THIS PHONE’S HOTSPOT")
+                        SetupSectionHeader(stringResource(R.string.appkit_this_phone_s_hotspot))
                         status()
                     }
                     checklist()
@@ -667,7 +668,7 @@ public fun StationNetworkSetup(
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SetupSpinner(20.dp)
-                    Text(if (scanning) "Finishing camera scan…" else "Connecting…", color = MonitorPalette.muted,
+                    Text(if (scanning) stringResource(R.string.appkit_finishing_camera_scan) else stringResource(R.string.appkit_connecting), color = MonitorPalette.muted,
                         style = setupFont(15f))
                 }
             }
@@ -684,23 +685,23 @@ public fun StationNetworkSetup(
         Box(Modifier.fillMaxWidth().padding(start = inset, end = inset, top = 8.dp, bottom = 16.dp)) {
             when (page) {
                 StationSetupPage.Networks -> SetupRow(
-                    MonitorIcon.PLUS, "Other network…", null,
+                    MonitorIcon.PLUS, stringResource(R.string.appkit_other_network), null,
                     modifier = Modifier.setupCard().setupClickable(!working) { otherName = ""; otherNetwork = true }
                         .testTag("stationSetup.otherNetwork"),
                 )
                 is StationSetupPage.Password -> MonitorCameraAction(
-                    "Connect over Wi-Fi", primary = true,
+                    stringResource(R.string.appkit_connect_over_wi_fi), primary = true,
                     enabled = !working && validStationCredentials(page.ssid, password, hotspot = false, secured = securedFor(page.ssid)),
-                    contentDescription = "Connect over Wi-Fi",
+                    contentDescription = stringResource(R.string.appkit_connect_over_wi_fi),
                     onClick = { submit(StationNetwork(page.ssid, password, false)) },
                     modifier = Modifier.fillMaxWidth().testTag("stationSetup.connect"),
                 )
                 StationSetupPage.Hotspot -> {
                     val trimmed = hotspotName.trim()
                     MonitorCameraAction(
-                        "Connect over Hotspot", primary = true,
+                        stringResource(R.string.appkit_connect_over_hotspot), primary = true,
                         enabled = !working && validStationCredentials(trimmed, hotspotPassword, hotspot = true),
-                        contentDescription = "Connect over Hotspot",
+                        contentDescription = stringResource(R.string.appkit_connect_over_hotspot),
                         onClick = { submit(StationNetwork(trimmed, hotspotPassword, true)) },
                         modifier = Modifier.fillMaxWidth().testTag("stationSetup.connect"),
                     )
@@ -763,7 +764,7 @@ public fun StationNetworkSetup(
                                 MonitorIcon(MonitorIcon.WIFI, null, Modifier.size(20.dp), MonitorPalette.text)
                                 Text(lockedNetwork.ssid, style = setupFont(15f))
                             }
-                            Text("Cameras are using this network. Remove them before changing it.",
+                            Text(stringResource(R.string.appkit_cameras_are_using_this_network_remove),
                                 color = MonitorPalette.muted, style = setupFont(15f))
                         }
                     }
@@ -800,12 +801,12 @@ public fun StationNetworkSetup(
                 .padding(horizontal = 16.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Other network", style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = MonitorPalette.text))
-            SetupInput(otherName, { otherName = it }, "Network name", true,
+            Text(stringResource(R.string.appkit_other_network_2), style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = MonitorPalette.text))
+            SetupInput(otherName, { otherName = it }, stringResource(R.string.appkit_network_name), true,
                 Modifier.focusRequester(focus).semantics { contentDescription = "Network name" }, capsule = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SetupAlertButton("Cancel", Modifier.weight(1f)) { otherNetwork = false }
-                SetupAlertButton("Next", Modifier.weight(1f)) {
+                SetupAlertButton(stringResource(R.string.appkit_cancel), Modifier.weight(1f)) { otherNetwork = false }
+                SetupAlertButton(stringResource(R.string.appkit_next), Modifier.weight(1f)) {
                     otherNetwork = false
                     val name = otherName.trim()
                     if (name.isNotEmpty()) open(StationSetupPage.Password(name))
@@ -903,11 +904,11 @@ private fun SetupNavigationBar(
             Text(title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = MonitorPalette.text))
             when (leading) {
-                SetupBarAction.Cancel -> SetupBarButton("Cancel", enabled, Modifier, onLeading)
+                SetupBarAction.Cancel -> SetupBarButton(stringResource(R.string.appkit_cancel), enabled, Modifier, onLeading)
                 SetupBarAction.Back -> SetupBarButton(null, enabled, Modifier, onLeading)
                 null -> Box(Modifier)
             }
-            if (trailingDone) SetupBarButton("Done", enabled, Modifier, onDone) else Box(Modifier)
+            if (trailingDone) SetupBarButton(stringResource(R.string.appkit_done), enabled, Modifier, onDone) else Box(Modifier)
         },
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp).height(44.dp),
     ) { measurables, constraints ->
@@ -1101,7 +1102,7 @@ private fun SetupSecureField(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SetupSectionHeader(label)
         SetupInput(
-            value, onChange, "Password", enabled,
+            value, onChange, stringResource(R.string.appkit_password_2), enabled,
             Modifier.testTag(tag).semantics { contentDescription = label.lowercase().replaceFirstChar { it.uppercase() } },
             secure = true, reveal = reveal,
         ) {
