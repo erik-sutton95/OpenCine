@@ -1,0 +1,29 @@
+# MovieRecProhibitionCondition (0xD0A4) and record refusals per body (NikonRecordProhibition.swift).
+# Bit layouts from each body's Nikon MTP spec (Remote SDK 2.1). Expected reasons are RecordBlock
+# cases, most actionable first; an empty cell means recording is allowed.
+# prohibition	camera	raw	reasons
+prohibition	Nikon ZR	0x00000000	
+prohibition	Nikon ZR	0x00000008	cardFull
+prohibition	Nikon ZR	0x00100000	codecNeedsFasterCard
+prohibition	Nikon Z f	0x00100000	
+prohibition	Nikon ZR	0x00000A00	cardWriteProtected,stillWriting
+prohibition	Nikon Z 6	0x00000800	
+prohibition	Nikon Z 6	0x00018000	waitingForRecorder,logOutputOn
+prohibition	Z 6_2	0x00020000	hdmiOverload
+prohibition	Nikon Z 50	0x000C0000	
+prohibition	Nikon Z fc	0x000C0000	sequenceError,lensError
+prohibition	Nikon DSC	0x00102000	photoMode
+prohibition	Nikon ZR	0xFFE001F0	
+prohibition	Z 5_2	0x00004001	noCard,remoteNotAllowed
+prohibition	Nikon Z 9	0x00001400	liveViewZoomed,alreadyRecording
+# start	camera	response	raw	reasons (raw "-" when the read failed)
+start	Nikon ZR	0xA004	0x00000008	cardFull
+start	Nikon ZR	0xA004	0x00000000	refused
+start	Nikon ZR	0x2019	-	cameraBusy
+start	Nikon ZR	0xA00B	-	liveViewOff
+start	Nikon ZR	0x200F	0x00000000	notAllowedNow
+start	Nikon Z f	0x200F	0x00002000	photoMode
+# interruption	MovieRecordInterrupted (0xC105) parameter 1 ("-" when absent)	case
+interruption	2	cardTooSlow
+interruption	1	cameraError
+interruption	-	cameraError

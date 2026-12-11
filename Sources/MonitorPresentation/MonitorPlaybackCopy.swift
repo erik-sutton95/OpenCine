@@ -47,6 +47,9 @@ public enum MonitorPlaybackCopy {
     public static let mute = "Mute"
     public static let unmute = "Unmute"
     public static let loop = "Loop playback"
+    /// The ROT chip: turns the picture 90 degrees clockwise per tap, for a clip with no rotation
+    /// flag. Its value reads the turn (`MonitorQuarterTurn.spokenValue`).
+    public static let rotatePicture = "Rotate picture"
     public static let on = "On"
     public static let off = "Off"
     public static let hideControls = "Hide playback controls"

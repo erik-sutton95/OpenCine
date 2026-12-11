@@ -34,7 +34,6 @@ import com.opencapture.monitorui.MonitorIcon
 import com.opencapture.monitorui.MonitorMaterial
 import com.opencapture.monitorui.MonitorPalette
 import com.opencapture.monitorui.MonitorTypography
-import com.opencapture.monitorui.MultiviewArrangement
 import com.opencapture.monitorui.MultiviewPresentationLayout
 import com.opencapture.monitorui.monitorMaterial
 import com.opencapture.opencine.core.MultiviewMemberLink
@@ -165,6 +164,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewScreen(
         MultiviewStageSurface(
             presentation.layout.arrangement, presentation.selected,
             modifier.fillMaxSize().background(MonitorPalette.backgroundDeep).pointerInput(Unit) { detectTapGestures {} },
+            slots = coordinator.members.size, order = presentation.order,
         ) { viewport ->
             MultiviewStageContent(
                 coordinator, host, viewport.layout, interactive = !overlayOpen,
@@ -307,10 +307,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewStageContent(
                 confirmsRecord = host.confirmsRecord,
                 actions = MultiviewStageActions(
                     select = { presentation.selected = it },
-                    arrange = {
-                        presentation.layout =
-                            if (it == MultiviewArrangement.GRID) MultiviewStageLayout.GRID else MultiviewStageLayout.CENTER_STAGE
-                    },
+                    arrange = { presentation.layout = MultiviewStageLayout.of(it) },
                     setFill = {
                         presentation.fill = it
                         coordinator.persistStage()
@@ -336,6 +333,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewStageContent(
                     toggleLut = { coordinator.toggleLUT() },
                     openSettings = onSettings,
                     feedback = { haptics.selection() },
+                    toggleFalseColor = { coordinator.toggleFalseColor() },
                 ),
                 lut = coordinator.lutOn,
                 busy = coordinator.busy,
@@ -350,6 +348,14 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewStageContent(
                     )
                 } else {
                     null
+                },
+                // One tap reopens the remembered cameras discovery finds now (none: hidden).
+                reconnectLast = coordinator.lastCamerasFound.takeIf { it > 0 }?.let { count ->
+                    MultiviewStageButton(
+                        MultiviewCopy.RECONNECT_LAST, MonitorIcon.REFRESH_CW,
+                        identifier = "multiview.reconnectLast", value = MultiviewCopy.lastCamerasFound(count),
+                        action = { coordinator.reconnectLastCameras() },
+                    )
                 },
                 picture = picture,
             )

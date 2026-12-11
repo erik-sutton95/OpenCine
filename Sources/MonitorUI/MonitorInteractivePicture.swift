@@ -1,18 +1,28 @@
-#if os(iOS)
-import MonitorPresentation
-import SwiftUI
+import CoreGraphics
 
 /// Optional camera-coordinate focus operations, admitted by the captured native source adapter.
 @MainActor public struct MonitorPictureFocusInteraction {
     public let locked: Bool
+    /// The operator's Touch AF switch (#474). Off, a tap, the hold and a Mac's right-click on the
+    /// picture never move or lock the AF point; pinch, pan and swipes still work.
+    public let touch: Bool
     public let current: () -> Bool
     public let tap: (CGPoint) -> Void
     public let toggleLock: () -> Void
-    public init(locked: Bool, current: @escaping () -> Bool,
+    public init(locked: Bool, touch: Bool = true, current: @escaping () -> Bool,
         tap: @escaping (CGPoint) -> Void, toggleLock: @escaping () -> Void) {
-        self.locked = locked; self.current = current; self.tap = tap; self.toggleLock = toggleLock
+        self.locked = locked; self.touch = touch; self.current = current; self.tap = tap
+        self.toggleLock = toggleLock
     }
+
+    /// Whether a touch on the picture may move or lock focus now: Touch AF is on and the captured
+    /// source is still the one shown.
+    public var acceptsTouches: Bool { touch && current() }
 }
+
+#if os(iOS)
+import MonitorPresentation
+import SwiftUI
 
 /// Picture manipulation and focus-hold presentation over one retained bounded native child.
 /// The child receives draw progress; source retirement never starts or stops a camera.
@@ -124,23 +134,23 @@ public struct MonitorInteractivePicture<Source: Hashable, Picture: View>: View {
             .frame(width: size.width, height: size.height).clipped().contentShape(Rectangle())
             .simultaneousGesture(zoomGestures)
             .gesture(SpatialTapGesture().onEnded { value in
-                guard enabled, let focus, focus.current() else { return }
+                guard enabled, let focus, focus.acceptsTouches else { return }
                 focus.tap(transform.sourcePoint(value.location, size: size))
             })
             .simultaneousGesture(LongPressGesture(minimumDuration: 10)
                 .updating($holding) { pressed, state, _ in state = pressed })
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.3).onEnded { _ in
-                guard enabled, focusHold.isEditing, let focus, focus.current() else { return }
+                guard enabled, focusHold.isEditing, let focus, focus.acceptsTouches else { return }
                 focus.toggleLock()
             })
             // A Mac's right-click locks or unlocks focus, as the hold does.
             .monitorSecondaryClick(enabled: enabled) {
-                guard let focus, focus.current() else { return }
+                guard let focus, focus.acceptsTouches else { return }
                 focus.toggleLock()
             }
             .onChange(of: holding) { _, pressed in
                 if pressed {
-                    guard enabled, focus != nil, focusHold.begin() else { return }
+                    guard enabled, focus?.touch == true, focusHold.begin() else { return }
                     withAnimation(.linear(duration: 0.2).delay(0.1)) { lockProgress = 1 }
                 } else {
                     _ = focusHold.end()

@@ -51,7 +51,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
     return true
 }
 
-private fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Camera, Link>.addable(): List<Camera> {
+internal fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Camera, Link>.addable(): List<Camera> {
     val joined = members.mapNotNull { member -> member.camera?.let { describe(it).id } }.toSet()
     val experimental = offersExperimentalJoin
     return found.filter { camera ->
@@ -134,6 +134,12 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
 public val <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Camera, Link>.lutOn: Boolean
     get() = memberSlots.any { members[it].lutEnabled }
 
+/** The FALSE tool: false color on every tile, or off, kept for the next stage. */
+public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Camera, Link>.toggleFalseColor() {
+    presentation.falseColor = !presentation.falseColor
+    host?.falseColorChanged()
+}
+
 /**
  * The stage's values for [slot] from the app's readings (or the camera's name alone), null while it
  * is empty. The Auto LUT option shows only where the app grades pictures. Compose's status card
@@ -171,10 +177,15 @@ public val <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
 public val <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Camera, Link>.cameraSettingsSlots: List<Int>
     get() = if (host?.editsCameraSettings == true) memberSlots else emptyList()
 
-/** The tools the stage offers: CAMERA where the app edits settings, LUT where it grades. */
+/**
+ * The tools the stage offers: CAMERA where the app edits settings, LUT where it grades, FALSE where
+ * it paints false color and AUDIO where it reads levels.
+ */
 public val <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Camera, Link>.toolAvailability: MultiviewToolAvailability
     get() = MultiviewToolAvailability(
         cameraSettingsSlots = cameraSettingsSlots.toSet(),
         pictureLUTSlots = if (host?.appliesAutoLUT == true) memberSlots.toSet() else emptySet(),
+        falseColorSlots = if (host?.rendersFalseColor == true) memberSlots.toSet() else emptySet(),
+        audioSlots = if (host?.reportsAudioLevels == true) memberSlots.toSet() else emptySet(),
         timecodeSlots = if (host?.timecodeJam != null) memberSlots.toSet() else emptySet(),
     )

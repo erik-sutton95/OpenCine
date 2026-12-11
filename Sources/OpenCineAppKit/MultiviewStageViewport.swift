@@ -13,7 +13,7 @@
             size: CGSize, reportedSafeArea: EdgeInsets, window: MonitorWindowGeometry,
             orientation: MonitorDeviceOrientation,
             arrangement: MultiviewPresentationLayout.Arrangement,
-            selected: Int
+            selected: Int, slots: Int = 4, order: [Int] = []
         ) {
             self.size = size
             safeArea = OperatorPanelMetrics.pageSafeArea(
@@ -25,7 +25,7 @@
                     top: safeArea.top, leading: safeArea.leading,
                     bottom: safeArea.bottom, trailing: safeArea.trailing),
                 arrangement: arrangement, selected: selected,
-                topControlInset: window.topControlInset)
+                topControlInset: window.topControlInset, slots: slots, order: order)
         }
     }
 
@@ -33,16 +33,24 @@
     public struct MultiviewStageSurface<Content: View>: View {
         private let arrangement: MultiviewPresentationLayout.Arrangement
         private let selected: Int
+        private let slots: Int
+        private let order: [Int]
         private let content: (MultiviewStageViewport) -> Content
         @Environment(\.monitorWindowGeometry) private var window
         @State private var orientation = InterfaceOrientationObserver()
 
+        /// - Parameters:
+        ///   - slots, order: the stage's slot count and the operator's drag order (see
+        ///     `MultiviewPresentationLayout`).
         public init(
-            arrangement: MultiviewPresentationLayout.Arrangement, selected: Int,
+            arrangement: MultiviewPresentationLayout.Arrangement, selected: Int, slots: Int = 4,
+            order: [Int] = [],
             @ViewBuilder content: @escaping (MultiviewStageViewport) -> Content
         ) {
             self.arrangement = arrangement
             self.selected = selected
+            self.slots = slots
+            self.order = order
             self.content = content
         }
 
@@ -52,7 +60,7 @@
                     MultiviewStageViewport(
                         size: proxy.size, reportedSafeArea: proxy.safeAreaInsets, window: window,
                         orientation: orientation.orientation, arrangement: arrangement,
-                        selected: selected))
+                        selected: selected, slots: slots, order: order))
             }
             .ignoresSafeArea(.container)
             .onAppear { orientation.start() }

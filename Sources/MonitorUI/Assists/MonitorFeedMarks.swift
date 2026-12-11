@@ -1,5 +1,6 @@
 #if os(iOS)
 import MonitorPresentation
+import OpenCineMedia
 import SwiftUI
 
 public typealias MonitorGuideFamily = MonitorPresentation.MonitorGuideFamily
@@ -129,32 +130,78 @@ public struct MonitorFeedCrosshair: View {
     }
 }
 
+/// The LUT split's line and its LOG / LUT labels at the divider (`MonitorSplitComparison`). With
+/// `onBoundary` a 44 pt band along the line drags it and adjusts it for VoiceOver; nothing else
+/// here takes a touch. Gesture locations are in the marks' own space, so a picture turned upright
+/// drags along its own axis.
 public struct MonitorFeedComparisonMarks: View {
     let vertical: Bool
     let feed: CGRect
 
     let originalLabel: String
     let processedLabel: String
-    public init(vertical: Bool, feed: CGRect, originalLabel: String = "LOG", processedLabel: String = "LUT") {
+    let boundary: Double
+    let onBoundary: ((Double) -> Void)?
+    let onBoundaryEnded: (() -> Void)?
+    public init(vertical: Bool, feed: CGRect, originalLabel: String = "LOG", processedLabel: String = "LUT",
+        boundary: Double = MonitorSplitComparison.centered, onBoundary: ((Double) -> Void)? = nil,
+        onBoundaryEnded: (() -> Void)? = nil) {
         self.vertical = vertical; self.feed = feed
         self.originalLabel = originalLabel; self.processedLabel = processedLabel
+        self.boundary = boundary; self.onBoundary = onBoundary; self.onBoundaryEnded = onBoundaryEnded
+    }
+    private var line: CGFloat {
+        let fraction = CGFloat(MonitorSplitComparison.clamped(boundary))
+        return vertical ? feed.minX + feed.width * fraction : feed.minY + feed.height * fraction
     }
     public var body: some View {
         ZStack {
-            Rectangle()
-                .fill(Color.white.opacity(0.5))
-                .frame(width: vertical ? 1 : feed.width, height: vertical ? feed.height : 1)
-                .position(x: feed.midX, y: feed.midY)
-            label(originalLabel)
-                .position(
-                    x: vertical ? feed.midX - 16 : feed.minX + feed.width * 0.16,
-                    y: vertical ? feed.minY + feed.height * 0.16 : feed.midY - 10)
-            label(processedLabel)
-                .position(
-                    x: vertical ? feed.midX + 16 : feed.minX + feed.width * 0.16,
-                    y: vertical ? feed.minY + feed.height * 0.16 : feed.midY + 10)
+            ZStack {
+                Rectangle()
+                    .fill(Color.white.opacity(0.5))
+                    .frame(width: vertical ? 1 : feed.width, height: vertical ? feed.height : 1)
+                    .position(x: vertical ? line : feed.midX, y: vertical ? feed.midY : line)
+                label(originalLabel)
+                    .position(
+                        x: vertical ? line - 16 : feed.minX + feed.width * 0.16,
+                        y: vertical ? feed.minY + feed.height * 0.16 : line - 10)
+                label(processedLabel)
+                    .position(
+                        x: vertical ? line + 16 : feed.minX + feed.width * 0.16,
+                        y: vertical ? feed.minY + feed.height * 0.16 : line + 10)
+            }
+            .allowsHitTesting(false)
+            if let onBoundary, feed.width > 0, feed.height > 0 { band(onBoundary) }
         }
-        .allowsHitTesting(false)
+        .coordinateSpace(name: Self.space)
+    }
+
+    private static let space = "monitor.comparison.marks"
+
+    private func band(_ change: @escaping (Double) -> Void) -> some View {
+        Color.clear
+            .frame(width: vertical ? 44 : feed.width, height: vertical ? feed.height : 44)
+            .contentShape(Rectangle())
+            .position(x: vertical ? line : feed.midX, y: vertical ? feed.midY : line)
+            .highPriorityGesture(DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.space))
+                .onChanged { value in
+                    change(vertical
+                        ? MonitorSplitComparison.boundary(at: value.location.x, start: feed.minX, length: feed.width)
+                        : MonitorSplitComparison.boundary(at: value.location.y, start: feed.minY, length: feed.height))
+                }
+                .onEnded { _ in onBoundaryEnded?() })
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("LUT split divider")
+            .accessibilityValue(MonitorSplitComparison.spokenValue(boundary, vertical: vertical))
+            .accessibilityIdentifier("monitor.lut.divider")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: change(MonitorSplitComparison.clamped(boundary + MonitorSplitComparison.step))
+                case .decrement: change(MonitorSplitComparison.clamped(boundary - MonitorSplitComparison.step))
+                @unknown default: return
+                }
+                onBoundaryEnded?()
+            }
     }
 
     private func label(_ text: String) -> some View {

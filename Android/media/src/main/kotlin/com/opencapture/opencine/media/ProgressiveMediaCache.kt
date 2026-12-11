@@ -12,6 +12,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
 import java.security.MessageDigest
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -180,6 +181,52 @@ class ProgressiveMediaCache @JvmOverloads constructor(
 
         return ProgressiveMediaCacheClearResult(
             removedCompleteEntryCount = removedEntries,
+            removedCompleteBytes = removedBytes,
+            preservedIncompleteEntryCount = before.incompleteEntryCount,
+            preservedIncompleteBytes = before.incompleteBytes,
+        )
+    }
+
+    /**
+     * Keeps the cache within the operator's limit ([MediaCacheLimit]): removes complete `.media`
+     * artifacts, least recently used first, until every recognized artifact fits [limitBytes].
+     *
+     * Nothing in use is touched: `.part` files (downloads in flight), files a reader has open
+     * (playback), and [protectedAddresses] ([libraryRelativeAddress] values the app is exporting
+     * or sharing) count toward the total but are never removed. Opening a reader marks a file as
+     * used, so a clip watched today outlives one cached last week.
+     */
+    @Synchronized
+    public fun evictCompletedEntries(
+        limitBytes: Long,
+        protectedAddresses: Set<String> = emptySet(),
+    ): ProgressiveMediaCacheClearResult {
+        val artifacts = scanArtifacts()
+        val before = usageFor(artifacts)
+        val inUse = entries.values.filter { it.isBeingRead }.map { it.finalPath }.toSet()
+        val candidates = artifacts.map { artifact ->
+            val address = rootDirectory.relativize(artifact.path).joinToString("/")
+            MediaCacheEvictionEntry(
+                artifact, artifact.bytes, artifact.lastUsedMillis,
+                isProtected = artifact.kind != CacheArtifactKind.COMPLETE || artifact.path in inUse ||
+                    address in protectedAddresses,
+            )
+        }
+        val deletedPaths = mutableSetOf<Path>()
+        var removedBytes = 0L
+        MediaCacheEviction.victims(candidates, limitBytes).forEach { artifact ->
+            val deleted = try { Files.deleteIfExists(artifact.path) } catch (_: IOException) { false }
+            if (deleted) {
+                deletedPaths.add(artifact.path)
+                removedBytes = removedBytes.saturatingAdd(artifact.bytes)
+            }
+        }
+        if (deletedPaths.isNotEmpty()) {
+            entries.filterValues { entry -> entry.finalPath in deletedPaths }.keys.toList()
+                .forEach { key -> entries.remove(key)?.retire() }
+        }
+        return ProgressiveMediaCacheClearResult(
+            removedCompleteEntryCount = deletedPaths.size,
             removedCompleteBytes = removedBytes,
             preservedIncompleteEntryCount = before.incompleteEntryCount,
             preservedIncompleteBytes = before.incompleteBytes,
@@ -408,7 +455,8 @@ class ProgressiveMediaCache @JvmOverloads constructor(
                         val kind = artifactKind(path.fileName.toString()) ?: return@entry
                         val attributes = noFollowAttributesOrNull(path) ?: return@entry
                         if (!attributes.isRegularFile) return@entry
-                        artifacts += CacheArtifact(path, kind, attributes.size())
+                        // Written last, or opened last (a reader touches it): access times are unreliable.
+                        artifacts += CacheArtifact(path, kind, attributes.size(), attributes.lastModifiedTime().toMillis())
                     }
                 }
             }
@@ -455,6 +503,7 @@ class ProgressiveMediaCache @JvmOverloads constructor(
         val path: Path,
         val kind: CacheArtifactKind,
         val bytes: Long,
+        val lastUsedMillis: Long,
     )
 
     private enum class CacheArtifactKind {
@@ -500,6 +549,11 @@ class ProgressiveMediaCacheEntry private constructor(
     private var currentState = initialState
     private var currentFailure: IOException? = null
     private var retired = false
+    private var openReaders = 0
+
+    /** A reader has this entry open (playback): the cache limit never evicts it. */
+    internal val isBeingRead: Boolean
+        get() = lock.withLock { openReaders > 0 }
 
     /** Current number of bytes available locally. */
     val downloadedBytes: Long
@@ -655,9 +709,20 @@ class ProgressiveMediaCacheEntry private constructor(
     internal fun openReadableChannel(): FileChannel =
         lock.withLock {
             if (retired) throw ProgressiveMediaCacheStateException(currentState)
-            val path = if (currentState == ProgressiveMediaCacheState.COMPLETE) finalPath else partialPath
-            FileChannel.open(path, StandardOpenOption.READ)
+            val complete = currentState == ProgressiveMediaCacheState.COMPLETE
+            val channel = FileChannel.open(if (complete) finalPath else partialPath, StandardOpenOption.READ)
+            openReaders += 1
+            // Opening counts as using the file, so the cache limit evicts it last.
+            if (complete) {
+                try { Files.setLastModifiedTime(finalPath, FileTime.fromMillis(System.currentTimeMillis())) }
+                catch (_: IOException) {}
+            }
+            channel
         }
+
+    internal fun readerClosed() {
+        lock.withLock { if (openReaders > 0) openReaders -= 1 }
+    }
 
     internal fun awaitReadable(position: Long, isClosed: () -> Boolean): CacheReadSnapshot {
         lock.withLock {

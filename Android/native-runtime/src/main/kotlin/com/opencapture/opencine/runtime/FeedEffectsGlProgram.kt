@@ -255,7 +255,7 @@ class FeedEffectsGlProgram(
 
     private fun bindStaticUniforms(plan: FeedEffectsRenderPlan) {
         program.setFloatsUniform("uLutSize", floatArrayOf(lutCube.cubeSize.toFloat()))
-        program.setFloatsUniform("uSplitOn", flag(plan.splitComparison))
+        program.setFloatsUniform("uSplitOn", floatArrayOf(plan.splitShaderValue))
         program.setFloatsUniform("uSplitVertical", flag(plan.splitVertical))
         program.setFloatsUniform("uLimitsPaintSize", floatArrayOf(limitsPaintCube.cubeSize.toFloat()))
         program.setFloatsUniform("uLimitsWeightSize", floatArrayOf(limitsWeightCube.cubeSize.toFloat()))

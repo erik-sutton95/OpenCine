@@ -91,7 +91,8 @@
             NavigationStack {
                 MultiviewStageSurface(
                     arrangement: coordinator.presentation.layout.arrangement,
-                    selected: coordinator.presentation.selected
+                    selected: coordinator.presentation.selected,
+                    slots: coordinator.members.count, order: coordinator.presentation.order
                 ) { viewport in
                     stageContent(viewport: viewport)
                         .toolbar(.hidden, for: .navigationBar)
@@ -195,8 +196,8 @@
                 tiles: coordinator.members.indices.map(coordinator.stageTile), layout: layout,
                 viewport: viewport.size, safeArea: safe,
                 arrangement: Binding(
-                    get: { presentation.layout == .grid ? .grid : .centerStage },
-                    set: { presentation.layout = $0 == .grid ? .grid : .centerStage }),
+                    get: { presentation.layout.arrangement },
+                    set: { presentation.layout = MultiviewStageLayout(arrangement: $0) }),
                 selected: Binding(get: { presentation.selected }, set: { presentation.selected = $0 }),
                 fill: Binding(
                     get: { presentation.fill },
@@ -217,6 +218,14 @@
                         enabled: !(coordinator.busy || coordinator.connectingCameras || !startsSession),
                         identifier: "multiview.network", action: { showNetwork = true }
                     ) : nil,
+                // One tap reopens the remembered cameras discovery finds now (none: hidden).
+                reconnectLast: coordinator.lastCamerasFound > 0
+                    ? MultiviewStageButton(
+                        title: MultiviewCopy.reconnectLast,
+                        value: MultiviewCopy.lastCamerasFound(coordinator.lastCamerasFound),
+                        icon: .refreshCw, identifier: "multiview.reconnectLast",
+                        action: { coordinator.reconnectLastCameras() }
+                    ) : nil,
                 geometry: stageGeometry,
                 actions: MultiviewStageActions(
                     openLiveView: openLiveView, add: add, perform: perform,
@@ -224,7 +233,8 @@
                     openSettings: { settingsSlot = $0 }, close: close,
                     recordContext: coordinator.recordContext(slot:),
                     record: { plan, slot in await coordinator.record(plan, together: slot == nil) },
-                    popupsClosed: closePopups),
+                    popupsClosed: closePopups,
+                    toggleFalseColor: { coordinator.toggleFalseColor() }),
                 picture: { host.picture(slot: $0, fill: presentation.fill) },
                 backdrop: host.backdrop(
                     layout: layout, geometry: stageGeometry,

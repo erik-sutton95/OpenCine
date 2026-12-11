@@ -143,6 +143,35 @@ public enum FeedIncidentKind: String, Equatable, Sendable, Codable {
     case assistStalled
     case transportStall
     case unexpectedDisconnect
+    /// A connect attempt that never held the camera. No feed existed, so its stage is the
+    /// packet path and its `errorClass` is a ``FeedIncidentConnectFailure``.
+    case connectFailed
+}
+
+/// Why a connect attempt failed, the `errorClass` of a `connectFailed` incident. A closed
+/// vocabulary: a camera's own error text never leaves the phone. Kotlin twin:
+/// `FeedIncidentConnectFailure` (OpenCine media).
+public enum FeedIncidentConnectFailure: String, CaseIterable, Equatable, Sendable, Codable {
+    /// The camera refused this phone: it no longer knows it.
+    case rejectedInitiator
+    /// Another device holds the camera.
+    case busy
+    /// The camera hung up mid-connect.
+    case connectionClosed
+    /// The camera did not answer in time.
+    case timeout
+    /// Pairing was needed and the camera offered no code.
+    case pairingUnavailable
+    /// The camera's saved connection does not admit this phone.
+    case savedProfileRequired
+    /// The network or transport failed below the camera's own answers.
+    case unreachable
+    /// The camera never answered: asleep, or not on this network.
+    case cameraSilent
+    /// The camera answered and refused a step of the connect sequence.
+    case refused
+    /// Anything else.
+    case other
 }
 
 public enum FeedIncidentFailingStage: String, Equatable, Sendable, Codable {

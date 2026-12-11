@@ -25,16 +25,22 @@ class FeedEffectsRenderPlan(
     val splitVertical: Boolean,
     val scopeTap: ScopeTapPolicy = ScopeTapPolicy.IDLE,
     val zebraMaskPolicy: MonitorZebraMaskPolicy = MonitorZebraMaskPolicy(),
+    /** Where the split's divider sits ([MonitorSplitComparison], #474). */
+    val splitBoundary: Double = MonitorSplitComparison.CENTERED,
 ) {
     val falseColorOn: Boolean
         get() = falseColorPaint != null && falseColorWeight != null
+
+    /** The shaders' one split value: 0 for no split, else where the divider sits. */
+    val splitShaderValue: Float
+        get() = MonitorSplitComparison.shaderValue(splitComparison, splitBoundary)
 
     /** Same look; the present tap also feeds this inspector preview owner. */
     fun withPreviewOwner(owner: Any?): FeedEffectsRenderPlan = FeedEffectsRenderPlan(
         lutCube, falseColorPaint, falseColorWeight, peaking, peakingColor, peakingRatioThreshold,
         peakingNoiseGate, zebraHighlightOn, zebraHighlightCode, zebraHighlightColor, zebraMidtoneOn,
         zebraMidtoneCode, zebraMidtoneHalf, zebraMidtoneColor, splitComparison, splitVertical,
-        scopeTap.copy(previewOwner = owner), zebraMaskPolicy,
+        scopeTap.copy(previewOwner = owner), zebraMaskPolicy, splitBoundary,
     )
 
     /** Same shader set and cube textures; only uniforms or scope policy differ. */
@@ -78,6 +84,8 @@ class FeedEffectsRenderPlan(
             h = 31 * h + if (splitVertical) 1 else 0
             // The default preserves existing graph keys; an explicit different mask retires the look.
             if (zebraMaskPolicy != MonitorZebraMaskPolicy()) h = 31 * h + zebraMaskPolicy.hashCode()
+            // A centered divider keeps the keys a split had before it could move.
+            if (splitBoundary != MonitorSplitComparison.CENTERED) h = 31 * h + splitBoundary.hashCode()
             return h
         }
 

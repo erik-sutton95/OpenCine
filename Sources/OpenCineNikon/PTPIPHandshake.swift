@@ -384,15 +384,8 @@ public struct PTPIPSessionScript: Equatable, Sendable {
                 parameters: [1]
             )
         )
-        transactionID += 1
-        builtRequests.append(
-            PTPOperationRequest(
-                dataPhase: .dataIn,
-                operationCode: .getDevicePropValueEx,
-                transactionID: transactionID,
-                parameters: [PTPPropertyCode.movieRecProhibitionCondition.rawValue]
-            )
-        )
+        // No MovieRecProhibitionCondition read here: the Nikon MTP spec (ZR) leaves its value
+        // unfixed until live view runs, so the live-view entry reads it (`NikonLiveViewEntry`).
         transactionID += 1
         builtRequests.append(
             PTPOperationRequest(

@@ -1,6 +1,7 @@
 package com.opencapture.opencine.appkit
 
 import com.opencapture.monitorui.MonitorTimecodeFormat
+import com.opencapture.opencine.core.AudioLevels
 import com.opencapture.opencine.core.BatteryReading
 import com.opencapture.opencine.core.CameraSnapshot
 import com.opencapture.opencine.core.CommandRejection
@@ -112,7 +113,17 @@ public data class MultiviewTile(
     val actions: List<MultiviewCameraAction> = emptyList(),
     /** What TalkBack reads after the slot letter. */
     val accessibilityValue: String = "",
+    /** The recording tone (N-Log, SDR, HLG, R3D NE), ending the format line; null when unknown. */
+    val tone: String? = null,
+    /** The camera's live levels for the tile's meter; null when it reports none. */
+    val audio: AudioLevels? = null,
 ) {
+    /**
+     * Resolution, rate and look, then the recording tone, so a body left in the wrong tone shows at
+     * a glance.
+     */
+    val formatLine: String get() = listOf(format, tone.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
+
     public companion object {
         /** The slot letter, A for the first. */
         public fun letter(slot: Int): String = ('A' + slot.coerceIn(0, 25)).toString()
@@ -216,12 +227,22 @@ public object MultiviewTally {
 public enum class MultiviewTool {
     LAYOUT, CAMERA, FIT, LUT,
 
+    /** Frame guides on every tile's picture. */
+    GUIDES,
+
+    /** False color on every tile, where the app paints it. */
+    FALSE_COLOR,
+
+    /** Audio meters on every tile that reports levels. */
+    AUDIO,
+
     /** Timecode jam (#454): opens the panel that writes one start to every ready camera. */
     TIMECODE;
 
     public companion object {
         /** The shared screen's toolbar, in its iOS order. Swift twin: `MultiviewTool.screen`. */
-        public val SCREEN: List<MultiviewTool> = listOf(LAYOUT, CAMERA, FIT, LUT, TIMECODE)
+        public val SCREEN: List<MultiviewTool> =
+            listOf(LAYOUT, CAMERA, FIT, LUT, GUIDES, FALSE_COLOR, AUDIO, TIMECODE)
     }
 }
 
@@ -229,6 +250,10 @@ public enum class MultiviewTool {
 public data class MultiviewToolAvailability(
     val cameraSettingsSlots: Set<Int> = emptySet(),
     val pictureLUTSlots: Set<Int> = emptySet(),
+    /** Slots whose picture the app paints in false color. */
+    val falseColorSlots: Set<Int> = emptySet(),
+    /** Slots whose camera reports live audio levels. */
+    val audioSlots: Set<Int> = emptySet(),
     /** Slots whose camera the host's timecode jam writes (#454). */
     val timecodeSlots: Set<Int> = emptySet(),
 ) {
@@ -238,8 +263,10 @@ public data class MultiviewToolAvailability(
             when (tool) {
                 MultiviewTool.CAMERA -> cameraSettingsSlots.any { it in occupiedSlots }
                 MultiviewTool.LUT -> pictureLUTSlots.any { it in occupiedSlots }
+                MultiviewTool.FALSE_COLOR -> falseColorSlots.any { it in occupiedSlots }
+                MultiviewTool.AUDIO -> audioSlots.any { it in occupiedSlots }
                 MultiviewTool.TIMECODE -> timecodeSlots.any { it in occupiedSlots }
-                MultiviewTool.LAYOUT, MultiviewTool.FIT -> true
+                MultiviewTool.LAYOUT, MultiviewTool.FIT, MultiviewTool.GUIDES -> true
             }
         }
 
