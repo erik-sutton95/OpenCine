@@ -85,17 +85,23 @@ public struct MonitorMirrorMenu: View {
 
 public struct MonitorGridMenu: View {
     private let selected: Set<MonitorGridOption>
+    private let fourByFour: Binding<Bool>?
     private let feedback: () -> Void
     private let onToggle: (MonitorGridOption) -> Void
-    public init(selected: Set<MonitorGridOption>, feedback: @escaping () -> Void = {},
+    /// `fourByFour` adds the 4x4 row; without it the menu has the three line sets only.
+    public init(selected: Set<MonitorGridOption>, fourByFour: Binding<Bool>? = nil, feedback: @escaping () -> Void = {},
         onToggle: @escaping (MonitorGridOption) -> Void) {
-        self.selected = selected; self.feedback = feedback; self.onToggle = onToggle
+        self.selected = selected; self.fourByFour = fourByFour; self.feedback = feedback; self.onToggle = onToggle
     }
     public var body: some View {
         VStack(spacing: 0) {
             MonitorSnapshotRows(MonitorGridOption.allCases) { option in
                 MonitorSettingsSwitchInlineRow(title: option.rawValue, showTopDivider: option != .thirds,
                     isOn: selected.contains(option), feedback: feedback) { onToggle(option) }
+            }
+            if let fourByFour {
+                MonitorSettingsSwitchInlineRow(title: MonitorGridOption.fourByFourTitle, isOn: fourByFour.wrappedValue,
+                    identifier: "grid.fourByFour", feedback: feedback) { fourByFour.wrappedValue.toggle() }
             }
         }
     }
@@ -105,17 +111,23 @@ public struct MonitorGuidesMenu: View {
     @Binding private var family: MonitorGuideFamily
     @Binding private var mask: Bool
     private let safeAreas: Binding<MonitorGuideSafeAreas>?
+    private let style: Binding<MonitorGuideStyle>?
     private let selected: Set<MonitorGuideAspect>
     private let feedback: () -> Void
     private let onToggle: (MonitorGuideAspect) -> Void
     /// `safeAreas` adds the action safe and title safe rows; without it the menu has none.
+    /// `style` adds the Custom ratio, the frame scale, the matte opacity and the guide opacity.
     public init(family: Binding<MonitorGuideFamily>, selected: Set<MonitorGuideAspect>, mask: Binding<Bool>,
-        safeAreas: Binding<MonitorGuideSafeAreas>? = nil,
+        safeAreas: Binding<MonitorGuideSafeAreas>? = nil, style: Binding<MonitorGuideStyle>? = nil,
         feedback: @escaping () -> Void = {}, onToggle: @escaping (MonitorGuideAspect) -> Void) {
-        self._family = family; self._mask = mask; self.safeAreas = safeAreas; self.selected = selected
-        self.feedback = feedback; self.onToggle = onToggle
+        self._family = family; self._mask = mask; self.safeAreas = safeAreas; self.style = style
+        self.selected = selected; self.feedback = feedback; self.onToggle = onToggle
+    }
+    private var ratios: [MonitorGuideAspect] {
+        MonitorGuideAspect.ratios(for: family) + (style == nil ? [] : [.custom])
     }
     public var body: some View {
+        let custom = style?.wrappedValue.customRatio ?? MonitorGuideCustomRatio.standard
         VStack(alignment: .leading, spacing: 0) {
             MonitorSettingsInlineRow(title: "Family", showTopDivider: false) {
                 MonitorCaptureTabs(options: MonitorGuideFamily.allCases, selection: family, title: { $0.rawValue }) {
@@ -125,21 +137,86 @@ public struct MonitorGuidesMenu: View {
             }
             MonitorSettingsInlineRow(title: "Ratios", stacked: true) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 6)], spacing: 6) {
-                    MonitorSnapshotRows(MonitorGuideAspect.ratios(for: family)) { ratio in
+                    MonitorSnapshotRows(ratios) { ratio in
                         Button { feedback(); onToggle(ratio) } label: {
-                            MonitorGuideChoice(title: ratio.rawValue, isSelected: selected.contains(ratio))
+                            MonitorGuideChoice(title: ratio.label(custom: custom), isSelected: selected.contains(ratio))
                         }.buttonStyle(MonitorSettingsButtonStyle())
                             .accessibilityAddTraits(selected.contains(ratio) ? .isSelected : [])
+                            .accessibilityIdentifier("guides.ratio.\(ratio.rawValue)")
                     }
                 }
             }
+            if let style {
+                MonitorGuideCustomRatioRow(style: style, feedback: feedback)
+                MonitorGuideStepRow(title: "Frame scale", help: MonitorGuideStyle.frameScaleHelp,
+                    steps: MonitorGuideStyle.frameScaleSteps, identifier: "guides.frameScale",
+                    value: Binding(get: { style.wrappedValue.frameScale },
+                        set: { style.wrappedValue.setFrameScale($0) }), feedback: feedback)
+            }
             MonitorSettingsSwitchInlineRow(title: "Mask outside frame", isOn: mask, feedback: feedback) { mask.toggle() }
+            if let style, mask {
+                MonitorGuideStepRow(title: "Mask opacity", help: MonitorGuideStyle.maskOpacityHelp,
+                    steps: MonitorGuideStyle.maskOpacitySteps, identifier: "guides.maskOpacity",
+                    value: Binding(get: { style.wrappedValue.maskOpacity },
+                        set: { style.wrappedValue.setMaskOpacity($0) }), feedback: feedback)
+            }
             if let safeAreas {
                 MonitorSnapshotRows(MonitorGuideSafeAreaKind.allCases) { kind in
                     MonitorGuideSafeAreaRows(kind: kind, areas: safeAreas, feedback: feedback)
                 }
             }
+            if let style {
+                MonitorGuideStepRow(title: "Guide opacity", help: MonitorGuideStyle.opacityHelp,
+                    steps: MonitorGuideStyle.opacitySteps, identifier: "guides.opacity",
+                    value: Binding(get: { style.wrappedValue.opacity },
+                        set: { style.wrappedValue.setOpacity($0) }), feedback: feedback)
+            }
         }
+    }
+}
+
+/// One of the guide style's stepped percentages as a segmented row.
+private struct MonitorGuideStepRow: View {
+    let title: String
+    let help: String
+    let steps: [Int]
+    let identifier: String
+    @Binding var value: Int
+    let feedback: () -> Void
+    var body: some View {
+        MonitorSettingsInlineRow(title: title, help: help, stacked: true) {
+            MonitorSegmentedControl(options: steps, selection: $value, compact: true,
+                title: { MonitorGuideStyle.label($0) }, onSelectionFeedback: feedback)
+                .buttonStyle(MonitorSettingsButtonStyle())
+                .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
+/// The custom ratio, typed as w:h or a decimal. A value off the scale is refused and the field
+/// returns to the current ratio.
+private struct MonitorGuideCustomRatioRow: View {
+    @Binding var style: MonitorGuideStyle
+    let feedback: () -> Void
+    @State private var text = ""
+    @FocusState private var focused: Bool
+    var body: some View {
+        MonitorSettingsInlineRow(title: "Custom ratio", help: MonitorGuideCustomRatio.help) {
+            TextField(MonitorGuideCustomRatio.label(style.customRatio), text: $text)
+                .font(MonitorTheme.font(13, weight: .semibold)).multilineTextAlignment(.trailing)
+                .keyboardType(.numbersAndPunctuation).submitLabel(.done).focused($focused)
+                .frame(maxWidth: 96).accessibilityLabel("Custom ratio")
+                .accessibilityIdentifier("guides.customRatio")
+                .onAppear { text = MonitorGuideCustomRatio.label(style.customRatio) }
+                .onSubmit(commit)
+                .onChange(of: focused) { _, isFocused in if !isFocused { commit() } }
+        }
+    }
+    private func commit() {
+        if let ratio = MonitorGuideCustomRatio.parse(text), ratio != style.customRatio {
+            feedback(); style.setCustomRatio(ratio)
+        }
+        text = MonitorGuideCustomRatio.label(style.customRatio)
     }
 }
 
@@ -204,8 +281,11 @@ public struct MonitorDesqueezeMenu: View {
         VStack(alignment: .leading, spacing: 0) {
             MonitorSettingsInlineRow(title: "Squeeze factor", help: help, showTopDivider: false, stacked: true) {
                 VStack(spacing: 6) {
-                    choices(Array(MonitorDesqueezePreset.allCases.prefix(4)).map(Optional.some))
-                    choices(Array(MonitorDesqueezePreset.allCases.suffix(3)).map(Optional.some) + [nil])
+                    // Eight presets and Custom, three to a row.
+                    let all = MonitorDesqueezePreset.allCases.map(Optional.some) + [nil]
+                    choices(Array(all[0..<3]))
+                    choices(Array(all[3..<6]))
+                    choices(Array(all[6...]))
                 }
             }
             if custom {

@@ -1,0 +1,23 @@
+# Golden vectors for the remaining recording time label (`RecordingTimeLabel`), read by both shells.
+#
+# Swift owns them in `Sources/OpenCineMedia/RecordingTimeLabel.swift`; Kotlin re-implements them in
+# `Android/media/.../RecordingTimeLabel.kt`. `RecordingTimeLabelVectorTests` (Swift) and
+# `RecordingTimeLabelVectorTest` (Kotlin) both read this file.
+#
+# Under an hour the label stays whole minutes. From an hour up it reads like the camera body's own
+# display, hours then two-digit minutes ("1h25m"), so a large card's few hundred minutes read at a
+# glance. An estimate keeps its "~" mark; a negative or absent value has no label.
+#
+# Rows (tab separated; "-" is an absent value):
+#   <minutes>  <origin: estimated | camera>  <label>
+0	estimated	~0 Min
+47	estimated	~47 Min
+47	camera	47 Min
+59	camera	59 Min
+60	camera	1h00m
+85	camera	1h25m
+85	estimated	~1h25m
+125	camera	2h05m
+605	estimated	~10h05m
+-1	camera	-
+-	estimated	-

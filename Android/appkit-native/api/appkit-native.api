@@ -241,6 +241,7 @@ public final class com/opencapture/opencine/appkitnative/MonitorReferenceControl
 public final class com/opencapture/opencine/appkitnative/MonitorReferenceStore {
 	public static final field $stable I
 	public fun <init> (Landroid/content/Context;)V
+	public final fun getBlinkInterval ()D
 	public final fun getMode ()Lcom/opencapture/monitorui/MonitorReferenceMode;
 	public final fun getOpacity ()F
 	public final fun getReference ()Lcom/opencapture/opencine/appkitnative/MonitorReferenceStore$Image;
@@ -252,6 +253,7 @@ public final class com/opencapture/opencine/appkitnative/MonitorReferenceStore {
 	public final fun isLoaded ()Z
 	public final fun load (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun save (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setBlinkInterval (D)V
 	public final fun setMode (Lcom/opencapture/monitorui/MonitorReferenceMode;)V
 	public final fun setOpacity (F)V
 	public final fun setShown (Z)V

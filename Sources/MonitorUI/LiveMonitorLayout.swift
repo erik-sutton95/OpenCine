@@ -415,7 +415,7 @@
             size: CGSize, safeArea: EdgeInsets, sourceAspect: CGFloat,
             fill: Bool, showsValues: Bool, showsBottomBars: Bool,
             topControlInset: CGFloat = 0, joystick: MonitorJoystickSize = .medium, valueCount: Int? = nil,
-            chrome: MonitorChromeStyle = .device
+            chrome: MonitorChromeStyle = .device, interfaceScale: CGFloat = 1
         ) -> Self {
             let window = MonitorSafeArea(
                 top: safeArea.top, leading: safeArea.leading,
@@ -424,7 +424,7 @@
                 width: size.width, height: size.height, safeArea: window,
                 sourceAspect: sourceAspect, fill: fill, showsValues: showsValues,
                 topControlInset: topControlInset, joystick: joystick, valueCount: valueCount,
-                chrome: chrome)
+                chrome: chrome, interfaceScale: interfaceScale)
             // Popups, sheets and scopes clamp to this: below the status row in a desktop window.
             let content = p.contentSafeArea(window)
             let safeArea = EdgeInsets(

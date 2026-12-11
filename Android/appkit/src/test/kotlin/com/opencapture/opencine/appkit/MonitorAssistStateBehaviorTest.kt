@@ -6,16 +6,22 @@ import com.opencapture.monitorui.MonitorGuideAspect
 import com.opencapture.monitorui.MonitorGuideSafeArea
 import com.opencapture.monitorui.MonitorGuideSafeAreaKind
 import com.opencapture.monitorui.MonitorGuideSafeAreas
+import com.opencapture.monitorui.MonitorGuideStyle
 import com.opencapture.monitorui.MonitorParadeMode
 import com.opencapture.monitorui.MonitorScopeGuides
+import com.opencapture.monitorui.MonitorScopeOpacity
 import com.opencapture.monitorui.MonitorScopeStoredCenter
 import com.opencapture.monitorui.MonitorVectorscopeZoom
 import com.opencapture.monitorui.MonitorWaveformMode
 import com.opencapture.monitorui.MonitorZebraUnit
 import com.opencapture.opencine.media.MonitorCrushClipCompensation
 import com.opencapture.opencine.media.MonitorPeakingColor
+import com.opencapture.opencine.media.FeedEffectsRenderPlan
 import com.opencapture.opencine.media.MonitorPeakingSense
+import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.MonitorZebraPaint
+import com.opencapture.opencine.media.MonitorZebraMidtoneTarget
+import com.opencapture.opencine.media.MonitorTrafficLightsDisplay
 import com.opencapture.opencine.media.ScopeDisplayScale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +29,85 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MonitorAssistStateBehaviorTest {
+    /** #470. Swift mirror: MonitorAssistStateTests `falseColourAndZebraNeverStackWhilePeakingStaysIndependent`. */
+    @Test
+    fun falseColourAndZebraNeverStack() {
+        var saved: String? = null
+        var playbackSaved: Set<String> = emptySet()
+        val state = MonitorAssistState(onPersist = { saved = it }, onPersistPlayback = { playbackSaved = it })
+        state.toggle(MonitorAssistTool.PEAK)
+        state.toggle(MonitorAssistTool.ZEBRA)
+        assertTrue(state.zebra && state.peaking)
+        state.toggle(MonitorAssistTool.FALSE)
+        assertTrue(state.falseColor && !state.zebra && state.peaking)
+        state.toggle(MonitorAssistTool.ZEBRA)
+        assertTrue(state.zebra && !state.falseColor && state.peaking)
+        // Turning one off leaves the other off: nothing comes back on its own.
+        state.toggle(MonitorAssistTool.ZEBRA)
+        assertFalse(state.zebra || state.falseColor)
+        // A false colour Reset turns it on, so it clears zebra too.
+        state.toggle(MonitorAssistTool.ZEBRA)
+        state.setFalseColor(reference = true)
+        assertTrue(state.falseColor && !state.zebra)
+        // Playback keeps its own set under the same rule.
+        state.togglePlayback(MonitorAssistTool.FALSE)
+        state.togglePlayback(MonitorAssistTool.ZEBRA)
+        assertTrue(state.isPlaybackVisible(MonitorAssistTool.ZEBRA))
+        assertFalse(state.isPlaybackVisible(MonitorAssistTool.FALSE))
+        assertTrue("ZEBRA" in playbackSaved && "FALSE" !in playbackSaved)
+        val reloaded = MonitorAssistState(encoded = saved)
+        assertTrue(reloaded.falseColor && !reloaded.zebra && reloaded.peaking)
+        assertEquals(null, MonitorAssistState.exclusiveRival(MonitorAssistTool.PEAK))
+    }
+
+    /** #470. Swift mirror: MonitorAssistStateTests `midGreyZebraFollowsTheCalibratedGreyAndPersists`. */
+    @Test
+    fun midGreyZebraFollowsTheCalibratedGrey() {
+        var saved: String? = null
+        val state = MonitorAssistState(onPersist = { saved = it })
+        assertEquals(MonitorZebraMidtoneTarget.LEVEL, state.zebraMidtoneTarget)
+        assertEquals(MonitorZebraPaint.AMBER, state.zebraMidtoneColor)
+        assertEquals(55.0, state.zebraMidtoneMonitorIRE(MonitorTransfer.LOG3G10))
+        state.updateZebraMidtoneTarget(MonitorZebraMidtoneTarget.MIDDLE_GRAY)
+        assertEquals(MonitorZebraPaint.GREEN, state.zebraMidtoneColor)
+        val grey = MonitorZebraMidtoneTarget.middleGrayIRE(MonitorTransfer.LOG3G10)
+        assertEquals(grey, state.zebraMidtoneMonitorIRE(MonitorTransfer.LOG3G10), 1e-9)
+        assertEquals(grey, state.zebraMidtoneMonitorIRE(MonitorTransfer.LOG3G10, iso = 6400), 1e-9)
+        val rec709Grey = state.zebraMidtoneMonitorIRE(MonitorTransfer.REC709)
+        assertTrue(kotlin.math.abs(rec709Grey - 40.9) < 0.1 && kotlin.math.abs(grey - rec709Grey) > 5)
+        // The render plan stripes the same grey when no packed code is supplied.
+        val plan = state.apply { toggle(MonitorAssistTool.ZEBRA) }.renderPlan(MonitorTransfer.REC709)
+        assertEquals((rec709Grey / 100.0).toFloat(), plan.zebraMidtoneCode, 1e-6f)
+        // The manual level is kept for the switch back, with an operator colour kept too.
+        assertEquals(55.0, state.zebraMidtoneIRE)
+        state.setZebraMidtone(color = MonitorZebraPaint.CYAN)
+        val reloaded = MonitorAssistState(encoded = saved)
+        assertEquals(MonitorZebraMidtoneTarget.MIDDLE_GRAY, reloaded.zebraMidtoneTarget)
+        assertEquals(MonitorZebraPaint.CYAN, reloaded.zebraMidtoneColor)
+        reloaded.updateZebraMidtoneTarget(MonitorZebraMidtoneTarget.LEVEL)
+        assertEquals(MonitorZebraPaint.CYAN, reloaded.zebraMidtoneColor)
+        assertEquals(55.0, reloaded.zebraMidtoneMonitorIRE(MonitorTransfer.REC709))
+        // Settings saved before the choice decode as the level; Reset returns there.
+        val legacy = org.json.JSONObject(saved!!).apply { remove("zebraMidtoneTarget") }.toString()
+        assertEquals(MonitorZebraMidtoneTarget.LEVEL, MonitorAssistState(encoded = legacy).zebraMidtoneTarget)
+        state.resetSettings(MonitorAssistTool.ZEBRA)
+        assertEquals(MonitorZebraMidtoneTarget.LEVEL, state.zebraMidtoneTarget)
+    }
+
+    /** #470: LIGHTS draws lamps, posts or both; older settings draw both. */
+    @Test
+    fun trafficLightsDisplayPersistsAndResetsToBoth() {
+        var saved: String? = null
+        val state = MonitorAssistState(onPersist = { saved = it })
+        assertEquals(MonitorTrafficLightsDisplay.BOTH, state.trafficLightsDisplay)
+        state.updateTrafficLightsDisplay(MonitorTrafficLightsDisplay.POSTS)
+        assertEquals(MonitorTrafficLightsDisplay.POSTS, MonitorAssistState(encoded = saved).trafficLightsDisplay)
+        val legacy = org.json.JSONObject(saved!!).apply { remove("trafficLightsDisplay") }.toString()
+        assertEquals(MonitorTrafficLightsDisplay.BOTH, MonitorAssistState(encoded = legacy).trafficLightsDisplay)
+        state.resetSettings(MonitorAssistTool.LIGHTS)
+        assertEquals(MonitorTrafficLightsDisplay.BOTH, state.trafficLightsDisplay)
+    }
+
     @Test
     fun lutExposureSliderUsesAbsoluteSnappedValuesWithoutAccumulating() {
         val state = MonitorAssistState()
@@ -198,6 +283,75 @@ class MonitorAssistStateBehaviorTest {
         assertEquals(50, MonitorAssistState(encoded = outOfRange).guideSafeAreas.titlePercent)
     }
 
+    /** Swift mirror: MonitorAssistStateTests `peakingPercentAndMonoPersistAndOlderStepsMigrate`. */
+    @Test
+    fun peakingPercentAndMonoPersistAndOlderStepsMigrate() {
+        var saved: String? = null
+        val state = MonitorAssistState(onPersist = { saved = it })
+        assertEquals(85, state.peakingSensitivityPercent)
+        assertFalse(state.peakingMonoBackground)
+        state.updatePeakingSensitivity(62)
+        state.updatePeakingMonoBackground(true)
+        state.setPeaking(color = MonitorPeakingColor.YELLOW)
+        val restored = MonitorAssistState(encoded = saved)
+        assertEquals(62, restored.peakingSensitivityPercent)
+        assertTrue(restored.peakingMonoBackground)
+        assertEquals(MonitorPeakingColor.YELLOW, restored.peakingColor)
+        restored.toggle(MonitorAssistTool.PEAK)
+        val plan = restored.renderPlan(MonitorTransfer.REC709)
+        assertEquals(FeedEffectsRenderPlan.PEAKING_ON_MONO, plan.peakingShaderFlag)
+        assertEquals(
+            com.opencapture.opencine.media.MonitorPeakingSensitivityScale.ratioThreshold(62).toFloat(),
+            plan.peakingRatioThreshold,
+        )
+        restored.updatePeakingSensitivity(400)
+        assertEquals(100, restored.peakingSensitivityPercent)
+
+        // Settings saved before the percentage carry only the step name.
+        for ((step, percent) in listOf("Low" to 50, "Med" to 85, "High" to 100, "bogus" to 85)) {
+            val older = org.json.JSONObject(saved!!).apply {
+                remove("peakingSensitivityPercent")
+                remove("peakingMonoBackground")
+                put("peakingSensitivity", step)
+            }.toString()
+            val migrated = MonitorAssistState(encoded = older)
+            assertEquals(percent, migrated.peakingSensitivityPercent)
+            assertFalse(migrated.peakingMonoBackground)
+        }
+    }
+
+    /** Issue #465. Swift mirror: MonitorAssistStateTests `guideStyleAndFourByFourPersistAndOldSizesMove`. */
+    @Test
+    fun guideStyleAndFourByFourPersistAndOldSizesMove() {
+        var saved: String? = null
+        val state = MonitorAssistState(onPersist = { saved = it })
+        assertEquals(MonitorGuideStyle.STANDARD, state.guideStyle)
+        assertFalse(state.gridFourByFour)
+        state.updateGuideStyle(MonitorGuideStyle(opacity = 50, maskOpacity = 75, frameScale = 90, customRatio = 2.2))
+        state.updateGridFourByFour(true)
+        state.toggleGuide(MonitorGuideAspect.CINEMA)
+        state.toggleGuide(MonitorGuideAspect.CUSTOM)
+        assertEquals(MonitorGuideAspect.CUSTOM, state.primaryGuide)
+        assertEquals("2.20", state.guideChipLabel)
+        state.toggleGuide(MonitorGuideAspect.HD)
+        assertEquals("16:9+1", state.guideChipLabel)
+
+        val restored = MonitorAssistState(encoded = saved)
+        assertEquals(MonitorGuideStyle(opacity = 50, maskOpacity = 75, frameScale = 90, customRatio = 2.2), restored.guideStyle)
+        assertTrue(restored.gridFourByFour)
+        assertEquals(MonitorGuideAspect.HD, restored.primaryGuide)
+
+        val older = org.json.JSONObject(saved!!).apply {
+            remove("guideStyle")
+            remove("gridFourByFour")
+            put("guideSafeAreas", org.json.JSONObject("{\"actionPercent\":90,\"titlePercent\":80}"))
+        }.toString()
+        val old = MonitorAssistState(encoded = older)
+        assertEquals(MonitorGuideStyle.STANDARD, old.guideStyle)
+        assertFalse(old.gridFourByFour)
+        assertEquals(MonitorGuideSafeAreas.STANDARD, old.guideSafeAreas)
+    }
+
     @Test
     fun syncVisibleAppliesToolSetWithoutClearingPins() {
         val state = MonitorAssistState()
@@ -236,14 +390,14 @@ class MonitorAssistStateBehaviorTest {
         assertFalse(state.isOn(MonitorAssistTool.FALSE))
         assertTrue(state.playbackVisibleTools.isNotEmpty())
         val afterLive = liveSaved
-        state.togglePlayback(MonitorAssistTool.ZEBRA)
-        assertTrue(state.isPlaybackVisible(MonitorAssistTool.ZEBRA))
-        assertFalse(state.isOn(MonitorAssistTool.ZEBRA))
+        state.togglePlayback(MonitorAssistTool.PEAK)
+        assertTrue(state.isPlaybackVisible(MonitorAssistTool.PEAK))
+        assertFalse(state.isOn(MonitorAssistTool.PEAK))
         assertEquals(afterLive, liveSaved)
-        assertEquals(setOf("FALSE", "ZEBRA"), playbackSaved)
+        assertEquals(setOf("FALSE", "PEAK"), playbackSaved)
         state.togglePlayback(MonitorAssistTool.FALSE)
         assertFalse(state.isPlaybackVisible(MonitorAssistTool.FALSE))
-        assertEquals(setOf("ZEBRA"), playbackSaved)
+        assertEquals(setOf("PEAK"), playbackSaved)
     }
     @Test
     fun newWindowPreferencesRoundTripWithoutSeedingExistingCenters() {
@@ -357,23 +511,28 @@ class MonitorAssistStateBehaviorTest {
         val state = MonitorAssistState()
         state.setFalseColor(MonitorFalseColorSelection.LIMITS, reference = false)
         state.setPeaking(MonitorPeakingColor.BLUE, MonitorPeakingSense.HIGH)
+        state.updatePeakingSensitivity(30)
+        state.updatePeakingMonoBackground(true)
         state.updateZebraUnit(MonitorZebraUnit.NATIVE)
         state.setZebraHighlight(false, 42.0, MonitorZebraPaint.CYAN)
         state.setZebraMidtone(false, 12.0, MonitorZebraPaint.GREEN)
         state.setWaveform(MonitorWaveformMode.LUMA, 180, MonitorScopeGuides(false, false, false), 1.4)
         state.setParade(MonitorParadeMode.YRGB, 170, MonitorScopeGuides(false, false, false), 1.3)
         state.setVectorscope(MonitorVectorscopeZoom.X4, 160, 1.2)
-        state.setHistogram(false, MonitorCrushClipCompensation.ONE, 0.8)
+        state.setHistogram(false, MonitorCrushClipCompensation.ONE, 0.8, MonitorScopeGuides(false, false, false))
+        state.updateScopeOpacity(MonitorScopeOpacity.PERCENT_50)
 
         MonitorAssistTool.entries.forEach(state::resetSettings)
 
         // Resetting False Color's reference key also turns the tool on, as each card's Reset always has.
+        // Scope opacity is one setting shared by every scope; no card's Reset changes it (#469).
         val expected = MonitorAssistState().apply {
             setWaveform(scale = 1.4)
             setParade(scale = 1.3)
             setVectorscope(scale = 1.2)
             setHistogram(scale = 0.8)
             setFalseColor(reference = true)
+            updateScopeOpacity(MonitorScopeOpacity.PERCENT_50)
         }
         assertEquals(expected.encoded(), state.encoded())
     }
@@ -402,6 +561,36 @@ class MonitorAssistStateBehaviorTest {
         assertEquals(MonitorAssistDefaults.STANDARD, state.defaults)
         assertEquals(99.0, state.zebraHighlightIRE)
         assertEquals(MonitorCrushClipCompensation.ZERO, state.crushClipCompensation)
+    }
+
+    /**
+     * #469: the histogram's guides persist like the waveform's (all on by default), and one plate
+     * opacity covers every scope (100% by default, and for a value it does not know). Swift mirrors:
+     * MonitorScopeOptionsDecodingTests `testHistogramGuidesDecodeToDefaultsAndRoundTrip`,
+     * MonitorAssistStateTests `scopeOpacityIsOneSavedSettingThatDefaultsToFull`.
+     */
+    @Test
+    fun histogramGuidesAndScopeOpacityPersist() {
+        var saved: String? = null
+        val state = MonitorAssistState(onPersist = { saved = it })
+        assertEquals(MonitorScopeGuides(), state.histoGuides)
+        assertEquals(MonitorScopeOpacity.PERCENT_100, state.scopeOpacity)
+        state.setHistogram(guides = MonitorScopeGuides(clip = false, crush = true, middle = false))
+        state.updateScopeOpacity(MonitorScopeOpacity.PERCENT_35)
+        val reloaded = MonitorAssistState(encoded = saved)
+        assertEquals(MonitorScopeGuides(clip = false, crush = true, middle = false), reloaded.histoGuides)
+        assertEquals(MonitorScopeOpacity.PERCENT_35, reloaded.scopeOpacity)
+        assertEquals(35, org.json.JSONObject(saved!!).getInt("scopeOpacity"))
+
+        val older = org.json.JSONObject(saved!!).apply {
+            remove("histoGuides")
+            remove("scopeOpacity")
+        }.toString()
+        val restored = MonitorAssistState(encoded = older)
+        assertEquals(MonitorScopeGuides(), restored.histoGuides)
+        assertEquals(MonitorScopeOpacity.PERCENT_100, restored.scopeOpacity)
+        val unknown = org.json.JSONObject(saved!!).put("scopeOpacity", 42).toString()
+        assertEquals(MonitorScopeOpacity.PERCENT_100, MonitorAssistState(encoded = unknown).scopeOpacity)
     }
 
     /** An app's declared defaults seed a fresh state and are where each Reset lands (ZAA-227, ZAA-228). */

@@ -14,4 +14,12 @@ public interface NearbyCameraScanner<Camera> {
 
     /** Stops the radio scan. */
     public fun stop()
+
+    /**
+     * How long a camera stays listed without being reported again, in milliseconds: a scanner that
+     * repeats its sightings every pass names a few passes, and a camera it stops seeing leaves the
+     * Add list. Null (the default) keeps every camera listed until the scan restarts.
+     */
+    public val sightingLifetimeMillis: Long?
+        get() = null
 }

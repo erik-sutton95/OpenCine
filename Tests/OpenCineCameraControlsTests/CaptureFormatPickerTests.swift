@@ -16,6 +16,20 @@ import OpenCineCameraVocabulary
             resolution: size, frameRate: CaptureFormatGroup(id: rate, title: rate), isEditable: editable)
     }
 
+    /// Two sizes of one class (5376 and 6048 wide are both "6K") get their exact size as the tab
+    /// title, so neither hides the other; a unique class keeps its short title.
+    @Test func sameClassSizesAreToldApartByTheirExactSize() {
+        let fiveK = CaptureFormatGroup(id: "5376x3024", title: "6K", detail: "5376\u{D7}3024")
+        let sixK = CaptureFormatGroup(id: "6048x3402", title: "6K", detail: "6048\u{D7}3402")
+        let uhd = CaptureFormatGroup(id: "3840x2160", title: "4K", detail: "3840\u{D7}2160")
+        #expect(
+            CaptureFormatPickerState<String>.tabTitles([fiveK, sixK, uhd, nil])
+                == ["5376\u{D7}3024", "6048\u{D7}3402", "4K", "Other"])
+        let choices = [choice("a", fiveK, "30p"), choice("b", sixK, "30p")]
+        var state = CaptureFormatPickerState(choices: choices, current: "a")
+        #expect(state.select(imageArea: nil, aspect: nil, resolution: sixK, choices: choices, enabled: true)?.value == "b")
+    }
+
     @Test func sparseTuplesNeverCreateAnUnsupportedRate() {
         let choices = [choice("4-60", four, "60p"), choice("6-25", six, "25p"), choice("4-25", four, "25p")]
         var state = CaptureFormatPickerState(choices: choices, current: "4-60")

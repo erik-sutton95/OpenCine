@@ -68,10 +68,17 @@ public struct NikonAppleGalleryProjectionPolicy: MonitorMediaProjectionPolicy {
     private let firstRawByPairKey: [String: MediaAssetID]
     private let now: Date
     private let calendar: Calendar
-    public init(items: [NikonGallerySourceItem], now: Date, calendar: Calendar) {
+    /// Show RAW video: also list RAW video masters (R3D, N-RAW) whose proxy is on the card. Off by
+    /// default, the proxy stands in for its master. Masters without a proxy always list in All and
+    /// Videos, as cards that cannot play.
+    private let showsRawVideo: Bool
+    public init(
+        items: [NikonGallerySourceItem], now: Date, calendar: Calendar, showsRawVideo: Bool = false
+    ) {
         self.items = items
         self.now = now
         self.calendar = calendar
+        self.showsRawVideo = showsRawVideo
         byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var firstRaw: [String: MediaAssetID] = [:]
         for item in items where item.raw && firstRaw[item.pairKey] == nil {
@@ -84,14 +91,19 @@ public struct NikonAppleGalleryProjectionPolicy: MonitorMediaProjectionPolicy {
     {
         let candidates = ids.compactMap { byID[$0] }
         let proxyStems = MediaClipFilename.playableProxyStems(in: candidates.map(\.filename))
-        let visible = candidates.filter {
-            MediaClipFilename.shouldShowInMediaBrowser(
-                filename: $0.filename, playableProxyStems: proxyStems)
-        }
+        let visible =
+            showsRawVideo
+            ? candidates
+            : candidates.filter {
+                MediaClipFilename.shouldShowInMediaBrowser(
+                    filename: $0.filename, playableProxyStems: proxyStems)
+            }
         let scoped = visible.filter { item in
             switch category {
             case .all: return true
-            case .videos: return MediaClipFilename.isPlayableProxy(item.filename)
+            case .videos:
+                return MediaClipFilename.isPlayableProxy(item.filename)
+                    || MediaClipFilename.isRawVideoMaster(item.filename)
             case .photos: return MediaClipFilename.isPhoto(item.filename)
             case .favorites: return item.favorite
             }
