@@ -11,15 +11,15 @@ import Testing
     @Test func theTCToolIsOfferedOnlyWhereTheHostJamsAnOccupiedSlot() {
         #expect(MultiviewTool.screen.last == .timecode)
         #expect(MultiviewTool.timecode.rawValue == "TC")
+        // Layout, fit and guides need no camera service.
+        let always: [MultiviewTool] = [.layout, .fit, .guides]
         let none = MultiviewToolAvailability()
-        #expect(
-            none.offeredTools(from: MultiviewTool.screen, occupiedSlots: [0]) == [.layout, .fit])
+        #expect(none.offeredTools(from: MultiviewTool.screen, occupiedSlots: [0]) == always)
         let jams = MultiviewToolAvailability(timecodeSlots: [0, 1])
         #expect(
             jams.offeredTools(from: MultiviewTool.screen, occupiedSlots: [1])
-                == [.layout, .fit, .timecode])
-        #expect(
-            jams.offeredTools(from: MultiviewTool.screen, occupiedSlots: [2]) == [.layout, .fit])
+                == always + [.timecode])
+        #expect(jams.offeredTools(from: MultiviewTool.screen, occupiedSlots: [2]) == always)
     }
 
     @available(macOS 14, *)
