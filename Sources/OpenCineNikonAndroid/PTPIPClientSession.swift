@@ -259,6 +259,13 @@ private enum AndroidNikonZRControlFallback {
 }
 
 /// Exact camera-advertised values retained inside the Swift session.
+/// What a body's movie ISO list depends on (OpenCine #433).
+private struct AndroidISODomain: Equatable {
+    let fileType: String?
+    let baseISO: String?
+    let tones: [PTPPropertyCode: NikonMovieTone]
+}
+
 private struct AndroidRawControlCatalog: Sendable {
     var isComplete = false
     var screenSizes: [PTPCameraScreenSizeMode] = []
@@ -303,6 +310,9 @@ private struct AndroidRawControlCatalog: Sendable {
     /// its describe so the last read list survives a photo/video switch.
     var exposureCompensations: [String] = []
     var stillExposureCompensations: [String] = []
+    /// ISO values the body lists, low to high, keyed by the property that lists them: the movie
+    /// codec's (`ISOPickerPolicy.descriptorProperty`) and the photo ExposureIndexEx (OpenCine #433).
+    var isos: [PTPPropertyCode: [String]] = [:]
 
     func capabilities(
         properties: PTPCameraPropertySnapshot,
@@ -392,22 +402,30 @@ private struct AndroidRawControlCatalog: Sendable {
         } else {
             irisValues = []
         }
+        // The body's own ISO list for the codec, on any body (OpenCine #433); a ZR without one
+        // keeps its ladders and other bodies fail closed.
+        let isoDescriptor = isos[ISOPickerPolicy.descriptorProperty(codec: isoCodec ?? "")]
+            .flatMap { $0.isEmpty ? nil : $0 }
         let isoValues: [String]
-        if usesNikonZRFallbacks, isoCodec != nil {
-            if showsDualBaseCircuits {
-                switch properties.baseISO {
-                case "Low": isoValues = ISOPickerPolicy.lowBaseOptions
-                case "High": isoValues = ISOPickerPolicy.highBaseOptions
-                default:
-                    // Base circuit has not landed yet; keep the dual-base drum writable
-                    // with the full union so ISO is never padlock-grayed for a late D0xx.
-                    isoValues = ISOPickerPolicy.unifiedOptions
-                }
-            } else {
+        if usesNikonZRFallbacks, let isoCodec, showsDualBaseCircuits {
+            // The body lists only its active circuit; a list from before a base switch falls
+            // back to that circuit's ladder.
+            switch properties.baseISO {
+            case "Low":
+                isoValues = ISOPickerPolicy.options(
+                    codec: isoCodec, modeIndex: 0, advertised: isoDescriptor)
+            case "High":
+                isoValues = ISOPickerPolicy.options(
+                    codec: isoCodec, modeIndex: 1, advertised: isoDescriptor)
+            default:
+                // Base circuit has not landed yet; keep the dual-base drum writable
+                // with the full union so ISO is never padlock-grayed for a late D0xx.
                 isoValues = ISOPickerPolicy.unifiedOptions
             }
+        } else if isoCodec != nil, let isoDescriptor {
+            isoValues = isoDescriptor
         } else if usesNikonZRFallbacks {
-            // Codec short label not yet known; still expose the ZR ISO ladder.
+            // Codec or its list not yet known; still expose the ZR ISO ladder.
             isoValues = ISOPickerPolicy.unifiedOptions
         } else {
             isoValues = []
@@ -435,6 +453,7 @@ private struct AndroidRawControlCatalog: Sendable {
                 ?? properties.fileType.map(MonitorTextFormat.codecShortLabel),
             whiteBalanceTint: whiteBalanceTint,
             isoValues: isoValues,
+            stillIsoValues: isos[.exposureIndexEx] ?? [],
             shutterValues: activeShutterValues,
             irisValues: irisValues,
             whiteBalanceValues: uniqueLabels(whiteBalanceValues),
@@ -1884,8 +1903,14 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 return .transportFailed
             }
             let previousFileType = androidPropertySnapshot.fileType
+            let previousISODomain = androidISODomain
             androidPropertySnapshot = androidPropertySnapshot.applying(
                 property: property, data: data)
+            // A new codec, tone or base circuit lists other ISO values: re-read them before this
+            // readback returns rather than on the slow descriptor cadence (OpenCine #433).
+            if androidControlCatalog.isComplete, androidISODomain != previousISODomain {
+                androidISODescriptorsDue = true
+            }
             if property == .movieRecordScreenSize {
                 androidScreenSizeReadbackIsCurrent = true
             } else if property == .movieFileType,
@@ -2035,6 +2060,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
             refreshAndroidMovieToneDescriptors,
             // Exposure compensation: the ZR rejects each side's property on the other side.
             refreshAndroidExposureCompensationDescriptors,
+            // ISO lists: each movie property is refused in the other codec family, and bodies
+            // without them keep the ladders.
+            refreshAndroidISODescriptors,
         ]
         var result: AndroidCameraPropertyRefreshResult = .accepted
         for refresh in refreshers {
@@ -2370,6 +2398,24 @@ public final class PTPIPClientSession: @unchecked Sendable {
         if let step = try? readProperty(.exposureEVStep) {
             androidPropertySnapshot = androidPropertySnapshot.applying(
                 property: .exposureEVStep, data: step)
+        }
+    }
+
+    /// The movie ISO values the body lists for the active codec and the photo ISO values
+    /// (ExposureIndexEx), low to high. Each read is optional: the body refuses the movie property
+    /// of the other codec family, and a body without one keeps the ladders.
+    private func refreshAndroidISODescriptors() throws {
+        androidISODescriptorsDue = false
+        let codec = androidPropertySnapshot.fileType ?? ""
+        for property in [ISOPickerPolicy.descriptorProperty(codec: codec), .exposureIndexEx] {
+            do {
+                androidControlCatalog.isos[property] = ISOPickerPolicy.labels(
+                    advertised: try descriptorEnumValues(property, valueByteCount: 4))
+            } catch let error as PTPIPClientSessionError
+                where androidDescriptorResult(for: error) == .unsupported
+            {
+                androidControlCatalog.isos[property] = nil
+            }
         }
     }
 
@@ -2749,7 +2795,12 @@ public final class PTPIPClientSession: @unchecked Sendable {
     private func androidPropertyReadback(
         result: AndroidCameraPropertyRefreshResult
     ) -> AndroidCameraPropertyReadback {
-        AndroidCameraPropertyReadback(
+        // Every refresh path returns here, after its own follow-up reads (a codec change rebuilds
+        // the screen sizes first), so the ISO lists a property read made stale land in this one.
+        if androidISODescriptorsDue, result != .transportFailed, result != .mediaBusy {
+            try? refreshAndroidISODescriptors()
+        }
+        return AndroidCameraPropertyReadback(
             result: result,
             properties: androidPropertySnapshot,
             storage: androidStorageInfo,
@@ -3123,6 +3174,17 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// selected codec does not advertise. A failed refresh clears this one domain and withholds
     /// the active selection until a valid D0A0 readback arrives, so the UI fails closed rather
     /// than reusing stale modes.
+    /// Set when a property read changed what the movie ISO list depends on.
+    private var androidISODescriptorsDue = false
+
+    /// What the body's movie ISO list depends on: codec, tone and base circuit.
+    private var androidISODomain: AndroidISODomain {
+        AndroidISODomain(
+            fileType: androidPropertySnapshot.fileType,
+            baseISO: androidPropertySnapshot.baseISO,
+            tones: androidPropertySnapshot.movieTones)
+    }
+
     private func refreshAndroidScreenSizeAfterCodecChange() -> AndroidCameraPropertyRefreshResult {
         androidScreenSizeReadbackIsCurrent = false
         do {

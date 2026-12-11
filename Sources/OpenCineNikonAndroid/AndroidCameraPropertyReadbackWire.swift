@@ -52,6 +52,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         codec: String? = nil,
         whiteBalanceTint: String? = nil,
         isoValues: [String] = [],
+        stillIsoValues: [String] = [],
         shutterValues: [String] = [],
         irisValues: [String] = [],
         whiteBalanceValues: [String] = [],
@@ -94,6 +95,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         self.codec = codec
         self.whiteBalanceTint = whiteBalanceTint
         self.isoValues = isoValues
+        self.stillIsoValues = stillIsoValues
         self.shutterValues = shutterValues
         self.irisValues = irisValues
         self.advertisedIrisValues = advertisedIrisValues
@@ -141,6 +143,8 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
     public let whiteBalanceTint: String?
     /// ISO values valid for the active codec and base circuit.
     public let isoValues: [String]
+    /// Photo ISO values the body lists (ExposureIndexEx), low to high; empty until read.
+    public let stillIsoValues: [String]
     /// Values from the active shutter angle/speed descriptor.
     public let shutterValues: [String]
     /// Apertures valid for the mounted lens.
@@ -378,6 +382,7 @@ public enum AndroidCameraPropertyReadbackWire {
         append("codecSelection", value: controls.codec, to: &fields)
         append("whiteBalanceTint", value: controls.whiteBalanceTint, to: &fields)
         appendOptions("options.iso", values: controls.isoValues, to: &fields)
+        appendOptions("options.stillIso", values: controls.stillIsoValues, to: &fields)
         appendOptions("options.shutter", values: controls.shutterValues, to: &fields)
         appendOptions("options.iris", values: controls.irisValues, to: &fields)
         appendOptions("options.advertisedIris", values: controls.advertisedIrisValues, to: &fields)

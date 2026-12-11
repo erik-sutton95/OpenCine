@@ -31,6 +31,9 @@ public struct NikonControlFacts: Equatable, Sendable {
     /// The video EV values the body lists (0xD1AB descriptor), low to high; empty until read,
     /// when the body's step ladder stands in (`NikonExposureCompensation.options`).
     public var exposureCompensationLabels: [String] = []
+    /// The movie ISO values the body lists for the codec (`ISOPickerPolicy.descriptorProperty`),
+    /// low to high; empty until read, when the ZR ladder stands in.
+    public var isoLabels: [String] = []
     /// The live-view header's running timecode, frames included. `nil` while the body's header
     /// says timecode is off or no header has been read: never a frozen counter.
     public var timecode: CameraTimecode?
@@ -42,9 +45,11 @@ public struct NikonControlFacts: Equatable, Sendable {
         reported: PTPCameraPropertySnapshot = PTPCameraPropertySnapshot(), recording: Bool? = nil,
         whiteBalancePresets: [String] = [], connection: ConnectionState = .ready,
         shutterLabels: [String] = [], apertureLabels: [String] = [], timecode: CameraTimecode? = nil,
-        storage: PTPStorageInfo? = nil, exposureCompensationLabels: [String] = []
+        storage: PTPStorageInfo? = nil, exposureCompensationLabels: [String] = [],
+        isoLabels: [String] = []
     ) {
         self.exposureCompensationLabels = exposureCompensationLabels
+        self.isoLabels = isoLabels
         self.holdsControl = holdsControl
         self.liveViewReady = liveViewReady
         self.reported = reported
@@ -604,9 +609,17 @@ public final class NikonCameraSession: CameraSession {
         let presets = facts.whiteBalancePresets
             .filter { PTPCameraPropertyDecoders.wbModeCode(for: $0) != nil && $0 != "Color temp" }
             .map(whiteBalance(preset:))
-        // The ladder the picker offers, plus the camera's own current value: Auto can park ISO
-        // off the ladder (51200), and leaving Auto writes that value back.
-        var isoLadder = ISOPickerPolicy.unifiedOptions.compactMap { Int($0) }
+        // The body's list for the codec (the ladder while it lists none, and beside the active
+        // circuit's list in R3D NE), plus the camera's own current value: Auto can park ISO off
+        // the list (51200), and leaving Auto writes that value back. Kotlin twin:
+        // `NikonOpenCineSession.descriptors`.
+        let listed =
+            facts.isoLabels.isEmpty || ISOPickerPolicy.showsDualBaseCircuits(codec: codec)
+            ? facts.isoLabels + ISOPickerPolicy.unifiedOptions : facts.isoLabels
+        var isoLadder: [Int] = []
+        for iso in listed.compactMap({ Int($0) }) where !isoLadder.contains(iso) {
+            isoLadder.append(iso)
+        }
         if let live = reported.iso.map({ Int($0) }), !isoLadder.contains(live) {
             isoLadder.append(live)
         }

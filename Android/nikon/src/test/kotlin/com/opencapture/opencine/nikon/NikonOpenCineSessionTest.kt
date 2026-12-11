@@ -308,6 +308,28 @@ class NikonOpenCineSessionTest {
         silent.closeNow(SessionCloseReason.REQUESTED)
     }
 
+    /** OpenCine #433: the ISO domain is the body's own list for the codec, not the ZR ladder. */
+    @Test
+    fun `the ISO domain is the body's list for the codec`() = runTest {
+        val listed = movie().copy(
+            controlCapabilities = movie().controlCapabilities.copy(isoValues = listOf("64", "800", "102400")),
+        )
+        val seam = NikonOpenCineSession(FakeNikon(listed), backgroundScope)
+        assertEquals(
+            listOf(64, 800, 102400).map { SettingValue.Iso(ISOValue.Manual(it)) },
+            seam.refresh().capabilities[SettingKey.ISO]?.domain?.choices,
+        )
+        seam.closeNow(SessionCloseReason.REQUESTED)
+
+        val unlisted = movie().copy(controlCapabilities = movie().controlCapabilities.copy(isoValues = emptyList()))
+        val ladder = NikonOpenCineSession(FakeNikon(unlisted), backgroundScope)
+        assertEquals(
+            IsoPickerPolicy.unifiedOptions.map { SettingValue.Iso(ISOValue.Manual(it.toInt())) },
+            ladder.refresh().capabilities[SettingKey.ISO]?.domain?.choices,
+        )
+        ladder.closeNow(SessionCloseReason.REQUESTED)
+    }
+
     private fun storageCycle(storage: com.opencapture.opencine.core.StorageStatus, photo: Boolean) =
         com.opencapture.opencine.media.StorageReadoutCycle.forms(storage, photo)
 

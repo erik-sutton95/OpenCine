@@ -1262,6 +1262,10 @@ class SwiftCoreCameraSessionTest {
             session.cameraProperties.value.controlCapabilities.isoValues,
         )
         assertEquals(
+            listOf("50", "204800"),
+            session.cameraProperties.value.controlCapabilities.options(CameraControl.STILL_ISO),
+        )
+        assertEquals(
             listOf("f/2.8", "f/4"),
             session.cameraProperties.value.controlCapabilities.irisValues,
         )
@@ -2252,6 +2256,7 @@ class SwiftCoreCameraSessionTest {
                 "codecSelection\tR3D NE",
                 "whiteBalanceTint\tNeutral",
                 "options.iso\t1600\u001F3200",
+                "options.stillIso\t50\u001F204800",
                 "options.shutter\t90°\u001F180°\u001F360°",
                 "options.iris\tf/2.8\u001Ff/4",
                 "options.whiteBalance\tSunny\u001F5600K",

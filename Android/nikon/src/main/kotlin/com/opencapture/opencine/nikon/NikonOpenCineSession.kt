@@ -454,17 +454,24 @@ class NikonOpenCineSession(
         /**
          * Movie exposure, white balance and record, admitting exactly what the Swift core's
          * `androidControlWrites` encodes and the monitor offers:
-         * - ISO: the Swift-authorized ladder, the picker ladder (offered before descriptors land),
-         *   and the camera's current value (Auto can park off the ladder, e.g. 51200).
+         * - ISO: the body's list for the codec (the picker ladder while it lists none, and beside
+         *   the active circuit's list in R3D NE), and the camera's current value (Auto can park
+         *   off the list, e.g. 51200).
          * - White balance: advertised presets (the picker's list while none are advertised) and
          *   the documented Kelvin range in 10 K steps whenever the body offers Kelvin.
          * - Shutter/aperture: actual advertised values only, with known movie-mode admission.
          */
         fun descriptors(properties: CameraPropertySnapshot, reportedRecording: Boolean?): List<SettingDescriptor> {
             val codec = codec(properties)
+            // The body's list for the codec (OpenCine #433); the ladder while it lists none, and
+            // beside the active circuit's list in R3D NE as before.
+            val listed = properties.controlCapabilities.isoValues
             val isoLabels =
-                properties.controlCapabilities.isoValues + IsoPickerPolicy.unifiedOptions +
-                    listOfNotNull(properties.iso?.toString())
+                (if (listed.isEmpty() || IsoPickerPolicy.showsDualBaseCircuits(codec)) {
+                    listed + IsoPickerPolicy.unifiedOptions
+                } else {
+                    listed
+                }) + listOfNotNull(properties.iso?.toString())
             val iso = isoLabels.distinct().mapNotNull { label -> settingValue(CameraControl.ISO, label) }
             val advertised = properties.controlCapabilities.whiteBalanceValues
             val kelvinOpen = advertised.isEmpty() || advertised.any(WbPickerPolicy::isKelvinLabel)
