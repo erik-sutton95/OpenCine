@@ -173,7 +173,7 @@ public struct LiveStreamSettingsCard: View {
                         feedback(); confirmingRemove = true
                     }
                     .disabled(state.isLocked)
-                    .accessibilityLabel("Remove the stream key")
+                    .accessibilityLabel(localized("Remove the stream key"))
                     .accessibilityIdentifier("monitor.livestream.key.remove")
                 }
             }

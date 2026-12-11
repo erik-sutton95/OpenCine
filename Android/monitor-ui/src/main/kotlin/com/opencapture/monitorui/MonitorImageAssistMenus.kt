@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -43,14 +44,14 @@ fun MonitorPeakingMenu(sensitivityPercent: Int, color: MonitorPeakingColor, mono
     colors: List<MonitorSettingsColorDot>, sensitivityHelp: String, colorHelp: String, monoBackgroundHelp: String?,
     onSensitivityPercent: (Int) -> Unit, onColor: (MonitorPeakingColor) -> Unit,
     onMonoBackground: ((Boolean) -> Unit)?) {
-    MonitorSettingsInlineRow("Sensitivity", help = sensitivityHelp, showTopDivider = false, stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_sensitivity), help = sensitivityHelp, showTopDivider = false, stacked = true) {
         MonitorSettingsPercentSlider(sensitivityPercent, MonitorPeakingSensitivityScale.range, onSensitivityPercent)
     }
-    MonitorSettingsInlineRow("Color", help = colorHelp, stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_color), help = colorHelp, stacked = true) {
         MonitorSettingsColorDots(colors, color.label) { onColor(MonitorPeakingColor.fromPersisted(it)) }
     }
     if (onMonoBackground != null) {
-        MonitorSettingsSwitchInlineRow("Mono background", monoBackground, help = monoBackgroundHelp,
+        MonitorSettingsSwitchInlineRow(stringResource(R.string.monitor_mono_background), monoBackground, help = monoBackgroundHelp,
             testTag = "peakingMonoBackground") { onMonoBackground(!monoBackground) }
     }
 }
@@ -60,11 +61,11 @@ fun MonitorPeakingMenu(sensitivityPercent: Int, color: MonitorPeakingColor, mono
 fun MonitorPeakingMenu(sensitivity: MonitorPeakingSense, color: MonitorPeakingColor,
     colors: List<MonitorSettingsColorDot>, sensitivityHelp: String, colorHelp: String,
     onSensitivity: (MonitorPeakingSense) -> Unit, onColor: (MonitorPeakingColor) -> Unit) {
-    MonitorSettingsInlineRow("Sensitivity", help = sensitivityHelp, showTopDivider = false, stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_sensitivity), help = sensitivityHelp, showTopDivider = false, stacked = true) {
         MonitorSettingsChoices(MonitorPeakingSense.entries, sensitivity, accentSelection = true,
             title = { it.label }, onSelect = onSensitivity)
     }
-    MonitorSettingsInlineRow("Color", help = colorHelp, stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_color), help = colorHelp, stacked = true) {
         MonitorSettingsColorDots(colors, color.label) { onColor(MonitorPeakingColor.fromPersisted(it)) }
     }
 }
@@ -86,21 +87,21 @@ fun <Scale> MonitorFalseColorMenu(scales: List<Scale>, scale: Scale, onScale: (S
     title: (Scale) -> String, readChoice: MonitorFalseColorReadChoice?,
     reference: MonitorFalseColorReferenceValues?, referenceEnabled: Boolean,
     onReferenceEnabled: (Boolean) -> Unit, scaleHelp: String, readHelp: String, referenceHelp: String) {
-    MonitorSettingsInlineRow("Scale", help = scaleHelp, showTopDivider = false, stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_scale), help = scaleHelp, showTopDivider = false, stacked = true) {
         MonitorSettingsChoices(scales, scale, accentSelection = true, title = title, onSelect = onScale)
     }
     if (readChoice != null) {
-        MonitorSettingsInlineRow("Read", help = readHelp, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_read), help = readHelp, stacked = true) {
             MonitorSettingsChoices(listOf(false, true), readChoice.read709, accentSelection = true,
                 title = { if (it) "709" else "LOG" }, onSelect = readChoice.onChange)
         }
     }
     if (reference != null) {
-        Text("REFERENCE KEY", style = MonitorTypography.text(8f, FontWeight.Medium).copy(letterSpacing = 1.sp),
+        Text(stringResource(R.string.monitor_reference_key), style = MonitorTypography.text(8f, FontWeight.Medium).copy(letterSpacing = 1.sp),
             color = MonitorPalette.faint, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
         MonitorFalseColorReference(reference, Modifier.fillMaxWidth().height(52.dp).testTag("monitor.false-color.reference"))
     }
-    MonitorSettingsSwitchInlineRow("Reference Display", isOn = referenceEnabled, help = referenceHelp,
+    MonitorSettingsSwitchInlineRow(stringResource(R.string.monitor_reference_display), isOn = referenceEnabled, help = referenceHelp,
         stacked = false) { onReferenceEnabled(!referenceEnabled) }
 }
 
@@ -135,11 +136,11 @@ fun <UnitValue> MonitorZebraMenu(units: List<UnitValue>, unit: UnitValue,
     unitsHelp: String, highlightHelp: String, midtoneHelp: String,
     highlight: MonitorZebraZone, midtone: MonitorZebraZone,
     midtoneTarget: MonitorZebraMidtoneTarget? = null, onMidtoneTarget: (MonitorZebraMidtoneTarget) -> Unit = {}) {
-    MonitorSettingsInlineRow("Units", help = unitsHelp, showTopDivider = false, stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_units), help = unitsHelp, showTopDivider = false, stacked = true) {
         MonitorSettingsChoices(units, unit, accentSelection = true, title = title, onSelect = onUnit)
     }
-    zebraZone("Highlight", highlightHelp, highlight, fixedLevel = false)
-    zebraZone("Midtone", midtoneHelp, midtone, fixedLevel = midtoneTarget == MonitorZebraMidtoneTarget.MIDDLE_GRAY)
+    zebraZone(stringResource(R.string.monitor_highlight), highlightHelp, highlight, fixedLevel = false)
+    zebraZone(stringResource(R.string.monitor_midtone), midtoneHelp, midtone, fixedLevel = midtoneTarget == MonitorZebraMidtoneTarget.MIDDLE_GRAY)
     zebraMidtoneTargetRow(midtoneTarget, onMidtoneTarget)
 }
 
@@ -149,11 +150,11 @@ fun <UnitValue> MonitorZebraMenu(units: List<UnitValue>, unit: UnitValue,
     unitsHelp: String, highlightHelp: String, midtoneHelp: String,
     highlight: MonitorZebraNumberZone, midtone: MonitorZebraNumberZone,
     midtoneTarget: MonitorZebraMidtoneTarget? = null, onMidtoneTarget: (MonitorZebraMidtoneTarget) -> Unit = {}) {
-    MonitorSettingsInlineRow("Units", help = unitsHelp, showTopDivider = false, stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_units), help = unitsHelp, showTopDivider = false, stacked = true) {
         MonitorSettingsChoices(units, unit, accentSelection = true, title = title, onSelect = onUnit)
     }
-    zebraNumberZone("Highlight", highlightHelp, highlight, fixedLevel = false)
-    zebraNumberZone("Midtone", midtoneHelp, midtone, fixedLevel = midtoneTarget == MonitorZebraMidtoneTarget.MIDDLE_GRAY)
+    zebraNumberZone(stringResource(R.string.monitor_highlight), highlightHelp, highlight, fixedLevel = false)
+    zebraNumberZone(stringResource(R.string.monitor_midtone), midtoneHelp, midtone, fixedLevel = midtoneTarget == MonitorZebraMidtoneTarget.MIDDLE_GRAY)
     zebraMidtoneTargetRow(midtoneTarget, onMidtoneTarget)
 }
 
@@ -165,7 +166,7 @@ const val MONITOR_ZEBRA_MIDTONE_TARGET_HELP: String =
 @Composable
 private fun zebraMidtoneTargetRow(target: MonitorZebraMidtoneTarget?, onTarget: (MonitorZebraMidtoneTarget) -> Unit) {
     target ?: return
-    MonitorSettingsInlineRow("Midtone marks", help = MONITOR_ZEBRA_MIDTONE_TARGET_HELP, stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_midtone_marks), help = MONITOR_ZEBRA_MIDTONE_TARGET_HELP, stacked = true) {
         MonitorSettingsChoices(MonitorZebraMidtoneTarget.entries, target, accentSelection = true,
             title = { it.label }, onSelect = onTarget)
     }
@@ -230,7 +231,7 @@ private fun zebraZone(title: String, help: String, values: MonitorZebraZone, fix
     val editable = values.enabled || values.allowsEditingWhenOff
     MonitorSettingsSwitchInlineRow(title, isOn = values.enabled, help = help, stacked = false, onToggle = values.onEnabled)
     Column(Modifier.padding(start = 14.dp).alpha(if (values.enabled) 1f else .35f)) {
-        if (!fixedLevel) MonitorSettingsInlineRow("Threshold", showTopDivider = false, stacked = true) {
+        if (!fixedLevel) MonitorSettingsInlineRow(stringResource(R.string.monitor_threshold), showTopDivider = false, stacked = true) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MonitorSlider(values.threshold.toFloat(), 0f..values.maximum.toFloat(),
                     Modifier.weight(1f).semantics { contentDescription = "$title threshold" },
@@ -239,7 +240,7 @@ private fun zebraZone(title: String, help: String, values: MonitorZebraZone, fix
                     color = MonitorPalette.text, modifier = Modifier.width(34.dp))
             }
         }
-        MonitorSettingsInlineRow("Color", showTopDivider = false, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_color), showTopDivider = false, stacked = true) {
             MonitorSettingsColorDots(values.colors, values.paint.label, enabled = editable) {
                 values.onPaint(MonitorZebraPaint.fromPersisted(it))
             }

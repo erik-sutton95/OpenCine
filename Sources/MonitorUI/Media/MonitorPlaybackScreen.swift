@@ -547,10 +547,10 @@
             if let progress = value.progress {
                 guard let rate = value.transferRate,
                     let caption = MediaTransferRate.caption(fraction: progress, rate: rate)
-                else { return "Buffering from camera…" }
-                return "Buffering from camera…\n\(caption)"
+                else { return localized("Buffering from camera…") }
+                return localized("Buffering from camera…\n\(caption)")
             }
-            return "Preparing playback…"
+            return localized("Preparing playback…")
         }
 
         private var playbackAssistOverlay: some View {

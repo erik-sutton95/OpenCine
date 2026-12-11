@@ -1,6 +1,7 @@
 package com.opencapture.monitorui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.opencapture.opencine.media.MonitorCrushClipCompensation
 import com.opencapture.opencine.media.MonitorTrafficLightsDisplay
 import com.opencapture.monitorui.settings.MonitorSettingsChoices
@@ -18,7 +19,7 @@ fun MonitorHistogramMenu(trafficLights: Boolean, onTrafficLights: () -> Unit,
     trafficHelp: String, compensationHelp: String,
     guides: MonitorScopeGuides? = null, onGuides: (MonitorScopeGuides) -> Unit = {},
     opacity: MonitorScopeOpacity? = null, onOpacity: (MonitorScopeOpacity) -> Unit = {}) {
-    MonitorSettingsSwitchInlineRow("Traffic Lights", isOn = trafficLights, help = trafficHelp,
+    MonitorSettingsSwitchInlineRow(stringResource(R.string.monitor_traffic_lights), isOn = trafficLights, help = trafficHelp,
         showTopDivider = false, onToggle = onTrafficLights)
     MonitorCrushClipMenu(compensation, onCompensation, compensationHelp)
     if (guides != null) MonitorScopeGuideRows(guides, onGuides)
@@ -35,12 +36,12 @@ fun MonitorCrushClipMenu(compensation: MonitorCrushClipCompensation,
     onCompensation: (MonitorCrushClipCompensation) -> Unit, help: String, showTopDivider: Boolean = true,
     display: MonitorTrafficLightsDisplay? = null, onDisplay: (MonitorTrafficLightsDisplay) -> Unit = {}) {
     if (display != null) {
-        MonitorSettingsInlineRow("Show", MONITOR_TRAFFIC_LIGHTS_DISPLAY_HELP, showTopDivider = showTopDivider, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_show), MONITOR_TRAFFIC_LIGHTS_DISPLAY_HELP, showTopDivider = showTopDivider, stacked = true) {
             MonitorSettingsChoices(MonitorTrafficLightsDisplay.entries, display, accentSelection = true,
                 title = { it.label }, onSelect = onDisplay)
         }
     }
-    MonitorSettingsInlineRow("Crush/Clip Compensation", help, showTopDivider = showTopDivider || display != null, stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_crush_clip_compensation), help, showTopDivider = showTopDivider || display != null, stacked = true) {
         MonitorSettingsCrushClipSegmented(
             options = MonitorCrushClipCompensation.entries.map { it.label to it.compactLabel },
             selectedLabel = compensation.label, accentSelection = true,

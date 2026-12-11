@@ -18,15 +18,15 @@ public struct MonitorConnectionSettings: View {
     }
 
     public var body: some View {
-        MonitorSettingsRowCard(title: "Connection") {
-            MonitorSettingsInlineRow(title: "Current Transport", help: transportHelp, showTopDivider: false) {
+        MonitorSettingsRowCard(title: localized("Connection")) {
+            MonitorSettingsInlineRow(title: localized("Current Transport"), help: transportHelp, showTopDivider: false) {
                 MonitorSettingsValueText(value: transport)
             }
-            MonitorSettingsInlineRow(title: "Phase", help: phaseHelp) {
+            MonitorSettingsInlineRow(title: localized("Phase"), help: phaseHelp) {
                 MonitorSettingsValueText(value: phase)
             }
             if let network {
-                MonitorSettingsInlineRow(title: "Camera Wi-Fi", help: networkHelp) {
+                MonitorSettingsInlineRow(title: localized("Camera Wi-Fi"), help: networkHelp) {
                     MonitorSettingsValueText(value: network)
                 }
             }
@@ -53,15 +53,15 @@ public struct MonitorSavedCameraSettings: View {
     }
 
     public var body: some View {
-        MonitorSettingsRowCard(title: "Your cameras") {
+        MonitorSettingsRowCard(title: localized("Your cameras")) {
             if cameras.isEmpty {
-                MonitorSettingsInlineRow(title: "Saved", help: emptyHelp, showTopDivider: false) {
-                    MonitorSettingsValueText(value: "None")
+                MonitorSettingsInlineRow(title: localized("Saved"), help: emptyHelp, showTopDivider: false) {
+                    MonitorSettingsValueText(value: localized("None"))
                 }
             } else {
                 MonitorSnapshotRows(Array(cameras.enumerated()), id: \.element.id) { index, camera in
                     MonitorSettingsInlineRow(title: camera.name, help: camera.detail, showTopDivider: index > 0) {
-                        MonitorSettingsValueText(value: camera.network ?? "Saved")
+                        MonitorSettingsValueText(value: camera.network ?? localized("Saved"))
                     }
                 }
             }
