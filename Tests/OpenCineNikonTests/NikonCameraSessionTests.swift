@@ -291,6 +291,23 @@ struct NikonCameraSessionTests {
                 .capabilities[.exposureCompensation] == nil)
     }
 
+    /// OpenCine #433: the common ISO domain is the body's own list for the codec (a Z9 reaches
+    /// ISO 64 and Hi 2.0), with the ZR ladder only while the body lists none.
+    @Test func theISODomainIsTheBodysListForTheCodec() {
+        var facts = Self.movieFacts()
+        facts.isoLabels = ["64", "800", "102400"]
+        let listed = NikonCameraSession(driver: Driver(facts), serialNumber: "").refresh()
+        #expect(
+            listed.capabilities[.iso]?.domain?.choices
+                == [64, 800, 102_400].map { .iso(.manual($0)) })
+
+        facts.isoLabels = []
+        let ladder = NikonCameraSession(driver: Driver(facts), serialNumber: "").refresh()
+        #expect(
+            ladder.capabilities[.iso]?.domain?.choices
+                == ISOPickerPolicy.unifiedOptions.compactMap(Int.init).map { .iso(.manual($0)) })
+    }
+
     @Test("Readback decides: match confirms, mismatch is not applied, a failed read is unknown")
     func readbackDecidesTheOutcome() {
         let driver = Driver(Self.movieFacts())

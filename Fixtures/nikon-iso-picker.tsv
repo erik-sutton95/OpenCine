@@ -1,0 +1,29 @@
+# The movie ISO drum on a Nikon body (ISOPickerPolicy, Kotlin IsoPickerPolicy). The body's own list
+# is its MovieExposureIndex 0xD1AA descriptor in every codec but R3D NE, and its dual-base
+# MovieISOSensitivity 0x0001D09E descriptor in R3D NE (ZR only), which describes only the active
+# base circuit (low 200 to 3200, high 1600 to 25600). Both follow the codec, tone and ISO step
+# (Nikon MTP spec (ZR)). A ladder name stands for the fixed ladder: unified, low or high. "-" is none.
+# Both suites read every row.
+# options	codec	tab	the body's list	the drum
+options	H.265 10-bit MOV	0	64,100,125,160,200,25600,51200,102400	64,100,125,160,200,25600,51200,102400
+options	H.265 10-bit MOV	1	100,200,400,800,204800	100,200,400,800,204800
+options	N-RAW 12-bit NEV	0	-	unified
+options	ProRes 422 HQ	1	-	unified
+options	R3D NE	0	200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200	200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200
+options	R3D NE	0	200,220,250,280,320,360,400,450,500,560,640,720,800,900,1000,1100,1250,1400,1600,1800,2000,2200,2500,2800,3200	200,220,250,280,320,360,400,450,500,560,640,720,800,900,1000,1100,1250,1400,1600,1800,2000,2200,2500,2800,3200
+options	R3D NE	1	200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200	high
+options	R3D NE	0	1600,2000,3200,6400,12800,25600	low
+options	R3D NE	1	1600,2000,3200,6400,12800,25600	1600,2000,3200,6400,12800,25600
+options	R3D NE	1	-	high
+options	R3D NE	0	200,400,800,1600,3200,6400,12800,25600	low
+# marks	codec	tab	camera name	the values the drum marks as native bases
+marks	H.265 10-bit MOV	0	ZR	800,6400
+marks	N-RAW 12-bit NEV	1	NIKON ZR	800,6400
+marks	H.265 10-bit MOV	0	Z 9	-
+marks	N-RAW 12-bit NEV	0	Z_8	-
+marks	H.265 10-bit MOV	0	Z6_3	-
+marks	H.265 10-bit MOV	0	Z f	-
+marks	H.265 10-bit MOV	0	-	-
+marks	R3D NE	0	ZR	800
+marks	R3D NE	1	ZR	6400
+marks	R3D NE	1	-	6400
