@@ -261,6 +261,8 @@ func View.monitorReadoutShadow() -> some SwiftUI.View
 func View.monitorScrollFade(_: SwiftUI.Axis, depth: CoreGraphics.CGFloat) -> some SwiftUI.View
 func View.monitorSecondaryClick(enabled: Swift.Bool, perform: () -> Swift.Void) -> some SwiftUI.View
 func View.monitorTabSurface(selected: Swift.Bool, separator: Swift.Bool) -> some SwiftUI.View
+func View.monitorTeleprompterChromeContainer() -> some SwiftUI.View
+func View.monitorTeleprompterObstacle(when: Swift.Bool) -> some SwiftUI.View
 func View.observeMonitorWindowGeometry() -> some SwiftUI.View
 init CameraPageButtonStyle(primary: Swift.Bool, destructive: Swift.Bool)
 init CameraPairingCheckRow(_: MonitorPresentation.CameraPairingCheck)
@@ -513,6 +515,7 @@ init MultiviewStageCanvas(slots: Swift.Int, layout: MonitorPresentation.Multivie
 init MultiviewStageGeometry()
 init PairCameraPage(presentation: MonitorPresentation.CameraPairingPresentation, safeArea: SwiftUI.EdgeInsets, onSelect: (Swift.String) -> Swift.Void, onPrimary: () -> Swift.Void, onBack: () -> Swift.Void, onDiagnostics: () -> Swift.Void, onReportProblem: () -> Swift.Void, onWatchFeed: (() -> Swift.Void)?)<Extra where Extra == SwiftUI.EmptyView>
 init PairCameraPage(presentation: MonitorPresentation.CameraPairingPresentation, safeArea: SwiftUI.EdgeInsets, onSelect: (Swift.String) -> Swift.Void, onPrimary: () -> Swift.Void, onBack: () -> Swift.Void, onDiagnostics: () -> Swift.Void, onReportProblem: () -> Swift.Void, onWatchFeed: (() -> Swift.Void)?, extra: () -> Extra)<Extra where Extra : SwiftUI.View>
+init TeleprompterReader(text: Swift.String, fontSize: Swift.Double, speed: Swift.Double, mirrored: Swift.Bool, backgroundOpacity: Swift.Double, playing: SwiftUI.Binding<Swift.Bool>, position: SwiftUI.Binding<Swift.Double>, resetID: Swift.Int, interactive: Swift.Bool, onSettings: (() -> Swift.Void)?)
 let MonitorAssistSettingsSection.tool: MonitorAssistTool
 let MonitorAssistToolGlyph.size: CoreGraphics.CGFloat?
 let MonitorAssistToolGlyph.tool: MonitorAssistTool
@@ -1200,6 +1203,7 @@ struct MonitorZoomDial: Sendable, View
 struct MonitorZoomPresetControls
 struct MultiviewStageCanvas<Content where Content : SwiftUI.View>: Sendable, UIViewControllerRepresentable, View
 struct PairCameraPage<Extra where Extra : SwiftUI.View>: Sendable, View
+struct TeleprompterReader: Sendable, View
 typealias MonitorAssistTool = MonitorPresentation.MonitorAssistTool
 typealias MonitorAudioOrientation = MonitorPresentation.MonitorAudioOrientation
 typealias MonitorAudioReadout = MonitorPresentation.MonitorAudioReadout
@@ -1262,6 +1266,7 @@ var EnvironmentValues.monitorPortraitPrimaryFit: MonitorPortraitPrimaryFit?
 var EnvironmentValues.monitorPresentationIsVisible: Swift.Bool
 var EnvironmentValues.monitorScopeObstacles: [CoreFoundation.CGRect]
 var EnvironmentValues.monitorSegmentedAppearance: MonitorSegmentedAppearance
+var EnvironmentValues.monitorTeleprompterObstacles: [MonitorPresentation.MonitorRect]
 var EnvironmentValues.monitorWindowGeometry: MonitorWindowGeometry
 var EnvironmentValues.monitorZoomRulerOpen: Swift.Bool
 var InterfaceOrientationObserver.orientation: MonitorPresentation.MonitorDeviceOrientation
@@ -1655,3 +1660,4 @@ var PairCameraPage.onSelect: (Swift.String) -> Swift.Void
 var PairCameraPage.onWatchFeed: (() -> Swift.Void)?
 var PairCameraPage.presentation: MonitorPresentation.CameraPairingPresentation
 var PairCameraPage.safeArea: SwiftUI.EdgeInsets
+var TeleprompterReader.body: some SwiftUI.View

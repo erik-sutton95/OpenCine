@@ -29,6 +29,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import com.opencapture.monitorui.MonitorTeleprompterCopy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
@@ -213,6 +214,8 @@ public class MonitorSettingsControlsSource(
     public val motion: MonitorSettingsMotionSource? = null,
     public val shutter: MonitorSettingsRemoteShutter? = null,
     public val autoRotate: MonitorSettingsAutoRotate? = null,
+    /** Opens the standalone script reader without changing camera recording. */
+    public val teleprompter: (() -> Unit)? = null,
 ) {
     /** The declared auto-rotate, else the flat pair, else none. */
     public val autoRotateRow: MonitorSettingsAutoRotate?
@@ -657,6 +660,13 @@ internal fun SettingsControls(source: MonitorSettingsControlsSource, feedback: (
             keepScreenAwakeHelp = source.keepAwakeHelp, feedback = feedback)
     }
     val shutter = source.shutter
+    source.teleprompter?.let { open ->
+        MonitorSettingsRowCard(MonitorTeleprompterCopy.title) {
+            MonitorSettingsInlineRow(MonitorTeleprompterCopy.readScript, MonitorTeleprompterCopy.settingsHelp, showTopDivider = false) {
+                MonitorSettingsActionPill(MonitorTeleprompterCopy.open, onClick = open, modifier = Modifier.testTag("settings.controls.teleprompter"))
+            }
+        }
+    }
     val rotation = source.autoRotateRow
     MonitorInputOrientationSettings(shutter?.enabled, shutter?.setEnabled,
         remoteTitle = shutter?.title ?: "Remote shutter", remoteCaption = shutter?.caption,

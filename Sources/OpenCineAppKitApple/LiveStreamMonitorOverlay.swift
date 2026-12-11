@@ -49,6 +49,7 @@ public struct LiveStreamMonitorOverlay: View {
             Color.clear.frame(width: 0, height: 0)
             if let state = coordinator.monitorState {
                 LiveStreamMonitorControls(state: state, actions: coordinator.monitorActions)
+                    .monitorTeleprompterObstacle(when: !hidden)
             }
         }
         .monitorHiddenWhileZoom(hidden)

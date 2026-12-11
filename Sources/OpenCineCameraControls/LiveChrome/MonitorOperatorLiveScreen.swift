@@ -95,6 +95,8 @@
         func liveLevelDisplay(_ mode: LevelReading.Mode) -> MonitorLevelDisplay
         /// The picture exposure readout, when the app meters one.
         var livePictureEV: (() -> EvComp?)? { get }
+        /// Optional local script shared with Operator Setup.
+        var liveTeleprompter: MonitorTeleprompterModel? { get }
         @ViewBuilder func lutPicker() -> LUTSheet
         /// Live streaming, when the app composes it: the Go live control over the picture.
         var liveStream: LiveStreamCoordinator? { get }
@@ -123,6 +125,10 @@
     private struct ReferenceCaptureKey: Hashable {
         let session: ObjectIdentifier
         let enabled: Bool
+    }
+
+    extension MonitorLiveScreenHost {
+        public var liveTeleprompter: MonitorTeleprompterModel? { nil }
     }
 
     /// The complete live operator screen over the app's camera session and native picture.
@@ -254,7 +260,7 @@
                 readLevel: { now, viewFlip in
                     model.liveLevelDisplay(model.session.liveLevelReading.mode(now: now, viewFlip: viewFlip))
                 },
-                pictureEV: model.livePictureEV, reference: referenceControl
+                pictureEV: model.livePictureEV, reference: referenceControl, teleprompter: model.liveTeleprompter
             ) { MonitorOperatorLiveFeedPane<Host>(viewportWidth: layout.onFeed.width)
             } preview: { model.inspectorPreview(tool: $0)
             } lookMenu: { model.lookMenu() }
@@ -272,6 +278,7 @@
                         .disabled(interfaceLocked)
                 }
             }
+            .monitorTeleprompterChromeContainer()
             .overlay {
                 if model.session.sessionRecovery.isRecovering {
                     SessionRecoveryOverlay<Host>().frame(width: layout.viewport.width, height: layout.viewport.height)

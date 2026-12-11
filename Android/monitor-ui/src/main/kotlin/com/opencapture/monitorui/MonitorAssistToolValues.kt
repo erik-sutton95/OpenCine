@@ -20,6 +20,7 @@ enum class MonitorAssistTool {
     LEVEL,
     DESQ,
     MIRROR,
+    PROMPT,
     ;
 
     val chipLabel: String
@@ -57,6 +58,7 @@ enum class MonitorAssistTool {
                 LEVEL -> "Level"
                 DESQ -> "Anamorphic Desqueeze"
                 MIRROR -> "Mirror"
+                PROMPT -> "Teleprompter"
             }
 
     /** The fixed camera EV meter and LEVEL are tap-only toggles. */
@@ -97,7 +99,25 @@ enum class MonitorAssistTool {
 
         val settingsCases: List<MonitorAssistTool> get() = toolbarCases + AUDIO
 
-        val cleanPinCases: List<MonitorAssistTool> get() = settingsCases.filter { it != EV }
+        val cleanPinCases: List<MonitorAssistTool> get() = cleanPinCases(false)
+
+        fun cleanPinCases(teleprompterOffered: Boolean): List<MonitorAssistTool> =
+            offeringTeleprompter(settingsCases.filter { it != EV }, teleprompterOffered, { it }) { PROMPT }
+
+        /** One offer rule for live palette entries and clean-view pins. Preserve the host's order before ranking. */
+        fun <T> offeringTeleprompter(
+            tools: List<T>, available: Boolean, toolOf: (T) -> MonitorAssistTool?, prompt: () -> T,
+        ): List<T> = buildList {
+            var pending = available
+            for (item in tools) {
+                if (toolOf(item) != PROMPT) add(item)
+                else if (pending) {
+                    add(prompt())
+                    pending = false
+                }
+            }
+            if (pending) add(prompt())
+        }
 
         fun fromPersisted(raw: String): MonitorAssistTool? =
             entries.firstOrNull { it.name == raw || it.chipLabel == raw }

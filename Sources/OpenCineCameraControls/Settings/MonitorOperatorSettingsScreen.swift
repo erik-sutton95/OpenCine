@@ -201,7 +201,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         case .liveStream:
             if let stream = source.liveStream { LiveStreamSettingsSection(coordinator: stream, feedback: source.feedback) }
         case .assistTools, .assistPanels, .exposureMeter, .look: assistRow(row, source)
-        case .cameraPresets, .gyro, .safety, .input, .gimbal, .joystick, .controller: controlsRow(row, source)
+        case .cameraPresets, .gyro, .safety, .teleprompter, .input, .gimbal, .joystick, .controller: controlsRow(row, source)
         case .monitorPresets, .interfaceLayout, .hdrPanel, .displaySections, .gyroLogs, .account,
             .cache, .rawVideo:
             displayStorageRow(row, source)
@@ -255,6 +255,16 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         switch row {
         case .cameraPresets:
             if let presets = source.cameraPresets { MonitorSettingsCameraPresetsCard(model: presets, feedback: source.feedback) }
+        case .teleprompter:
+            if let open = controls.teleprompter {
+                MonitorSettingsRowCard(title: MonitorTeleprompterCopy.title) {
+                    MonitorSettingsInlineRow(title: MonitorTeleprompterCopy.readScript, help: MonitorTeleprompterCopy.settingsHelp,
+                        showTopDivider: false) {
+                        MonitorSettingsActionPill(title: MonitorTeleprompterCopy.open, action: open)
+                            .accessibilityIdentifier("settings.controls.teleprompter")
+                    }
+                }
+            }
         case .gyro:
             if let gyro = source.gyro { MonitorSettingsGyroCard(gyro: gyro, feedback: source.feedback) }
         case .safety:
@@ -303,7 +313,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         case .displaySections:
             MonitorOperatorDisplaySections(modes: operatorSession.modes, chrome: displayValue, assist: assist,
                 available: source.display.sections, edit: editChrome(source), feedback: source.feedback,
-                focusAccessory: source.display.focusAccessory)
+                focusAccessory: source.display.focusAccessory, teleprompterAvailable: source.controls.teleprompter != nil)
                 .onAppear { operatorSession.returnedMode = nil }
         case .gyroLogs:
             if let gyro = source.gyro {

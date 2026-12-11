@@ -28,9 +28,10 @@ fun MonitorAssistToolGlyph(tool: MonitorAssistTool, tint: Color, modifier: Modif
         MonitorAssistTool.LEVEL -> com.opencapture.monitorui.MonitorAssistIcon.LEVEL
         MonitorAssistTool.MIRROR -> com.opencapture.monitorui.MonitorAssistIcon.MIRROR
         MonitorAssistTool.AUDIO -> com.opencapture.monitorui.MonitorAssistIcon.AUDIO_METERS
-        MonitorAssistTool.ND, MonitorAssistTool.EV, MonitorAssistTool.DESQ -> null
+        MonitorAssistTool.ND, MonitorAssistTool.EV, MonitorAssistTool.DESQ, MonitorAssistTool.PROMPT -> null
     }
-    if (tool == MonitorAssistTool.EV) {
+    if (tool == MonitorAssistTool.PROMPT) MonitorIcon(MonitorIcon.LAYOUT_LIST, null, modifier, tint)
+    else if (tool == MonitorAssistTool.EV) {
         Box(modifier, contentAlignment = Alignment.Center) {
             Text("EV", style = MonitorTypography.text(evFontSize, FontWeight.SemiBold), color = tint, maxLines = 1)
         }

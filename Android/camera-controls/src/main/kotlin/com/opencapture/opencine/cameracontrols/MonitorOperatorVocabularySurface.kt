@@ -2,6 +2,7 @@ package com.opencapture.opencine.cameracontrols
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import com.opencapture.opencine.appkit.MonitorTeleprompterModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -162,6 +163,7 @@ public fun <Host> MonitorOperatorLiveSurface(chrome: MonitorOperatorLiveChromeSo
     assists: MonitorOperatorAssistSource, focus: MonitorOperatorFocusObservation,
     focusActions: MonitorOperatorFocusActions, nativeInputBlocked: (MonitorInputBlock) -> Unit,
     modifier: Modifier = Modifier, reference: MonitorOperatorReference? = null,
+    teleprompter: MonitorTeleprompterModel? = null,
     picture: @Composable BoxScope.() -> Unit): Unit
     where Host : CaptureSheetHost, Host : GimbalChromeHost {
     val layout = geometry.layout
@@ -237,10 +239,11 @@ public fun <Host> MonitorOperatorLiveSurface(chrome: MonitorOperatorLiveChromeSo
                         layout.safeTop, layout.safeBottom)
                 }
         }), resetFocus = if (focus.resetAvailable) MonitorOperatorFocusReset("Recenter focus", true, false, focusActions.reset) else null,
-        reference = reference, motionCluster = motionCluster)
+        reference = reference, motionCluster = motionCluster,
+        teleprompterObstacles = if (!locked && interactive && focus.aeLocked) listOf(layout.aeUnlock(motionCluster)) else emptyList())
     MonitorOperatorLiveSurface(chrome.capture.control, session, geometry, source,
         MonitorOperatorLiveAssists(assists, palette, tools.toSet(), status.monitorTransfer, MonitorOperatorSignalOptions(),
-            usage, { usage = it; usageStore.value = it }, MONITOR_OPERATOR_USAGE_SEED),
+            usage, { usage = it; usageStore.value = it }, MONITOR_OPERATOR_USAGE_SEED, teleprompter),
         native, modifier, portraitAspect = chrome.portraitAspect, setPortraitAspect = chrome.setPortraitAspect,
         transitionChanged = { transition ->
             if (transition.cameraReplaced) state.storageForm = 0

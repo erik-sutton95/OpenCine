@@ -837,6 +837,7 @@ public final class com/opencapture/monitorui/MonitorAssistTool : java/lang/Enum 
 	public static final field ND Lcom/opencapture/monitorui/MonitorAssistTool;
 	public static final field PARADE Lcom/opencapture/monitorui/MonitorAssistTool;
 	public static final field PEAK Lcom/opencapture/monitorui/MonitorAssistTool;
+	public static final field PROMPT Lcom/opencapture/monitorui/MonitorAssistTool;
 	public static final field VECTOR Lcom/opencapture/monitorui/MonitorAssistTool;
 	public static final field WAVE Lcom/opencapture/monitorui/MonitorAssistTool;
 	public static final field ZEBRA Lcom/opencapture/monitorui/MonitorAssistTool;
@@ -851,6 +852,7 @@ public final class com/opencapture/monitorui/MonitorAssistTool : java/lang/Enum 
 }
 
 public final class com/opencapture/monitorui/MonitorAssistTool$Companion {
+	public final fun cleanPinCases (Z)Ljava/util/List;
 	public final fun fromPersisted (Ljava/lang/String;)Lcom/opencapture/monitorui/MonitorAssistTool;
 	public final fun getCleanPinCases ()Ljava/util/List;
 	public final fun getPhotoPictureTools ()Ljava/util/Set;
@@ -859,6 +861,7 @@ public final class com/opencapture/monitorui/MonitorAssistTool$Companion {
 	public final fun getSettingsCases ()Ljava/util/List;
 	public final fun getToolbarCases ()Ljava/util/List;
 	public final fun getToolbarGroups ()Ljava/util/List;
+	public final fun offeringTeleprompter (Ljava/util/List;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)Ljava/util/List;
 }
 
 public final class com/opencapture/monitorui/MonitorAssistToolKt {
@@ -5129,6 +5132,62 @@ public final class com/opencapture/monitorui/MonitorTelemetryValues {
 	public final fun linkValue (Ljava/lang/String;Ljava/lang/Integer;Z)Ljava/lang/String;
 }
 
+public final class com/opencapture/monitorui/MonitorTeleprompterCopy {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/opencapture/monitorui/MonitorTeleprompterCopy;
+	public static final field add Ljava/lang/String;
+	public static final field cancel Ljava/lang/String;
+	public static final field close Ljava/lang/String;
+	public static final field continueLoad Ljava/lang/String;
+	public static final field done Ljava/lang/String;
+	public static final field edit Ljava/lang/String;
+	public static final field editScript Ljava/lang/String;
+	public static final field empty Ljava/lang/String;
+	public static final field emptyHelp Ljava/lang/String;
+	public static final field file Ljava/lang/String;
+	public static final field invalidEncoding Ljava/lang/String;
+	public static final field invalidLink Ljava/lang/String;
+	public static final field keepInClean Ljava/lang/String;
+	public static final field leaveCamera Ljava/lang/String;
+	public static final field leaveHelp Ljava/lang/String;
+	public static final field link Ljava/lang/String;
+	public static final field linkHelp Ljava/lang/String;
+	public static final field livePreview Ljava/lang/String;
+	public static final field loadFailed Ljava/lang/String;
+	public static final field loading Ljava/lang/String;
+	public static final field manage Ljava/lang/String;
+	public static final field mirror Ljava/lang/String;
+	public static final field networkUnavailable Ljava/lang/String;
+	public static final field noScript Ljava/lang/String;
+	public static final field opacity Ljava/lang/String;
+	public static final field open Ljava/lang/String;
+	public static final field paste Ljava/lang/String;
+	public static final field pasted Ljava/lang/String;
+	public static final field pause Ljava/lang/String;
+	public static final field placeholder Ljava/lang/String;
+	public static final field play Ljava/lang/String;
+	public static final field preview Ljava/lang/String;
+	public static final field previewLimit Ljava/lang/String;
+	public static final field read Ljava/lang/String;
+	public static final field readScript Ljava/lang/String;
+	public static final field refresh Ljava/lang/String;
+	public static final field replaceHelp Ljava/lang/String;
+	public static final field reset Ljava/lang/String;
+	public static final field response Ljava/lang/String;
+	public static final field saveFailed Ljava/lang/String;
+	public static final field saved Ljava/lang/String;
+	public static final field script Ljava/lang/String;
+	public static final field settings Ljava/lang/String;
+	public static final field settingsHelp Ljava/lang/String;
+	public static final field speed Ljava/lang/String;
+	public static final field textSize Ljava/lang/String;
+	public static final field title Ljava/lang/String;
+	public static final field tooLarge Ljava/lang/String;
+	public static final field unsupportedFormat Ljava/lang/String;
+	public static final field use Ljava/lang/String;
+	public static final field webPage Ljava/lang/String;
+}
+
 public final class com/opencapture/monitorui/MonitorThemeKt {
 	public static final fun monitorReadoutGlow (Landroidx/compose/ui/text/TextStyle;Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
 	public static final fun monitorReadoutGlow (Landroidx/compose/ui/text/TextStyle;Landroidx/compose/ui/unit/Density;)Landroidx/compose/ui/text/TextStyle;
@@ -5854,6 +5913,7 @@ public final class com/opencapture/monitorui/MonitorZoomClearance {
 	public final fun getBottom ()F
 	public final fun getTop ()F
 	public fun hashCode ()I
+	public final fun panelFrame (FFFFF)Lcom/opencapture/monitorui/MonitorRect;
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -6212,6 +6272,65 @@ public final class com/opencapture/monitorui/ReviewLiveValues {
 
 public final class com/opencapture/monitorui/ReviewLiveValues$Companion {
 	public final fun getSIMULATED ()Lcom/opencapture/monitorui/ReviewLiveValues;
+}
+
+public final class com/opencapture/monitorui/TeleprompterImportFailure : java/lang/Enum {
+	public static final field EMPTY Lcom/opencapture/monitorui/TeleprompterImportFailure;
+	public static final field ENCODING Lcom/opencapture/monitorui/TeleprompterImportFailure;
+	public static final field FORMAT Lcom/opencapture/monitorui/TeleprompterImportFailure;
+	public static final field LINK Lcom/opencapture/monitorui/TeleprompterImportFailure;
+	public static final field OFFLINE Lcom/opencapture/monitorui/TeleprompterImportFailure;
+	public static final field RESPONSE Lcom/opencapture/monitorui/TeleprompterImportFailure;
+	public static final field TOO_LARGE Lcom/opencapture/monitorui/TeleprompterImportFailure;
+	public static final field WEB_PAGE Lcom/opencapture/monitorui/TeleprompterImportFailure;
+	public final fun getDescription ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/monitorui/TeleprompterImportFailure;
+	public static fun values ()[Lcom/opencapture/monitorui/TeleprompterImportFailure;
+}
+
+public final class com/opencapture/monitorui/TeleprompterOverlayLayout {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/opencapture/monitorui/TeleprompterOverlayLayout;
+	public final fun frame (Lcom/opencapture/monitorui/MonitorFieldLayout;FFFFLjava/util/Set;ZLjava/util/List;)Lcom/opencapture/monitorui/MonitorRect;
+	public static synthetic fun frame$default (Lcom/opencapture/monitorui/TeleprompterOverlayLayout;Lcom/opencapture/monitorui/MonitorFieldLayout;FFFFLjava/util/Set;ZLjava/util/List;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorRect;
+}
+
+public final class com/opencapture/monitorui/TeleprompterScreenKt {
+	public static final fun TeleprompterReader (Ljava/lang/String;FFZFZDLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;III)V
+}
+
+public final class com/opencapture/monitorui/TeleprompterScript {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/monitorui/TeleprompterScript;
+	public static synthetic fun copy$default (Lcom/opencapture/monitorui/TeleprompterScript;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/monitorui/TeleprompterScript;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getSourceUrl ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/monitorui/TeleprompterScriptImport {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/opencapture/monitorui/TeleprompterScriptImport;
+	public static final field MAXIMUM_BYTES I
+	public final fun decode ([BLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/monitorui/TeleprompterScript;
+	public static synthetic fun decode$default (Lcom/opencapture/monitorui/TeleprompterScriptImport;[BLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/monitorui/TeleprompterScript;
+	public final fun link (Ljava/lang/String;)Ljava/lang/String;
+	public final fun paste (Ljava/lang/String;)Lcom/opencapture/monitorui/TeleprompterScript;
+}
+
+public final class com/opencapture/monitorui/TeleprompterScriptImportException : java/lang/IllegalArgumentException {
+	public static final field $stable I
+	public fun <init> (Lcom/opencapture/monitorui/TeleprompterImportFailure;)V
+	public final fun getFailure ()Lcom/opencapture/monitorui/TeleprompterImportFailure;
 }
 
 public final class com/opencapture/monitorui/livestream/LiveStreamControlLook {
