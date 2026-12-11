@@ -1244,6 +1244,18 @@
         facadeSessions.session(for: Int64(owner))?.stopLiveView()
     }
 
+    /// `NikonNative.sessionRecordRefusal(connectionOwner): String?`: why the camera refused that
+    /// owner's last record start, as Swift `RecordBlock` case names joined by commas (`none`
+    /// after an accepted start); nil without a session. Kotlin maps the names, never Nikon bits.
+    @_cdecl("Java_com_opencapture_opencine_nikon_NikonNative_sessionRecordRefusal")
+    public func swiftCoreSessionRecordRefusal(
+        env: UnsafeMutablePointer<JNIEnv?>, this _: jobject?, owner: jlong
+    ) -> jstring? {
+        guard let session = facadeSessions.session(for: Int64(owner)) else { return nil }
+        return javaString(
+            env, AndroidCameraPropertyReadbackWire.recordBlocksWire(session.lastRecordRefusal))
+    }
+
     /// `NikonNative.sessionSetRecording(connectionOwner, recording): Int`: sends
     /// Nikon's `StartMovieRecInCard` / `EndMovieRec` through that owner's
     /// session. The session transaction lock serializes this with live view;

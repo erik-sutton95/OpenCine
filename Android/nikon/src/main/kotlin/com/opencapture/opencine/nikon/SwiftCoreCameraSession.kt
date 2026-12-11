@@ -2,6 +2,7 @@ package com.opencapture.opencine.nikon
 
 import com.opencapture.opencine.core.CameraTimecode
 import com.opencapture.opencine.vocabulary.ControlRefusal
+import com.opencapture.opencine.vocabulary.RecordBlock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -105,6 +106,9 @@ internal interface SwiftCoreSessionBridge {
     fun latestRoundTripMilliseconds(connectionOwner: Long): Double? = null
 
     fun setRecording(connectionOwner: Long, recording: Boolean): Int
+
+    /** Raw `sessionRecordRefusal` wire for the last refused start; null when unknown. */
+    fun recordRefusal(connectionOwner: Long): String? = null
 
     fun applyControl(connectionOwner: Long, control: CameraControl, label: String): Int
 
@@ -258,6 +262,9 @@ internal interface SwiftCoreSessionBridge {
 
         override fun setRecording(connectionOwner: Long, recording: Boolean): Int =
             NikonNative.sessionSetRecording(connectionOwner, recording)
+
+        override fun recordRefusal(connectionOwner: Long): String? =
+            NikonNative.sessionRecordRefusal(connectionOwner)
 
         override fun applyControl(
             connectionOwner: Long,
@@ -813,6 +820,11 @@ class SwiftCoreCameraSession internal constructor(
      * cannot leave the shell reporting an old state after a native operation
      * already reached the body.
      */
+    @Volatile private var _recordRefusal: List<RecordBlock> = emptyList()
+
+    override val recordRefusal: List<RecordBlock>
+        get() = _recordRefusal
+
     override suspend fun setRecording(recording: Boolean) {
         setRecordingAdmitted(recording, null)
     }
@@ -850,13 +862,25 @@ class SwiftCoreCameraSession internal constructor(
             ignoreLiveRecordingStateUntilNanos = Long.MAX_VALUE
 
             try {
+                var refusal: List<RecordBlock> = emptyList()
                 val nativeResult =
                     withContext(cameraCommandDispatcher + NonCancellable) {
                         if (!admits(admission)) throw CameraRecordingException.CommandRejected
-                        connectionOwner?.let { core.setRecording(it, recording) }
+                        val owner = connectionOwner
+                        val result = owner?.let { core.setRecording(it, recording) }
                             ?: NikonNative.RECORDING_COMMAND_NO_SESSION
+                        // Swift read the reason during the refused start; fetch it on the same
+                        // serialized channel before another command can replace it.
+                        if (recording && owner != null && result == NikonNative.RECORDING_COMMAND_REJECTED) {
+                            refusal = core.recordRefusal(owner)
+                                ?.let(CameraPropertySnapshotWire::recordBlocks)
+                                .orEmpty()
+                        }
+                        result
                     }
                 updateRoundTripMeasurement(force = true)
+                if (recording) _recordRefusal = refusal
+                if (refusal.isNotEmpty()) throw CameraRecordingException.Refused(refusal)
                 nativeResult.throwIfRecordingCommandFailed()
                 if (
                     cameraRecordingEventVersion == eventVersionAtCommandStart &&

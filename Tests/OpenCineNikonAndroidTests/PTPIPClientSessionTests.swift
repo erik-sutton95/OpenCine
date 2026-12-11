@@ -1833,6 +1833,30 @@ struct PTPIPClientSessionTests {
         #expect(!server.isRecording())
     }
 
+    @Test func aRefusedStartNamesWhyAndTheMonitorSeesItBeforeTheTap() throws {
+        var options = FakeZRServer.Options()
+        options.startRecordingResponseCode = PTPResponseCode.invalidStatus.rawValue
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        // Card full and write-protected, as the body reports during live view.
+        server.setCameraProperty(
+            .movieRecProhibitionCondition, data: Data(ByteCoding.uint32LE(1 << 3 | 1 << 11)))
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        #expect(throws: PTPIPClientSessionError.self) { try session.startRecording() }
+        #expect(session.lastRecordRefusal == [.cardWriteProtected, .cardFull])
+        #expect(!server.isRecording())
+
+        // The monitor's own poll carries the same reasons to the shell, decoded for this body.
+        var wire = ""
+        for _ in 0..<80 where !wire.contains("recordBlocks\t") {
+            wire = AndroidCameraPropertyReadbackWire.encode(
+                session.refreshAndroidPropertySnapshot(.next(isRecording: false)))
+        }
+        #expect(wire.contains("recordBlocks\tcardWriteProtected,cardFull"))
+    }
+
     @Test func mfDriveCompletesWhenTheBodyBecomesReady() throws {
         let server = try FakeZRServer()
         defer { server.stop() }

@@ -127,7 +127,7 @@ func PTPIPClientSession.terminateStillCapture() throws -> ()
 func PTPIPClientSession.thumbnail(handle: Swift.UInt32) throws -> Foundation.Data?
 func PTPIPClientSession.uprightThumbnail(handle: Swift.UInt32, filename: Swift.String) throws -> Foundation.Data?
 init AndroidCameraControlCapabilities(resolutionFrameRate: Swift.String?, codec: Swift.String?, whiteBalanceTint: Swift.String?, isoValues: [Swift.String], shutterValues: [Swift.String], irisValues: [Swift.String], whiteBalanceValues: [Swift.String], focusModes: [Swift.String], focusAreas: [Swift.String], focusSubjects: [Swift.String], audioSensitivities: [Swift.String], audioInputs: [Swift.String], windFilters: [Swift.String], attenuators: [Swift.String], audio32BitFloat: [Swift.String], baseISO: [Swift.String], shutterModes: [Swift.String], shutterLocks: [Swift.String], whiteBalanceTints: [Swift.String], resolutionFrameRates: [Swift.String], codecs: [Swift.String], vibrationReduction: [Swift.String], electronicVR: [Swift.String], hiResZoom: [Swift.String], imageSizes: [Swift.String], exposureModes: [Swift.String], userModePrograms: [Swift.String], driveModes: [Swift.String], meteringModes: [Swift.String], pictureControls: [Swift.String], rawCompressions: [Swift.String], focusPunchSteps: [Swift.String], codecBitDepths: [Swift.String], codecBitDepth: Swift.String?, movieTones: [Swift.String], movieTone: Swift.String?, movieToneEditable: Swift.Bool, advertisedIrisValues: [Swift.String], recordingFormats: [OpenCineNikon.NikonRecordingFormatPresentation], vibrationReductionDescriptor: OpenCineNikon.NikonDescriptorEvidence, electronicVRDescriptor: OpenCineNikon.NikonDescriptorEvidence)
-init AndroidCameraPropertyReadback(result: AndroidCameraPropertyRefreshResult, properties: OpenCineNikon.PTPCameraPropertySnapshot, storage: OpenCineNikon.PTPStorageInfo?, storageSlots: [AndroidCameraStorageSlot], controls: AndroidCameraControlCapabilities)
+init AndroidCameraPropertyReadback(result: AndroidCameraPropertyRefreshResult, properties: OpenCineNikon.PTPCameraPropertySnapshot, storage: OpenCineNikon.PTPStorageInfo?, storageSlots: [AndroidCameraStorageSlot], recordBlocks: [OpenCineCameraVocabulary.RecordBlock]?, controls: AndroidCameraControlCapabilities)
 init AndroidCameraStorageSlot(storageID: Swift.UInt32, slotNumber: Swift.Int, storage: OpenCineNikon.PTPStorageInfo)
 init AndroidConnectFailure(_: any Swift.Error)
 init AndroidLinkHealthSnapshot(score: Swift.Int, signalBars: Swift.Int, detailCaption: Swift.String)
@@ -179,6 +179,7 @@ let AndroidCameraControlCapabilities.whiteBalanceValues: [Swift.String]
 let AndroidCameraControlCapabilities.windFilters: [Swift.String]
 let AndroidCameraPropertyReadback.controls: AndroidCameraControlCapabilities
 let AndroidCameraPropertyReadback.properties: OpenCineNikon.PTPCameraPropertySnapshot
+let AndroidCameraPropertyReadback.recordBlocks: [OpenCineCameraVocabulary.RecordBlock]?
 let AndroidCameraPropertyReadback.result: AndroidCameraPropertyRefreshResult
 let AndroidCameraPropertyReadback.storage: OpenCineNikon.PTPStorageInfo?
 let AndroidCameraPropertyReadback.storageSlots: [AndroidCameraStorageSlot]
@@ -218,6 +219,7 @@ let PTPIPClientIdentity.manufacturer: Swift.String
 let PTPIPClientIdentity.model: Swift.String
 let PTPIPClientIdentity.serialNumber: Swift.String
 static func AndroidCameraPropertyReadbackWire.encode(_: AndroidCameraPropertyReadback) -> Swift.String
+static func AndroidCameraPropertyReadbackWire.recordBlocksWire(_: [OpenCineCameraVocabulary.RecordBlock]) -> Swift.String
 static func AndroidCameraWiFiScreenParserWire.encode(_: OpenCineNikon.CameraWiFiScreenParser.Credentials) -> Swift.String
 static func AndroidCameraWiFiScreenParserWire.manual(ssid: Swift.String, key: Swift.String) -> Swift.String?
 static func AndroidCameraWiFiScreenParserWire.parse(_: Swift.String) -> Swift.String?
@@ -265,4 +267,5 @@ var FacadeMediaBrowseCursorError.errorDescription: Swift.String?
 var PTPIPClientIdentity.displayName: Swift.String
 var PTPIPClientSession.holdsRemoteMode: Swift.Bool
 var PTPIPClientSession.identity: PTPIPClientIdentity
+var PTPIPClientSession.lastRecordRefusal: [OpenCineCameraVocabulary.RecordBlock]
 var PTPIPClientSessionError.errorDescription: Swift.String?
