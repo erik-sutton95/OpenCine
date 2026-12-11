@@ -13,18 +13,24 @@ public struct MultiviewCameraPolicy<Camera>: Sendable {
     /// integration then finds members from its own sightings.
     public let discoversByProbe: Bool
     private let key: (@Sendable (String) -> String)?
+    private let seen: (@Sendable (Camera) -> Bool)?
 
+    /// - Parameter seenNearby: whether discovery saw this camera now, for an integration whose Add
+    ///   list also offers cameras it only remembers (saved setups); nil when every listed camera
+    ///   was seen.
     public init(
         discoversByProbe: Bool = true,
         hostKey: (@Sendable (_ address: String) -> String)? = nil,
         qualification: @escaping @Sendable (_ camera: Camera, _ experimental: Bool) ->
             MulticamQualification,
-        hasPreview: @escaping @Sendable (_ camera: Camera) -> Bool
+        hasPreview: @escaping @Sendable (_ camera: Camera) -> Bool,
+        seenNearby: (@Sendable (_ camera: Camera) -> Bool)? = nil
     ) {
         self.discoversByProbe = discoversByProbe
         key = hostKey
         qualify = qualification
         preview = hasPreview
+        seen = seenNearby
     }
 
     /// Whether this camera, in this configuration, may join a stage.
@@ -34,6 +40,10 @@ public struct MultiviewCameraPolicy<Camera>: Sendable {
 
     /// Whether a stage shows this camera's picture; without it only the network join is checked.
     public func hasPreview(_ camera: Camera) -> Bool { preview(camera) }
+
+    /// Whether discovery saw this listed camera now (not only a saved setup that may be off):
+    /// Reconnect last cameras opens only these.
+    public func seenNearby(_ camera: Camera) -> Bool { seen?(camera) ?? true }
 
     /// The form two addresses of this integration's cameras compare in (an integration that
     /// normalizes hosts supplies its rule); the address itself by default. The coordinator compares
