@@ -420,6 +420,19 @@ object NikonNative {
     external fun sessionHoldRemoteMode(connectionOwner: Long): Int
 
     /**
+     * Starts the body's own open capture run (CaptureSort 1 interval timer, 2 focus shift).
+     * Non-negative: shots in the low 32 bits, seconds above. Negative: -1 no session, -2 busy,
+     * -3 no answer, `-(0x10000 + code)` for a body refusal. Blocking; call from IO.
+     */
+    external fun sessionStartOpenCapture(connectionOwner: Long, sort: Int): Long
+
+    /** Stops the body's open capture run: 0 stopped, -1/-2/-3 as above, else the raw refusal. */
+    external fun sessionStopOpenCapture(connectionOwner: Long): Int
+
+    /** `"<condition> <shots> <seconds>"` for the sort, or null without the operation. */
+    external fun sessionOpenCaptureInfo(connectionOwner: Long, sort: Int): String?
+
+    /**
      * One relative manual-focus drive with its classified outcome: 0 complete,
      * 1 end of travel, 2 amount too small, -1 no session, or
      * `0x10000 or responseCode` for a body refusal. Blocking; call from IO.

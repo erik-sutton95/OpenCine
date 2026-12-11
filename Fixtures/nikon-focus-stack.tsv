@@ -1,0 +1,65 @@
+# Golden vectors for app-driven focus stacking (#458), shared by both shells.
+#
+# Swift owns the rules in `Sources/OpenCineNikon/NikonFocusStack.swift` (`NikonFocusStackSettings`,
+# `NikonFocusStackRun`); Kotlin re-implements them in `Android/nikon` (`NikonFocusStack`). Nothing
+# links the two, so both test suites read this file and a rule edited on one side only fails a
+# test instead of drifting. The lens moves with MfDrive (Nikon MTP spec, all Z bodies): p1 1 toward
+# near, 2 toward infinity, p2 pulses; DeviceReady answers MfDrive_Step_End at the end of travel.
+#
+# Rows (tab separated):
+#   default   <frames>  <step>  <direction>
+#   frames    <requested>  <kept>                  the frame count stays inside 2...100
+#   step      <requested>  <kept>  <pulses>         the step snaps to 1, 2, 4, 8, 16, 32
+#   stepBy    <step>  <delta>  <next>               the Step stepper walks that ladder
+#   block     <photo 0|1>  <focus mode or ->  <reason or ->
+#   message   <outcome>  <frames>  <text>
+#   run       <name>  <frames>  <step>  <direction>  <events>  <actions>
+#
+# A run feeds the events in order; each event answers with the action under it (`-` for none).
+# Events: start, shot, shotFailed, moved, limit, tooSmall, refused, paused, cancel.
+# Actions: shoot:<frame>, drive:<near|infinity>:<pulses>, pause, done:<outcome>:<frames>.
+default	5	4	Infinity
+frames	5	5
+frames	1	2
+frames	2	2
+frames	100	100
+frames	250	100
+step	4	4	40
+step	1	1	10
+step	32	32	320
+step	3	2	20
+step	5	4	40
+step	64	32	320
+step	0	1	10
+stepBy	4	1	8
+stepBy	4	-1	2
+stepBy	1	-1	1
+stepBy	32	1	32
+stepBy	16	1	32
+block	1	AF-S	-
+block	1	AF-C	-
+block	1	MF	Set focus to AF-S or AF-C: in MF the lens ring owns focus and the app cannot step it.
+block	1	AF-F	Set focus to AF-S or AF-C: AF-F refocuses between frames.
+block	1	-	Waiting for the camera's focus mode.
+block	0	AF-S	Focus stacking takes stills: switch the camera to photo mode.
+message	completed	5	Focus stack done: 5 frames.
+message	limit	3	Focus stack reached the focus limit after 3 frames.
+message	cancelled	1	Focus stack cancelled after 1 frame.
+message	cancelled	0	Focus stack cancelled before the first frame.
+message	release	2	Focus stack stopped after 2 frames: the camera refused the release.
+message	lens	1	Focus stack stopped after 1 frame: the lens did not move. Check the focus mode is AF-S or AF-C.
+message	step	1	Focus stack stopped after 1 frame: the step is too small for this lens. Choose a larger step.
+run	three frames toward infinity	3	4	Infinity	start shot moved shot moved shot	shoot:1 drive:infinity:40 shoot:2 drive:infinity:40 shoot:3 done:completed:3
+run	stops at the focus limit	5	8	Near	start shot moved shot limit shot	shoot:1 drive:near:80 shoot:2 drive:near:80 shoot:3 done:limit:3
+run	limit on the last drive still completes	3	1	Infinity	start shot moved shot limit shot	shoot:1 drive:infinity:10 shoot:2 drive:infinity:10 shoot:3 done:completed:3
+run	cancel while shooting keeps the frame	5	4	Infinity	start cancel shot	shoot:1 - done:cancelled:1
+run	cancel while the lens moves	5	4	Infinity	start shot cancel moved	shoot:1 drive:infinity:40 - done:cancelled:1
+run	cancel at the limit takes no frame there	5	4	Near	start shot cancel limit	shoot:1 drive:near:40 - done:cancelled:1
+run	a failed release stops the stack	5	4	Infinity	start shot moved shotFailed	shoot:1 drive:infinity:40 shoot:2 done:release:1
+run	a failed first release	5	4	Infinity	start shotFailed	shoot:1 done:release:0
+run	a refused drive retries then stops	4	2	Near	start shot refused paused refused paused refused	shoot:1 drive:near:20 pause drive:near:20 pause drive:near:20 done:lens:1
+run	a retried drive that moves carries on	2	4	Infinity	start shot refused paused moved shot	shoot:1 drive:infinity:40 pause drive:infinity:40 shoot:2 done:completed:2
+run	each step gets its own retries	3	4	Infinity	start shot refused paused moved shot refused paused refused paused moved shot	shoot:1 drive:infinity:40 pause drive:infinity:40 shoot:2 drive:infinity:40 pause drive:infinity:40 pause drive:infinity:40 shoot:3 done:completed:3
+run	too small a step stops	5	1	Near	start shot tooSmall	shoot:1 drive:near:10 done:step:1
+run	cancel during a retry pause	5	4	Infinity	start shot refused cancel paused	shoot:1 drive:infinity:40 pause - done:cancelled:1
+run	events after the end change nothing	2	4	Infinity	start shot moved shot shot moved	shoot:1 drive:infinity:40 shoot:2 done:completed:2 - -

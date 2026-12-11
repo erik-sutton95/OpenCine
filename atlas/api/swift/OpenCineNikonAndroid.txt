@@ -70,6 +70,7 @@ enum AndroidCameraWiFiScreenParserWire
 enum AndroidConnectFailure: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum AndroidLinkHealthWire
 enum AndroidLiveViewPolicyWire
+enum AndroidOpenCaptureWire
 enum AndroidPTPIPInitiator
 enum AndroidSessionRecoveryWire
 enum FacadeMediaBrowseCursorError: Equatable, Error, LocalizedError, Sendable
@@ -103,6 +104,7 @@ func PTPIPClientSession.latestLinkThroughputMegabitsPerSecond() -> Swift.Double?
 func PTPIPClientSession.latestLiveViewStreamHealth() -> AndroidLiveViewStreamHealth?
 func PTPIPClientSession.mfDrive(towardNear: Swift.Bool, pulses: Swift.UInt32) -> PTPIPClientSession.MFDriveOutcome
 func PTPIPClientSession.objectRating(handle: Swift.UInt32) throws -> Swift.UInt16
+func PTPIPClientSession.openCaptureInfo(_: OpenCineNikon.NikonOpenCaptureSort) -> OpenCineNikon.NikonOpenCaptureInfo?
 func PTPIPClientSession.pollDeviceEvents() -> [OpenCineNikon.PTPEvent]
 func PTPIPClientSession.pollStillReleaseReadiness() throws -> OpenCineNikon.StillReleaseReadiness
 func PTPIPClientSession.powerZoom(_: OpenCineNikon.NikonPowerZoomDirection?, speed: Swift.Int) throws -> ()
@@ -121,10 +123,12 @@ func PTPIPClientSession.setStillBurstBracket(active: Swift.Bool) throws -> ()
 func PTPIPClientSession.startEventDrain(onEvent: (OpenCineNikon.PTPEvent) -> Swift.Void, onEnded: (Swift.String?) -> Swift.Void) throws -> ()
 func PTPIPClientSession.startLiveView(frameIntervalNanoseconds: Swift.UInt64?, onFrame: (OpenCineNikon.PTPLiveViewFrame, Swift.Int64) -> Swift.Void, onEnded: () -> Swift.Void) throws -> ()
 func PTPIPClientSession.startMediaTransfer(handle: Swift.UInt32, reportedSize: Swift.UInt64, resumeOffset: Swift.UInt64, onStarted: (Swift.UInt64) -> Swift.Void, onChunk: (Swift.UInt64, Foundation.Data) -> Swift.Bool, onCompleted: (Swift.UInt64) -> Swift.Void, onStopped: (Swift.UInt64) -> Swift.Void, onFailed: (Swift.String) -> Swift.Void) throws -> ()
+func PTPIPClientSession.startOpenCapture(_: OpenCineNikon.NikonOpenCaptureSort) throws -> OpenCineNikon.NikonOpenCaptureStart
 func PTPIPClientSession.startRecording() throws -> ()
 func PTPIPClientSession.stillReviewImage(handle: Swift.UInt32) -> Foundation.Data?
 func PTPIPClientSession.stopLiveView() -> ()
 func PTPIPClientSession.stopMediaTransfer() -> ()
+func PTPIPClientSession.stopOpenCapture() throws -> ()
 func PTPIPClientSession.stopRecording() throws -> ()
 func PTPIPClientSession.terminateStillCapture() throws -> ()
 func PTPIPClientSession.thumbnail(handle: Swift.UInt32) throws -> Foundation.Data?
@@ -232,6 +236,9 @@ static func AndroidCameraWiFiScreenParserWire.parse(_: Swift.String) -> Swift.St
 static func AndroidLinkHealthWire.encode(_: AndroidLinkHealthSnapshot) -> Swift.String?
 static func AndroidLinkHealthWire.snapshot(phaseRaw: Swift.Int, roundTripMilliseconds: Swift.Double?, liveViewFPS: Swift.Double?, targetLiveViewFPS: Swift.Double, secondsSinceLastGoodFrame: Swift.Double?, consecutiveBadFrames: Swift.Int, recentCommandFailures: Swift.Int, isRecoveringStream: Swift.Bool, isUSBTransport: Swift.Bool, resetSignalBars: Swift.Bool, throughputMegabitsPerSecond: Swift.Double?, liveViewStreamHealth: AndroidLiveViewStreamHealth?) -> AndroidLinkHealthSnapshot?
 static func AndroidLiveViewPolicyWire.encode(_: AndroidLiveViewRequest) -> Swift.String
+static func AndroidOpenCaptureWire.info(_: OpenCineNikon.NikonOpenCaptureInfo) -> Swift.String
+static func AndroidOpenCaptureWire.start(_: () throws -> OpenCineNikon.NikonOpenCaptureStart) -> Swift.Int64
+static func AndroidOpenCaptureWire.stop(_: () throws -> Swift.Void) -> Swift.Int32
 static func AndroidSessionRecoveryWire.noteSessionDrop() -> Swift.Bool
 static func AndroidSessionRecoveryWire.resetDropStormGuard() -> ()
 static func AndroidSessionRecoveryWire.retryDelayMilliseconds(failures: Swift.Int, jitter: Swift.Double) -> Swift.Int64
@@ -247,6 +254,9 @@ static let AndroidLiveViewPolicyWire.maximumFrameIntervalNanoseconds: Swift.UInt
 static let AndroidLiveViewPolicyWire.minimumFrameIntervalNanoseconds: Swift.UInt64
 static let AndroidLiveViewPolicyWire.standardFrameIntervalNanoseconds: Swift.UInt64
 static let AndroidLiveViewPolicyWire.targetFrameRate: Swift.Int
+static let AndroidOpenCaptureWire.busy: Swift.Int64
+static let AndroidOpenCaptureWire.noAnswer: Swift.Int64
+static let AndroidOpenCaptureWire.noSession: Swift.Int64
 static let AndroidPTPIPInitiator.appGUID: Foundation.Data
 static let AndroidPTPIPInitiator.friendlyName: Swift.String
 static let AndroidSessionRecoveryWire.stopSentinel: Swift.Int64
@@ -274,4 +284,5 @@ var PTPIPClientSession.holdsRemoteMode: Swift.Bool
 var PTPIPClientSession.identity: PTPIPClientIdentity
 var PTPIPClientSession.lastRecordRefusal: [OpenCineCameraVocabulary.RecordBlock]
 var PTPIPClientSession.movieRecordProhibitionWhenLiveViewStarted: Swift.UInt32?
+var PTPIPClientSession.supportsOpenCapture: Swift.Bool
 var PTPIPClientSessionError.errorDescription: Swift.String?
