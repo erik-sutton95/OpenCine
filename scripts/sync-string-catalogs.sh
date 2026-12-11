@@ -88,7 +88,9 @@ else
             (cd "$root" && xcodebuild -quiet -scheme "$module" -destination 'generic/platform=iOS Simulator' \
                 -derivedDataPath "$derived" SWIFT_EMIT_LOC_STRINGS=YES build >/dev/null)
         fi
-        objects="$(find "$derived/Build/Intermediates.noindex" -type d -name "$module-t.build" 2>/dev/null | head -1)"
+        # Xcode 27 names a package target's build folder <Module>-t.build, Xcode 26 <Module>.build.
+        objects="$(find "$derived/Build/Intermediates.noindex" -type d \
+            \( -name "$module-t.build" -o -name "$module.build" \) -print -quit 2>/dev/null || true)"
         [[ -n "$objects" ]] || { echo "error: $module was not built in $derived" >&2; exit 1; }
         sync_catalog "$catalog" "$module" "$objects"
     done
