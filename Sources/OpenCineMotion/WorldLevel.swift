@@ -9,6 +9,15 @@ public enum WorldLevel {
         q.rotate((0, -1, 0))
     }
 
+    /// Unit gravity in the camera frame from a camera's own roll and look-up tilt, in degrees: the
+    /// inverse of `LevelReading`'s gauges, for a body that reports angles (a body's own virtual horizon)
+    /// rather than an attitude. Kotlin twin: `WorldLevel.gravity(rollDeg, tiltDeg)`.
+    public static func gravity(rollDeg: Double, tiltDeg: Double) -> (x: Double, y: Double, z: Double) {
+        let roll = rollDeg * .pi / 180
+        let tilt = tiltDeg * .pi / 180
+        return (-sin(tilt), -cos(tilt) * cos(roll), cos(tilt) * sin(roll))
+    }
+
     static func deg(_ r: Double) -> Double { r * 180 / .pi }
     static func asinDeg(_ v: Double) -> Double { deg(asin(min(1, max(-1, v)))) }
 }
@@ -42,8 +51,19 @@ public struct LevelReading: Sendable, Equatable {
     }
 
     public mutating func ingest(attitude q: HeadTrack.Quat, now: TimeInterval) {
+        ingest(gravity: WorldLevel.gravity(q), now: now)
+    }
+
+    /// A camera that reports its own roll and look-up tilt in degrees (a body's own virtual horizon)
+    /// takes the same smoothing, bubble and hysteresis as a gimbal attitude (issue #467).
+    /// Non-finite angles are ignored.
+    public mutating func ingest(rollDeg: Double, tiltDeg: Double, now: TimeInterval) {
+        guard rollDeg.isFinite, tiltDeg.isFinite else { return }
+        ingest(gravity: WorldLevel.gravity(rollDeg: rollDeg, tiltDeg: tiltDeg), now: now)
+    }
+
+    private mutating func ingest(gravity sample: (x: Double, y: Double, z: Double), now: TimeInterval) {
         guard now.isFinite else { return }
-        let sample = WorldLevel.gravity(q)
         // After a gap, start over: pre-gap gravity must not bleed into a new pose.
         if now - acceptedAt > Self.staleAfter {
             g = nil
