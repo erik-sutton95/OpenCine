@@ -103,4 +103,16 @@ class MonitorSettingsCacheModelTest {
         io.counts[1].complete(0); runCurrent(); assertEquals(0L, model.state.value.bytes)
         model.retire()
     }
+    /** Settings states the space a clear freed, in the same words as iOS, once it counts again. */
+    @Test fun successfulClearStatesTheSpaceItFreed() = runTest {
+        val model = MonitorSettingsCacheModel(backgroundScope); val io = IO()
+        model.refresh(io.source(MonitorSettingsCacheIdentity("original-cache", "first"))); runCurrent()
+        io.counts[0].complete(2_400_000_000); runCurrent()
+        model.requestClear(); model.clear(); runCurrent()
+        io.clears[0].complete(Unit); runCurrent(); assertEquals(2, io.counts.size)
+        assertNull(model.state.value.clearSummary)
+        io.counts[1].complete(150_000_000); runCurrent()
+        assertEquals("Removed 2.25 GB of offline media.", model.state.value.clearSummary)
+        model.retire()
+    }
 }

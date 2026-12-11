@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
@@ -52,6 +53,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -78,6 +80,7 @@ import com.opencapture.opencine.media.MonitorPlaybackDeletionConfirmation
 import java.util.UUID
 import com.opencapture.opencine.media.MonitorPlaybackItemToken
 import com.opencapture.opencine.media.MonitorPlaybackScrubToken
+import com.opencapture.opencine.media.MonitorQuarterTurn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -210,6 +213,9 @@ fun MonitorPlaybackScreen(value: MonitorPlaybackPresentation, actions: MonitorPl
     var conformMenu by remember { mutableStateOf(false) }
     var infoOpen by remember { mutableStateOf(false) }
     var zoom by remember { mutableStateOf(MonitorPlaybackZoom()) }
+    // The ROT chip's turn (#468). It holds across clips while playback stays open, since a vertical rig
+    // records a run of clips with no rotation flag, and resets when it closes.
+    var turn by remember { mutableStateOf(MonitorQuarterTurn.UPRIGHT) }
     var frameScrubbing by remember { mutableStateOf(false) }
     val editing = remember { MonitorPlaybackEditing() }
     var flashSymbol by remember { mutableStateOf<MonitorIcon?>(null) }
@@ -298,16 +304,19 @@ fun MonitorPlaybackScreen(value: MonitorPlaybackPresentation, actions: MonitorPl
     CompositionLocalProvider(LocalMonitorPlaybackSelectionFeedback provides actions.selectionFeedback) {
     Box(modifier.fillMaxSize().background(MonitorPalette.backgroundDeep)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val ratio = value.aspect.takeIf { it.isFinite() && it > 0 } ?: (16f / 9f)
+            val ratio = turn.displayAspect(value.aspect.takeIf { it.isFinite() && it > 0 } ?: (16f / 9f))
+            // The host's presentation scales in screen axes: a sideways turn swaps them.
+            val screenHorizontalScale = if (turn.isSideways) value.verticalPresentationScale else value.horizontalPresentationScale
+            val screenVerticalScale = if (turn.isSideways) value.horizontalPresentationScale else value.verticalPresentationScale
             val width = minOf(constraints.maxWidth.toFloat(), constraints.maxHeight * ratio)
             val height = width / ratio
             val fitted = MonitorRect((constraints.maxWidth - width) / 2, (constraints.maxHeight - height) / 2, width, height)
             val geometry = MonitorPlaybackPictureGeometry(value.item, fitted, zoom,
                 constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-            LaunchedEffect(fitted.width, fitted.height, value.horizontalPresentationScale, value.verticalPresentationScale) {
+            LaunchedEffect(fitted.width, fitted.height, screenHorizontalScale, screenVerticalScale) {
                 cancelEdit(MonitorEditingCancellation.INTERRUPTED)
                 zoom = zoom.endGesture(geometry.canvasWidth, geometry.canvasHeight,
-                    value.horizontalPresentationScale, value.verticalPresentationScale, fitted.width, fitted.height)
+                    screenHorizontalScale, screenVerticalScale, fitted.width, fitted.height)
             }
             val overlayWidthPx = constraints.maxWidth
             val overlayHeightPx = constraints.maxHeight
@@ -350,7 +359,26 @@ fun MonitorPlaybackScreen(value: MonitorPlaybackPresentation, actions: MonitorPl
                             with(density) { fitted.height.toDp() },
                         ),
                 ) {
-                    picture(geometry)
+                    if (turn == MonitorQuarterTurn.UPRIGHT) {
+                        picture(geometry)
+                    } else {
+                        // The picture lays out in its own axes and turns into the frame; its pan is
+                        // handed over in those axes so the host's own transform stays correct.
+                        val width = if (turn.isSideways) fitted.height else fitted.width
+                        val height = if (turn.isSideways) fitted.width else fitted.height
+                        val (panX, panY) = turn.sourceOffset(zoom.offsetX, zoom.offsetY)
+                        val turned = geometry.copy(
+                            feed = MonitorRect(fitted.x + (fitted.width - width) / 2, fitted.y + (fitted.height - height) / 2,
+                                width, height),
+                            zoom = zoom.copy(offsetX = panX, offsetY = panY))
+                        Box(
+                            Modifier
+                                .requiredSize(with(density) { width.toDp() }, with(density) { height.toDp() })
+                                .graphicsLayer { rotationZ = turn.degreesClockwise },
+                        ) {
+                            picture(turned)
+                        }
+                    }
                 }
             }
             Popup(
@@ -386,7 +414,7 @@ fun MonitorPlaybackScreen(value: MonitorPlaybackPresentation, actions: MonitorPl
                 zoom = if (value.continuousPanBounds) {
                     zoom.pinchChangedBounded(magnification, anchor.first, anchor.second,
                         geometry.canvasWidth, geometry.canvasHeight, geometry.canvasWidth, geometry.canvasHeight,
-                        value.horizontalPresentationScale, value.verticalPresentationScale,
+                        screenHorizontalScale, screenVerticalScale,
                         fitted.width, fitted.height)
                 } else {
                     zoom.pinchChanged(magnification, anchor.first, anchor.second,
@@ -395,17 +423,17 @@ fun MonitorPlaybackScreen(value: MonitorPlaybackPresentation, actions: MonitorPl
             })
             val latestOnPinchEnd by rememberUpdatedState({
                 zoom = zoom.endPinch(geometry.canvasWidth, geometry.canvasHeight,
-                    value.horizontalPresentationScale, value.verticalPresentationScale, fitted.width, fitted.height)
+                    screenHorizontalScale, screenVerticalScale, fitted.width, fitted.height)
             })
             val latestOnPan by rememberUpdatedState<(Offset) -> Unit>({ translation ->
                 zoom = if (value.continuousPanBounds) zoom.panChangedBounded(translation.x, translation.y,
                     geometry.canvasWidth, geometry.canvasHeight,
-                    value.horizontalPresentationScale, value.verticalPresentationScale, fitted.width, fitted.height)
+                    screenHorizontalScale, screenVerticalScale, fitted.width, fitted.height)
                 else zoom.panChanged(translation.x, translation.y)
             })
             val latestOnPanEnd by rememberUpdatedState({
                 zoom = zoom.endPan(geometry.canvasWidth, geometry.canvasHeight,
-                    value.horizontalPresentationScale, value.verticalPresentationScale, fitted.width, fitted.height)
+                    screenHorizontalScale, screenVerticalScale, fitted.width, fitted.height)
             })
             // The gesture well spans the canvas, like iOS. At 1x it answers only inside the
             // letterboxed frame, as before; zoomed, the picture may cover the whole canvas, so
@@ -657,6 +685,12 @@ fun MonitorPlaybackScreen(value: MonitorPlaybackPresentation, actions: MonitorPl
                             )
                             if (value.loopAvailable) MonitorPlaybackActionChip(MonitorIcon.REPEAT, MonitorPlaybackCopy.LOOP, { withItem { currentActions.loop(it, !looping) } },
                                 active = looping, state = MonitorPlaybackCopy.toggleValue(looping))
+                            // ROT: turns the picture 90 degrees clockwise per tap, lit while turned.
+                            MonitorPlaybackActionChip(MonitorIcon.ROTATE_CW, MonitorPlaybackCopy.ROTATE_PICTURE, {
+                                cancelEdit(MonitorEditingCancellation.INTERRUPTED)
+                                zoom = MonitorPlaybackZoom(); turn = turn.next
+                            }, Modifier.testTag("monitor.playback.rotate"), active = turn != MonitorQuarterTurn.UPRIGHT,
+                                state = turn.spokenValue)
                             MonitorPlaybackActionChip(MonitorIcon.MAXIMIZE, MonitorPlaybackCopy.HIDE_CONTROLS, { chromeVisible = false })
                         }
                     },

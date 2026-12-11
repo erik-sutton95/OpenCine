@@ -70,7 +70,8 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCameraSettingsP
     onDismiss: () -> Unit,
 ) {
     val members = coordinator.members
-    val cameras = members.indices.filter { members[it].camera != null }
+    // The cameras on the stage, in tile order (their letters).
+    val cameras = coordinator.presentation.order.filter { it in members.indices && members[it].camera != null }
     var selectedId by remember { mutableStateOf<UUID?>(null) }
     var category by remember { mutableStateOf(MultiviewSettingsCategory.ISO) }
 
@@ -135,7 +136,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCameraSettingsP
                 Modifier.fillMaxWidth().monitorScrollFade(cameraTabScroll, vertical = false)
                     .horizontalScroll(cameraTabScroll),
             ) {
-                val names = cameras.map { "${MultiviewTile.letter(it)} · ${coordinator.cameraName(it) ?: "Camera"}" }
+                val names = cameras.map { "${coordinator.presentation.letter(it)} · ${coordinator.cameraName(it) ?: "Camera"}" }
                 MonitorDrawerTabs(
                     // The tabs show upper-cased and read mixed case, as on iOS.
                     tabs = names.map { it.uppercase() },

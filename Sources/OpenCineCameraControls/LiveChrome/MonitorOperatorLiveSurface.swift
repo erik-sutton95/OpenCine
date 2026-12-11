@@ -153,17 +153,20 @@ public struct MonitorOperatorLiveStatus<Key: Hashable, Section: Hashable> {
 }
 
 /// How this source records. Photo mode releases through the native shutter view; a source
-/// without a local control binding forwards record to `external`.
+/// without a local control binding forwards record to `external`. `blockedReason` is the camera's
+/// reason a start would fail now (a `RecordBlock` notice): it dims the record control without
+/// refusing the press.
 @MainActor public struct MonitorOperatorRecordSource {
     public let photo: Bool
     public let confirm: Bool
     public let busy: Bool
     public let openMode: (() -> Void)?
     public let external: MonitorOperatorExternalRecordSource?
+    public let blockedReason: String?
     public init(photo: Bool, confirm: Bool, busy: Bool, openMode: (() -> Void)?,
-        external: MonitorOperatorExternalRecordSource?) {
+        external: MonitorOperatorExternalRecordSource?, blockedReason: String? = nil) {
         self.photo = photo; self.confirm = confirm; self.busy = busy
-        self.openMode = openMode; self.external = external
+        self.openMode = openMode; self.external = external; self.blockedReason = blockedReason
     }
 }
 
@@ -454,6 +457,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     @State private var captureState = MonitorOperatorCaptureState<Key, NativeIdentity>()
     @State private var compactTelemetryMinimumStatusTop: CGFloat = 0
     @Environment(\.monitorDesktopCommands) private var desktopCommands
+    @Environment(\.monitorRotationLock) private var rotationLockHost
     /// This monitor, as the desktop window knows it: a monitor leaving clears only its own actions.
     @State private var desktopOwner = UUID()
     /// Presses from a desktop window's record and display keys.
@@ -529,7 +533,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     private var trayTools: [MonitorToolItem] {
         var items = tools.map { MonitorToolItem(id: $0.rawValue, title: $0.rawValue,
             enabled: assist.isOn($0), hasOptions: $0.hasConfiguration || assists.signalOptions.offers($0),
-            accessibilityLabel: $0.title) }
+            accessibilityLabel: $0.title, badge: $0 == .guides ? GuidesAssist.chipBadge(assist) : nil) }
         // Reference is a host-owned comparison, not a `MonitorAssistTool`: it joins the tray
         // only when the app supplies it (docs/ui/README.md, Reference).
         if let reference = cameraViews.reference {
@@ -537,7 +541,31 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 enabled: reference.isActive, hasOptions: true,
                 accessibilityLabel: MonitorReferenceCopy.title))
         }
+        // Touch AF and the rotation lock (#474), the picture turn (#468): operator switches, lit
+        // while on, no options. TURN reads the held angle and steps it on each tap.
+        for tool in switchTools {
+            let on = switchIsOn(tool)
+            let turn = tool == .pictureTurn
+            items.append(.init(id: tool.id,
+                title: turn ? MonitorLiveSwitchTool.turnLabel(session.feedRotation) : tool.chipLabel,
+                enabled: on, hasOptions: false, accessibilityLabel: tool.title,
+                accessibilityValue: turn ? session.feedRotation.spokenValue : tool.spokenValue(on: on),
+                accessibilityIdentifier: tool.accessibilityIdentifier))
+        }
         return items
+    }
+    /// AF where the app stores the Touch AF switch; ROT where the app holds the screen's rotation,
+    /// never in a desktop window; TURN where the app stores the picture's rotation override.
+    private var switchTools: [MonitorLiveSwitchTool] {
+        MonitorLiveSwitchTool.offered(touchFocus: session.offersTouchFocusSwitch,
+            rotationLock: rotationLockHost != nil && !desktop, pictureTurn: session.offersFeedRotationSwitch)
+    }
+    private func switchIsOn(_ tool: MonitorLiveSwitchTool) -> Bool {
+        switch tool {
+        case .touchFocus: session.touchFocus
+        case .rotationLock: session.rotationLocked
+        case .pictureTurn: session.feedRotation != .auto
+        }
     }
     private var motionCovering: Bool { cameraViews.motion?.covering == true }
     private var captureSource: MonitorCaptureSourceIdentity {
@@ -581,7 +609,10 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 powerMounted: !desktop && mounts(.batteries) && !usesCompactTelemetry,
                 captureMounted: mounts(.cameraValues) && !command, captureHidden: captureHidden, captureInteractive: panel == nil || panel?.top == true,
                 locked: locked, popupInteractive: editing == nil && session.interactive, capturePresented: transient,
-                panelsRaised: motionCovering, recovering: facts.picture.recovering, statusInteractive: !assistInspectorPresented && !referenceOptionsPresented),
+                panelsRaised: motionCovering, recovering: facts.picture.recovering, statusInteractive: !assistInspectorPresented && !referenceOptionsPresented,
+                recordingBorder: session.recordingBorder),
+            // The border follows the header's record state: a relay viewer or demo forwards it.
+            recording: { source.status().recording.recording },
             picture: { picture().opacity(facts.picture.waiting || command ? 0 : 1).transaction { $0.animation = nil } },
             assists: { feedMarks.opacity(facts.picture.waiting ? 0 : 1) },
             signal: {
@@ -636,8 +667,9 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             .onChange(of: session.locked, initial: true) { _, isLocked in
                 if desktop, isLocked { session.locked = false }
             }
-            // The interface lock also holds the screen's rotation (an inverted rig stays put).
-            .monitorHoldsRotation(locked: locked)
+            // The rotation lock holds the screen's turn on its own (#474); the interface lock holds
+            // it too (an inverted rig stays put). A desktop window never holds.
+            .monitorHoldsRotation(locked: !desktop && session.holdsRotation)
             .onChange(of: identity) { _, _ in
                 captureState.retire(); captureState.frames = [:]; dismiss(); session.finishEditing()
                 referenceOptions = false
@@ -946,7 +978,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     private func telemetry(horizontal: Bool, showsLink: Bool, showsPower: Bool) -> some View {
         MonitorOperatorTelemetry<Host.Palette>(fps: status.fps, signalBars: status.signalBars,
             camera: facts.cameraBattery, horizontal: horizontal, showsLink: showsLink, showsPower: showsPower,
-            metrics: resolvedTelemetryMetrics)
+            showsDevice: session.deviceBattery, metrics: resolvedTelemetryMetrics)
             .modifier(DescriptorEditable<Host>(section: status.fpsSection, mode: editing))
     }
     private var compactTelemetry: some View {
@@ -1026,7 +1058,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 else { MonitorCaptureButton(control: control, diameter: layout.record.width, enabled: admitted, busy: !recordEnabled,
                     confirm: facts.record.confirm, haptics: host.hapticsEnabled,
                     openMode: facts.record.openMode.map { action in { if admitted && recordEnabled { action() } } },
-                    pressSignal: recordPress) }
+                    pressSignal: recordPress, blockedReason: facts.record.blockedReason) }
             }.modifier(ChromeEditableModifier<Host>(section: .railRecord, mode: editing))
         } display: {
             MonitorDisplayButton(selectedIndex: index, modeCount: modes.count,
@@ -1105,6 +1137,9 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 onToggle: toggleTrayTool, onOptions: openOptions) { id in
                     if let tool = tools.first(where: { $0.rawValue == id })?.sharedTool { MonitorAssistToolGlyph(tool: tool, size: nil) }
                     else if id == MonitorReferenceControls.toolID { MonitorIcon.layers }
+                    else if id == MonitorLiveSwitchTool.touchFocus.id { MonitorIcon.focus }
+                    else if id == MonitorLiveSwitchTool.rotationLock.id { MonitorIcon.smartphone }
+                    else if id == MonitorLiveSwitchTool.pictureTurn.id { MonitorIcon.rotateCw }
                     else { MonitorIcon.image }
                 }.modifier(ChromeEditableModifier<Host>(section: .toolBar, mode: editing))
                 .opacity(locked ? 0.4 : 1).allowsHitTesting(!locked).position(x: frame.midX, y: frame.midY).zIndex(6)
@@ -1122,6 +1157,13 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         if id == MonitorReferenceControls.toolID, let reference = cameraViews.reference {
             assistSource?.haptics.selection()
             reference.tap { openOptions(id) }
+        } else if let tool = MonitorLiveSwitchTool(id: id), switchTools.contains(tool) {
+            assistSource?.haptics.selection()
+            switch tool {
+            case .touchFocus: session.touchFocus.toggle()
+            case .rotationLock: session.rotationLocked.toggle()
+            case .pictureTurn: session.feedRotation = session.feedRotation.next
+            }
         } else if let tool = tools.first(where: { $0.rawValue == id }) {
             assistSource?.haptics.selection()
             if presentationAdmitted { assists.toggle(tool) }
@@ -1314,7 +1356,8 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
         Group {
             if recovering { capsule("Reconnecting", size: 11).position(x: layout.onFeed.midX, y: y) }
             if let note, !note.isEmpty, !recovering {
-                capsule(note, size: 12).opacity(ControlHud.toastOpacity).position(x: layout.onFeed.midX, y: y)
+                capsule(note, size: 12, tint: Self.tint(NoticeSeverity(notice: note)))
+                    .opacity(ControlHud.toastOpacity).position(x: layout.onFeed.midX, y: y)
                     .transition(.opacity).accessibilityIdentifier("monitor.note")
             }
         }.animation(.easeOut(duration: 0.18), value: note).animation(.easeOut(duration: 0.18), value: y)
@@ -1326,10 +1369,22 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
                 note = nil
             }
     }
-    private func capsule(_ text: String, size: CGFloat) -> some View {
+    /// A refused setting reads amber and a start that failed or a take that stopped red, so the
+    /// operator tells them apart without reading (Kotlin `OperatorToast`).
+    private static func tint(_ severity: NoticeSeverity) -> Color? {
+        switch severity {
+        case .neutral: nil
+        case .warning: Palette.amber
+        case .failure: Palette.rec
+        }
+    }
+    private func capsule(_ text: String, size: CGFloat, tint: Color? = nil) -> some View {
         Text(text).font(MonitorTheme.font(size, weight: .semibold)).foregroundStyle(Palette.text.opacity(0.92))
             .padding(.horizontal, size == 11 ? 10 : 12).padding(.vertical, size == 11 ? 4 : 6)
-            .liveChromeGlass(in: Capsule()).zIndex(3).allowsHitTesting(false)
+            .background { if let tint { Capsule().fill(tint.opacity(0.32)) } }
+            .liveChromeGlass(in: Capsule())
+            .overlay { if let tint { Capsule().strokeBorder(tint.opacity(0.9), lineWidth: 1) } }
+            .zIndex(3).allowsHitTesting(false)
     }
 }
 

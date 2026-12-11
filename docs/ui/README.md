@@ -218,6 +218,22 @@ Both platforms share one behaviour:
   `MonitorInspector(backgroundControls:)` places the handle between the dismiss layer and the
   panel.
 
+## Live tray switches
+
+Besides the view assists and REF, the live tool tray carries operator switches
+(`MonitorLiveSwitchTool`, Swift and Kotlin twins). None is a `MonitorAssistTool`, and each joins the
+tray only where its host offers it:
+
+- **AF** (Touch AF): tap and hold focus on the picture. Offered when the app names
+  `MonitorDisplayPreferences.Keys.touchFocus`; the host passes `MonitorPictureFocusInteraction(touch:)`
+  or its own gate.
+- **ROT** (rotation lock, `smartphone` glyph): holds the screen's rotation for the session without
+  locking any control (`MonitorOperatorSessionModel.rotationLocked`). Never stored, never on desktop.
+- **TURN** (picture rotation, `rotate-cw` glyph): steps the live picture's `MonitorRotationOverride`
+  through Auto, 0, 90, 180 and 270 degrees and reads the held angle. Offered when the app names
+  `Keys.feedRotation`; the host draws the turn and maps focus and zoom through it (Nikon:
+  `PTPLiveViewRotation.displayed(autoRotateEnabled:override:)`).
+
 ## Look libraries and inspector previews
 
 `MonitorLUTPickerView<Looks, Palette, Footer>` accepts any `MonitorLookProvider` and
@@ -491,6 +507,10 @@ picture stays mounted while controls, panels and orientation change. Kotlin reta
 separate native control window; the app supplies its platform back handler without a new package
 edge. UI edit ownership is retired before calling the host, so a delayed cancellation cannot take
 a successor edit on the same item. The existing playback owner decides seeking and resume policy.
+Its ROT chip (`MonitorPlaybackCopy.rotatePicture`) turns the picture a quarter clockwise per tap
+for a clip recorded with no rotation flag (`MonitorQuarterTurn`). The turn holds across clips until
+playback closes; the fit uses the turned aspect and zoom stays in screen axes. A Compose host that
+applies `geometry.zoom` itself receives a geometry in the picture's own axes inside the turn.
 
 ## Checks
 

@@ -43,6 +43,29 @@ public struct MonitorCommandTile<Kind: Hashable, Request> {
     }
 }
 
+/// What a tap on a command tile does now (Kotlin `MonitorCommandTileTap`).
+public enum MonitorCommandTileTap<Request> {
+    /// Opens the tile's write request.
+    case open(Request)
+    /// Shows why the tile is greyed as a visible one-line notice.
+    case explain(String)
+    /// Nothing: controls are locked, or the tile is a placeholder with no reason to give.
+    case none
+}
+
+extension MonitorCommandTileTap: Equatable where Request: Equatable {}
+
+extension MonitorCommandTile {
+    /// A writable tile opens its request; a greyed tile with an `unavailableReason` explains
+    /// itself instead of ignoring the tap. Locked controls do nothing (the lock has its own
+    /// indicator). Kotlin `MonitorCommandTile.tapAction`.
+    public func tapAction(controlsEnabled: Bool) -> MonitorCommandTileTap<Request> {
+        guard controlsEnabled else { return .none }
+        if let request { return .open(request) }
+        return unavailableReason.map { .explain($0) } ?? .none
+    }
+}
+
 extension MonitorCommandTile: Equatable where Request: Equatable {}
 extension MonitorCommandTile: Sendable where Kind: Sendable, Request: Sendable {}
 

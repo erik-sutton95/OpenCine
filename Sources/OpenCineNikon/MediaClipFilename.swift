@@ -8,7 +8,9 @@ public enum MediaContentKind: String, Equatable, Sendable {
     /// A still image that can enter the Android/iOS photo viewer.
     case stillPhoto = "still"
 
-    /// An unpaired RED master that remains intentionally non-previewable.
+    /// An unpaired RAW video master (RED R3D NE `.R3D` or Nikon N-RAW `.NEV`): listed as a card
+    /// with its name, date and size, never played. The case keeps its original name and wire value
+    /// so existing shells and stored rows read unchanged.
     case r3dMaster = "r3d"
 
     /// A media-library object with no supported browser action yet.
@@ -104,6 +106,18 @@ public enum MediaClipFilename {
         fileExtension(of: filename) == "r3d"
     }
 
+    /// True for `.nev` / `.NEV` Nikon N-RAW masters. Recording N-RAW writes the NEV master and,
+    /// with proxies on, an MP4 of the same stem (Nikon MTP spec (ZR), video file types).
+    public static func isNRAW(_ filename: String) -> Bool {
+        fileExtension(of: filename) == "nev"
+    }
+
+    /// True for RAW video masters no phone decodes: R3D NE and N-RAW. They pair with a same-stem
+    /// proxy exactly as R3D always has.
+    public static func isRawVideoMaster(_ filename: String) -> Bool {
+        isR3D(filename) || isNRAW(filename)
+    }
+
     private static let jpegPhotoExtensions: Set<String> = ["jpg", "jpeg", "jpe"]
     /// `.HIF` is Nikon's own HEIF extension — the one a Z body actually writes. Without it a
     /// HEIF still classified as `.unsupported` and never reached either browser at all.
@@ -133,7 +147,7 @@ public enum MediaClipFilename {
         if isPlayableProxy(filename) {
             return MediaContentClassification(kind: .playableProxy)
         }
-        if isR3D(filename) {
+        if isRawVideoMaster(filename) {
             return MediaContentClassification(kind: .r3dMaster)
         }
 
@@ -162,7 +176,7 @@ public enum MediaClipFilename {
 
     /// The FORMAT filter chip a camera filename belongs to.
     ///
-    /// Nil when no chip covers the object — an unpaired `.R3D` master or an unrecognised
+    /// Nil when no chip covers the object: an unpaired RAW video master or an unrecognised
     /// extension is simply never offered a format chip rather than being given a wrong one.
     public static func formatChip(for filename: String) -> MediaFormatChip? {
         switch fileExtension(of: filename) {
@@ -182,12 +196,13 @@ public enum MediaClipFilename {
         mediaClassification(for: filename).kind != .unsupported
     }
 
-    /// R3D masters are hidden when a playable proxy with the same stem exists.
+    /// RAW video masters (R3D, N-RAW) are hidden when a playable proxy with the same stem exists:
+    /// the proxy stands in for them.
     public static func shouldShowInMediaBrowser(
         filename: String,
         playableProxyStems: Set<String>
     ) -> Bool {
-        guard isR3D(filename) else { return true }
+        guard isRawVideoMaster(filename) else { return true }
         return !playableProxyStems.contains(stem(of: filename))
     }
 

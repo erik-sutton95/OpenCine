@@ -17,12 +17,17 @@ public struct MultiviewTileReadings {
     /// A picture has arrived on the member's current link.
     public var hasPicture: Bool
     public var accessibilityValue: String
+    /// The recording tone (N-Log, SDR, HLG, R3D NE), nil when unknown.
+    public var tone: String?
+    /// The camera's live audio levels, nil when it reports none.
+    public var audio: AudioLevels?
 
     public init(
         name: String, model: String = "", format: String = "",
         storage: String = MultiviewTally.unavailable, timecode: String? = nil,
         readouts: [MultiviewReadout] = [], recordingSeconds: Int? = nil, power: PowerStatus? = nil,
-        hasPicture: Bool, accessibilityValue: String = ""
+        hasPicture: Bool, accessibilityValue: String = "", tone: String? = nil,
+        audio: AudioLevels? = nil
     ) {
         self.name = name
         self.model = model
@@ -34,6 +39,8 @@ public struct MultiviewTileReadings {
         self.power = power
         self.hasPicture = hasPicture
         self.accessibilityValue = accessibilityValue
+        self.tone = tone
+        self.audio = audio
     }
 }
 
@@ -266,7 +273,8 @@ extension MultiviewCoordinator {
             detail: member.status, failure: member.failureMessage,
             footnote: member.networkVerified && !preview
                 ? "Remove this camera to enable group recording for your other cameras." : nil,
-            actions: actions, accessibilityValue: readings.accessibilityValue
+            actions: actions, accessibilityValue: readings.accessibilityValue,
+            tone: readings.tone, audio: readings.audio
         ).withPower(readings.power)
     }
 }

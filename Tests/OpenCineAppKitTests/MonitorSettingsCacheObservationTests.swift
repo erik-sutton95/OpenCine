@@ -43,7 +43,7 @@ private struct CacheObservationFailure: LocalizedError {
         #expect(!model.readFailed && model.failure == nil)
         model.retire()
     }
-    @Test func absentErrorMessageAndClearReceiptRemainUnknown() async {
+    @Test func absentErrorMessageStaysUnknownAndAnEmptyClearSaysSo() async {
         guard #available(macOS 14, *) else { return }
         let model = MonitorSettingsCacheModel()
         model.refresh(source(read: { throw CacheObservationFailure(errorDescription: nil) }))
@@ -52,7 +52,7 @@ private struct CacheObservationFailure: LocalizedError {
         model.refresh(source()); #expect(await settled { model.bytes == 0 })
         model.requestClear(); model.clear()
         #expect(await settled { !model.clearing && model.bytes == 0 })
-        #expect(model.clearSummary == nil)
+        #expect(await settled { model.clearSummary == "Nothing to remove." })
         model.retire()
     }
     @Test func successfulClearReportsNativeReceiptAndRecounts() async {

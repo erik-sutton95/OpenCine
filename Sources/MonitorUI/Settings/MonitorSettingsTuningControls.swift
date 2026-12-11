@@ -6,19 +6,31 @@ public struct MonitorSettingsPercentSlider: View {
     private let range: ClosedRange<Int>
     private let tint: Color
     private let textColor: Color
+    private let accessibilityName: String?
     public init(value: Binding<Int>, range: ClosedRange<Int>, tint: Color = MonitorTheme.accent,
-        textColor: Color = MonitorTheme.text) {
+        textColor: Color = MonitorTheme.text, accessibilityLabel: String? = nil) {
         self._value = value; self.range = range; self.tint = tint; self.textColor = textColor
+        self.accessibilityName = accessibilityLabel
     }
     public var body: some View {
         HStack(spacing: 9) {
-            Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }),
-                in: Double(range.lowerBound)...Double(range.upperBound), step: 1)
-                .tint(tint).frame(minWidth: 120, idealWidth: 190)
+            if let accessibilityName {
+                slider.accessibilityLabel(accessibilityName)
+            } else {
+                slider
+            }
             Text("\(value)%")
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
                 .foregroundStyle(textColor).frame(width: 40, alignment: .trailing).monospacedDigit()
         }
+    }
+}
+
+extension MonitorSettingsPercentSlider {
+    private var slider: some View {
+        Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }),
+            in: Double(range.lowerBound)...Double(range.upperBound), step: 1)
+            .tint(tint).frame(minWidth: 120, idealWidth: 190)
     }
 }
 

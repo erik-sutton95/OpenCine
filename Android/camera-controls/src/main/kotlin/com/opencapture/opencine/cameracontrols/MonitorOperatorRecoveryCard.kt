@@ -30,6 +30,11 @@ public fun MonitorOperatorRecoveryCard(
     modifier: Modifier = Modifier,
     /** The likely cause the paused card names, when the source can tell. */
     dropSuspect: SessionDropSuspect? = null,
+    /**
+     * The camera is still rolling as far as recovery knows (`SessionRecoveryEpisode.Snapshot.cameraRecording`):
+     * the card says the take is safe (#429).
+     */
+    cameraRecording: Boolean = false,
 ) {
     if (!state.isRecovering) return
     // Restarts with each recovery: the card leaves composition while the session is idle.
@@ -41,8 +46,8 @@ public fun MonitorOperatorRecoveryCard(
     if (!showsRecoveryCard(state, graceElapsed)) return
     MonitorRecoveryOverlay(
         retrying = state is SessionRecoveryUi.Retrying,
-        title = SessionRecoveryCopy.title(state),
-        detail = SessionRecoveryCopy.detail(state, cameraName, dropSuspect),
+        title = SessionRecoveryCopy.title(state, cameraRecording),
+        detail = SessionRecoveryCopy.detail(state, cameraName, dropSuspect, cameraRecording),
         retryTitle = SessionRecoveryCopy.RETRY_CONNECTION,
         operatorMenuTitle = SessionRecoveryCopy.OPERATOR_MENU,
         onRetry = onRetry,
