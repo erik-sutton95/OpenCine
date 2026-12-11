@@ -33,12 +33,15 @@ public struct MonitorPlaybackMetadata: Equatable, Sendable {
     public var width: Double?
     public var height: Double?
     public var conform: MonitorConformPreview.Source
+    /// The video track's codec (``MonitorVideoCodec``), for the clip details; nil when unread.
+    public var codec: String?
     public init(duration: Double? = nil, width: Double? = nil, height: Double? = nil,
-        conform: MonitorConformPreview.Source = .init()) {
+        conform: MonitorConformPreview.Source = .init(), codec: String? = nil) {
         self.duration = duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         self.width = width.flatMap { $0.isFinite && $0 > 1 ? $0 : nil }
         self.height = height.flatMap { $0.isFinite && $0 > 1 ? $0 : nil }
         self.conform = conform
+        self.codec = codec
     }
 }
 

@@ -386,9 +386,11 @@ enum MonitorQuarterTurn: CaseIterable, Equatable, Hashable, RawRepresentable, Se
 enum MonitorRotationOverride: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorScopeByteLayout: Equatable, Hashable, Sendable
 enum MonitorSplitComparison
+enum MonitorStillDecodeLimit
 enum MonitorTimecodeFormat
 enum MonitorTrafficLightsDisplay: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorTransfer: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
+enum MonitorVideoCodec
 enum MonitorZebraMaskPolicy.HighlightMeasure: Equatable, Hashable, Sendable
 enum MonitorZebraMidtoneTarget: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorZebraPaint: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
@@ -632,7 +634,7 @@ init MonitorPeakingOverlaySpec(color: MonitorPeakingColor, sensitivityPercent: S
 init MonitorPlaybackDeletionConfirmation(id: Foundation.UUID, title: Swift.String, message: Swift.String?)
 init MonitorPlaybackItem(url: Foundation.URL, mimeType: Swift.String, sourceKey: Swift.String, role: MediaRepresentationRole, isRemote: Swift.Bool)
 init MonitorPlaybackItemToken(owner: Foundation.UUID, revision: Swift.UInt64)
-init MonitorPlaybackMetadata(duration: Swift.Double?, width: Swift.Double?, height: Swift.Double?, conform: MonitorConformPreview.Source)
+init MonitorPlaybackMetadata(duration: Swift.Double?, width: Swift.Double?, height: Swift.Double?, conform: MonitorConformPreview.Source, codec: Swift.String?)
 init MonitorPlaybackMetadataValue(_: Swift.String, _: Swift.String)
 init MonitorPlaybackScrubToken(item: MonitorPlaybackItemToken, edit: Foundation.UUID)
 init MonitorPlaybackSourceValues(availability: MonitorPlaybackAvailability?, progress: Swift.Double?, buffered: Swift.Double?, colorLabel: Swift.String?, transfer: MonitorTransfer?, clipByte: Swift.Int?, metadata: [MonitorPlaybackMetadataValue], clockStyle: MonitorPlaybackClockStyle, bufferedThroughSeconds: Swift.Double?, allowsSignalFallback: Swift.Bool, notice: Swift.String?, transferRate: Swift.String?, unavailableReason: Swift.String?)
@@ -640,6 +642,7 @@ init MonitorPreviewAdmission()
 init MonitorQuarterTurn(degreesClockwise: Swift.Double)
 init MonitorRotationOverride(turn: MonitorQuarterTurn?)
 init MonitorSceneToneMap(sceneWhite: Swift.Double, contrast: Swift.Double)
+init MonitorStillExif(camera: Swift.String?, lens: Swift.String?, iso: Swift.Int?, exposureSeconds: Swift.Double?, aperture: Swift.Double?, exposureBias: Swift.Double?, focalLength: Swift.Double?)
 init MonitorTransferInferenceRule(fallback: MonitorTransfer, transfer: MonitorTransfer, minByte: Swift.ClosedRange<Swift.UInt8>, maxByte: Swift.ClosedRange<Swift.UInt8>)
 init MonitorZebraCodeThresholds(highlight: Swift.Double?, midtoneLower: Swift.Double?, midtoneUpper: Swift.Double?)
 init MonitorZebraMaskPolicy(highlightMeasure: MonitorZebraMaskPolicy.HighlightMeasure, rampBias: Swift.Double)
@@ -1030,9 +1033,17 @@ static func MonitorSplitComparison.clamped(_: Swift.Double) -> Swift.Double
 static func MonitorSplitComparison.isGradedSide(x: Swift.Double, y: Swift.Double, vertical: Swift.Bool, boundary: Swift.Double) -> Swift.Bool
 static func MonitorSplitComparison.shaderValue(enabled: Swift.Bool, boundary: Swift.Double) -> Swift.Float
 static func MonitorSplitComparison.spokenValue(_: Swift.Double, vertical: Swift.Bool) -> Swift.String
+static func MonitorStillDecodeLimit.longSide(physicalMemory: Swift.UInt64) -> Swift.Int
+static func MonitorStillExif.apertureLabel(_: Swift.Double) -> Swift.String
+static func MonitorStillExif.biasLabel(_: Swift.Double) -> Swift.String
+static func MonitorStillExif.cameraName(make: Swift.String?, model: Swift.String?) -> Swift.String?
+static func MonitorStillExif.focalLengthLabel(_: Swift.Double) -> Swift.String
+static func MonitorStillExif.shutterLabel(_: Swift.Double) -> Swift.String
 static func MonitorTimecodeFormat.accentComponents(in: Swift.String) -> (base: Swift.String, accent: Swift.String)
 static func MonitorTimecodeFormat.label(hours: Swift.Int, minutes: Swift.Int, seconds: Swift.Int, frames: Swift.Int?, dropFrame: Swift.Bool?) -> Swift.String?
 static func MonitorTimecodeFormat.placeholder(frames: Swift.Bool) -> Swift.String
+static func MonitorVideoCodec.bitRateLabel(bytes: Swift.UInt64, seconds: Swift.Double) -> Swift.String?
+static func MonitorVideoCodec.label(fourCC: Swift.String, bitsPerComponent: Swift.Int?) -> Swift.String?
 static func MonitorZebraMidtoneTarget.middleGrayIRE(transfer: MonitorTransfer, clipByte: Swift.Int) -> Swift.Double
 static func NLog.decode(_: Swift.Double) -> Swift.Double
 static func NLog.encode(_: Swift.Double) -> Swift.Double
@@ -1220,6 +1231,9 @@ static let MonitorSceneToneMap.middleGrayDisplayLinear: Swift.Double
 static let MonitorSplitComparison.boundaryRange: Swift.ClosedRange<Swift.Double>
 static let MonitorSplitComparison.centered: Swift.Double
 static let MonitorSplitComparison.step: Swift.Double
+static let MonitorStillDecodeLimit.displayLongSide: Swift.Int
+static let MonitorStillDecodeLimit.fullLongSide: Swift.Int
+static let MonitorStillDecodeLimit.reducedLongSide: Swift.Int
 static let Peaking.antialiasWidth: Swift.Double
 static let Peaking.closingOffsets: [(Swift.Int, Swift.Int)]
 static let Peaking.displayReferredGradientScale: Swift.Double
@@ -1359,6 +1373,7 @@ struct MonitorPlaybackSourceValues: Sendable
 struct MonitorPreviewAdmission.Ticket: Equatable, Sendable
 struct MonitorPreviewAdmission: Sendable
 struct MonitorSceneToneMap: Equatable, Sendable
+struct MonitorStillExif: Equatable, Sendable
 struct MonitorTransferInferenceRule: Equatable, Sendable
 struct MonitorZebraCodeThresholds: Equatable, Sendable
 struct MonitorZebraMaskPolicy: Equatable, Sendable
@@ -1802,6 +1817,7 @@ var MonitorPeakingSense.noiseGate: Swift.Double
 var MonitorPeakingSense.percent: Swift.Int
 var MonitorPeakingSense.ratioThreshold: Swift.Double
 var MonitorPlaybackAssistService.audioLevels: MonitorAudioMeterLevels?
+var MonitorPlaybackMetadata.codec: Swift.String?
 var MonitorPlaybackMetadata.conform: MonitorConformPreview.Source
 var MonitorPlaybackMetadata.duration: Swift.Double?
 var MonitorPlaybackMetadata.height: Swift.Double?
@@ -1830,6 +1846,15 @@ var MonitorRotationOverride.label: Swift.String
 var MonitorRotationOverride.next: MonitorRotationOverride
 var MonitorRotationOverride.spokenValue: Swift.String
 var MonitorRotationOverride.turn: MonitorQuarterTurn?
+var MonitorStillExif.aperture: Swift.Double?
+var MonitorStillExif.camera: Swift.String?
+var MonitorStillExif.exposureBias: Swift.Double?
+var MonitorStillExif.exposureSeconds: Swift.Double?
+var MonitorStillExif.focalLength: Swift.Double?
+var MonitorStillExif.isEmpty: Swift.Bool
+var MonitorStillExif.iso: Swift.Int?
+var MonitorStillExif.lens: Swift.String?
+var MonitorStillExif.rows: [MonitorPlaybackMetadataValue]
 var MonitorTrafficLightsDisplay.id: Swift.String
 var MonitorTrafficLightsDisplay.showsLights: Swift.Bool
 var MonitorTrafficLightsDisplay.showsPosts: Swift.Bool

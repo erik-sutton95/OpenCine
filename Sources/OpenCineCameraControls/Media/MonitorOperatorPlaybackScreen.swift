@@ -311,10 +311,15 @@ public struct MonitorOperatorPlaybackScreen<Payload: Sendable, Look: Sendable,
         var metadata = [MonitorMetadataRow("File", asset.filename)]
         if let date = asset.capturedAt { metadata.append(.init("Captured", date.formatted(date: .abbreviated, time: .standard))) }
         if let resolution = record.facts.resolution { metadata.append(.init("Format", resolution)) }
+        if let codec = player.metadata.codec { metadata.append(.init("Codec", codec)) }
         if let frameRate { metadata.append(.init("Frame rate", frameRate + " fps")) }
         if let color { metadata.append(.init("Colour", color)) }
         metadata.append(.init("Duration", time(duration, player: player, values: values)))
         if let byteLabel { metadata.append(.init("Size", byteLabel)) }
+        if let bytes, let rate = MonitorVideoCodec.bitRateLabel(bytes: bytes,
+            seconds: player.metadata.duration ?? asset.durationSeconds ?? 0) {
+            metadata.append(.init("Bit rate", rate))
+        }
         if let label = values.sourceLabel { metadata.append(.init("Availability", label)) }
         metadata.append(contentsOf: values.metadata.map { .init($0.title, $0.value) })
         return .init(item: player.token, title: asset.filename, subtitle: subtitle, source: values.sourceLabel,

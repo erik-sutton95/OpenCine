@@ -874,6 +874,7 @@ public final class com/opencapture/opencine/appkit/MonitorBackdropActivationKt {
 
 public final class com/opencapture/opencine/appkit/MonitorBitmapDecoder {
 	public static final field $stable I
+	public static final field FULL_PAGE_PIXELS I
 	public static final field INSTANCE Lcom/opencapture/opencine/appkit/MonitorBitmapDecoder;
 	public static final field LIST_THUMBNAIL_EDGE I
 	public static final field PAGE_EDGE I
@@ -882,8 +883,11 @@ public final class com/opencapture/opencine/appkit/MonitorBitmapDecoder {
 	public final fun decode ([BILjava/lang/Integer;)Landroid/graphics/Bitmap;
 	public static synthetic fun decode$default (Lcom/opencapture/opencine/appkit/MonitorBitmapDecoder;Ljava/io/File;ILjava/lang/Integer;ILjava/lang/Object;)Landroid/graphics/Bitmap;
 	public static synthetic fun decode$default (Lcom/opencapture/opencine/appkit/MonitorBitmapDecoder;[BILjava/lang/Integer;ILjava/lang/Object;)Landroid/graphics/Bitmap;
+	public final fun decodeFull (Ljava/io/File;ILjava/lang/Integer;)Landroid/graphics/Bitmap;
+	public static synthetic fun decodeFull$default (Lcom/opencapture/opencine/appkit/MonitorBitmapDecoder;Ljava/io/File;ILjava/lang/Integer;ILjava/lang/Object;)Landroid/graphics/Bitmap;
 	public final fun exifOrientation (Ljava/io/File;)Ljava/lang/Integer;
 	public final fun exifOrientation ([B)Ljava/lang/Integer;
+	public final fun pixelSampleSize (III)I
 	public final fun sampleSize (III)I
 	public final fun upright (Landroid/graphics/Bitmap;Ljava/lang/Integer;)Landroid/graphics/Bitmap;
 }
@@ -4658,6 +4662,13 @@ public final class com/opencapture/opencine/appkit/MonitorStatusProjectionKt {
 	public static final fun placeholder (Lcom/opencapture/monitorui/MonitorTimecodeFormat;Lcom/opencapture/opencine/core/TimecodePrecision;)Ljava/lang/String;
 	public static final fun statusPresentation (Lcom/opencapture/opencine/appkit/MonitorControlModel;Ljava/lang/Integer;)Lcom/opencapture/monitorui/MonitorStatusPresentation;
 	public static synthetic fun statusPresentation$default (Lcom/opencapture/opencine/appkit/MonitorControlModel;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/monitorui/MonitorStatusPresentation;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorStillExifReader {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/opencapture/opencine/appkit/MonitorStillExifReader;
+	public final fun read (Ljava/io/File;)Lcom/opencapture/opencine/media/MonitorStillExif;
+	public final fun read ([B)Lcom/opencapture/opencine/media/MonitorStillExif;
 }
 
 public final class com/opencapture/opencine/appkit/MonitorSystemBarsKt {

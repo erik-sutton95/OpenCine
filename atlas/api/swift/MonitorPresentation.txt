@@ -219,6 +219,9 @@ case MonitorMediaSelectionFeedback.began
 case MonitorMediaSelectionFeedback.changed
 case MonitorParadeMode.rgb
 case MonitorParadeMode.yrgb
+case MonitorPhotoPageSwipe.next
+case MonitorPhotoPageSwipe.none
+case MonitorPhotoPageSwipe.previous
 case MonitorPlaybackChromeSwipe.hide
 case MonitorPlaybackChromeSwipe.none
 case MonitorPlaybackChromeSwipe.show
@@ -388,6 +391,7 @@ enum MonitorMediaSelectionFeedback: Equatable, Hashable, Sendable
 enum MonitorMediaSelectionScroll
 enum MonitorMotionPlacement
 enum MonitorParadeMode: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
+enum MonitorPhotoPageSwipe: Equatable, Hashable, Sendable
 enum MonitorPlaybackChromeSwipe: Equatable, Hashable, Sendable
 enum MonitorPlaybackCopy
 enum MonitorReadoutEvent<SourceIdentity where SourceIdentity : Swift.Hashable, SourceIdentity : Swift.Sendable>: Equatable, Sendable
@@ -506,6 +510,7 @@ func MonitorMediaSelectionController.move(id: Swift.String?, x: Swift.Double, y:
 func MonitorMediaSelectionController.shouldYieldToScroll() -> Swift.Bool
 func MonitorMediaSelectionController.up(childConsumed: Swift.Bool) -> MonitorMediaSelectionController.News?
 func MonitorMediaSelectionController.viewportResized(pointerY: Swift.Double) -> ()
+func MonitorPhotoPageSwipe.neighbour(in: [ID], of: [ID])<ID where ID : Swift.Equatable> -> ID?
 func MonitorPlaybackEditing.admit(_: OpenCineMedia.MonitorPlaybackScrubToken?, item: OpenCineMedia.MonitorPlaybackItemToken?) -> Swift.Bool
 func MonitorPlaybackEditing.take(_: OpenCineMedia.MonitorPlaybackScrubToken?) -> OpenCineMedia.MonitorPlaybackScrubToken?
 func MonitorPlaybackZoom.endGesture(size: CoreFoundation.CGSize, horizontalPresentationScale: CoreGraphics.CGFloat, verticalPresentationScale: CoreGraphics.CGFloat, picture: CoreFoundation.CGSize?) -> ()
@@ -1156,6 +1161,7 @@ static func MonitorMotionPlacement.center(preferred: MonitorMotionPlacement.Poin
 static func MonitorMotionPlacement.clamp(_: MonitorMotionPlacement.Point, size: MonitorMotionPlacement.Size, bounds: MonitorRect) -> MonitorMotionPlacement.Point
 static func MonitorParadeOptions.clampedBrightness(_: Swift.Int) -> Swift.Int
 static func MonitorParadeOptions.clampedScale(_: Swift.Double) -> Swift.Double
+static func MonitorPhotoPageSwipe.classify(dx: Swift.Double, dy: Swift.Double) -> MonitorPhotoPageSwipe
 static func MonitorPlaybackChromeSwipe.classify(dx: Swift.Double, dy: Swift.Double) -> MonitorPlaybackChromeSwipe
 static func MonitorPlaybackCopy.conformSubtitle(captureRate: Swift.Double) -> Swift.String
 static func MonitorPlaybackCopy.muteToggle(muted: Swift.Bool) -> Swift.String
@@ -1405,6 +1411,7 @@ static let MonitorParadeOptions.default: MonitorParadeOptions
 static let MonitorParadeOptions.defaultBrightness: Swift.Int
 static let MonitorParadeOptions.defaultScale: Swift.Double
 static let MonitorParadeOptions.scaleRange: Swift.ClosedRange<Swift.Double>
+static let MonitorPhotoPageSwipe.minimumDistance: Swift.Double
 static let MonitorPlaybackCopy.backFifteen: Swift.String
 static let MonitorPlaybackCopy.backToMedia: Swift.String
 static let MonitorPlaybackCopy.clipInformation: Swift.String
@@ -1447,6 +1454,7 @@ static let MonitorPlaybackLayout.actionSpacing: Swift.Double
 static let MonitorPlaybackLayout.transportSize: Swift.Double
 static let MonitorPlaybackLayout.transportSpacing: Swift.Double
 static let MonitorPlaybackZoom.maxScale: CoreGraphics.CGFloat
+static let MonitorPlaybackZoom.stillMaxScale: CoreGraphics.CGFloat
 static let MonitorReadoutInteraction.dragThreshold: Swift.Double
 static let MonitorReadoutInteraction.holdActionMilliseconds: Swift.Int
 static let MonitorReadoutInteraction.holdMilliseconds: Swift.Int

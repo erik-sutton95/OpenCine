@@ -200,11 +200,14 @@ public fun <P, L> MonitorOperatorPlaybackScreen(
     val favorite = library.records.firstOrNull { it.asset.id == asset.id }?.favorite ?: record.favorite
     val metadata = buildList {
         fun row(label: String, text: String?) { if (!text.isNullOrBlank()) add(MonitorMetadataRow(label, text)) }
+        val bytes = asset.representations.firstOrNull { it.role == MediaRepresentationRole.ORIGINAL }
+            ?.byteCount?.takeIf { it > 0 }
         row("File", asset.filename); row("Format", record.facts.format); row("Resolution", record.facts.resolution)
+        row("Codec", value.metadata.codec)
         row("Frame rate", asset.frameRate?.let { number(it) + " fps" }); row("Duration", clock(duration))
         row("Playback source", sourceLabel)
-        row("Size", asset.representations.firstOrNull { it.role == MediaRepresentationRole.ORIGINAL }
-            ?.byteCount?.takeIf { it > 0 }?.let(MediaClipFormatting::byteLabel))
+        row("Size", bytes?.let(MediaClipFormatting::byteLabel))
+        row("Bit rate", bytes?.let { MonitorVideoCodec.bitRateLabel(it, value.metadata.duration ?: asset.durationSeconds ?: 0.0) })
         row("Created", MonitorPlaybackCapturedAt.label(asset.capturedAt, record.facts.orderKey))
         row("Favorite", if (favorite) "Yes" else "No")
         facts.metadata.forEach { row(it.title, it.value) }
