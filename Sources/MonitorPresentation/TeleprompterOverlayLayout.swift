@@ -2,7 +2,7 @@ import Foundation
 
 /// A reading area that uses the free monitor canvas while keeping visible camera chrome clear.
 public enum TeleprompterOverlayLayout {
-    /// Finds the largest unobstructed rectangle between status and camera values, including letterbox space.
+    /// Prefers a readable full-width band in portrait, otherwise the largest clear rectangle.
     public static func frame(
         layout: FieldMonitorLayout, safeArea: MonitorSafeArea,
         shown: MonitorScopeChrome, motionCluster: Bool, extraObstacles: [MonitorRect] = []
@@ -26,11 +26,18 @@ public enum TeleprompterOverlayLayout {
         let tops = [top] + obstacles.map { $0.maxY + gap }.filter { $0 > top && $0 < bottom }
         let bottoms = [bottom] + obstacles.map { $0.y - gap }.filter { $0 > top && $0 < bottom }
         let center = MonitorScopePoint(x: (left + right) / 2, y: (top + bottom) / 2)
+        var fullWidth: MonitorRect?
         var best = MonitorRect()
         var bestDistance = Double.infinity
         func consider(_ x: Double, _ end: Double, _ y: Double, _ floor: Double) {
             guard end > x else { return }
             let candidate = MonitorRect(x: x, y: y, width: end - x, height: floor - y)
+            // Allow 50 points for playback controls, 16 for padding and one default-size line.
+            if layout.portrait, x == left, end == right, candidate.height >= 120,
+                candidate.height > (fullWidth?.height ?? 0)
+            {
+                fullWidth = candidate
+            }
             let distance = pow(candidate.midX - center.x, 2) + pow(candidate.midY - center.y, 2)
             let area = candidate.width * candidate.height
             if area > best.width * best.height
@@ -53,6 +60,6 @@ public enum TeleprompterOverlayLayout {
                 consider(start, right, y, floor)
             }
         }
-        return best
+        return fullWidth ?? best
     }
 }

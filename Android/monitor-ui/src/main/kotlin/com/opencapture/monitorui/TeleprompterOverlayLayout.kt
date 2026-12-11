@@ -2,7 +2,7 @@ package com.opencapture.monitorui
 
 /** Uses the free monitor canvas without changing picture geometry or covering camera chrome. */
 public object TeleprompterOverlayLayout {
-    /** Finds the largest unobstructed rectangle between status and camera values, including letterbox space. */
+    /** Prefers a readable full-width band in portrait, otherwise the largest clear rectangle. */
     public fun frame(layout: MonitorFieldLayout, safeLeading: Float, safeTop: Float,
         safeBottom: Float, safeTrailing: Float, shown: Set<MonitorScopeChrome>, motionCluster: Boolean,
         extraObstacles: List<MonitorRect> = emptyList()): MonitorRect {
@@ -20,11 +20,17 @@ public object TeleprompterOverlayLayout {
         val bottoms = (listOf(bottom) + obstacles.map { it.y - gap }.filter { it > top && it < bottom }).distinct().sorted()
         val centerX = (left + right) / 2
         val centerY = (top + bottom) / 2
+        var fullWidth: MonitorRect? = null
         var best = MonitorRect(0f, 0f, 0f, 0f)
         var bestDistance = Float.POSITIVE_INFINITY
         fun consider(x: Float, end: Float, y: Float, floor: Float) {
             if (end <= x) return
             val candidate = MonitorRect(x, y, end - x, floor - y)
+            // Allow 50 dp for playback controls, 16 for padding and one default-size line.
+            if (layout.portrait && x == left && end == right && candidate.height >= 120f &&
+                candidate.height > (fullWidth?.height ?: 0f)) {
+                fullWidth = candidate
+            }
             val dx = candidate.midX - centerX
             val dy = candidate.midY - centerY
             val distance = dx * dx + dy * dy
@@ -43,6 +49,6 @@ public object TeleprompterOverlayLayout {
             }
             consider(start, right, y, floor)
         }
-        return best
+        return fullWidth ?: best
     }
 }

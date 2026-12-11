@@ -31,6 +31,28 @@ class TeleprompterOverlayLayoutTest {
         }
     }
 
+    @Test fun portraitUsesFullWidthAboveTheFocusAndZoomControls() {
+        val layout = MonitorLayoutPolicy.fieldMonitor(440f, 956f, 62f, 0f, 34f, 0f, valueCount = 7)
+        val shown = setOf(MonitorScopeChrome.STATUS, MonitorScopeChrome.RECORD, MonitorScopeChrome.VALUES,
+            MonitorScopeChrome.TOOLS, MonitorScopeChrome.ASPECT_TOGGLE)
+        val drive = MonitorRect(129f, 338f, 44f, 280f)
+        val frame = TeleprompterOverlayLayout.frame(layout, 0f, 62f, 34f, 0f, shown, false, listOf(drive))
+        assertEquals(12f, frame.x)
+        assertEquals(428f, frame.maxX)
+        assertEquals(layout.status.maxY + 8f, frame.y)
+        assertEquals(drive.y - 8f, frame.maxY)
+        expectClear(frame, layout, 0f, 62f, 34f, 0f, layout.scopeObstacles(shown) + drive)
+    }
+
+    @Test fun portraitUsesTheSideWhenTheOnlyFullWidthSpaceIsTooShortToRead() {
+        val layout = MonitorLayoutPolicy.fieldMonitor(360f, 640f)
+        val shown = setOf(MonitorScopeChrome.STATUS, MonitorScopeChrome.VALUES, MonitorScopeChrome.TOOLS)
+        val ruler = MonitorRect(290f, 154f, 54f, 400f)
+        val frame = TeleprompterOverlayLayout.frame(layout, 0f, 0f, 0f, 0f, shown, false, listOf(ruler))
+        assertTrue(frame.width >= 180 && frame.height >= 160)
+        expectClear(frame, layout, 0f, 0f, 0f, 0f, layout.scopeObstacles(shown) + ruler)
+    }
+
     @Test fun landscapeUsesSideMarginsWithoutTouchingRailsOrBadges() {
         for (cutoutOnRight in listOf(false, true)) {
             val leading = if (cutoutOnRight) 0f else 62f

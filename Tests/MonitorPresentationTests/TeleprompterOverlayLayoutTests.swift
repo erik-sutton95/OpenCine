@@ -48,6 +48,32 @@ struct TeleprompterOverlayLayoutTests {
             obstacles: layout.scopeObstacles(shown) + [layout.appBadge])
     }
 
+    @Test func portraitUsesFullWidthAboveTheFocusAndZoomControls() {
+        let safe = MonitorSafeArea(top: 62, leading: 0, bottom: 34, trailing: 0)
+        let layout = FieldMonitorLayout(width: 440, height: 956, safeArea: safe, valueCount: 7)
+        let shown: MonitorScopeChrome = [.status, .record, .values, .tools, .aspectToggle]
+        let drive = MonitorRect(x: 129, y: 338, width: 44, height: 280)
+        let frame = TeleprompterOverlayLayout.frame(
+            layout: layout, safeArea: safe, shown: shown, motionCluster: false,
+            extraObstacles: [drive])
+        #expect(frame.x == 12 && frame.maxX == 428)
+        #expect(frame.y == layout.status.maxY + 8 && frame.maxY == drive.y - 8)
+        expectClear(
+            frame, layout: layout, safe: safe, obstacles: layout.scopeObstacles(shown) + [drive])
+    }
+
+    @Test func portraitUsesTheSideWhenTheOnlyFullWidthSpaceIsTooShortToRead() {
+        let layout = FieldMonitorLayout(width: 360, height: 640)
+        let shown: MonitorScopeChrome = [.status, .values, .tools]
+        let ruler = MonitorRect(x: 290, y: 154, width: 54, height: 400)
+        let frame = TeleprompterOverlayLayout.frame(
+            layout: layout, safeArea: .init(), shown: shown, motionCluster: false,
+            extraObstacles: [ruler])
+        #expect(frame.width >= 180 && frame.height >= 160)
+        expectClear(
+            frame, layout: layout, safe: .init(), obstacles: layout.scopeObstacles(shown) + [ruler])
+    }
+
     @Test(arguments: [false, true])
     func landscapeUsesSideMarginsWithoutTouchingRailsOrBadges(cutoutOnRight: Bool) {
         let safe = MonitorSafeArea(

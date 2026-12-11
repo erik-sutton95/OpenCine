@@ -394,11 +394,13 @@ available offline. The host supplies the private file, preference keys and
 network action so a camera Wi-Fi session can return after an internet handoff.
 The source label shows the link's host.
 
-Standalone **Read** fills the screen. In live view the reader uses the space
-around the camera controls, live-stream chrome and zoom ruler. Text scrolls
-within the plate. Text size, speed, mirroring, backing opacity and live preview
-are saved per app. Closing or covering the reader pauses playback and keeps
-the current position for the next time it opens.
+Standalone **Read** fills the screen. In portrait live view the reader spans
+the width between the side margins wherever it can fit the playback buttons
+and a line of text at the default size. In tighter spaces and in landscape,
+it uses the largest area clear of the camera controls, stream controls and
+zoom ruler. Text scrolls within the plate. Text size, speed, mirroring,
+backing opacity and live preview are saved per app. Closing or covering the
+reader pauses playback and keeps the current position for the next time it opens.
 
 ## Import rules
 
