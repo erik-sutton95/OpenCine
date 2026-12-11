@@ -602,9 +602,28 @@
         public func changeCameraMode(remote: Bool, admission: NikonCommandAdmission) async throws {
             try await changeCameraMode(remote: remote, suppliedAdmission: admission)
         }
+
+        /// True once the operator chose remote mode for this session (`holdRemoteMode`).
+        public var holdsRemoteMode: Bool { remoteModeLock.withLock { remoteModeHeld } }
+        private let remoteModeLock = NSLock()
+        /// Guarded by `remoteModeLock`: the shell reads it on the main actor while a command sets it.
+        private var remoteModeHeld = false
+
+        /// Enters remote mode and holds it until the session closes, so the app owns the values a
+        /// dial body keeps on its dials in PC camera mode (`NikonPCCameraMode`). Leaving remote
+        /// mode returns every host-set value to the dial positions, so while it is held a request
+        /// to return to PC camera mode (a burst bracket closing, photo mode re-entry) sends
+        /// nothing. Throws the camera's refusal (Change_CameraMode_Failed while it releases or
+        /// focuses, Access_Denied while it records) and then holds nothing.
+        public func holdRemoteMode(admission: NikonCommandAdmission? = nil) async throws {
+            try await changeCameraMode(remote: true, suppliedAdmission: admission)
+            remoteModeLock.withLock { remoteModeHeld = true }
+        }
+
         private func changeCameraMode(remote: Bool, suppliedAdmission: NikonCommandAdmission?)
             async throws
         {
+            if !remote, holdsRemoteMode { return }
             let result = try await transact(
                 operationCode: .changeCameraMode,
                 parameters: [remote ? 1 : 0],

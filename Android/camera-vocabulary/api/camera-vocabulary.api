@@ -1231,6 +1231,23 @@ public final class com/opencapture/opencine/vocabulary/ControlHud {
 	public static synthetic fun toastCenterY$default (Lcom/opencapture/opencine/vocabulary/ControlHud;DLjava/lang/Double;ILjava/lang/Object;)D
 }
 
+public final class com/opencapture/opencine/vocabulary/ControlRefusal : java/lang/Enum {
+	public static final field CAMERA_BUSY Lcom/opencapture/opencine/vocabulary/ControlRefusal;
+	public static final field CONTROL_LOCKED Lcom/opencapture/opencine/vocabulary/ControlRefusal;
+	public static final field NOT_ALLOWED_NOW Lcom/opencapture/opencine/vocabulary/ControlRefusal;
+	public static final field NOT_APPLIED Lcom/opencapture/opencine/vocabulary/ControlRefusal;
+	public static final field NOT_SUPPORTED Lcom/opencapture/opencine/vocabulary/ControlRefusal;
+	public static final field REFUSED Lcom/opencapture/opencine/vocabulary/ControlRefusal;
+	public static final field SET_ON_CAMERA_DIAL Lcom/opencapture/opencine/vocabulary/ControlRefusal;
+	public static final field VALUE_NOT_ACCEPTED Lcom/opencapture/opencine/vocabulary/ControlRefusal;
+	public final fun getDetail ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun isTransient ()Z
+	public final fun notice (Ljava/lang/String;)Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/vocabulary/ControlRefusal;
+	public static fun values ()[Lcom/opencapture/opencine/vocabulary/ControlRefusal;
+}
+
 public final class com/opencapture/opencine/vocabulary/ControlStatus {
 	public fun <init> (Lcom/opencapture/opencine/core/SupportStatus;Lcom/opencapture/opencine/core/SettingAccess;)V
 	public synthetic fun <init> (Lcom/opencapture/opencine/core/SupportStatus;Lcom/opencapture/opencine/core/SettingAccess;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -1245,6 +1262,19 @@ public final class com/opencapture/opencine/vocabulary/ControlStatus {
 	public final fun isOffered ()Z
 	public final fun isShown ()Z
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/vocabulary/ControlUnavailability : java/lang/Enum {
+	public static final field CAMERA_CONTROLLED Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
+	public static final field LOCKED_WHILE_RECORDING Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
+	public static final field NOT_REPORTED Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
+	public static final field READ_ONLY_IN_MODE Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
+	public static final field SET_ON_CAMERA_DIAL Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
+	public final fun getDetail ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun notice (Ljava/lang/String;)Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
+	public static fun values ()[Lcom/opencapture/opencine/vocabulary/ControlUnavailability;
 }
 
 public final class com/opencapture/opencine/vocabulary/EvComp {

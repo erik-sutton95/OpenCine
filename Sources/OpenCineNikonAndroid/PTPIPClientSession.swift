@@ -21,6 +21,7 @@ import Foundation
 import OpenCineNikon
 
 import struct OpenCineCameraVocabulary.CaptureCodecColorChoices
+import enum OpenCineCameraVocabulary.ControlRefusal
 
 /// PTP-IP initiator identity for Android; deliberately the *same* identity iOS presents.
 ///
@@ -680,6 +681,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
     var commandTransactionDeadlineNanoseconds: UInt64 = 15_000_000_000
 
     private var androidPropertySnapshot = PTPCameraPropertySnapshot()
+    /// The property whose write the camera refused in the last `applyAndroidControl`, so
+    /// `controlRefusal(for:)` can tell a dial value or a Control lock from a mode refusal.
+    private var lastRefusedControlProperty: UInt32?
+    /// Remote mode the operator chose for this session (`holdRemoteMode`).
+    private var remoteModeHeld = false
     /// A drifted body clock found at bootstrap, waiting for the first poll tick that carries the
     /// shell's authoritative record state. See `CameraClockSync` for the policy and the reason
     /// the write is deferred.
@@ -2919,9 +2925,60 @@ public final class PTPIPClientSession: @unchecked Sendable {
             try writeCameraProperty(
                 PTPCameraPropertyWrite(
                     property: .burstNumber, data: Data(ByteCoding.uint16LE(65535))))
-        } else {
+        } else if !remoteModeHeld {
             try transactExpectingOK(.changeCameraMode, parameters: [0])
         }
+    }
+
+    /// True once the operator chose remote mode for this session (`holdRemoteMode`).
+    public var holdsRemoteMode: Bool {
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        return remoteModeHeld
+    }
+
+    /// Enters remote mode and holds it until the session closes, so the app owns the values a
+    /// dial body keeps on its dials in PC camera mode (`NikonPCCameraMode`). Leaving remote mode
+    /// returns every host-set value to the dial positions, so while it is held a burst bracket
+    /// closing sends nothing. Throws the camera's refusal (Change_CameraMode_Failed while it
+    /// releases or focuses, Access_Denied while it records) and then holds nothing. Swift twin of
+    /// `NativeCameraSession.holdRemoteMode`.
+    public func holdRemoteMode() throws {
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        guard !isMediaModeActive else {
+            throw PTPIPClientSessionError.mediaModeActive
+        }
+        try transactExpectingOK(.changeCameraMode, parameters: [1])
+        remoteModeHeld = true
+    }
+
+    /// The operator-facing reason a failed `applyControl` names, or nil when the camera gave no
+    /// answer (a lost link or a local precondition). Access_Denied reads as the body's Control
+    /// lock only when the lock readback is on, and as a dial value only on a body that keeps the
+    /// refused property on its dial in PC camera mode while remote mode is not held.
+    public func controlRefusal(for error: any Error) -> ControlRefusal? {
+        guard case PTPIPClientSessionError.operationRejected(_, let response) = error else {
+            return nil
+        }
+        commandLifecycleLock.lock()
+        let property = lastRefusedControlProperty
+        let held = remoteModeHeld
+        let locked = androidPropertySnapshot.shutterLocked == true
+        commandLifecycleLock.unlock()
+        let shutterProperties: Set<UInt32> = [
+            PTPPropertyCode.movieShutterSpeed.rawValue, PTPPropertyCode.movieShutterAngle.rawValue,
+        ]
+        let dialOwned =
+            !held
+            && property.map {
+                NikonPCCameraMode.isDialOwned(
+                    $0, cameraName: identity.model.isEmpty ? identity.cameraName : identity.model)
+            } == true
+        return ControlRefusal(
+            nikonResponse: response,
+            controlLockEngaged: locked && property.map(shutterProperties.contains) == true,
+            dialOwned: dialOwned)
     }
 
     // MARK: - Android live-view configuration
@@ -3009,8 +3066,14 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 String(describing: control), label)
         }
         for write in writes {
-            try writeCameraProperty(write)
+            do {
+                try writeCameraProperty(write)
+            } catch {
+                lastRefusedControlProperty = write.property.rawValue
+                throw error
+            }
         }
+        lastRefusedControlProperty = nil
         try confirmAndroidControlWrites(writes, control: control, label: label)
         if control == .shutterMode {
             // The ZR exposes the full value enum only for the active shutter

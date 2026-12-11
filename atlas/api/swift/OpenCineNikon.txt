@@ -557,7 +557,10 @@ case PTPResponseCode.bulbReleaseBusy
 case PTPResponseCode.cameraModeNotAdjustFnumber
 case PTPResponseCode.changeCameraModeFailed
 case PTPResponseCode.deviceBusy
+case PTPResponseCode.devicePropNotSupported
 case PTPResponseCode.hardwareError
+case PTPResponseCode.invalidDevicePropFormat
+case PTPResponseCode.invalidDevicePropValue
 case PTPResponseCode.invalidStatus
 case PTPResponseCode.mfDriveStepEnd
 case PTPResponseCode.mfDriveStepInsufficiency
@@ -571,6 +574,7 @@ case PTPResponseCode.shutterSpeedBulb
 case PTPResponseCode.shutterSpeedTime
 case PTPResponseCode.silentReleaseBusy
 case PTPResponseCode.storeError
+case PTPResponseCode.storeNotAvailable
 case PTPResponseCode.storeUnformatted
 case PTPResponseCode.unknown
 case PTPUSBContainerError.exceedsMaximumLength(Swift.Int, Swift.Int)
@@ -763,10 +767,12 @@ enum NikonMulticamRefusal: Equatable, Hashable, Sendable
 enum NikonMultiview
 enum NikonMultiviewCopy
 enum NikonMultiviewLinkError: Equatable, Error, LocalizedError, MultiviewLinkRefusal, Sendable
+enum NikonPCCameraMode
 enum NikonPowerZoom
 enum NikonPowerZoomDirection: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum NikonPreviewDemand.Mode: Equatable, Hashable, Sendable
 enum NikonRawPreviewLocator
+enum NikonRemoteModeText
 enum NikonSavedRecordsV0.Extra
 enum NikonScalarPropertyDescriptor.Form: Equatable, Sendable
 enum NikonSessionRecovery
@@ -845,6 +851,7 @@ enum USBICCSessionOpenPolicy
 enum WhiteBalanceKelvinPolicy: Sendable
 enum WhiteBalanceTint
 enum ZCameraBodyGeneration: Equatable, Hashable, Sendable
+extension OpenCineCameraVocabulary.ControlRefusal
 func CameraAnnouncedPropertyQueue.cancel(_: PTPPropertyCode) -> ()
 func CameraAnnouncedPropertyQueue.nextBatch(limit: Swift.Int) -> [PTPPropertyCode]
 func CameraAnnouncedPropertyQueue.note(_: PTPPropertyCode) -> ()
@@ -893,6 +900,7 @@ func NativeCameraSession.getPartialObject(_: PTPPartialObjectRequest) async thro
 func NativeCameraSession.getPartialObject(handle: Swift.UInt32, offset: Swift.UInt32, length: Swift.UInt32) async throws -> Foundation.Data
 func NativeCameraSession.getThumb(handle: Swift.UInt32) async throws -> Foundation.Data?
 func NativeCameraSession.getUprightThumb(handle: Swift.UInt32, filename: Swift.String) async throws -> Foundation.Data?
+func NativeCameraSession.holdRemoteMode(admission: NikonCommandAdmission?) async throws -> ()
 func NativeCameraSession.initiateStillCapture(preserveFocus: Swift.Bool) async throws -> ()
 func NativeCameraSession.initiateStillCapture(preserveFocus: Swift.Bool, admission: NikonCommandAdmission) async throws -> ()
 func NativeCameraSession.listClips() async throws -> [NativeCameraSession.CameraClip]
@@ -1226,6 +1234,8 @@ init CameraWarningStatus(raw: Swift.UInt8?)
 init CameraWiFiJoinPolicy.JoinTarget(ssid: Swift.String)
 init CameraWiFiJoinPolicy.JoinTarget(ssidPrefix: Swift.String)
 init CameraWiFiScreenParser.Credentials(ssid: Swift.String, key: Swift.String)
+init ControlRefusal(nikonError: any Swift.Error, controlLockEngaged: Swift.Bool, dialOwned: Swift.Bool)
+init ControlRefusal(nikonResponse: PTPResponseCode, controlLockEngaged: Swift.Bool, dialOwned: Swift.Bool)
 init DiscoveredCamera(ip: Swift.String, name: Swift.String?, source: DiscoverySource, heldByDeviceName: Swift.String?)
 init ISOPickerMode(title: Swift.String, detail: Swift.String?, options: [Swift.String], base: Swift.String, activatesAutoISO: Swift.Bool?)
 init InfrastructureSearchReport(cameras: [DiscoveredCamera], miss: InfrastructureMissReason?, occupiedHosts: [Swift.String], openPTPHosts: [Swift.String], localSubnets: [Swift.String], directedHosts: [Swift.String])
@@ -2047,6 +2057,8 @@ static func NikonMultiview.addList(sightings: [DiscoveredCamera], saved: [NikonM
 static func NikonMultiview.address(_: Swift.String) -> Swift.String?
 static func NikonMultiviewCopy.heldBy(_: Swift.String?) -> Swift.String
 static func NikonMultiviewLinkError.connectFailure(_: any Swift.Error) -> NikonMultiviewLinkError?
+static func NikonPCCameraMode.dialOwnedProperties(cameraName: Swift.String?) -> Swift.Set<Swift.UInt32>
+static func NikonPCCameraMode.isDialOwned(_: Swift.UInt32, cameraName: Swift.String?) -> Swift.Bool
 static func NikonPowerZoom.clampedSpeed(_: Swift.Int) -> Swift.Int
 static func NikonPowerZoom.isPowerZoomLens(lensTypeML: Swift.UInt64) -> Swift.Bool
 static func NikonPowerZoom.parameters(_: NikonPowerZoomDirection?, speed: Swift.Int) -> [Swift.UInt32]
@@ -2373,6 +2385,10 @@ static let NikonPowerZoom.lensTypeByteCount: Swift.Int
 static let NikonPowerZoom.speeds: [Swift.Int]
 static let NikonRawPreviewLocator.defaultHeadLength: Swift.UInt32
 static let NikonRawPreviewLocator.maximumPreviewLength: Swift.UInt32
+static let NikonRemoteModeText.action: Swift.String
+static let NikonRemoteModeText.held: Swift.String
+static let NikonRemoteModeText.offer: Swift.String
+static let NikonRemoteModeText.refused: Swift.String
 static let NikonSavedRecordsV0.Extra.accessPointSSID: Swift.String
 static let NikonSavedRecordsV0.Extra.borderColor: Swift.String
 static let NikonSavedRecordsV0.Extra.cameraName: Swift.String
@@ -2640,6 +2656,7 @@ var LiveViewWatchdog.status: LiveViewWatchdog.Status
 var MediaStatus.capacityLabel: Swift.String
 var MediaStatus.durationLabel: Swift.String
 var NativeCameraIdentity.displayName: Swift.String
+var NativeCameraSession.holdsRemoteMode: Swift.Bool
 var NativeCameraSession.linkThroughput: LinkThroughputSampler
 var NativeCameraSession.serialNumber: Swift.String
 var NativeCameraSession.transportKind: CameraTransportKind

@@ -96,6 +96,19 @@ case ControlFamily.timecode
 case ControlFamily.tint
 case ControlFamily.whiteBalance
 case ControlFamily.zoom
+case ControlRefusal.cameraBusy
+case ControlRefusal.controlLocked
+case ControlRefusal.notAllowedNow
+case ControlRefusal.notApplied
+case ControlRefusal.notSupported
+case ControlRefusal.refused
+case ControlRefusal.setOnCameraDial
+case ControlRefusal.valueNotAccepted
+case ControlUnavailability.cameraControlled
+case ControlUnavailability.lockedWhileRecording
+case ControlUnavailability.notReported
+case ControlUnavailability.readOnlyInMode
+case ControlUnavailability.setOnCameraDial
 case CustomLUTArchiveError.duplicateFileName
 case CustomLUTArchiveError.invalidCategory
 case CustomLUTArchiveError.invalidEntry
@@ -363,6 +376,8 @@ enum ColorMode: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum ControlCapabilityVectors
 enum ControlFamily: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum ControlHud
+enum ControlRefusal: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum ControlUnavailability: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum CustomLUTArchiveError: Equatable, Error, LocalizedError, Sendable
 enum CustomLUTSlot: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum CustomLUTStoreError: Error, LocalizedError, Sendable
@@ -470,6 +485,8 @@ func ColorMode.label(for: CameraBodyFamily, in: CameraLabelProfile) -> Swift.Str
 func ColorMode.label(in: CameraLabelProfile) -> Swift.String
 func ControlCapabilities.restricting(_: [ControlFamily : ControlStatus]) -> ControlCapabilities
 func ControlCapabilities.status(_: ControlFamily) -> ControlStatus
+func ControlRefusal.notice(setting: Swift.String) -> Swift.String
+func ControlUnavailability.notice(setting: Swift.String) -> Swift.String
 func CustomLUTStore.category(named: Swift.String) throws -> CustomLUTStore
 func CustomLUTStore.clear(_: CustomLUTSlot) throws -> ()
 func CustomLUTStore.cube(_: CustomLUTSlot) -> OpenCineMedia.CubeLUT?
@@ -1432,10 +1449,13 @@ var ControlCapability.isShown: Swift.Bool
 var ControlCapability.offer: Offer?
 var ControlCapability.status: ControlStatus
 var ControlCapability.support: OpenCineCore.SupportStatus
+var ControlRefusal.detail: Swift.String
+var ControlRefusal.isTransient: Swift.Bool
 var ControlStatus.access: OpenCineCore.SettingAccess
 var ControlStatus.isOffered: Swift.Bool
 var ControlStatus.isShown: Swift.Bool
 var ControlStatus.support: OpenCineCore.SupportStatus
+var ControlUnavailability.detail: Swift.String
 var CustomLUTArchiveError.errorDescription: Swift.String?
 var CustomLUTSlot.others: [CustomLUTSlot]
 var CustomLUTSlot.selection: LUTSelection
