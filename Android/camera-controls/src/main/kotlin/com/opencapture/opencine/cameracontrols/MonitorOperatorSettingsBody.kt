@@ -168,7 +168,7 @@ private fun MonitorOperatorSettingsRows(
                     RecordingBorderPanel(display.session, revision, onPreferenceChanged, configuration.feedback)
                     OperatorDisplaySections(display.session,
                         display.available, display.edit, revision, onPreferenceChanged, configuration.feedback,
-                        display.focusAccessory)
+                        display.focusAccessory, configuration.controls.teleprompter != null)
                 }
                 else {
                     val borrowed = requireNotNull(picture.borrowedDisplay)
@@ -179,7 +179,7 @@ private fun MonitorOperatorSettingsRows(
                 }
             }
             is MonitorOperatorPictureSettings.Session -> SessionDisplaySettings(picture, configuration.isLive,
-                revision, onPreferenceChanged)
+                revision, onPreferenceChanged, configuration.controls.teleprompter != null)
         }
         MonitorSettingsTab.STORAGE -> SettingsStorage(configuration)
         MonitorSettingsTab.SYSTEM -> SettingsSystem(configuration, openLegal)
@@ -206,7 +206,7 @@ private fun SessionAssistSettings(source: MonitorOperatorPictureSettings.Session
 
 @Composable
 private fun SessionDisplaySettings(source: MonitorOperatorPictureSettings.Session, live: Boolean,
-    revision: MutableIntState, onPreferenceChanged: () -> Unit) {
+    revision: MutableIntState, onPreferenceChanged: () -> Unit, teleprompterOffered: Boolean) {
     @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
     val preferences = source.preferences
     val session = source.session
@@ -221,7 +221,7 @@ private fun SessionDisplaySettings(source: MonitorOperatorPictureSettings.Sessio
         MonitorDisplaySection.LOCK_BUTTON, MonitorDisplaySection.REC_READOUT, MonitorDisplaySection.TIMECODE,
         MonitorDisplaySection.TOOL_BAR,
         MonitorDisplaySection.RAIL_RECORD, MonitorDisplaySection.RAIL_MEDIA, MonitorDisplaySection.RAIL_SETTINGS),
-        if (live) session::beginEditing else null, revision, onPreferenceChanged)
+        if (live) session::beginEditing else null, revision, onPreferenceChanged, teleprompterOffered = teleprompterOffered)
 }
 
 /**
@@ -244,7 +244,7 @@ private fun RecordingBorderPanel(session: MonitorOperatorSessionModel, revision:
 @Composable
 private fun OperatorDisplaySections(session: MonitorOperatorSessionModel, available: Set<MonitorDisplaySection>,
     edit: ((MonitorDisplayMode) -> Unit)?, revision: MutableIntState, onPreferenceChanged: () -> Unit,
-    feedback: () -> Unit = {}, focusAccessory: Boolean = false) {
+    feedback: () -> Unit = {}, focusAccessory: Boolean = false, teleprompterOffered: Boolean = false) {
     @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
     MonitorOperatorDisplaySections(session.modes, session::chrome, session.assist,
         onChange = { mode, value ->
@@ -254,5 +254,6 @@ private fun OperatorDisplaySections(session: MonitorOperatorSessionModel, availa
                 MonitorDisplayMode.COMMAND -> session.command = value
             }
             onPreferenceChanged()
-        }, available = available, edit = edit, feedback = feedback, focusAccessory = focusAccessory)
+        }, available = available, edit = edit, feedback = feedback, focusAccessory = focusAccessory,
+        pinnable = MonitorAssistTool.cleanPinCases(teleprompterOffered).toSet())
 }

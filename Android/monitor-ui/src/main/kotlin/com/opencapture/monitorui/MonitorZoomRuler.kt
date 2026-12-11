@@ -80,6 +80,15 @@ import kotlinx.coroutines.delay
  * edges: the status row and the capture bar in portrait, the safe area in landscape.
  */
 data class MonitorZoomClearance(val top: Float = 0f, val bottom: Float = 0f) {
+    /** Occupied panel bounds, excluding the full-window outside-tap target. */
+    fun panelFrame(width: Float, height: Float, safeTop: Float, safeBottom: Float, safeTrailing: Float): MonitorRect {
+        val metrics = MonitorZoomRulerMetrics
+        fun finite(value: Float) = value.takeIf { it.isFinite() } ?: 0f
+        val upper = maxOf(finite(top), safeTop + metrics.EDGE).coerceIn(0f, height)
+        val lower = (height - maxOf(finite(bottom), safeBottom + metrics.EDGE)).coerceIn(upper, height)
+        return MonitorRect(width - safeTrailing - metrics.EDGE - metrics.PANEL_WIDTH, upper, metrics.PANEL_WIDTH, lower - upper)
+    }
+
     companion object {
         /**
          * Portrait: from 8 dp under the status row to 12 dp above the capture bar, the system rail
@@ -210,12 +219,10 @@ fun MonitorZoomRuler(initial: Double, maximum: Double, onChange: (Double) -> Uni
     val screenHeight = configuration.screenHeightDp.toFloat()
     val safeTop = geometry.safeInsets.top / density.density
     val safeBottom = geometry.safeInsets.bottom / density.density
-    val panelRight = screenWidth - geometry.safeInsets.right / density.density - m.EDGE
-    val panelLeft = panelRight - m.PANEL_WIDTH
-    fun finite(v: Float) = v.takeIf { it.isFinite() } ?: 0f
-    val top = maxOf(finite(clearance.top), safeTop + m.EDGE).coerceIn(0f, screenHeight)
-    val bottom = (screenHeight - maxOf(finite(clearance.bottom), safeBottom + m.EDGE)).coerceIn(top, screenHeight)
-    val panelHeight = bottom - top
+    val panel = clearance.panelFrame(screenWidth, screenHeight, safeTop, safeBottom, geometry.safeInsets.right / density.density)
+    val panelLeft = panel.x
+    val top = panel.y
+    val panelHeight = panel.height
     val rulerHeight = (panelHeight - m.PADDING * 2).coerceAtLeast(0f)
     val center = rulerHeight / 2f
     val halfSpan = (center - m.INSET).coerceAtLeast(0f)
