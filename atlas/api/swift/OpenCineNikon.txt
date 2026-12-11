@@ -216,10 +216,22 @@ case NikonLadderControl.shutterMode
 case NikonLadderControl.stillAutoISO
 case NikonLadderControl.tint
 case NikonLadderControl.value(Swift.Int)
+case NikonLiveViewEntry.Gate.refuse(NikonLiveViewProhibition)
+case NikonLiveViewEntry.Gate.start
+case NikonLiveViewEntry.Gate.wait
+case NikonLiveViewProhibition.Reason.batteryExhausted
+case NikonLiveViewProhibition.Reason.lensOrMountAdapter
+case NikonLiveViewProhibition.Reason.sequenceError
+case NikonLiveViewProhibition.Reason.shootingInProgress
+case NikonLiveViewProhibition.Reason.temperature
+case NikonLiveViewProhibition.Reason.unlisted
 case NikonLiveViewPump.Outcome.cancelled
 case NikonLiveViewPump.Outcome.linkLost(Swift.String)
 case NikonLiveViewPump.Outcome.neverStarted(Swift.String)
 case NikonLiveViewPump.Outcome.stalled(Swift.String)
+case NikonLiveViewReadiness.keepPolling
+case NikonLiveViewReadiness.ready
+case NikonLiveViewReadiness.refused(PTPResponseCode)
 case NikonMediaCategory.all
 case NikonMediaCategory.favorites
 case NikonMediaCategory.photos
@@ -757,7 +769,11 @@ enum NikonFocusRackDriveOutcome: Equatable, Sendable
 enum NikonGyroCamera
 enum NikonHiResZoom
 enum NikonLadderControl: Equatable, Hashable, Sendable
+enum NikonLiveViewEntry
+enum NikonLiveViewEntry.Gate: Equatable, Sendable
+enum NikonLiveViewProhibition.Reason: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum NikonLiveViewPump.Outcome: Equatable, Sendable
+enum NikonLiveViewReadiness: Equatable, Sendable
 enum NikonMediaCategory: Equatable, Hashable, Sendable
 enum NikonMediaDateWindow: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum NikonMediaFilterDerivation
@@ -1301,7 +1317,11 @@ init NikonGallerySourceItem(id: OpenCineMedia.MediaAssetID, legacyID: Swift.Stri
 init NikonGyroCameraAdapter(write: ([PTPCameraPropertyWrite]) async -> Swift.Bool)
 init NikonIntegration(port: any NikonConnectPort)
 init NikonLadderMode(index: Swift.Int, title: Swift.String, detail: Swift.String?, options: [Swift.String], base: Swift.String, current: Swift.String, disabled: Swift.Bool, advertised: [Swift.String]?)
+init NikonLiveViewProhibitedError(prohibition: NikonLiveViewProhibition)
+init NikonLiveViewProhibition(propertyData: Foundation.Data)
+init NikonLiveViewProhibition(rawValue: Swift.UInt32)
 init NikonLiveViewPump(link: any NikonMonitorLink, now: () -> Foundation.Date, sleep: (Swift.Duration) async -> Swift.Void)
+init NikonLiveViewReadiness(response: PTPResponseCode)
 init NikonLocalInterface(name: Swift.String, address: Swift.String, netmask: Swift.String?)
 init NikonMediaCatalogRecord(asset: OpenCineMedia.MediaAssetID, object: NikonMediaObjectRecord)
 init NikonMediaCatalogRequest(cached: [NikonMediaObjectRecord], pairing: [NikonMediaPairingRecord]?, category: NikonMediaCategory, identityProbeBudget: Swift.Int, retainedLocalFilenames: Swift.Set<Swift.String>)
@@ -1545,6 +1565,8 @@ let NikonLadderMode.disabled: Swift.Bool
 let NikonLadderMode.index: Swift.Int
 let NikonLadderMode.options: [Swift.String]
 let NikonLadderMode.title: Swift.String
+let NikonLiveViewProhibitedError.prohibition: NikonLiveViewProhibition
+let NikonLiveViewProhibition.rawValue: Swift.UInt32
 let NikonLiveViewPump.Delivery.bodyBusy: Swift.Bool
 let NikonLiveViewPump.Delivery.first: Swift.Bool
 let NikonLiveViewPump.Delivery.frameCounter: Swift.Int
@@ -2078,6 +2100,8 @@ static func NikonHiResZoom.toggled(_: Swift.String?) -> Swift.String
 static func NikonHiResZoom.unavailableReason(isRecording: Swift.Bool) -> Swift.String?
 static func NikonHiResZoom.write(label: Swift.String) -> PTPCameraPropertyWrite?
 static func NikonIntegration.failure(_: any Swift.Error, message: Swift.String?) -> OpenCineCore.ConnectionFailure
+static func NikonLiveViewEntry.gate(_: NikonLiveViewProhibition?, read: Swift.Int) -> NikonLiveViewEntry.Gate
+static func NikonLiveViewEntry.traceLine(cameraName: Swift.String?, liveViewProhibition: NikonLiveViewProhibition?, readinessRefusal: PTPResponseCode?, movieRecordProhibition: Swift.UInt32?) -> Swift.String?
 static func NikonLiveViewPump.isLinkLoss(_: any Swift.Error) -> Swift.Bool
 static func NikonMediaDateWindow.captureDay(_: Swift.String, calendar: Foundation.Calendar) -> Foundation.Date?
 static func NikonMediaFilterDerivation.options(for: [NikonMediaFilterItem], now: Foundation.Date, calendar: Foundation.Calendar) -> NikonMediaFilterOptions
@@ -2412,6 +2436,10 @@ static let NikonHiResZoom.offLabel: Swift.String
 static let NikonHiResZoom.onLabel: Swift.String
 static let NikonHiResZoom.recordingReason: Swift.String
 static let NikonHiResZoom.refusedReason: Swift.String
+static let NikonLiveViewEntry.prohibitionReadIntervalMilliseconds: Swift.Int
+static let NikonLiveViewEntry.prohibitionReadLimit: Swift.Int
+static let NikonLiveViewEntry.readinessPollIntervalMilliseconds: Swift.Int
+static let NikonLiveViewEntry.readinessPollLimit: Swift.Int
 static let NikonMediaFilterOptions.none: NikonMediaFilterOptions
 static let NikonMemberRepair.missedFramesForStall: Swift.Int
 static let NikonMemberTiming.reconnectSettle: Swift.Duration
@@ -2577,6 +2605,8 @@ struct NikonFocusRackDriveMachine: Sendable
 struct NikonFocusRackSafetySnapshot: Equatable, Sendable
 struct NikonGallerySourceItem: Sendable
 struct NikonLadderMode: Sendable
+struct NikonLiveViewProhibitedError: Equatable, Error, LocalizedError, Sendable
+struct NikonLiveViewProhibition: Equatable, Sendable
 struct NikonLiveViewPump.Delivery: Sendable
 struct NikonLiveViewPump.Health: Sendable
 struct NikonLocalInterface: Equatable, Hashable, Sendable
@@ -2723,6 +2753,7 @@ var MediaStatus.durationLabel: Swift.String
 var NativeCameraIdentity.displayName: Swift.String
 var NativeCameraSession.holdsRemoteMode: Swift.Bool
 var NativeCameraSession.linkThroughput: LinkThroughputSampler
+var NativeCameraSession.movieRecordProhibitionWhenLiveViewStarted: Swift.UInt32?
 var NativeCameraSession.serialNumber: Swift.String
 var NativeCameraSession.transportKind: CameraTransportKind
 var NativeCameraSessionError.errorDescription: Swift.String?
@@ -2814,6 +2845,11 @@ var NikonFocusRackAccessError.errorDescription: Swift.String?
 var NikonFocusRackCancellation.isStopRequested: Swift.Bool
 var NikonGyroCameraAdapter.stabilizationSettings: [OpenCineGyro.GyroStabilizationSetting]
 var NikonIntegration.id: OpenCineCore.IntegrationID
+var NikonLiveViewProhibitedError.errorDescription: Swift.String?
+var NikonLiveViewProhibition.allowsStart: Swift.Bool
+var NikonLiveViewProhibition.clearsByItself: Swift.Bool
+var NikonLiveViewProhibition.operatorMessage: Swift.String
+var NikonLiveViewProhibition.reasons: [NikonLiveViewProhibition.Reason]
 var NikonLocalInterface.address: Swift.String
 var NikonLocalInterface.name: Swift.String
 var NikonLocalInterface.netmask: Swift.String?

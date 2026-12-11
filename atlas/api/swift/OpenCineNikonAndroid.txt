@@ -273,4 +273,5 @@ var PTPIPClientIdentity.displayName: Swift.String
 var PTPIPClientSession.holdsRemoteMode: Swift.Bool
 var PTPIPClientSession.identity: PTPIPClientIdentity
 var PTPIPClientSession.lastRecordRefusal: [OpenCineCameraVocabulary.RecordBlock]
+var PTPIPClientSession.movieRecordProhibitionWhenLiveViewStarted: Swift.UInt32?
 var PTPIPClientSessionError.errorDescription: Swift.String?
