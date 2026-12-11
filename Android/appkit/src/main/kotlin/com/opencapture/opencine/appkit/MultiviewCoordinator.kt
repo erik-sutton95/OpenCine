@@ -115,6 +115,12 @@ public interface MultiviewHost {
      */
     public val appliesAutoLUT: Boolean get() = false
 
+    /**
+     * The app's timecode jam (#454): the stage offers the TC tool, which opens its panel. Null (the
+     * default) offers none.
+     */
+    public val timecodeJam: MultiviewTimecodeJam? get() = null
+
     /** [slot]'s member changed its Auto LUT choice ([MultiviewMember.lutEnabled]): apply it. */
     public fun lutChanged(slot: Int) {}
 

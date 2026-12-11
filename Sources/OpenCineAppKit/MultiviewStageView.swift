@@ -478,6 +478,12 @@
                         hasOptions: false, available: cameras,
                         accessibilityLabel: "Audio meters on all cameras",
                         accessibilityIdentifier: "multiview.audio")
+                case .timecode:
+                    MonitorToolItem(
+                        id: tool.rawValue, title: "TC", enabled: false, hasOptions: false,
+                        available: cameras && services?.openTimecodeJam != nil,
+                        accessibilityLabel: "Timecode jam", accessibilityValue: "",
+                        accessibilityIdentifier: "multiview.timecode")
                 }
             }
         }
@@ -491,6 +497,7 @@
             case .guides: MonitorAssistIcon.frameGuide
             case .falseColor: MonitorAssistIcon.falseColor
             case .audio: MonitorAssistIcon.audioMeters
+            case .timecode: MonitorIcon.timer
             default: MonitorIcon.slidersHorizontal  // camera settings
             }
         }
@@ -590,6 +597,9 @@
             case .guides: presentation.toggleGuides()
             case .falseColor: actions.toggleFalseColor()
             case .audio: presentation.audioMeters.toggle()
+            case .timecode:
+                optionsSlot = nil
+                services?.openTimecodeJam?()
             case nil: break
             }
         }

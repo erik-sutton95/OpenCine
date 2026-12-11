@@ -202,6 +202,8 @@ public enum MultiviewTool: String, CaseIterable, Sendable {
     case falseColor = "FALSE"
     /// Audio meters on every tile that reports levels.
     case audio = "AUDIO"
+    /// Timecode jam (#454): opens the panel that writes one start to every ready camera.
+    case timecode = "TC"
 }
 
 /// Slots backed by the host's currently admitted settings and native picture-look adapters.
@@ -213,15 +215,18 @@ public struct MultiviewToolAvailability: Hashable, Sendable {
     public var falseColorSlots: Set<Int>
     /// Slots whose camera reports live audio levels.
     public var audioSlots: Set<Int>
+    /// Slots whose camera the host's timecode jam writes (#454).
+    public var timecodeSlots: Set<Int>
 
     public init(
         cameraSettingsSlots: Set<Int> = [], pictureLUTSlots: Set<Int> = [],
-        falseColorSlots: Set<Int> = [], audioSlots: Set<Int> = []
+        falseColorSlots: Set<Int> = [], audioSlots: Set<Int> = [], timecodeSlots: Set<Int> = []
     ) {
         self.cameraSettingsSlots = cameraSettingsSlots
         self.pictureLUTSlots = pictureLUTSlots
         self.falseColorSlots = falseColorSlots
         self.audioSlots = audioSlots
+        self.timecodeSlots = timecodeSlots
     }
 
     /// Intersects executable services with the stage's current occupied, valid tile indices.
@@ -234,6 +239,7 @@ public struct MultiviewToolAvailability: Hashable, Sendable {
             case .lut: !pictureLUTSlots.isDisjoint(with: occupiedSlots)
             case .falseColor: !falseColorSlots.isDisjoint(with: occupiedSlots)
             case .audio: !audioSlots.isDisjoint(with: occupiedSlots)
+            case .timecode: !timecodeSlots.isDisjoint(with: occupiedSlots)
             case .layout, .fit, .guides: true
             }
         }

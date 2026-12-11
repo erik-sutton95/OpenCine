@@ -137,12 +137,13 @@ extension MultiviewCoordinator {
     public var cameraSettingsSlots: [Int] { host?.editsCameraSettings == true ? memberSlots : [] }
 
     /// The tools the stage offers: CAMERA where the app edits settings, LUT where it grades,
-    /// FALSE where it paints false color and AUDIO where it reads levels.
+    /// FALSE where it paints false color, AUDIO where it reads levels and TC where it jams timecode.
     public var toolAvailability: MultiviewToolAvailability {
         MultiviewToolAvailability(
             cameraSettingsSlots: Set(cameraSettingsSlots),
             pictureLUTSlots: host?.appliesAutoLUT == true ? Set(memberSlots) : [],
             falseColorSlots: host?.rendersFalseColor == true ? Set(memberSlots) : [],
-            audioSlots: host?.reportsAudioLevels == true ? Set(memberSlots) : [])
+            audioSlots: host?.reportsAudioLevels == true ? Set(memberSlots) : [],
+            timecodeSlots: host?.timecodeJam != nil ? Set(memberSlots) : [])
     }
 }

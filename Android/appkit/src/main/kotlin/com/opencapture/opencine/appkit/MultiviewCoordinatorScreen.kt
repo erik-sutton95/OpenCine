@@ -187,4 +187,5 @@ public val <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
         pictureLUTSlots = if (host?.appliesAutoLUT == true) memberSlots.toSet() else emptySet(),
         falseColorSlots = if (host?.rendersFalseColor == true) memberSlots.toSet() else emptySet(),
         audioSlots = if (host?.reportsAudioLevels == true) memberSlots.toSet() else emptySet(),
+        timecodeSlots = if (host?.timecodeJam != null) memberSlots.toSet() else emptySet(),
     )

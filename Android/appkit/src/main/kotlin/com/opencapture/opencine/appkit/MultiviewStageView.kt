@@ -664,6 +664,7 @@ private fun AssistPalette(
         MultiviewTool.GUIDES -> "Frame guides on all cameras"
         MultiviewTool.FALSE_COLOR -> "False color on all cameras"
         MultiviewTool.AUDIO -> "Audio meters on all cameras"
+        MultiviewTool.TIMECODE -> "Timecode jam"
     }
     fun isOn(tool: MultiviewTool) = when (tool) {
         MultiviewTool.LUT -> lut
@@ -671,9 +672,13 @@ private fun AssistPalette(
         MultiviewTool.GUIDES -> presentation.guides
         MultiviewTool.FALSE_COLOR -> presentation.falseColor
         MultiviewTool.AUDIO -> presentation.audioMeters
-        MultiviewTool.FIT, MultiviewTool.CAMERA -> false
+        MultiviewTool.FIT, MultiviewTool.CAMERA, MultiviewTool.TIMECODE -> false
     }
-    fun isAvailable(tool: MultiviewTool) = tool == MultiviewTool.LAYOUT || tool == MultiviewTool.FIT || cameras
+    fun isAvailable(tool: MultiviewTool) = when (tool) {
+        MultiviewTool.LAYOUT, MultiviewTool.FIT -> true
+        MultiviewTool.TIMECODE -> cameras && services?.openTimecodeJam != null
+        else -> cameras
+    }
     fun identifier(tool: MultiviewTool) = when (tool) {
         MultiviewTool.LUT -> "multiview.lut"
         MultiviewTool.FIT -> "multiview.fitFill"
@@ -682,6 +687,7 @@ private fun AssistPalette(
         MultiviewTool.GUIDES -> "multiview.guides"
         MultiviewTool.FALSE_COLOR -> "multiview.falseColor"
         MultiviewTool.AUDIO -> "multiview.audio"
+        MultiviewTool.TIMECODE -> "multiview.timecode"
     }
     fun hasOptions(tool: MultiviewTool) =
         tool == MultiviewTool.GUIDES || (tool == MultiviewTool.LUT && services?.configureLUT != null)
@@ -689,7 +695,7 @@ private fun AssistPalette(
         MultiviewTool.LAYOUT -> MultiviewStageLayout.of(arrangement).title
         MultiviewTool.GUIDES ->
             if (presentation.guides) presentation.guideRatios.map { it.label }.sorted().joinToString(", ") else "Off"
-        MultiviewTool.FIT, MultiviewTool.CAMERA -> null
+        MultiviewTool.FIT, MultiviewTool.CAMERA, MultiviewTool.TIMECODE -> null
         else -> if (isOn(tool)) "On" else "Off"
     }
     fun configure(tool: MultiviewTool) {
@@ -719,6 +725,7 @@ private fun AssistPalette(
             MultiviewTool.GUIDES -> presentation.toggleGuides()
             MultiviewTool.FALSE_COLOR -> actions.toggleFalseColor()
             MultiviewTool.AUDIO -> presentation.audioMeters = !presentation.audioMeters
+            MultiviewTool.TIMECODE -> services?.openTimecodeJam?.invoke()
         }
     }
     val glyph: @Composable (MultiviewTool, Color, Modifier) -> Unit = { tool, tint, iconModifier ->
@@ -726,6 +733,7 @@ private fun AssistPalette(
             MultiviewTool.FIT -> if (fill) MonitorIcon.MINIMIZE else MonitorIcon.MAXIMIZE
             MultiviewTool.LAYOUT -> if (centerStage) MonitorIcon.LAYOUT_LIST else MonitorIcon.LAYOUT_GRID
             MultiviewTool.CAMERA -> MonitorIcon.SLIDERS_HORIZONTAL
+            MultiviewTool.TIMECODE -> MonitorIcon.TIMER
             else -> null
         }
         // LUT and the picture tools wear their View Assist glyphs, as on iOS.
@@ -782,6 +790,7 @@ private fun AssistPalette(
                 MultiviewTool.GUIDES -> "GUIDES"
                 MultiviewTool.FALSE_COLOR -> "FALSE"
                 MultiviewTool.AUDIO -> "AUDIO"
+                MultiviewTool.TIMECODE -> "TC"
             } },
             hasOptions = ::hasOptions, onOptions = ::configure,
             isAvailable = ::isAvailable,

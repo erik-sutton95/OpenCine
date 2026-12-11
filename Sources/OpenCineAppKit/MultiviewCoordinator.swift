@@ -50,6 +50,10 @@ public protocol MultiviewHost: AnyObject {
     /// The app grades each member's picture with its Auto LUT: the stage offers the LUT tool and
     /// each camera's Auto LUT option.
     var appliesAutoLUT: Bool { get }
+    /// The app's timecode jam (#454): the stage offers the TC tool, which opens its panel. Nil
+    /// (the default) offers none.
+    @available(macOS 14, *)
+    var timecodeJam: MultiviewTimecodeJam? { get }
     /// `slot`'s member changed its Auto LUT choice (`MultiviewMember.lutEnabled`): apply it.
     func lutChanged(slot: Int)
     /// The app paints each member's picture in false color, calibrated to its recording tone:
@@ -92,6 +96,8 @@ extension MultiviewHost {
     public func readings(slot: Int) -> MultiviewTileReadings? { nil }
     public var editsCameraSettings: Bool { false }
     public var appliesAutoLUT: Bool { false }
+    @available(macOS 14, *)
+    public var timecodeJam: MultiviewTimecodeJam? { nil }
     public func lutChanged(slot: Int) {}
     public var rendersFalseColor: Bool { false }
     public func falseColorChanged() {}

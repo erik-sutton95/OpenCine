@@ -367,7 +367,7 @@ One stage for every app's multicam (feature name Multiview): `MultiviewStage` (S
 `MultiviewStageView.swift`; Compose, `MultiviewStageView.kt`) lays the slots out with
 `MultiviewPresentationLayout` and draws each slot's picture (an app slot),
 identity chrome, tally, battery, readouts and options, plus close, the app's network button, the
-assist tools (`MultiviewTool`: LAYOUT, CAMERA, FIT, LUT, GUIDES, FALSE, AUDIO), the program readouts, DISP and record on
+assist tools (`MultiviewTool`: LAYOUT, CAMERA, FIT, LUT, GUIDES, FALSE, AUDIO, TC), the program readouts, DISP and record on
 all cameras. The native canvases that keep each slot's picture host mounted live in the shared UI
 (`MultiviewStageCanvas` in MonitorUI, `MultiviewTileCanvas` in monitor-ui).
 
@@ -541,6 +541,7 @@ Every part of the screen follows the camera and the app, never a brand:
 | Host `appliesAutoLUT` | The LUT tool and each tile's Auto LUT option |
 | Host `rendersFalseColor` (default false) | The FALSE tool; `falseColorChanged()` asks the host to repaint every member |
 | Host `reportsAudioLevels` (default false) | The AUDIO tool; a tile shows a meter only while its readings carry levels |
+| Host `timecodeJam` (`MultiviewTimecodeJam`, default nil) | The TC tool for every slot with a camera, and its Timecode Jam panel: Rec Run or Free Run, a start preset (00:00:00:00, 01:00:00:00, 10:00:00:00, Current Time) or a manual `HH:MM:SS:FF`, each camera's readiness and outcome, and the jam (`TimecodeJam.run` over the app's targets) |
 | Host `cameraSettings(slot)` categories | The popup's rail (`MultiviewSettingsCategory.offered`: focus mode and aperture where the camera has them; format, color and audio only in a video mode); recording locks mode, format and color |
 | Host `admitsControls(slot)` | Whether a settings change may reach the camera now (the popup says "Controls unavailable") |
 | Host `confirmsRecord` | The record confirmation |
