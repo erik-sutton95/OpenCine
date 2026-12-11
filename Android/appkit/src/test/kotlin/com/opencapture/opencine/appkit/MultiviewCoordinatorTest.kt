@@ -1,5 +1,6 @@
 package com.opencapture.opencine.appkit
 
+import com.opencapture.opencine.core.AudioLevels
 import com.opencapture.opencine.core.MonotonicInstant
 import com.opencapture.opencine.core.MulticamQualification
 import com.opencapture.opencine.core.MulticamQualificationRefusal
@@ -1404,6 +1405,44 @@ class MultiviewCoordinatorTest {
     }
 
     @Test
+    fun aTileCarriesItsRecordingToneAndAudioAndTheToolsFollowTheHost() = runTest {
+        val stage = Fixture(this)
+        val c = stage.coordinator
+        c.members[0].camera = FakeStationCamera("Camera A")
+        c.members[1].camera = FakeStationCamera("Camera B")
+        val levels = AudioLevels(AudioLevels.Channel(-12.0, peak = -6.0), AudioLevels.Channel(-40.0))
+        stage.host.readings[0] = MultiviewTileReadings(
+            "Wide", format = "3840×2160 · 25p · N-RAW", hasPicture = true, tone = "N-Log", audio = levels)
+        stage.host.readings[1] = MultiviewTileReadings("Close", hasPicture = true, tone = "SDR")
+        assertEquals("3840×2160 · 25p · N-RAW · N-Log", c.stageTile(0)?.formatLine)
+        assertEquals(levels, c.stageTile(0)?.audio)
+        assertEquals("SDR", c.stageTile(1)?.formatLine, "a tone alone still shows")
+        assertNull(c.stageTile(1)?.audio, "no levels, no meter")
+        assertEquals(MultiviewToolAvailability(), c.toolAvailability, "FALSE and AUDIO need the app")
+        stage.host.falseColor = true
+        stage.host.audio = true
+        assertEquals(
+            MultiviewToolAvailability(falseColorSlots = setOf(0, 1), audioSlots = setOf(0, 1)),
+            c.toolAvailability,
+        )
+    }
+
+    @Test
+    fun falseColorIsOneStageSwitchTheAppRepaints() = runTest {
+        val stage = Fixture(this)
+        val c = stage.coordinator
+        var saved: MultiviewStagePreferences? = null
+        c.presentation.attachPersistence(load = { null }, save = { saved = it; true })
+        assertFalse(c.presentation.falseColor)
+        c.toggleFalseColor()
+        assertTrue(c.presentation.falseColor && saved?.falseColor == true)
+        assertEquals(1, stage.host.falseColorChanges)
+        c.toggleFalseColor()
+        assertTrue(!c.presentation.falseColor && saved?.falseColor == false)
+        assertEquals(2, stage.host.falseColorChanges)
+    }
+
+    @Test
     fun controlsWaitForWhatOnlyTheAppAdmits() = runTest {
         val stage = Fixture(this)
         val (c, _, member) = stage.liveMember()
@@ -1566,9 +1605,18 @@ private class RecordingHost : MultiviewHost {
     var edits = false
     var admits = true
     var guidance: String? = null
+    var falseColor = false
+    var audio = false
+    var falseColorChanges = 0
 
     override val pickerGuidance: String? get() = guidance
     override val appliesAutoLUT: Boolean get() = autoLUT
+    override val rendersFalseColor: Boolean get() = falseColor
+    override val reportsAudioLevels: Boolean get() = audio
+
+    override fun falseColorChanged() {
+        falseColorChanges += 1
+    }
     override val editsCameraSettings: Boolean get() = edits
 
     override fun readings(slot: Int): MultiviewTileReadings? = readings[slot]

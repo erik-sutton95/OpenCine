@@ -18,6 +18,8 @@
         public var choose: (_ slot: Int, _ readout: Int, _ choice: String) -> Void
         /// The LUT tool.
         public var toggleLUT: () -> Void
+        /// The FALSE tool: the app turns false color on or off for every camera.
+        public var toggleFalseColor: () -> Void
         /// The CAMERA tool: the app shows its settings panel for the slot over the stage, and
         /// hides it again on `popupsClosed`.
         public var openSettings: (Int) -> Void
@@ -38,7 +40,8 @@
             close: @escaping () -> Void,
             recordContext: @escaping (Int?) -> MultiviewRecordContext,
             record: @escaping (RecordPlan, Int?) async -> Void,
-            popupsClosed: @escaping () -> Void = {}
+            popupsClosed: @escaping () -> Void = {},
+            toggleFalseColor: @escaping () -> Void = {}
         ) {
             self.openLiveView = openLiveView
             self.add = add
@@ -50,6 +53,7 @@
             self.recordContext = recordContext
             self.record = record
             self.popupsClosed = popupsClosed
+            self.toggleFalseColor = toggleFalseColor
         }
     }
 
@@ -109,6 +113,7 @@
         private var clean: Bool { presentation.clean }
         @State private var optionsSlot: Int?
         @State private var layoutPickerOpen = false
+        @State private var guidesMenuOpen = false
         /// A camera being dragged onto another tile, and how far.
         @State private var tileDrag: (slot: Int, translation: CGSize)?
         @Environment(\.scenePhase) private var scenePhase
@@ -220,6 +225,7 @@
         private func closePopups() {
             optionsSlot = nil
             layoutPickerOpen = false
+            guidesMenuOpen = false
             actions.popupsClosed()
         }
 
@@ -227,6 +233,9 @@
         private var floatingPopups: some View {
             if layoutPickerOpen {
                 layoutPicker
+            }
+            if guidesMenuOpen {
+                guidesMenu
             }
             if let slot = optionsSlot, let tile = tiles[slot] {
                 let width = max(1, viewport.width - safeArea.leading - safeArea.trailing - 32)
@@ -286,6 +295,41 @@
                 }
                 .padding(6)
                 .frame(width: 248)
+                .monitorGlass(in: RoundedRectangle(cornerRadius: 16), density: .compact)
+                .position(
+                    x: safeArea.leading
+                        + (viewport.width - safeArea.leading - safeArea.trailing) / 2,
+                    y: safeArea.top + (viewport.height - safeArea.top - safeArea.bottom) / 2)
+            }
+            .accessibilityAddTraits(.isModal)
+            .preferredColorScheme(.dark)
+        }
+
+        /// The GUIDES options: Live View's ratio menu (family, several ratios, mask), for every tile.
+        private var guidesMenu: some View {
+            ZStack {
+                Color.black.opacity(0.18).contentShape(Rectangle())
+                    .onTapGesture { closePopups() }
+                    .accessibilityLabel("Dismiss frame guides")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("multiview.guides.dismiss")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("GUIDES").font(MonitorTheme.font(10, weight: .semibold)).tracking(0.8)
+                        .foregroundStyle(MonitorTheme.muted)
+                        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
+                        .accessibilityAddTraits(.isHeader)
+                    MonitorGuidesMenu(
+                        family: Binding(
+                            get: { presentation.guideFamily },
+                            set: { presentation.guideFamily = $0 }),
+                        selected: presentation.guideRatios,
+                        mask: Binding(
+                            get: { presentation.guideMask }, set: { presentation.guideMask = $0 }),
+                        onToggle: { presentation.toggleGuide($0) })
+                    .padding(.horizontal, 6).padding(.bottom, 6)
+                }
+                .padding(6)
+                .frame(width: min(320, max(1, viewport.width - safeArea.leading - safeArea.trailing - 32)))
                 .monitorGlass(in: RoundedRectangle(cornerRadius: 16), density: .compact)
                 .position(
                     x: safeArea.leading
@@ -413,6 +457,27 @@
                         hasOptions: services?.configureLUT != nil,
                         available: cameras, accessibilityLabel: services?.automaticLUT == false
                             ? "Toggle LUT for all cameras" : "Toggle Auto LUT for all cameras")
+                case .guides:
+                    MonitorToolItem(
+                        id: tool.rawValue, title: "GUIDES", enabled: presentation.guides,
+                        hasOptions: true, available: cameras,
+                        accessibilityLabel: "Frame guides on all cameras",
+                        accessibilityValue: presentation.guides
+                            ? presentation.guideRatios.map(\.rawValue).sorted().joined(separator: ", ")
+                            : "Off",
+                        accessibilityIdentifier: "multiview.guides")
+                case .falseColor:
+                    MonitorToolItem(
+                        id: tool.rawValue, title: "FALSE", enabled: presentation.falseColor,
+                        hasOptions: false, available: cameras,
+                        accessibilityLabel: "False color on all cameras",
+                        accessibilityIdentifier: "multiview.falseColor")
+                case .audio:
+                    MonitorToolItem(
+                        id: tool.rawValue, title: "AUDIO", enabled: presentation.audioMeters,
+                        hasOptions: false, available: cameras,
+                        accessibilityLabel: "Audio meters on all cameras",
+                        accessibilityIdentifier: "multiview.audio")
                 }
             }
         }
@@ -423,6 +488,9 @@
             case .lut: MonitorAssistIcon.lut
             case .fit: fill ? MonitorIcon.minimize : MonitorIcon.maximize
             case .layout: arrangement == .centerStage ? MonitorIcon.layoutList : MonitorIcon.layoutGrid
+            case .guides: MonitorAssistIcon.frameGuide
+            case .falseColor: MonitorAssistIcon.falseColor
+            case .audio: MonitorAssistIcon.audioMeters
             default: MonitorIcon.slidersHorizontal  // camera settings
             }
         }
@@ -445,7 +513,12 @@
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(MonitorButtonStyle())
-                    .modifier(ToolOptionsMenu(enabled: tool.hasOptions) { configureTool(tool.id) })
+                    .modifier(
+                        ToolOptionsMenu(
+                            enabled: tool.hasOptions,
+                            title: tool.id == MultiviewTool.guides.rawValue ? "Configure guides" : "Configure LUT"
+                        ) { configureTool(tool.id) }
+                    )
                     .disabled(!tool.available)
                     .opacity(tool.available ? 1 : 0.4)
                     .accessibilityLabel(tool.accessibilityLabel ?? tool.title)
@@ -514,11 +587,19 @@
                         ? selected : tiles.firstIndex { $0 != nil }
                 }
                 if let slot { actions.openSettings(slot) }
+            case .guides: presentation.toggleGuides()
+            case .falseColor: actions.toggleFalseColor()
+            case .audio: presentation.audioMeters.toggle()
             case nil: break
             }
         }
 
         private func configureTool(_ id: String) {
+            if MultiviewTool(rawValue: id) == .guides {
+                closePopups()
+                guidesMenuOpen = true
+                return
+            }
             guard MultiviewTool(rawValue: id) == .lut, let services,
                 let slot = services.availability.pictureLUTSlot(selected: selected, occupiedSlots: occupiedSlots)
             else { return }
@@ -673,6 +754,11 @@
                     picture(index)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                         .allowsHitTesting(false)
+                    if presentation.guides && !presentation.guideRatios.isEmpty {
+                        MultiviewTileGuides(
+                            ratios: presentation.guideRatios, mask: presentation.guideMask,
+                            fill: fill)
+                    }
                     // This hit surface stays beneath the options button. Neither selecting a
                     // camera nor rearranging the stage replaces its picture host.
                     Color.clear.contentShape(Rectangle())
@@ -704,6 +790,14 @@
                             closePopups()
                             optionsSlot = index
                         }
+                    }
+                    if presentation.audioMeters, let audio = tile.audio {
+                        MultiviewTileMeter(levels: audio, letter: letter)
+                            .frame(
+                                width: condensed ? 7 : 9,
+                                height: condensed ? 28 : compact ? 44 : 72)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                            .padding(.trailing, compact ? 5 : 8)
                     }
                     if let status = tile.status {
                         statusPill(status, slot: index, compact: compact)
@@ -977,7 +1071,7 @@
                 HStack(alignment: .bottom, spacing: 6) {
                     VStack(alignment: .leading, spacing: compact ? 2 : 4) {
                         if !compact {
-                            Text(tile.format)
+                            Text(tile.formatLine)
                                 .font(MonitorTheme.font(9, weight: .semibold)).lineLimit(1)
                         }
                         HStack(spacing: 6) {
@@ -1141,7 +1235,7 @@
             ) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(tile.format)
+                        Text(tile.formatLine)
                         Spacer()
                         MultiviewBatteryRow(
                             percent: tile.battery, charging: tile.charging, bars: tile.batteryBars,
@@ -1267,11 +1361,12 @@
     /// The long-press options menu a tool offers only when its host supplies a working adapter.
     private struct ToolOptionsMenu: ViewModifier {
         let enabled: Bool
+        let title: String
         let action: @MainActor () -> Void
 
         func body(content: Content) -> some View {
             if enabled {
-                content.contextMenu { Button("Configure LUT") { action() } }
+                content.contextMenu { Button(title) { action() } }
             } else {
                 content
             }
@@ -1476,6 +1571,80 @@
                 .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
                 .animation(
                     reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+        }
+    }
+    /// Frame guides over one tile's picture: Live View's ratio lines (and mask) on the rect the
+    /// picture covers in Fit or Fill, clipped to the tile.
+    struct MultiviewTileGuides: View {
+        let ratios: Set<MonitorGuideAspect>
+        let mask: Bool
+        let fill: Bool
+
+        var body: some View {
+            GeometryReader { proxy in
+                let picture = MultiviewPresentationLayout.picture(
+                    in: MonitorRect(
+                        x: 0, y: 0, width: proxy.size.width, height: proxy.size.height),
+                    fill: fill)
+                MonitorAspectGuideFrames(
+                    selectedRatios: ratios, maskEnabled: mask,
+                    feed: CGRect(
+                        x: picture.x, y: picture.y, width: picture.width, height: picture.height))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// A tile's compact audio meter: left and right bars on the dBFS scale of Live View's meters
+    /// (green, yellow from -18, red from -6) with the camera's held peaks.
+    struct MultiviewTileMeter: View {
+        let levels: AudioLevels
+        let letter: String
+
+        private static let zones: [(from: Double, to: Double, color: Color)] = [
+            (MonitorAudioReadout.floorDB, -18, Color(red: 86 / 255, green: 235 / 255, blue: 132 / 255)),
+            (-18, -6, Color(red: 245 / 255, green: 208 / 255, blue: 82 / 255)),
+            (-6, 0, Color(red: 1, green: 92 / 255, blue: 82 / 255)),
+        ]
+
+        var body: some View {
+            Canvas { context, size in
+                let gap: CGFloat = 2
+                let width = max(1, (size.width - gap) / 2)
+                for (index, channel) in [levels.left, levels.right].enumerated() {
+                    let x = CGFloat(index) * (width + gap)
+                    let track = CGRect(x: x, y: 0, width: width, height: size.height)
+                    context.fill(
+                        Path(roundedRect: track, cornerRadius: 1.5), with: .color(.black.opacity(0.5)))
+                    let level = CGFloat(MonitorAudioReadout.fraction(channel.level))
+                    for zone in Self.zones {
+                        let low = CGFloat(MonitorAudioReadout.fraction(zone.from))
+                        let high = min(level, CGFloat(MonitorAudioReadout.fraction(zone.to)))
+                        guard high > low else { continue }
+                        context.fill(
+                            Path(
+                                CGRect(
+                                    x: x, y: size.height * (1 - high), width: width,
+                                    height: size.height * (high - low))),
+                            with: .color(zone.color.opacity(0.92)))
+                    }
+                    if let peak = channel.peak {
+                        let y = size.height * (1 - CGFloat(MonitorAudioReadout.fraction(peak)))
+                        context.fill(
+                            Path(CGRect(x: x, y: max(0, y - 0.75), width: width, height: 1.5)),
+                            with: .color(.white))
+                    }
+                }
+            }
+            .shadow(color: .black.opacity(0.6), radius: 1)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Camera \(letter) audio")
+            .accessibilityValue(
+                "Left \(MonitorAudioReadout.label(levels.left.level)) dBFS, right "
+                    + "\(MonitorAudioReadout.label(levels.right.level)) dBFS")
         }
     }
 #endif

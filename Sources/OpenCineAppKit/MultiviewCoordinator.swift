@@ -52,6 +52,14 @@ public protocol MultiviewHost: AnyObject {
     var appliesAutoLUT: Bool { get }
     /// `slot`'s member changed its Auto LUT choice (`MultiviewMember.lutEnabled`): apply it.
     func lutChanged(slot: Int)
+    /// The app paints each member's picture in false color, calibrated to its recording tone:
+    /// the stage offers the FALSE tool.
+    var rendersFalseColor: Bool { get }
+    /// The stage's false color (`presentation.falseColor`) changed: repaint every member.
+    func falseColorChanged()
+    /// The app reads live audio levels from its cameras (`MultiviewTileReadings.audio`): the
+    /// stage offers the AUDIO tool and a meter on each tile that has levels.
+    var reportsAudioLevels: Bool { get }
     /// Opens the app's settings editor on `slot`, closing any other. The app opens the
     /// coordinator's editor lease (`openEditorLease`) with it and asks `editorAdmits` before each
     /// change.
@@ -85,6 +93,9 @@ extension MultiviewHost {
     public var editsCameraSettings: Bool { false }
     public var appliesAutoLUT: Bool { false }
     public func lutChanged(slot: Int) {}
+    public var rendersFalseColor: Bool { false }
+    public func falseColorChanged() {}
+    public var reportsAudioLevels: Bool { false }
     public func openCameraSettings(slot: Int) {}
     public func cameraSettings(slot: Int) -> MultiviewCameraSettingsState? { nil }
     public func admitsControls(slot: Int) -> Bool { true }

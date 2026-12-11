@@ -367,7 +367,7 @@ One stage for every app's multicam (feature name Multiview): `MultiviewStage` (S
 `MultiviewStageView.swift`; Compose, `MultiviewStageView.kt`) lays the slots out with
 `MultiviewPresentationLayout` and draws each slot's picture (an app slot),
 identity chrome, tally, battery, readouts and options, plus close, the app's network button, the
-assist tools (`MultiviewTool`: LAYOUT, CAMERA, FIT, LUT), the program readouts, DISP and record on
+assist tools (`MultiviewTool`: LAYOUT, CAMERA, FIT, LUT, GUIDES, FALSE, AUDIO), the program readouts, DISP and record on
 all cameras. The native canvases that keep each slot's picture host mounted live in the shared UI
 (`MultiviewStageCanvas` in MonitorUI, `MultiviewTileCanvas` in monitor-ui).
 
@@ -385,6 +385,17 @@ coordinator calls `reveal(occupied:)` whenever a camera joins: a layout too smal
 smallest grid that fits, and a camera past the shown tiles (Reconnect into a remembered slot)
 trades places with the first empty one. Add camera and Reconnect's first free slot follow the
 same order.
+
+Tile tools act on every tile at once and are kept with the other presentation values. GUIDES
+draws Live View's frame lines (`MonitorAspectGuideFrames`: several ratios, 2.39:1 first, and the
+mask; no safe areas) on each tile's picture rect, `MultiviewPresentationLayout.picture(in:fill:)`
+(16:9, inside the tile in Fit, covering it in Fill), clipped to the tile; its options are Live
+View's ratio menu, and turning the last ratio off turns guides off. FALSE is one switch
+(`presentation.falseColor`, `toggleFalseColor()`): the host repaints each member in false color
+calibrated to that member's recording tone. AUDIO (on by default) shows a compact two-bar meter
+on every tile whose `MultiviewTileReadings.audio` carries levels (`AudioLevels`, dBFS, with the
+camera's held peaks), on Live View's scale. A tile's `tone` (N-Log, SDR, HLG, R3D NE) ends its
+format line (`MultiviewTile.formatLine`).
 
 Values and actions only. The app maps its cameras to `MultiviewTile` values (or uses
 `MultiviewTile(entry, summary:, snapshot:)` when its cameras report only through their
@@ -528,6 +539,8 @@ Every part of the screen follows the camera and the app, never a brand:
 | Coordinator `networkPath` (`MultiviewNetworkPath`, default `.chosen`) | Which of the phone's networks the stage watches for readiness, the 45 s path-loss rule and the probe subnet: the chosen source (Wi-Fi without a commissioner), or under `.either` the phone's Wi-Fi when it has an address there, else the hotspot it hosts (a stage without a commissioner whose cameras share the phone's hotspot; an Android phone on Wi-Fi and hosting a hotspot at once watches Wi-Fi, so a lost hotspot is not reported as path loss). A stage saves only a named network, so a stage on this phone's own network saves none |
 | Host `editsCameraSettings` | The CAMERA tool for every slot with a camera |
 | Host `appliesAutoLUT` | The LUT tool and each tile's Auto LUT option |
+| Host `rendersFalseColor` (default false) | The FALSE tool; `falseColorChanged()` asks the host to repaint every member |
+| Host `reportsAudioLevels` (default false) | The AUDIO tool; a tile shows a meter only while its readings carry levels |
 | Host `cameraSettings(slot)` categories | The popup's rail (`MultiviewSettingsCategory.offered`: focus mode and aperture where the camera has them; format, color and audio only in a video mode); recording locks mode, format and color |
 | Host `admitsControls(slot)` | Whether a settings change may reach the camera now (the popup says "Controls unavailable") |
 | Host `confirmsRecord` | The record confirmation |

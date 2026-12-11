@@ -1,5 +1,7 @@
 package com.opencapture.opencine.appkit
 
+import com.opencapture.monitorui.MonitorGuideAspect
+import com.opencapture.monitorui.MonitorGuideFamily
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -160,6 +162,46 @@ class MultiviewStageStateTest {
         assertEquals(listOf(1, 0, 2, 3), value.order)
         val old = requireNotNull(MultiviewStagePreferences.decode("""{"layout":"Center stage"}"""))
         assertTrue(old.order.isEmpty())
+    }
+
+    @Test fun tileToolsStartWithMetersOnAndOlderStoresKeepThem() {
+        val old = requireNotNull(MultiviewStagePreferences.decode("""{"layout":"Center stage"}"""))
+        assertTrue(old.audioMeters, "audio meters are on by default")
+        assertFalse(old.guides || old.guideMask || old.falseColor)
+        assertEquals(setOf(MonitorGuideAspect.CINEMA), old.guideRatios)
+        assertEquals(MonitorGuideFamily.FILM, old.guideFamily)
+        assertEquals(MultiviewStagePreferences(), old)
+    }
+
+    @Test fun guidesFalseColorAndMetersAreStageSwitchesThatPersist() {
+        var saved: MultiviewStagePreferences? = null
+        val state = MultiviewStageState(4)
+        state.attachPersistence(load = { null }, save = { saved = it; true })
+        state.toggleGuides()
+        assertTrue(state.guides, "GUIDES draws 2.39:1 first")
+        assertEquals(setOf(MonitorGuideAspect.CINEMA), state.guideRatios)
+        state.toggleGuide(MonitorGuideAspect.VERTICAL)
+        assertEquals(setOf(MonitorGuideAspect.CINEMA, MonitorGuideAspect.VERTICAL), state.guideRatios, "several ratios at once")
+        state.toggleGuide(MonitorGuideAspect.CINEMA)
+        state.toggleGuide(MonitorGuideAspect.VERTICAL)
+        assertTrue(state.guideRatios.isEmpty() && !state.guides, "the last ratio off turns guides off")
+        state.toggleGuides()
+        assertTrue(state.guides, "on again starts from 2.39:1")
+        assertEquals(setOf(MonitorGuideAspect.CINEMA), state.guideRatios)
+        state.toggleGuide(MonitorGuideAspect.ACADEMY)
+        state.guideFamily = MonitorGuideFamily.SOCIAL
+        state.guideMask = true
+        state.falseColor = true
+        state.audioMeters = false
+        val stored = requireNotNull(saved)
+        assertEquals(setOf(MonitorGuideAspect.CINEMA, MonitorGuideAspect.ACADEMY), stored.guideRatios)
+        assertEquals(MonitorGuideFamily.SOCIAL, stored.guideFamily)
+        assertTrue(stored.guideMask && stored.falseColor && !stored.audioMeters)
+        val decoded = requireNotNull(MultiviewStagePreferences.decode(stored.encode()))
+        assertEquals(stored, decoded)
+        val restored = MultiviewStageState(4)
+        restored.attachPersistence(load = { decoded }, save = { true })
+        assertTrue(restored.guides && restored.guideMask && restored.falseColor && !restored.audioMeters)
     }
 
     @Test fun closeCopyUsesOnlyTheTypedRestoreFact() {

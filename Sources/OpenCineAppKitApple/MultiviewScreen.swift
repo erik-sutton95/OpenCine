@@ -223,7 +223,8 @@
                     openSettings: { settingsSlot = $0 }, close: close,
                     recordContext: coordinator.recordContext(slot:),
                     record: { plan, slot in await coordinator.record(plan, together: slot == nil) },
-                    popupsClosed: closePopups),
+                    popupsClosed: closePopups,
+                    toggleFalseColor: { coordinator.toggleFalseColor() }),
                 picture: { host.picture(slot: $0, fill: presentation.fill) },
                 backdrop: host.backdrop(
                     layout: layout, geometry: stageGeometry,

@@ -87,6 +87,6 @@ import Testing
     }
 
     @Test func theScreenToolbarKeepsIOSOrder() {
-        #expect(MultiviewTool.screen == [.layout, .camera, .fit, .lut])
+        #expect(MultiviewTool.screen == [.layout, .camera, .fit, .lut, .guides, .falseColor, .audio])
     }
 }
