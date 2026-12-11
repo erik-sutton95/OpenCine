@@ -30,11 +30,13 @@ public struct MonitorMediaProjectionFacts: Equatable, Sendable {
     public let pair: MonitorMediaProjectionPair?
     public let localEligible: Bool?
     public let rating: Int?
+    /// Camera-clock capture time (``MonitorMediaCaptureStamp``); nil when unknown.
+    public let captureStamp: String?
     public init(
         id: MediaAssetID, format: String? = nil, resolution: String? = nil,
         photoSize: String? = nil, dateWindows: Set<String>? = nil,
         storageMembership: Set<String>? = nil, pair: MonitorMediaProjectionPair? = nil,
-        localEligible: Bool? = nil, rating: Int? = nil
+        localEligible: Bool? = nil, rating: Int? = nil, captureStamp: String? = nil
     ) {
         self.id = id
         self.format = format
@@ -45,6 +47,7 @@ public struct MonitorMediaProjectionFacts: Equatable, Sendable {
         self.pair = pair
         self.localEligible = localEligible
         self.rating = rating
+        self.captureStamp = captureStamp
     }
 }
 
@@ -94,11 +97,15 @@ public struct MonitorMediaProjectionRequest: Sendable {
     public let storage: String?
     public let requireLocal: Bool
     public let selectionScope: MonitorMediaProjectionSelectionScope
+    /// A tether session scope: only captures stamped at or after this
+    /// (``MonitorMediaTetherSession/capturedSince``). Unknown capture times do not match.
+    public let capturedSince: String?
     public init(
         category: MonitorMediaProjectionCategory = .all, sort: MonitorMediaProjectionSort = .newest,
         formats: Set<String> = [], resolutions: Set<String> = [], photoSizes: Set<String> = [],
         dateWindow: String? = nil, storage: String? = nil, requireLocal: Bool = false,
-        selectionScope: MonitorMediaProjectionSelectionScope = .representatives
+        selectionScope: MonitorMediaProjectionSelectionScope = .representatives,
+        capturedSince: String? = nil
     ) {
         self.category = category
         self.sort = sort
@@ -109,6 +116,7 @@ public struct MonitorMediaProjectionRequest: Sendable {
         self.storage = storage
         self.requireLocal = requireLocal
         self.selectionScope = selectionScope
+        self.capturedSince = capturedSince
     }
 }
 
@@ -256,6 +264,8 @@ public enum MonitorMediaProjection {
             && (request.dateWindow.map { row.dateWindows?.contains($0) == true } ?? true)
             && (request.storage.map { row.storageMembership?.contains($0) == true } ?? true)
             && (!request.requireLocal || row.localEligible == true)
+            && (request.capturedSince.map { since in row.captureStamp.map { $0 >= since } == true }
+                ?? true)
     }
 
     private static func admitGroups(

@@ -125,7 +125,8 @@ public struct NikonAppleGalleryProjectionPolicy: MonitorMediaProjectionPolicy {
                 pair: item.jpeg
                     ? .init(identity: item.pairKey, role: .preferred)
                     : (item.raw ? .init(identity: item.pairKey, role: .companion) : nil),
-                localEligible: item.localEligible, rating: item.rating)
+                localEligible: item.localEligible, rating: item.rating,
+                captureStamp: MonitorMediaCaptureStamp.normalized(item.captureDate))
         }
         let offered = NikonMediaFilterDerivation.options(
             for: scoped.map {

@@ -83,10 +83,13 @@ case MonitorLutPackNetwork.policyUnavailable
 case MonitorLutPackOutcome.failed(Swift.String)
 case MonitorLutPackOutcome.imported(Swift.Int)
 case MonitorMediaGalleryFilterAction.dateWindow(Swift.String)
+case MonitorMediaGalleryFilterAction.followLatest
 case MonitorMediaGalleryFilterAction.format(Swift.String)
+case MonitorMediaGalleryFilterAction.newSession
 case MonitorMediaGalleryFilterAction.photoSize(Swift.String)
 case MonitorMediaGalleryFilterAction.reset
 case MonitorMediaGalleryFilterAction.resolution(Swift.String)
+case MonitorMediaGalleryFilterAction.sessionScope(Swift.String)
 case MonitorMediaGalleryFilterAction.storage(Swift.String)
 case MonitorMediaGalleryNavigation.category(Swift.String)
 case MonitorMediaGalleryNavigation.cycleSort
@@ -506,8 +509,9 @@ init MonitorMediaCatalogThumbnail(cameraID: Swift.String, assetID: Swift.String,
 init MonitorMediaDeletionOverlay(progress: OpenCineAppKit.MonitorMediaDeletionProgress, detail: Swift.String?)
 init MonitorMediaFilterForm(presentation: MonitorMediaGalleryPresentation, onAction: (MonitorMediaGalleryFilterAction) -> Swift.Void)
 init MonitorMediaGalleryFileFacts(resolution: Swift.String?, byteCount: Swift.UInt64?, durationSeconds: Swift.Int?, dateKey: Swift.String?, colorLabel: Swift.String?, progress: Swift.Double?, transferRate: OpenCineMedia.MediaTransferRate?)
-init MonitorMediaGalleryFilters(formats: [Swift.String], resolutions: [Swift.String], photoSizes: [MonitorUI.MonitorMediaFilterChoice], dateWindows: [MonitorUI.MonitorMediaFilterChoice], storage: [MonitorUI.MonitorMediaFilterChoice], formatSelection: Swift.Set<Swift.String>, resolutionSelection: Swift.Set<Swift.String>, photoSizeSelection: Swift.Set<Swift.String>, dateWindow: Swift.String?, storageID: Swift.String?)
+init MonitorMediaGalleryFilters(formats: [Swift.String], resolutions: [Swift.String], photoSizes: [MonitorUI.MonitorMediaFilterChoice], dateWindows: [MonitorUI.MonitorMediaFilterChoice], storage: [MonitorUI.MonitorMediaFilterChoice], formatSelection: Swift.Set<Swift.String>, resolutionSelection: Swift.Set<Swift.String>, photoSizeSelection: Swift.Set<Swift.String>, dateWindow: Swift.String?, storageID: Swift.String?, session: MonitorMediaGallerySessionFilter?)
 init MonitorMediaGalleryPresentation(projection: OpenCineMedia.MonitorMediaProjectionResult, categories: [MonitorPresentation.MonitorMediaCategory], category: Swift.String, layout: MonitorPresentation.MonitorMediaLayout, thumbnailSize: MonitorPresentation.MonitorThumbnailSize, sortTitle: Swift.String, status: Swift.String, activeFilterCount: Swift.Int, filters: MonitorMediaGalleryFilters, storage: [MonitorMediaGalleryStorage], navigationClearsSelection: Swift.Bool, filterClearsSelection: Swift.Bool, retainsVisibleSelection: Swift.Bool)
+init MonitorMediaGallerySessionFilter(choices: [MonitorUI.MonitorMediaFilterChoice], scope: Swift.String?, followsLatest: Swift.Bool, offersNewSession: Swift.Bool)
 init MonitorMediaGalleryStorage(id: Swift.String, title: Swift.String, summary: Swift.String, selected: Swift.Bool)
 init MonitorMediaPageValues(stores: AssistPanelStores, looks: FalseColorLooks, palette: Palette.Type, haptics: OperatorHaptics, cacheOriginal: () -> Swift.Bool, configureDisplay: (MetalKit.MTKView) -> MonitorUI.MonitorScopeDisplayOptions, remoteDisplayName: Swift.String?, makePictureHost: () -> OpenCineApple.MonitorPlaybackFeedHost)<Palette where Palette : LiveChromePalette>
 init MonitorOperatorAssistInspector(tool: MonitorPresentation.MonitorAssistSelection, assist: OpenCineAppKit.MonitorAssistState<Looks>, stores: AssistPanelStores?, looks: FalseColorLooks, palette: Palette.Type, haptics: OperatorHaptics, sourceTransfer: OpenCineMedia.MonitorTransfer?, clipByte: Swift.Int, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, available: Swift.Set<MonitorPresentation.MonitorAssistSelection>, signalOptions: MonitorOperatorSignalOptions, audioAvailable: Swift.Bool?, onDismiss: () -> Swift.Void, preview: (MonitorPresentation.MonitorAssistSelection) -> Preview, lookMenu: () -> LookMenu)<Looks, Palette, Preview, LookMenu where Looks : OpenCineAppKit.MonitorLookProvider, Palette : LiveChromePalette, Preview : SwiftUI.View, LookMenu : SwiftUI.View>
@@ -860,6 +864,7 @@ let MonitorMediaGalleryFilters.photoSizeSelection: Swift.Set<Swift.String>
 let MonitorMediaGalleryFilters.photoSizes: [MonitorUI.MonitorMediaFilterChoice]
 let MonitorMediaGalleryFilters.resolutionSelection: Swift.Set<Swift.String>
 let MonitorMediaGalleryFilters.resolutions: [Swift.String]
+let MonitorMediaGalleryFilters.session: MonitorMediaGallerySessionFilter?
 let MonitorMediaGalleryFilters.storage: [MonitorUI.MonitorMediaFilterChoice]
 let MonitorMediaGalleryFilters.storageID: Swift.String?
 let MonitorMediaGalleryPresentation.activeFilterCount: Swift.Int
@@ -875,6 +880,10 @@ let MonitorMediaGalleryPresentation.sortTitle: Swift.String
 let MonitorMediaGalleryPresentation.status: Swift.String
 let MonitorMediaGalleryPresentation.storage: [MonitorMediaGalleryStorage]
 let MonitorMediaGalleryPresentation.thumbnailSize: MonitorPresentation.MonitorThumbnailSize
+let MonitorMediaGallerySessionFilter.choices: [MonitorUI.MonitorMediaFilterChoice]
+let MonitorMediaGallerySessionFilter.followsLatest: Swift.Bool
+let MonitorMediaGallerySessionFilter.offersNewSession: Swift.Bool
+let MonitorMediaGallerySessionFilter.scope: Swift.String?
 let MonitorMediaGalleryStorage.id: Swift.String
 let MonitorMediaGalleryStorage.selected: Swift.Bool
 let MonitorMediaGalleryStorage.summary: Swift.String
@@ -1742,6 +1751,7 @@ struct MonitorMediaGalleryCellContext: Sendable
 struct MonitorMediaGalleryFileFacts
 struct MonitorMediaGalleryFilters: Sendable
 struct MonitorMediaGalleryPresentation: Sendable
+struct MonitorMediaGallerySessionFilter: Sendable
 struct MonitorMediaGalleryStorage: Identifiable, Sendable
 struct MonitorMediaGalleryThumbnail<Payload where Payload : Swift.Sendable>: Sendable
 struct MonitorMediaPageValues<Palette where Palette : LiveChromePalette>

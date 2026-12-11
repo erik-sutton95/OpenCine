@@ -3010,6 +3010,34 @@ public final class com/opencapture/opencine/media/MonitorLogDisplayTransform {
 	public static synthetic fun rgb$default (Lcom/opencapture/opencine/media/MonitorLogDisplayTransform;IILjava/lang/Object;)[F
 }
 
+public final class com/opencapture/opencine/media/MonitorMediaCaptureStamp {
+	public static final field INSTANCE Lcom/opencapture/opencine/media/MonitorMediaCaptureStamp;
+	public final fun normalized (Ljava/lang/String;)Ljava/lang/String;
+	public final fun stamp (JLjava/time/ZoneId;)Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MonitorMediaFollowLatest {
+	public fun <init> ()V
+	public fun <init> (Z)V
+	public synthetic fun <init> (ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun isOn ()Z
+	public final fun observe-yRg1WL4 (Ljava/util/List;Lcom/opencapture/opencine/media/MonitorMediaProjectionResult;)Ljava/lang/String;
+	public final fun setOn (Z)V
+}
+
+public final class com/opencapture/opencine/media/MonitorMediaFollowLatest$Entry {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-eCAwNfc ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy-j2sKh3w (Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorMediaFollowLatest$Entry;
+	public static synthetic fun copy-j2sKh3w$default (Lcom/opencapture/opencine/media/MonitorMediaFollowLatest$Entry;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaFollowLatest$Entry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCaptureStamp ()Ljava/lang/String;
+	public final fun getId-eCAwNfc ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/opencapture/opencine/media/MonitorMediaProjection {
 	public static final field INSTANCE Lcom/opencapture/opencine/media/MonitorMediaProjection;
 	public final fun project (Ljava/util/List;Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;Lcom/opencapture/opencine/media/MonitorMediaProjectionPolicy;)Lcom/opencapture/opencine/media/MonitorMediaProjectionResult;
@@ -3067,9 +3095,10 @@ public final class com/opencapture/opencine/media/MonitorMediaProjectionExpansio
 }
 
 public final class com/opencapture/opencine/media/MonitorMediaProjectionFacts {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-eCAwNfc ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
@@ -3078,9 +3107,10 @@ public final class com/opencapture/opencine/media/MonitorMediaProjectionFacts {
 	public final fun component7 ()Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;
 	public final fun component8 ()Ljava/lang/Boolean;
 	public final fun component9 ()Ljava/lang/Integer;
-	public final fun copy-80qm2KY (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;)Lcom/opencapture/opencine/media/MonitorMediaProjectionFacts;
-	public static synthetic fun copy-80qm2KY$default (Lcom/opencapture/opencine/media/MonitorMediaProjectionFacts;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaProjectionFacts;
+	public final fun copy-mXvS1sE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorMediaProjectionFacts;
+	public static synthetic fun copy-mXvS1sE$default (Lcom/opencapture/opencine/media/MonitorMediaProjectionFacts;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorMediaProjectionPair;Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaProjectionFacts;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCaptureStamp ()Ljava/lang/String;
 	public final fun getDateWindows ()Ljava/util/Set;
 	public final fun getFormat ()Ljava/lang/String;
 	public final fun getId-eCAwNfc ()Ljava/lang/String;
@@ -3164,9 +3194,10 @@ public abstract interface class com/opencapture/opencine/media/MonitorMediaProje
 
 public final class com/opencapture/opencine/media/MonitorMediaProjectionRequest {
 	public fun <init> ()V
-	public fun <init> (Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;)V
-	public synthetic fun <init> (Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;
+	public final fun component10 ()Ljava/lang/String;
 	public final fun component2 ()Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;
 	public final fun component3 ()Ljava/util/Set;
 	public final fun component4 ()Ljava/util/Set;
@@ -3175,9 +3206,10 @@ public final class com/opencapture/opencine/media/MonitorMediaProjectionRequest 
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Z
 	public final fun component9 ()Lcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;
-	public final fun copy (Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;)Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;
+	public final fun copy (Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;Lcom/opencapture/opencine/media/MonitorMediaProjectionSort;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;ZLcom/opencapture/opencine/media/MonitorMediaProjectionSelectionScope;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaProjectionRequest;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCapturedSince ()Ljava/lang/String;
 	public final fun getCategory ()Lcom/opencapture/opencine/media/MonitorMediaProjectionCategory;
 	public final fun getDateWindow ()Ljava/lang/String;
 	public final fun getFormats ()Ljava/util/Set;
@@ -3309,6 +3341,30 @@ public final class com/opencapture/opencine/media/MonitorMediaShareStagingPolicy
 	public final fun getMaximumReadyBytes ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MonitorMediaTetherSession {
+	public static final field ALL_SCOPE_ID Ljava/lang/String;
+	public static final field CLOCK_GRACE_SECONDS J
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorMediaTetherSession$Companion;
+	public static final field SESSION_SCOPE_ID Ljava/lang/String;
+	public fun <init> (JLjava/time/ZoneId;)V
+	public synthetic fun <init> (JLjava/time/ZoneId;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/time/ZoneId;
+	public final fun copy (JLjava/time/ZoneId;)Lcom/opencapture/opencine/media/MonitorMediaTetherSession;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/media/MonitorMediaTetherSession;JLjava/time/ZoneId;ILjava/lang/Object;)Lcom/opencapture/opencine/media/MonitorMediaTetherSession;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCapturedSince ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getScopeChoices ()Ljava/util/List;
+	public final fun getStartedEpochMillis ()J
+	public final fun getZone ()Ljava/time/ZoneId;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/media/MonitorMediaTetherSession$Companion {
 }
 
 public final class com/opencapture/opencine/media/MonitorNDFilterNotation : java/lang/Enum {
