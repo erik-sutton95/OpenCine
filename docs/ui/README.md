@@ -164,11 +164,11 @@ and reset actions.
 ## Reference
 
 The continuity reference saves one clean frame (live or a paused clip) and compares the live
-picture against it as a blend or a split. It is opt-in: an app that passes no store shows no REF
+picture against it as a blend, a split or an A/B blink. It is opt-in: an app that passes no store shows no REF
 button, no playback action and no overlay, and runs no extra readback.
 
 - Store: `MonitorReferenceStore` (`OpenCineAppKitApple` / `appkit-native`) owns the saved frame,
-  `visible`, mode, side, opacity and split. A save that finds no picture sets `failed`, which the
+  `visible`, mode, side, opacity, split and blink interval. A save that finds no picture sets `failed`, which the
   shared flow shows as "Reference unavailable".
 - Live: iOS hosts return a `MonitorLiveReferenceSource` from `MonitorLiveScreenHost.liveReference`;
   the live screen then turns on `MonitorLiveVideoRuntime.referenceCaptureEnabled`, which is off by
@@ -181,8 +181,11 @@ button, no playback action and no overlay, and runs no extra readback.
   (`beginReferenceSeek`) only while it is on. Android saves through
   `Media3ReferenceFrames.capturePaused`, which checks admission and Media3's output receipts
   around the readback (see [native runtime](../native-runtime/README.md)).
-- Entry points: a REF tray button with the `layers` glyph (identifier `monitor.assist.REF`) opens
-  the Reference inspector; playback shows one `layers` icon chip ("Use as reference",
+- Entry points: a REF tray button with the `layers` glyph (identifier `monitor.assist.REF`). With
+  nothing saved, a tap captures the live frame and shows it; later taps show or hide it
+  (`MonitorReferenceTapAction`). A reference whose framing differs, or a tap before a picture can
+  be captured, opens the Reference inspector instead, as does a failed capture and a long-press.
+  Playback shows one `layers` icon chip ("Use as reference",
   `MonitorReferencePlaybackChip` / `MonitorReferencePlaybackAction`) with one confirmation
   ("Replace reference?") when a reference is already saved.
 
@@ -195,11 +198,15 @@ Both platforms share one behaviour:
 
 - Copy comes from `MonitorReferenceCopy` (Swift and Kotlin twins, checked against
   `Fixtures/reference-copy.tsv`); the playback chip's words live in `MonitorPlaybackCopy`
-  (`Fixtures/playback-copy.tsv`). Options read Show reference, Mode, Reference side and Opacity;
-  the divider speaks "Reference divider" with a percent value.
+  (`Fixtures/playback-copy.tsv`). Options read Show reference, Mode (Blend, Split, Blink),
+  Reference side and Opacity, or Blink interval in Blink; the divider speaks "Reference divider"
+  with a percent value.
+- Blink (`MonitorReferenceBlink`) shows the reference at full opacity for one interval, then the
+  live picture for one, starting on the reference. The interval runs from 0.1 to 10 seconds in
+  tenths (default 1 second) and reads "1.0 s"; choosing Blink or a new interval restarts it.
 - A saved frame applies only while the live display aspect matches within 1.5 percent; an unknown
   live aspect is not compatible, and the inspector says the framing differs.
-- Saving from playback shows the reference; choosing a mode shows it too.
+- Saving from playback or from a first REF tap shows the reference; choosing a mode shows it too.
 - The inspector is one card, as the other inspectors are (`MonitorInspectorCard` /
   `MonitorOptionGroup`): the saved image fitted at its display aspect, at most 100 point/dp tall
   with 6 point/dp corners, then the save action, its status and the settings. A playback chip
