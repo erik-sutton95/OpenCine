@@ -142,7 +142,7 @@ private fun MonitorOperatorSettingsRows(
     val configuration = inputs.configuration
     val picture = inputs.picture
     when (tab) {
-        MonitorSettingsTab.LINK -> SettingsLink(configuration.link)
+        MonitorSettingsTab.LINK -> SettingsLink(configuration.link, configuration.feedback)
         MonitorSettingsTab.SHARING -> SettingsSharing(configuration.sharing, configuration.feedback, configuration.liveStream)
         MonitorSettingsTab.ASSIST -> when (picture) {
             is MonitorOperatorPictureSettings.Deployed -> AssistRows(picture.model, picture.state, picture.app, onOpenLut)

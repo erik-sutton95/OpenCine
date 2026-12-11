@@ -285,6 +285,32 @@ final class MonitorSettingsCompositionTests: XCTestCase {
     /// the common Controls copy, and Help & Feedback over the shell's report and diagnostics.
     /// A2-78: one Processing card on the Link tab, after the connection and before the saved
     /// setups: the feed upscaler with the shared help, then the host's own processing rows.
+    /// #464: the Link Speed card follows the connection facts only when the host offers it, and
+    /// its value reads the same on every app.
+    func testLinkSpeedCardIsOptionalAndFollowsTheConnection() {
+        var tests = 0
+        let speed = MonitorSettingsLinkSpeedSource(
+            readout: "40 MB/s · USB 2 · peak 61 MB/s", isTesting: false, canTest: true) { tests += 1 }
+        let configured = Configuration(safeArea: EdgeInsets(), phase: "SIMULATED phase", isLive: false,
+            close: {}, disconnect: {}, feedback: {}, link: link.withLinkSpeed(speed),
+            assist: .init(state: assist, switches: [], panels: nil),
+            controls: .init(recordConfirmation: binding, haptics: .init(value: binding, help: ""),
+                keepAwake: .init(value: binding, help: "")))
+        XCTAssertEqual(configured.rows(.link, library: false), [.linkHealth, .connection, .linkSpeed, .savedCameras])
+        XCTAssertEqual(typed(support: nil, information: nil).rows(.link, library: false),
+            [.linkHealth, .connection, .savedCameras])
+        XCTAssertEqual(speed.value, "40 MB/s · USB 2 · peak 61 MB/s")
+        speed.test()
+        XCTAssertEqual(tests, 1)
+        XCTAssertEqual(MonitorSettingsLinkSpeedSource(readout: nil, isTesting: false, canTest: true) {}.value,
+            "Not measured")
+        XCTAssertEqual(MonitorSettingsLinkSpeedSource(readout: "SIMULATED", isTesting: true, canTest: true) {}.value,
+            "Testing…")
+        XCTAssertEqual(MonitorSettingsLinkSpeedSource(readout: "SIMULATED", status: "No clip on the card to read.",
+            isTesting: false, canTest: true) {}.value, "No clip on the card to read.")
+        XCTAssertTrue(MonitorSettingsLinkSpeedSource.help.contains("session peak"))
+    }
+
     func testProcessingIsOneCardWithTheSharedUpscalerHelpBeforeTheSavedSetups() throws {
         var chosen = MonitorUpscaler.lanczos
         let hostRow = MonitorSettingsSourceProperty(id: "processing.host", title: "SIMULATED host processing",

@@ -344,6 +344,7 @@ func MonitorPlaybackPresentationSource.delivery(record: OpenCineAppKit.MonitorMe
 func MonitorPlaybackPresentationSource.makeOwner() -> OpenCineAppKit.MonitorOperatorMediaModel<Self.Payload, Self.Look>
 func MonitorPlaybackPresentationSource.operations(owner: OpenCineAppKit.MonitorOperatorMediaModel<Self.Payload, Self.Look>) -> OpenCineAppKit.MonitorOperatorPlaybackOperations<Self.Payload, Self.Look>
 func MonitorPlaybackPresentationSource.values(record: OpenCineAppKit.MonitorMediaRecord<Self.Payload>, owner: OpenCineAppKit.MonitorOperatorMediaModel<Self.Payload, Self.Look>) -> OpenCineMedia.MonitorPlaybackSourceValues
+func MonitorSettingsLinkSource.withLinkSpeed(_: MonitorSettingsLinkSpeedSource?) -> MonitorSettingsLinkSource
 func MonitorZebraPaint.swatch(_: Palette.Type)<Palette where Palette : LiveChromePalette> -> SwiftUI.Color
 func MonitorZoomPresetRamp.factor(at: Foundation.TimeInterval) -> Swift.Double
 func MonitorZoomPresetRamp.isFinished(at: Foundation.TimeInterval) -> Swift.Bool
@@ -593,6 +594,7 @@ init MonitorSettingsJoystickSource(size: MonitorUI.MonitorMotionChoiceSetting, i
 init MonitorSettingsLinkHealthCard(isLive: Swift.Bool, signalBars: Swift.Int?)
 init MonitorSettingsLinkSource(transport: Swift.String, transportHelp: Swift.String, phase: Swift.String, phaseHelp: Swift.String, network: Swift.String?, networkHelp: Swift.String, signalBars: Swift.Int?)
 init MonitorSettingsLinkSource(transport: Swift.String, transportHelp: Swift.String, phase: Swift.String, phaseHelp: Swift.String, network: Swift.String?, networkHelp: Swift.String, signalBars: Swift.Int?, saved: [MonitorUI.MonitorSavedCameraSummary], savedHelp: Swift.String, processing: MonitorSettingsProcessingSource?, sourceGroups: [MonitorUI.MonitorSettingsSourceGroup], healthScore: Swift.Int?, healthCaption: Swift.String?)
+init MonitorSettingsLinkSpeedSource(readout: Swift.String?, status: Swift.String?, isTesting: Swift.Bool, canTest: Swift.Bool, test: () -> Swift.Void)
 init MonitorSettingsMotionSource(sensitivity: MonitorUI.MonitorMotionIntegerSetting?, headTracking: MonitorUI.MonitorMotionToggleSetting?, joystick: MonitorSettingsJoystickSource?, controller: MonitorUI.MonitorMotionChoiceSetting?, controllerStatus: Swift.String, controllerHelp: Swift.String)
 init MonitorSettingsProcessingSource(upscaler: SwiftUI.Binding<OpenCineApple.MonitorUpscaler>, supported: [OpenCineApple.MonitorUpscaler], feedback: () -> Swift.Void, rows: [MonitorUI.MonitorSettingsSourceProperty])
 init MonitorSettingsSharingSource(enabled: Swift.Bool, unavailableHelp: Swift.String?, sharing: SwiftUI.Binding<Swift.Bool>, passcode: SwiftUI.Binding<Swift.String>, controlRequests: SwiftUI.Binding<Swift.Bool>, priority: SwiftUI.Binding<Swift.Int>, help: MonitorUI.MonitorFeedSharingHelp, browseHelp: Swift.String, browse: () -> Swift.Void, passcodeChanged: (Swift.String) -> Swift.Void, joinCode: (() -> SwiftUI.AnyView)?, additionalGroups: [MonitorUI.MonitorSettingsSourceGroup])
@@ -1470,6 +1472,7 @@ static let MonitorSettingsCopy.virtualJoystickResponse: Swift.String
 static let MonitorSettingsCopy.virtualJoystickSize: Swift.String
 static let MonitorSettingsCopy.watcherPasscode: Swift.String
 static let MonitorSettingsDisplaySource.commonSections: Swift.Set<OpenCineAppKit.MonitorDisplayChrome.Section>
+static let MonitorSettingsLinkSpeedSource.help: Swift.String
 static let MonitorSettingsToggle.rawVideoHelp: Swift.String
 static let MonitorZoomPresetRamp.interval: Foundation.TimeInterval
 static let NDAssist.accessibilityTitle: Swift.String
@@ -1804,6 +1807,7 @@ struct MonitorSettingsGyroSource
 struct MonitorSettingsJoystickSource
 struct MonitorSettingsLinkHealthCard: Sendable, View
 struct MonitorSettingsLinkSource
+struct MonitorSettingsLinkSpeedSource
 struct MonitorSettingsMotionSource
 struct MonitorSettingsProcessingSource
 struct MonitorSettingsSharingSource
@@ -2361,6 +2365,7 @@ var MonitorScopeOverlay.body: some SwiftUI.View
 var MonitorScopeOverlays.body: some SwiftUI.View
 var MonitorSettingsDocument.id: Swift.String
 var MonitorSettingsLinkHealthCard.body: some SwiftUI.View
+var MonitorSettingsLinkSpeedSource.value: Swift.String
 var MonitorWatcherChrome.body: some SwiftUI.View
 var MonitorWatcherControlKey.body: some SwiftUI.View
 var MonitorWatcherLiveBrand.zoomLabelCeiling: ([Swift.Int]) -> Swift.Double?

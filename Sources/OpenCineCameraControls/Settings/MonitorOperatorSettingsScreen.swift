@@ -195,7 +195,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
     /// The one renderer: each row kind draws from its own domain value.
     @ViewBuilder private func row(_ row: MonitorSettingsRow, _ source: MonitorOperatorSettingsConfiguration<Looks>) -> some View {
         switch row {
-        case .linkHealth, .connection, .processing, .savedCameras, .sourceGroups: linkRow(row, source)
+        case .linkHealth, .connection, .linkSpeed, .processing, .savedCameras, .sourceGroups: linkRow(row, source)
         case .sharingUnavailable, .sharing, .watchers, .watchFeed:
             if let sharing = source.sharing { sharingRow(row, sharing, feedback: source.feedback) }
         case .liveStream:
@@ -217,6 +217,8 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         case .connection:
             MonitorConnectionSettings(transport: link.transport, transportHelp: link.transportHelp,
                 phase: link.phase, phaseHelp: link.phaseHelp, network: link.network, networkHelp: link.networkHelp)
+        case .linkSpeed:
+            if let speed = link.linkSpeed { MonitorSettingsLinkSpeedCard(source: speed, feedback: source.feedback) }
         case .processing:
             if let group = link.processing?.group { MonitorSettingsSourceGroups(groups: [group]) }
         case .savedCameras:
@@ -686,6 +688,32 @@ struct MonitorSettingsGyroCard: View {
                         MonitorSettingsActionPill(title: "Configure", action: configureMount)
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Link Speed: the card read speed readout and the Test Link Speed button (#464).
+private struct MonitorSettingsLinkSpeedCard: View {
+    let source: MonitorSettingsLinkSpeedSource
+    let feedback: () -> Void
+    var body: some View {
+        MonitorSettingsRowCard(title: "Link Speed") {
+            MonitorSettingsInlineRow(title: "Card Read Speed", help: MonitorSettingsLinkSpeedSource.help,
+                showTopDivider: false) {
+                MonitorSettingsValueText(value: source.value).accessibilityIdentifier("monitor.link.readSpeed")
+            }
+            MonitorSettingsInlineRow(title: "Test Link Speed") {
+                Button {
+                    feedback()
+                    source.test()
+                } label: {
+                    Text(source.isTesting ? "Testing…" : "Test").font(MonitorTheme.font(13, weight: .semibold))
+                        .foregroundStyle(MonitorTheme.accent)
+                }
+                .buttonStyle(MonitorSettingsButtonStyle())
+                .disabled(source.isTesting || !source.canTest)
+                .accessibilityIdentifier("monitor.link.testSpeed")
             }
         }
     }
