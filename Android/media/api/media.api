@@ -3724,6 +3724,23 @@ public final class com/opencapture/opencine/media/MonitorTimecodeFormat {
 	public final fun placeholder (Z)Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/media/MonitorTrafficLightsDisplay : java/lang/Enum {
+	public static final field BOTH Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay$Companion;
+	public static final field LIGHTS Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
+	public static final field POSTS Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getShowsLights ()Z
+	public final fun getShowsPosts ()Z
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
+}
+
+public final class com/opencapture/opencine/media/MonitorTrafficLightsDisplay$Companion {
+	public final fun fromPersisted (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
+}
+
 public final class com/opencapture/opencine/media/MonitorTransfer : java/lang/Enum {
 	public static final field Companion Lcom/opencapture/opencine/media/MonitorTransfer$Companion;
 	public static final field DLOG Lcom/opencapture/opencine/media/MonitorTransfer;
@@ -3801,6 +3818,25 @@ public final class com/opencapture/opencine/media/MonitorZebraMaskPolicy$Highlig
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorZebraMaskPolicy$HighlightMeasure;
 	public static fun values ()[Lcom/opencapture/opencine/media/MonitorZebraMaskPolicy$HighlightMeasure;
+}
+
+public final class com/opencapture/opencine/media/MonitorZebraMidtoneTarget : java/lang/Enum {
+	public static final field Companion Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget$Companion;
+	public static final field LEVEL Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
+	public static final field MIDDLE_GRAY Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
+	public final fun getDefaultPaint ()Lcom/opencapture/opencine/media/MonitorZebraPaint;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun monitorIRE (DD)D
+	public final fun paint (Lcom/opencapture/opencine/media/MonitorZebraPaint;)Lcom/opencapture/opencine/media/MonitorZebraPaint;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
+	public static fun values ()[Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
+}
+
+public final class com/opencapture/opencine/media/MonitorZebraMidtoneTarget$Companion {
+	public final fun fromPersisted (Ljava/lang/String;)Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
+	public final fun middleGrayIRE (Lcom/opencapture/opencine/media/MonitorTransfer;Ljava/lang/Integer;Lcom/opencapture/opencine/media/ScopeClipSource;)D
+	public static synthetic fun middleGrayIRE$default (Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget$Companion;Lcom/opencapture/opencine/media/MonitorTransfer;Ljava/lang/Integer;Lcom/opencapture/opencine/media/ScopeClipSource;ILjava/lang/Object;)D
 }
 
 public final class com/opencapture/opencine/media/MonitorZebraPaint : java/lang/Enum {

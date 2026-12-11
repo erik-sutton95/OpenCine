@@ -182,6 +182,8 @@ public struct MonitorOperatorAssistMenu<Looks: MonitorLookProvider, Palette: Liv
             if transfer == nil {
                 Text("Encoded code percentage. Source calibration unavailable.")
                     .font(MonitorTheme.font(11)).foregroundStyle(MonitorTheme.faint)
+                // The plate opacity is shared by every scope, so it stays reachable here (#469).
+                MonitorScopeOpacityRow(opacity: assist.scopeOpacityBinding, feedback: { haptics.selection() })
             } else if let stores { HistogramAssist.longPressMenu(assist: assist, stores: stores, haptics: haptics) }
         case .vectorscope: if let stores { VectorscopeAssist.longPressMenu(assist: assist, stores: stores, haptics: haptics) }
         case .trafficLights: if let stores { TrafficLightsAssist.longPressMenu(assist: assist, stores: stores, haptics: haptics) }

@@ -1,8 +1,9 @@
 # Golden vectors for the Nikon picker ladders, shared by both shells.
 #
-# Swift owns them in `Sources/OpenCineNikon/NikonPickerLadders.swift` (plus `WhiteBalanceTint`);
-# Kotlin re-implements them in `Android/nikon` (`ShutterPickerPolicy`, `FocusPickerPolicy`,
-# `StillPickerLadders`, `WhiteBalanceTint`). Nothing links the two, so both test suites read this
+# Swift owns them in `Sources/OpenCineNikon/NikonPickerLadders.swift` (plus `WhiteBalanceTint`,
+# `NikonMovieAutofocus` and `NikonTouchFocusStyle`); Kotlin re-implements them in `Android/nikon`
+# (`ShutterPickerPolicy`, `FocusPickerPolicy`, `StillPickerLadders`, `WhiteBalanceTint`,
+# `NikonMovieAutofocus`, `TouchFocusStyle`). Nothing links the two, so both test suites read this
 # file and a ladder edited on one side only fails a test instead of drifting.
 #
 # Rows (tab separated):
@@ -19,6 +20,13 @@ ladder	focus.subject	Auto	People	Animal	Bird	Vehicle	Airplane
 base	focus.afMode	AF-F
 base	focus.area	Single
 base	focus.subject	Auto
+ladder	focus.afSpeed	-5	-4	-3	-2	-1	0	+1	+2	+3	+4	+5
+ladder	focus.afSpeedApply	Always	REC only
+ladder	focus.afTracking	1	2	3	4	5	6	7
+ladder	focus.touchStyle	Auto	Instant	Cinematic
+base	focus.afSpeed	0
+base	focus.afSpeedApply	Always
+base	focus.afTracking	4
 ladder	still.iso	100	125	160	200	250	320	400	500	640	800	1000	1250	1600	2000	2500	3200	4000	5000	6400	8000	10000	12800	16000	20000	25600	32000	40000	51200
 ladder	still.shutter	30s	15s	8s	4s	2s	1s	1/2	1/4	1/8	1/15	1/30	1/60	1/125	1/200	1/250	1/500	1/1000	1/2000	1/4000	1/8000	Bulb
 ladder	still.iris	f/1.2	f/1.4	f/1.8	f/2.0	f/2.2	f/2.5	f/2.8	f/3.2	f/3.5	f/4.0	f/4.5	f/5.0	f/5.6	f/6.3	f/7.1	f/8.0	f/9.0	f/10.0	f/11.0	f/13.0	f/14.0	f/16.0	f/18.0	f/20.0	f/22.0

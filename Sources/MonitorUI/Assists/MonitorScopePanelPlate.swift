@@ -5,10 +5,15 @@ public struct MonitorScopePanelPlate<Content: View>: View {
     let title: String
     let chip: String
     let size: CGSize
+    let opacity: Double
     @ViewBuilder var content: () -> Content
 
-    public init(title: String, chip: String, size: CGSize, @ViewBuilder content: @escaping () -> Content) {
-        self.title = title; self.chip = chip; self.size = size; self.content = content
+    /// `opacity` is the operator's scope opacity (#469): it fades the glass plate only; the
+    /// plot and title keep full strength. 1 draws the plate as before.
+    public init(title: String, chip: String, size: CGSize, opacity: Double = 1,
+        @ViewBuilder content: @escaping () -> Content) {
+        self.title = title; self.chip = chip; self.size = size; self.opacity = opacity
+        self.content = content
     }
     public var body: some View {
         ZStack(alignment: .topLeading) {
@@ -33,7 +38,8 @@ public struct MonitorScopePanelPlate<Content: View>: View {
         .frame(width: size.width, height: size.height)
         .compositingGroup()
         .monitorGlass(
-            in: RoundedRectangle(cornerRadius: 10, style: .continuous), density: .scope
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous), density: .scope,
+            opacity: opacity
         )
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .shadow(color: .black.opacity(0.34), radius: 11, y: 8)

@@ -62,7 +62,7 @@ fun AssistInspectorScopePreview(tool: MonitorAssistTool, state: MonitorAssistSta
         when (tool) {
             MonitorAssistTool.WAVE -> WaveformPanel(state, transfer, Modifier.fillMaxSize(), bundle)
             MonitorAssistTool.PARADE -> ParadePanel(state, transfer, Modifier.fillMaxSize(), bundle)
-            MonitorAssistTool.HISTO -> HistogramPanel(state, Modifier.fillMaxSize(), bundle)
+            MonitorAssistTool.HISTO -> HistogramPanel(state, Modifier.fillMaxSize(), bundle, transfer)
             MonitorAssistTool.VECTOR -> VectorscopePanel(state, Modifier.fillMaxSize(), bundle)
             MonitorAssistTool.LIGHTS -> TrafficLightsPanel(state, Modifier.fillMaxSize(), bundle)
             else -> Unit
