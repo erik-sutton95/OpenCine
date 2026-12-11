@@ -51,6 +51,9 @@ import PackageDescription
 // 14; everything builds at 13). iOS 17 and watchOS 10 are unchanged.
 let package = Package(
     name: "OpenCine",
+    // String Catalogs (Sources/<Module>/Resources/Localizable.xcstrings) are written in English;
+    // scripts/sync-string-catalogs.sh keeps their keys in step with the sources (S13-001).
+    defaultLocalization: "en",
     platforms: [.iOS(.v17), .macOS(.v13), .watchOS(.v10)],
     products: [
         // Core area (docs/core/README.md).
@@ -203,7 +206,8 @@ let package = Package(
         .target(name: "MonitorPresentation", dependencies: ["OpenCineMedia"]),
         .target(
             name: "MonitorUI", dependencies: ["MonitorPresentation", "OpenCineMedia"],
-            resources: [.process("Resources/Fonts"), .copy("Resources/Icons"), .copy("Resources/Legal")]
+            resources: [.process("Resources/Fonts"), .copy("Resources/Icons"), .copy("Resources/Legal"),
+                .process("Resources/Localizable.xcstrings")]
         ),
         .testTarget(name: "MonitorPresentationTests", dependencies: ["MonitorPresentation"]),
         // Native view tests: iOS only (xcodebuild on a simulator); empty under macOS `swift test`.
