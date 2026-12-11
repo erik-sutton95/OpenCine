@@ -59,11 +59,26 @@ fun MonitorMovableScopePanel(
     chip: Boolean = false,
     /** Chrome rects in [canvas] pixels the panel keeps clear of, at rest and while dragged. */
     obstacles: List<MonitorScopeRect> = emptyList(),
+    /**
+     * The operator's scope opacity (#469): fades the glass plate and its shadow only; [content]
+     * keeps full strength. 1 draws the plate as before.
+     */
+    plateAlpha: Float = 1f,
+    /**
+     * A resizable scope's size reset (#469). With [onScale], it adds a double-tap that calls this
+     * and a two-finger pinch that scales within the corner grip's range. Panels without it (ND,
+     * LIGHTS, FALSE, AUDIO) keep only the corner grip.
+     */
+    onResetScale: (() -> Unit)? = null,
     content: @Composable (MonitorScopeSize) -> Unit,
 ) {
     val density = LocalDensity.current
     val preferred = MonitorScopePanelMath.panelSize(base, scale)
     val resizable = onScale != null
+    val sizeGestures = resizable && onResetScale != null
+    val onScaleState = rememberUpdatedState(onScale)
+    val onResetScaleState = rememberUpdatedState(onResetScale)
+    val plateFade = if (plateAlpha.isNaN()) 1f else plateAlpha.coerceIn(0f, 1f)
     val gripPx = if (resizable) with(density) { MonitorScopePanelMath.gripPadDp.dp.toPx() } else 0f
     val minimumHit = with(density) { MonitorScopePanelMath.MIN_GRIP_HIT_DP.dp.toPx() }
     val usable = placementBounds.width >= minimumHit && placementBounds.height >= minimumHit
@@ -80,6 +95,7 @@ fun MonitorMovableScopePanel(
     var session by remember(identity) { mutableStateOf<MonitorScopePoint?>(null) }
     var origin by remember { mutableStateOf<MonitorScopePoint?>(null) }
     var resizeOrigin by remember { mutableStateOf<Double?>(null) }
+    var pinchOrigin by remember { mutableStateOf<Double?>(null) }
     var active by remember { mutableStateOf(false) }
     var panelCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var gripCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -134,13 +150,13 @@ fun MonitorMovableScopePanel(
                     elevation = 16.dp,
                     shape = plateShape,
                     clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.34f),
-                    spotColor = Color.Black.copy(alpha = 0.34f),
+                    ambientColor = Color.Black.copy(alpha = 0.34f * plateFade),
+                    spotColor = Color.Black.copy(alpha = 0.34f * plateFade),
                 )
                 .clip(plateShape)
-                .then(if (fillPlate) Modifier.monitorMaterial(MonitorMaterial.Scope, plateShape) else Modifier)
+                .then(if (fillPlate) Modifier.monitorMaterial(MonitorMaterial.Scope, plateShape, plateFade) else Modifier)
                 .onGloballyPositioned { panelCoords = it }
-                .pointerInput(identity, enabled, base, canvas, placementBounds, density.density) {
+                .pointerInput(identity, enabled, base, canvas, placementBounds, density.density, sizeGestures) {
                     detectMonitorPanelDrag(
                         holdMs = 300L,
                         enabled = enabled,
@@ -182,6 +198,27 @@ fun MonitorMovableScopePanel(
                             active = false
                         },
                         toRoot = { local -> panelCoords?.localToRoot(local) ?: local },
+                        onDoubleTap = if (sizeGestures) {
+                            {
+                                onConfirm()
+                                onResetScaleState.value?.invoke()
+                            }
+                        } else null,
+                        onPinchStart = {
+                            pinchOrigin = scaleState.value
+                            active = true
+                            onConfirm()
+                        },
+                        onPinch = if (sizeGestures) {
+                            { ratio ->
+                                onScaleState.value?.invoke(
+                                    MonitorScopePanelMath.pinchedScale(pinchOrigin ?: scaleState.value, ratio))
+                            }
+                        } else null,
+                        onPinchEnd = {
+                            pinchOrigin = null
+                            active = false
+                        },
                     )
                 },
         ) {

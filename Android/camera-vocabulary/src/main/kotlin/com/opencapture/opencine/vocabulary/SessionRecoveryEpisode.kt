@@ -33,6 +33,13 @@ import kotlinx.coroutines.yield
  * [resume]: while paused no attempt dials, an attempt that failed during a pause does not count,
  * and the total budget's clock stops. The held episode continues when the host resumes.
  *
+ * A body recording a movie refuses a new session until the take ends (Nikon MTP spec (ZR),
+ * section 6.2: OpenSession answers Access_Denied). The host reports that answer with
+ * [Observation.refusedWhileRecording]: the attempt does not count, the budget's clock stops, and the
+ * next attempt waits [SessionRecoveryPolicy.RECORDING_PROBE_MS], until the take ends and a session
+ * opens. [Observation.cameraRecording] (the record state when the link dropped) only selects the
+ * recording copy: a camera that never answers still ends at the operator.
+ *
  * Transport, decoders and presentation stay with the host behind [Port]. The episode and its port
  * are confined to [scope]'s dispatcher (the main thread in the apps); a port action that runs for
  * a retired attempt, or after the host lost the connection, cannot act for its successor.
@@ -81,7 +88,20 @@ class SessionRecoveryEpisode(
         val stage: Stage? = null,
         val sourceAtMs: Long? = null,
         val presentedAtMs: Long? = null,
-    )
+        /**
+         * The camera is recording as far as the host knows (its record state when the link
+         * dropped). The card says the take is still rolling; the retries are unchanged.
+         */
+        val cameraRecording: Boolean = false,
+        /**
+         * The body answered this attempt and refused a session because it is recording. The take
+         * is safe: the attempt does not count and the episode asks again slowly.
+         */
+        val refusedWhileRecording: Boolean = false,
+    ) {
+        /** The card's recording copy follows either reading. */
+        internal val rolling: Boolean get() = cameraRecording || refusedWhileRecording
+    }
 
     /** Everything the host renders: the card, the held-picture badge, the reconnect spinner. */
     data class Snapshot(
@@ -90,6 +110,11 @@ class SessionRecoveryEpisode(
         val holdsPicture: Boolean = false,
         val cardGraceElapsed: Boolean = false,
         val reconnecting: Boolean = false,
+        /**
+         * The camera is still rolling as far as the episode knows: the card shows the recording
+         * copy ([SessionRecoveryCopy]), and a refusal while recording holds the episode.
+         */
+        val cameraRecording: Boolean = false,
     )
 
     /** When the host retires native work: the drop, a failed attempt, a storm pause, the budget. */
@@ -132,6 +157,9 @@ class SessionRecoveryEpisode(
         internal var budgetLeftMs: Long = SessionRecoveryPolicy.AUTOMATIC_RECOVERY_BUDGET_MS
         internal var budgetSegmentStartMs: Long? = null
 
+        /** The body refused the last attempt because it is recording: the budget's clock stops. */
+        internal var recordingHold = false
+
         val isCurrent: Boolean get() = current === this
 
         /** Throws a [CancellationException] once this attempt is retired or lost the connection. */
@@ -143,7 +171,7 @@ class SessionRecoveryEpisode(
 
     private class Retired : CancellationException("session recovery attempt retired")
 
-    private enum class Outcome { RECOVERED, FAILED, SUPERSEDED }
+    private enum class Outcome { RECOVERED, FAILED, SUPERSEDED, REFUSED_WHILE_RECORDING }
 
     private val mutableSnapshot = MutableStateFlow(Snapshot())
     val snapshot: StateFlow<Snapshot> = mutableSnapshot.asStateFlow()
@@ -175,7 +203,8 @@ class SessionRecoveryEpisode(
         val attempt = Attempt(targetId, trigger, reason)
         generation += 1
         current = attempt
-        mutableSnapshot.value = Snapshot(targetId = targetId, holdsPicture = true)
+        mutableSnapshot.value =
+            Snapshot(targetId = targetId, holdsPicture = true, cameraRecording = context.cameraRecording)
         changed(mutableSnapshot.value)
         return try {
             cleanup(Cleanup.INITIAL_DROP, attempt)
@@ -253,7 +282,18 @@ class SessionRecoveryEpisode(
         if (!hostActive.value) return
         hostActive.value = false
         pauseEpoch += 1
-        val attempt = current ?: return
+        current?.let(::stopBudgetClock)
+    }
+
+    /** The host can reach the camera again: a paused episode dials and its budget clock runs. */
+    fun resume() {
+        if (hostActive.value) return
+        hostActive.value = true
+        current?.let(::startBudgetClock)
+    }
+
+    /** Stops the budget's clock and keeps what is left of it. */
+    private fun stopBudgetClock(attempt: Attempt) {
         val budget = attempt.budgetJob ?: return
         attempt.budgetJob = null
         budget.cancel()
@@ -263,13 +303,12 @@ class SessionRecoveryEpisode(
         attempt.budgetSegmentStartMs = null
     }
 
-    /** The host can reach the camera again: a paused episode dials and its budget clock runs. */
-    fun resume() {
-        if (hostActive.value) return
-        hostActive.value = true
-        val attempt = current ?: return
-        // A finished run (operator decision, storm pause) has no budget left to spend.
-        if (attempt.job == null || attempt.budgetJob != null) return
+    /**
+     * Runs the budget's clock again, unless the host is paused or the camera is still rolling. A
+     * finished run (operator decision, storm pause) has no budget left to spend.
+     */
+    private fun startBudgetClock(attempt: Attempt) {
+        if (!hostActive.value || attempt.recordingHold || attempt.job == null || attempt.budgetJob != null) return
         attempt.budgetJob = scope.launch { waitForBudget(attempt) }
     }
 
@@ -392,6 +431,7 @@ class SessionRecoveryEpisode(
                             holdsPicture = false,
                             reconnecting = false,
                             cardGraceElapsed = false,
+                            cameraRecording = false,
                         ),
                         attempt,
                     )
@@ -411,7 +451,27 @@ class SessionRecoveryEpisode(
                     )
                     return
                 }
+                Outcome.REFUSED_WHILE_RECORDING -> {
+                    // The take is safe and the body opens no session until it ends: hold the
+                    // budget and ask again at the slow cadence, without counting a failure.
+                    cleanup(Cleanup.FAILED_ATTEMPT, attempt)
+                    attempt.recordingHold = true
+                    stopBudgetClock(attempt)
+                    publish(mutableSnapshot.value.copy(reconnecting = false, cameraRecording = true), attempt)
+                    delay(SessionRecoveryPolicy.RECORDING_PROBE_MS)
+                    checkContinuation(attempt)
+                    continue
+                }
                 Outcome.FAILED -> Unit
+            }
+            if (attempt.recordingHold) {
+                // No longer refused for recording: the remaining budget runs again.
+                attempt.recordingHold = false
+                startBudgetClock(attempt)
+            }
+            val rolling = observe(attempt).rolling
+            if (mutableSnapshot.value.cameraRecording != rolling) {
+                publish(mutableSnapshot.value.copy(cameraRecording = rolling), attempt)
             }
             if (pauseEpoch != epoch || !hostActive.value) {
                 // The OS, not the camera, refused this attempt: retire it without counting.
@@ -440,6 +500,10 @@ class SessionRecoveryEpisode(
         checkContinuation(attempt)
     }
 
+    /** A failed or unadmitted attempt, unless the body refused it because it is recording. */
+    private fun failure(attempt: Attempt): Outcome =
+        if (observe(attempt).refusedWhileRecording) Outcome.REFUSED_WHILE_RECORDING else Outcome.FAILED
+
     private suspend fun runOneAttempt(attempt: Attempt): Outcome {
         checkContinuation(attempt)
         publish(mutableSnapshot.value.copy(reconnecting = true), attempt)
@@ -452,7 +516,7 @@ class SessionRecoveryEpisode(
                 false
             }
         checkContinuation(attempt)
-        if (!admitted) return Outcome.FAILED
+        if (!admitted) return failure(attempt)
         val started = now(attempt)
         val attemptEnds = started + attemptDeadline.attemptMs
         var stage = observe(attempt).stage
@@ -470,7 +534,9 @@ class SessionRecoveryEpisode(
             if (RecoveryPictureProof.isFresh(started, time, seen.presentedAtMs, seen.sourceAtMs)) {
                 return Outcome.RECOVERED
             }
-            if (seen.progress == Progress.FAILED) return Outcome.FAILED
+            if (seen.progress == Progress.FAILED) {
+                return if (seen.refusedWhileRecording) Outcome.REFUSED_WHILE_RECORDING else Outcome.FAILED
+            }
             delay(POLL_MS)
             checkContinuation(attempt)
         }

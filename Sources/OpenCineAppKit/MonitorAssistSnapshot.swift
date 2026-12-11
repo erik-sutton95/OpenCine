@@ -25,17 +25,24 @@ public struct MonitorAssistSnapshot: Codable {
     public var zebraMidtoneIRE: Double
     public var zebraHighlightColor: String
     public var zebraMidtoneColor: String
+    /// Optional so settings saved before the mid-grey target still decode (level).
+    public var zebraMidtoneTarget: String?
     public var desqueezeFactor: Double
     public var desqueezeCustom: Bool?
     public var desqueezeCustomFactor: Double?
     public var desqueezeHorizontal: Bool
     public var splitComparison: Bool
     public var splitVertical: Bool
+    /// Optional so settings saved before the draggable divider still decode (centered).
+    public var splitBoundary: Double?
     public var lutArmed: Bool
     public var lutExposureStops: Double?
     public var crushClipCompensation: Int?
     public var mirrorHorizontal: Bool?
     public var mirrorVertical: Bool?
+    /// Optional, and stored as the raw percent, so settings saved before the scope opacity
+    /// (or with a value this build does not know) still decode and show the plate at 100%.
+    public var scopeOpacity: Int?
 
     @available(macOS 14, *) @MainActor
     public init<Looks>(_ s: MonitorAssistState<Looks>) {
@@ -59,17 +66,20 @@ public struct MonitorAssistSnapshot: Codable {
         zebraMidtoneIRE = s.zebraMidtoneIRE
         zebraHighlightColor = s.zebraHighlightColor.rawValue
         zebraMidtoneColor = s.zebraMidtoneColor.rawValue
+        zebraMidtoneTarget = s.zebraMidtoneTarget.rawValue
         desqueezeCustom = s.desqueezeCustom
         desqueezeCustomFactor = s.desqueezeCustomFactor
         desqueezeFactor = s.desqueezeFactor
         desqueezeHorizontal = s.desqueezeHorizontal
         splitComparison = s.splitComparison
         splitVertical = s.splitVertical
+        splitBoundary = s.splitBoundary
         lutArmed = s.lutEnabled
         lutExposureStops = s.lutExposureStops
         crushClipCompensation = s.crushClipCompensation.rawValue
         mirrorHorizontal = s.mirrorHorizontal
         mirrorVertical = s.mirrorVertical
+        scopeOpacity = s.scopeOpacity.rawValue
     }
 
     @available(macOS 14, *) @MainActor
@@ -113,6 +123,8 @@ public struct MonitorAssistSnapshot: Codable {
         s.zebraMidtoneIRE = zebraMidtoneIRE
         s.zebraHighlightColor = MonitorZebraPaint(rawValue: zebraHighlightColor) ?? .white
         s.zebraMidtoneColor = MonitorZebraPaint(rawValue: zebraMidtoneColor) ?? .amber
+        s.zebraMidtoneTarget =
+            zebraMidtoneTarget.flatMap(MonitorZebraMidtoneTarget.init(rawValue:)) ?? .level
         s.desqueezeFactor = MonitorAnamorphicDesqueeze.snap(desqueezeFactor)
         s.desqueezeCustom =
             desqueezeCustom ?? (MonitorDesqueezePreset.matching(s.desqueezeFactor) == nil)
@@ -120,6 +132,7 @@ public struct MonitorAssistSnapshot: Codable {
         s.desqueezeHorizontal = desqueezeHorizontal
         s.splitComparison = splitComparison
         s.splitVertical = splitVertical
+        s.splitBoundary = splitBoundary ?? MonitorSplitComparison.centered
         if let stops = lutExposureStops {
             s.lutExposureStops = LUTExposureCompensation.snap(stops)
         }
@@ -131,5 +144,6 @@ public struct MonitorAssistSnapshot: Codable {
         s.lutEnabled = lutArmed
         s.mirrorHorizontal = mirrorHorizontal ?? true
         s.mirrorVertical = mirrorVertical ?? false
+        s.scopeOpacity = MonitorScopeOpacity.fromPersisted(scopeOpacity)
     }
 }

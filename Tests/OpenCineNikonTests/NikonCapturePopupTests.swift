@@ -151,6 +151,42 @@ import Testing
         #expect(iris.presentation.tabs[0].applyOnActivate)
     }
 
+    @Test func theMovieISODrumIsTheBodysListAndOnlyAZRMarksBases() {
+        let advertised = ["64", "100", "800", "6400", "102400"]
+        var popup = state(
+            .iso,
+            [
+                NikonLadderMode(
+                    index: 0, title: "Auto On", options: ISOPickerPolicy.unifiedOptions,
+                    current: "800", advertised: advertised),
+                NikonLadderMode(
+                    index: 1, title: "Auto Off", options: ISOPickerPolicy.unifiedOptions,
+                    current: "800", advertised: advertised),
+            ])
+        popup.codec = "H.265"
+        popup.cameraName = "Z 9"
+        #expect(popup.presentation.tabs.allSatisfy { $0.ladder.values == advertised })
+        #expect(popup.presentation.tabs.allSatisfy { $0.ladder.marked.isEmpty })
+        popup.cameraName = "ZR"
+        #expect(popup.presentation.tabs[1].ladder.marked == ["800", "6400"])
+    }
+
+    @Test func thePhotoISODrumIsTheBodysList() {
+        var popup = state(
+            .stillISO,
+            [
+                NikonLadderMode(
+                    index: 0, title: "Auto", options: StillPickerLadders.isoOptions,
+                    current: "3200", advertised: ["50", "3200", "204800"]),
+                NikonLadderMode(
+                    index: 1, title: "Manual", options: StillPickerLadders.isoOptions,
+                    current: "3200", advertised: ["50", "3200", "204800"]),
+            ])
+        popup.liveISO = 4000
+        #expect(popup.presentation.tabs[0].ladder.values == ["50", "3200", "4000", "204800"])
+        #expect(popup.presentation.tabs[1].ladder.values == ["50", "3200", "204800"])
+    }
+
     @Test func aBaseValueIsMarkedOnItsTab() {
         let popup = state(
             .settings,

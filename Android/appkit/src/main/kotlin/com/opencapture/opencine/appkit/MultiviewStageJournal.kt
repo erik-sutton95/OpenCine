@@ -45,15 +45,22 @@ public object MultiviewStageJournal {
         public val pendingReset: List<Camera>? = null,
         public val returnedToCameraWiFi: Boolean? = null,
         public val fill: Boolean? = null,
+        /**
+         * The cameras of the last stage that had any, kept for Reconnect last cameras while this
+         * stage's own [cameras] are still empty. Never reconnected without the operator.
+         */
+        public val remembered: List<Camera>? = null,
     ) {
         /**
          * The stage when it is safe to restore with [tileCount] tiles, else null. A stage needs a
-         * network unless it is only a cleanup ledger (no cameras, something left to reset).
+         * network unless it is only a ledger (no cameras; something left to reset, or remembered
+         * cameras). Remembered cameras that do not fit [tileCount] are dropped, not the stage.
          */
         public fun validated(tileCount: Int): Stage? {
             val cleanup = pendingReset.orEmpty()
+            val kept = remembered?.let { fitting(it, tileCount) }
             val valid = version == 1 &&
-                (ssid.isNotEmpty() || (cameras.isEmpty() && cleanup.isNotEmpty())) &&
+                (ssid.isNotEmpty() || (cameras.isEmpty() && (cleanup.isNotEmpty() || !kept.isNullOrEmpty()))) &&
                 cameras.size <= tileCount &&
                 focusedIndex in 0 until tileCount &&
                 cameras.map { it.slot }.toSet().size == cameras.size &&
@@ -61,7 +68,16 @@ public object MultiviewStageJournal {
                 cleanup.map { it.id }.toSet().size == cleanup.size &&
                 cleanup.all { it.name.isNotEmpty() } &&
                 cameras.all { it.slot in 0 until tileCount && it.name.isNotEmpty() }
-            return if (valid) this else null
+            return if (valid) copy(remembered = kept) else null
+        }
+    }
+
+    /** [cameras] that a stage of [tileCount] tiles can hold: named, in range, one per slot and id. */
+    internal fun fitting(cameras: List<Camera>, tileCount: Int): List<Camera> {
+        val slots = mutableSetOf<Int>()
+        val ids = mutableSetOf<String>()
+        return cameras.filter {
+            it.name.isNotEmpty() && it.slot in 0 until tileCount && slots.add(it.slot) && ids.add(it.id)
         }
     }
 
@@ -87,6 +103,7 @@ public object MultiviewStageJournal {
                 stage.pendingReset?.let { put("pendingReset", JSONArray(it.map(::encodeCamera))) }
                 stage.returnedToCameraWiFi?.let { put("returnedToCameraWiFi", it) }
                 stage.fill?.let { put("fill", it) }
+                stage.remembered?.let { put("remembered", JSONArray(it.map(::encodeCamera))) }
             }
             .toString()
 
@@ -104,6 +121,7 @@ public object MultiviewStageJournal {
                 pendingReset = json.optJSONArray("pendingReset")?.let(::cameras),
                 returnedToCameraWiFi = if (json.has("returnedToCameraWiFi")) json.getBoolean("returnedToCameraWiFi") else null,
                 fill = if (json.has("fill")) json.getBoolean("fill") else null,
+                remembered = json.optJSONArray("remembered")?.let(::cameras),
             )
         }.getOrNull()
 

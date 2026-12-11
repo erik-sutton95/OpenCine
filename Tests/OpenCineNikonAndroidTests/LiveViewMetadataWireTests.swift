@@ -43,6 +43,22 @@ struct LiveViewMetadataWireTests {
         #expect(wire.boxes == [3_024, 1_700, 800, 600, 2_900, 1_400, 180, 180])
     }
 
+    @Test func focusWireFoldsTheDrivingStatusIntoTheResult() {
+        func wire(_ result: PTPLiveViewFocusInfo.FocusResult, driving: Bool?) -> Int32 {
+            LiveViewFocusWire(
+                focus: PTPLiveViewFocusInfo(
+                    coordinateWidth: 6_048, coordinateHeight: 3_400, focusResult: result,
+                    subjectDetectionActive: false, selectedBoxIndex: nil,
+                    boxes: [PTPLiveViewAFBox(centerX: 3_024, centerY: 1_700, width: 800, height: 600)],
+                    focusDriving: driving)
+            ).result
+        }
+        // Kotlin reads bits 0-1 as the result, bit 2 as "driving known" and bit 3 as driving.
+        #expect(wire(.focused, driving: nil) == 2)
+        #expect(wire(.notFocused, driving: true) == 1 | 0b1100)
+        #expect(wire(.focused, driving: false) == 2 | 0b0100)
+    }
+
     @Test func levelWireSendsSignedCameraAngles() {
         let wire = LiveViewLevelWire(
             level: PTPLevelAngles(roll: 359.5, pitch: 270, yaw: 180))

@@ -148,6 +148,26 @@ import Testing
         model.retire()
     }
 
+    /// The operator learns the clear worked: Settings states the space freed, in the same words
+    /// on every app and platform, once the cache is counted again.
+    @Test func successfulClearStatesTheSpaceItFreed() async {
+        guard #available(macOS 14, *) else { return }
+        let model = MonitorSettingsCacheModel(), io = SettingsCacheIO()
+        model.refresh(io.source(.init(namespace: "original-cache", source: UUID())))
+        #expect(await settled { io.counts.count == 1 })
+        io.counts[0].continuation.resume(returning: 2_400_000_000)
+        #expect(await settled { model.bytes == 2_400_000_000 })
+        model.requestClear(); model.clear()
+        #expect(await settled { io.clears.count == 1 })
+        io.clears[0].continuation.resume()
+        #expect(await settled { io.counts.count == 2 })
+        #expect(model.clearSummary == nil)
+        io.counts[1].continuation.resume(returning: 150_000_000)
+        #expect(await settled { model.bytes == 150_000_000 })
+        #expect(model.clearSummary == "Removed 2.25 GB of offline media.")
+        model.retire()
+    }
+
     /// A2-58: delivery exports count toward Settings storage and clear with the cache.
     @Test func anAddedStoreIsCountedAndClearedWithTheCache() async {
         guard #available(macOS 14, *) else { return }
