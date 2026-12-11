@@ -16,8 +16,10 @@ public enum PTPDataPhase: UInt32, Sendable {
 /// PTP operation codes used by OpenZCine.
 ///
 /// Case names mirror their libgphoto2 symbols (`PTP_OC_*` / `PTP_OC_NIKON_*` in `camlibs/ptp2/
-/// ptp.h`); see `docs/nikon-mtp.md` for the sourcing policy. Codes absent from libgphoto2 are
-/// tagged `[ZR-only · verify-on-HW]` until confirmed against the camera.
+/// ptp.h`); see OpenZCine `docs/nikon-mtp.md` for the sourcing policy. A code or rule taken from
+/// the Nikon MTP specifications is cited as `Nikon MTP spec (<body>)`; what Nikon material is used
+/// and never committed is stated in `docs/nikon/README.md`. Codes absent from libgphoto2 are tagged
+/// `[ZR-only · verify-on-HW]` until confirmed against the camera.
 public enum PTPOperationCode: UInt16, Sendable {
     // Session (PIMA 15740).
     case getDeviceInfo = 0x1001
@@ -90,10 +92,16 @@ public enum PTPOperationCode: UInt16, Sendable {
     case startMovieRecInCard = 0x920A  // no parameters, no data phase
     case endMovieRec = 0x920B  // no parameters, no data phase
     case getLiveViewImageEx = 0x9428
+    /// UINT32 largest LiveViewObject for the current size and compression; no parameters.
+    /// Nikon MTP spec (ZR). Read only by the capability scan.
+    case getLiveViewCompressedSize = 0x9423
     case changeAfArea = 0x9205  // p1 x, p2 y — moves the live-view AF area
     case afDrive = 0x90C1
     case afDriveCancel = 0x9206
     case mfDrive = 0x9204
+    /// Starts or stops a power zoom lens (Nikon MTP spec): p1 1 start / 0 stop, p2 1 wide /
+    /// 2 tele, p3 speed 0 to 10. No data phase. OK whenever a PZ lens is mounted, moving or not.
+    case powerZoomDrive = 0x9464
     case endTracking = 0x9425  // [ZR-only · verify-on-HW]
     case changeAELock = 0x9426
     case deviceReady = 0x90C8
@@ -118,6 +126,9 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case liveViewProhibitionCondition = 0xD1A4
     case liveViewImageSize = 0xD1AC
     case liveViewImageCompression = 0xD1BC
+    /// Focus Punch (`NikonFocusPunch`): UINT16 enumeration, the camera magnifier's zoom-area width;
+    /// 0 is the entire display. Values differ per body and display (Nikon MTP spec).
+    case liveViewZoomArea = 0xD1BD
     case movieRecProhibitionCondition = 0xD0A4
     case movieRecordScreenSize = 0xD0A0
     case movieFileType = 0xD0AF
@@ -137,6 +148,9 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case movieISOSensitivity = 0x0001_D09E  // [ZR-only · verify-on-HW]
     case movieShutterMode = 0x0001_D074  // UINT8: 1 speed, 2 angle [ZR-only · verify-on-HW]
     case movieTVLockSetting = 0x0001_D00F  // movie shutter speed/angle lock
+    /// Video menu Hi-Res Zoom (UINT8: 0 off, 1 on). Not settable during a take; refused in some
+    /// formats (Nikon MTP spec).
+    case hiResZoom = 0x0001_D033
     case movieShutterSpeed = 0xD1A8
     case movieShutterAngle = 0x0001_D075  // [ZR-only · verify-on-HW]
     case movieFNumber = 0xD1A9
@@ -162,6 +176,8 @@ public enum PTPPropertyCode: UInt32, Sendable {
     // session when drifted — see `CameraClockSync` for the whole policy.
     case dateTime = 0x5011
     case lensID = 0xD0E0
+    /// Mounted Z lens facts (UINT64 bitfield, read-only, Nikon MTP spec): bit 8 power zoom.
+    case lensTypeML = 0xD0E7
     case lensFocalMin = 0xD0E3
     case lensFocalMax = 0xD0E4
     case lensApertureMin = 0xD0E5
@@ -180,6 +196,11 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case movieFocusMeteringMode = 0xD1F8  // libgphoto2 names this `MovieAfAreaMode`
     case afSubjectDetection = 0x0001_D005
     case movieAFSubjectDetection = 0x0001_D006
+    // Movie AF speed and tracking (custom settings). Nikon MTP spec: same codes, types and ranges
+    // on every Z body; none can be written during video recording. See `NikonMovieAutofocus`.
+    case movieAFSpeed = 0xD17C  // INT8 range: -5 slow to +5 fast, default 0
+    case movieAFSpeedWhenToApply = 0xD17D  // UINT8: 0 always, 1 only while recording
+    case movieAFTrackingSensitivity = 0xD17E  // UINT8 range: 1 high to 7 low, default 4
 
     // Audio + stabilisation. Value tables are app-decoded. [verify-on-HW]
     case movMicrophone = 0xD0A2
@@ -193,6 +214,14 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case electronicVR = 0xD314
     case electronicFrontCurtainShutter = 0xD20D  // stills-only; not polled
     case movieVibrationReduction = 0xD1F9
+
+    // Timecode: the video recording menu's "Time codes". Nikon MTP spec (ZR, Z9, Z8, Z6III, Zf and
+    // the older Z bodies except the Z50); none can be set during video recording, and the last
+    // three are refused while recording timecode is off. See `NikonTimecodeSettings`.
+    case recordTimeCodes = 0xD1FB  // UINT8: 0 off, 1 on, 2 on with HDMI output
+    case countUpMethod = 0xD1FC  // UINT8: 0 Rec Run, 1 Free Run
+    case timeCodeOrigin = 0xD1FD  // AUINT8 [mode, hour, minute, second, frame]
+    case dropFrame = 0xD1FE  // UINT8: 0 off, 1 on
 
     // Still / photo-mode controls (cross-body Z-series). Polled when
     // `LiveViewSelector` reports photo mode; movie-path props stay preferred in video.
@@ -210,9 +239,18 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case exposureTime = 0x500D
     case exposureIndex = 0x500F
     case exposureBiasCompensation = 0x5010
+    /// Video exposure compensation (`MovieExposureBiasCompensation`, INT16 EV x 1000, +3 to -3 EV).
+    /// Photo uses 0x5010; the ZR refuses each on the other side (Nikon MTP spec (ZR)).
+    case movieExposureBiasCompensation = 0xD1AB
+    /// The body's exposure step (`ExposureEVStep`, UINT8): 2 = 1/3, 3 = 1/2, 6 = 1 step with 1/3
+    /// step compensation (Nikon MTP spec (ZR)).
+    case exposureEVStep = 0xD056
     /// Release / drive mode (`PTP_DPC_StillCaptureMode`).
     case stillCaptureMode = 0x5013
     case burstNumber = 0x5018
+    /// The stills AF-area mode on first-generation bodies (Z 5, Z 6, Z 7, Z 50), the standard
+    /// `FocusMeteringMode` (UINT16). Later bodies use `stillFocusMeteringMode` (0xD05D) instead.
+    case focusMeteringMode = 0x501C
     case stillFocusMode = 0xD061
     case stillFocusMeteringMode = 0xD05D
     case stillISOAutoControl = 0xD054
@@ -227,6 +265,17 @@ public enum PTPPropertyCode: UInt32, Sendable {
     case primarySlot = 0xD156
     /// Card slot the body is writing now (`ActiveSlot`). [verify-on-HW]
     case activeSlot = 0xD1F2
+    // Open capture: the body's own focus shift and interval timer runs (InitiateOpenCaptureV
+    // 0x9445). Nikon MTP spec (ZR, Z9, Z8, Z6III, Zf, Z5II, Z50II). See `NikonOpenCapture`.
+    case specialShootingMode = 0x0001_D002  // UINT8 read-only: 0 off, 1 interval, 2 focus shift
+    // Long exposures (#459). Nikon MTP spec (ZR, Z9, Z8, Z6III, Zf, Z5II, Z50II, Z6II, Z7II, Z30,
+    // Zfc). The body raises DevicePropChanged for the countdown only while such a frame runs.
+    case extendedShutterSpeedsManual = 0xD16E  // UINT8: 0 off, 1 on (speeds past 30 s in M)
+    case remainingExposureTime = 0xD0BE  // UINT16 read-only: seconds left, 0 to 900
+    /// Card slot the body records video to (`MovieRecordDestination`, UINT8: 1 slot 1, 2 slot 2;
+    /// Get/Set, not settable while recording). Nikon MTP spec (ZR, Z9, Z8, Z6III, Zf, Z5II).
+    /// [verify-on-HW]
+    case movieRecordDestination = 0xD0A3
     /// Photo image area (`CaptureAreaCrop`, UINT8) — FX/DX/1:1/16:9 sensor crop.
     case captureAreaCrop = 0xD030
     case activePicCtrlItem = 0xD200
@@ -264,10 +313,19 @@ public enum PTPResponseCode: UInt16, Sendable {
     // Over USB, ImageCaptureCore holds the PTP session itself, so the app's own OpenSession can
     // return this — the session is usable; the open didn't fail.
     case sessionAlreadyOpen = 0x201E
+    /// Device_Busy: acquisition or AF is running. The only refusal worth retrying.
     case deviceBusy = 0x2019
-    // The body refuses the operation because its current state disallows it (a documented
-    // answer to an object-property write the camera won't take in the present mode).
-    case accessDenied = 0x2013
+    /// Access_Denied: the camera's current state forbids the operation, or the property is Get
+    /// only (Nikon MTP spec). It never means busy, so a caller does not retry it.
+    case accessDenied = 0x200F
+    /// Store_Not_Available: the card is missing or initialising, or the battery is exhausted.
+    case storeNotAvailable = 0x2013
+    /// DeviceProp_Not_Supported: also the answer to a 4-byte code sent through a 2-byte op.
+    case devicePropNotSupported = 0x200A
+    /// Invalid_DeviceProp_Format: the written value has the wrong size or type.
+    case invalidDevicePropFormat = 0x201B
+    /// Invalid_DeviceProp_Value: the body does not accept the written value.
+    case invalidDevicePropValue = 0x201C
     // Vendor status codes (names mirror their libgphoto2 `PTP_RC_NIKON_*` symbols). Kept
     // named rather than folding into `.unknown` so a state-based refusal stays diagnosable —
     // `invalidStatus` and `notLiveView` are the two answers a focus drive gives when the
@@ -594,6 +652,12 @@ public struct PTPObjectInfo: Equatable, Sendable {
         MediaClipFilename.isR3D(filename)
     }
 
+    /// True for RAW video masters: R3D NE and N-RAW, by extension or by the Nikon object format
+    /// codes 0xB202 (R3D NE) and 0xB201 (NEV) (Nikon MTP spec (ZR), object formats).
+    public var isRawVideoMaster: Bool {
+        MediaClipFilename.isRawVideoMaster(filename) || [0xB201, 0xB202].contains(objectFormat)
+    }
+
     /// Best-effort movie classification by object-format code or filename extension. The ZR's actual
     /// movie OFC is unverified, so we accept the standard movie OFCs *and* fall back to the file
     /// extension. [ZR · verify-on-HW]
@@ -609,7 +673,7 @@ public struct PTPObjectInfo: Equatable, Sendable {
     /// Standard still OFCs follow PIMA 15740 / libgphoto2 `PTP_OFC_*`; Nikon NEF/NRW/HEIF may use
     /// vendor codes on hardware — extension fallback covers those until [ZR · verify-on-HW].
     public var isStillImage: Bool {
-        if isMovie || isR3D { return false }
+        if isMovie || isRawVideoMaster { return false }
         // Standard PTP still formats (EXIF JPEG, TIFF, DNG, PNG, JP2) plus common vendor HEIF.
         let stillFormats: Set<UInt16> = [
             0x3801,  // EXIF JPEG
@@ -626,9 +690,10 @@ public struct PTPObjectInfo: Equatable, Sendable {
         return MediaClipFilename.isPhoto(filename)
     }
 
-    /// Objects indexed by the Media library: movies, stills, and R3D masters for resolution pairing.
+    /// Objects indexed by the Media library: movies, stills, and RAW video masters (listed as
+    /// cards that cannot play, and R3D for resolution pairing).
     public var isMediaLibraryObject: Bool {
-        isMovie || isR3D || isStillImage
+        isMovie || isRawVideoMaster || isStillImage
     }
 }
 

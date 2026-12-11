@@ -154,19 +154,24 @@ private val STATION_ROUTE_ORDER = listOf(
 /**
  * Host copy and supported station routes; scanning, passwords and joining remain in the app.
  * [routes] are the kinds this host offers (Wi-Fi and Hotspot by default); a host adds its own,
- * such as USB-C or the camera's Wi-Fi, as data and keeps what each one does.
+ * such as USB-C or the camera's Wi-Fi, as data and keeps what each one does. [cable] is what the
+ * phone sees on its cable before any prompt; it sets the options' badges ([RouteBadges]).
  */
 public fun stationSetupChooser(
     camera: SavedCamera?,
     routes: List<StationSetupRoute> = StationSetupRoute.STATION_NETWORKS,
     notice: AddSetupNotice? = null,
+    cable: CableSight = CableSight.UNKNOWN,
 ): AddSetupChooser {
     fun detail(kind: RouteKind, body: String, tag: String): String =
         listOfNotNull(camera?.network(kind)?.let { "Added · $it" }, body, tag).joinToString("\n")
     val options = STATION_ROUTE_ORDER.mapNotNull { kind ->
         val route = routes.firstOrNull { it.kind == kind } ?: return@mapNotNull null
         val copy = stationRouteCopy(kind)
-        AddSetupOption(copy.id, kind, copy.title, detail(kind, copy.body, copy.tag), route.actionTitle ?: copy.action, route.enabled)
+        AddSetupOption(
+            copy.id, kind, copy.title, detail(kind, copy.body, copy.tag), route.actionTitle ?: copy.action, route.enabled,
+            RouteBadges.badge(kind, cable),
+        )
     }
     return AddSetupChooser(
         title = if (camera == null) "How will your cameras connect?" else "How should this camera connect?",

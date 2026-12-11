@@ -47,6 +47,7 @@ fun CameraPropertySnapshot.withOptimisticControlValue(
         CameraControl.WIND_FILTER -> copy(windFilter = label)
         CameraControl.ATTENUATOR -> copy(inputAttenuator = label)
         CameraControl.AUDIO_32_BIT_FLOAT -> copy(audio32BitFloat = label)
+        CameraControl.MOVIE_RECORD_SLOT -> copy(movieRecordSlot = label)
         CameraControl.BASE_ISO -> copy(baseIso = label)
         CameraControl.SHUTTER_MODE ->
             when (label) {
@@ -65,6 +66,7 @@ fun CameraPropertySnapshot.withOptimisticControlValue(
                 ?: copy(codecSelection = label)
         CameraControl.VIBRATION_REDUCTION -> copy(vibrationReduction = label)
         CameraControl.ELECTRONIC_VR -> copy(electronicVr = label)
+        CameraControl.HI_RES_ZOOM -> copy(hiResZoom = label)
         CameraControl.STILL_DRIVE -> copy(stillCaptureMode = label)
         CameraControl.STILL_METER -> copy(meteringMode = label)
         CameraControl.STILL_IMAGE_AREA -> copy(imageArea = label)
@@ -74,6 +76,17 @@ fun CameraPropertySnapshot.withOptimisticControlValue(
         CameraControl.STILL_USER_MODE_PROGRAM -> copy(userModeProgram = label)
         CameraControl.STILL_PICTURE_CONTROL -> copy(pictureControl = label)
         CameraControl.MOVIE_TONE -> copy(movieTone = label)
+        CameraControl.MOVIE_AF_SPEED -> copy(movieAfSpeed = label)
+        CameraControl.MOVIE_AF_SPEED_APPLY -> copy(movieAfSpeedApply = label)
+        CameraControl.MOVIE_AF_TRACKING_SENSITIVITY -> copy(movieAfTrackingSensitivity = label)
+        CameraControl.FOCUS_PUNCH -> copy(focusPunch = label)
+        CameraControl.EXPOSURE_COMPENSATION -> copy(movieExposureBias = label)
+        CameraControl.STILL_EXPOSURE_COMPENSATION -> copy(exposureBias = label)
+        CameraControl.RECORD_TIMECODE -> copy(recordTimecode = label)
+        CameraControl.TIMECODE_COUNT_UP -> copy(timecodeCountUp = label)
+        CameraControl.TIMECODE_DROP_FRAME -> copy(timecodeDropFrame = label)
+        CameraControl.TIMECODE_ORIGIN ->
+            copy(timecodeOrigin = NikonTimecodeSettings.originLabel(label) ?: timecodeOrigin)
     }
 
 /* Every label below is accepted by `PTPCameraPropertyWrite` in the shared Swift core. */

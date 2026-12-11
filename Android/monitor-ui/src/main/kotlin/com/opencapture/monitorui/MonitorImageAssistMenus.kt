@@ -22,15 +22,40 @@ import com.opencapture.monitorui.settings.MonitorSettingsColorDot
 import com.opencapture.monitorui.settings.MonitorSettingsColorDots
 import com.opencapture.monitorui.settings.MonitorSettingsInlineRow
 import com.opencapture.monitorui.settings.MonitorSettingsNumberField
+import com.opencapture.monitorui.settings.MonitorSettingsPercentSlider
 import com.opencapture.monitorui.settings.MonitorSettingsSwitchGraphic
 import com.opencapture.monitorui.settings.MonitorSettingsSwitchInlineRow
 import com.opencapture.opencine.media.MonitorPeakingColor
 import com.opencapture.opencine.media.MonitorPeakingSense
+import com.opencapture.opencine.media.MonitorPeakingSensitivityScale
 import com.opencapture.opencine.media.MonitorZebraPaint
+import com.opencapture.opencine.media.MonitorZebraMidtoneTarget
 
 /** A supplied Read choice is omitted when the source has no such control. */
 class MonitorFalseColorReadChoice(val read709: Boolean, val onChange: (Boolean) -> Unit)
 
+/**
+ * Peaking options: a 0 to 100% sensitivity slider, the edge colour and, when [onMonoBackground] is
+ * given, the mono background switch (the picture goes black and white while peaking is on).
+ */
+@Composable
+fun MonitorPeakingMenu(sensitivityPercent: Int, color: MonitorPeakingColor, monoBackground: Boolean,
+    colors: List<MonitorSettingsColorDot>, sensitivityHelp: String, colorHelp: String, monoBackgroundHelp: String?,
+    onSensitivityPercent: (Int) -> Unit, onColor: (MonitorPeakingColor) -> Unit,
+    onMonoBackground: ((Boolean) -> Unit)?) {
+    MonitorSettingsInlineRow("Sensitivity", help = sensitivityHelp, showTopDivider = false, stacked = true) {
+        MonitorSettingsPercentSlider(sensitivityPercent, MonitorPeakingSensitivityScale.range, onSensitivityPercent)
+    }
+    MonitorSettingsInlineRow("Color", help = colorHelp, stacked = true) {
+        MonitorSettingsColorDots(colors, color.label) { onColor(MonitorPeakingColor.fromPersisted(it)) }
+    }
+    if (onMonoBackground != null) {
+        MonitorSettingsSwitchInlineRow("Mono background", monoBackground, help = monoBackgroundHelp,
+            testTag = "peakingMonoBackground") { onMonoBackground(!monoBackground) }
+    }
+}
+
+/** The calibrated Low / Med / High steps, for hosts that have not moved to the percentage. */
 @Composable
 fun MonitorPeakingMenu(sensitivity: MonitorPeakingSense, color: MonitorPeakingColor,
     colors: List<MonitorSettingsColorDot>, sensitivityHelp: String, colorHelp: String,
@@ -108,37 +133,57 @@ class MonitorZebraNumberZone(
 fun <UnitValue> MonitorZebraMenu(units: List<UnitValue>, unit: UnitValue,
     title: (UnitValue) -> String, onUnit: (UnitValue) -> Unit,
     unitsHelp: String, highlightHelp: String, midtoneHelp: String,
-    highlight: MonitorZebraZone, midtone: MonitorZebraZone) {
+    highlight: MonitorZebraZone, midtone: MonitorZebraZone,
+    midtoneTarget: MonitorZebraMidtoneTarget? = null, onMidtoneTarget: (MonitorZebraMidtoneTarget) -> Unit = {}) {
     MonitorSettingsInlineRow("Units", help = unitsHelp, showTopDivider = false, stacked = true) {
         MonitorSettingsChoices(units, unit, accentSelection = true, title = title, onSelect = onUnit)
     }
-    zebraZone("Highlight", highlightHelp, highlight)
-    zebraZone("Midtone", midtoneHelp, midtone)
+    zebraZone("Highlight", highlightHelp, highlight, fixedLevel = false)
+    zebraZone("Midtone", midtoneHelp, midtone, fixedLevel = midtoneTarget == MonitorZebraMidtoneTarget.MIDDLE_GRAY)
+    zebraMidtoneTargetRow(midtoneTarget, onMidtoneTarget)
 }
 
 @Composable
 fun <UnitValue> MonitorZebraMenu(units: List<UnitValue>, unit: UnitValue,
     title: (UnitValue) -> String, onUnit: (UnitValue) -> Unit,
     unitsHelp: String, highlightHelp: String, midtoneHelp: String,
-    highlight: MonitorZebraNumberZone, midtone: MonitorZebraNumberZone) {
+    highlight: MonitorZebraNumberZone, midtone: MonitorZebraNumberZone,
+    midtoneTarget: MonitorZebraMidtoneTarget? = null, onMidtoneTarget: (MonitorZebraMidtoneTarget) -> Unit = {}) {
     MonitorSettingsInlineRow("Units", help = unitsHelp, showTopDivider = false, stacked = true) {
         MonitorSettingsChoices(units, unit, accentSelection = true, title = title, onSelect = onUnit)
     }
-    zebraNumberZone("Highlight", highlightHelp, highlight)
-    zebraNumberZone("Midtone", midtoneHelp, midtone)
+    zebraNumberZone("Highlight", highlightHelp, highlight, fixedLevel = false)
+    zebraNumberZone("Midtone", midtoneHelp, midtone, fixedLevel = midtoneTarget == MonitorZebraMidtoneTarget.MIDDLE_GRAY)
+    zebraMidtoneTargetRow(midtoneTarget, onMidtoneTarget)
+}
+
+/** Swift `MonitorZebraMenu.midtoneTargetHelp`. */
+const val MONITOR_ZEBRA_MIDTONE_TARGET_HELP: String =
+    "Level stripes the threshold you set, for skin. Mid grey stripes the source curve's calibrated 18% grey."
+
+/** Level or 18% grey for the midtone zone (#470); a null target hides the choice. */
+@Composable
+private fun zebraMidtoneTargetRow(target: MonitorZebraMidtoneTarget?, onTarget: (MonitorZebraMidtoneTarget) -> Unit) {
+    target ?: return
+    MonitorSettingsInlineRow("Midtone marks", help = MONITOR_ZEBRA_MIDTONE_TARGET_HELP, stacked = true) {
+        MonitorSettingsChoices(MonitorZebraMidtoneTarget.entries, target, accentSelection = true,
+            title = { it.label }, onSelect = onTarget)
+    }
 }
 
 @Composable
-private fun zebraNumberZone(title: String, help: String, values: MonitorZebraNumberZone) {
+private fun zebraNumberZone(title: String, help: String, values: MonitorZebraNumberZone, fixedLevel: Boolean) {
+    // Marking 18% grey, the level is not the operator's to set.
+    val entry = if (fixedLevel) null else values.entry
     MonitorSettingsInlineRow(title, help = help, stacked = true) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val colorWidth = values.colors.size * 44 + maxOf(0, values.colors.size - 1) * 4
-            val minimumWidth = 39 + colorWidth + 4 + if (values.entry == null) 16 else 44 + 24
+            val minimumWidth = 39 + colorWidth + 4 + if (entry == null) 16 else 44 + 24
             if (maxWidth >= minimumWidth.dp) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     zebraNumberSwitch(title, values)
-                    zebraNumberEntry(values.entry)
+                    zebraNumberEntry(entry)
                     Spacer(Modifier.weight(1f).widthIn(min = 4.dp))
                     zebraNumberColors(values)
                 }
@@ -146,7 +191,7 @@ private fun zebraNumberZone(title: String, help: String, values: MonitorZebraNum
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         zebraNumberSwitch(title, values)
-                        zebraNumberEntry(values.entry)
+                        zebraNumberEntry(entry)
                     }
                     zebraNumberColors(values)
                 }
@@ -181,11 +226,11 @@ private fun zebraNumberColors(values: MonitorZebraNumberZone) {
 }
 
 @Composable
-private fun zebraZone(title: String, help: String, values: MonitorZebraZone) {
+private fun zebraZone(title: String, help: String, values: MonitorZebraZone, fixedLevel: Boolean) {
     val editable = values.enabled || values.allowsEditingWhenOff
     MonitorSettingsSwitchInlineRow(title, isOn = values.enabled, help = help, stacked = false, onToggle = values.onEnabled)
     Column(Modifier.padding(start = 14.dp).alpha(if (values.enabled) 1f else .35f)) {
-        MonitorSettingsInlineRow("Threshold", showTopDivider = false, stacked = true) {
+        if (!fixedLevel) MonitorSettingsInlineRow("Threshold", showTopDivider = false, stacked = true) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MonitorSlider(values.threshold.toFloat(), 0f..values.maximum.toFloat(),
                     Modifier.weight(1f).semantics { contentDescription = "$title threshold" },

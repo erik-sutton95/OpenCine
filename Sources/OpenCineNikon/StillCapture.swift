@@ -174,7 +174,12 @@ public enum StillCapturePolicy: Sendable {
         .focusMode,
         .stillFocusMode,
         .stillFocusMeteringMode,
+        // First-generation bodies report the stills AF area here instead; each body advertises
+        // only one of the two.
+        .focusMeteringMode,
         .afSubjectDetection,
+        // Focus Punch: the camera magnifier's state (`NikonFocusPunch`).
+        .liveViewZoomArea,
         .whiteBalance,
         .wbColorTemp,
         .exposureRemaining,
@@ -182,6 +187,7 @@ public enum StillCapturePolicy: Sendable {
         .acPower,
         .warningStatus,
         .focalLength,
+        .lensTypeML,
     ]
 
     /// Compact health set during continuous/high-speed still capture bursts.
@@ -211,12 +217,26 @@ public enum StillCapturePolicy: Sendable {
     /// body is half-pressed, so even AF-C needs the trigger there. Manual focus never drives — there
     /// is nothing to acquire and the body would only refuse it. An unknown mode keeps the old
     /// photography-only behaviour rather than guessing.
+    ///
+    /// `style` is the operator's touch focus setting (`NikonTouchFocusStyle`): `.auto` is the rule
+    /// above, `.instant` drives in every AF mode like a half-press, and `.cinematic` leaves a
+    /// continuous mode (photo AF-C included) to rack at the body's AF speed. Manual focus never
+    /// drives, whatever the style.
     public static func focusPointNeedsAutofocusDrive(
-        focusMode: String?, photography: Bool
+        focusMode: String?, photography: Bool, style: NikonTouchFocusStyle = .auto
     ) -> Bool {
-        guard let focusMode, !focusMode.isEmpty else { return photography }
-        guard !isManualFocusMode(focusMode) else { return false }
-        return photography || !isContinuousFocusMode(focusMode)
+        let known = focusMode.flatMap { $0.isEmpty ? nil : $0 }
+        if let known, isManualFocusMode(known) { return false }
+        switch style {
+        case .instant:
+            return true
+        case .cinematic:
+            guard let known else { return photography }
+            return !isContinuousFocusMode(known)
+        case .auto:
+            guard let known else { return photography }
+            return photography || !isContinuousFocusMode(known)
+        }
     }
 
     /// True for a body focus mode that keeps refocusing on its own (AF-C / AF-F).
@@ -373,6 +393,8 @@ extension PTPCameraPropertySnapshot {
             CameraValue(label: "ISO", value: iso.map(String.init) ?? "—"),
             CameraValue(label: "SHUTTER", value: shutterSpeed ?? "—"),
             CameraValue(label: "IRIS", value: fNumber ?? "—"),
+            // Exposure compensation (0x5010), the photo EV chip (OpenCine #434).
+            CameraValue(label: "EV", value: exposureBias ?? CameraDisplayState.unavailableValue),
             CameraValue(label: "DRIVE", value: compactDriveLabel ?? "—"),
             // Stills AF mode (`StillFocusMode` / `FocusMode`), never the movie leftover.
             // The movie field here is how the capture bar showed AF-F or "—" while the

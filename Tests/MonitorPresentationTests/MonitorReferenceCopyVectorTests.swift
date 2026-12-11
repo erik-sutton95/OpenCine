@@ -31,6 +31,8 @@ import Testing
         "mode": MonitorReferenceCopy.mode,
         "blend": MonitorReferenceCopy.blend,
         "split": MonitorReferenceCopy.split,
+        "blink": MonitorReferenceCopy.blink,
+        "blinkInterval": MonitorReferenceCopy.blinkInterval,
         "side": MonitorReferenceCopy.side,
         "left": MonitorReferenceCopy.left,
         "right": MonitorReferenceCopy.right,
@@ -67,6 +69,12 @@ import Testing
         for row in divider {
             let fraction = try #require(Double(row[1]))
             #expect(MonitorReferenceCopy.dividerValue(fraction) == row[2], "\(row)")
+        }
+        let interval = Self.rows("interval")
+        #expect(!interval.isEmpty)
+        for row in interval {
+            let seconds = try #require(Double(row[1]))
+            #expect(MonitorReferenceCopy.intervalValue(seconds) == row[2], "\(row)")
         }
         let state = Self.rows("state")
         #expect(state.count == 3)

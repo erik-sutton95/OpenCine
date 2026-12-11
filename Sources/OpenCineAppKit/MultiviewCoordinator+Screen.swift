@@ -46,7 +46,7 @@ extension MultiviewCoordinator {
         return true
     }
 
-    private var addable: [Camera] {
+    var addable: [Camera] {
         let members = Set(members.compactMap { $0.camera.map { describe($0).id } })
         let experimental = offersExperimentalJoin
         return found.filter { camera in
@@ -103,6 +103,12 @@ extension MultiviewCoordinator {
     /// Some member grades its picture.
     public var lutOn: Bool { memberSlots.contains { members[$0].lutEnabled } }
 
+    /// The FALSE tool: false color on every tile, or off, kept for the next stage.
+    public func toggleFalseColor() {
+        presentation.falseColor.toggle()
+        host?.falseColorChanged()
+    }
+
     /// The stage's values for `slot` from the app's readings (or the camera's name alone), nil
     /// while it is empty. The Auto LUT option shows only where the app grades pictures.
     public func stageTile(_ slot: Int) -> MultiviewTile? {
@@ -130,10 +136,14 @@ extension MultiviewCoordinator {
     /// Slots whose camera settings the popup edits: every member, when the app edits settings.
     public var cameraSettingsSlots: [Int] { host?.editsCameraSettings == true ? memberSlots : [] }
 
-    /// The tools the stage offers: CAMERA where the app edits settings, LUT where it grades.
+    /// The tools the stage offers: CAMERA where the app edits settings, LUT where it grades,
+    /// FALSE where it paints false color, AUDIO where it reads levels and TC where it jams timecode.
     public var toolAvailability: MultiviewToolAvailability {
         MultiviewToolAvailability(
             cameraSettingsSlots: Set(cameraSettingsSlots),
-            pictureLUTSlots: host?.appliesAutoLUT == true ? Set(memberSlots) : [])
+            pictureLUTSlots: host?.appliesAutoLUT == true ? Set(memberSlots) : [],
+            falseColorSlots: host?.rendersFalseColor == true ? Set(memberSlots) : [],
+            audioSlots: host?.reportsAudioLevels == true ? Set(memberSlots) : [],
+            timecodeSlots: host?.timecodeJam != nil ? Set(memberSlots) : [])
     }
 }

@@ -79,6 +79,7 @@ func HeadTrackNativeSampleGate.begin() -> Swift.UInt64
 func HeadTrackNativeSampleGate.invalidate() -> ()
 func HeadTrackNativeSampleGate.isCurrent(_: Swift.UInt64) -> Swift.Bool
 func LevelReading.ingest(attitude: HeadTrack.Quat, now: Foundation.TimeInterval) -> ()
+func LevelReading.ingest(rollDeg: Swift.Double, tiltDeg: Swift.Double, now: Foundation.TimeInterval) -> ()
 func LevelReading.mode(now: Foundation.TimeInterval, viewFlip: Swift.Bool) -> LevelReading.Mode
 func LevelReading.pitchDeg(now: Foundation.TimeInterval) -> Swift.Double?
 func LevelReading.tiltDeg(now: Foundation.TimeInterval) -> Swift.Double?
@@ -177,6 +178,7 @@ static func HeadTrackNative.headSampleIsFresh(measuredAt: Foundation.TimeInterva
 static func LevelReading.==(_: LevelReading, _: LevelReading) -> Swift.Bool
 static func NativeProgramZoom.demand(from: Swift.Double, to: Swift.Double, duration: Foundation.TimeInterval, elapsed: Foundation.TimeInterval) -> NativeProgramZoomDemand
 static func WorldLevel.gravity(_: HeadTrack.Quat) -> (x: Swift.Double, y: Swift.Double, z: Swift.Double)
+static func WorldLevel.gravity(rollDeg: Swift.Double, tiltDeg: Swift.Double) -> (x: Swift.Double, y: Swift.Double, z: Swift.Double)
 static func WorldLevelSnap.duration(distanceDeg: Swift.Double) -> Foundation.TimeInterval
 static func WorldLevelSnap.failureNote(errorDeg: Swift.Double?) -> Swift.String
 static func WorldLevelSnap.move(tiltDeg: Swift.Double, pose: GimbalWaypoint) -> (target: WorldLevelTarget, nativePitchDeg: Swift.Double, duration: Foundation.TimeInterval)?

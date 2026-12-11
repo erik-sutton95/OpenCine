@@ -131,6 +131,13 @@ object ScopeSampler {
             else -> 1.0
         }
 
+    /**
+     * Scopes shed first when the device is hot (the live picture has no thermal gate), and Battery Saver
+     * sheds them as the severe status does (#474). Swift twin: `MonitorAssistEngine.thermalMultiplier(_:lowPowerMode:)`.
+     */
+    fun thermalMultiplier(androidThermalStatus: Int, powerSave: Boolean): Double =
+        maxOf(thermalMultiplier(androidThermalStatus), if (powerSave) thermalMultiplier(3) else 1.0)
+
     fun minMaxRGB(bytes: ByteArray): Pair<Int, Int> {
         var minC = 255
         var maxC = 0

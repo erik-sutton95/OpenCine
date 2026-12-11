@@ -161,6 +161,16 @@ public struct FieldMonitorLayout: Equatable, Sendable {
     /// `settings`, `media`, `gauges` and `telemetry` are empty: the toolbar and the status row
     /// carry them.
     public let chrome: MonitorChromeStyle
+    /// The operator's camera values size (`MonitorInterfaceLayout.scale`), 0.7 to 1.6: the values
+    /// band grows or shrinks by it and the strip draws scaled inside it. The record button, the
+    /// system buttons, the status row and the tool palette keep their sizes.
+    public let interfaceScale: Double
+
+    /// `scale` inside the camera values size range, 0.7 to 1.6; anything not finite is 1.
+    /// Mirrors Kotlin `MonitorLayoutPolicy.clampedInterfaceScale`.
+    public static func clampedInterfaceScale(_ scale: Double) -> Double {
+        scale.isFinite ? min(1.6, max(0.7, scale)) : 1
+    }
 
     /// The portrait header reserves a telemetry band even when immersive insets are small.
     /// This changes chrome only; the picture keeps its native safe-area anchor.
@@ -168,11 +178,24 @@ public struct FieldMonitorLayout: Equatable, Sendable {
         height > width && width < 600 ? max(44, safeTop) : safeTop
     }
 
+    /// The shorter window side, in points, from which the monitor takes its large-screen (tablet)
+    /// layout.
+    public static let largeScreenShortSide = 600.0
+
+    /// Whether a window of this size takes the large-screen (tablet) layout: its shorter side is at
+    /// least `largeScreenShortSide`. The window decides, not the device: a folding phone takes the
+    /// tablet layout open and the phone layout closed, and an iPad in Split View or Slide Over takes
+    /// the phone layout. Kotlin `MonitorLayoutPolicy.isLargeScreen`.
+    public static func isLargeScreen(width: Double, height: Double) -> Bool {
+        guard width.isFinite, height.isFinite else { return false }
+        return min(width, height) >= largeScreenShortSide
+    }
+
     public init(
         width: Double, height: Double, safeArea: MonitorSafeArea = .init(),
         sourceAspect: Double = 16 / 9, fill: Bool = false, showsValues: Bool = true,
         topControlInset: Double = 0, joystick: MonitorJoystickSize = .medium, valueCount: Int? = nil,
-        chrome: MonitorChromeStyle = .device
+        chrome: MonitorChromeStyle = .device, interfaceScale: Double = 1
     ) {
         let stickSide = joystick.side
         let w = max(1, width.isFinite ? width : 1)
@@ -185,9 +208,11 @@ public struct FieldMonitorLayout: Equatable, Sendable {
         let titleBar = desktop ? max(0, min(h, safeArea.top.isFinite ? safeArea.top : 0)) : 0
         let desktopBand = desktop ? min(h - 1, titleBar + Self.desktopStatusRowHeight) : 0
         self.chrome = chrome
+        let valuesScale = Self.clampedInterfaceScale(interfaceScale)
+        self.interfaceScale = valuesScale
         viewport = .init(width: w, height: h)
         portrait = !desktop && h > w
-        tablet = min(w, h) >= 600
+        tablet = Self.isLargeScreen(width: w, height: h)
         let rec = tablet ? 84.0 : 70.0
         let button = MonitorSystemButtonMetrics.side(tablet: tablet)
         let hasHome = safeArea.bottom > 0
@@ -198,7 +223,8 @@ public struct FieldMonitorLayout: Equatable, Sendable {
             // Record still clears the home indicator; the whole portrait stack sits low.
             let systemY = max(0, h - max(0, safeArea.bottom - 24) - systemH)
             system = .init(y: systemY, width: w, height: h - systemY)
-            let valuesH = showsValues ? Self.portraitValuesHeight(count: valueCount, tablet: tablet) : 0
+            let valuesH =
+                showsValues ? Self.portraitValuesHeight(count: valueCount, tablet: tablet) * valuesScale : 0
             let valuesY = systemY - 8 - valuesH
             values = .init(x: edge, y: valuesY + 4, width: w - 28, height: valuesH)
             floor = valuesY - (showsValues ? 8 : 0)
@@ -345,7 +371,7 @@ public struct FieldMonitorLayout: Equatable, Sendable {
                     x: max(77, anchor.x + 12), y: (tablet ? 4 : 0) + controlInset,
                     width: deviceSettings.x - max(77, anchor.x + 12) - 12, height: tablet ? 46 : 44)
             let side = 14 + rec + 28
-            let valuesH = showsValues ? 43.0 : 0
+            let valuesH = showsValues ? 43.0 * valuesScale : 0
             let bottomPad = Self.landscapeBottomClearance(safeBottom: safeArea.bottom)
             let valuesY = h - bottomPad - valuesH
             values = .init(

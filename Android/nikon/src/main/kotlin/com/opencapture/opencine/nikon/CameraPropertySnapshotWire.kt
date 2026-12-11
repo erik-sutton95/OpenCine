@@ -3,6 +3,7 @@ package com.opencapture.opencine.nikon
 import com.opencapture.opencine.core.SettingAccess
 import com.opencapture.opencine.core.SupportStatus
 import com.opencapture.opencine.vocabulary.ControlCapability
+import com.opencapture.opencine.vocabulary.RecordBlock
 
 /** Stable semantic outcomes emitted by the Swift property-readback wire. */
 enum class NativePropertyRefreshResult {
@@ -100,6 +101,14 @@ object CameraPropertySnapshotWire {
             stillFocusMode = value.optionalString("stillFocusMode"),
             focusArea = value.optionalString("focusArea"),
             focusSubject = value.optionalString("focusSubject"),
+            movieAfSpeed = value.optionalString("movieAfSpeed"),
+            movieAfSpeedApply = value.optionalString("movieAfSpeedApply"),
+            movieAfTrackingSensitivity = value.optionalString("movieAfTrackingSensitivity"),
+            focusPunch = value.optionalString("focusPunch"),
+            recordTimecode = value.optionalString("recordTimecode"),
+            timecodeCountUp = value.optionalString("timecodeCountUp"),
+            timecodeDropFrame = value.optionalString("timecodeDropFrame"),
+            timecodeOrigin = value.optionalString("timecodeOrigin"),
             microphoneSensitivity = value.optionalString("microphoneSensitivity"),
             microphoneLevel = value.optionalString("microphoneLevel"),
             windFilter = value.optionalString("windFilter"),
@@ -107,8 +116,11 @@ object CameraPropertySnapshotWire {
             audioInput = value.optionalString("audioInput"),
             audioSensitivity = value.optionalString("audioSensitivity"),
             audio32BitFloat = value.optionalString("audio32BitFloat"),
+            movieRecordSlot = value.optionalString("movieRecordSlot"),
             vibrationReduction = value.optionalString("vibrationReduction"),
             electronicVr = value.optionalString("electronicVr"),
+            powerZoomLens = value.optionalBoolean("powerZoomLens"),
+            hiResZoom = value.optionalString("hiResZoom"),
             cameraGrid = value.optionalString("cameraGrid"),
             captureSelector = value.optionalString("captureSelector"),
             stillCaptureMode = value.optionalString("stillCaptureMode"),
@@ -118,6 +130,7 @@ object CameraPropertySnapshotWire {
             meteringMode = value.optionalString("meteringMode"),
             flashMode = value.optionalString("flashMode"),
             exposureBias = value.optionalString("exposureBias"),
+            movieExposureBias = value.optionalString("movieExposureBias"),
             shotsRemaining = value.optionalInt("shotsRemaining"),
             imageArea = value.optionalString("imageArea"),
             rawCompression = value.optionalString("rawCompression"),
@@ -126,10 +139,12 @@ object CameraPropertySnapshotWire {
             moviePictureControl = value.optionalString("moviePictureControl"),
             evIndicatorSixths = value.optionalInt("evIndicatorSixths"),
             evIndicatorLit = value.optionalBoolean("evIndicatorLit"),
+            recordBlocks = value.optionalString("recordBlocks")?.let(::recordBlocks),
             autoExposurePoll = value.optionalBoolean("autoExposurePoll") == true,
             controlCapabilities =
                 CameraControlCapabilities(
                     isoValues = value.options("options.iso"),
+                    stillIsoValues = value.options("options.stillIso"),
                     shutterValues = value.options("options.shutter"),
                     irisValues = value.options("options.iris"),
                     advertisedIrisValues = value.options("options.advertisedIris"),
@@ -142,6 +157,7 @@ object CameraPropertySnapshotWire {
                     windFilters = value.options("options.windFilter"),
                     attenuators = value.options("options.attenuator"),
                     audio32BitFloat = value.options("options.audio32BitFloat"),
+                    movieRecordSlots = value.options("options.movieRecordSlot"),
                     baseIso = value.options("options.baseIso"),
                     shutterModes = value.options("options.shutterMode"),
                     shutterLocks = value.options("options.shutterLock"),
@@ -150,6 +166,7 @@ object CameraPropertySnapshotWire {
                     codecs = value.options("options.codec"),
                     vibrationReduction = value.options("options.vibrationReduction"),
                     electronicVr = value.options("options.electronicVr"),
+                    hiResZoom = value.options("options.hiResZoom"),
                     imageSizes = value.options("options.imageSize"),
                     exposureModes = value.options("options.exposureMode"),
                     userModePrograms = value.options("options.userModeProgram"),
@@ -157,6 +174,9 @@ object CameraPropertySnapshotWire {
                     meteringModes = value.options("options.metering"),
                     pictureControls = value.options("options.pictureControl"),
                     rawCompressions = value.options("options.rawCompression"),
+                    focusPunchSteps = value.options("options.focusPunch"),
+                    exposureCompensations = value.options("options.exposureCompensation"),
+                    stillExposureCompensations = value.options("options.stillExposureCompensation"),
                     codecBitDepths = value.codecBitDepths("options.codecBitDepth"),
                     movieTones = value.options("options.movieTone"),
                     movieToneEditable = value.optionalBoolean("movieToneEditable") == true,
@@ -295,6 +315,19 @@ object CameraPropertySnapshotWire {
         }
     }
 
+    /**
+     * Decodes Swift `AndroidCameraPropertyReadback.recordBlocksWire`: case names joined by `,`, or
+     * `none`. A name this build does not know reads as [RecordBlock.REFUSED], so a newer core's
+     * reason still dims the record control.
+     */
+    fun recordBlocks(wire: String): List<RecordBlock> {
+        if (wire.isEmpty() || wire == "none") return emptyList()
+        return wire.split(',').map { name ->
+            val constant = name.replace(Regex("([a-z])([A-Z])"), "$1_$2").uppercase()
+            RecordBlock.entries.firstOrNull { it.name == constant } ?: RecordBlock.REFUSED
+        }.distinct()
+    }
+
     private fun shutterMode(value: String?): CameraShutterMode? =
         when (value) {
             "speed" -> CameraShutterMode.SPEED
@@ -364,9 +397,11 @@ object CameraPropertySnapshotWire {
     private fun Map<String, String>.recordingFormats(key: String): List<NikonRecordingFormatPresentation> =
         options(key).mapNotNull { entry ->
             val parts = entry.split(FIELD_SEPARATOR)
-            if (parts.size != 4 || parts[0].isBlank()) null else
+            // Five fields since the exact pixel size joined; a four-field entry has none.
+            if (parts.size !in 4..5 || parts[0].isBlank()) null else
                 NikonRecordingFormatPresentation(parts[0], parts[1].takeIf(String::isNotBlank),
-                    parts[2].takeIf(String::isNotBlank), parts[3].takeIf(String::isNotBlank))
+                    parts[2].takeIf(String::isNotBlank), parts[3].takeIf(String::isNotBlank),
+                    parts.getOrNull(4)?.takeIf(String::isNotBlank))
         }
 
     /** Record separator between the fields of one `options.codecBitDepth` entry. */

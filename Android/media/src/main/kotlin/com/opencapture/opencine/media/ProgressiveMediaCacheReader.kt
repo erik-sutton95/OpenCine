@@ -77,6 +77,9 @@ public class ProgressiveMediaCacheReader internal constructor(
             channel.also { channel = null }
         }
         entry.signalReaders()
-        channelToClose?.close()
+        if (channelToClose != null) {
+            entry.readerClosed()
+            channelToClose.close()
+        }
     }
 }

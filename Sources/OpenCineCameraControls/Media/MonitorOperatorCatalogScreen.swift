@@ -159,7 +159,7 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
                     status: presentation?.status ?? (sourceAvailable ? "Camera + local cache" : "Available on this phone"),
                     selectedIDs: Set(library.selectedIDs.map(\.rawValue)), selecting: library.selecting,
                     refreshing: library.fetching, canRefresh: sourceAvailable,
-                    tablet: HostDevice.current.isLargeScreen,
+                    tablet: FieldMonitorLayout.isLargeScreen(width: proxy.size.width, height: proxy.size.height),
                     hint: MonitorMediaGalleryCopy.galleryHint(sourceAvailable: sourceAvailable, selecting: library.selecting),
                     action: { action($0, snapshot: snapshot) }, thumbnail: { value in
                         if let record = snapshot.record(MediaAssetID(value.id)) {

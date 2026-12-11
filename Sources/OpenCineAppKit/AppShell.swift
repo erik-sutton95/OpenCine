@@ -69,6 +69,7 @@
         /// The retained monitor's own `.statusBarHidden`, read across its native boundary.
         @State private var monitorHidesStatusBar = false
         let extraNearby: [CameraListItem]
+        let phoneLinks: PhoneLinks?
         let pairingFlow: IntegrationPairingFlow?
         let prePage: (EdgeInsets) -> PrePage?
         let monitor: (ShellModel.Monitor) -> Monitor
@@ -80,11 +81,13 @@
         /// the app's own NEARBY rows on the cameras page. `pairingFlow`: the app's own rail and
         /// actions on the pair page (`PairScreen.pairingFlow`). `prePage`: the app's own page before
         /// the shared ones (a first-pair wizard, a connect in progress), shown instead of the
-        /// cameras or pair page while it returns one.
+        /// cameras or pair page while it returns one. `phoneLinks`: what the phone sees of its
+        /// links, one line under the cameras page's title (nil hides it).
         public init(
             model: ShellModel, brand: ShellBrand, actions: ShellActions,
             safeArea: ((GeometryProxy) -> EdgeInsets)? = nil,
-            extraNearby: [CameraListItem] = [], pairingFlow: IntegrationPairingFlow? = nil,
+            extraNearby: [CameraListItem] = [], phoneLinks: PhoneLinks? = nil,
+            pairingFlow: IntegrationPairingFlow? = nil,
             coverPresentation: ShellCoverPresentation = .monitor,
             prePage: @escaping (EdgeInsets) -> PrePage?,
             @ViewBuilder monitor: @escaping (ShellModel.Monitor) -> Monitor,
@@ -95,6 +98,7 @@
             self.actions = actions
             self.safeArea = safeArea
             self.extraNearby = extraNearby
+            self.phoneLinks = phoneLinks
             self.pairingFlow = pairingFlow
             self.prePage = prePage
             self.monitor = monitor
@@ -157,7 +161,8 @@
                     onSettings: actions.settings ?? { model.open(.settings) },
                     onMultiview: actions.multiview, onWatchFeed: actions.watchFeed,
                     onIntegrationAction: actions.integrationAction,
-                    extraNearby: extraNearby, onExtraNearby: actions.extraNearby ?? { _ in })
+                    extraNearby: extraNearby, onExtraNearby: actions.extraNearby ?? { _ in },
+                    phoneLinks: phoneLinks)
             }
         }
     }
@@ -287,13 +292,15 @@
         public init(
             model: ShellModel, brand: ShellBrand, actions: ShellActions,
             safeArea: ((GeometryProxy) -> EdgeInsets)? = nil,
+            phoneLinks: PhoneLinks? = nil,
             pairingFlow: IntegrationPairingFlow? = nil,
             coverPresentation: ShellCoverPresentation = .monitor,
             @ViewBuilder monitor: @escaping (ShellModel.Monitor) -> Monitor,
             @ViewBuilder page: @escaping (ShellModel.Cover) -> Page
         ) {
             self.init(
-                model: model, brand: brand, actions: actions, safeArea: safeArea, pairingFlow: pairingFlow,
+                model: model, brand: brand, actions: actions, safeArea: safeArea,
+                phoneLinks: phoneLinks, pairingFlow: pairingFlow,
                 coverPresentation: coverPresentation,
                 prePage: { _ in nil }, monitor: monitor, page: page)
         }

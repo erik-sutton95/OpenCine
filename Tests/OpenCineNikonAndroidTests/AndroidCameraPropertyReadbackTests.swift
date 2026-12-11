@@ -68,6 +68,7 @@ struct AndroidCameraPropertyReadbackTests {
         #expect(properties.audioInput == "Line")
         #expect(properties.audioSensitivity == "Auto")
         #expect(properties.audio32BitFloat == "ON")
+        #expect(properties.movieRecordSlot == 1)
         #expect(properties.vibrationReduction == "SPORT")
         #expect(properties.electronicVR == "ON")
         #expect(properties.gridDisplay == "ON")
@@ -105,7 +106,10 @@ struct AndroidCameraPropertyReadbackTests {
         #expect(fields["storageSlot.0.storageId"] == String(FakeZRMediaCard.storageID))
         #expect(fields["storageSlot.0.slotNumber"] == "1")
         #expect(fields["resolutionFrameRate"] == "6K · 25p")
-        #expect(fields["options.recordingFormat"] == "6K · 25p\u{1E}\u{1E}6K\u{1E}25p\u{1F}4K · 60p\u{1E}\u{1E}4K\u{1E}60p")
+        #expect(
+            fields["options.recordingFormat"]
+                == "6K · 25p\u{1E}\u{1E}6K\u{1E}25p\u{1E}6000\u{D7}3336"
+                + "\u{1F}4K · 60p\u{1E}\u{1E}4K\u{1E}60p\u{1E}3840\u{D7}2160")
         #expect(fields["codecSelection"] == "R3D NE")
         #expect(fields["tone"] == "Log3G10")
         #expect(fields["whiteBalanceTint"] == "Neutral")
@@ -115,6 +119,8 @@ struct AndroidCameraPropertyReadbackTests {
         #expect(fields["options.advertisedIris"] == fields["options.iris"])
         #expect(fields["options.focusMode"]?.contains("AF-C") == true)
         #expect(fields["options.audioInput"] == "Microphone\u{1F}Line")
+        #expect(fields["movieRecordSlot"] == "Slot 1")
+        #expect(fields["options.movieRecordSlot"] == "Slot 1\u{1F}Slot 2")
         #expect(fields["options.shutter"] == "90°\u{1F}180°\u{1F}360°")
         #expect(fields["options.codec"] == "R3D NE\u{1F}H.265")
         #expect(!wire.contains("D09E"))
@@ -135,6 +141,23 @@ struct AndroidCameraPropertyReadbackTests {
         #expect(fields["options.iris"] != nil)
         #expect(fields["options.advertisedIris"] == nil)
         #expect(server.receivedPropertyWrites().isEmpty)
+    }
+
+    @Test func timecodeSettingsCrossToKotlinAsLabels() throws {
+        let server = try FakeZRServer()
+        defer { server.stop() }
+        server.setCameraProperty(.recordTimeCodes, data: Data([2]))
+        server.setCameraProperty(.countUpMethod, data: Data([1]))
+        server.setCameraProperty(.dropFrame, data: Data([0]))
+        server.setCameraProperty(.timeCodeOrigin, data: Data([5, 0, 0, 0, 1, 10, 0, 0, 0]))
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        let readback = session.refreshAndroidPropertySnapshot(.bootstrap)
+        let fields = wireFields(AndroidCameraPropertyReadbackWire.encode(readback))
+        #expect(fields["recordTimecode"] == "On + HDMI")
+        #expect(fields["timecodeCountUp"] == "Free Run")
+        #expect(fields["timecodeDropFrame"] == "Off")
+        #expect(fields["timecodeOrigin"] == "10:00:00:00")
     }
 
     @Test func storageInfoResponseUsesOneCardSnapshotAcrossACardSwap() throws {
@@ -243,6 +266,31 @@ struct AndroidCameraPropertyReadbackTests {
         #expect(fields["storageSlot.1.freeSpaceBytes"] == "111000000000")
     }
 
+
+    /// In video the single-card readout follows the card the body records video to.
+    @Test func videoReadoutFollowsTheMovieRecordDestination() throws {
+        var options = FakeZRServer.Options()
+        options.storageCards = [
+            FakeZRStorageCard(
+                storageID: FakeZRMediaCard.storageID,
+                totalCapacityBytes: 954_000_000_000,
+                freeSpaceBytes: 242_000_000_000),
+            FakeZRStorageCard(
+                storageID: 0x0002_0001,
+                totalCapacityBytes: 512_000_000_000,
+                freeSpaceBytes: 111_000_000_000),
+        ]
+        options.movieRecordDestination = 2
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        let bootstrap = session.refreshAndroidPropertySnapshot(.bootstrap)
+
+        #expect(bootstrap.properties.movieRecordSlot == 2)
+        #expect(bootstrap.storage?.freeSpaceBytes == 111_000_000_000)
+    }
     @Test func slotsNumberByThePhysicalSlotInTheStorageID() throws {
         // The second body slot can be enumerated FIRST (vendor storage-list append
         // order); the published slots must still read SLOT 1 / SLOT 2 by the
@@ -260,6 +308,8 @@ struct AndroidCameraPropertyReadbackTests {
                 totalCapacityBytes: 954_000_000_000,
                 freeSpaceBytes: 242_000_000_000),
         ]
+        // A body that does not name its video slot (no MovieRecordDestination).
+        options.unsupportedPropertyCodes = [PTPPropertyCode.movieRecordDestination.rawValue]
         let server = try FakeZRServer(options: options)
         defer { server.stop() }
         let session = try connect(to: server)
@@ -269,7 +319,7 @@ struct AndroidCameraPropertyReadbackTests {
 
         #expect(bootstrap.storageSlots.map(\.storageID) == [slotOneID, slotTwoID])
         #expect(bootstrap.storageSlots.map(\.slotNumber) == [1, 2])
-        // The legacy single-card readout keeps the enumeration-first card.
+        // Without a named video slot the single-card readout keeps the enumeration-first card.
         #expect(bootstrap.storage?.totalCapacityBytes == 512_000_000_000)
 
         let fields = wireFields(AndroidCameraPropertyReadbackWire.encode(bootstrap))
@@ -464,6 +514,19 @@ struct AndroidCameraPropertyReadbackTests {
         let resumedAgain = session.refreshAndroidPropertySnapshot(
             .propertyChanged(PTPPropertyCode.batteryLevel.rawValue))
         #expect(resumedAgain.result == .accepted)
+    }
+
+    @Test func aBodyWithoutTheVideoSlotPropertyStillRefreshesFully() throws {
+        // Z fc has no MovieRecordDestination: its refusal must not mark the refresh limited.
+        var options = FakeZRServer.Options()
+        options.unsupportedPropertyCodes = [PTPPropertyCode.movieRecordDestination.rawValue]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        let bootstrap = session.refreshAndroidPropertySnapshot(.bootstrap)
+        #expect(bootstrap.result == .accepted)
+        #expect(bootstrap.properties.movieRecordSlot == nil)
     }
 
     @Test func customPictureControlsReadByTheirStoredNamesAndWriteAsTheirSlot() throws {

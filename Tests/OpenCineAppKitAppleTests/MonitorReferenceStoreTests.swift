@@ -5,6 +5,14 @@
     import Testing
 
     struct MonitorReferenceStoreTests {
+        /// Issue #466: Blink joins Blend and Split, with a one second interval by default.
+        @MainActor @Test func blinkIsTheThirdModeWithAOneSecondInterval() {
+            let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            let store = MonitorReferenceStore(directory: directory)
+            #expect(MonitorReferenceStore.Mode.allCases.map(\.rawValue) == ["Blend", "Split", "Blink"])
+            #expect(store.mode == .blend && store.blinkInterval == 1.0)
+        }
+
         @MainActor @Test func rotatedReferenceSurvivesRestartAndFailedReplacement() async throws {
             let directory = FileManager.default.temporaryDirectory.appending(
                 path: UUID().uuidString)

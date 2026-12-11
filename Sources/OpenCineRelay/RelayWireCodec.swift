@@ -9,10 +9,13 @@ public struct RelayPeerHello: Codable, Equatable, Sendable {
     public let passcode: String?
     public let codecs: [String]?
     public let watcherID: String?
+    /// The sender's ``RelayWireProfile/revision``. Absent, including every hello from before
+    /// the field, means revision 0: that peer receives no revision-gated message.
+    public let revision: Int?
 
     public init(
         version: Int, hostName: String, cameraName: String? = nil, passcode: String? = nil,
-        codecs: [String]? = nil, watcherID: String? = nil
+        codecs: [String]? = nil, watcherID: String? = nil, revision: Int? = nil
     ) {
         self.version = version
         self.hostName = hostName
@@ -20,9 +23,13 @@ public struct RelayPeerHello: Codable, Equatable, Sendable {
         self.passcode = passcode
         self.codecs = codecs
         self.watcherID = watcherID
+        self.revision = revision
     }
 
     public var acceptsHEVC: Bool { codecs?.contains("hevc") ?? true }
+
+    /// The revision this peer declared; 0 when it sent none.
+    public var declaredRevision: Int { max(revision ?? 0, 0) }
 }
 
 /// Video facts used by the shared reference-chain/backpressure owner. Remaining readings stay
@@ -61,7 +68,7 @@ extension RelayWireCodec {
             version: value.version, hostName: value.hostName, cameraName: value.cameraName,
             passcode: value.passcode,
             codecs: profile.acceptsPeerCodecDeclaration ? value.codecs : nil,
-            watcherID: value.watcherID)
+            watcherID: value.watcherID, revision: value.revision)
         return try JSONEncoder().encode(hello)
     }
 
@@ -71,7 +78,7 @@ extension RelayWireCodec {
             version: value.version, hostName: value.hostName,
             cameraName: value.cameraName, passcode: value.passcode,
             codecs: profile.acceptsPeerCodecDeclaration ? value.codecs : nil,
-            watcherID: value.watcherID)
+            watcherID: value.watcherID, revision: value.revision)
     }
 
     public func encodeState(_ state: State) throws -> Data { try JSONEncoder().encode(state) }
