@@ -89,18 +89,18 @@ public final class MultiviewTimecodeJam {
 
     /// The jam button's title.
     public var jamTitle: String {
-        if jamming { return "Jamming…" }
+        if jamming { return localized("Jamming…") }
         switch readyCount {
-        case 0: return "No camera ready"
-        case 1: return "Jam 1 camera"
-        default: return "Jam \(readyCount) cameras"
+        case 0: return localized("No camera ready")
+        case 1: return localized("Jam 1 camera")
+        default: return localized("Jam \(String(readyCount)) cameras")
         }
     }
 
     /// A camera row's line: its last jam's outcome, else why it is skipped, else Ready.
     public func status(_ camera: TimecodeJamCamera) -> String {
         if let outcome = report?.outcomes[camera.slot] { return outcome.label }
-        return camera.readiness.reason ?? "Ready"
+        return camera.readiness.reason ?? localized("Ready")
     }
 
     /// Writes the start to every ready camera and verifies each (`TimecodeJam.run`).

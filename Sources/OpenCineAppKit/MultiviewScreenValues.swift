@@ -11,8 +11,8 @@ public enum MultiviewSettingsCategory: String, CaseIterable, Hashable, Sendable 
     /// The rail's name for it (the tabs show it upper-cased).
     public var title: String {
         switch self {
-        case .wb: "WB"
-        case .resolution: "Format"
+        case .wb: localized("WB")
+        case .resolution: localized("Format")
         default: rawValue.capitalized
         }
     }
@@ -70,8 +70,8 @@ extension MultiviewNetworkRestore {
     /// What the stage shows while it closes.
     public var closingProgress: String {
         switch self {
-        case .none: "Closing Multiview\u{2026}"
-        case .cameraNetworks: "Returning cameras to their Wi-Fi\u{2026}"
+        case .none: localized("Closing Multiview\u{2026}")
+        case .cameraNetworks: localized("Returning cameras to their Wi-Fi\u{2026}")
         }
     }
 }
@@ -83,18 +83,18 @@ extension MultiviewCopy {
         network: String, commissioned: Bool, asksApproval: Bool = true
     ) -> String {
         if commissioned {
-            return "Each camera will join \(network)."
-                + (asksApproval ? " Approve on the camera if asked." : "")
+            return localized("Each camera will join \(network).")
+                + (asksApproval ? localized(" Approve on the camera if asked.") : "")
         }
         return network.isEmpty
-            ? "Cameras on this phone\u{2019}s network appear here."
-            : "Cameras already on \(network) appear here."
+            ? localized("Cameras on this phone\u{2019}s network appear here.")
+            : localized("Cameras already on \(network) appear here.")
     }
     /// A listed camera that joins without its picture.
-    public static let previewUnavailable = "Try experimental shared Wi-Fi \u{00B7} Preview unavailable"
-    public static let reconnectBeforeSettings = "Reconnect this camera before changing settings."
-    public static let waitingForControls = "Waiting for camera controls\u{2026}"
-    public static let controlsUnavailable = "Controls unavailable"
-    public static let lockedWhileRecording = "Locked while recording"
-    public static let cameraSettings = "Camera settings"
+    public static let previewUnavailable = localized("Try experimental shared Wi-Fi \u{00B7} Preview unavailable")
+    public static let reconnectBeforeSettings = localized("Reconnect this camera before changing settings.")
+    public static let waitingForControls = localized("Waiting for camera controls\u{2026}")
+    public static let controlsUnavailable = localized("Controls unavailable")
+    public static let lockedWhileRecording = localized("Locked while recording")
+    public static let cameraSettings = localized("Camera settings")
 }

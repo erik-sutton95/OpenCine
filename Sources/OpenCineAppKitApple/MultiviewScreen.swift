@@ -117,14 +117,14 @@
                             host.liveView(slot: live.slot) { liveSlot = nil }
                         }
                         .alert(
-                            "Multiview",
+                            localized("Multiview"),
                             isPresented: Binding(
                                 get: { coordinator.error != nil },
                                 set: { if !$0 { coordinator.error = nil } })
                         ) {
-                            Button("OK") { coordinator.error = nil }
+                            Button(localized("OK")) { coordinator.error = nil }
                             if coordinator.hasPendingCleanup {
-                                Button("Close anyway") { dismiss() }
+                                Button(localized("Close anyway")) { dismiss() }
                             }
                         } message: {
                             Text(coordinator.error ?? "")
@@ -214,7 +214,7 @@
                 // Only a stage that chose its network offers the Shared Wi-Fi page.
                 network: coordinator.choosesNetwork
                     ? MultiviewStageButton(
-                        title: "Shared Wi-Fi", value: coordinator.ssid, icon: .wifi,
+                        title: localized("Shared Wi-Fi"), value: coordinator.ssid, icon: .wifi,
                         enabled: !(coordinator.busy || coordinator.connectingCameras || !startsSession),
                         identifier: "multiview.network", action: { showNetwork = true }
                     ) : nil,

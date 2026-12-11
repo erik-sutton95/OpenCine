@@ -140,7 +140,7 @@ public struct MonitorDeliveryCachedOriginals<Record: Sendable>: Sendable {
         var retainedArtifacts: [Artifact] = []
         @MainActor func execute() async -> MonitorDeliveryBatchOutcome<Artifact> {
             func cancelled() -> MonitorDeliveryBatchOutcome<Artifact> {
-                .failed(message: "Cancelled.")
+                .failed(message: localized("Cancelled."))
             }
             func accepts() -> Bool { admission.isCurrent() }
             if let lease {
@@ -181,7 +181,7 @@ public struct MonitorDeliveryCachedOriginals<Record: Sendable>: Sendable {
             }
             guard accepts() else { return cancelled() }
             if deliverable.isEmpty, alreadyUploaded > 0 {
-                return .uploaded(summary: "\(alreadyUploaded) skipped")
+                return .uploaded(summary: localized("\(String(alreadyUploaded)) skipped"))
             }
             guard
                 let cached = await cacheOriginals(
@@ -200,7 +200,7 @@ public struct MonitorDeliveryCachedOriginals<Record: Sendable>: Sendable {
                 return .failed(message: message)
             }
             if destination == .remoteUpload {
-                guard upload != nil else { return .failed(message: "Upload is unavailable.") }
+                guard upload != nil else { return .failed(message: localized("Upload is unavailable.")) }
                 if let internet {
                     guard accepts() else { return cancelled() }
                     let needsHop = internet.needsHop()
@@ -301,7 +301,7 @@ public struct MonitorDeliveryCachedOriginals<Record: Sendable>: Sendable {
                 if failed > 0 { parts.append("\(failed) failed") }
                 let message = parts.joined(separator: ", ")
                 if failed > 0 { return .failed(message: message) }
-                return .uploaded(summary: message.isEmpty ? "Nothing to upload." : message)
+                return .uploaded(summary: message.isEmpty ? localized("Nothing to upload.") : message)
             }
             guard !prepared.isEmpty else {
                 return .failed(message: firstFailure ?? noPrepared(ready) ?? Policy.emptySelection)
@@ -309,7 +309,7 @@ public struct MonitorDeliveryCachedOriginals<Record: Sendable>: Sendable {
             do {
                 if action == .saveToPhotos {
                     guard let photos else {
-                        return .failed(message: "Saving to Photos is unavailable.")
+                        return .failed(message: localized("Saving to Photos is unavailable."))
                     }
                     var saved = 0
                     var rejected = 0
@@ -341,7 +341,7 @@ public struct MonitorDeliveryCachedOriginals<Record: Sendable>: Sendable {
                     guard accepts() else { return cancelled() }
                     return .savedToPhotos(count: count)
                 }
-                guard let share else { return .failed(message: "Sharing is unavailable.") }
+                guard let share else { return .failed(message: localized("Sharing is unavailable.")) }
                 let staged = try share(prepared)
                 // A returned staging lease must reach the existing run even when a native callback
                 // replaced it. MonitorDeliveryModel then releases only that explicit old lease.

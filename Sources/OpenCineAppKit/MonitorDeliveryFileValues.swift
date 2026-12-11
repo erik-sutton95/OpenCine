@@ -22,7 +22,7 @@ public struct MonitorDeliveryMetadataFacts: Sendable {
 public enum MonitorDeliveryMetadataSummary {
     public static func text(files: [MonitorDeliveryMetadataFacts], formatBytes: (UInt64) -> String) -> String {
         files.map { file in
-            let size = file.sizeBytes.map(formatBytes) ?? "unknown size"
+            let size = file.sizeBytes.map(formatBytes) ?? localized("unknown size")
             return "\(file.filename) · \(file.captureDate ?? "unknown date") · \(size)"
         }.joined(separator: "\n")
     }

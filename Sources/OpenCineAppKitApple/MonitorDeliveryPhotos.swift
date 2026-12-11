@@ -14,7 +14,7 @@ import Photos
             switch self {
             case .permissionDenied:
                 "Photo library access is required to save clips. Enable it in Settings."
-            case .saveFailed(let name): "Couldn't save \(name) to Photos."
+            case .saveFailed(let name): localized("Couldn't save \(name) to Photos.")
             }
         }
     }

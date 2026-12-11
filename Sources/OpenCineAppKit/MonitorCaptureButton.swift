@@ -75,18 +75,18 @@
                     trigger: control.isRecording
                 )
                 .confirmationDialog(
-                    approved?.recording == true ? "Stop recording?" : "Start recording?",
+                    approved?.recording == true ? localized("Stop recording?") : localized("Start recording?"),
                     isPresented: $confirmOpen, titleVisibility: .visible
                 ) {
                     Button(
-                        approved?.recording == true ? "Stop" : "Start",
+                        approved?.recording == true ? localized("Stop") : localized("Start"),
                         role: approved?.recording == true ? .destructive : nil
                     ) {
                         guard interactive, !photo, let approved else { return }
                         self.approved = nil
                         control.commitRecord(from: approved)
                     }
-                    Button("Cancel", role: .cancel) { approved = nil }
+                    Button(localized("Cancel"), role: .cancel) { approved = nil }
                 }
                 .onChange(of: editor) { _, _ in
                     if let approved, !control.canCommitRecord(from: approved) { retireApproval() }
