@@ -153,6 +153,19 @@ final class MonitorSettingsCompositionTests: XCTestCase {
         }
     }
 
+    /// #440: Show RAW Video follows the cache on the Storage tab only where the host supplies it.
+    func testShowRawVideoRowIsOptionalAndFollowsTheStorageRows() {
+        let gyro = MonitorSettingsGyroSource(enabled: binding, status: "SIMULATED", available: false,
+            openLogs: {}, mountName: "SIMULATED mount", configureMount: {})
+        let raw = MonitorSettingsToggle(value: binding, help: MonitorSettingsToggle.rawVideoHelp)
+        for configuration in [typed(support: nil, information: nil, gyro: gyro), published(borrowed: true, gyro: gyro)] {
+            XCTAssertFalse(configuration.rows(.storage, library: false).contains(.rawVideo))
+            XCTAssertEqual(configuration.withRawVideo(raw).rows(.storage, library: false), [.gyroLogs, .rawVideo])
+            XCTAssertFalse(configuration.withRawVideo(nil).rows(.storage, library: false).contains(.rawVideo))
+        }
+        XCTAssertTrue(MonitorSettingsToggle.rawVideoHelp.contains("N-RAW and R3D masters whose proxy"))
+    }
+
     /// Camera presets lead the Controls tab only where the host supplies them, in every call form.
     func testCameraPresetsRowIsOptionalAndLeadsTheControlsTab() {
         let presets = CameraSettingsPresetsModel(store: CameraSettingsPresetStore(storage: storage), shell: shell)
@@ -234,6 +247,36 @@ final class MonitorSettingsCompositionTests: XCTestCase {
         XCTAssertEqual(rows(.init(autoRotate: .init(enabled: binding, help: "SIMULATED"))), [.safety, .input])
     }
 
+    /// S11-059: monitor presets are a Display card, first on the tab, and only where the host
+    /// composes them.
+    func testMonitorPresetsLeadTheDisplayTabOnlyWhereComposed() {
+        let configuration = published(borrowed: true)
+        XCTAssertFalse(configuration.rows(.display, library: false).contains(.monitorPresets))
+        let presets = MonitorSetupPresetsModel(store: .init(storage: storage, key: "SIMULATED.presets"),
+            parts: session.setupParts)
+        XCTAssertEqual(configuration.withMonitorPresets(presets).rows(.display, library: false),
+            [.monitorPresets, .hdrPanel, .displaySections])
+    }
+
+    /// S13-009 / S13-015 / S13-022: the readouts and layout card follows the monitor presets on the
+    /// Display tab where the host composes a layout model or a positions reset, and not otherwise.
+    func testTheReadoutsAndToolBarCardFollowsThePresetsWhereComposed() {
+        let configuration = published(borrowed: true)
+        XCTAssertFalse(configuration.rows(.display, library: false).contains(.interfaceLayout))
+        XCTAssertFalse(configuration.withInterfaceLayout(nil, resetPositions: nil).rows(.display, library: false)
+            .contains(.interfaceLayout))
+        let layout = MonitorInterfaceLayoutModel(store: .init(storage: storage, key: "SIMULATED.interface"),
+            videoTiles: [.iso, .whiteBalance], photoTiles: [.releaseMode])
+        let presets = MonitorSetupPresetsModel(store: .init(storage: storage, key: "SIMULATED.presets"),
+            parts: session.setupParts + [layout.setupPart])
+        XCTAssertEqual(
+            configuration.withMonitorPresets(presets).withInterfaceLayout(layout, resetPositions: {})
+                .rows(.display, library: false),
+            [.monitorPresets, .interfaceLayout, .hdrPanel, .displaySections])
+        XCTAssertEqual(configuration.withInterfaceLayout(nil, resetPositions: {}).rows(.display, library: false),
+            [.interfaceLayout, .hdrPanel, .displaySections], "A reset alone still shows the card")
+    }
+
     func testAnAbsentHDRChoiceLeavesItsRowOutInsteadOfAnEmptyHelpFlag() {
         let without = published(borrowed: true, hdr: false)
         XCTAssertNil(without.display.hdr)
@@ -242,10 +285,62 @@ final class MonitorSettingsCompositionTests: XCTestCase {
         XCTAssertEqual(published(borrowed: true).display.hdr?.help, "SIMULATED hdr")
     }
 
+    /// The REC border switch shares the Panel card: an app that stores it gets the card even
+    /// without an HDR choice, and a host's own switch wins over the display owner's.
+    func testTheRecordingBorderSwitchShowsThePanelCardWithoutHDR() {
+        let toggle = MonitorSettingsToggle(value: binding, help: MonitorSettingsCopy.recordingBorder)
+        let without = published(borrowed: true, hdr: false)
+        XCTAssertEqual(without.withRecordingBorder(nil).rows(.display, library: false), [.displaySections])
+        let offered = without.withRecordingBorder(toggle)
+        XCTAssertEqual(offered.rows(.display, library: false), [.hdrPanel, .displaySections])
+        XCTAssertEqual(offered.display.recordingBorder?.help, MonitorSettingsCopy.recordingBorder)
+        let hosted = published(borrowed: true).withRecordingBorder(.init(value: binding, help: "SIMULATED host"))
+        XCTAssertEqual(hosted.withRecordingBorder(toggle).display.recordingBorder?.help, "SIMULATED host")
+    }
+
+    /// #474: the device battery switch shares the Panel card too, alone or after the REC border,
+    /// and a host's own switch wins over the display owner's.
+    func testTheDeviceBatterySwitchShowsThePanelCardOnItsOwn() {
+        let toggle = MonitorSettingsToggle(value: binding, help: MonitorSettingsCopy.deviceBattery)
+        let without = published(borrowed: true, hdr: false)
+        XCTAssertEqual(without.withDeviceBattery(nil).rows(.display, library: false), [.displaySections])
+        let offered = without.withDeviceBattery(toggle)
+        XCTAssertEqual(offered.rows(.display, library: false), [.hdrPanel, .displaySections])
+        XCTAssertEqual(offered.display.deviceBattery?.help, MonitorSettingsCopy.deviceBattery)
+        let hosted = published(borrowed: true).withDeviceBattery(.init(value: binding, help: "SIMULATED host"))
+        XCTAssertEqual(hosted.withDeviceBattery(toggle).display.deviceBattery?.help, "SIMULATED host")
+    }
+
     /// The shared scene's settings are the same typed domains a host composes: connection rows,
     /// the common Controls copy, and Help & Feedback over the shell's report and diagnostics.
     /// A2-78: one Processing card on the Link tab, after the connection and before the saved
     /// setups: the feed upscaler with the shared help, then the host's own processing rows.
+    /// #464: the Link Speed card follows the connection facts only when the host offers it, and
+    /// its value reads the same on every app.
+    func testLinkSpeedCardIsOptionalAndFollowsTheConnection() {
+        var tests = 0
+        let speed = MonitorSettingsLinkSpeedSource(
+            readout: "40 MB/s · USB 2 · peak 61 MB/s", isTesting: false, canTest: true) { tests += 1 }
+        let configured = Configuration(safeArea: EdgeInsets(), phase: "SIMULATED phase", isLive: false,
+            close: {}, disconnect: {}, feedback: {}, link: link.withLinkSpeed(speed),
+            assist: .init(state: assist, switches: [], panels: nil),
+            controls: .init(recordConfirmation: binding, haptics: .init(value: binding, help: ""),
+                keepAwake: .init(value: binding, help: "")))
+        XCTAssertEqual(configured.rows(.link, library: false), [.linkHealth, .connection, .linkSpeed, .savedCameras])
+        XCTAssertEqual(typed(support: nil, information: nil).rows(.link, library: false),
+            [.linkHealth, .connection, .savedCameras])
+        XCTAssertEqual(speed.value, "40 MB/s · USB 2 · peak 61 MB/s")
+        speed.test()
+        XCTAssertEqual(tests, 1)
+        XCTAssertEqual(MonitorSettingsLinkSpeedSource(readout: nil, isTesting: false, canTest: true) {}.value,
+            "Not measured")
+        XCTAssertEqual(MonitorSettingsLinkSpeedSource(readout: "SIMULATED", isTesting: true, canTest: true) {}.value,
+            "Testing…")
+        XCTAssertEqual(MonitorSettingsLinkSpeedSource(readout: "SIMULATED", status: "No clip on the card to read.",
+            isTesting: false, canTest: true) {}.value, "No clip on the card to read.")
+        XCTAssertTrue(MonitorSettingsLinkSpeedSource.help.contains("session peak"))
+    }
+
     func testProcessingIsOneCardWithTheSharedUpscalerHelpBeforeTheSavedSetups() throws {
         var chosen = MonitorUpscaler.lanczos
         let hostRow = MonitorSettingsSourceProperty(id: "processing.host", title: "SIMULATED host processing",

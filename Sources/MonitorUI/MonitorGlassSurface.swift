@@ -29,17 +29,21 @@
         var shape: S
         var density: MonitorGlassDensity
         var reduceTransparencyOverride: Bool?
-        init(shape: S, density: MonitorGlassDensity, reduceTransparencyOverride: Bool? = nil) {
+        /// The plate's opacity (#469 scope opacity): blur and tint fade together. 1 is unchanged.
+        var opacity: Double
+        init(shape: S, density: MonitorGlassDensity, reduceTransparencyOverride: Bool? = nil,
+            opacity: Double = 1) {
             self.shape = shape
             self.density = density
             self.reduceTransparencyOverride = reduceTransparencyOverride
+            self.opacity = opacity
         }
 
         func body(content: Content) -> some View {
             content.background {
                 MonitorGlassBackground(
                     shape: shape, density: density,
-                    reduceTransparencyOverride: reduceTransparencyOverride)
+                    reduceTransparencyOverride: reduceTransparencyOverride, opacity: opacity)
             }
             .overlay {
                 if density.hairline > 0 {
@@ -56,6 +60,7 @@
         let shape: S
         let density: MonitorGlassDensity
         let reduceTransparencyOverride: Bool?
+        let opacity: Double
         @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
         @Environment(\.monitorBackdrop) private var injected
         @Environment(\.monitorBackdropSource) private var source
@@ -69,7 +74,7 @@
         var body: some View {
             if isVisible {
                 if reduceTransparencyOverride ?? reduceTransparency {
-                    shape.fill(reduceTransparencyFill)
+                    shape.fill(faded ? reduceTransparencyFill.opacity(plateOpacity) : reduceTransparencyFill)
                 } else if let snapshot = backdrop.snapshot, let image = snapshot.image(for: density)
                 {
                     // Layer-backed image, positioned and clipped by the render
@@ -89,25 +94,50 @@
                     }
                     .overlay(density.tint.opacity(density.overlayOpacity))
                     .clipShape(shape)
+                    .modifier(MonitorPlateFade(opacity: plateOpacity, composited: true))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 } else {
                     // Public compositor fallback when no passive source exists.
-                    // Its radius/saturation/tint are OS-defined approximations;
-                    // never fade the blur itself and leak sharp video through it.
+                    // Its radius/saturation/tint are OS-defined approximations.
+                    // Never fade the blur itself and leak sharp video through it, except
+                    // when the operator picks a scope opacity under 100% (#469): then the
+                    // plate fades as asked. The compositor view is not composited offscreen.
                     MonitorCompositorBackdrop()
                         .overlay(density.tint.opacity(density.fallbackTintOpacity))
                         .clipShape(shape)
+                        .modifier(MonitorPlateFade(opacity: plateOpacity, composited: false))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             }
         }
 
+        private var plateOpacity: Double { min(1, max(0, opacity)) }
+        private var faded: Bool { plateOpacity < 1 }
+
         private var reduceTransparencyFill: Color {
             switch density {
             case .scope: density.tint
             default: MonitorTheme.canvas
+            }
+        }
+    }
+
+    /// Fades a whole plate by the operator's scope opacity. At 1 the plate is left untouched,
+    /// so a full-strength plate renders exactly as before.
+    private struct MonitorPlateFade: ViewModifier {
+        let opacity: Double
+        /// Blur and tint fade as one layer (the passive image); the live compositor view
+        /// cannot be flattened offscreen, so its parts fade alike instead.
+        let composited: Bool
+        @ViewBuilder func body(content: Content) -> some View {
+            if opacity >= 1 {
+                content
+            } else if composited {
+                content.compositingGroup().opacity(opacity)
+            } else {
+                content.opacity(opacity)
             }
         }
     }
@@ -123,10 +153,12 @@
     }
 
     extension View {
-        public func monitorGlass(in shape: some Shape, density: MonitorGlassDensity = .compact)
-            -> some View
-        {
-            modifier(MonitorGlassSurface(shape: shape, density: density))
+        /// `opacity` fades the plate (blur and tint together) for a scope panel's operator
+        /// opacity (#469); content drawn on the plate keeps full strength. 1 is unchanged.
+        public func monitorGlass(
+            in shape: some Shape, density: MonitorGlassDensity = .compact, opacity: Double = 1
+        ) -> some View {
+            modifier(MonitorGlassSurface(shape: shape, density: density, opacity: opacity))
         }
     }
 #endif

@@ -9,8 +9,8 @@
 
     /// Reference monitor framing grid - `AssistConfiguration.Grid`, `FeedGridView`, and `AssistPanel` `.grid`.
     ///
-    /// Long-press options are **Thirds**, **Phi Grid**, and **Diagonal**. The reference monitor has no fourths
-    /// (or any other) composition grid.
+    /// Long-press options are **Thirds**, **Phi Grid**, **Diagonal** and **4x4** (quarter lines, as
+    /// Nikon's own grid menu offers).
     public enum GridAssist {
         /// Reference monitor `FeedGridView` thirds lines (`1/3`, `2/3`).
         public static let thirdsFractions: [CGFloat] = [1.0 / 3, 2.0 / 3]
@@ -30,10 +30,12 @@
 
         /// Reference monitor `FeedGridView` overlay on the de-squeezed feed rect.
         @MainActor
-        public static func overlay(feed: CGRect, thirds: Bool, phi: Bool, diagonal: Bool)
-            -> some View
-        {
-            MonitorFeedGrid(feed: feed, thirds: thirds, phi: phi, diagonal: diagonal)
+        public static func overlay(
+            feed: CGRect, thirds: Bool, phi: Bool, diagonal: Bool, fourByFour: Bool = false,
+            style: MonitorGuideStyle = .standard
+        ) -> some View {
+            MonitorFeedGrid(
+                feed: feed, thirds: thirds, phi: phi, diagonal: diagonal, fourByFour: fourByFour, style: style)
         }
 
         public static func segments(in feed: CGRect, thirds: Bool, phi: Bool, diagonal: Bool)
@@ -57,6 +59,12 @@
         public var body: some View {
             MonitorGridMenu(
                 selected: Set(MonitorGridOption.allCases.filter(isOn)),
+                fourByFour: Binding(
+                    get: { assist.gridFourByFour },
+                    set: {
+                        assist.gridFourByFour = $0
+                        assist.persist()
+                    }),
                 feedback: {
                     haptics.selection()
                 }

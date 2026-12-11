@@ -28,12 +28,15 @@ import kotlin.time.Duration.Companion.seconds
  * @property heldByAnotherDevice another device holds the body now: listing it would invite an Init
  *   that drops that device.
  * @property holder the holding device's name, when its presence answer gave one.
+ * @property sighted a pass saw the body now; false for a saved setup listed without a sighting (it
+ *   may be off).
  */
 public class NikonMultiviewCamera(
     host: String,
     public val name: String,
     public val heldByAnotherDevice: Boolean = false,
     public val holder: String? = null,
+    public val sighted: Boolean = true,
 ) {
     public val host: String = NikonMultiview.address(host) ?: host
 
@@ -45,9 +48,9 @@ public class NikonMultiviewCamera(
 
     override fun equals(other: Any?): Boolean =
         other is NikonMultiviewCamera && other.host == host && other.name == name &&
-            other.heldByAnotherDevice == heldByAnotherDevice && other.holder == holder
+            other.heldByAnotherDevice == heldByAnotherDevice && other.holder == holder && other.sighted == sighted
 
-    override fun hashCode(): Int = listOf(host, name, heldByAnotherDevice, holder).hashCode()
+    override fun hashCode(): Int = listOf(host, name, heldByAnotherDevice, holder, sighted).hashCode()
 
     override fun toString(): String = "NikonMultiviewCamera(host=$host, name=$name, held=$heldByAnotherDevice)"
 }
@@ -77,6 +80,9 @@ public object NikonMultiview {
                 }
             },
             hasPreview = { true },
+            // A saved setup no pass saw is listed but not seen nearby, so Reconnect last cameras
+            // leaves it until a pass sees it.
+            seenNearby = { it.sighted },
         )
 
     /**
@@ -115,7 +121,7 @@ public object NikonMultiview {
         for (setup in saved) {
             val host = address(setup.host) ?: continue
             if (host in excluded || !seen.add(host)) continue
-            list += NikonMultiviewCamera(host = host, name = setup.name)
+            list += NikonMultiviewCamera(host = host, name = setup.name, sighted = false)
         }
         return list
     }
@@ -128,22 +134,28 @@ public object NikonMultiview {
  * passes (`NikonDiscovery.multiviewSightings`: no control-port dial, no PTP byte) merged with the
  * saved setups, reported as the shared [NearbyCameraScanner] reports cameras, until [stop] or
  * cancellation. Hosts in [excludedHosts] (members and this app's own Live View) are neither dialled
- * nor listed.
+ * nor listed. Every pass reports again what it sees (saved setups included), so a body no pass
+ * reports for [sightingLifetimeMillis] leaves the Add list.
  *
  * @param sightings one passive pass given the saved hosts to dial for liveness and the excluded
  *   hosts, normally `NikonDiscovery.multiviewSightings` with the app's listened rows.
  * @param saved the app's saved router and hotspot setups.
  * @param excludedHosts hosts a member or this app's own Live View holds, asked before each pass.
  * @param interval the pause between passes (the presence sweep inside a pass keeps its own limit).
+ * @param sightingLifetime how long a body stays listed after the last pass that saw it; the default
+ *   spans about three passes, so one pass that misses a body does not drop it.
  */
 public class NikonMultiviewScanner(
     private val sightings: suspend (savedHosts: List<String>, excludedHosts: Set<String>) -> List<NikonSighting>,
     private val saved: () -> List<NikonMultiviewSavedSetup>,
     private val excludedHosts: () -> Set<String>,
     private val interval: Duration = 3.seconds,
+    sightingLifetime: Duration = 20.seconds,
     private val sleep: suspend (Duration) -> Unit = { delay(it) },
 ) : NearbyCameraScanner<NikonMultiviewCamera> {
     private val generation = AtomicLong(0)
+
+    override val sightingLifetimeMillis: Long? = sightingLifetime.inWholeMilliseconds
 
     /** Passive discovery needs no radio permission. */
     override suspend fun waitUntilReady(): Boolean = true
@@ -157,8 +169,8 @@ public class NikonMultiviewScanner(
             val keys = excluded.map(NikonMultiview::hostKey).toSet()
             val rows = sightings(setups.map { it.host }.filter { NikonMultiview.hostKey(it) !in keys }, excluded)
             if (!current()) return
-            // A held body is not reported: the coordinator keeps a camera's first report, so a body
-            // released later appears as a new camera on the next pass.
+            // A held body is not reported, so it leaves the Add list once its sighting ages out; a
+            // body released later appears on the next pass.
             for (camera in NikonMultiview.addList(rows, setups, excluded)) {
                 if (!camera.heldByAnotherDevice) found(camera)
             }

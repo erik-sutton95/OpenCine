@@ -30,6 +30,24 @@ enum AndroidCameraControl: Hashable, Sendable {
     case electronicVR
     /// Movie tone (SDR / HLG / N-Log) of the active codec; the session picks its property.
     case movieTone
+    /// Movie AF speed, when it applies and tracking sensitivity: fixed ladders on every Z body
+    /// (`NikonMovieAutofocus`), encoded by the shared core with the body as the authority.
+    case movieAFSpeed
+    case movieAFSpeedApply
+    case movieAFTrackingSensitivity
+    /// The camera magnifier (`NikonFocusPunch`): `Off` or a magnification from the body's own
+    /// `LiveViewZoomArea` descriptor.
+    case focusPunch
+    /// Video menu Hi-Res Zoom (Off / On); offered only when the body lists the property.
+    case hiResZoom
+    /// Video exposure compensation (0xD1AB), labels such as "+0.7".
+    case exposureCompensation
+    /// Timecode settings: fixed spec choices on every body that has them
+    /// (`NikonTimecodeSettings`), encoded by the shared core with the body as the authority.
+    case recordTimecode
+    case timecodeCountUp
+    case timecodeDropFrame
+    case timecodeOrigin
     /// The video card slot (`MovieRecordDestination`), "Slot 1" or "Slot 2".
     case movieRecordSlot
     // Stills / photo-mode controls (photography pickers; the movie controls
@@ -49,6 +67,8 @@ enum AndroidCameraControl: Hashable, Sendable {
     case stillRawCompression
     case stillUserModeProgram
     case stillPictureControl
+    /// Photo exposure compensation (0x5010).
+    case stillExposureCompensation
 
     /// Whether this is one of the photography (stills) controls. Stills writes follow the iOS
     /// pattern: fixed shared-core ladders encoded by label, the body as the final authority;
@@ -57,7 +77,8 @@ enum AndroidCameraControl: Hashable, Sendable {
         switch self {
         case .stillISO, .stillISOAuto, .stillShutter, .stillIris, .stillDrive, .stillFocusMode,
             .stillFocusArea, .stillFocusSubject, .stillMeter, .stillImageArea, .stillImageSize,
-            .stillQuality, .stillRawCompression, .stillUserModeProgram, .stillPictureControl:
+            .stillQuality, .stillRawCompression, .stillUserModeProgram, .stillPictureControl,
+            .stillExposureCompensation:
             true
         default:
             false
@@ -67,9 +88,13 @@ enum AndroidCameraControl: Hashable, Sendable {
     /// Whether a write must match the active Swift-owned capability snapshot.
     /// Exposure mode remains the one iOS-parity control whose fixed program labels are owned by
     /// the shared decoder rather than a body descriptor; the stills set mirrors iOS's
-    /// label-encoded writes with the body as authority.
+    /// label-encoded writes with the body as authority. So does exposure compensation: the
+    /// encoder accepts only steps a body lists, and the body refuses a value outside its step.
+    /// The timecode origin takes any spec-valid `HH:MM:SS:FF` (a reset, a jam value), not only
+    /// its listed presets: the shared core validates the label itself.
     var requiresCapabilityValidation: Bool {
-        self != .exposureMode && self != .isoAuto && !isStillControl
+        self != .exposureMode && self != .isoAuto && self != .exposureCompensation
+            && self != .timecodeOrigin && !isStillControl
     }
 
     /// When the capability domain is still empty (descriptor bootstrap pending, or
@@ -81,11 +106,14 @@ enum AndroidCameraControl: Hashable, Sendable {
         switch self {
         case .iso, .isoAuto, .shutter, .iris, .whiteBalance, .focusMode, .focusArea, .focusSubject,
             .exposureMode, .audioSensitivity, .audioInput, .windFilter, .attenuator,
-            .audio32BitFloat, .shutterMode, .shutterLock, .vibrationReduction, .baseISO:
+            .audio32BitFloat, .shutterMode, .shutterLock, .vibrationReduction, .baseISO,
+            .movieAFSpeed, .movieAFSpeedApply, .movieAFTrackingSensitivity, .exposureCompensation,
+            .recordTimecode, .timecodeCountUp, .timecodeDropFrame, .timecodeOrigin:
             // baseISO: the capture-bar dual-base tabs always send Low/High; encode when the
             // active codec is dual-base even if the MovieBaseISO descriptor has not landed.
             true
-        case .whiteBalanceTint, .resolutionFrameRate, .codec, .electronicVR, .movieTone:
+        case .whiteBalanceTint, .resolutionFrameRate, .codec, .electronicVR, .movieTone,
+            .focusPunch, .hiResZoom:
             false
         default:
             // Stills controls skip capability validation outright (`isStillControl`), so this
@@ -112,6 +140,13 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .windFilter: .windFilter
         case .attenuator: .attenuator
         case .audio32BitFloat: .audio32BitFloat
+        case .movieAFSpeed: .movieAFSpeed
+        case .movieAFSpeedApply: .movieAFSpeedApply
+        case .movieAFTrackingSensitivity: .movieAFTrackingSensitivity
+        case .recordTimecode: .recordTimecode
+        case .timecodeCountUp: .timecodeCountUp
+        case .timecodeDropFrame: .timecodeDropFrame
+        case .timecodeOrigin: .timecodeOrigin
         case .movieRecordSlot: .movieRecordSlot
         case .resolutionFrameRate: .resolution
         case .codec: .codec
@@ -128,8 +163,11 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .stillRawCompression: .stillRawCompression
         case .stillUserModeProgram: .stillUserModeProgram
         case .stillPictureControl: .stillPictureControl
+        case .exposureCompensation: .exposureCompensation
+        case .stillExposureCompensation: .stillExposureCompensation
         case .baseISO, .shutterMode, .shutterLock, .whiteBalanceTint,
-            .vibrationReduction, .electronicVR, .movieTone, .stillISOAuto, .stillImageArea:
+            .vibrationReduction, .electronicVR, .movieTone, .stillISOAuto, .stillImageArea,
+            .focusPunch, .hiResZoom:
             // stillISOAuto / stillImageArea are session-local byte writes (no
             // shared label encoder), mirroring iOS's raw property writes.
             nil
@@ -157,6 +195,13 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .windFilter: self = .windFilter
         case .attenuator: self = .attenuator
         case .audio32BitFloat: self = .audio32BitFloat
+        case .movieAFSpeed: self = .movieAFSpeed
+        case .movieAFSpeedApply: self = .movieAFSpeedApply
+        case .movieAFTrackingSensitivity: self = .movieAFTrackingSensitivity
+        case .recordTimecode: self = .recordTimecode
+        case .timecodeCountUp: self = .timecodeCountUp
+        case .timecodeDropFrame: self = .timecodeDropFrame
+        case .timecodeOrigin: self = .timecodeOrigin
         case .movieRecordSlot: self = .movieRecordSlot
         case .stillISO: self = .stillISO
         case .stillShutter: self = .stillShutter
@@ -171,6 +216,8 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .stillRawCompression: self = .stillRawCompression
         case .stillUserModeProgram: self = .stillUserModeProgram
         case .stillPictureControl: self = .stillPictureControl
+        case .exposureCompensation: self = .exposureCompensation
+        case .stillExposureCompensation: self = .stillExposureCompensation
         case .stillFlash:
             return nil
         }
@@ -224,9 +271,36 @@ enum AndroidCameraControlWire {
         case 35: return .stillUserModeProgram
         case 36: return .stillPictureControl
         case 37: return .movieTone
+        // 60 onward: the movie AF block, numbered apart so parallel additions cannot collide.
+        case 60: return .movieAFSpeed
+        case 61: return .movieAFSpeedApply
+        case 62: return .movieAFTrackingSensitivity
+        // 64: Focus Punch, in the focus block that starts at 60 so parallel additions cannot collide.
+        case 64: return .focusPunch
+        // 60 and up: the focus and zoom block (60 to 62 AF, 64 Punch, 65 Hi-Res Zoom).
+        case 65: return .hiResZoom
+        case 38: return .exposureCompensation
+        case 39: return .stillExposureCompensation
+        // 80 onward: the timecode block, numbered apart so parallel additions cannot collide.
+        case 80: return .recordTimecode
+        case 81: return .timecodeCountUp
+        case 82: return .timecodeDropFrame
+        case 83: return .timecodeOrigin
         // 70 and up: lane L10 (#451). Lower numbers are taken or reserved by other open lanes.
         case 70: return .movieRecordSlot
         default: return nil
+        }
+    }
+}
+
+extension NikonTouchFocusStyle {
+    /// The Kotlin `TouchFocusStyle.nativeValue` a tap carries over JNI: 0 Auto, 1 Instant,
+    /// 2 Cinematic. Anything else is Auto, the rule taps followed before the setting existed.
+    init(wireValue: Int) {
+        switch wireValue {
+        case 1: self = .instant
+        case 2: self = .cinematic
+        default: self = .auto
         }
     }
 }

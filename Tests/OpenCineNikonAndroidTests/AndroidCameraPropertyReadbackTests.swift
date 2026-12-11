@@ -1,3 +1,4 @@
+import Foundation
 import OpenCineNikon
 import Testing
 
@@ -105,7 +106,10 @@ struct AndroidCameraPropertyReadbackTests {
         #expect(fields["storageSlot.0.storageId"] == String(FakeZRMediaCard.storageID))
         #expect(fields["storageSlot.0.slotNumber"] == "1")
         #expect(fields["resolutionFrameRate"] == "6K · 25p")
-        #expect(fields["options.recordingFormat"] == "6K · 25p\u{1E}\u{1E}6K\u{1E}25p\u{1F}4K · 60p\u{1E}\u{1E}4K\u{1E}60p")
+        #expect(
+            fields["options.recordingFormat"]
+                == "6K · 25p\u{1E}\u{1E}6K\u{1E}25p\u{1E}6000\u{D7}3336"
+                + "\u{1F}4K · 60p\u{1E}\u{1E}4K\u{1E}60p\u{1E}3840\u{D7}2160")
         #expect(fields["codecSelection"] == "R3D NE")
         #expect(fields["tone"] == "Log3G10")
         #expect(fields["whiteBalanceTint"] == "Neutral")
@@ -137,6 +141,23 @@ struct AndroidCameraPropertyReadbackTests {
         #expect(fields["options.iris"] != nil)
         #expect(fields["options.advertisedIris"] == nil)
         #expect(server.receivedPropertyWrites().isEmpty)
+    }
+
+    @Test func timecodeSettingsCrossToKotlinAsLabels() throws {
+        let server = try FakeZRServer()
+        defer { server.stop() }
+        server.setCameraProperty(.recordTimeCodes, data: Data([2]))
+        server.setCameraProperty(.countUpMethod, data: Data([1]))
+        server.setCameraProperty(.dropFrame, data: Data([0]))
+        server.setCameraProperty(.timeCodeOrigin, data: Data([5, 0, 0, 0, 1, 10, 0, 0, 0]))
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        let readback = session.refreshAndroidPropertySnapshot(.bootstrap)
+        let fields = wireFields(AndroidCameraPropertyReadbackWire.encode(readback))
+        #expect(fields["recordTimecode"] == "On + HDMI")
+        #expect(fields["timecodeCountUp"] == "Free Run")
+        #expect(fields["timecodeDropFrame"] == "Off")
+        #expect(fields["timecodeOrigin"] == "10:00:00:00")
     }
 
     @Test func storageInfoResponseUsesOneCardSnapshotAcrossACardSwap() throws {

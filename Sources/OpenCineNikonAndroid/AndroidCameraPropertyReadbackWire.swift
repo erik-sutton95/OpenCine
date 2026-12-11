@@ -1,5 +1,7 @@
 import OpenCineNikon
 
+import enum OpenCineCameraVocabulary.RecordBlock
+
 /// One semantic property-refresh request from the Android shell.
 ///
 /// Kotlin supplies only lifecycle intent and raw `DevicePropChanged` values it
@@ -50,6 +52,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         codec: String? = nil,
         whiteBalanceTint: String? = nil,
         isoValues: [String] = [],
+        stillIsoValues: [String] = [],
         shutterValues: [String] = [],
         irisValues: [String] = [],
         whiteBalanceValues: [String] = [],
@@ -70,6 +73,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         codecs: [String] = [],
         vibrationReduction: [String] = [],
         electronicVR: [String] = [],
+        hiResZoom: [String] = [],
         imageSizes: [String] = [],
         exposureModes: [String] = [],
         userModePrograms: [String] = [],
@@ -77,6 +81,9 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         meteringModes: [String] = [],
         pictureControls: [String] = [],
         rawCompressions: [String] = [],
+        focusPunchSteps: [String] = [],
+        exposureCompensations: [String] = [],
+        stillExposureCompensations: [String] = [],
         codecBitDepths: [String] = [],
         codecBitDepth: String? = nil,
         movieTones: [String] = [],
@@ -91,6 +98,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         self.codec = codec
         self.whiteBalanceTint = whiteBalanceTint
         self.isoValues = isoValues
+        self.stillIsoValues = stillIsoValues
         self.shutterValues = shutterValues
         self.irisValues = irisValues
         self.advertisedIrisValues = advertisedIrisValues
@@ -115,6 +123,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         self.codecs = codecs
         self.vibrationReduction = vibrationReduction
         self.electronicVR = electronicVR
+        self.hiResZoom = hiResZoom
         self.imageSizes = imageSizes
         self.exposureModes = exposureModes
         self.userModePrograms = userModePrograms
@@ -122,6 +131,9 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         self.meteringModes = meteringModes
         self.pictureControls = pictureControls
         self.rawCompressions = rawCompressions
+        self.focusPunchSteps = focusPunchSteps
+        self.exposureCompensations = exposureCompensations
+        self.stillExposureCompensations = stillExposureCompensations
         self.codecBitDepths = codecBitDepths
         self.codecBitDepth = codecBitDepth
         self.movieTones = movieTones
@@ -137,6 +149,8 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
     public let whiteBalanceTint: String?
     /// ISO values valid for the active codec and base circuit.
     public let isoValues: [String]
+    /// Photo ISO values the body lists (ExposureIndexEx), low to high; empty until read.
+    public let stillIsoValues: [String]
     /// Values from the active shutter angle/speed descriptor.
     public let shutterValues: [String]
     /// Apertures valid for the mounted lens.
@@ -181,6 +195,8 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
     public let vibrationReduction: [String]
     /// Electronic-VR values from the camera descriptor.
     public let electronicVR: [String]
+    /// Hi-Res Zoom labels (Off / On) when the body lists the property, empty otherwise.
+    public let hiResZoom: [String]
     /// Retained scalar facts and the latest describe attempt, separate from effective options.
     public let vibrationReductionDescriptor: NikonDescriptorEvidence
     public let electronicVRDescriptor: NikonDescriptorEvidence
@@ -200,6 +216,13 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
     /// NEF (RAW) recording compressions the body advertises; the modern trio on current bodies,
     /// the Compressed/Uncompressed pair on first-generation ones.
     public let rawCompressions: [String]
+    /// Focus Punch ladder from the body's `LiveViewZoomArea` descriptor (`Off`, `50%` ...); empty
+    /// when the body describes none (`NikonFocusPunch.ladder`).
+    public let focusPunchSteps: [String]
+    /// Video EV labels low to high: the body's 0xD1AB list, or its step ladder when it lists none.
+    public let exposureCompensations: [String]
+    /// Photo EV labels low to high (0x5010), the same way.
+    public let stillExposureCompensations: [String]
     /// The bit depths behind the `codecs` rows, one entry per advertised variant of a codec the
     /// body offers at more than one depth, as `row␞caption␞writeValue` (␞ = U+001E). `writeValue`
     /// is the exact label the codec write resolves to a single advertised raw, so the shell picks
@@ -254,6 +277,9 @@ public struct AndroidCameraPropertyReadback: Equatable, Sendable {
     public let storageSlots: [AndroidCameraStorageSlot]
     /// Camera-advertised control labels backed by exact raw values retained in Swift.
     public let controls: AndroidCameraControlCapabilities
+    /// Why the body would refuse a record start now, decoded for this body from
+    /// MovieRecProhibitionCondition; empty when it would record, nil before it was read.
+    public let recordBlocks: [RecordBlock]?
 
     /// Creates one semantic Android property-refresh readback.
     public init(
@@ -261,12 +287,14 @@ public struct AndroidCameraPropertyReadback: Equatable, Sendable {
         properties: PTPCameraPropertySnapshot,
         storage: PTPStorageInfo?,
         storageSlots: [AndroidCameraStorageSlot] = [],
+        recordBlocks: [RecordBlock]? = nil,
         controls: AndroidCameraControlCapabilities = .empty
     ) {
         self.result = result
         self.properties = properties
         self.storage = storage
         self.storageSlots = storageSlots
+        self.recordBlocks = recordBlocks
         self.controls = controls
     }
 }
@@ -309,6 +337,7 @@ public enum AndroidCameraPropertyReadbackWire {
         append("batteryPercent", value: properties.batteryPercent.map { String($0) }, to: &fields)
         append("externalPower", value: properties.onExternalPower.map { String($0) }, to: &fields)
         append("warningRaw", value: properties.warningRaw.map { String($0) }, to: &fields)
+        append("recordBlocks", value: readback.recordBlocks.map(recordBlocksWire), to: &fields)
         append(
             "temperatureStatus",
             value: properties.warningRaw.map { _ in properties.warningStatus.tileLabel },
@@ -330,6 +359,16 @@ public enum AndroidCameraPropertyReadbackWire {
         append("stillFocusMode", value: properties.stillFocusMode, to: &fields)
         append("focusArea", value: properties.focusArea, to: &fields)
         append("focusSubject", value: properties.focusSubject, to: &fields)
+        append("movieAfSpeed", value: properties.movieAutofocus.speed, to: &fields)
+        append("movieAfSpeedApply", value: properties.movieAutofocus.applyWhen, to: &fields)
+        append(
+            "movieAfTrackingSensitivity", value: properties.movieAutofocus.trackingSensitivity,
+            to: &fields)
+        append("focusPunch", value: properties.focusPunch, to: &fields)
+        append("recordTimecode", value: properties.timecode.recording, to: &fields)
+        append("timecodeCountUp", value: properties.timecode.countUp, to: &fields)
+        append("timecodeDropFrame", value: properties.timecode.dropFrame, to: &fields)
+        append("timecodeOrigin", value: properties.timecode.origin?.label, to: &fields)
         append("microphoneSensitivity", value: properties.microphoneSensitivity, to: &fields)
         append("microphoneLevel", value: properties.microphoneLevel, to: &fields)
         append("windFilter", value: properties.windNoiseReduction, to: &fields)
@@ -342,6 +381,10 @@ public enum AndroidCameraPropertyReadbackWire {
             to: &fields)
         append("vibrationReduction", value: properties.vibrationReduction, to: &fields)
         append("electronicVr", value: properties.electronicVR, to: &fields)
+        append(
+            "powerZoomLens", value: properties.powerZoomLens.map { $0 ? "true" : "false" },
+            to: &fields)
+        append("hiResZoom", value: properties.hiResZoom, to: &fields)
         append("cameraGrid", value: properties.gridDisplay, to: &fields)
         append("captureSelector", value: properties.captureSelector?.rawValue, to: &fields)
         append("stillCaptureMode", value: properties.stillCaptureMode, to: &fields)
@@ -351,6 +394,7 @@ public enum AndroidCameraPropertyReadbackWire {
         append("meteringMode", value: properties.meteringMode, to: &fields)
         append("flashMode", value: properties.flashMode, to: &fields)
         append("exposureBias", value: properties.exposureBias, to: &fields)
+        append("movieExposureBias", value: properties.movieExposureBias, to: &fields)
         append("shotsRemaining", value: properties.shotsRemaining.map(String.init), to: &fields)
         append("pictureControl", value: properties.pictureControl, to: &fields)
         append("imageArea", value: properties.imageArea?.label, to: &fields)
@@ -368,6 +412,7 @@ public enum AndroidCameraPropertyReadbackWire {
         append("codecSelection", value: controls.codec, to: &fields)
         append("whiteBalanceTint", value: controls.whiteBalanceTint, to: &fields)
         appendOptions("options.iso", values: controls.isoValues, to: &fields)
+        appendOptions("options.stillIso", values: controls.stillIsoValues, to: &fields)
         appendOptions("options.shutter", values: controls.shutterValues, to: &fields)
         appendOptions("options.iris", values: controls.irisValues, to: &fields)
         appendOptions("options.advertisedIris", values: controls.advertisedIrisValues, to: &fields)
@@ -395,7 +440,7 @@ public enum AndroidCameraPropertyReadbackWire {
         appendOptions(
             "options.recordingFormat",
             values: controls.recordingFormats.map {
-                [$0.token, $0.imageArea ?? "", $0.resolution, $0.frameRate].joined(
+                [$0.token, $0.imageArea ?? "", $0.resolution, $0.frameRate, $0.pixelSize].joined(
                     separator: "\u{1E}")
             }, to: &fields)
         appendOptions("options.codec", values: controls.codecs, to: &fields)
@@ -407,6 +452,7 @@ public enum AndroidCameraPropertyReadbackWire {
         appendOptions(
             "options.vibrationReduction", values: controls.vibrationReduction, to: &fields)
         appendOptions("options.electronicVr", values: controls.electronicVR, to: &fields)
+        appendOptions("options.hiResZoom", values: controls.hiResZoom, to: &fields)
         appendDescriptor(
             "descriptor.vibrationReduction", evidence: controls.vibrationReductionDescriptor,
             to: &fields)
@@ -420,6 +466,12 @@ public enum AndroidCameraPropertyReadbackWire {
         appendOptions("options.metering", values: controls.meteringModes, to: &fields)
         appendOptions("options.pictureControl", values: controls.pictureControls, to: &fields)
         appendOptions("options.rawCompression", values: controls.rawCompressions, to: &fields)
+        appendOptions("options.focusPunch", values: controls.focusPunchSteps, to: &fields)
+        appendOptions(
+            "options.exposureCompensation", values: controls.exposureCompensations, to: &fields)
+        appendOptions(
+            "options.stillExposureCompensation", values: controls.stillExposureCompensations,
+            to: &fields)
         return fields.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n")
     }
 
@@ -518,6 +570,11 @@ public enum AndroidCameraPropertyReadbackWire {
             values.allSatisfy({ !$0.contains(optionSeparator) })
         else { return }
         append(key, value: values.joined(separator: optionSeparator), to: &fields)
+    }
+
+    /// Swift case names joined by commas, or `none` when the body would record.
+    public static func recordBlocksWire(_ blocks: [RecordBlock]) -> String {
+        blocks.isEmpty ? "none" : blocks.map(\.rawValue).joined(separator: ",")
     }
 
     private static func append(

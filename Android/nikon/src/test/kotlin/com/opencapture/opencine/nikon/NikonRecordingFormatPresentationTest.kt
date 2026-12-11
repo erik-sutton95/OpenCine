@@ -21,6 +21,14 @@ class NikonRecordingFormatPresentationTest {
         assertEquals("1920", generic.resolution); assertEquals("60p", generic.frameRate)
     }
 
+    @Test fun slowMotionModesKeepTheirFactorApartFromTheNormalRate() {
+        val slow = NikonRecordingFormatPresentation.fromToken("1920 · 30p \u00D74")
+        val normal = NikonRecordingFormatPresentation.fromToken("1920 · 30p")
+        assertEquals("30p \u00D74", slow.frameRate)
+        assertEquals("30p", normal.frameRate)
+        assertEquals("8K", NikonRecordingFormatPresentation.fromToken("8K · 25p").resolution)
+    }
+
     @Test fun unknownShapesRemainExactUnclassifiedChoices() {
         for (token in listOf("[future] 4K · 25p", "future exact token", "4K · unknown", "0 · 0p")) {
             val choice = NikonRecordingFormatPresentation.fromToken(token)

@@ -48,9 +48,9 @@
         @MainActor
         public static func longPressMenu(
             options: Binding<Options>, haptics: OperatorHaptics,
-            compact: Bool = false
+            compact: Bool = false, opacity: Binding<MonitorScopeOpacity>? = nil
         ) -> VectorscopeLongPressMenu {
-            VectorscopeLongPressMenu(options: options, haptics: haptics, compact: compact)
+            VectorscopeLongPressMenu(options: options, haptics: haptics, compact: compact, opacity: opacity)
         }
 
         /// Binds the shared vectorscope store. `assist` is unused - options live off
@@ -61,7 +61,8 @@
             compact: Bool = false
         ) -> VectorscopeLongPressMenu {
             longPressMenu(
-                options: stores.vectorscope.optionsBinding, haptics: haptics, compact: compact)
+                options: stores.vectorscope.optionsBinding, haptics: haptics, compact: compact,
+                opacity: assist.scopeOpacityBinding)
         }
 
         /// Direct drag + L-corner resize wrapper (the reference monitor `MovablePanel`).
@@ -85,14 +86,17 @@
         @Binding public var options: VectorscopeAssist.Options
         public var haptics: OperatorHaptics
         public var compact: Bool = false
+        /// The plate opacity shared by every scope (#469); nil hides the row.
+        public var opacity: Binding<MonitorScopeOpacity>?
 
         public init(
             options: Binding<VectorscopeAssist.Options>, haptics: OperatorHaptics,
-            compact: Bool = false
+            compact: Bool = false, opacity: Binding<MonitorScopeOpacity>? = nil
         ) {
             _options = options
             self.haptics = haptics
             self.compact = compact
+            self.opacity = opacity
         }
         public var body: some View { assistMenu.buttonStyle(.monitorTapTarget) }
 
@@ -119,7 +123,7 @@
                 brightnessRange: VectorscopeAssist.brightnessRange, compact: compact,
                 zoomFeedback: {
                     haptics.selection()
-                })
+                }, opacity: opacity)
         }
     }
 #endif

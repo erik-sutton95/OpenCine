@@ -405,6 +405,158 @@ struct MultiviewPresentationLayoutTests {
         }
     }
 
+    @Test func tiledArrangementsKeepTheirFeedsApartInsideAndClearOfTheChrome() {
+        for (width, height) in sizes {
+            for portrait in [false, true] {
+                let w = portrait ? height : width
+                let h = portrait ? width : height
+                let phone = min(w, h) < 600
+                let safe = MonitorSafeArea(
+                    top: portrait && phone ? 59 : 0, leading: !portrait && phone ? 59 : 0,
+                    bottom: portrait ? 34 : 21)
+                for arrangement in [MultiviewPresentationLayout.Arrangement.sideBySide, .grid3x2, .grid4x2] {
+                    for slots in [4, 6, 8, 12] {
+                        let layout = MultiviewPresentationLayout(
+                            width: w, height: h, safeArea: safe, arrangement: arrangement,
+                            selected: 1, slots: slots)
+                        #expect(layout.tiles.count == slots)
+                        let shown = layout.tiles.filter { $0.height > 0 }
+                        #expect(shown.count == arrangement.capacity(slots: slots))
+                        #expect(layout.readoutsOverlay)
+                        #expect(layout.secondaryIndices.isEmpty)
+                        for (index, tile) in shown.enumerated() {
+                            #expect(tile.x >= 0 && tile.y >= 0 && tile.width >= 1)
+                            #expect(tile.maxX <= w + 0.1 && tile.maxY <= h + 0.1)
+                            for other in shown.dropFirst(index + 1) {
+                                #expect(!overlaps(tile, other))
+                            }
+                            for control in [
+                                layout.sessionControls, layout.network, layout.display,
+                                layout.record,
+                            ] {
+                                #expect(!overlaps(tile, control), "\(w)x\(h) \(arrangement) \(slots)")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func sideBySideShowsTwoWidescreenFeedsAndHidesTheOtherSlots() {
+        let landscape = MultiviewPresentationLayout(
+            width: 852, height: 393, safeArea: .init(leading: 59, bottom: 21),
+            arrangement: .sideBySide, selected: 0)
+        let grid = MultiviewPresentationLayout(
+            width: 852, height: 393, safeArea: .init(leading: 59, bottom: 21),
+            arrangement: .grid, selected: 0)
+        let (a, b) = (landscape.tiles[0], landscape.tiles[1])
+        #expect(a.y == b.y && a.width == b.width && a.height == b.height && b.x > a.maxX)
+        #expect(abs(a.width / a.height - 16 / 9) < 0.001)
+        // Each picture is larger than a 2 x 2 tile's, and the pair is centred in the stage.
+        #expect(a.width * a.height > grid.tiles[0].width * grid.tiles[0].height)
+        #expect(abs((a.midY + b.midY) / 2 - (grid.tiles[0].y + grid.tiles[2].maxY) / 2) < 0.001)
+        #expect(landscape.tiles[2] == MonitorRect() && landscape.tiles[3] == MonitorRect())
+        // The selected camera's values sit inside its tile.
+        #expect(landscape.readouts.maxY == a.maxY - 8)
+
+        let portrait = MultiviewPresentationLayout(
+            width: 393, height: 852, safeArea: .init(top: 59, bottom: 34),
+            arrangement: .sideBySide, selected: 1)
+        let (top, bottom) = (portrait.tiles[0], portrait.tiles[1])
+        #expect(top.x == bottom.x && top.width == bottom.width && top.height == bottom.height && bottom.y > top.maxY)
+        #expect(top.x == 15 && top.width == 393 - 30)
+        #expect(abs(top.width / top.height - 16 / 9) < 0.001)
+        #expect(portrait.readouts.maxY == bottom.maxY - 8)
+    }
+
+    @Test func threeByTwoAndFourByTwoTurnInPortraitAndFourByTwoAddsRows() {
+        let wide = MultiviewPresentationLayout(
+            width: 1194, height: 834, arrangement: .grid3x2, selected: 0, slots: 6)
+        #expect(Set(wide.tiles.map(\.y)).count == 2)
+        #expect(Set(wide.tiles.map(\.x)).count == 3)
+        let tall = MultiviewPresentationLayout(
+            width: 834, height: 1194, arrangement: .grid3x2, selected: 0, slots: 6)
+        #expect(Set(tall.tiles.map(\.y)).count == 3)
+        #expect(Set(tall.tiles.map(\.x)).count == 2)
+
+        let eight = MultiviewPresentationLayout(
+            width: 1194, height: 834, arrangement: .grid4x2, selected: 0, slots: 8)
+        #expect(Set(eight.tiles.map(\.x)).count == 4 && Set(eight.tiles.map(\.y)).count == 2)
+        let twelve = MultiviewPresentationLayout(
+            width: 1194, height: 834, arrangement: .grid4x2, selected: 0, slots: 12)
+        #expect(Set(twelve.tiles.map(\.x)).count == 4 && Set(twelve.tiles.map(\.y)).count == 3)
+        #expect(twelve.tiles.allSatisfy { $0.height > 0 })
+        let tallEight = MultiviewPresentationLayout(
+            width: 834, height: 1194, arrangement: .grid4x2, selected: 0, slots: 8)
+        #expect(Set(tallEight.tiles.map(\.x)).count == 2 && Set(tallEight.tiles.map(\.y)).count == 4)
+
+        // 2 x 2 still shows four; a larger stage's other slots wait for a larger layout.
+        let grid = MultiviewPresentationLayout(
+            width: 1194, height: 834, arrangement: .grid, selected: 0, slots: 6)
+        #expect(grid.tiles.prefix(4).allSatisfy { $0.height > 0 })
+        #expect(grid.tiles[4] == MonitorRect() && grid.tiles[5] == MonitorRect())
+        let center = MultiviewPresentationLayout(
+            width: 1194, height: 834, arrangement: .centerStage, selected: 0, slots: 6)
+        #expect(center.secondaryIndices == [1, 2, 3, 4, 5])
+    }
+
+    @Test func dragOrderPlacesEachSlotAtItsPosition() {
+        let plain = MultiviewPresentationLayout(
+            width: 852, height: 393, arrangement: .grid, selected: 0)
+        let moved = MultiviewPresentationLayout(
+            width: 852, height: 393, arrangement: .grid, selected: 0, order: [2, 0, 3, 1])
+        #expect(moved.tiles[2] == plain.tiles[0])
+        #expect(moved.tiles[0] == plain.tiles[1])
+        #expect(moved.tiles[3] == plain.tiles[2])
+        #expect(moved.tiles[1] == plain.tiles[3])
+        // Side by side shows the first two positions, whatever their slots.
+        let pair = MultiviewPresentationLayout(
+            width: 852, height: 393, arrangement: .sideBySide, selected: 2, order: [2, 0, 3, 1])
+        #expect(pair.tiles[2].height > 0 && pair.tiles[0].height > 0)
+        #expect(pair.tiles[2].x < pair.tiles[0].x)
+        #expect(pair.tiles[1] == MonitorRect() && pair.tiles[3] == MonitorRect())
+        // Center stage's strip runs in position order, in both orientations.
+        for (width, height) in [(852.0, 393.0), (393, 852)] {
+            let center = MultiviewPresentationLayout(
+                width: width, height: height, arrangement: .centerStage, selected: 0,
+                order: [0, 3, 1, 2])
+            let strip = [3, 1, 2].map { center.tiles[$0].y }
+            #expect(strip == strip.sorted() && Set(strip).count == 3)
+        }
+        // Anything but a permutation of the slots is slot order.
+        for order in [[0, 1], [0, 0, 1, 2], [0, 1, 2, 4]] {
+            #expect(
+                MultiviewPresentationLayout(
+                    width: 852, height: 393, arrangement: .grid, selected: 0, order: order)
+                    == plain)
+        }
+    }
+
+    @Test func aHiddenSelectionPutsTheValuesInTheFirstTile() {
+        let layout = MultiviewPresentationLayout(
+            width: 852, height: 393, arrangement: .sideBySide, selected: 3, order: [1, 0, 2, 3])
+        #expect(layout.tiles[3] == MonitorRect())
+        #expect(layout.readouts.maxY == layout.tiles[1].maxY - 8)
+        #expect(layout.readouts.maxX == layout.tiles[1].maxX)
+    }
+
+    @Test func aTilesPictureFitsInsideItOrFillsPastItsEdges() {
+        let tile = MonitorRect(x: 10, y: 20, width: 400, height: 300)
+        let fit = MultiviewPresentationLayout.picture(in: tile, fill: false)
+        #expect(fit == MonitorRect(x: 10, y: 57.5, width: 400, height: 225), "16:9 letterboxed")
+        let fill = MultiviewPresentationLayout.picture(in: tile, fill: true)
+        #expect(abs(fill.width - 1600.0 / 3) < 0.001 && fill.height == 300)
+        #expect(abs(fill.midX - tile.midX) < 0.001 && fill.y == 20, "cropped at the sides")
+        let tall = MonitorRect(x: 0, y: 0, width: 160, height: 400)
+        #expect(MultiviewPresentationLayout.picture(in: tall, fill: false) == MonitorRect(x: 0, y: 155, width: 160, height: 90))
+        let wide = MultiviewPresentationLayout.picture(in: tile, fill: false, aspect: 4.0 / 3)
+        #expect(
+            wide.width == 400 && abs(wide.height - 300) < 0.001 && abs(wide.y - 20) < 0.001,
+            "a 4:3 picture fills a 4:3 tile")
+        #expect(MultiviewPresentationLayout.picture(in: MonitorRect(), fill: true) == MonitorRect())
+    }
+
     private func clipped(_ tile: MonitorRect, to viewport: MonitorRect) -> MonitorRect {
         .init(
             x: max(tile.x, viewport.x), y: max(tile.y, viewport.y),

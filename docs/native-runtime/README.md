@@ -31,6 +31,15 @@ correction, together with zebra zone/stripe math. Peaking paint and sensitivity 
 and the vocabulary's Android feed-effects wire consume this calibration; app compatibility names
 resolve to the same types. Frozen camera-frame corpus tests remain with the camera parser.
 
+The operator sets peaking sensitivity as a percentage (`MonitorPeakingSensitivityScale`, 0 to
+100%, default 85%). The scale passes exactly through the three calibrated steps (Low 50%, Med 85%,
+High 100%), so the default is bit-identical to Med; between them the ratio threshold moves
+linearly and the noise gate geometrically. Settings saved as a step name load as that step's
+percentage. The mono background draws the picture as Rec.709 luma after the LUT and before false
+colour, peaking and zebra paint. Apple treats it as an identity-replacing product (like a LUT);
+every Android shader reads it from the existing peaking flag (0 off, 1 on, 2 on with mono), so the
+Vulkan JNI signature apps call does not change.
+
 `ThermalTier` preserves the cosmetic 1/1/1.5/2 cadence policy used by non-program multicam
 polling. The existing Android live-view wire validates its raw tiers but retains fixed cadence. Native scope sampling retains its separate, existing 1/1/3/5 load
 policy. Neither policy changes recording commands or stream settings.

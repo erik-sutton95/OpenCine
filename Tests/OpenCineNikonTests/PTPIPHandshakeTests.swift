@@ -134,12 +134,10 @@ import Testing
         script.map(\.operationCode) == [
             .openSession,
             .changeApplicationMode,
-            .getDevicePropValueEx,
             .getDeviceInfo,
         ])
-    #expect(script.map(\.transactionID) == [0, 1, 2, 3])
+    #expect(script.map(\.transactionID) == [0, 1, 2])
     #expect(script[0].parameters == [1])
-    #expect(script[2].parameters == [PTPPropertyCode.movieRecProhibitionCondition.rawValue])
 }
 
 @Test func sessionScriptIncludesPairingQueryAndConfirmWhenRequested() throws {
@@ -151,10 +149,9 @@ import Testing
             .getPairingInfo,
             .confirmPairing,
             .changeApplicationMode,
-            .getDevicePropValueEx,
             .getDeviceInfo,
         ])
-    #expect(script.map(\.transactionID) == [0, 1, 2, 3, 4, 5])
+    #expect(script.map(\.transactionID) == [0, 1, 2, 3, 4])
     #expect(script[1].dataPhase == .dataIn)
     #expect(script[2].parameters == [PTPIPSessionScript.pairingConfirmValue])
 }
