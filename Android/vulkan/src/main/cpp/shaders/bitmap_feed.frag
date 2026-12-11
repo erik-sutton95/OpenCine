@@ -156,6 +156,9 @@ void main() {
         mix(vUv.y, 1.0 - vUv.y, u.mirrorVertical));
     vec3 source = texture(uFeed, uv).rgb;
     vec3 color = splitIsGradedSide(vUv) ? grade(source) : source;
+    // Peaking's mono background (peakingOn 2): the picture goes to Rec.709 luma before any paint,
+    // so false colour, the strokes and zebra stay in colour over it. Same step on every shell.
+    if (u.peakingOn > 1.5) color = vec3(dot(color, LUMA709));
 
     // LIMITS paints the crush and clip zones over the picture the operator is already looking at:
     // grade first, then composite the zone colour through the zone weight. Both cubes measure the

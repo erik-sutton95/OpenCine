@@ -110,6 +110,9 @@ void main() {
     bool graded = pc.splitOn <= 0.0
         || (pc.splitVertical > 0.5 ? uv.x >= pc.splitOn : uv.y < 1.0 - pc.splitOn);
     vec3 color = graded ? sampleLut(uLut, pc.lutSize, displaySource) : displaySource;
+    // Peaking's mono background (peakingOn 2): the picture goes to Rec.709 luma before any paint,
+    // so false colour, the strokes and zebra stay in colour over it. Same step on every shell.
+    if (pc.peakingOn > 1.5) color = vec3(dot(color, LUMA_709));
     if (pc.limitsOn > 0.5) {
         vec3 paint = sampleLut(uLimitsPaint, pc.limitsPaintSize, source);
         float weight = sampleLut(uLimitsWeight, pc.limitsWeightSize, source).r;

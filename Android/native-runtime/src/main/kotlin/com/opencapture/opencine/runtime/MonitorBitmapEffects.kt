@@ -259,7 +259,7 @@ class MonitorBitmapEffects private constructor(
                 if (plan.splitVertical) 1f else 0f,
             )
 
-            shader.setFloatUniform("peakingOn", if (plan.peaking) 1f else 0f)
+            shader.setFloatUniform("peakingOn", plan.peakingShaderFlag)
             shader.setFloatUniform(
                 "peakingColor",
                 plan.peakingColor[0],
@@ -483,6 +483,8 @@ private val EFFECTS_AGSL =
         bool graded = splitOn <= 0.0
             || (splitVertical > 0.5 ? src.x >= sourceSize.x * splitOn : src.y >= sourceSize.y * splitOn);
         float3 color = graded ? grade(source) : source;
+        // Peaking's mono background (peakingOn 2): Rec.709 luma before any paint, as every shell.
+        if (peakingOn > 1.5) color = float3(dot(color, LUMA709));
 
         if (limitsOn > 0.5) {
             color = mix(color, limitsPaint(source), limitsWeight(source));

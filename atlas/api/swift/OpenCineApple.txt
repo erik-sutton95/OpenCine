@@ -477,7 +477,7 @@ init MonitorNativeCubeRequest(key: Swift.String, resolve: () -> (dimension: Swif
 init MonitorNativeQualificationProbe(coder: Foundation.NSCoder)
 init MonitorNativeQualificationSnapshot(simulated: Swift.Bool, role: MonitorNativeQualificationSnapshot.Role, sourceIdentity: Swift.String?, sourceActive: Swift.Bool?, sourceFrameAt: Foundation.TimeInterval?, sourcePresentations: Swift.Int?, nativeDecodeOutputs: Swift.Int?, cameraRecording: Swift.Bool?, cameraISO: Swift.Int?, cameraISOIsAuto: Swift.Bool?)
 init MonitorOverlayMaps(dimension: Swift.Int, paint: Foundation.Data, weight: Foundation.Data)
-init MonitorPeakingOverlay(color: MonitorRGB, sensitivity: MonitorPeakingSensitivity, gateScale: Swift.Double, fusedWindowPolicy: MonitorPeakingFusedWindowPolicy)
+init MonitorPeakingOverlay(color: MonitorRGB, sensitivity: MonitorPeakingSensitivity, gateScale: Swift.Double, fusedWindowPolicy: MonitorPeakingFusedWindowPolicy, monoBackground: Swift.Bool)
 init MonitorPeakingSensitivity(ratioThreshold: Swift.Double, noiseGate: Swift.Double)
 init MonitorPictureHost(coder: Foundation.NSCoder)
 init MonitorPictureHost(frame: CoreFoundation.CGRect)
@@ -662,6 +662,7 @@ static func MonitorImageCompositor.applyProduct(to: CoreImage.CIImage, effects: 
 static func MonitorImageCompositor.applyResolvedZebra(over: CoreImage.CIImage, source: CoreImage.CIImage, extent: CoreFoundation.CGRect, zebra: MonitorCodeZebraSpec) -> CoreImage.CIImage
 static func MonitorImageCompositor.applyZebra(over: CoreImage.CIImage, source: CoreImage.CIImage, extent: CoreFoundation.CGRect, zebra: MonitorZebraSpec, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int) -> CoreImage.CIImage
 static func MonitorImageCompositor.assistOverlay(from: CoreImage.CIImage, effects: MonitorImageEffects) -> CoreImage.CIImage
+static func MonitorImageCompositor.monochrome(_: CoreImage.CIImage) -> CoreImage.CIImage
 static func MonitorImageCompositor.place(_: CoreImage.CIImage, over: CoreImage.CIImage) -> CoreImage.CIImage
 static func MonitorImageSampling.rgbaBuffer(from: CoreVideo.CVPixelBuffer, maxWidth: Swift.Int) -> (data: [Swift.UInt8], width: Swift.Int, height: Swift.Int, bytesPerRow: Swift.Int)?
 static func MonitorImageSampling.rgbaBuffer(from: UIKit.UIImage, maxWidth: Swift.Int) -> (data: [Swift.UInt8], width: Swift.Int, height: Swift.Int, bytesPerRow: Swift.Int)?
@@ -941,6 +942,7 @@ var MonitorImageEffects.lutRGBA: Foundation.Data
 var MonitorImageEffects.peaking: Swift.Bool
 var MonitorImageEffects.peakingColor: MonitorRGB
 var MonitorImageEffects.peakingGateScale: Swift.Double
+var MonitorImageEffects.peakingMonoBackground: Swift.Bool
 var MonitorImageEffects.peakingSensitivity: MonitorPeakingSensitivity
 var MonitorImageEffects.splitBoundary: Swift.Double
 var MonitorImageEffects.splitComparison: Swift.Bool
@@ -1051,6 +1053,7 @@ var MonitorOverlayMaps.weight: Foundation.Data
 var MonitorPeakingOverlay.color: MonitorRGB
 var MonitorPeakingOverlay.fusedWindowPolicy: MonitorPeakingFusedWindowPolicy
 var MonitorPeakingOverlay.gateScale: Swift.Double
+var MonitorPeakingOverlay.monoBackground: Swift.Bool
 var MonitorPeakingOverlay.sensitivity: MonitorPeakingSensitivity
 var MonitorPeakingSensitivity.noiseGate: Swift.Double
 var MonitorPeakingSensitivity.ratioThreshold: Swift.Double

@@ -33,10 +33,14 @@ public struct MonitorPeakingOverlay {
     public var sensitivity: MonitorPeakingSensitivity
     public var gateScale: Double
     public var fusedWindowPolicy: MonitorPeakingFusedWindowPolicy
+    /// Greys the picture under the marks (`MonitorPeakingOptions.monoBackground`). The look stays
+    /// applied first, so turning peaking off brings back the same graded colour.
+    public var monoBackground: Bool
     public init(color: MonitorRGB, sensitivity: MonitorPeakingSensitivity, gateScale: Double = 1,
-        fusedWindowPolicy: MonitorPeakingFusedWindowPolicy = .extendedAnalysisWindow) {
+        fusedWindowPolicy: MonitorPeakingFusedWindowPolicy = .extendedAnalysisWindow,
+        monoBackground: Bool = false) {
         self.color = color; self.sensitivity = sensitivity; self.gateScale = gateScale
-        self.fusedWindowPolicy = fusedWindowPolicy
+        self.fusedWindowPolicy = fusedWindowPolicy; self.monoBackground = monoBackground
     }
 }
 
@@ -104,17 +108,23 @@ public final class MonitorUIImageGraphProcessor<Settings: Equatable> {
             MonitorBlockArtifactCompositor.applyFlatSmoothing(to: input, settings: $0, extent: extent)
         } ?? input
         var output = display
+        // Mono background greys the graded picture and leaves false colour paint in colour, as
+        // `MonitorImageCompositor.applyProduct` does.
+        let mono = graph.peaking?.monoBackground == true
         switch graph.look {
-        case .plain: break
+        case .plain:
+            if mono { output = MonitorImageCompositor.monochrome(output) }
         case .grade(let cube, let split):
             output = splitting(applyCube(to: display, request: cube), over: display, extent: extent, vertical: split,
                 boundary: graph.splitBoundary)
+            if mono { output = MonitorImageCompositor.monochrome(output) }
         case .replacement(let cube): output = applyCube(to: input, request: cube)
         case .limits(let grade, let split, let paint, let weight):
             if let grade {
                 output = splitting(applyCube(to: display, request: grade), over: display, extent: extent,
                     vertical: split, boundary: graph.splitBoundary)
             }
+            if mono { output = MonitorImageCompositor.monochrome(output) }
             let painted = applyCube(to: input, request: paint)
             let mask = applyCube(to: input, request: weight)
             output = painted.cropped(to: extent).applyingFilter("CIBlendWithMask", parameters: [

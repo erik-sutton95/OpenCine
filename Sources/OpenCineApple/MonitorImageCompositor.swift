@@ -111,6 +111,9 @@ public enum MonitorImageCompositor {
         // Rec.709 / HLG identity through NSNull presents black on CIFeedView.
         var output = hasLUT ? graded : (displayed ?? measure)
         let cubeProduct = hasLUT
+        if effects.peaking && effects.peakingMonoBackground {
+            output = monochrome(output)
+        }
         if effects.falseColor {
             output = applyFalseColor(
                 over: output, codes: input, extent: extent, effects: effects)
@@ -185,6 +188,17 @@ public enum MonitorImageCompositor {
                 translationX: baseExtent.midX - placedExtent.midX,
                 y: baseExtent.midY - placedExtent.midY))
         return placed.composited(over: base.cropped(to: baseExtent))
+    }
+
+    /// Peaking's mono background: every channel becomes the picture's Rec.709 luma, the same
+    /// weights the Android shells use. Alpha is untouched.
+    public static func monochrome(_ image: CIImage) -> CIImage {
+        let luma = CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0)
+        return image.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": luma, "inputGVector": luma, "inputBVector": luma,
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+            "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+        ])
     }
 
     /// Encoded camera codes - do not let Core Image sRGB-linearize the source signal before the cubes.

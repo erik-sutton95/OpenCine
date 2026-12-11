@@ -1284,6 +1284,8 @@ static func PeakingAssist.overlay(from: OpenCineMedia.MonitorPeakingOptions) -> 
 static func PeakingAssist.reset(_: OpenCineAppKit.MonitorAssistState<Looks>)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> ()
 static func PeakingAssist.selectColor(_: Swift.String, assist: OpenCineAppKit.MonitorAssistState<Looks>)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> ()
 static func PeakingAssist.selectSensitivity(_: Swift.String, assist: OpenCineAppKit.MonitorAssistState<Looks>)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> ()
+static func PeakingAssist.selectSensitivity(percent: Swift.Int, assist: OpenCineAppKit.MonitorAssistState<Looks>)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> ()
+static func PeakingAssist.setMonoBackground(_: Swift.Bool, assist: OpenCineAppKit.MonitorAssistState<Looks>)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> ()
 static func TrafficLightsAssist.accessibilityValue(for: OpenCineMedia.ScopeTrafficLightsReading) -> Swift.String
 static func TrafficLightsAssist.channelDisplay(for: OpenCineMedia.ScopeChannelLight, balanceCenter: Swift.Double, deadZone: Swift.Double) -> MonitorUI.MonitorTrafficLightsGeometry.ChannelDisplay
 static func TrafficLightsAssist.channelDisplay(level: Swift.Double, balanceCenter: Swift.Double, deadZone: Swift.Double) -> MonitorUI.MonitorTrafficLightsGeometry.ChannelDisplay
@@ -1489,6 +1491,7 @@ static let ParadeAssist.brightnessHelp: Swift.String
 static let ParadeAssist.brightnessRange: Swift.ClosedRange<Swift.Int>
 static let ParadeAssist.panelID: Swift.String
 static let PeakingAssist.colorHelp: Swift.String
+static let PeakingAssist.monoBackgroundHelp: Swift.String
 static let PeakingAssist.palette: [PeakingAssist.Color]
 static let PeakingAssist.sensitivityHelp: Swift.String
 static let PeakingAssist.sensitivityOptions: [Swift.String]

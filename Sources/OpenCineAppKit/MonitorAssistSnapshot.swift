@@ -14,7 +14,11 @@ public struct MonitorAssistSnapshot: Codable {
     public var gridPhi: Bool
     public var gridDiagonal: Bool
     public var peakingColor: String
+    /// The nearest calibrated step, still written so an older build keeps a close value.
     public var peakingSensitivity: String
+    /// Optional so settings saved before the percentage decode from the step name.
+    public var peakingSensitivityPercent: Int?
+    public var peakingMonoBackground: Bool?
     public var falseColorScale: String
     public var falseColorReference: Bool
     /// Optional so settings saved before the LOG / 709 choice still decode.
@@ -57,6 +61,8 @@ public struct MonitorAssistSnapshot: Codable {
         gridDiagonal = s.gridDiagonal
         peakingColor = s.peakingColor.rawValue
         peakingSensitivity = s.peakingSensitivity.rawValue
+        peakingSensitivityPercent = s.peakingSensitivityPercent
+        peakingMonoBackground = s.peakingMonoBackground
         falseColorScale = s.falseColorScale.rawValue
         falseColorReference = s.falseColorReference
         falseColorRec709 = s.falseColorRec709
@@ -113,7 +119,10 @@ public struct MonitorAssistSnapshot: Codable {
         s.gridPhi = gridPhi
         s.gridDiagonal = gridDiagonal
         s.peakingColor = MonitorPeakingColor(rawValue: peakingColor) ?? .red
-        s.peakingSensitivity = MonitorPeakingSense(rawValue: peakingSensitivity) ?? .medium
+        s.peakingSensitivityPercent = MonitorPeakingSensitivityScale.clamp(
+            peakingSensitivityPercent
+                ?? (MonitorPeakingSense(rawValue: peakingSensitivity) ?? .medium).percent)
+        s.peakingMonoBackground = peakingMonoBackground ?? false
         s.falseColorScale = MonitorFalseColorSelection(rawValue: falseColorScale) ?? .sceneStops
         s.falseColorReference = falseColorReference
         s.falseColorRec709 = falseColorRec709 ?? false

@@ -277,6 +277,9 @@ void main() {
     vec3 displaySource = sampleSourceForDisplay(sourceCoordinate);
     vec3 color =
         splitIsGradedSide(vTexSamplingCoord) ? grade(displaySource) : displaySource;
+    // Peaking's mono background (uPeakingOn 2): the picture goes to Rec.709 luma before any paint,
+    // so false colour, the strokes and zebra stay in colour over it. Same step on every shell.
+    if (uPeakingOn > 1.5) color = vec3(dot(color, LUMA_709));
 
     if (uLimitsOn > 0.5) {
         color = mix(color, limitsPaint(source), limitsWeight(source));
