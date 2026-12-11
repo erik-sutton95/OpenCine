@@ -42,6 +42,12 @@ enum AndroidCameraControl: Hashable, Sendable {
     case hiResZoom
     /// Video exposure compensation (0xD1AB), labels such as "+0.7".
     case exposureCompensation
+    /// Timecode settings: fixed spec choices on every body that has them
+    /// (`NikonTimecodeSettings`), encoded by the shared core with the body as the authority.
+    case recordTimecode
+    case timecodeCountUp
+    case timecodeDropFrame
+    case timecodeOrigin
     // Stills / photo-mode controls (photography pickers; the movie controls
     // above stay untouched in photo mode; iOS `CameraPicker.isStillPicker`).
     case stillISO
@@ -82,9 +88,11 @@ enum AndroidCameraControl: Hashable, Sendable {
     /// the shared decoder rather than a body descriptor; the stills set mirrors iOS's
     /// label-encoded writes with the body as authority. So does exposure compensation: the
     /// encoder accepts only steps a body lists, and the body refuses a value outside its step.
+    /// The timecode origin takes any spec-valid `HH:MM:SS:FF` (a reset, a jam value), not only
+    /// its listed presets: the shared core validates the label itself.
     var requiresCapabilityValidation: Bool {
         self != .exposureMode && self != .isoAuto && self != .exposureCompensation
-            && !isStillControl
+            && self != .timecodeOrigin && !isStillControl
     }
 
     /// When the capability domain is still empty (descriptor bootstrap pending, or
@@ -97,7 +105,8 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .iso, .isoAuto, .shutter, .iris, .whiteBalance, .focusMode, .focusArea, .focusSubject,
             .exposureMode, .audioSensitivity, .audioInput, .windFilter, .attenuator,
             .audio32BitFloat, .shutterMode, .shutterLock, .vibrationReduction, .baseISO,
-            .movieAFSpeed, .movieAFSpeedApply, .movieAFTrackingSensitivity, .exposureCompensation:
+            .movieAFSpeed, .movieAFSpeedApply, .movieAFTrackingSensitivity, .exposureCompensation,
+            .recordTimecode, .timecodeCountUp, .timecodeDropFrame, .timecodeOrigin:
             // baseISO: the capture-bar dual-base tabs always send Low/High; encode when the
             // active codec is dual-base even if the MovieBaseISO descriptor has not landed.
             true
@@ -132,6 +141,10 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .movieAFSpeed: .movieAFSpeed
         case .movieAFSpeedApply: .movieAFSpeedApply
         case .movieAFTrackingSensitivity: .movieAFTrackingSensitivity
+        case .recordTimecode: .recordTimecode
+        case .timecodeCountUp: .timecodeCountUp
+        case .timecodeDropFrame: .timecodeDropFrame
+        case .timecodeOrigin: .timecodeOrigin
         case .resolutionFrameRate: .resolution
         case .codec: .codec
         case .stillISO: .stillISO
@@ -182,6 +195,10 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .movieAFSpeed: self = .movieAFSpeed
         case .movieAFSpeedApply: self = .movieAFSpeedApply
         case .movieAFTrackingSensitivity: self = .movieAFTrackingSensitivity
+        case .recordTimecode: self = .recordTimecode
+        case .timecodeCountUp: self = .timecodeCountUp
+        case .timecodeDropFrame: self = .timecodeDropFrame
+        case .timecodeOrigin: self = .timecodeOrigin
         case .stillISO: self = .stillISO
         case .stillShutter: self = .stillShutter
         case .stillIris: self = .stillIris
@@ -260,6 +277,11 @@ enum AndroidCameraControlWire {
         case 65: return .hiResZoom
         case 38: return .exposureCompensation
         case 39: return .stillExposureCompensation
+        // 80 onward: the timecode block, numbered apart so parallel additions cannot collide.
+        case 80: return .recordTimecode
+        case 81: return .timecodeCountUp
+        case 82: return .timecodeDropFrame
+        case 83: return .timecodeOrigin
         default: return nil
         }
     }

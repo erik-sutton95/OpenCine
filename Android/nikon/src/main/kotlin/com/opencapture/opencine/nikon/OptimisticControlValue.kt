@@ -81,6 +81,11 @@ fun CameraPropertySnapshot.withOptimisticControlValue(
         CameraControl.FOCUS_PUNCH -> copy(focusPunch = label)
         CameraControl.EXPOSURE_COMPENSATION -> copy(movieExposureBias = label)
         CameraControl.STILL_EXPOSURE_COMPENSATION -> copy(exposureBias = label)
+        CameraControl.RECORD_TIMECODE -> copy(recordTimecode = label)
+        CameraControl.TIMECODE_COUNT_UP -> copy(timecodeCountUp = label)
+        CameraControl.TIMECODE_DROP_FRAME -> copy(timecodeDropFrame = label)
+        CameraControl.TIMECODE_ORIGIN ->
+            copy(timecodeOrigin = NikonTimecodeSettings.originLabel(label) ?: timecodeOrigin)
     }
 
 /* Every label below is accepted by `PTPCameraPropertyWrite` in the shared Swift core. */

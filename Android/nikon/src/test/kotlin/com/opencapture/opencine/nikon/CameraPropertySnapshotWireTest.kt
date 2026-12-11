@@ -60,6 +60,21 @@ class CameraPropertySnapshotWireTest {
         assertTrue(unread.controlCapabilities.options(CameraControl.HI_RES_ZOOM).isEmpty())
     }
 
+    @Test fun timecodeSettingsDecodeAsLabelsAndStayUnknownWhenAbsent() {
+        val payload = validPayload() + "\n" + listOf(
+            "recordTimecode\tOn + HDMI", "timecodeCountUp\tFree Run",
+            "timecodeDropFrame\tOff", "timecodeOrigin\t10:00:00:00",
+        ).joinToString("\n")
+        val snapshot = CameraPropertySnapshotWire.decode(payload).snapshot
+        assertEquals("On + HDMI", snapshot.recordTimecode)
+        assertEquals("Free Run", snapshot.timecodeCountUp)
+        assertEquals("Off", snapshot.timecodeDropFrame)
+        assertEquals("10:00:00:00", snapshot.timecodeOrigin)
+        val absent = CameraPropertySnapshotWire.decode(validPayload()).snapshot
+        assertNull(absent.recordTimecode)
+        assertNull(absent.timecodeOrigin)
+    }
+
     @Test fun retainedDescriptorSurvivesTransientLatestAttemptWithoutInventingLatestMetadata() {
         val payload = validPayload() + "\n" + """
             descriptor.vibrationReduction.outcome	described

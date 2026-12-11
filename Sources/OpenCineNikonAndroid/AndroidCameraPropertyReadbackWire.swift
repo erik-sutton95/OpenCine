@@ -361,6 +361,10 @@ public enum AndroidCameraPropertyReadbackWire {
             "movieAfTrackingSensitivity", value: properties.movieAutofocus.trackingSensitivity,
             to: &fields)
         append("focusPunch", value: properties.focusPunch, to: &fields)
+        append("recordTimecode", value: properties.timecode.recording, to: &fields)
+        append("timecodeCountUp", value: properties.timecode.countUp, to: &fields)
+        append("timecodeDropFrame", value: properties.timecode.dropFrame, to: &fields)
+        append("timecodeOrigin", value: properties.timecode.origin?.label, to: &fields)
         append("microphoneSensitivity", value: properties.microphoneSensitivity, to: &fields)
         append("microphoneLevel", value: properties.microphoneLevel, to: &fields)
         append("windFilter", value: properties.windNoiseReduction, to: &fields)

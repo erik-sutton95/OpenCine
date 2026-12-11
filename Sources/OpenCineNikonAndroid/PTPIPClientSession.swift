@@ -1949,13 +1949,14 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 // whole refresh. They are a per-codec movie tone property, the movie AF speed
                 // settings, the magnifier (refused outside live view, Not_LiveView), the power
                 // zoom lens flag and Hi-Res Zoom (only some bodies and lenses answer), UserMode
-                // (only a body with U banks has it) and video exposure compensation (older
-                // bodies lack it).
+                // (only a body with U banks has it), video exposure compensation (older bodies
+                // lack it) and the timecode settings.
                 return NikonMovieToneCapability.toneProperties.contains(property)
                     || NikonMovieAutofocus.properties.contains(property)
                     || property == .liveViewZoomArea
                     || property == .lensTypeML || property == .hiResZoom
                     || property == .userMode || property == .movieExposureBiasCompensation
+                    || NikonTimecodeSettings.properties.contains(property)
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
@@ -3510,6 +3511,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
             // Fixed spec ladders on every Z body. The body refuses them during a take; the
             // shells lock these pickers then (`NikonMovieAutofocus.isWritable`).
             return sharedControlWrites(control, label: label)
+        case .recordTimecode, .timecodeCountUp, .timecodeDropFrame, .timecodeOrigin:
+            // Fixed spec choices; the body refuses them during a take and (all but recording
+            // timecode itself) while recording timecode is off. The shells lock those pickers
+            // (`NikonTimecodeSettings.lockedReason`).
+            return sharedControlWrites(control, label: label)
         case .stillShutter:
             // Prefer the exact camera-advertised raw for the label (the stills
             // enum narrows by program/flash state); shared fraction-packing
@@ -3628,6 +3634,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .movieAFSpeedApply: NikonMovieAutofocus.applyOptions
         case .movieAFTrackingSensitivity: NikonMovieAutofocus.trackingSensitivityOptions
         case .focusPunch: capabilities.focusPunchSteps
+        case .recordTimecode: NikonTimecodeSettings.recordingOptions
+        case .timecodeCountUp: NikonTimecodeSettings.countUpOptions
+        case .timecodeDropFrame: NikonTimecodeSettings.dropFrameOptions
+        case .timecodeOrigin:
+            NikonTimecodeSettings.originOptions(current: androidPropertySnapshot.timecode.origin)
         case .exposureMode, .exposureCompensation: []
         case .stillExposureCompensation, .stillISO, .stillISOAuto, .stillShutter, .stillIris, .stillDrive,
             .stillFocusMode, .stillFocusArea, .stillFocusSubject, .stillMeter,

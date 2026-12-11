@@ -354,6 +354,21 @@ public enum class CameraControl {
 
     /** Photo exposure compensation, such as `"−1.3"` (`ExposureBiasCompensation` 0x5010). */
     STILL_EXPOSURE_COMPENSATION,
+
+    /** Recording timecode: `"Off"`, `"On"` or `"On + HDMI"` ([NikonTimecodeSettings]). */
+    RECORD_TIMECODE,
+
+    /** Timecode count-up method: `"Rec Run"` or `"Free Run"`. */
+    TIMECODE_COUNT_UP,
+
+    /** Timecode drop frame: `"Off"` or `"On"`. */
+    TIMECODE_DROP_FRAME,
+
+    /**
+     * Timecode origin: `"00:00:00:00"` (or `"Reset"`) resets the count, `"Current time"` follows
+     * the camera clock, any other `HH:MM:SS:FF` sets a manual start.
+     */
+    TIMECODE_ORIGIN,
 }
 
 /** Progress of a still release as reported by polling after the release op. */
@@ -609,6 +624,11 @@ public data class CameraControlCapabilities(
             CameraControl.EXPOSURE_COMPENSATION -> exposureCompensations
             CameraControl.STILL_EXPOSURE_COMPENSATION -> stillExposureCompensations
             CameraControl.STILL_ISO -> stillIsoValues
+            // Fixed spec choices on every body that has them; the body is the authority.
+            CameraControl.RECORD_TIMECODE -> NikonTimecodeSettings.recordingOptions
+            CameraControl.TIMECODE_COUNT_UP -> NikonTimecodeSettings.countUpOptions
+            CameraControl.TIMECODE_DROP_FRAME -> NikonTimecodeSettings.dropFrameOptions
+            CameraControl.TIMECODE_ORIGIN -> NikonTimecodeSettings.originPresets
             else -> emptyList()
         }
 }
@@ -704,6 +724,14 @@ public data class CameraPropertySnapshot(
     val movieAfTrackingSensitivity: String? = null,
     /** The camera magnifier: `"Off"`, a magnification such as `"200%"`, or `"On"`; null until read. */
     val focusPunch: String? = null,
+    /** Recording timecode (`"Off"`, `"On"`, `"On + HDMI"`); null until read or on a body without it. */
+    val recordTimecode: String? = null,
+    /** Timecode count-up method (`"Rec Run"`, `"Free Run"`); null while unknown. */
+    val timecodeCountUp: String? = null,
+    /** Timecode drop frame (`"Off"`, `"On"`); null while unknown. */
+    val timecodeDropFrame: String? = null,
+    /** Timecode origin (`"00:00:00:00"`, `HH:MM:SS:FF`, `"Current time"`); null while unknown. */
+    val timecodeOrigin: String? = null,
     /** Microphone sensitivity label. */
     val microphoneSensitivity: String? = null,
     /** Microphone level label. */

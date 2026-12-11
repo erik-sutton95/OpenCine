@@ -173,6 +173,20 @@ public class FakeCameraSession(
                     }
                     it.withOptimisticControlValue(control, label)
                 }
+            CameraControl.RECORD_TIMECODE,
+            CameraControl.TIMECODE_COUNT_UP,
+            CameraControl.TIMECODE_DROP_FRAME,
+            CameraControl.TIMECODE_ORIGIN ->
+                mutableProperties.update {
+                    val valid =
+                        if (control == CameraControl.TIMECODE_ORIGIN) {
+                            NikonTimecodeSettings.originLabel(label) != null
+                        } else {
+                            label in it.controlCapabilities.options(control)
+                        }
+                    if (!valid) throw CameraControlException.UnsupportedSelection
+                    it.withOptimisticControlValue(control, label)
+                }
             else -> throw CameraControlException.UnsupportedSelection
         }
     }
@@ -224,6 +238,10 @@ public class FakeCameraSession(
                 movieAfSpeed = NikonMovieAutofocus.SPEED_BASE,
                 movieAfSpeedApply = NikonMovieAutofocus.APPLY_BASE,
                 movieAfTrackingSensitivity = NikonMovieAutofocus.TRACKING_SENSITIVITY_BASE,
+                recordTimecode = "On",
+                timecodeCountUp = NikonTimecodeSettings.COUNT_UP_BASE,
+                timecodeDropFrame = NikonTimecodeSettings.DROP_FRAME_BASE,
+                timecodeOrigin = NikonTimecodeSettings.ORIGIN_BASE,
                 resolutionFrameRate = "6K · 25p",
                 codec = "R3D NE",
                 codecSelection = "R3D NE",

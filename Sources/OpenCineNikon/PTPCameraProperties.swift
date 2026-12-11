@@ -29,6 +29,12 @@ public enum PTPCameraControl: Equatable, Sendable {
     case movieAFSpeed
     case movieAFSpeedApply
     case movieAFTrackingSensitivity
+    /// Timecode settings (`NikonTimecodeSettings`): recording timecode, count-up method, drop
+    /// frame and the origin (a reset, a manual `HH:MM:SS:FF` or the camera clock).
+    case recordTimecode
+    case timecodeCountUp
+    case timecodeDropFrame
+    case timecodeOrigin
     // Stills / photo-mode controls (photography pickers; the movie controls above stay untouched).
     case stillISO
     case stillShutter
@@ -118,6 +124,12 @@ extension PTPPropertyCode {
         .movieVibrationReduction,
         .electronicVR,
         .hiResZoom,
+        // Timecode settings (`NikonTimecodeSettings`); a body without them skips them by its
+        // advertisement.
+        .recordTimeCodes,
+        .countUpMethod,
+        .dropFrame,
+        .timeCodeOrigin,
     ]
 
     /// The compact health set used during a take. Recording state, timecode, and virtual horizon
@@ -343,6 +355,14 @@ public struct PTPCameraPropertyWrite: Equatable, Sendable {
             return NikonMovieAutofocus.write(.movieAFSpeedWhenToApply, label: label)
         case .movieAFTrackingSensitivity:
             return NikonMovieAutofocus.write(.movieAFTrackingSensitivity, label: label)
+        case .recordTimecode:
+            return NikonTimecodeSettings.write(.recordTimeCodes, label: label)
+        case .timecodeCountUp:
+            return NikonTimecodeSettings.write(.countUpMethod, label: label)
+        case .timecodeDropFrame:
+            return NikonTimecodeSettings.write(.dropFrame, label: label)
+        case .timecodeOrigin:
+            return NikonTimecodeSettings.write(.timeCodeOrigin, label: label)
         case .stillISO:
             // Stills ISO (`0xD0B4`, UINT32). Poll readback confirms via `isoControlSensitivity`.
             guard let iso = UInt32(label.trimmingCharacters(in: .whitespacesAndNewlines)) else {
@@ -1892,10 +1912,12 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         focusPunch: String? = nil,
         movieRecProhibition: UInt32? = nil,
         movieExposureBias: String? = nil,
-        exposureEVStep: UInt8? = nil
+        exposureEVStep: UInt8? = nil,
+        timecode: NikonTimecodeSettings = .init()
     ) {
         self.movieTones = movieTones
         self.movieAutofocus = movieAutofocus
+        self.timecode = timecode
         self.stillsCardShots = stillsCardShots
         self.focusPunch = focusPunch
         self.movieRecProhibition = movieRecProhibition
@@ -2093,6 +2115,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     public let movieTones: [PTPPropertyCode: NikonMovieTone]
     /// Movie AF speed, when it applies and tracking sensitivity; each `nil` until read.
     public let movieAutofocus: NikonMovieAutofocus
+    /// Recording timecode, count-up method, drop frame and origin; each `nil` until read.
+    public let timecode: NikonTimecodeSettings
     /// The body's exposure-indicator needle in 1/6 EV steps (±60 == ±10 EV).
     public let evIndicatorSixths: Int?
     /// Whether the body's exposure indicator is lit — its value is undefined while unlit.
@@ -2120,6 +2144,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         let bytes = Array(data)
         if let autofocus = movieAutofocus.applying(property, bytes: bytes) {
             return replacing(movieAutofocus: autofocus)
+        }
+        if let timecode = timecode.applying(property, bytes: bytes) {
+            return replacing(timecode: timecode)
         }
         switch property {
         case .isoControlSensitivity where bytes.count >= 4:
@@ -2417,7 +2444,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         focusPunch: String? = nil,
         movieRecProhibition: UInt32? = nil,
         movieExposureBias: String? = nil,
-        exposureEVStep: UInt8? = nil
+        exposureEVStep: UInt8? = nil,
+        timecode: NikonTimecodeSettings? = nil
     ) -> PTPCameraPropertySnapshot {
         var tones = movieTones
         if let movieTone { tones[movieTone.property] = movieTone.tone }
@@ -2482,7 +2510,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             focusPunch: focusPunch ?? self.focusPunch,
             movieRecProhibition: movieRecProhibition ?? self.movieRecProhibition,
             movieExposureBias: movieExposureBias ?? self.movieExposureBias,
-            exposureEVStep: exposureEVStep ?? self.exposureEVStep
+            exposureEVStep: exposureEVStep ?? self.exposureEVStep,
+            timecode: timecode ?? self.timecode
         )
     }
 

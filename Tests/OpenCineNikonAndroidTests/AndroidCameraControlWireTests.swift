@@ -59,6 +59,11 @@ struct AndroidCameraControlWireTests {
         #expect(AndroidCameraControlWire.control(selector: 65) == .hiResZoom)
         #expect(AndroidCameraControl.hiResZoom.sharedControl == nil)
         #expect(!AndroidCameraControl.hiResZoom.allowsEncodeWithoutCapabilityDomain)
+        #expect(AndroidCameraControlWire.control(selector: 80) == .recordTimecode)
+        #expect(AndroidCameraControlWire.control(selector: 81) == .timecodeCountUp)
+        #expect(AndroidCameraControlWire.control(selector: 82) == .timecodeDropFrame)
+        #expect(AndroidCameraControlWire.control(selector: 83) == .timecodeOrigin)
+        #expect(AndroidCameraControlWire.control(selector: 84) == nil)
     }
 
     @Test func touchFocusStyleCrossesJNIAsItsKotlinOrdinal() {

@@ -410,6 +410,11 @@ private val CameraControl.nativeSelector: Int
             CameraControl.HI_RES_ZOOM -> 65
             CameraControl.EXPOSURE_COMPENSATION -> 38
             CameraControl.STILL_EXPOSURE_COMPENSATION -> 39
+            // 80 onward: the timecode block (Swift `AndroidCameraControlWire`).
+            CameraControl.RECORD_TIMECODE -> 80
+            CameraControl.TIMECODE_COUNT_UP -> 81
+            CameraControl.TIMECODE_DROP_FRAME -> 82
+            CameraControl.TIMECODE_ORIGIN -> 83
         }
 
 /**
