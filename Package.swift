@@ -315,7 +315,7 @@ let package = Package(
         .target(name: "OpenCineNikonAndroid", dependencies: ["OpenCineNikon", "OpenCineMedia", "OpenCineCameraVocabulary", "OpenCineJNISupport"]),
         .testTarget(
             name: "OpenCineNikonAndroidTests",
-            dependencies: ["OpenCineNikonAndroid", "OpenCineNikon"]),
+            dependencies: ["OpenCineNikonAndroid", "OpenCineNikon", "OpenCineCameraVocabulary"]),
 
         // MARK: JNI
         // JNI copy helpers over the header-only OpenCineJNI shim (re-exported). Empty on Darwin.

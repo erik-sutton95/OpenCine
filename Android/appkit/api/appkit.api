@@ -646,6 +646,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getGuides ()Z
 	public final fun getHistoCenter ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
 	public final fun getHistoCenterPortrait ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
+	public final fun getHistoGuides ()Lcom/opencapture/monitorui/MonitorScopeGuides;
 	public final fun getHistoScale ()D
 	public final fun getHistoTrafficLights ()Z
 	public final fun getHistogram ()Z
@@ -680,12 +681,14 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getPlaybackVisibleTools ()Ljava/util/Set;
 	public final fun getScopeBundle ()Lcom/opencapture/opencine/media/ScopeAssistBundle;
 	public final fun getScopeCeiling ()Lcom/opencapture/opencine/media/ScopeClipSource;
+	public final fun getScopeOpacity ()Lcom/opencapture/monitorui/MonitorScopeOpacity;
 	public final fun getScopeStack ()Ljava/util/List;
 	public final fun getSelectedGuides ()Ljava/util/Set;
 	public final fun getSplitBoundary ()D
 	public final fun getSplitComparison ()Z
 	public final fun getSplitVertical ()Z
 	public final fun getTrafficLights ()Z
+	public final fun getTrafficLightsDisplay ()Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
 	public final fun getVectorBrightness ()I
 	public final fun getVectorCenter ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
 	public final fun getVectorCenterPortrait ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
@@ -706,6 +709,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getZebraMidtone ()Z
 	public final fun getZebraMidtoneColor ()Lcom/opencapture/opencine/media/MonitorZebraPaint;
 	public final fun getZebraMidtoneIRE ()D
+	public final fun getZebraMidtoneTarget ()Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;
 	public final fun getZebraUnit ()Lcom/opencapture/monitorui/MonitorZebraUnit;
 	public final fun isOn (Lcom/opencapture/monitorui/MonitorAssistTool;)Z
 	public final fun isPlaybackVisible (Lcom/opencapture/monitorui/MonitorAssistTool;)Z
@@ -740,10 +744,11 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun setGuideSafeAreas (Lcom/opencapture/monitorui/MonitorGuideSafeAreas;)V
 	public final fun setHistoCenter (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
 	public final fun setHistoCenterPortrait (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
+	public final fun setHistoGuides (Lcom/opencapture/monitorui/MonitorScopeGuides;)V
 	public final fun setHistoScale (D)V
 	public final fun setHistoTrafficLights (Z)V
-	public final fun setHistogram (ZLcom/opencapture/opencine/media/MonitorCrushClipCompensation;D)V
-	public static synthetic fun setHistogram$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;ZLcom/opencapture/opencine/media/MonitorCrushClipCompensation;DILjava/lang/Object;)V
+	public final fun setHistogram (ZLcom/opencapture/opencine/media/MonitorCrushClipCompensation;DLcom/opencapture/monitorui/MonitorScopeGuides;)V
+	public static synthetic fun setHistogram$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;ZLcom/opencapture/opencine/media/MonitorCrushClipCompensation;DLcom/opencapture/monitorui/MonitorScopeGuides;ILjava/lang/Object;)V
 	public final fun setInspectorScopeDemand (Lcom/opencapture/opencine/appkit/MonitorInspectorScopeDemand;)V
 	public final fun setLightsCenter (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
 	public final fun setLightsCenterPortrait (Lcom/opencapture/monitorui/MonitorScopeStoredCenter;)V
@@ -818,10 +823,16 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun updateGuideMask (Z)V
 	public final fun updateGuideSafeAreas (Lcom/opencapture/monitorui/MonitorGuideSafeAreas;)V
 	public final fun updateLutExposure (D)V
+	public final fun updateScopeOpacity (Lcom/opencapture/monitorui/MonitorScopeOpacity;)V
+	public final fun updateTrafficLightsDisplay (Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;)V
+	public final fun updateZebraMidtoneTarget (Lcom/opencapture/opencine/media/MonitorZebraMidtoneTarget;)V
 	public final fun updateZebraUnit (Lcom/opencapture/monitorui/MonitorZebraUnit;)V
+	public final fun zebraMidtoneMonitorIRE (Lcom/opencapture/opencine/media/MonitorTransfer;Ljava/lang/Integer;Lcom/opencapture/opencine/media/ScopeClipSource;)D
+	public static synthetic fun zebraMidtoneMonitorIRE$default (Lcom/opencapture/opencine/appkit/MonitorAssistState;Lcom/opencapture/opencine/media/MonitorTransfer;Ljava/lang/Integer;Lcom/opencapture/opencine/media/ScopeClipSource;ILjava/lang/Object;)D
 }
 
 public final class com/opencapture/opencine/appkit/MonitorAssistState$Companion {
+	public final fun exclusiveRival (Lcom/opencapture/monitorui/MonitorAssistTool;)Lcom/opencapture/monitorui/MonitorAssistTool;
 	public final fun getDefaultPinned ()Ljava/util/Set;
 	public final fun getDefaultScopeStack ()Ljava/util/List;
 	public final fun getLookOverlayTools ()Ljava/util/Set;
@@ -850,7 +861,7 @@ public final class com/opencapture/opencine/appkit/MonitorBitmapDecoder {
 }
 
 public final class com/opencapture/opencine/appkit/MonitorCaptureButtonKt {
-	public static final fun MonitorCaptureButton (Lcom/opencapture/opencine/appkit/MonitorControlModel;FZLandroidx/compose/ui/Modifier;ZZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorCaptureButton (Lcom/opencapture/opencine/appkit/MonitorControlModel;FZLandroidx/compose/ui/Modifier;ZZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class com/opencapture/opencine/appkit/MonitorCaptureChoice {
@@ -896,8 +907,8 @@ public final class com/opencapture/opencine/appkit/MonitorCaptureField {
 
 public final class com/opencapture/opencine/appkit/MonitorCapturePolicy {
 	public static final field $stable I
-	public fun <init> (ZZZZZLjava/lang/Boolean;Z)V
-	public synthetic fun <init> (ZZZZZLjava/lang/Boolean;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZZZZZLjava/lang/Boolean;ZLjava/lang/String;)V
+	public synthetic fun <init> (ZZZZZLjava/lang/Boolean;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
 	public final fun component2 ()Z
 	public final fun component3 ()Z
@@ -905,11 +916,13 @@ public final class com/opencapture/opencine/appkit/MonitorCapturePolicy {
 	public final fun component5 ()Z
 	public final fun component6 ()Ljava/lang/Boolean;
 	public final fun component7 ()Z
-	public final fun copy (ZZZZZLjava/lang/Boolean;Z)Lcom/opencapture/opencine/appkit/MonitorCapturePolicy;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorCapturePolicy;ZZZZZLjava/lang/Boolean;ZILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorCapturePolicy;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun copy (ZZZZZLjava/lang/Boolean;ZLjava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorCapturePolicy;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorCapturePolicy;ZZZZZLjava/lang/Boolean;ZLjava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorCapturePolicy;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAccessibilityLabel ()Ljava/lang/String;
 	public final fun getAlpha ()F
+	public final fun getBlockedReason ()Ljava/lang/String;
 	public final fun getBusy ()Z
 	public final fun getCanRecord ()Z
 	public final fun getEnabled ()Z

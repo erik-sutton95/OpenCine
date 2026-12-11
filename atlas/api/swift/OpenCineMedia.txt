@@ -216,6 +216,9 @@ case MonitorPlaybackTransportState.playing
 case MonitorPlaybackTransportState.waiting
 case MonitorScopeByteLayout.bgra
 case MonitorScopeByteLayout.rgba
+case MonitorTrafficLightsDisplay.both
+case MonitorTrafficLightsDisplay.lights
+case MonitorTrafficLightsDisplay.posts
 case MonitorTransfer.dlog
 case MonitorTransfer.dlog2
 case MonitorTransfer.dlogm
@@ -227,6 +230,8 @@ case MonitorTransfer.rec709
 case MonitorTransfer.srgb
 case MonitorZebraMaskPolicy.HighlightMeasure.maximumComponent
 case MonitorZebraMaskPolicy.HighlightMeasure.rec709Luma
+case MonitorZebraMidtoneTarget.level
+case MonitorZebraMidtoneTarget.middleGray
 case MonitorZebraPaint.amber
 case MonitorZebraPaint.cyan
 case MonitorZebraPaint.green
@@ -341,8 +346,10 @@ enum MonitorPlaybackTransportState: Equatable, Hashable, Sendable
 enum MonitorScopeByteLayout: Equatable, Hashable, Sendable
 enum MonitorSplitComparison
 enum MonitorTimecodeFormat
+enum MonitorTrafficLightsDisplay: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorTransfer: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorZebraMaskPolicy.HighlightMeasure: Equatable, Hashable, Sendable
+enum MonitorZebraMidtoneTarget: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorZebraPaint: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum NLog
 enum Peaking
@@ -461,6 +468,8 @@ func MonitorSceneToneMap.displayLinear(sceneLinear: Swift.Double) -> Swift.Doubl
 func MonitorSceneToneMap.ire(sceneLinear: Swift.Double) -> Swift.Double
 func MonitorTransfer.encodeLinear(_: Swift.Double) -> Swift.Double
 func MonitorTransfer.linearize(_: Swift.Double) -> Swift.Double
+func MonitorZebraMidtoneTarget.monitorIRE(level: Swift.Double, middleGrayIRE: Swift.Double) -> Swift.Double
+func MonitorZebraMidtoneTarget.paint(switchingFrom: MonitorZebraPaint) -> MonitorZebraPaint
 func ReviewCard.delete(where: (Clip) -> Swift.Bool)<Clip> -> Swift.Bool
 func ScopeExposureCeiling.anchors(transfer: MonitorTransfer, iso: Swift.Int?) -> ScopeAnchors
 func ScopeExposureCeiling.clipByte(transfer: MonitorTransfer, iso: Swift.Int?) -> Swift.Int
@@ -930,6 +939,7 @@ static func MonitorSplitComparison.spokenValue(_: Swift.Double, vertical: Swift.
 static func MonitorTimecodeFormat.accentComponents(in: Swift.String) -> (base: Swift.String, accent: Swift.String)
 static func MonitorTimecodeFormat.label(hours: Swift.Int, minutes: Swift.Int, seconds: Swift.Int, frames: Swift.Int?, dropFrame: Swift.Bool?) -> Swift.String?
 static func MonitorTimecodeFormat.placeholder(frames: Swift.Bool) -> Swift.String
+static func MonitorZebraMidtoneTarget.middleGrayIRE(transfer: MonitorTransfer, clipByte: Swift.Int) -> Swift.Double
 static func NLog.decode(_: Swift.Double) -> Swift.Double
 static func NLog.encode(_: Swift.Double) -> Swift.Double
 static func Peaking.gateOpacity(coarse: Swift.Double, gate: Swift.Double) -> Swift.Double
@@ -1673,6 +1683,9 @@ var MonitorPlaybackSourceValues.sourceLabel: Swift.String?
 var MonitorPlaybackSourceValues.transfer: MonitorTransfer?
 var MonitorPlaybackSourceValues.transferRate: Swift.String?
 var MonitorPlaybackSourceValues.unavailableReason: Swift.String?
+var MonitorTrafficLightsDisplay.id: Swift.String
+var MonitorTrafficLightsDisplay.showsLights: Swift.Bool
+var MonitorTrafficLightsDisplay.showsPosts: Swift.Bool
 var MonitorTransfer.id: Swift.String
 var MonitorTransfer.label: Swift.String
 var MonitorTransfer.middleGrayEncoded: Swift.Double
@@ -1683,6 +1696,8 @@ var MonitorZebraCodeThresholds.midtoneLower: Swift.Double?
 var MonitorZebraCodeThresholds.midtoneUpper: Swift.Double?
 var MonitorZebraMaskPolicy.highlightMeasure: MonitorZebraMaskPolicy.HighlightMeasure
 var MonitorZebraMaskPolicy.rampBias: Swift.Double
+var MonitorZebraMidtoneTarget.defaultPaint: MonitorZebraPaint
+var MonitorZebraMidtoneTarget.id: Swift.String
 var MonitorZebraPaint.id: Swift.String
 var MonitorZebraPaint.rgb: (Swift.Double, Swift.Double, Swift.Double)
 var ObservedValue.preferredStorageVolume: OpenCineCore.StorageVolume?

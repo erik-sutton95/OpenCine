@@ -3,6 +3,7 @@ package com.opencapture.opencine.cameracontrols
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -41,6 +42,7 @@ import com.opencapture.monitorui.MonitorAssistTool
 import com.opencapture.monitorui.MonitorIcon
 import com.opencapture.monitorui.MonitorLiveSwitchTool
 import com.opencapture.monitorui.MonitorMaterial
+import com.opencapture.monitorui.MonitorPalette
 import com.opencapture.monitorui.MonitorRect
 import com.opencapture.monitorui.MonitorToolUsageState
 import com.opencapture.monitorui.PortraitZones
@@ -62,6 +64,7 @@ import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.ScopeAssistBundle
 import com.opencapture.opencine.motion.LevelReading
 import com.opencapture.opencine.vocabulary.ControlHud
+import com.opencapture.opencine.vocabulary.NoticeSeverity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
@@ -108,10 +111,11 @@ public data class MonitorOperatorPictureNotice(public val title: String, public 
 
 /** How this source records. Photo mode releases through the native shutter slot. [confirmingChanged]
  * reports the record confirmation opening and closing, for record paths outside the monitor (a watch, a
- * hardware shutter) that stand down while it is up. */
+ * hardware shutter) that stand down while it is up. [blockedReason] is the camera's reason a start would
+ * fail now (a `RecordBlock` notice): it dims the record control without refusing the press. */
 public class MonitorOperatorRecordSource(public val photo: Boolean, public val confirm: Boolean,
     public val busy: Boolean, public val openMode: (() -> Unit)?,
-    public val confirmingChanged: (Boolean) -> Unit = {})
+    public val confirmingChanged: (Boolean) -> Unit = {}, public val blockedReason: String? = null)
 
 /**
  * Everything a source knows about its live monitor, read at the call site. Unknown values stay absent:
@@ -264,6 +268,7 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
         paletteFrameChanged = { paletteBounds = it }, transitionChanged = transitionChanged,
         statusHidden = session.zoomDialOpen,
         focusAccessoryMounted = session.mounts(MonitorDisplaySection.FOCUS_ACCESSORY),
+        recordBlockedReason = source.record.blockedReason,
         recordingBorder = session.recordingBorder,
         holdsRotation = session.holdsRotation,
         picture = {
@@ -337,12 +342,27 @@ private fun BoxScope.OperatorToast(note: String?, layout: LiveMonitorLayout, sta
     val parked by animateFloatAsState(y, tween(180), label = "toastY")
     var height by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    val tint = noteTint(NoticeSeverity.of(note))
+    val shape = RoundedCornerShape(50)
     Text(note, color = LiveDesign.text.copy(alpha = .92f), style = LiveType.ui(12f, FontWeight.SemiBold),
         modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { height = it.height }
             .offset { IntOffset(0, with(density) { parked.dp.roundToPx() } - height / 2) }
-            .clip(RoundedCornerShape(50)).monitorMaterial(MonitorMaterial.Compact, RoundedCornerShape(50))
+            .clip(shape).monitorMaterial(MonitorMaterial.Compact, shape)
+            .then(if (tint == null) Modifier else Modifier.background(tint.copy(alpha = .32f), shape)
+                .border(1.dp, tint.copy(alpha = .9f), shape))
             .padding(horizontal = 12.dp, vertical = 6.dp))
 }
+
+/**
+ * A refused setting reads amber and a start that failed or a take that stopped red, so the operator
+ * tells them apart without reading (Swift `MonitorOperatorLiveBanners.tint`).
+ */
+internal fun noteTint(severity: NoticeSeverity): Color? =
+    when (severity) {
+        NoticeSeverity.NEUTRAL -> null
+        NoticeSeverity.WARNING -> MonitorPalette.digitalCrop
+        NoticeSeverity.FAILURE -> MonitorPalette.recording
+    }
 
 private fun Modifier.frame(rect: MonitorRect): Modifier = offset(rect.x.dp, rect.y.dp).size(rect.width.dp, rect.height.dp)
 

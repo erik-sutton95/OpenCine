@@ -259,6 +259,8 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     zoomRulerOpen: Boolean = statusHidden,
     /** The Focus Panel display section shows in the current mode (the session's `mounts`). */
     focusAccessoryMounted: Boolean = true,
+    /** The camera's reason a start would fail now; dims the record control (see [MonitorCapturePolicy]). */
+    recordBlockedReason: String? = null,
     /** The operator's REC border switch (the session's `recordingBorder`). */
     recordingBorder: Boolean = true,
     /** Hold the screen's rotation: the rotation lock or the interface lock (the session's `holdsRotation`). */
@@ -548,7 +550,8 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                     if (photo) photoRelease?.invoke(enabled && admitted && recordEnabled, decoration)
                     else MonitorCaptureButton(control, layout.record.width, enabled && admitted, decoration,
                         busy = !recordEnabled, confirm = confirmRecord,
-                        openMode = openMode?.let { action -> { if (admits() && recordEnabled) action() } }, onConfirmingChange = onRecordConfirming)
+                        openMode = openMode?.let { action -> { if (admits() && recordEnabled) action() } }, onConfirmingChange = onRecordConfirming,
+                        blockedReason = recordBlockedReason)
                 }, display = { enabled -> MonitorDisplayButton(displayIndex, displayCount,
                     displayTitle ?: displayIndex?.let { "DISP ${it + 1}" } ?: "Display mode unavailable",
                     layout.display.width, layout.display.height, (sections.display?.let { edit(it) } ?: Modifier).testTag("monitor.system.display"), enabled = enabled && interactive,

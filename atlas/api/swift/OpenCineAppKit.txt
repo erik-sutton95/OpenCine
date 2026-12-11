@@ -458,6 +458,8 @@ func MonitorAssistState.nudgeLUTExposure(_: Swift.Double)<Looks where Looks : Mo
 func MonitorAssistState.offers(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> Swift.Bool
 func MonitorAssistState.persist()<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.refreshLUTCube()<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorAssistState.setScopeOpacity(_: MonitorPresentation.MonitorScopeOpacity)<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorAssistState.setZebraMidtoneTarget(_: OpenCineMedia.MonitorZebraMidtoneTarget)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.toggle(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.toggleCleanViewPin(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.toggleGuide(_: MonitorPresentation.MonitorGuideAspect)<Looks where Looks : MonitorLookProvider> -> ()
@@ -796,6 +798,7 @@ func MonitorScopePanelStore.endDrag(canvas: MonitorPresentation.MonitorRect)<Opt
 func MonitorScopePanelStore.persist()<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
 func MonitorScopePanelStore.presentationScale(in: CoreFoundation.CGRect, tablet: Swift.Bool?)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> Swift.Double
 func MonitorScopePanelStore.presentationScale(width: Swift.Double, height: Swift.Double, tablet: Swift.Bool)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> Swift.Double
+func MonitorScopePanelStore.resetScale()<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
 func MonitorScopePanelStore.sessionCenter(in: CoreFoundation.CGRect)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> CoreFoundation.CGPoint?
 func MonitorScopePanelStore.sessionPosition(in: MonitorPresentation.MonitorScopeCanvasSlot)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> MonitorPresentation.MonitorScopePoint?
 func MonitorScopePanelStore.setScale(_: Swift.Double)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
@@ -1011,10 +1014,10 @@ init MonitorAssistState(looks: Looks, storage: Foundation.UserDefaults, keys: Mo
 init MonitorAudioPreferenceStore(storage: Foundation.UserDefaults, key: Swift.String)
 init MonitorAudioStoredCenter(_: CoreFoundation.CGPoint, in: CoreFoundation.CGRect)
 init MonitorBrowserInternetHandoff(hop: MonitorInternetHop<Route>)<Route>
-init MonitorCaptureButton(control: MonitorControlModel, diameter: CoreGraphics.CGFloat, enabled: Swift.Bool, busy: Swift.Bool, photo: Swift.Bool, confirm: Swift.Bool, haptics: Swift.Bool, takePhoto: () -> Swift.Void, openMode: (() -> Swift.Void)?, pressSignal: Swift.Int)
+init MonitorCaptureButton(control: MonitorControlModel, diameter: CoreGraphics.CGFloat, enabled: Swift.Bool, busy: Swift.Bool, photo: Swift.Bool, confirm: Swift.Bool, haptics: Swift.Bool, takePhoto: () -> Swift.Void, openMode: (() -> Swift.Void)?, pressSignal: Swift.Int, blockedReason: Swift.String?)
 init MonitorCaptureChoice(value: OpenCineCore.SettingValue, label: Swift.String)
 init MonitorCaptureDrum(control: MonitorControlModel, field: MonitorCaptureField, enabled: Swift.Bool, haptics: Swift.Bool, previewPosition: Swift.Double?, previewSelection: Swift.String?, choices: [MonitorCaptureChoice]?, marked: Swift.Set<Swift.String>, onCommitted: (OpenCineCore.SettingValue) -> Swift.Void)
-init MonitorCapturePolicy(enabled: Swift.Bool, busy: Swift.Bool, pending: Swift.Bool, photo: Swift.Bool, canRecord: Swift.Bool, recording: Swift.Bool?, offersMode: Swift.Bool)
+init MonitorCapturePolicy(enabled: Swift.Bool, busy: Swift.Bool, pending: Swift.Bool, photo: Swift.Bool, canRecord: Swift.Bool, recording: Swift.Bool?, offersMode: Swift.Bool, blockedReason: Swift.String?)
 init MonitorCapturePopupContainer(layout: MonitorPresentation.FieldMonitorLayout, safeArea: MonitorPresentation.MonitorSafeArea, top: Swift.Bool, content: (MonitorPresentation.MonitorCapturePopupLayout) -> Content)<Content where Content : SwiftUI.View>
 init MonitorCaptureReadout(control: MonitorControlModel, field: MonitorCaptureField, enabled: Swift.Bool, active: Swift.Bool, ownership: SwiftUI.Binding<MonitorPresentation.MonitorReadoutOwnership>, presentationOwner: () -> Foundation.UUID?, admission: () -> Swift.Bool, onEvent: (MonitorPresentation.MonitorReadoutEvent<MonitorCaptureField>) -> Swift.Void)
 init MonitorCaptureSourceIdentity(camera: OpenCineCore.CameraSessionID?, epoch: OpenCineCore.ControlEpoch?, monitor: Foundation.UUID?, pictureOwner: Swift.ObjectIdentifier?, picture: Swift.String, phase: Swift.String?)
@@ -1234,6 +1237,7 @@ let MonitorCaptureField.editor: MonitorControlModel.Editor?
 let MonitorCaptureField.key: OpenCineCore.SettingKey
 let MonitorCaptureField.selection: OpenCineCore.SettingValue?
 let MonitorCaptureField.title: Swift.String
+let MonitorCapturePolicy.blockedReason: Swift.String?
 let MonitorCapturePolicy.busy: Swift.Bool
 let MonitorCapturePolicy.canRecord: Swift.Bool
 let MonitorCapturePolicy.enabled: Swift.Bool
@@ -1682,6 +1686,7 @@ static func FeedSessionSummaryStore.deleteAll(root: Foundation.URL) -> ()
 static func FeedSessionSummaryStore.load(root: Foundation.URL) -> [OpenCineMedia.FeedIncidentSessionSummary]
 static func FeedSessionSummaryStore.markInterrupted(root: Foundation.URL) -> ()
 static func FeedSessionSummaryStore.persist(_: OpenCineMedia.FeedIncidentSessionSummary, root: Foundation.URL, now: Foundation.Date) -> ()
+static func MonitorAssistState.exclusiveRival(of: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> MonitorPresentation.MonitorAssistSelection?
 static func MonitorCapturePresentation.choices(_: OpenCineCore.SettingKey, domain: OpenCineCore.SettingDomain?) -> [MonitorCaptureChoice]
 static func MonitorCapturePresentation.exposureProgram(_: OpenCineCore.CameraExposureProgram) -> Swift.String
 static func MonitorCapturePresentation.frameRate(_: OpenCineCore.Rational) -> Swift.String
@@ -2211,6 +2216,7 @@ var MonitorAssistSnapshot.mirrorHorizontal: Swift.Bool?
 var MonitorAssistSnapshot.mirrorVertical: Swift.Bool?
 var MonitorAssistSnapshot.peakingColor: Swift.String
 var MonitorAssistSnapshot.peakingSensitivity: Swift.String
+var MonitorAssistSnapshot.scopeOpacity: Swift.Int?
 var MonitorAssistSnapshot.selectedGuides: [Swift.String]
 var MonitorAssistSnapshot.splitBoundary: Swift.Double?
 var MonitorAssistSnapshot.splitComparison: Swift.Bool
@@ -2222,6 +2228,7 @@ var MonitorAssistSnapshot.zebraHighlightIRE: Swift.Double
 var MonitorAssistSnapshot.zebraMidtone: Swift.Bool
 var MonitorAssistSnapshot.zebraMidtoneColor: Swift.String
 var MonitorAssistSnapshot.zebraMidtoneIRE: Swift.Double
+var MonitorAssistSnapshot.zebraMidtoneTarget: Swift.String?
 var MonitorAssistState.allowsTransferInference: Swift.Bool
 var MonitorAssistState.audioMeters: Swift.Bool
 var MonitorAssistState.cameraHasAudio: Swift.Bool
@@ -2274,6 +2281,7 @@ var MonitorAssistState.peakingColor: OpenCineMedia.MonitorPeakingColor
 var MonitorAssistState.peakingSensitivity: OpenCineMedia.MonitorPeakingSense
 var MonitorAssistState.playbackEffects: OpenCineMedia.MonitorFrameEffects
 var MonitorAssistState.playbackVisibleTools: Swift.Set<MonitorPresentation.MonitorAssistSelection>
+var MonitorAssistState.scopeOpacity: MonitorPresentation.MonitorScopeOpacity
 var MonitorAssistState.selectedGuides: Swift.Set<MonitorPresentation.MonitorGuideAspect>
 var MonitorAssistState.showLUTPicker: Swift.Bool
 var MonitorAssistState.sourceCurveKnown: Swift.Bool
@@ -2292,6 +2300,7 @@ var MonitorAssistState.zebraHighlightIRE: Swift.Double
 var MonitorAssistState.zebraMidtone: Swift.Bool
 var MonitorAssistState.zebraMidtoneColor: OpenCineMedia.MonitorZebraPaint
 var MonitorAssistState.zebraMidtoneIRE: Swift.Double
+var MonitorAssistState.zebraMidtoneTarget: OpenCineMedia.MonitorZebraMidtoneTarget
 var MonitorAudioPreferenceStore.options: MonitorPresentation.MonitorAudioOptions
 var MonitorBrowserInternetHandoff.isHolding: Swift.Bool
 var MonitorCaptureButton.body: some SwiftUI.View
@@ -2726,6 +2735,7 @@ var MonitorSharingPreferences.controlRequests: Swift.Bool
 var MonitorSharingPreferences.shareThisFeed: Swift.Bool
 var MonitorToolUsagePreferences.value: MonitorPresentation.MonitorToolUsage
 var MonitorTrafficLightsPreferenceStore.compensation: OpenCineMedia.MonitorCrushClipCompensation
+var MonitorTrafficLightsPreferenceStore.display: OpenCineMedia.MonitorTrafficLightsDisplay
 var MonitorTrafficLightsPreferenceStore.position: MonitorPresentation.MonitorScopeStoredCenter?
 var MonitorTrafficLightsPreferenceStore.positionPortrait: MonitorPresentation.MonitorScopeStoredCenter?
 var MonitorTrafficLightsPreferenceStore.scale: Swift.Double
