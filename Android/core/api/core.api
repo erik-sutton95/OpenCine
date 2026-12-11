@@ -3218,6 +3218,7 @@ public final class com/opencapture/opencine/motion/LevelReading {
 	public static final field SMOOTHING D
 	public static final field STALE_AFTER D
 	public fun <init> ()V
+	public final fun ingest (DDD)V
 	public final fun ingest (Lcom/opencapture/opencine/motion/WorldLevel$Quat;D)V
 	public final fun mode (DZ)Lcom/opencapture/opencine/motion/LevelMode;
 	public final fun pitchDeg (D)Ljava/lang/Double;
@@ -3412,6 +3413,7 @@ public final class com/opencapture/opencine/motion/SnapOutcome$Pending : com/ope
 
 public final class com/opencapture/opencine/motion/WorldLevel {
 	public static final field INSTANCE Lcom/opencapture/opencine/motion/WorldLevel;
+	public final fun gravity (DD)Lcom/opencapture/opencine/motion/WorldLevel$Vec;
 	public final fun gravity (Lcom/opencapture/opencine/motion/WorldLevel$Quat;)Lcom/opencapture/opencine/motion/WorldLevel$Vec;
 }
 
