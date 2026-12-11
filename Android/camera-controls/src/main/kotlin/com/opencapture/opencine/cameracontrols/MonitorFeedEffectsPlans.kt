@@ -311,6 +311,7 @@ fun rememberMonitorFeedEffectsPlan(
         assist.clean,
         assist.splitComparison,
         assist.splitVertical,
+        assist.splitBoundary,
         assist.peakingColor,
         assist.peakingSensitivity,
         assist.falseColorScale,

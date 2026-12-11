@@ -321,7 +321,7 @@ class NativeVulkanFeedSession(
             floatArrayOf(
                 plan.lutCube?.size?.toFloat() ?: 0f,
                 if (plan.falseColorOn) 1f else 0f,
-                if (plan.splitComparison) 1f else 0f,
+                plan.splitShaderValue,
                 if (plan.splitVertical) 1f else 0f,
                 if (plan.zebraHighlightOn) 1f else 0f,
                 plan.zebraHighlightCode,

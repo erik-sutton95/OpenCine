@@ -118,6 +118,13 @@ public class MonitorAssistState(
     public var splitVertical: Boolean by mutableStateOf(true)
         private set
 
+    /**
+     * iOS `splitBoundary` : where the LUT split's divider sits (`MonitorSplitComparison`, #474), set in the
+     * inspector or dragged on the picture. Always inside its range.
+     */
+    public var splitBoundary: Double by mutableDoubleStateOf(com.opencapture.opencine.media.MonitorSplitComparison.CENTERED)
+        private set
+
     /** iOS `lutExposureStops` : input-referred half-stops before the cube. */
     public var lutExposureStops: Double by mutableDoubleStateOf(0.0)
         private set
@@ -312,6 +319,12 @@ public class MonitorAssistState(
         splitVertical = vertical
         if (enabled) armLut()
         persist()
+    }
+
+    /** Moves the split's divider; [save] false while a drag runs, true when it ends. */
+    public fun setSplitBoundary(boundary: Double, save: Boolean = true): Unit {
+        splitBoundary = com.opencapture.opencine.media.MonitorSplitComparison.clamped(boundary)
+        if (save) persist()
     }
 
     public fun updateLutExposure(stops: Double): Unit {
@@ -635,6 +648,7 @@ public class MonitorAssistState(
             .put("lutExposureStops", lutExposureStops)
             .put("splitComparison", splitComparison)
             .put("splitVertical", splitVertical)
+            .put("splitBoundary", splitBoundary)
             .put("mirrorHorizontal", mirrorHorizontal)
             .put("mirrorVertical", mirrorVertical)
             .put("crushClipCompensation", crushClipCompensation.raw)
@@ -713,6 +727,8 @@ public class MonitorAssistState(
         lutExposureStops = MonitorLUTExposureCompensation.snap(obj.optDouble("lutExposureStops", 0.0))
         splitComparison = obj.optBoolean("splitComparison", false)
         splitVertical = obj.optBoolean("splitVertical", true)
+        splitBoundary = com.opencapture.opencine.media.MonitorSplitComparison.clamped(
+            obj.optDouble("splitBoundary", com.opencapture.opencine.media.MonitorSplitComparison.CENTERED))
         mirrorHorizontal = obj.optBoolean("mirrorHorizontal", true)
         mirrorVertical = obj.optBoolean("mirrorVertical", false)
         guideAspect = MonitorGuideAspect.fromPersisted(obj.optString("guideAspect", MonitorGuideAspect.CINEMA.label))

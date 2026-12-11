@@ -51,6 +51,34 @@ import Testing
         #expect(older.crushClipCompensation == .quarter)
     }
 
+    /// #474: the LUT split's divider is the operator's, kept inside the picture, saved with the
+    /// split and carried to the live and playback renderers. A save from before it is centered.
+    @Test func theSplitDividerPersistsAndReachesTheRenderers() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let state = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(state.splitBoundary == MonitorSplitComparison.centered)
+        state.splitBoundary = 0.3
+        #expect(state.effects.splitBoundary == 0.3 && state.playbackEffects.splitBoundary == 0.3)
+        state.splitBoundary = 2
+        #expect(state.splitBoundary == MonitorSplitComparison.boundaryRange.upperBound)
+        state.splitBoundary = 0.3
+        state.persist()
+        let saved = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(saved.splitBoundary == 0.3)
+
+        let stored = try #require(defaults.data(forKey: "assist"))
+        var object = try #require(try JSONSerialization.jsonObject(with: stored) as? [String: Any])
+        object["splitBoundary"] = nil
+        defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "assist")
+        let older = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(older.splitBoundary == MonitorSplitComparison.centered)
+    }
+
     @Test func pinsPlaybackAndCoveredScopesHaveOneIndependentOwner() throws {
         guard #available(macOS 14, *) else { return }
         let (defaults, domain) = try storage()

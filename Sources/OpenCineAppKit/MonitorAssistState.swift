@@ -119,6 +119,14 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
     public var desqueezeCustomFactor: Double = 1.33
     public var splitComparison = false
     public var splitVertical = true
+    /// Where the LUT split's divider sits, dragged on the picture or set in the inspector
+    /// (`MonitorSplitComparison`, #474). Always inside its range.
+    public var splitBoundary = MonitorSplitComparison.centered {
+        didSet {
+            let clamped = MonitorSplitComparison.clamped(splitBoundary)
+            if clamped != splitBoundary { splitBoundary = clamped }
+        }
+    }
     /// Input-referred LUT stops (−3…+3, half-stop). 0 is the cube as shipped.
     public var lutExposureStops: Double = 0
     public var clean = false
@@ -209,6 +217,7 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
         result.allowsTransferInference = allowsTransferInference
         result.splitComparison = splitComparison && isVisible(.lut)
         result.splitVertical = splitVertical
+        result.splitBoundary = splitBoundary
         result.mirror = mirrorsHorizontally
         result.mirrorVertical = flipsVertically
         result.desqueezeFactor = isVisible(.desqueeze) ? desqueezeFactor : 1
@@ -236,6 +245,7 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
         fx.lutDimension = isPlaybackVisible(.lut) ? lutDimension : 0
         fx.lutRGBA = isPlaybackVisible(.lut) ? lutRGBA : Data()
         fx.splitComparison = splitComparison && isPlaybackVisible(.lut)
+        fx.splitBoundary = splitBoundary
         fx.mirror = isPlaybackVisible(.mirror) && mirrorHorizontal
         fx.mirrorVertical = isPlaybackVisible(.mirror) && mirrorVertical
         fx.desqueezeFactor = isPlaybackVisible(.desqueeze) ? desqueezeFactor : 1
