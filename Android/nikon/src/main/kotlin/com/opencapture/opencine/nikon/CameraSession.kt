@@ -311,6 +311,9 @@ public enum class CameraControl {
 
     /** Movie AF tracking sensitivity, `"1"` (high) to `"7"` (low). */
     MOVIE_AF_TRACKING_SENSITIVITY,
+
+    /** The camera magnifier ([NikonFocusPunch]): `"Off"` or a magnification such as `"200%"`. */
+    FOCUS_PUNCH,
 }
 
 /** Progress of a still release as reported by polling after the release op. */
@@ -481,6 +484,11 @@ public data class CameraControlCapabilities(
      */
     val rawCompressions: List<String> = emptyList(),
     /**
+     * The camera magnifier's ladder from the body's own descriptor (`"Off"`, `"50%"` ...), decided
+     * by the shared Swift core ([NikonFocusPunch]). Empty when the body describes none.
+     */
+    val focusPunchSteps: List<String> = emptyList(),
+    /**
      * Bit depths behind the [codecs] rows. Present only for codecs the body advertises at more
      * than one depth; the Swift core makes that call ([PTPCameraCodecFamily]), so a depth button
      * can never name a combination this body did not offer.
@@ -548,6 +556,7 @@ public data class CameraControlCapabilities(
             CameraControl.MOVIE_AF_SPEED -> NikonMovieAutofocus.speedOptions
             CameraControl.MOVIE_AF_SPEED_APPLY -> NikonMovieAutofocus.applyOptions
             CameraControl.MOVIE_AF_TRACKING_SENSITIVITY -> NikonMovieAutofocus.trackingSensitivityOptions
+            CameraControl.FOCUS_PUNCH -> focusPunchSteps
             else -> emptyList()
         }
 }
@@ -641,6 +650,8 @@ public data class CameraPropertySnapshot(
     val movieAfSpeedApply: String? = null,
     /** Movie AF tracking sensitivity (`"1"` to `"7"`); null while unknown. */
     val movieAfTrackingSensitivity: String? = null,
+    /** The camera magnifier: `"Off"`, a magnification such as `"200%"`, or `"On"`; null until read. */
+    val focusPunch: String? = null,
     /** Microphone sensitivity label. */
     val microphoneSensitivity: String? = null,
     /** Microphone level label. */

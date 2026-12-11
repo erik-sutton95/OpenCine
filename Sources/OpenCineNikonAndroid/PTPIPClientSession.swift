@@ -297,6 +297,8 @@ private struct AndroidRawControlCatalog: Sendable {
     /// Movie tones each per-codec tone property offers (`NikonMovieToneCapability`).
     var movieTones: [PTPPropertyCode: [NikonMovieTone]] = [:]
     var rawCompressions: [AndroidRawControlMode<UInt8>] = []
+    /// Focus Punch ladder from the `LiveViewZoomArea` descriptor (`NikonFocusPunch.ladder`).
+    var focusPunchSteps: [NikonFocusPunchStep] = []
 
     func capabilities(
         properties: PTPCameraPropertySnapshot,
@@ -463,6 +465,7 @@ private struct AndroidRawControlCatalog: Sendable {
             meteringModes: meteringModes.map(\.label),
             pictureControls: pictureControls.map(\.label),
             rawCompressions: rawCompressions.map(\.label),
+            focusPunchSteps: focusPunchSteps.map(\.label),
             codecBitDepths: codecBitDepthWireEntries,
             codecBitDepth: currentCodecBitDepthLabel(properties.fileType),
             movieTones: movieToneChoices(properties).colors.map(\.label),
@@ -738,6 +741,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// exclusive ownership of high-level camera-changing work.
     private let focusFrameCondition = NSCondition()
     private var latestLiveViewFocus: PTPLiveViewFocusInfo?
+    /// The camera magnifier's window the latest picture shows (Focus Punch), nil while the
+    /// picture is the whole frame. Guarded by `focusFrameCondition`, like the focus above.
+    private var latestZoomWindow: PTPLiveViewZoomWindow?
     private var focusFrameGeneration: UInt64 = 0
 
     /// Event-channel ownership. PTP-IP events arrive on their own TCP socket,
@@ -1882,9 +1888,11 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 return .mediaBusy
             case .operationRejected, .unsupportedProperty:
                 // A per-codec movie tone property and the movie AF speed settings are optional:
-                // a body without one keeps it unknown and must not degrade the whole refresh.
+                // a body without one keeps it unknown and must not degrade the whole refresh. So
+                // is the magnifier, which a body refuses outside live view (Not_LiveView).
                 return NikonMovieToneCapability.toneProperties.contains(property)
                     || NikonMovieAutofocus.properties.contains(property)
+                    || property == .liveViewZoomArea
                     ? .accepted : .unsupported
             default:
                 return .transportFailed
@@ -2011,6 +2019,8 @@ public final class PTPIPClientSession: @unchecked Sendable {
             refreshAndroidMeteringDescriptor,
             refreshAndroidPictureControlDescriptor,
             refreshAndroidRawCompressionDescriptor,
+            // The magnifier: a body outside live view or without it rejects the describe.
+            refreshAndroidFocusPunchDescriptor,
             // Per-codec movie tone: bodies without these properties reject the describe.
             refreshAndroidMovieToneDescriptors,
         ]
@@ -2341,6 +2351,13 @@ public final class PTPIPClientSession: @unchecked Sendable {
             let label = PTPCameraPropertyDecoders.rawCompression(value)
             return label.hasPrefix("0x") ? nil : label
         }
+    }
+
+    /// The Focus Punch ladder: the body's own zoom areas, one per magnification.
+    private func refreshAndroidFocusPunchDescriptor() throws {
+        androidControlCatalog.focusPunchSteps = []
+        let raw = try descriptorEnumValues(.liveViewZoomArea, valueByteCount: 2)
+        androidControlCatalog.focusPunchSteps = NikonFocusPunch.ladder(descriptorValues: raw)
     }
 
     private func refreshAndroidAudioSensitivityDescriptor() throws {
@@ -2795,7 +2812,28 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// so the command runs at a safe protocol boundary rather than racing a
     /// `GetLiveViewImageEx` read on the shared command socket.
     public func startRecording() throws {
-        try performRecordingCommand(.startMovieRecInCard)
+        commandLifecycleLock.lock()
+        defer { commandLifecycleLock.unlock() }
+        guard !isMediaModeActive else {
+            throw PTPIPClientSessionError.mediaModeActive
+        }
+        // The body refuses to record while magnified (MovieRecProhibitionCondition bit 12), so
+        // Focus Punch exits first; a body that is still settling gets one more try.
+        focusFrameCondition.lock()
+        let magnified = latestZoomWindow != nil
+        latestZoomWindow = nil
+        focusFrameCondition.unlock()
+        guard magnified else {
+            try transactExpectingOK(.startMovieRecInCard)
+            return
+        }
+        try? writeCameraProperty(NikonFocusPunch.exitWrite)
+        do {
+            try transactExpectingOK(.startMovieRecInCard)
+        } catch PTPIPClientSessionError.operationRejected {
+            Thread.sleep(forTimeInterval: 0.3)
+            try transactExpectingOK(.startMovieRecInCard)
+        }
     }
 
     /// Stops movie recording with Nikon's `EndMovieRec` operation.
@@ -3198,6 +3236,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 label: label,
                 modes: androidControlCatalog.electronicVR,
                 property: .electronicVR)
+        case .focusPunch:
+            return NikonFocusPunch.step(label: label, in: androidControlCatalog.focusPunchSteps)
+                .map { [NikonFocusPunch.write($0)] } ?? []
         case .movieTone:
             guard
                 let raw = PTPCameraPropertyDecoders.fileTypeMode(
@@ -3329,6 +3370,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .movieAFSpeed: NikonMovieAutofocus.speedOptions
         case .movieAFSpeedApply: NikonMovieAutofocus.applyOptions
         case .movieAFTrackingSensitivity: NikonMovieAutofocus.trackingSensitivityOptions
+        case .focusPunch: capabilities.focusPunchSteps
         case .exposureMode: []
         case .stillISO, .stillISOAuto, .stillShutter, .stillIris, .stillDrive,
             .stillFocusMode, .stillFocusArea, .stillFocusSubject, .stillMeter,
@@ -3749,11 +3791,18 @@ public final class PTPIPClientSession: @unchecked Sendable {
         guard !isMediaModeActive else {
             throw PTPIPClientSessionError.mediaModeActive
         }
+        // While magnified, the point is on the magnified picture: map it back to the frame.
+        focusFrameCondition.lock()
+        let window = latestZoomWindow
+        focusFrameCondition.unlock()
+        let point = window.map { $0.wholePoint(x: Int(x), y: Int(y)) }
+        let wholeX = point.map { UInt32($0.x) } ?? x
+        let wholeY = point.map { UInt32($0.y) } ?? y
         // A body mid-AF/mid-release answers busy for a beat; bounded retries
         // before giving up, like iOS servicing taps at tolerant safe points.
         for attempt in 0..<4 {
             do {
-                try changeAfAreaTransaction(x: x, y: y)
+                try changeAfAreaTransaction(x: wholeX, y: wholeY)
                 break
             } catch let error as PTPIPClientSessionError {
                 guard attempt < 3,
@@ -4600,6 +4649,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
         do {
             focusFrameCondition.lock()
             latestLiveViewFocus = nil
+            latestZoomWindow = nil
             focusFrameGeneration = 0
             focusFrameCondition.unlock()
             try transactExpectingOK(.startLiveView)
@@ -4718,6 +4768,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 watchdog.recordGoodFrame(at: Date(), signature: LiveFrameSignature.of(frame.jpeg))
                 focusFrameCondition.lock()
                 latestLiveViewFocus = frame.focus
+                latestZoomWindow = frame.zoomWindow
                 focusFrameGeneration &+= 1
                 focusFrameCondition.broadcast()
                 focusFrameCondition.unlock()

@@ -377,6 +377,8 @@ private val CameraControl.nativeSelector: Int
             CameraControl.MOVIE_AF_SPEED -> 60
             CameraControl.MOVIE_AF_SPEED_APPLY -> 61
             CameraControl.MOVIE_AF_TRACKING_SENSITIVITY -> 62
+            // 64: Focus Punch, in the focus block from 60 (Swift `AndroidCameraControlWire`).
+            CameraControl.FOCUS_PUNCH -> 64
         }
 
 /**

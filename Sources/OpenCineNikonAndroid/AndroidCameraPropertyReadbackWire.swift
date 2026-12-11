@@ -76,6 +76,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         meteringModes: [String] = [],
         pictureControls: [String] = [],
         rawCompressions: [String] = [],
+        focusPunchSteps: [String] = [],
         codecBitDepths: [String] = [],
         codecBitDepth: String? = nil,
         movieTones: [String] = [],
@@ -120,6 +121,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         self.meteringModes = meteringModes
         self.pictureControls = pictureControls
         self.rawCompressions = rawCompressions
+        self.focusPunchSteps = focusPunchSteps
         self.codecBitDepths = codecBitDepths
         self.codecBitDepth = codecBitDepth
         self.movieTones = movieTones
@@ -196,6 +198,9 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
     /// NEF (RAW) recording compressions the body advertises; the modern trio on current bodies,
     /// the Compressed/Uncompressed pair on first-generation ones.
     public let rawCompressions: [String]
+    /// Focus Punch ladder from the body's `LiveViewZoomArea` descriptor (`Off`, `50%` ...); empty
+    /// when the body describes none (`NikonFocusPunch.ladder`).
+    public let focusPunchSteps: [String]
     /// The bit depths behind the `codecs` rows, one entry per advertised variant of a codec the
     /// body offers at more than one depth, as `row␞caption␞writeValue` (␞ = U+001E). `writeValue`
     /// is the exact label the codec write resolves to a single advertised raw, so the shell picks
@@ -331,6 +336,7 @@ public enum AndroidCameraPropertyReadbackWire {
         append(
             "movieAfTrackingSensitivity", value: properties.movieAutofocus.trackingSensitivity,
             to: &fields)
+        append("focusPunch", value: properties.focusPunch, to: &fields)
         append("microphoneSensitivity", value: properties.microphoneSensitivity, to: &fields)
         append("microphoneLevel", value: properties.microphoneLevel, to: &fields)
         append("windFilter", value: properties.windNoiseReduction, to: &fields)
@@ -416,6 +422,7 @@ public enum AndroidCameraPropertyReadbackWire {
         appendOptions("options.metering", values: controls.meteringModes, to: &fields)
         appendOptions("options.pictureControl", values: controls.pictureControls, to: &fields)
         appendOptions("options.rawCompression", values: controls.rawCompressions, to: &fields)
+        appendOptions("options.focusPunch", values: controls.focusPunchSteps, to: &fields)
         return fields.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n")
     }
 
