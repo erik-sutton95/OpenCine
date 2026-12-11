@@ -1,5 +1,6 @@
 import Foundation
 import OpenCineCore
+import OpenCineMedia
 
 /// Wire protocol for the monitor relay: one device holds the single camera session and serves the
 /// picture plus the camera's readings to other devices on set.
@@ -33,6 +34,16 @@ public enum NikonMonitorRelayProtocol {
     /// Version 2: frames carry a codec discriminator  -  HEVC with in-band parameter sets, or JPEG.
     public static let version = 2
 
+    /// Additive features inside version 2, declared in each side's hello (absent means 0).
+    /// Version stays an exact match, so builds from before revisions still join both ways; a
+    /// host sends a revision-gated kind only to viewers that declared that revision, because
+    /// an older viewer drops the stream on any kind it does not know.
+    /// Revision 1: the host shares its monitoring look (``Kind/look``).
+    public static let revision = 1
+
+    /// The lowest revision a viewer declares to receive ``Kind/look``.
+    public static let lookRevision = 1
+
     /// Frame codec discriminators. Numeric on the wire, like the focus result: an added codec
     /// must never shift the meaning of a value already in flight.
     public enum FrameCodec {
@@ -41,7 +52,7 @@ public enum NikonMonitorRelayProtocol {
     }
 
     /// Message tag, the first byte of every framed payload.
-    public enum Kind: UInt8, Sendable {
+    public enum Kind: UInt8, CaseIterable, Sendable {
         /// Host → viewer, once per connection, before anything else.
         case hello = 0x01
         /// Host → viewer: the slow-moving camera readouts.
@@ -60,7 +71,13 @@ public enum NikonMonitorRelayProtocol {
         /// state/frames; the viewer surfaces the reason and, when `passcodeRequired`, asks for
         /// the code and rejoins.
         case joinDenied = 0x05
+        /// Host → viewer, revision 1 and later viewers only: the host's monitoring look, on
+        /// join and whenever it changes (``NikonMonitorRelayLook``).
+        case look = 0x06
     }
+
+    /// Every kind this build reads, for the shared framing's unknown-kind guard.
+    public static let messageKinds = Set(Kind.allCases.map(\.rawValue))
 
     /// Maximum payload a single message may carry.
     ///
@@ -137,7 +154,7 @@ public struct NikonRelayPresence: Codable, Equatable, Sendable {
 public struct NikonMonitorRelayHello: Codable, Equatable, Sendable {
     public init(
         version: Int, hostName: String, cameraName: String?, passcode: String? = nil,
-        codecs: [String]? = nil, watcherID: String? = nil
+        codecs: [String]? = nil, watcherID: String? = nil, revision: Int? = nil
     ) {
         self.version = version
         self.hostName = hostName
@@ -145,6 +162,7 @@ public struct NikonMonitorRelayHello: Codable, Equatable, Sendable {
         self.passcode = passcode
         self.codecs = codecs
         self.watcherID = watcherID
+        self.revision = revision
     }
 
     public let version: Int
@@ -166,6 +184,9 @@ public struct NikonMonitorRelayHello: Codable, Equatable, Sendable {
     /// Absent  -  including every payload from before the field  -  means the watcher cannot be
     /// recognised on return, and its control is released the moment the socket dies, as before.
     public let watcherID: String?
+    /// Both directions: the sender's ``NikonMonitorRelayProtocol/revision``. Absent, including
+    /// every payload from before the field, means revision 0.
+    public let revision: Int?
 
     /// Whether this viewer accepts HEVC frames (absent codec list = yes, legacy behavior).
     public var acceptsHEVC: Bool { codecs?.contains("hevc") ?? true }

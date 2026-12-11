@@ -151,4 +151,23 @@ class MonitorSettingsCompositionTest {
     fun `the automatic reports help is the shared disclosure`() {
         assertEquals(MonitorSettingsCopy.automaticReports, OperatorHelpCopy("SIMULATED").RELIABILITY_REPORTS)
     }
+
+    /** #464: the Link Speed card is optional and its value reads the same on every app. */
+    @Test
+    fun `link speed is optional and reads the same on every app`() {
+        var tests = 0
+        val speed = MonitorSettingsLinkSpeedSource("40 MB/s \u00b7 USB 2 \u00b7 peak 61 MB/s", isTesting = false,
+            canTest = true) { tests++ }
+        assertNull(MonitorSettingsLinkSource("Wi-Fi", "", "Live", "", "Link Health", "Live", null).linkSpeed)
+        assertSame(speed, MonitorSettingsLinkSource("Wi-Fi", "", "Live", "", "Link Health", "Live", null,
+            linkSpeed = speed).linkSpeed)
+        assertEquals("40 MB/s \u00b7 USB 2 \u00b7 peak 61 MB/s", speed.value)
+        speed.test()
+        assertEquals(1, tests)
+        assertEquals("Not measured", MonitorSettingsLinkSpeedSource(null, isTesting = false, canTest = true) {}.value)
+        assertEquals("Testing\u2026", MonitorSettingsLinkSpeedSource("SIMULATED", isTesting = true, canTest = true) {}.value)
+        assertEquals("No clip on the card to read.", MonitorSettingsLinkSpeedSource("SIMULATED",
+            "No clip on the card to read.", isTesting = false, canTest = true) {}.value)
+        assertTrue(MONITOR_LINK_SPEED_HELP.contains("session peak"))
+    }
 }

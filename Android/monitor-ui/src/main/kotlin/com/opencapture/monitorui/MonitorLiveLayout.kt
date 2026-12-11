@@ -535,13 +535,14 @@ data class LiveMonitorLayout(
             topControlInset: Float = 0f,
             joystick: MonitorJoystickSize = MonitorJoystickSize.MEDIUM,
             valueCount: Int? = null,
+            interfaceScale: Float = 1f,
         ): LiveMonitorLayout {
             LiveChromeMetrics.scale = chromeScale
             val p =
                 MonitorLayoutPolicy.fieldMonitor(
                     viewportWidth, viewportHeight, safeTop, safeLeading, safeBottom, safeTrailing,
                     pictureAspect ?: LiveChromeMetrics.FEED_ASPECT, fill, showsValues,
-                    topControlInset, hasDisplayCutout, joystick, valueCount,
+                    topControlInset, hasDisplayCutout, joystick, valueCount, interfaceScale,
                 )
             fun slot(rect: MonitorRect) =
                 MonitorRect(rect.x, rect.y, rect.width, rect.height)

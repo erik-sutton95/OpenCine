@@ -16,7 +16,7 @@ final class MonitorGuideMaskRenderingTests: XCTestCase {
         let envelope = try render(crossed, enabled: true, policy: .envelope)
         for point in [(10, 5), (150, 5), (10, 85), (150, 85)] {
             for channel in union.rgb(x: point.0, y: point.1) {
-                XCTAssertEqual(Double(channel), 102, accuracy: 3, "Union masks the crossed-frame corners")
+                XCTAssertEqual(Double(channel), 128, accuracy: 3, "Union masks the crossed-frame corners at 50%")
             }
             XCTAssertEqual(envelope.rgb(x: point.0, y: point.1), [255, 255, 255])
         }
@@ -24,6 +24,24 @@ final class MonitorGuideMaskRenderingTests: XCTestCase {
         XCTAssertEqual(envelope.rgb(x: 80, y: 45), [255, 255, 255])
         attach(union.image, name: "guide-mask-crossed-union")
         attach(envelope.image, name: "guide-mask-crossed-envelope")
+    }
+
+    /// Issue #465: the matte follows the mask opacity step, and a smaller frame scale moves it in.
+    func testMaskOpacityAndFrameScaleStepsDriveTheMatte() throws {
+        for (percent, expected) in [(25, 191.0), (75, 64.0), (100, 0.0)] {
+            let pixels = try render([.cinema], enabled: true, policy: .union,
+                style: MonitorGuideStyle(maskOpacity: percent))
+            for channel in pixels.rgb(x: 80, y: 3) {
+                XCTAssertEqual(Double(channel), expected, accuracy: 3, "\(percent)% matte")
+            }
+        }
+        let full = try render([.hd], enabled: true, policy: .union)
+        XCTAssertEqual(full.rgb(x: 4, y: 45), [255, 255, 255], "16:9 fills the 16:9 feed")
+        let scaled = try render([.hd], enabled: true, policy: .union, style: MonitorGuideStyle(frameScale: 80))
+        for channel in scaled.rgb(x: 4, y: 45) {
+            XCTAssertEqual(Double(channel), 128, accuracy: 3, "An 80% frame leaves a matte at the edge")
+        }
+        XCTAssertEqual(scaled.rgb(x: 80, y: 45), [255, 255, 255])
     }
 
     func testDefaultMaskIsActualUnionRendering() throws {
@@ -40,12 +58,12 @@ final class MonitorGuideMaskRenderingTests: XCTestCase {
     }
 
     private func render(_ ratios: Set<MonitorGuideAspect>, enabled: Bool,
-        policy: MonitorGuideMaskPolicy?) throws -> Pixels {
+        policy: MonitorGuideMaskPolicy?, style: MonitorGuideStyle = .standard) throws -> Pixels {
         let content = ZStack {
             Color.white
             if let policy {
                 MonitorAspectGuideFrames(selectedRatios: ratios, maskEnabled: enabled,
-                    feed: CGRect(origin: .zero, size: size), maskPolicy: policy)
+                    feed: CGRect(origin: .zero, size: size), maskPolicy: policy, style: style)
             } else {
                 MonitorAspectGuideFrames(selectedRatios: ratios, maskEnabled: enabled,
                     feed: CGRect(origin: .zero, size: size))

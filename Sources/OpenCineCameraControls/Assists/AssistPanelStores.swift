@@ -62,5 +62,14 @@
             self.histogram = histogram; self.audio = audio; self.reference = reference
             self.nd = nd; self.trafficLights = trafficLights
         }
+
+        /// Reset On-Screen Tool Positions: every scope, meter and the false colour key opens where
+        /// it starts again, in both orientations. Sizes and options stay.
+        public func resetPositions() {
+            waveform.resetPositions(); parade.resetPositions()
+            vectorscope.resetPositions(); histogram.resetPositions()
+            audio.resetPositions(); reference.resetPositions()
+            nd.resetPositions(); trafficLights.resetPositions()
+        }
     }
 #endif

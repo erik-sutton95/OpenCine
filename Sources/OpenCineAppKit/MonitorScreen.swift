@@ -22,10 +22,12 @@
         private let panels: @MainActor () -> Panels
         private let cover: @MainActor () -> Cover
         private let recovery: @MainActor () -> Recovery
+        private let recording: (@MainActor () -> Bool?)?
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         public init(control: MonitorControlModel, layout: FieldMonitorLayout, sourceAspect: Double,
             presentation: MonitorScreenPresentation,
+            recording: (@MainActor () -> Bool?)? = nil,
             @ViewBuilder picture: @escaping @MainActor () -> Picture,
             @ViewBuilder assists: @escaping @MainActor () -> Assists,
             @ViewBuilder signal: @escaping @MainActor () -> Signal,
@@ -41,6 +43,7 @@
             self.presentation = presentation; self.picture = picture; self.assists = assists
             self.signal = signal; self.status = status; self.power = power; self.capture = capture
             self.system = system; self.tools = tools; self.panels = panels; self.cover = cover; self.recovery = recovery
+            self.recording = recording
         }
 
         public var body: some View {
@@ -75,7 +78,8 @@
                     .monitorPresentationVisibility(presentation.visible)
                     .allowsHitTesting(presentation.visible && presentation.interactive && !presentation.transientControlsHidden)
                     .zIndex(presentation.capturePresented ? 11 : 0)
-                MonitorCameraRecordingBorder(control: control)
+                MonitorCameraRecordingBorder(control: control, enabled: presentation.recordingBorder,
+                    recording: recording)
                     .frame(width: layout.viewport.width, height: layout.viewport.height)
                     .monitorPresentationVisibility(presentation.visible)
                     .allowsHitTesting(false)
@@ -123,7 +127,13 @@
                             hidden: !presentation.visible || presentation.transientControlsHidden))
                 }
                 if presentation.captureMounted {
+                    // The camera values size: the strip lays out at its usual size and draws scaled
+                    // to fill the band, which the layout already grew or shrank by the same factor.
+                    let scale = CGFloat(layout.interfaceScale)
                     MonitorScreenSlot(content: capture)
+                        .frame(width: layout.values.width / scale, height: layout.values.height / scale,
+                            alignment: .bottom)
+                        .scaleEffect(scale, anchor: .bottom)
                         .frame(width: layout.values.width, height: layout.values.height, alignment: .bottom)
                         .position(x: layout.values.midX, y: layout.values.midY)
                         .opacity(presentation.captureHidden ? 0 : (presentation.locked ? 0.4 : 1))
@@ -177,10 +187,14 @@
     }
 
     /// Record telemetry is observed here, outside picture geometry and native host ownership.
+    /// `recording` is the record state the source shows in its header (a relay viewer's or demo's
+    /// forwarded state); unknown there falls back to the camera control.
     private struct MonitorCameraRecordingBorder: View {
         let control: MonitorControlModel
+        let enabled: Bool
+        let recording: (@MainActor () -> Bool?)?
         var body: some View {
-            if control.isRecording == true { MonitorRecordingBorder() }
+            if enabled, (recording?() ?? control.isRecording) == true { MonitorRecordingBorder() }
         }
     }
 #endif

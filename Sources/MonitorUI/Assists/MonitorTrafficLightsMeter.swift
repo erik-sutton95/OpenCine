@@ -104,9 +104,14 @@ public enum MonitorTrafficLightsGeometry {
 public struct MonitorTrafficLightsMeter: View {
     let reading: ScopeTrafficLightsReading
     var fillsWidth: Bool = false
+    /// Lamps, posts or both (the EXPO choice, #470).
+    var display: MonitorTrafficLightsDisplay = .both
 
-    public init(reading: ScopeTrafficLightsReading, fillsWidth: Bool = false) {
-        self.reading = reading; self.fillsWidth = fillsWidth
+    public init(
+        reading: ScopeTrafficLightsReading, fillsWidth: Bool = false,
+        display: MonitorTrafficLightsDisplay = .both
+    ) {
+        self.reading = reading; self.fillsWidth = fillsWidth; self.display = display
     }
 
     public var body: some View {
@@ -159,56 +164,68 @@ public struct MonitorTrafficLightsMeter: View {
         let indicatorSize = MonitorTrafficLightsGeometry.indicatorSize * uiScale
         let shown = MonitorTrafficLightsGeometry.channelDisplay(for: channel)
         return VStack(spacing: MonitorTrafficLightsGeometry.postSpacing * uiScale) {
-            trafficIndicator(
-                color: color, active: channel.clip, size: indicatorSize, uiScale: uiScale)
-            GeometryReader { proxy in
-                let height = proxy.size.height
-                let centerLineHeight = max(1, uiScale * MonitorTrafficLightsGeometry.centerLineFactor)
-                let halfHeight = (height - centerLineHeight) / 2
-                let barHeight = halfHeight * CGFloat(shown.barFill)
-                let track = RoundedRectangle(
-                    cornerRadius: MonitorTrafficLightsGeometry.trackCorner * uiScale, style: .continuous
-                )
-                .fill(MonitorTheme.text.opacity(0.08))
-                VStack(spacing: 0) {
-                    ZStack(alignment: .bottom) {
-                        track
-                        if shown.side == .over, barHeight > 0 {
-                            goalPostFill(
-                                color: color,
-                                height: max(MonitorTrafficLightsGeometry.minBarHeight * uiScale, barHeight),
-                                uiScale: uiScale, towardClip: true)
-                        }
-                    }
-                    .frame(height: halfHeight)
-                    .clipped()
-                    Rectangle()
-                        .fill(MonitorTheme.text.opacity(0.14))
-                        .frame(height: centerLineHeight)
-                    ZStack(alignment: .top) {
-                        track
-                        if shown.side == .under, barHeight > 0 {
-                            goalPostFill(
-                                color: color,
-                                height: max(MonitorTrafficLightsGeometry.minBarHeight * uiScale, barHeight),
-                                uiScale: uiScale, towardClip: false)
-                        }
-                    }
-                    .frame(height: halfHeight)
-                    .clipped()
-                }
-                .clipShape(
-                    RoundedRectangle(
-                        cornerRadius: MonitorTrafficLightsGeometry.trackCorner * uiScale, style: .continuous)
-                )
-                .animation(.easeOut(duration: 0.12), value: shown.barFill)
-                .animation(.easeOut(duration: 0.12), value: shown.side)
+            if display.showsLights {
+                trafficIndicator(
+                    color: color, active: channel.clip, size: indicatorSize, uiScale: uiScale)
             }
-            .frame(width: columnWidth, height: columnHeight)
-            trafficIndicator(
-                color: color, active: channel.crush, size: indicatorSize, uiScale: uiScale)
+            if display.showsPosts {
+                post(color: color, shown: shown, uiScale: uiScale)
+                    .frame(width: columnWidth, height: columnHeight)
+            }
+            if display.showsLights {
+                trafficIndicator(
+                    color: color, active: channel.crush, size: indicatorSize, uiScale: uiScale)
+            }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func post(
+        color: Color, shown: MonitorTrafficLightsGeometry.ChannelDisplay, uiScale: CGFloat
+    ) -> some View {
+        GeometryReader { proxy in
+            let height = proxy.size.height
+            let centerLineHeight = max(1, uiScale * MonitorTrafficLightsGeometry.centerLineFactor)
+            let halfHeight = (height - centerLineHeight) / 2
+            let barHeight = halfHeight * CGFloat(shown.barFill)
+            let track = RoundedRectangle(
+                cornerRadius: MonitorTrafficLightsGeometry.trackCorner * uiScale, style: .continuous
+            )
+            .fill(MonitorTheme.text.opacity(0.08))
+            VStack(spacing: 0) {
+                ZStack(alignment: .bottom) {
+                    track
+                    if shown.side == .over, barHeight > 0 {
+                        goalPostFill(
+                            color: color,
+                            height: max(MonitorTrafficLightsGeometry.minBarHeight * uiScale, barHeight),
+                            uiScale: uiScale, towardClip: true)
+                    }
+                }
+                .frame(height: halfHeight)
+                .clipped()
+                Rectangle()
+                    .fill(MonitorTheme.text.opacity(0.14))
+                    .frame(height: centerLineHeight)
+                ZStack(alignment: .top) {
+                    track
+                    if shown.side == .under, barHeight > 0 {
+                        goalPostFill(
+                            color: color,
+                            height: max(MonitorTrafficLightsGeometry.minBarHeight * uiScale, barHeight),
+                            uiScale: uiScale, towardClip: false)
+                    }
+                }
+                .frame(height: halfHeight)
+                .clipped()
+            }
+            .clipShape(
+                RoundedRectangle(
+                    cornerRadius: MonitorTrafficLightsGeometry.trackCorner * uiScale, style: .continuous)
+            )
+            .animation(.easeOut(duration: 0.12), value: shown.barFill)
+            .animation(.easeOut(duration: 0.12), value: shown.side)
+        }
     }
 
     private func goalPostFill(

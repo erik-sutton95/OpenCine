@@ -24,6 +24,9 @@ object MonitorReferenceCopy {
     const val MODE = "Mode"
     const val BLEND = "Blend"
     const val SPLIT = "Split"
+    /** The A/B mode: the reference and the live picture take turns (issue #466). */
+    const val BLINK = "Blink"
+    const val BLINK_INTERVAL = "Blink interval"
     const val SIDE = "Reference side"
     const val LEFT = "Left"
     const val RIGHT = "Right"
@@ -54,6 +57,10 @@ object MonitorReferenceCopy {
         val clamped = if (fraction.isFinite()) fraction.coerceIn(0.0, 1.0) else 0.5
         return "${(clamped * 100).roundToInt()} percent"
     }
+
+    /** The blink interval's value, in seconds to a tenth ("1.0 s"). */
+    fun intervalValue(seconds: Double): String =
+        String.format(java.util.Locale.ROOT, "%.1f s", MonitorReferenceBlink.clamped(seconds))
 
     /** The capture action's state value. */
     fun state(saving: Boolean, hasReference: Boolean): String =
