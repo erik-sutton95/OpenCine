@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.opencapture.monitorui.settings.MonitorSettingsTab
+import com.opencapture.opencine.media.MonitorRotationOverride
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -68,6 +69,17 @@ public class MonitorOperatorSessionModel(
         set(value) { deviceBatteryValue = value; preferences.deviceBattery = value }
     /** Whether Settings > Display offers the device battery switch. */
     public val offersDeviceBatterySwitch: Boolean get() = preferences.offersDeviceBattery
+    private var feedRotationValue by mutableStateOf(preferences.feedRotation)
+    /**
+     * The live picture's rotation override (the tray's TURN chip, #468): Auto follows the camera's
+     * orientation report, a held turn locks the picture whatever the camera says. The host draws it (and
+     * maps tap focus and punch-in through it). Stored only by an app that offers the chip; Auto otherwise.
+     */
+    public var feedRotation: MonitorRotationOverride
+        get() = feedRotationValue
+        set(value) { feedRotationValue = value; preferences.feedRotation = value }
+    /** Whether the live tray offers the TURN chip. */
+    public val offersFeedRotationSwitch: Boolean get() = preferences.offersFeedRotation
     /**
      * The rotation lock (the tray's ROT chip): holds the screen's turn without locking any control. It
      * lasts the app run, across monitors, and is never stored.

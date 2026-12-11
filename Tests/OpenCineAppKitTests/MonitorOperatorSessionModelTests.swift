@@ -284,6 +284,29 @@ import Testing
         #expect(!next.touchFocus && !next.deviceBattery)
     }
 
+    /// #468: the picture's rotation override persists through the display owner, and an app
+    /// without the key never offers TURN.
+    @Test func feedRotationPersistsThroughTheDisplayOwner() async throws {
+        guard #available(macOS 14, *) else { return }
+        let domain = "opencine-operator-session-tests." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let keys = MonitorDisplayPreferences.Keys(live: "z.live", clean: "z.clean", feedRotation: "z.feedRotation")
+        let assist = MonitorAssistState(looks: StateTestLooks(), storage: defaults,
+            keys: .init(assist: "assist", cleanPins: "pins", playback: "playback"), cleanPinCases: [])
+        let cameras = CamerasModel(integrations: [], store: SavedCamerasStore(document: Defaults([:]).at("document")))
+        let model = MonitorOperatorSessionModel(shell: ShellModel(cameras: cameras), assist: assist,
+            display: MonitorDisplayPreferences(storage: defaults, keys: keys))
+        #expect(model.offersFeedRotationSwitch && model.feedRotation == .auto)
+        model.feedRotation = model.feedRotation.next.next
+        let next = MonitorOperatorSessionModel(shell: ShellModel(cameras: cameras), assist: assist,
+            display: MonitorDisplayPreferences(storage: defaults, keys: keys))
+        #expect(next.feedRotation == .clockwise)
+        let keyless = MonitorOperatorSessionModel(shell: ShellModel(cameras: cameras), assist: assist,
+            display: MonitorDisplayPreferences(storage: defaults, keys: .init(live: "k.live", clean: "k.clean")))
+        #expect(!keyless.offersFeedRotationSwitch && keyless.feedRotation == .auto)
+    }
+
     /// #474: the rotation lock holds the screen's turn on its own, with every control still live.
     /// The interface lock holds it too. It lasts the app run: a new monitor keeps it, and it is
     /// never stored.

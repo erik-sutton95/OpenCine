@@ -98,6 +98,27 @@ import Testing
         #expect(storage.object(forKey: "l2") == nil && storage.object(forKey: "c2") == nil)
     }
 
+    /// #468: the picture's rotation override is Auto by default, stored under the app's key, and
+    /// an unknown stored value reads as Auto. Without a key it stays Auto and stores nothing.
+    @Test func feedRotationIsAutoByDefaultAndStoredOnlyUnderTheAppsKey() throws {
+        let domain = "opencine-display-tests." + UUID().uuidString
+        let storage = try #require(UserDefaults(suiteName: domain))
+        defer { storage.removePersistentDomain(forName: domain) }
+        let keys = MonitorDisplayPreferences.Keys(live: "live", clean: "clean", feedRotation: "monitor.feedRotation")
+        let stored = MonitorDisplayPreferences(storage: storage, keys: keys)
+        #expect(stored.offersFeedRotation && stored.feedRotation == .auto)
+        stored.feedRotation = .upsideDown
+        #expect(storage.string(forKey: "monitor.feedRotation") == "upsideDown")
+        #expect(MonitorDisplayPreferences(storage: storage, keys: keys).feedRotation == .upsideDown)
+        storage.set("sideways", forKey: "monitor.feedRotation")
+        #expect(MonitorDisplayPreferences(storage: storage, keys: keys).feedRotation == .auto)
+
+        let keyless = MonitorDisplayPreferences(storage: storage, keys: .init(live: "l2", clean: "c2"))
+        #expect(!keyless.offersFeedRotation)
+        keyless.feedRotation = .clockwise
+        #expect(keyless.feedRotation == .auto)
+    }
+
     /// A layout saved before the Focus Panel existed takes its mode's default: on in Live, off in
     /// Clean, while every stored choice stays.
     @Test func layoutSavedBeforeTheFocusPanelTakesItsModeDefault() throws {

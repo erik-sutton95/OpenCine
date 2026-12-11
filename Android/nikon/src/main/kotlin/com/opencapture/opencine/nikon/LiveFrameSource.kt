@@ -1,6 +1,8 @@
 package com.opencapture.opencine.nikon
 
 import com.opencapture.opencine.core.CameraTimecode
+import com.opencapture.opencine.media.MonitorQuarterTurn
+import com.opencapture.opencine.media.MonitorRotationOverride
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -147,6 +149,28 @@ public enum class LiveFeedRotation(public val displayDegreesClockwise: Float) {
      */
     public fun displayed(autoRotateEnabled: Boolean): LiveFeedRotation =
         if (autoRotateEnabled) this else LANDSCAPE
+
+    /**
+     * Rotation the monitor applies under the operator's override (#468): a held turn wins over the body's
+     * report and the auto-rotate switch, since the report gets unreliable with the lens near straight up or
+     * down; Auto keeps [displayed].
+     */
+    public fun displayed(autoRotateEnabled: Boolean, override: MonitorRotationOverride): LiveFeedRotation =
+        override.turn?.let(::of) ?: displayed(autoRotateEnabled)
+
+    /** The quarter turn this orientation displays at. */
+    public val turn: MonitorQuarterTurn
+        get() = when (this) {
+            LANDSCAPE -> MonitorQuarterTurn.UPRIGHT
+            PORTRAIT_GRIP_UP -> MonitorQuarterTurn.COUNTER_CLOCKWISE
+            PORTRAIT_GRIP_DOWN -> MonitorQuarterTurn.CLOCKWISE
+            UPSIDE_DOWN -> MonitorQuarterTurn.UPSIDE_DOWN
+        }
+
+    public companion object {
+        /** The orientation that displays at [turn]. */
+        public fun of(turn: MonitorQuarterTurn): LiveFeedRotation = entries.first { it.turn == turn }
+    }
 }
 
 /** Camera-owned timecode parsed from the same live-view header as [LiveFrame]. */
