@@ -136,6 +136,7 @@ object CameraPropertySnapshotWire {
             rawCompression = value.optionalString("rawCompression"),
             userModeProgram = value.optionalString("userModeProgram"),
             pictureControl = value.optionalString("pictureControl"),
+            moviePictureControl = value.optionalString("moviePictureControl"),
             evIndicatorSixths = value.optionalInt("evIndicatorSixths"),
             evIndicatorLit = value.optionalBoolean("evIndicatorLit"),
             recordBlocks = value.optionalString("recordBlocks")?.let(::recordBlocks),
