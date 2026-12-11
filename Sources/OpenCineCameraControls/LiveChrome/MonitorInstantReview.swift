@@ -97,7 +97,7 @@
                         }
                         .buttonStyle(.monitorTapTarget)
                         .accessibilityLabel(
-                            favorited ? "Remove favorite star" : "Favorite this shot"
+                            favorited ? localized("Remove favorite star") : localized("Favorite this shot")
                         )
                         .accessibilityIdentifier(MonitorInstantReviewIDs.favorite)
                     }
@@ -126,7 +126,7 @@
             .contentShape(Rectangle())
             .onTapGesture(perform: onDismiss)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Instant playback")
+            .accessibilityLabel(localized("Instant playback"))
             .accessibilityIdentifier(MonitorInstantReviewIDs.review)
             .ignoresSafeArea()
         }

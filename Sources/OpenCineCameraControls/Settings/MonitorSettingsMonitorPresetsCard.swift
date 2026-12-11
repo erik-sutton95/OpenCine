@@ -15,9 +15,9 @@ struct MonitorSettingsMonitorPresetsCard: View {
         var id: String {
             switch self {
             case .saveNew: "new"
-            case .rename(let preset): "rename." + preset.id
-            case .saveOver(let preset): "over." + preset.id
-            case .delete(let preset): "delete." + preset.id
+            case .rename(let preset): localized("rename.") + preset.id
+            case .saveOver(let preset): localized("over.") + preset.id
+            case .delete(let preset): localized("delete.") + preset.id
             }
         }
     }
@@ -28,7 +28,7 @@ struct MonitorSettingsMonitorPresetsCard: View {
     var body: some View {
         MonitorSettingsRowCard(title: Copy.title) {
             MonitorSettingsInlineRow(title: Copy.saveNew, help: Copy.help, showTopDivider: false) {
-                MonitorSettingsActionPill(title: "Save") {
+                MonitorSettingsActionPill(title: localized("Save")) {
                     feedback(); name = ""; naming = .saveNew
                 }
                 .accessibilityLabel(Copy.saveNew)
@@ -43,15 +43,15 @@ struct MonitorSettingsMonitorPresetsCard: View {
         .alert(namingTitle, isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }),
             presenting: naming) { prompt in
             TextField(model.suggestedName, text: $name)
-            Button("Save") {
+            Button(localized("Save")) {
                 switch prompt {
                 case .rename(let preset): model.rename(preset.id, to: name)
                 default: model.saveNew(name: name)
                 }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(localized("Cancel"), role: .cancel) {}
         } message: { prompt in
-            if case .saveNew = prompt { Text("Saves the monitor as it is now. The camera is unchanged.") }
+            if case .saveNew = prompt { Text("Saves the monitor as it is now. The camera is unchanged.", bundle: .module) }
         }
         .alert(confirmTitle, isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
             presenting: confirming) { prompt in
@@ -62,10 +62,10 @@ struct MonitorSettingsMonitorPresetsCard: View {
                 Button(Copy.delete, role: .destructive) { model.delete(preset.id) }
             default: EmptyView()
             }
-            Button("Cancel", role: .cancel) {}
+            Button(localized("Cancel"), role: .cancel) {}
         } message: { prompt in
             switch prompt {
-            case .saveOver(let preset): Text("\(preset.name) takes the monitor as it is now.")
+            case .saveOver(let preset): Text("\(preset.name) takes the monitor as it is now.", bundle: .module)
             case .delete(let preset): Text(Copy.deleteMessage(preset.name))
             default: EmptyView()
             }
@@ -73,13 +73,13 @@ struct MonitorSettingsMonitorPresetsCard: View {
     }
 
     private var namingTitle: String {
-        if case .rename = naming { return "Rename preset" }
+        if case .rename = naming { return localized("Rename preset") }
         return Copy.saveNew
     }
 
     private var confirmTitle: String {
-        if case .delete = confirming { return "Delete preset?" }
-        return "Save over preset?"
+        if case .delete = confirming { return localized("Delete preset?") }
+        return localized("Save over preset?")
     }
 
     private func row(_ preset: MonitorSetupPreset) -> some View {

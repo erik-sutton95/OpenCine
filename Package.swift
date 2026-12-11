@@ -257,7 +257,8 @@ let package = Package(
             dependencies: [
                 "OpenCineCameraVocabulary", "MonitorUI", "MonitorPresentation", "OpenCineAppKit", "OpenCineAppKitApple",
                 "OpenCineApple", "OpenCineMedia", "OpenCineMotion", "OpenCineGyro", "OpenCineGyroApple",
-            ]),
+            ],
+            resources: [.process("Resources/Localizable.xcstrings")]),
         .testTarget(name: "OpenCineCameraControlsTests", dependencies: ["OpenCineCameraControls", "OpenCineHostedAccessibility"]),
         // XCUITest cases that drive an app only by accessibility identifiers and the typed review
         // launch (MonitorPresentation `ReviewLaunch`); iOS only, empty elsewhere

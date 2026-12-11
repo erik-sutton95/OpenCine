@@ -97,7 +97,7 @@ public struct MonitorTrackingCancelButton: View {
                 .frame(width: MonitorTrackingGeometry.cancelSize, height: MonitorTrackingGeometry.cancelSize)
                 .background(color, in: Circle())
         }.buttonStyle(MonitorSettingsButtonStyle())
-            .accessibilityLabel("Stop subject tracking").accessibilityIdentifier("monitor.system.trackCancel")
+            .accessibilityLabel(localized("Stop subject tracking")).accessibilityIdentifier("monitor.system.trackCancel")
     }
 }
 

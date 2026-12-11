@@ -40,18 +40,18 @@
                 if geometry.portrait {
                     topReadout(
                         status.isPhoto ? .mode : .resolution,
-                        value: status.isPhoto ? "MODE" : recSetupFormat,
+                        value: status.isPhoto ? localized("MODE") : recSetupFormat,
                         fontSize: status.isPhoto ? 12 : (geometry.tablet ? 25 : 23),
                         weight: status.isPhoto ? .semibold : .medium,
                         caption: status.isPhoto ? nil : recSetupColor
                     )
-                    .accessibilityLabel(status.isPhoto ? "Shooting mode" : "Recording options")
+                    .accessibilityLabel(status.isPhoto ? localized("Shooting mode") : localized("Recording options"))
                 } else if host.chromeSectionMounts(.format) {
                     if status.isPhoto {
                         topReadout(
                             .mode,
                             value: host.currentShootingMode?.label(for: host.connectedBody)
-                                ?? "Photo",
+                                ?? localized("Photo"),
                             fontSize: geometry.tablet ? 18 : 16, alwaysAccent: true)
                     } else {
                         topButton(.recFormat, value: status.videoFormat?.chipLabel ?? "\u{2014}")
@@ -69,7 +69,7 @@
                     topReadout(
                         .mode,
                         value: host.currentShootingMode?.label(for: host.connectedBody)
-                            ?? "Video",
+                            ?? localized("Video"),
                         fontSize: geometry.tablet ? 18 : 16, alwaysAccent: true)
                 }
             } link: {
@@ -119,7 +119,7 @@
                             layout.presentation?.portrait == true ? 11.0 / 14.0 : 0.75)
                 }.foregroundStyle(.white)
             }
-            .buttonStyle(.monitorTapTarget).accessibilityLabel("Storage remaining")
+            .buttonStyle(.monitorTapTarget).accessibilityLabel(localized("Storage remaining"))
             .accessibilityValue(storage)
         }
 
@@ -135,14 +135,14 @@
                 item == .color ? .color : .resolution, value: value,
                 fontSize: layout.presentation?.tablet == true ? 18 : 16
             )
-            .accessibilityLabel(item == .color ? "Color mode" : "Recording format")
+            .accessibilityLabel(item == .color ? localized("Color mode") : localized("Recording format"))
         }
 
         /// Current format ("4K25p"), not a generic label.
         private var recSetupFormat: String {
             host.cameraStatus.videoFormat.map {
                 "\($0.resolution.tabTitle)\($0.frameRate.drumLabel)"
-            } ?? "REC SETUP"
+            } ?? localized("REC SETUP")
         }
 
         private var recSetupColor: String? {
@@ -406,7 +406,7 @@
         public var body: some View {
             let percent = host.cameraStatus.batteryPercent
             MonitorOperatorTelemetry<Host.Palette>(fps: host.liveFPS, signalBars: host.liveSignalBars,
-                camera: .init(id: "camera", title: "Camera battery", camera: true,
+                camera: .init(id: "camera", title: localized("Camera battery"), camera: true,
                     percent: (0...100).contains(percent) ? percent : nil, charging: host.cameraStatus.charging),
                 horizontal: horizontal, showsLink: showsLink, showsPower: showsPower)
         }
@@ -418,7 +418,7 @@
                 value: (0...100).contains(percent) ? "\(percent)%" : "\u{2014}", bars: 0,
                 color: batteryColor(percent))
                 .accessibilityLabel((0...100).contains(percent)
-                    ? "Camera battery \(percent) percent" : "Camera battery unavailable")
+                    ? localized("Camera battery \(String(percent)) percent") : localized("Camera battery unavailable"))
         }
     }
 #endif

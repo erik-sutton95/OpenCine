@@ -36,7 +36,7 @@ public struct MonitorFalseColorReference: View {
         VStack(alignment: .leading, spacing: 3) {
             if !inspector {
                 HStack {
-                    Text("False Color")
+                    Text("False Color", bundle: .module)
                         .font(.system(size: 8.5, weight: .bold, design: .monospaced))
                     Spacer()
                     Text(

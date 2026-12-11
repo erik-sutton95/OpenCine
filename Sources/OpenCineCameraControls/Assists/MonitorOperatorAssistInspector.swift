@@ -180,7 +180,7 @@ public struct MonitorOperatorAssistMenu<Looks: MonitorLookProvider, Palette: Liv
         case .parade: if let stores { ParadeAssist.longPressMenu(assist: assist, stores: stores, haptics: haptics, supportsCalibratedReferences: transfer != nil) }
         case .histogram:
             if transfer == nil {
-                Text("Encoded code percentage. Source calibration unavailable.")
+                Text("Encoded code percentage. Source calibration unavailable.", bundle: .module)
                     .font(MonitorTheme.font(11)).foregroundStyle(MonitorTheme.faint)
                 // The plate opacity is shared by every scope, so it stays reachable here (#469).
                 MonitorScopeOpacityRow(opacity: assist.scopeOpacityBinding, feedback: { haptics.selection() })
@@ -209,7 +209,7 @@ public struct MonitorOperatorLookComparison<Looks: MonitorLookProvider>: View {
     private enum ExposureSource { case provider, legacy(Bool?) }
     private let exposureSource: ExposureSource
     private let onArm: (() -> Void)?
-    private let exposureTitle = "Exposure"
+    private let exposureTitle = localized("Exposure")
     private let exposureHelp = "Input stops before the cube. Pull 1–2 after ETTR."
 
     /// The source provider owns availability for the canonical comparison.
@@ -258,7 +258,7 @@ public struct MonitorOperatorLookComparison<Looks: MonitorLookProvider>: View {
                         haptics.isEnabled() ? .selection : nil
                     }
                 }
-                MonitorSettingsSwitchInlineRow(title: "Split comparison", isOn: assist.splitComparison,
+                MonitorSettingsSwitchInlineRow(title: localized("Split comparison"), isOn: assist.splitComparison,
                     feedback: haptics.selection) {
                     assist.splitComparison.toggle()
                     if assist.splitComparison {
@@ -301,9 +301,9 @@ public struct MonitorOperatorLookComparison<Looks: MonitorLookProvider>: View {
 
 /// The LUT split's divider copy. Kotlin twin: `MonitorLookSplitCopy` in camera-controls.
 enum MonitorLookSplitCopy {
-    static let divider = "Divider"
-    static let dividerHelp = "Where log ends and the LUT starts. Drag the line on the picture or set it here."
-    static let center = "Center"
+    static let divider = localized("Divider")
+    static let dividerHelp = localized("Where log ends and the LUT starts. Drag the line on the picture or set it here.")
+    static let center = localized("Center")
 }
 
 private enum MonitorLookSplitOrientation: String, CaseIterable {

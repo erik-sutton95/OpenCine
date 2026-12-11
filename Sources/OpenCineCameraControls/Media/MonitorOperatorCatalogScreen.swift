@@ -156,7 +156,7 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
                     layout: presentation?.layout ?? library.layout,
                     thumbnailSize: presentation?.thumbnailSize ?? library.thumbnailSize,
                     sortTitle: presentation?.sortTitle ?? library.sort.rawValue.capitalized,
-                    status: presentation?.status ?? (sourceAvailable ? "Camera + local cache" : "Available on this phone"),
+                    status: presentation?.status ?? (sourceAvailable ? localized("Camera + local cache") : localized("Available on this phone")),
                     selectedIDs: Set(library.selectedIDs.map(\.rawValue)), selecting: library.selecting,
                     refreshing: library.fetching, canRefresh: sourceAvailable,
                     tablet: FieldMonitorLayout.isLargeScreen(width: proxy.size.width, height: proxy.size.height),
@@ -210,11 +210,11 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
             if presentation?.retainsVisibleSelection == true { gallery.retainSelection(admitted: snapshot) }
         }
         .onChange(of: sourceAvailable, initial: true) { _, live in if managesVisibility { library.visibility = live ? .allRecords : .cachedOnly } }
-        .confirmationDialog(gallery.deletionMessage ?? "Delete \(gallery.deleteCount) items from the camera?",
+        .confirmationDialog(gallery.deletionMessage ?? localized("Delete \(String(gallery.deleteCount)) items from the camera?"),
             isPresented: Binding(get: { gallery.confirmationPresented }, set: { if !$0 { gallery.cancelDelete(admitted: deleteID) } }),
             titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { gallery.confirmDelete(admitted: deleteID) }
-                Button("Cancel", role: .cancel) { gallery.cancelDelete(admitted: deleteID) }
+                Button(localized("Delete"), role: .destructive) { gallery.confirmDelete(admitted: deleteID) }
+                Button(localized("Cancel"), role: .cancel) { gallery.cancelDelete(admitted: deleteID) }
             }
         .sheet(item: Binding(get: { gallery.pickingDate }, set: { if $0 == nil { gallery.cancelDate(admitted: dateID) } })) { request in
             MonitorMediaCalendarSheet(request: request, range: dateBounds ?? Date.distantPast...Date.distantFuture,
@@ -298,12 +298,12 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
             Color.black.opacity(0.18).ignoresSafeArea().onTapGesture { gallery.dismissFilter(admitted: id) }
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("FILTER").font(MonitorTheme.font(10, weight: .bold)).monospacedDigit().kerning(0.8)
+                    Text("FILTER", bundle: .module).font(MonitorTheme.font(10, weight: .bold)).monospacedDigit().kerning(0.8)
                         .foregroundStyle(MonitorTheme.muted)
                     Spacer()
                     Button { gallery.dismissFilter(admitted: id) } label: {
                         MonitorIcon.x.frame(width: 10, height: 10).frame(width: 26, height: 26).glassCircle(interactive: true)
-                    }.buttonStyle(.monitorTapTarget).accessibilityLabel("Close filters")
+                    }.buttonStyle(.monitorTapTarget).accessibilityLabel(localized("Close filters"))
                 }
                 ScrollView { filterForm(snapshot, admitted: id) }.monitorScrollFade()
             }
@@ -361,8 +361,8 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
                 hasRecords: !library.records.isEmpty,
                 activeFilterCount: presentation?.activeFilterCount ?? library.activeFilterCount))
                 .font(MonitorTheme.font(15, weight: .medium)).foregroundStyle(MonitorTheme.muted)
-            Text(library.fetching ? (library.fetchedCount == 0 ? "Querying card storage…"
-                : "\(library.fetchedCount) clip\(library.fetchedCount == 1 ? "" : "s") found so far")
+            Text(library.fetching ? (library.fetchedCount == 0 ? localized("Querying card storage…")
+                : localized("\(library.fetchedCount) clip\(library.fetchedCount == 1 ? "" : "s") found so far"))
                 : library.note ?? emptySubtitle)
                 .font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.faint)
                 .multilineTextAlignment(.center).padding(.horizontal, 24)
@@ -434,7 +434,7 @@ private struct MonitorOperatorCachingHeader<Payload: Sendable>: View {
             HStack(spacing: 10) {
                 ProgressView(value: progress).tint(MonitorTheme.accent).frame(maxWidth: 120)
                     .accessibilityValue(caption)
-                Text("CACHING \(record.asset.filename) \(caption)")
+                Text("CACHING \(record.asset.filename) \(caption)", bundle: .module)
                     .font(MonitorTheme.font(10, weight: .medium)).monospacedDigit()
                     .foregroundStyle(MonitorTheme.muted).lineLimit(1)
             }.padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
@@ -466,8 +466,8 @@ private struct MonitorMediaCalendarSheet: View {
                 .datePickerStyle(.graphical).environment(\.calendar, MediaLibraryQuery.filenameCalendar())
                 .tint(MonitorTheme.accent).padding(.horizontal, 8).navigationTitle(request.bound.title)
                 .navigationBarTitleDisplayMode(.inline).toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Clear") { commit(nil); dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { commit(MediaLibraryQuery.dateKey(from: date)); dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button(localized("Clear")) { commit(nil); dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) { Button(localized("Done")) { commit(MediaLibraryQuery.dateKey(from: date)); dismiss() } }
                 }
         }.presentationDetents([.medium, .large]).preferredColorScheme(.dark)
     }

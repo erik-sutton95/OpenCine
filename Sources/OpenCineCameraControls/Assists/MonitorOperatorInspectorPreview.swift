@@ -138,10 +138,10 @@
             guard MonitorInspectorPreviewPolicy.isImage(tool) else { return "" }
             if renderedPicture != nil {
                 return isActive && renderedPicture?.read() != nil
-                    ? "Picture" : "Waiting for picture"
+                    ? localized("Picture") : localized("Waiting for picture")
             }
             return meaning.flatMap { session.image(matching: $0) } != nil
-                ? "Picture" : "Waiting for picture"
+                ? localized("Picture") : localized("Waiting for picture")
         }
 
         public var body: some View {
@@ -201,12 +201,12 @@
                         mirrorHorizontal: picture.mirrorHorizontal,
                         mirrorVertical: picture.mirrorVertical)
                 } else {
-                    waiting("Waiting for picture")
+                    waiting(localized("Waiting for picture"))
                 }
             } else if let meaning, let picture = session.image(matching: meaning) {
                 image(picture)
             } else {
-                waiting("Waiting for picture")
+                waiting(localized("Waiting for picture"))
             }
         }
 
@@ -295,7 +295,7 @@
                         orientation: options.orientation, showsDB: options.showsDB)
                 }
             } else {
-                waiting("Waiting for audio")
+                waiting(localized("Waiting for audio"))
             }
         }
 
@@ -324,12 +324,12 @@
             if let imageValue {
                 content.accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isImage)
-                    .accessibilityLabel("\(title) preview")
+                    .accessibilityLabel(localized("\(title) preview"))
                     .accessibilityValue(imageValue)
                     .accessibilityIdentifier("monitor.inspector.preview")
             } else {
                 content.accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(title) preview")
+                    .accessibilityLabel(localized("\(title) preview"))
                     .accessibilityIdentifier("monitor.inspector.preview")
             }
         }

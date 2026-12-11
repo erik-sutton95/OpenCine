@@ -51,7 +51,7 @@
             ) {
                 if let exit = host.multiviewExit {
                     MonitorChromeButton(
-                        "Return to Multiview",
+                        localized("Return to Multiview"),
                         size: CGSize(width: layout.lock.width, height: layout.lock.height),
                         action: exit
                     ) {
@@ -94,12 +94,12 @@
 
         public var body: some View {
             MonitorChromeButton(
-                "Open Operator Setup", size: CGSize(width: size, height: size), action: onOpen
+                localized("Open Operator Setup"), size: CGSize(width: size, height: size), action: onOpen
             ) {
                 MonitorIcon.settings.frame(width: size * 29 / 54, height: size * 29 / 54)
             }
             .disabled(locked)
-            .accessibilityLabel("Open Operator Setup")
+            .accessibilityLabel(localized("Open Operator Setup"))
             .accessibilityIdentifier("monitor.system.settings")
         }
     }
@@ -119,12 +119,12 @@
 
         public var body: some View {
             MonitorChromeButton(
-                "Open Media", size: CGSize(width: size, height: size), action: onOpen
+                localized("Open Media"), size: CGSize(width: size, height: size), action: onOpen
             ) {
                 MonitorIcon.film.frame(width: size * 29 / 54, height: size * 29 / 54)
             }
             .disabled(locked)
-            .accessibilityLabel("Open Media")
+            .accessibilityLabel(localized("Open Media"))
             .accessibilityIdentifier("monitor.system.media")
         }
     }
@@ -167,8 +167,8 @@
                 .overlay(Capsule().strokeBorder(Host.Palette.hairline, lineWidth: 1))
             }
             .buttonStyle(.monitorTapTarget)
-            .accessibilityLabel("Unlock exposure")
-            .accessibilityHint("Returns exposure to Auto")
+            .accessibilityLabel(localized("Unlock exposure"))
+            .accessibilityHint(localized("Returns exposure to Auto"))
             .accessibilityIdentifier("monitor.system.aeUnlock")
         }
     }
@@ -196,10 +196,10 @@
                     .overlay { plateStroke }
             }
             .buttonStyle(.monitorTapTarget)
-            .accessibilityLabel(isStop ? "Stop head tracking" : "Calibrate Head Lock")
+            .accessibilityLabel(isStop ? localized("Stop head tracking") : localized("Calibrate Head Lock"))
             .accessibilityHint(
                 isStop
-                    ? "Stops AirPods gimbal tracking" : "Sets the current heading as forward"
+                    ? localized("Stops AirPods gimbal tracking") : localized("Sets the current heading as forward")
             )
             .accessibilityIdentifier("monitor.system.headTrackCalibrate")
         }
@@ -242,7 +242,7 @@
                     VStack(spacing: 3) {
                         (aspect == .fill ? MonitorIcon.minimize : MonitorIcon.maximize)
                             .frame(width: 20, height: 20)
-                        Text(aspect == .fill ? "FILL" : "FIT")
+                        Text(aspect == .fill ? localized("FILL") : localized("FIT"))
                             .font(MonitorTheme.font(11, weight: .semibold))
                     }
                     .foregroundStyle(Palette.text)
@@ -258,8 +258,8 @@
                 }
             }
             .buttonStyle(.monitorTapTarget)
-            .accessibilityLabel(aspect == .fill ? "Fit feed in frame" : "Fill frame with feed")
-            .accessibilityValue(aspect == .fill ? "Fill" : "Fit")
+            .accessibilityLabel(aspect == .fill ? localized("Fit feed in frame") : localized("Fill frame with feed"))
+            .accessibilityValue(aspect == .fill ? localized("Fill") : localized("Fit"))
         }
     }
 #endif

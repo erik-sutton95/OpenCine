@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -60,7 +61,7 @@ internal fun SettingsMonitorPresets(model: MonitorSetupPresetsModel?, feedback: 
     var name by remember { mutableStateOf("") }
     MonitorSettingsRowCard(Copy.TITLE) {
         MonitorSettingsInlineRow(Copy.SAVE_NEW, Copy.HELP, showTopDivider = false) {
-            MonitorSettingsActionPill("Save", modifier = Modifier.testTag("monitor.settings.monitorPresets.save")
+            MonitorSettingsActionPill(stringResource(R.string.controls_save), modifier = Modifier.testTag("monitor.settings.monitorPresets.save")
                 .semantics { contentDescription = Copy.SAVE_NEW }) {
                 feedback(); name = ""; prompt = MonitorPresetPrompt.SaveNew
             }
@@ -81,10 +82,10 @@ internal fun SettingsMonitorPresets(model: MonitorSetupPresetsModel?, feedback: 
     when (val current = prompt) {
         null -> Unit
         MonitorPresetPrompt.SaveNew, is MonitorPresetPrompt.Rename -> AlertDialog(onDismissRequest = { prompt = null },
-            title = { Text(if (current is MonitorPresetPrompt.Rename) "Rename preset" else Copy.SAVE_NEW) },
+            title = { Text(if (current is MonitorPresetPrompt.Rename) stringResource(R.string.controls_rename_preset) else Copy.SAVE_NEW) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (current == MonitorPresetPrompt.SaveNew) Text("Saves the monitor as it is now. The camera is unchanged.")
+                    if (current == MonitorPresetPrompt.SaveNew) Text(stringResource(R.string.controls_saves_the_monitor_as_it_is))
                     OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
                         placeholder = { Text(model.suggestedName) },
                         modifier = Modifier.fillMaxWidth().testTag("monitor.settings.monitorPresets.name"))
@@ -94,19 +95,19 @@ internal fun SettingsMonitorPresets(model: MonitorSetupPresetsModel?, feedback: 
                 TextButton(onClick = {
                     prompt = null
                     if (current is MonitorPresetPrompt.Rename) model.rename(current.preset.id, name) else model.saveNew(name)
-                }) { Text("Save") }
+                }) { Text(stringResource(R.string.controls_save)) }
             },
-            dismissButton = { TextButton(onClick = { prompt = null }) { Text("Cancel") } })
+            dismissButton = { TextButton(onClick = { prompt = null }) { Text(stringResource(R.string.controls_cancel)) } })
         is MonitorPresetPrompt.SaveOver -> AlertDialog(onDismissRequest = { prompt = null },
-            title = { Text("Save over preset?") },
-            text = { Text("${current.preset.name} takes the monitor as it is now.") },
+            title = { Text(stringResource(R.string.controls_save_over_preset)) },
+            text = { Text(stringResource(R.string.controls_x_takes_the_monitor_as_it, current.preset.name)) },
             confirmButton = { TextButton(onClick = { prompt = null; model.saveOver(current.preset.id) }) { Text(Copy.SAVE_OVER) } },
-            dismissButton = { TextButton(onClick = { prompt = null }) { Text("Cancel") } })
+            dismissButton = { TextButton(onClick = { prompt = null }) { Text(stringResource(R.string.controls_cancel)) } })
         is MonitorPresetPrompt.Delete -> AlertDialog(onDismissRequest = { prompt = null },
-            title = { Text("Delete preset?") },
+            title = { Text(stringResource(R.string.controls_delete_preset)) },
             text = { Text(Copy.deleteMessage(current.preset.name)) },
             confirmButton = { TextButton(onClick = { prompt = null; model.delete(current.preset.id) }) { Text(Copy.DELETE) } },
-            dismissButton = { TextButton(onClick = { prompt = null }) { Text("Cancel") } })
+            dismissButton = { TextButton(onClick = { prompt = null }) { Text(stringResource(R.string.controls_cancel)) } })
     }
 }
 

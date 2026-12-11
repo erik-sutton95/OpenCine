@@ -232,11 +232,11 @@
                         .padding(20)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .background(Palette.background.ignoresSafeArea())
-                        .navigationTitle("LUT")
+                        .navigationTitle(localized("LUT"))
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button("Done") { dismiss() }
+                                Button(localized("Done")) { dismiss() }
                                     .foregroundStyle(Palette.accent)
                             }
                         }
@@ -293,30 +293,30 @@
             }
             .onChange(of: preparation) { _, _ in prepare() }
             .confirmationDialog(
-                pendingDeletion.map { "Clear \($0.entry.title)?" } ?? "Clear LUT?",
+                pendingDeletion.map { "Clear \($0.entry.title)?" } ?? localized("Clear LUT?"),
                 isPresented: Binding(
                     get: { pendingDeletion != nil },
                     set: { if !$0 { pendingDeletion = nil } }),
                 titleVisibility: .visible
             ) {
                 if let pendingDeletion {
-                    Button("Clear LUT", role: .destructive) {
+                    Button(localized("Clear LUT"), role: .destructive) {
                         clear(pendingDeletion)
                     }
                 }
-                Button("Cancel", role: .cancel) { pendingDeletion = nil }
+                Button(localized("Cancel"), role: .cancel) { pendingDeletion = nil }
             } message: {
-                Text("This removes the stored LUT from this device. This action cannot be undone.")
+                Text("This removes the stored LUT from this device. This action cannot be undone.", bundle: .module)
             }
             .alert(
-                "Couldn’t Delete LUT",
+                localized("Couldn’t Delete LUT"),
                 isPresented: Binding(
                     get: { deletionErrorMessage != nil },
                     set: { if !$0 { deletionErrorMessage = nil } })
             ) {
-                Button("OK") { deletionErrorMessage = nil }
+                Button(localized("OK")) { deletionErrorMessage = nil }
             } message: {
-                Text(deletionErrorMessage ?? "The LUT could not be deleted.")
+                Text(deletionErrorMessage ?? localized("The LUT could not be deleted."))
             }
             .fileImporter(
                 isPresented: $importing,
@@ -380,7 +380,7 @@
                         importTarget = library.title
                         importing = true
                     } label: {
-                        Text("Import .cube")
+                        Text("Import .cube", bundle: .module)
                             .font(MonitorTheme.font(13, weight: .semibold))
                             .foregroundStyle(Palette.text)
                             .frame(maxWidth: .infinity)
@@ -430,7 +430,7 @@
                     Button {
                         pendingDeletion = PendingDeletion(library: library.title, entry: entry)
                     } label: {
-                        Text("Clear")
+                        Text("Clear", bundle: .module)
                             .font(MonitorTheme.font(12, weight: .semibold))
                             .foregroundStyle(Palette.destructive)
                             .padding(.vertical, 6)
@@ -613,16 +613,16 @@
                     caption: officialCaption(livePhoto: livePhoto, copy: copy),
                     allowsSelection: !livePhoto, select: select),
                 LUTPickerLibrary(
-                    title: "Creative", entries: LUTSelection.creativeCases.map(\.pickerEntry),
+                    title: localized("Creative"), entries: LUTSelection.creativeCases.map(\.pickerEntry),
                     isCurrent: selection.isCreative,
                     selectedID: selection.isCreative ? selection.rawValue : nil,
                     representative: LUTSelection.creativeMono.pickerEntry,
                     caption: selection.isCreative
                         ? LUTResolver.autoCaption(source: resolvedSource())
-                        : "Looks for the displayed picture",
+                        : localized("Looks for the displayed picture"),
                     select: select),
                 LUTPickerLibrary(
-                    title: "Custom", layout: .files,
+                    title: localized("Custom"), layout: .files,
                     entries: looks.customLUTs.list().map {
                         LUTPickerLibrary.Entry(id: $0.fileName, title: $0.displayName)
                     },
@@ -741,10 +741,10 @@
                         Button(role: .destructive) {
                             onDeleteOption(option)
                         } label: {
-                            Label("Delete LUT", systemImage: "trash")
+                            Label(localized("Delete LUT"), systemImage: "trash")
                         }
                     }
-                    .accessibilityAction(named: Text("Delete \(option)")) {
+                    .accessibilityAction(named: Text("Delete \(option)", bundle: .module)) {
                         onDeleteOption(option)
                     }
             } else {

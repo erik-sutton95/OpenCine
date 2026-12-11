@@ -47,21 +47,21 @@ public struct MonitorFeedSharingSettings: View {
 
     public var body: some View {
         MonitorSettingsRowCard {
-            MonitorSettingsSwitchInlineRow(title: "Share this feed", help: help.sharing,
+            MonitorSettingsSwitchInlineRow(title: localized("Share this feed"), help: help.sharing,
                 showTopDivider: false, isOn: sharing, feedback: feedback) { sharing.toggle() }
             // nil when watchers never join the camera's network (it would drop the monitor).
             if let showWiFiCode {
-                MonitorSettingsInlineRow(title: "Join camera Wi-Fi", help: help.join) {
+                MonitorSettingsInlineRow(title: localized("Join camera Wi-Fi"), help: help.join) {
                     // Hosts set an explicit root foreground (ink or .primary), which would turn a
                     // default button label white; the reference monitor drew this link in the tint.
-                    Button("Show Wi-Fi code", action: showWiFiCode)
+                    Button(localized("Show Wi-Fi code"), action: showWiFiCode)
                         .foregroundStyle(.tint)
                         .font(MonitorTheme.font(13, weight: .medium))
                 }
             }
-            MonitorSettingsInlineRow(title: "Watcher passcode", help: help.passcode) {
+            MonitorSettingsInlineRow(title: localized("Watcher passcode"), help: help.passcode) {
                 VStack(alignment: .trailing, spacing: 4) {
-                    SecureField("Optional", text: Binding(
+                    SecureField(localized("Optional"), text: Binding(
                         get: { passcodeDraft ?? passcode },
                         set: { text in enterPasscode(text) }))
                         .font(MonitorTheme.font(13, weight: .medium))
@@ -77,9 +77,9 @@ public struct MonitorFeedSharingSettings: View {
                     }
                 }
             }
-            MonitorSettingsSwitchInlineRow(title: "Control requests", help: help.controlRequests,
+            MonitorSettingsSwitchInlineRow(title: localized("Control requests"), help: help.controlRequests,
                 isOn: controlRequests, feedback: feedback) { controlRequests.toggle() }
-            MonitorSettingsInlineRow(title: "Broadcast priority", help: help.priority, stacked: true) {
+            MonitorSettingsInlineRow(title: localized("Broadcast priority"), help: help.priority, stacked: true) {
                 MonitorSegmentedControl(options: priorities, selection: $priority,
                     compact: true, title: { $0 }, onSelectionFeedback: feedback)
                     .buttonStyle(MonitorSettingsButtonStyle())

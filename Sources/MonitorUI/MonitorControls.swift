@@ -247,7 +247,7 @@
                 + Text(components.accent).foregroundColor(MonitorTheme.accent))
                 .font(MonitorTheme.font(fontSize, weight: .medium)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.65)
-                .accessibilityLabel(clock.map { "Timecode \($0)" } ?? "Timecode not available")
+                .accessibilityLabel(clock.map { "Timecode \($0)" } ?? localized("Timecode not available"))
         }
     }
 #endif

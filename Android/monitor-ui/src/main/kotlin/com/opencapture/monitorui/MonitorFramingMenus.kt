@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -45,11 +46,11 @@ fun MonitorAssistHelp(text: String) { Text(text, color = MonitorPalette.muted, f
 @Composable
 fun MonitorAudioMenu(orientation: MonitorAudioOrientation, onOrientation: (MonitorAudioOrientation) -> Unit,
     showDB: Boolean, onShowDB: (Boolean) -> Unit, help: String) {
-    MonitorSettingsInlineRow("Orientation", help = help, showTopDivider = false, stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_orientation), help = help, showTopDivider = false, stacked = true) {
         MonitorSettingsChoices(MonitorAudioOrientation.entries, orientation, accentSelection = true,
             title = { it.label }, onSelect = onOrientation)
     }
-    MonitorSettingsSwitchInlineRow("Show dB values", isOn = showDB, stacked = false) { onShowDB(!showDB) }
+    MonitorSettingsSwitchInlineRow(stringResource(R.string.monitor_show_db_values), isOn = showDB, stacked = false) { onShowDB(!showDB) }
 }
 
 @Composable
@@ -68,9 +69,9 @@ fun MonitorMirrorMenu(horizontal: Boolean, onHorizontal: (Boolean) -> Unit,
     horizontalHelp: String, verticalHelp: String) {
     MonitorAssistHelp(explanation)
     Spacer(Modifier.height(8.dp))
-    MonitorSettingsSwitchInlineRow("Horizontal", help = horizontalHelp, isOn = horizontal,
+    MonitorSettingsSwitchInlineRow(stringResource(R.string.monitor_horizontal), help = horizontalHelp, isOn = horizontal,
         showTopDivider = false, stacked = false) { onHorizontal(!horizontal) }
-    MonitorSettingsSwitchInlineRow("Vertical", help = verticalHelp, isOn = vertical,
+    MonitorSettingsSwitchInlineRow(stringResource(R.string.monitor_vertical), help = verticalHelp, isOn = vertical,
         stacked = false) { onVertical(!vertical) }
 }
 
@@ -79,9 +80,9 @@ fun MonitorMirrorMenu(horizontal: Boolean, onHorizontal: (Boolean) -> Unit,
 fun MonitorGridMenu(thirds: Boolean, onThirds: (Boolean) -> Unit, phi: Boolean,
     onPhi: (Boolean) -> Unit, diagonal: Boolean, onDiagonal: (Boolean) -> Unit,
     fourByFour: Boolean? = null, onFourByFour: (Boolean) -> Unit = {}) {
-    MonitorSettingsSwitchInlineRow("Thirds", isOn = thirds, showTopDivider = false, stacked = false) { onThirds(!thirds) }
-    MonitorSettingsSwitchInlineRow("Phi Grid", isOn = phi, stacked = false) { onPhi(!phi) }
-    MonitorSettingsSwitchInlineRow("Diagonal", isOn = diagonal, stacked = false) { onDiagonal(!diagonal) }
+    MonitorSettingsSwitchInlineRow(stringResource(R.string.monitor_thirds), isOn = thirds, showTopDivider = false, stacked = false) { onThirds(!thirds) }
+    MonitorSettingsSwitchInlineRow(stringResource(R.string.monitor_phi_grid), isOn = phi, stacked = false) { onPhi(!phi) }
+    MonitorSettingsSwitchInlineRow(stringResource(R.string.monitor_diagonal), isOn = diagonal, stacked = false) { onDiagonal(!diagonal) }
     if (fourByFour != null) {
         MonitorSettingsSwitchInlineRow(MonitorGridGeometry.FOUR_BY_FOUR_LABEL, isOn = fourByFour, stacked = false,
             testTag = "grid.fourByFour") { onFourByFour(!fourByFour) }
@@ -129,20 +130,20 @@ fun MonitorGuidesMenu(family: MonitorGuideFamily, selected: Set<MonitorGuideAspe
     Spacer(Modifier.height(10.dp))
     if (style != null) {
         MonitorGuideCustomRatioRow(style, onStyle)
-        MonitorGuideStepRow("Frame scale", MonitorGuideStyle.FRAME_SCALE_HELP, MonitorGuideStyle.FRAME_SCALE_STEPS,
+        MonitorGuideStepRow(stringResource(R.string.monitor_frame_scale), MonitorGuideStyle.FRAME_SCALE_HELP, MonitorGuideStyle.FRAME_SCALE_STEPS,
             style.frameScale, "guides.frameScale") { onStyle(style.copy(frameScale = it)) }
     }
-    MonitorSettingsSwitchInlineRow("Mask outside frame", isOn = mask, showTopDivider = style != null,
+    MonitorSettingsSwitchInlineRow(stringResource(R.string.monitor_mask_outside_frame), isOn = mask, showTopDivider = style != null,
         stacked = false) { onMask(!mask) }
     if (style != null && mask) {
-        MonitorGuideStepRow("Mask opacity", MonitorGuideStyle.MASK_OPACITY_HELP, MonitorGuideStyle.MASK_OPACITY_STEPS,
+        MonitorGuideStepRow(stringResource(R.string.monitor_mask_opacity), MonitorGuideStyle.MASK_OPACITY_HELP, MonitorGuideStyle.MASK_OPACITY_STEPS,
             style.maskOpacity, "guides.maskOpacity") { onStyle(style.copy(maskOpacity = it)) }
     }
     if (safeAreas != null) {
         MonitorGuideSafeAreaKind.entries.forEach { kind -> MonitorGuideSafeAreaRows(kind, safeAreas, onSafeAreas) }
     }
     if (style != null) {
-        MonitorGuideStepRow("Guide opacity", MonitorGuideStyle.OPACITY_HELP, MonitorGuideStyle.OPACITY_STEPS,
+        MonitorGuideStepRow(stringResource(R.string.monitor_guide_opacity), MonitorGuideStyle.OPACITY_HELP, MonitorGuideStyle.OPACITY_STEPS,
             style.opacity, "guides.opacity") { onStyle(style.copy(opacity = it)) }
     }
 }
@@ -173,7 +174,7 @@ private fun MonitorGuideCustomRatioRow(style: MonitorGuideStyle, onStyle: (Monit
         draft = MonitorGuideCustomRatio.label(style.customRatio)
         keyboard?.hide()
     }
-    MonitorSettingsInlineRow("Custom ratio", help = MonitorGuideCustomRatio.HELP, showTopDivider = false, stacked = false) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_custom_ratio), help = MonitorGuideCustomRatio.HELP, showTopDivider = false, stacked = false) {
         BasicTextField(
             value = draft,
             onValueChange = { draft = it.take(12) },
@@ -202,7 +203,7 @@ private fun MonitorGuideSafeAreaRows(kind: MonitorGuideSafeAreaKind, areas: Moni
     MonitorSettingsSwitchInlineRow(kind.title, isOn = on, help = kind.help, stacked = false,
         testTag = "guides.safeArea.${kind.name.lowercase()}") { onChange(areas.withOn(kind, !on)) }
     if (on) {
-        MonitorSettingsInlineRow("${kind.title} size", help = MonitorGuideSafeAreas.SIZE_HELP, stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_x_size, kind.title), help = MonitorGuideSafeAreas.SIZE_HELP, stacked = true) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Slider(value = areas.percent(kind).toFloat(),
                     onValueChange = { onChange(areas.withPercent(kind, kotlin.math.round(it).toInt())) },
@@ -222,7 +223,7 @@ private fun MonitorGuideSafeAreaRows(kind: MonitorGuideSafeAreaKind, areas: Moni
 fun MonitorDesqueezeMenu(preset: MonitorDesqueezePreset, custom: Boolean, factor: Double,
     direction: MonitorDesqueezeDirection, help: String, onSelect: (MonitorDesqueezePreset?) -> Unit,
     onFactor: (Double) -> Unit, onDirection: (MonitorDesqueezeDirection) -> Unit) {
-    MonitorSettingsInlineRow("Ratio", help = help, showTopDivider = false, stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_ratio), help = help, showTopDivider = false, stacked = true) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val selected = if (custom) null else preset
             // Eight presets and Custom: three rows of three.
@@ -233,7 +234,7 @@ fun MonitorDesqueezeMenu(preset: MonitorDesqueezePreset, custom: Boolean, factor
         }
     }
     if (custom) {
-        MonitorSettingsInlineRow("Custom ratio", help = "1.00×–2.00× in 0.01 increments.", stacked = true) {
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_custom_ratio), help = stringResource(R.string.monitor_1_00_2_00_in_0), stacked = true) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Slider(value = factor.toFloat(), onValueChange = { onFactor(it.toDouble()) },
                     valueRange = 1f..2f, steps = 99, modifier = Modifier.weight(1f).semantics {
@@ -245,7 +246,7 @@ fun MonitorDesqueezeMenu(preset: MonitorDesqueezePreset, custom: Boolean, factor
             }
         }
     }
-    MonitorSettingsInlineRow("Direction", stacked = true) {
+    MonitorSettingsInlineRow(stringResource(R.string.monitor_direction), stacked = true) {
         MonitorSettingsChoices(MonitorDesqueezeDirection.entries, direction, accentSelection = true,
             title = { it.label }, onSelect = onDirection)
     }

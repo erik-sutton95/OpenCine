@@ -62,7 +62,7 @@
                 selecting ? onSelect() : onOpen()
             }
             .accessibilityAction(
-                named: selecting ? "Toggle selection" : (clip.selectionEntryLabel ?? "Select clip")
+                named: selecting ? localized("Toggle selection") : (clip.selectionEntryLabel ?? localized("Select clip"))
             ) {
                 onSelect()
             }
@@ -186,7 +186,7 @@
                     .background(.black.opacity(0.4), in: Circle()).frame(width: 44, height: 44)
             }
             .buttonStyle(MonitorButtonStyle())
-            .accessibilityLabel(selected ? "Deselect \(clip.title)" : "Select \(clip.title)")
+            .accessibilityLabel(selected ? localized("Deselect \(clip.title)") : localized("Select \(clip.title)"))
         }
 
         @ViewBuilder private var favoriteButton: some View {
@@ -200,7 +200,7 @@
                 }
                 .buttonStyle(MonitorButtonStyle()).disabled(!favoriteEnabled)
                 .accessibilityLabel(
-                    clip.favoriteLabel ?? (clip.favorite ? "Remove favorite" : "Add favorite"))
+                    clip.favoriteLabel ?? (clip.favorite ? localized("Remove favorite") : localized("Add favorite")))
             }
         }
 
