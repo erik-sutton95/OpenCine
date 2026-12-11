@@ -35,6 +35,8 @@ public enum PTPCameraControl: Equatable, Sendable {
     case timecodeCountUp
     case timecodeDropFrame
     case timecodeOrigin
+    /// The video card slot (`MovieRecordDestination`): "Slot 1" or "Slot 2".
+    case movieRecordSlot
     // Stills / photo-mode controls (photography pickers; the movie controls above stay untouched).
     case stillISO
     case stillShutter
@@ -130,6 +132,9 @@ extension PTPPropertyCode {
         .countUpMethod,
         .dropFrame,
         .timeCodeOrigin,
+        // The video card slot; not settable while recording (ZR, Z9), so standby polling is
+        // enough.
+        .movieRecordDestination,
     ]
 
     /// The compact health set used during a take. Recording state, timecode, and virtual horizon
@@ -363,6 +368,9 @@ public struct PTPCameraPropertyWrite: Equatable, Sendable {
             return NikonTimecodeSettings.write(.dropFrame, label: label)
         case .timecodeOrigin:
             return NikonTimecodeSettings.write(.timeCodeOrigin, label: label)
+        case .movieRecordSlot:
+            guard let slot = NikonCardSlots.movieRecordSlot(label: label) else { return nil }
+            return PTPCameraPropertyWrite(property: .movieRecordDestination, data: Data([slot]))
         case .stillISO:
             // Stills ISO (`0xD0B4`, UINT32). Poll readback confirms via `isoControlSensitivity`.
             guard let iso = UInt32(label.trimmingCharacters(in: .whitespacesAndNewlines)) else {
@@ -1942,7 +1950,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         movieRecProhibition: UInt32? = nil,
         movieExposureBias: String? = nil,
         exposureEVStep: UInt8? = nil,
-        timecode: NikonTimecodeSettings = .init()
+        timecode: NikonTimecodeSettings = .init(),
+        movieRecordSlot: Int? = nil
     ) {
         self.movieTones = movieTones
         self.movieAutofocus = movieAutofocus
@@ -1952,6 +1961,7 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         self.movieRecProhibition = movieRecProhibition
         self.movieExposureBias = movieExposureBias
         self.exposureEVStep = exposureEVStep
+        self.movieRecordSlot = movieRecordSlot
         self.iso = iso
         self.baseISO = baseISO
         self.isoAuto = isoAuto
@@ -2128,6 +2138,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     /// The body's exposure step (`ExposureEVStep` 0xD056): 2 thirds, 3 halves, 6 whole steps with
     /// thirds compensation. Only the EV ladder of a body that lists no values reads it.
     public let exposureEVStep: UInt8?
+    /// The slot the body records video to, 1 or 2 (`MovieRecordDestination` 0xD0A3). An empty
+    /// chosen slot makes the body record to the other card. nil when the body does not report it.
+    public let movieRecordSlot: Int?
     /// Photo image area (sensor crop) from `CaptureAreaCrop`.
     public let imageArea: StillImageArea?
     /// NEF (RAW) recording compression from `RawCompressionType`.
@@ -2383,6 +2396,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
                 })
         case .captureAreaCrop where bytes.count >= 1:
             return replacing(imageArea: StillImageArea.decode(raw: bytes[0]))
+        case .movieRecordDestination where bytes.count >= 1:
+            return replacing(movieRecordSlot: .some(NikonCardSlots.movieRecordSlot(raw: bytes[0])))
         case .stillFocusMode where bytes.count >= 1:
             // UINT8 space (0 AF-S / 1 AF-C / 4 MF / 5 AF-A) — not the 0x500A UINT16 codes.
             // A STILLS setting: it must never overwrite the movie `focusMode` (a stills AF-S
@@ -2474,7 +2489,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         movieRecProhibition: UInt32? = nil,
         movieExposureBias: String? = nil,
         exposureEVStep: UInt8? = nil,
-        timecode: NikonTimecodeSettings? = nil
+        timecode: NikonTimecodeSettings? = nil,
+        movieRecordSlot: Int?? = nil
     ) -> PTPCameraPropertySnapshot {
         var tones = movieTones
         if let movieTone { tones[movieTone.property] = movieTone.tone }
@@ -2540,7 +2556,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             movieRecProhibition: movieRecProhibition ?? self.movieRecProhibition,
             movieExposureBias: movieExposureBias ?? self.movieExposureBias,
             exposureEVStep: exposureEVStep ?? self.exposureEVStep,
-            timecode: timecode ?? self.timecode
+            timecode: timecode ?? self.timecode,
+            movieRecordSlot: movieRecordSlot ?? self.movieRecordSlot
         )
     }
 

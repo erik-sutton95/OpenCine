@@ -105,6 +105,22 @@ public struct NikonCardSlotReadout: Equatable, Sendable {
         return cards.first { $0.slotIsPhysical && $0.slot == stillsSlot }
     }
 
+    /// The card the storage readout follows: in photo the stills card, in video the card the body
+    /// records video to (`MovieRecordDestination`); otherwise, or when that card is not in, nil, so
+    /// the caller keeps its own default card.
+    public func readoutCard(photo: Bool, movieRecordSlot: Int?) -> NikonStorageCard? {
+        if photo { return stillsCard }
+        guard let movieRecordSlot else { return nil }
+        return cards.first { $0.slotIsPhysical && $0.slot == movieRecordSlot }
+    }
+
+    /// The cards a slot readout shows: physical slots only, with their free space.
+    public var slotCards: [NikonCardSlots.Card] {
+        cards.filter(\.slotIsPhysical).map {
+            NikonCardSlots.Card(slot: $0.slot, freeBytes: $0.info.freeSpaceBytes)
+        }
+    }
+
     /// Frames left on the stills card alone. nil with fewer than two cards (the body's own figure
     /// is then that card's) or when the stills card or its count is unknown.
     public var stillsCardShots: Int? {

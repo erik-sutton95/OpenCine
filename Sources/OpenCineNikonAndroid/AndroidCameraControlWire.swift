@@ -48,6 +48,8 @@ enum AndroidCameraControl: Hashable, Sendable {
     case timecodeCountUp
     case timecodeDropFrame
     case timecodeOrigin
+    /// The video card slot (`MovieRecordDestination`), "Slot 1" or "Slot 2".
+    case movieRecordSlot
     // Stills / photo-mode controls (photography pickers; the movie controls
     // above stay untouched in photo mode; iOS `CameraPicker.isStillPicker`).
     case stillISO
@@ -145,6 +147,7 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .timecodeCountUp: .timecodeCountUp
         case .timecodeDropFrame: .timecodeDropFrame
         case .timecodeOrigin: .timecodeOrigin
+        case .movieRecordSlot: .movieRecordSlot
         case .resolutionFrameRate: .resolution
         case .codec: .codec
         case .stillISO: .stillISO
@@ -199,6 +202,7 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .timecodeCountUp: self = .timecodeCountUp
         case .timecodeDropFrame: self = .timecodeDropFrame
         case .timecodeOrigin: self = .timecodeOrigin
+        case .movieRecordSlot: self = .movieRecordSlot
         case .stillISO: self = .stillISO
         case .stillShutter: self = .stillShutter
         case .stillIris: self = .stillIris
@@ -282,6 +286,8 @@ enum AndroidCameraControlWire {
         case 81: return .timecodeCountUp
         case 82: return .timecodeDropFrame
         case 83: return .timecodeOrigin
+        // 70 and up: lane L10 (#451). Lower numbers are taken or reserved by other open lanes.
+        case 70: return .movieRecordSlot
         default: return nil
         }
     }

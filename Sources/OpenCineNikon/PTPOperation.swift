@@ -263,6 +263,10 @@ public enum PTPPropertyCode: UInt32, Sendable {
     // Zfc). The body raises DevicePropChanged for the countdown only while such a frame runs.
     case extendedShutterSpeedsManual = 0xD16E  // UINT8: 0 off, 1 on (speeds past 30 s in M)
     case remainingExposureTime = 0xD0BE  // UINT16 read-only: seconds left, 0 to 900
+    /// Card slot the body records video to (`MovieRecordDestination`, UINT8: 1 slot 1, 2 slot 2;
+    /// Get/Set, not settable while recording). Nikon MTP spec (ZR, Z9, Z8, Z6III, Zf, Z5II).
+    /// [verify-on-HW]
+    case movieRecordDestination = 0xD0A3
     /// Photo image area (`CaptureAreaCrop`, UINT8) — FX/DX/1:1/16:9 sensor crop.
     case captureAreaCrop = 0xD030
     case activePicCtrlItem = 0xD200
