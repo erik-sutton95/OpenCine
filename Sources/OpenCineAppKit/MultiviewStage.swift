@@ -183,6 +183,8 @@ public enum MultiviewTool: String, CaseIterable, Sendable {
     case camera = "CAMERA"
     case fit = "FIT"
     case lut = "LUT"
+    /// Timecode jam (#454): opens the panel that writes one start to every ready camera.
+    case timecode = "TC"
 }
 
 /// Slots backed by the host's currently admitted settings and native picture-look adapters.
@@ -190,10 +192,16 @@ public enum MultiviewTool: String, CaseIterable, Sendable {
 public struct MultiviewToolAvailability: Hashable, Sendable {
     public var cameraSettingsSlots: Set<Int>
     public var pictureLUTSlots: Set<Int>
+    /// Slots whose camera the host's timecode jam writes (#454).
+    public var timecodeSlots: Set<Int>
 
-    public init(cameraSettingsSlots: Set<Int> = [], pictureLUTSlots: Set<Int> = []) {
+    public init(
+        cameraSettingsSlots: Set<Int> = [], pictureLUTSlots: Set<Int> = [],
+        timecodeSlots: Set<Int> = []
+    ) {
         self.cameraSettingsSlots = cameraSettingsSlots
         self.pictureLUTSlots = pictureLUTSlots
+        self.timecodeSlots = timecodeSlots
     }
 
     /// Intersects executable services with the stage's current occupied, valid tile indices.
@@ -204,6 +212,7 @@ public struct MultiviewToolAvailability: Hashable, Sendable {
             switch tool {
             case .camera: !cameraSettingsSlots.isDisjoint(with: occupiedSlots)
             case .lut: !pictureLUTSlots.isDisjoint(with: occupiedSlots)
+            case .timecode: !timecodeSlots.isDisjoint(with: occupiedSlots)
             case .layout, .fit: true
             }
         }

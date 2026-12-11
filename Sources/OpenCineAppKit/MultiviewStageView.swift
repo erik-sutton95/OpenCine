@@ -330,6 +330,12 @@
                         hasOptions: services?.configureLUT != nil,
                         available: cameras, accessibilityLabel: services?.automaticLUT == false
                             ? "Toggle LUT for all cameras" : "Toggle Auto LUT for all cameras")
+                case .timecode:
+                    MonitorToolItem(
+                        id: tool.rawValue, title: "TC", enabled: false, hasOptions: false,
+                        available: cameras && services?.openTimecodeJam != nil,
+                        accessibilityLabel: "Timecode jam", accessibilityValue: "",
+                        accessibilityIdentifier: "multiview.timecode")
                 }
             }
         }
@@ -340,6 +346,7 @@
             case .lut: MonitorAssistIcon.lut
             case .fit: fill ? MonitorIcon.minimize : MonitorIcon.maximize
             case .layout: arrangement == .grid ? MonitorIcon.layoutList : MonitorIcon.layoutGrid
+            case .timecode: MonitorIcon.timer
             default: MonitorIcon.slidersHorizontal  // camera settings
             }
         }
@@ -428,6 +435,9 @@
                         ? selected : tiles.firstIndex { $0 != nil }
                 }
                 if let slot { actions.openSettings(slot) }
+            case .timecode:
+                optionsSlot = nil
+                services?.openTimecodeJam?()
             case nil: break
             }
         }

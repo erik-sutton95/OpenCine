@@ -176,4 +176,5 @@ public val <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
     get() = MultiviewToolAvailability(
         cameraSettingsSlots = cameraSettingsSlots.toSet(),
         pictureLUTSlots = if (host?.appliesAutoLUT == true) memberSlots.toSet() else emptySet(),
+        timecodeSlots = if (host?.timecodeJam != null) memberSlots.toSet() else emptySet(),
     )

@@ -68,11 +68,15 @@
         /// The host derives each member's look from its reported source (Auto LUT) rather than
         /// from an operator selection. It names the group LUT toggle; it grants no capability.
         public let automaticLUT: Bool
+        /// Opens the host's timecode jam panel (the TC tool); nil offers none.
+        public let openTimecodeJam: (@MainActor @Sendable () -> Void)?
         public init(availability: MultiviewToolAvailability,
-            configureLUT: (@MainActor @Sendable (Int) -> Void)? = nil, automaticLUT: Bool = false) {
+            configureLUT: (@MainActor @Sendable (Int) -> Void)? = nil, automaticLUT: Bool = false,
+            openTimecodeJam: (@MainActor @Sendable () -> Void)? = nil) {
             self.availability = availability
             self.configureLUT = configureLUT
             self.automaticLUT = automaticLUT
+            self.openTimecodeJam = openTimecodeJam
         }
     }
 

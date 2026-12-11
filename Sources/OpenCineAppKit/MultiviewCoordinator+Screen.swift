@@ -130,10 +130,12 @@ extension MultiviewCoordinator {
     /// Slots whose camera settings the popup edits: every member, when the app edits settings.
     public var cameraSettingsSlots: [Int] { host?.editsCameraSettings == true ? memberSlots : [] }
 
-    /// The tools the stage offers: CAMERA where the app edits settings, LUT where it grades.
+    /// The tools the stage offers: CAMERA where the app edits settings, LUT where it grades, TC
+    /// where it jams timecode.
     public var toolAvailability: MultiviewToolAvailability {
         MultiviewToolAvailability(
             cameraSettingsSlots: Set(cameraSettingsSlots),
-            pictureLUTSlots: host?.appliesAutoLUT == true ? Set(memberSlots) : [])
+            pictureLUTSlots: host?.appliesAutoLUT == true ? Set(memberSlots) : [],
+            timecodeSlots: host?.timecodeJam != nil ? Set(memberSlots) : [])
     }
 }

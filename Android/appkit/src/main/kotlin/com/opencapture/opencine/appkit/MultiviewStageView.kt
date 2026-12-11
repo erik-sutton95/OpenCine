@@ -325,14 +325,20 @@ private fun AssistPalette(
         MultiviewTool.FIT -> if (fill) "Fit feed in frame" else "Fill frame with feed"
         MultiviewTool.LAYOUT -> if (grid) "Show Focused stage" else "Show Grid"
         MultiviewTool.CAMERA -> "Camera settings"
+        MultiviewTool.TIMECODE -> "Timecode jam"
     }
     fun isOn(tool: MultiviewTool) = tool == MultiviewTool.LUT && lut
-    fun isAvailable(tool: MultiviewTool) = (tool != MultiviewTool.LUT && tool != MultiviewTool.CAMERA) || cameras
+    fun isAvailable(tool: MultiviewTool) = when (tool) {
+        MultiviewTool.LUT, MultiviewTool.CAMERA -> cameras
+        MultiviewTool.TIMECODE -> cameras && services?.openTimecodeJam != null
+        else -> true
+    }
     fun identifier(tool: MultiviewTool) = when (tool) {
         MultiviewTool.LUT -> "multiview.lut"
         MultiviewTool.FIT -> "multiview.fitFill"
         MultiviewTool.LAYOUT -> "multiview.layout"
         MultiviewTool.CAMERA -> "multiview.settings"
+        MultiviewTool.TIMECODE -> "multiview.timecode"
     }
     fun configure(tool: MultiviewTool) {
         if (tool != MultiviewTool.LUT) return
@@ -354,6 +360,7 @@ private fun AssistPalette(
                     else selected.takeIf { it in occupied } ?: occupied.minOrNull()
                 if (slot != null) actions.openSettings(slot)
             }
+            MultiviewTool.TIMECODE -> services?.openTimecodeJam?.invoke()
         }
     }
     val glyph: @Composable (MultiviewTool, Color, Modifier) -> Unit = { tool, tint, iconModifier ->
@@ -362,6 +369,7 @@ private fun AssistPalette(
             MultiviewTool.FIT -> if (fill) MonitorIcon.MINIMIZE else MonitorIcon.MAXIMIZE
             MultiviewTool.LAYOUT -> if (grid) MonitorIcon.LAYOUT_LIST else MonitorIcon.LAYOUT_GRID
             MultiviewTool.CAMERA -> MonitorIcon.SLIDERS_HORIZONTAL
+            MultiviewTool.TIMECODE -> MonitorIcon.TIMER
         }
         // LUT wears the View Assist LUT glyph, as on iOS.
         if (icon == null) MonitorAssistIcon(MonitorAssistIcon.LUT, tint, iconModifier)
@@ -406,6 +414,7 @@ private fun AssistPalette(
                 MultiviewTool.FIT -> if (fill) "FILL" else "FIT"
                 MultiviewTool.LAYOUT -> if (grid) "FOCUS" else "GRID"
                 MultiviewTool.CAMERA -> "CAM"
+                MultiviewTool.TIMECODE -> "TC"
             } },
             hasOptions = { it == MultiviewTool.LUT && services?.configureLUT != null }, onOptions = ::configure,
             isAvailable = ::isAvailable,

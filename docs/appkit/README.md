@@ -367,7 +367,7 @@ One stage for every app's multicam (feature name Multiview): `MultiviewStage` (S
 `MultiviewStageView.swift`; Compose, `MultiviewStageView.kt`) lays the slots out with
 `MultiviewPresentationLayout` (Grid or Center stage) and draws each slot's picture (an app slot),
 identity chrome, tally, battery, readouts and options, plus close, the app's network button, the
-assist tools (`MultiviewTool`: LAYOUT, CAMERA, FIT, LUT), the program readouts, DISP and record on
+assist tools (`MultiviewTool`: LAYOUT, CAMERA, FIT, LUT, TC), the program readouts, DISP and record on
 all cameras. The native canvases that keep each slot's picture host mounted live in the shared UI
 (`MultiviewStageCanvas` in MonitorUI, `MultiviewTileCanvas` in monitor-ui).
 
@@ -497,6 +497,7 @@ Every part of the screen follows the camera and the app, never a brand:
 | Coordinator `networkPath` (`MultiviewNetworkPath`, default `.chosen`) | Which of the phone's networks the stage watches for readiness, the 45 s path-loss rule and the probe subnet: the chosen source (Wi-Fi without a commissioner), or under `.either` the phone's Wi-Fi when it has an address there, else the hotspot it hosts (a stage without a commissioner whose cameras share the phone's hotspot; an Android phone on Wi-Fi and hosting a hotspot at once watches Wi-Fi, so a lost hotspot is not reported as path loss). A stage saves only a named network, so a stage on this phone's own network saves none |
 | Host `editsCameraSettings` | The CAMERA tool for every slot with a camera |
 | Host `appliesAutoLUT` | The LUT tool and each tile's Auto LUT option |
+| Host `timecodeJam` (`MultiviewTimecodeJam`, default nil) | The TC tool for every slot with a camera, and its Timecode Jam panel: Rec Run or Free Run, a start preset (00:00:00:00, 01:00:00:00, 10:00:00:00, Current Time) or a manual `HH:MM:SS:FF`, each camera's readiness and outcome, and the jam (`TimecodeJam.run` over the app's targets) |
 | Host `cameraSettings(slot)` categories | The popup's rail (`MultiviewSettingsCategory.offered`: focus mode and aperture where the camera has them; format, color and audio only in a video mode); recording locks mode, format and color |
 | Host `admitsControls(slot)` | Whether a settings change may reach the camera now (the popup says "Controls unavailable") |
 | Host `confirmsRecord` | The record confirmation |

@@ -161,6 +161,7 @@ case MultiviewTool.camera
 case MultiviewTool.fit
 case MultiviewTool.layout
 case MultiviewTool.lut
+case MultiviewTool.timecode
 case PairingNetworkStep.ask(Swift.String?)
 case PairingNetworkStep.reuse(Swift.String)
 case ProblemReportImage.ImageFailure.tooLarge
@@ -252,6 +253,7 @@ class MultiviewCoordinator<Link where Link : OpenCineCore.MultiviewMemberLink, L
 class MultiviewMember<Camera>: Observable, Sendable
 class MultiviewStagePreferencesStore
 class MultiviewStageState: Observable, Sendable
+class MultiviewTimecodeJam: Observable, Sendable
 class OperatorConsent: Observable, Sendable
 class ProblemReporting: Observable, Sendable
 class ReliabilityCameraPathLease: Sendable
@@ -893,6 +895,12 @@ func MultiviewStagePreferencesStore.save(_: MultiviewStagePreferences) -> Swift.
 func MultiviewStageState.attachPersistence(load: () -> MultiviewStagePreferences?, save: (MultiviewStagePreferences) -> Swift.Bool) -> ()
 func MultiviewStageState.importLegacy(_: MultiviewStagePreferences) -> ()
 func MultiviewTile.withPower(_: OpenCineCore.PowerStatus?) -> MultiviewTile
+func MultiviewTimecodeJam.applyManualEntry() -> Swift.Bool
+func MultiviewTimecodeJam.jam() async -> ()
+func MultiviewTimecodeJam.refresh() async -> ()
+func MultiviewTimecodeJam.select(mode: OpenCineMulticam.TimecodeJamMode) -> ()
+func MultiviewTimecodeJam.select(start: OpenCineMulticam.TimecodeJamStart) -> ()
+func MultiviewTimecodeJam.status(_: OpenCineMulticam.TimecodeJamCamera) -> Swift.String
 func MultiviewToolAvailability.cameraSettingsSlot(selected: Swift.Int, occupiedSlots: Swift.Set<Swift.Int>) -> Swift.Int?
 func MultiviewToolAvailability.offeredTools(from: [MultiviewTool], occupiedSlots: Swift.Set<Swift.Int>) -> [MultiviewTool]
 func MultiviewToolAvailability.pictureLUTSlot(selected: Swift.Int, occupiedSlots: Swift.Set<Swift.Int>) -> Swift.Int?
@@ -1179,7 +1187,7 @@ init MultiviewStageJournal.Stage(version: Swift.Int, ssid: Swift.String, hotspot
 init MultiviewStagePreferences(from: any Swift.Decoder) throws
 init MultiviewStagePreferences(layout: MultiviewStageLayout, selected: Swift.Int, fill: Swift.Bool, clean: Swift.Bool, toolsExpanded: Swift.Bool, toolUsage: MonitorPresentation.MonitorToolUsage)
 init MultiviewStagePreferencesStore(storage: Foundation.UserDefaults, key: Swift.String)
-init MultiviewStageServices(availability: MultiviewToolAvailability, configureLUT: ((Swift.Int) -> Swift.Void)?, automaticLUT: Swift.Bool)
+init MultiviewStageServices(availability: MultiviewToolAvailability, configureLUT: ((Swift.Int) -> Swift.Void)?, automaticLUT: Swift.Bool, openTimecodeJam: (() -> Swift.Void)?)
 init MultiviewStageState(slotCount: Swift.Int)
 init MultiviewStageSurface(arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement, selected: Swift.Int, content: (MultiviewStageViewport) -> Content)<Content where Content : SwiftUI.View>
 init MultiviewStageViewport(size: CoreFoundation.CGSize, reportedSafeArea: SwiftUI.EdgeInsets, window: MonitorUI.MonitorWindowGeometry, orientation: MonitorPresentation.MonitorDeviceOrientation, arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement, selected: Swift.Int)
@@ -1187,7 +1195,9 @@ init MultiviewTile(_: OpenCineCore.MonitorEntryDescriptor, summary: OpenCineMult
 init MultiviewTile(name: Swift.String, model: Swift.String, format: Swift.String, battery: Swift.Int?, charging: Swift.Bool, batteryBars: Swift.Int?, batteryBarCount: Swift.Int, storage: Swift.String, timecode: Swift.String?, tally: Swift.String, recordingSince: Foundation.Date?, recording: Swift.Bool, lut: Swift.Bool, note: Swift.String?, tileNote: Swift.String?, readouts: [MultiviewReadout], status: MultiviewTileStatus?, detail: Swift.String, failure: Swift.String?, footnote: Swift.String?, actions: [MultiviewCameraAction], accessibilityValue: Swift.String)
 init MultiviewTileReadings(name: Swift.String, model: Swift.String, format: Swift.String, storage: Swift.String, timecode: Swift.String?, readouts: [MultiviewReadout], recordingSeconds: Swift.Int?, power: OpenCineCore.PowerStatus?, hasPicture: Swift.Bool, accessibilityValue: Swift.String)
 init MultiviewTileStatus(text: Swift.String, detail: Swift.String?, inProgress: Swift.Bool, actions: [MultiviewCameraAction])
-init MultiviewToolAvailability(cameraSettingsSlots: Swift.Set<Swift.Int>, pictureLUTSlots: Swift.Set<Swift.Int>)
+init MultiviewTimecodeJam(clock: OpenCineCore.HostClock, phoneSecondsOfDay: () -> Swift.Double, targets: () -> [any OpenCineMulticam.TimecodeJamTarget])
+init MultiviewTimecodeJamPanel(jam: MultiviewTimecodeJam, close: () -> Swift.Void)
+init MultiviewToolAvailability(cameraSettingsSlots: Swift.Set<Swift.Int>, pictureLUTSlots: Swift.Set<Swift.Int>, timecodeSlots: Swift.Set<Swift.Int>)
 init NearbyCardCopy(name: Swift.String, subtitle: Swift.String, status: Swift.String)
 init OperatorConsent()
 init OperatorConsentRequest(title: Swift.String, message: Swift.String, confirmTitle: Swift.String, cancelTitle: Swift.String, id: Swift.String, onConfirm: () -> Swift.Void, onCancel: () -> Swift.Void)
@@ -1614,6 +1624,7 @@ let MultiviewRecordContext.prompt: Swift.String?
 let MultiviewStageServices.automaticLUT: Swift.Bool
 let MultiviewStageServices.availability: MultiviewToolAvailability
 let MultiviewStageServices.configureLUT: ((Swift.Int) -> Swift.Void)?
+let MultiviewStageServices.openTimecodeJam: (() -> Swift.Void)?
 let MultiviewStageViewport.layout: MonitorPresentation.MultiviewPresentationLayout
 let MultiviewStageViewport.safeArea: SwiftUI.EdgeInsets
 let MultiviewStageViewport.size: CoreFoundation.CGSize
@@ -1735,6 +1746,7 @@ static func MultiviewTally.running(_: Swift.Int) -> Swift.String
 static func MultiviewTally.text(recording: Swift.Bool?, seconds: Swift.Int?, waiting: Swift.Bool, holding: Swift.Bool, failed: Swift.Bool) -> Swift.String
 static func MultiviewTile.letter(_: Swift.Int) -> Swift.String
 static func MultiviewTile.tileNote(_: Swift.String?) -> Swift.String?
+static func MultiviewTimecodeJam.secondsOfDay(_: Foundation.Date, calendar: Foundation.Calendar) -> Swift.Double
 static func ProblemReportImage.prepare(_: Foundation.Data) throws -> ProblemReportImage
 static func ProblemReporting.endpoint(dsn: Swift.String) -> Foundation.URL?
 static func ProblemReporting.envelope(host: DiagnosticsHost, id: Swift.String, message: Swift.String, email: Swift.String, diagnostics: Swift.String?, date: Foundation.Date, images: [ProblemReportImage]) throws -> Foundation.Data
@@ -1857,6 +1869,7 @@ static let MultiviewNetworkRestore.closeAction: Swift.String
 static let MultiviewRecordConfirmation.window: Swift.Duration
 static let MultiviewRecordContext.groupNote: Swift.String
 static let MultiviewTally.unavailable: Swift.String
+static let MultiviewTimecodeJam.presets: [OpenCineMulticam.TimecodeJamStart]
 static let MultiviewTool.screen: [MultiviewTool]
 static let ProblemReportImage.maximumBytes: Swift.Int
 static let ProblemReportImage.maximumCount: Swift.Int
@@ -2046,6 +2059,7 @@ struct MultiviewStageViewport
 struct MultiviewTile: Equatable, Hashable, Sendable
 struct MultiviewTileReadings
 struct MultiviewTileStatus: Equatable, Hashable, Sendable
+struct MultiviewTimecodeJamPanel: Sendable, View
 struct MultiviewToolAvailability: Equatable, Hashable, Sendable
 struct NearbyCardCopy: Equatable, Sendable
 struct OperatorConsentRequest: Identifiable, Sendable
@@ -2757,6 +2771,7 @@ var MultiviewHost.appliesAutoLUT: Swift.Bool
 var MultiviewHost.confirmsRecord: Swift.Bool
 var MultiviewHost.editsCameraSettings: Swift.Bool
 var MultiviewHost.pickerGuidance: Swift.String?
+var MultiviewHost.timecodeJam: MultiviewTimecodeJam?
 var MultiviewJournalStorage.load: () -> MultiviewStageJournal.Stage?
 var MultiviewJournalStorage.save: (MultiviewStageJournal.Stage?) -> Swift.Bool
 var MultiviewMember.address: Swift.String
@@ -2882,8 +2897,20 @@ var MultiviewTileStatus.actions: [MultiviewCameraAction]
 var MultiviewTileStatus.detail: Swift.String
 var MultiviewTileStatus.inProgress: Swift.Bool
 var MultiviewTileStatus.text: Swift.String
+var MultiviewTimecodeJam.cameras: [OpenCineMulticam.TimecodeJamCamera]
+var MultiviewTimecodeJam.canJam: Swift.Bool
+var MultiviewTimecodeJam.jamTitle: Swift.String
+var MultiviewTimecodeJam.jamming: Swift.Bool
+var MultiviewTimecodeJam.manualEntry: Swift.String
+var MultiviewTimecodeJam.manualEntryValid: Swift.Bool
+var MultiviewTimecodeJam.mode: OpenCineMulticam.TimecodeJamMode
+var MultiviewTimecodeJam.readyCount: Swift.Int
+var MultiviewTimecodeJam.report: OpenCineMulticam.TimecodeJamReport?
+var MultiviewTimecodeJam.start: OpenCineMulticam.TimecodeJamStart
+var MultiviewTimecodeJamPanel.body: some SwiftUI.View
 var MultiviewToolAvailability.cameraSettingsSlots: Swift.Set<Swift.Int>
 var MultiviewToolAvailability.pictureLUTSlots: Swift.Set<Swift.Int>
+var MultiviewToolAvailability.timecodeSlots: Swift.Set<Swift.Int>
 var NearbyCardCopy.name: Swift.String
 var NearbyCardCopy.status: Swift.String
 var NearbyCardCopy.subtitle: Swift.String

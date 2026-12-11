@@ -104,6 +104,8 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewScreen(
     var showLeave by remember { mutableStateOf(false) }
     var liveSlot by remember { mutableStateOf<Int?>(null) }
     var settingsSlot by remember { mutableStateOf<Int?>(null) }
+    // The Timecode Jam panel is open (the TC tool, #454).
+    var showTimecode by remember { mutableStateOf(false) }
     val close = rememberUpdatedState(onClose)
     val presentation = coordinator.presentation
 
@@ -146,6 +148,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewScreen(
         when {
             coordinator.closing -> Unit
             settingsSlot != null -> closeSettings()
+            showTimecode -> showTimecode = false
             showNetwork -> {
                 showNetwork = false
                 if (!coordinator.networkConfigured) closeStage()
@@ -155,7 +158,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewScreen(
         }
     }
 
-    val overlayOpen = showNetwork || adding != null || coordinator.closing || settingsSlot != null
+    val overlayOpen = showNetwork || adding != null || coordinator.closing || settingsSlot != null || showTimecode
 
     // Drawn over the shell: no touch falls through to the app underneath.
     MultiviewStageVisibility(live == null) {
@@ -172,10 +175,16 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewScreen(
                 onSettings = { slot -> settingsSlot = slot },
                 onNetwork = { showNetwork = true },
                 onExit = ::exit,
+                onTimecode = if (host.timecodeJam != null) ({ showTimecode = true }) else null,
                 scope = scope,
             )
             settingsSlot?.let { slot ->
                 MultiviewCameraSettingsPanel(coordinator, host, slot, viewport.width, viewport.height, viewport.safeArea, ::closeSettings)
+            }
+            if (showTimecode) {
+                host.timecodeJam?.let { jam ->
+                    MultiviewTimecodeJamPanel(jam, onClose = { showTimecode = false }, feedback = { haptics.selection() })
+                }
             }
             if (coordinator.closing) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -255,6 +264,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewScreen(
  * overlays can compose it directly. [onOpenLive] runs after the coordinator lent the member to the
  * app's Live View; [scope] outlives the stage (Live View replaces it while a record or Reconnect is
  * in flight).
+ * [onTimecode] opens the Timecode Jam panel (the TC tool); null offers no TC tool.
  */
 @Composable
 public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewStageContent(
@@ -267,13 +277,21 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewStageContent(
     onSettings: (slot: Int) -> Unit,
     onNetwork: () -> Unit,
     onExit: () -> Unit,
+    onTimecode: (() -> Unit)? = null,
     scope: CoroutineScope = rememberCoroutineScope(),
     picture: @Composable (slot: Int) -> Unit = { host.Picture(it, coordinator.presentation.fill) },
 ) {
     val haptics = LocalOperatorHaptics.current
     val presentation = coordinator.presentation
     val availability = coordinator.toolAvailability
-    val services = remember(availability) { MultiviewStageServices(availability, automaticLUT = true) }
+    val timecode by rememberUpdatedState(onTimecode)
+    val offersTimecode = onTimecode != null
+    val services = remember(availability, offersTimecode) {
+        MultiviewStageServices(
+            availability, automaticLUT = true,
+            openTimecodeJam = if (offersTimecode) ({ timecode?.invoke() }) else null,
+        )
+    }
     MultiviewStageStateProvider(presentation) {
         MultiviewStageServicesProvider(services) {
             MultiviewStage(
