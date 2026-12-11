@@ -118,11 +118,21 @@ integer millisecond conversion remains at the consuming boundary.
   negotiation path for old watchers and an adapter, not an edit to the golden.
 - Version negotiation is exact (host and watcher must both speak version 1). New optional JSON
   fields stay optional so older peers keep decoding; unknown keys are ignored.
+- A wire grows without a version break through its revision (`RelayWireProfile.revision`,
+  default 0). Both hellos carry it as an optional `revision` key that older peers ignore, and
+  absent means 0. Kinds the profile lists beyond the core set are extensions: the host keeps the
+  latest value per kind (`RelayHostSession.publishExtension`, kept across stop and start by the
+  Apple and Android hosts) and sends it only to peers whose hello declared the revision that
+  introduced the kind, because an older peer's framing drops the stream on an unknown kind.
+  Clients surface them through `RelayAppleClient.onExtension` and
+  `RelayClientEvent.ExtensionReceived`. `RelayViewerLookPolicy` is the shared rule for a viewer
+  that follows the host's look (Follow Host, Off, this device's own LUT).
 - Sharing the package shares no credentials: each app keeps its own keychain namespace for the
   relay passcode.
 - OpenZCine keeps its own `MonitorRelayProtocol` (version 2, `_openzcine-mon._tcp`, JPEG or
   HEVC frames, per-frame focus/box/sound metadata, a TCP presence beacon on port 15741, Android
-  and watch peers). Its framing bytes and kind numbers match version 1 here, and its 20 s parked
+  and watch peers; revision 1 adds the host's look as kind `0x06`, `NikonMonitorRelayLook`: a JSON header
+  with the built-in id, name and cube size, then the float32 cube). Its framing bytes and kind numbers match version 1 here, and its 20 s parked
   lease has the same rule, but every JSON body differs, so one product cannot serve both without
   breaking a shipped peer. Unifying needs: a shared framing and lease layer parameterised by the
   kind set and size limit, per-family message codecs behind it, a new joint version that both
