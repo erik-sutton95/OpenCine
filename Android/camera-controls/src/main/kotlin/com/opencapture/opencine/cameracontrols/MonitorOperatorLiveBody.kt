@@ -636,6 +636,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                     modifier = Modifier.descriptorFrame(layout.assists).then(edit(sections.assists)),
                     usageSeed = usageSeed, idOf = { it.id }, usage = usage, onUsageChange = setUsage,
                     collapseRevision = paletteRevision, accessibilityIdentifier = { it.accessibilityIdentifier },
+                    badge = { if (it.tool == MonitorAssistTool.GUIDES) assist.guideChipLabel else null },
                     // A value the open plate does not cover takes a touch, as on iOS; Back closes the plate.
                     passesOutsideTouches = true,
                     onBoundsInRootChanged = { bounds ->

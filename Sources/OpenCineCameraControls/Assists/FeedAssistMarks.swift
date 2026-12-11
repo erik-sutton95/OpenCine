@@ -53,13 +53,15 @@
                     if let guideFallback { GuidesAssist.overlay(feed: feed, assist: assist, fallback: guideFallback) }
                     else {
                         MonitorAspectGuideFrames(selectedRatios: assist.selectedGuides, maskEnabled: assist.guideMask,
-                            feed: feed, safeAreas: assist.guideSafeAreas)
+                            feed: feed, safeAreas: assist.guideSafeAreas, primary: GuidesAssist.primary(assist),
+                            style: assist.guideStyle)
                     }
                 }
                 if visible.contains(.grid) {
-                    MonitorFeedGrid(feed: feed, thirds: assist.gridThirds, phi: assist.gridPhi, diagonal: assist.gridDiagonal)
+                    MonitorFeedGrid(feed: feed, thirds: assist.gridThirds, phi: assist.gridPhi, diagonal: assist.gridDiagonal,
+                        fourByFour: assist.gridFourByFour, style: assist.guideStyle)
                 }
-                if visible.contains(.crosshair) { MonitorFeedCrosshair(feed: feed) }
+                if visible.contains(.crosshair) { MonitorFeedCrosshair(feed: feed, style: assist.guideStyle) }
                 }.allowsHitTesting(false)
                 // Only a draggable divider's band takes a touch; the marks themselves never do.
                 if let comparison {

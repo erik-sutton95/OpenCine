@@ -240,8 +240,9 @@
             case .grid:
                 GridAssist.overlay(
                     feed: frame, thirds: assist.gridThirds,
-                    phi: assist.gridPhi, diagonal: assist.gridDiagonal)
-            case .crosshair: CrosshairAssist.overlay(feed: frame)
+                    phi: assist.gridPhi, diagonal: assist.gridDiagonal, fourByFour: assist.gridFourByFour,
+                    style: assist.guideStyle)
+            case .crosshair: CrosshairAssist.overlay(feed: frame, style: assist.guideStyle)
             default: EmptyView()
             }
         }

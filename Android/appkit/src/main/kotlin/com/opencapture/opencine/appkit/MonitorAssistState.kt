@@ -12,7 +12,9 @@ import com.opencapture.monitorui.MonitorAssistTool
 import com.opencapture.monitorui.MonitorAudioOrientation
 import com.opencapture.monitorui.MonitorGuideFamily
 import com.opencapture.monitorui.MonitorGuideAspect
+import com.opencapture.monitorui.MonitorGuideCustomRatio
 import com.opencapture.monitorui.MonitorGuideSafeAreas
+import com.opencapture.monitorui.MonitorGuideStyle
 import com.opencapture.monitorui.MonitorFalseColorSelection
 import com.opencapture.monitorui.MonitorZebraUnit
 import com.opencapture.monitorui.MonitorWaveformMode
@@ -185,10 +187,14 @@ public class MonitorAssistState(
     public var guideMask: Boolean by mutableStateOf(false)
     /** Action safe and title safe lines inside each frame line (GUIDES options). */
     public var guideSafeAreas: MonitorGuideSafeAreas by mutableStateOf(MonitorGuideSafeAreas.STANDARD)
+    /** Guide opacity, matte opacity, frame scale and the custom ratio (GUIDES options). */
+    public var guideStyle: MonitorGuideStyle by mutableStateOf(MonitorGuideStyle.STANDARD)
 
     public var gridThirds: Boolean by mutableStateOf(true)
     public var gridPhi: Boolean by mutableStateOf(false)
     public var gridDiagonal: Boolean by mutableStateOf(false)
+    /** The 4x4 grid row ([com.opencapture.monitorui.MonitorGridGeometry.FOUR_BY_FOUR_LABEL]). */
+    public var gridFourByFour: Boolean by mutableStateOf(false)
 
     public var peakingColor: MonitorPeakingColor by mutableStateOf(MonitorPeakingColor.RED)
     /** 0 to 100 ([MonitorPeakingSensitivityScale]); 85 is the calibrated Med. */
@@ -446,6 +452,24 @@ public class MonitorAssistState(
         guideSafeAreas = value
         persist()
     }
+
+    public fun updateGuideStyle(value: MonitorGuideStyle): Unit {
+        guideStyle = value
+        persist()
+    }
+
+    public fun updateGridFourByFour(on: Boolean): Unit {
+        gridFourByFour = on
+        persist()
+    }
+
+    /** The taking frame: drawn solid, with the other selected ratios dashed. */
+    public val primaryGuide: MonitorGuideAspect
+        get() = MonitorGuideAspect.primary(guideAspect, selectedGuides, guideStyle.customRatio)
+
+    /** The GUIDES chip badge: the ratio a tap draws ("2.39") and how many more draw with it. */
+    public val guideChipLabel: String
+        get() = MonitorGuideAspect.chipLabel(primaryGuide, selectedGuides, guideStyle.customRatio)
 
     public fun setGridOption(thirds: Boolean = gridThirds, phi: Boolean = gridPhi, diagonal: Boolean = gridDiagonal): Unit {
         gridThirds = thirds
@@ -727,10 +751,17 @@ public class MonitorAssistState(
                 .put("actionSafe", guideSafeAreas.actionSafe)
                 .put("actionPercent", guideSafeAreas.actionPercent)
                 .put("titleSafe", guideSafeAreas.titleSafe)
-                .put("titlePercent", guideSafeAreas.titlePercent))
+                .put("titlePercent", guideSafeAreas.titlePercent)
+                .put("revision", MonitorGuideSafeAreas.REVISION))
+            .put("guideStyle", JSONObject()
+                .put("opacity", guideStyle.opacity)
+                .put("maskOpacity", guideStyle.maskOpacity)
+                .put("frameScale", guideStyle.frameScale)
+                .put("customRatio", guideStyle.customRatio))
             .put("gridThirds", gridThirds)
             .put("gridPhi", gridPhi)
             .put("gridDiagonal", gridDiagonal)
+            .put("gridFourByFour", gridFourByFour)
             .put("peakingColor", peakingColor.label)
             .put("peakingSensitivity", peakingSensitivity.label)
             .put("peakingSensitivityPercent", peakingSensitivityPercent)
@@ -844,20 +875,33 @@ public class MonitorAssistState(
         }
         selectedGuides = restored.ifEmpty { setOf(guideAspect) }
         guideMask = obj.optBoolean("guideMask", false)
-        // Settings saved before safe areas keep both off at the defaults; saved sizes clamp.
+        // Settings saved before safe areas keep both off at the defaults; saved sizes clamp, and a
+        // size saved before the HD defaults that still equals its old default moves to the new one.
         guideSafeAreas = obj.optJSONObject("guideSafeAreas")?.let {
-            MonitorGuideSafeAreas(
-                actionSafe = it.optBoolean("actionSafe", false),
-                actionPercent = MonitorGuideSafeAreas.clamped(
-                    it.optInt("actionPercent", MonitorGuideSafeAreas.STANDARD_ACTION_PERCENT)),
-                titleSafe = it.optBoolean("titleSafe", false),
-                titlePercent = MonitorGuideSafeAreas.clamped(
-                    it.optInt("titlePercent", MonitorGuideSafeAreas.STANDARD_TITLE_PERCENT)),
+            MonitorGuideSafeAreas.migrated(
+                MonitorGuideSafeAreas(
+                    actionSafe = it.optBoolean("actionSafe", false),
+                    actionPercent = MonitorGuideSafeAreas.clamped(
+                        it.optInt("actionPercent", MonitorGuideSafeAreas.STANDARD_ACTION_PERCENT)),
+                    titleSafe = it.optBoolean("titleSafe", false),
+                    titlePercent = MonitorGuideSafeAreas.clamped(
+                        it.optInt("titlePercent", MonitorGuideSafeAreas.STANDARD_TITLE_PERCENT)),
+                ),
+                revision = it.optInt("revision", 1),
             )
         } ?: MonitorGuideSafeAreas.STANDARD
+        guideStyle = obj.optJSONObject("guideStyle")?.let {
+            MonitorGuideStyle(
+                opacity = it.optInt("opacity", MonitorGuideStyle.STANDARD_OPACITY),
+                maskOpacity = it.optInt("maskOpacity", MonitorGuideStyle.STANDARD_MASK_OPACITY),
+                frameScale = it.optInt("frameScale", MonitorGuideStyle.STANDARD_FRAME_SCALE),
+                customRatio = it.optDouble("customRatio", MonitorGuideCustomRatio.STANDARD),
+            )
+        } ?: MonitorGuideStyle.STANDARD
         gridThirds = obj.optBoolean("gridThirds", true)
         gridPhi = obj.optBoolean("gridPhi", false)
         gridDiagonal = obj.optBoolean("gridDiagonal", false)
+        gridFourByFour = obj.optBoolean("gridFourByFour", false)
         peakingColor = MonitorPeakingColor.fromPersisted(obj.optString("peakingColor", MonitorPeakingColor.RED.label))
         peakingSensitivityPercent = MonitorPeakingSensitivityScale.clamp(
             if (obj.has("peakingSensitivityPercent")) {
