@@ -1,6 +1,7 @@
 package com.opencapture.opencine.nikon
 
 import com.opencapture.opencine.core.CameraTimecode
+import com.opencapture.opencine.media.FeedIncidentConnectFailure
 import com.opencapture.opencine.vocabulary.ControlRefusal
 import com.opencapture.opencine.vocabulary.RecordBlock
 import com.opencapture.opencine.vocabulary.RecordInterruption
@@ -137,6 +138,27 @@ public enum class CameraConnectionFailure(internal val wireCode: Int) {
      */
     public val savedProfileUnavailable: Boolean
         get() = this == REJECTED_INITIATOR || this == SAVED_PROFILE_REQUIRED || this == CONNECTION_CLOSED
+
+    /**
+     * The incident class of this failure for an opt-in automatic report
+     * (`FeedIncidentRuntime.recordConnectFailure`). Swift twin:
+     * `FeedIncidentConnectFailure(nikonConnectError:)`.
+     */
+    public val incidentFailure: FeedIncidentConnectFailure
+        get() =
+            when (this) {
+                // A body still recording holds the recovery instead of failing it (#429); iOS's
+                // `.cameraRecording` reads as other too.
+                OTHER, NON_NUMERIC_HOST, CAMERA_RECORDING -> FeedIncidentConnectFailure.OTHER
+                REJECTED_INITIATOR -> FeedIncidentConnectFailure.REJECTED_INITIATOR
+                BUSY -> FeedIncidentConnectFailure.BUSY
+                CONNECTION_CLOSED -> FeedIncidentConnectFailure.CONNECTION_CLOSED
+                TIMEOUT -> FeedIncidentConnectFailure.TIMEOUT
+                PAIRING_CHALLENGE_UNAVAILABLE -> FeedIncidentConnectFailure.PAIRING_UNAVAILABLE
+                SAVED_PROFILE_REQUIRED -> FeedIncidentConnectFailure.SAVED_PROFILE_REQUIRED
+                UNREACHABLE -> FeedIncidentConnectFailure.UNREACHABLE
+                CAMERA_SILENT -> FeedIncidentConnectFailure.CAMERA_SILENT
+            }
 
     public companion object {
         /** The failure for a wire code; an unknown code (a newer core) reads as [OTHER]. */

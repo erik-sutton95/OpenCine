@@ -418,6 +418,7 @@ func FeedIncidentRuntime.noteSocketGeneration(_: Swift.Int) -> ()
 func FeedIncidentRuntime.noteTestSource(_: OpenCineMedia.FeedIncidentTestSource) -> ()
 func FeedIncidentRuntime.noteUnexpectedDisconnect(now: Foundation.TimeInterval) -> ()
 func FeedIncidentRuntime.recordBreadcrumb(_: OpenCineMedia.FeedIncidentBreadcrumb) -> ()
+func FeedIncidentRuntime.recordConnectFailure(cameraFamily: Swift.String, cameraFirmware: Swift.String?, failure: OpenCineMedia.FeedIncidentConnectFailure) -> ()
 func FeedIncidentRuntime.recordRepair(_: OpenCineMedia.FeedRepairRecord) -> ()
 func FeedIncidentRuntime.reportExtras() -> [(name: Swift.String, body: Swift.String)]
 func FeedIncidentRuntime.seedExtrasCacheForTests(_: [(name: Swift.String, body: Swift.String)]) -> ()
@@ -1807,6 +1808,7 @@ static let CameraSettingsPresetCopy.help: Swift.String
 static let CameraSettingsPresetCopy.nothingToSave: Swift.String
 static let CameraSettingsPresetCopy.title: Swift.String
 static let DiagnosticsDevice.current: DiagnosticsDevice
+static let FeedIncidentRuntime.connectFailureInterval: Foundation.TimeInterval
 static let MonitorAssistDefaults.standard: MonitorAssistDefaults
 static let MonitorAssistSelection.readsSourceCurve: Swift.Set<MonitorPresentation.MonitorAssistSelection>
 static let MonitorCapturePresentation.unreportedMarks: Swift.Set<Swift.String>

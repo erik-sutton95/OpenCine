@@ -5953,6 +5953,7 @@ public final class com/opencapture/opencine/appkit/diagnostics/FeedIncidentProdu
 
 public final class com/opencapture/opencine/appkit/diagnostics/FeedIncidentRuntime : com/opencapture/opencine/media/FeedIncidentSink {
 	public static final field $stable I
+	public static final field CONNECT_FAILURE_INTERVAL_SECONDS D
 	public static final field Companion Lcom/opencapture/opencine/appkit/diagnostics/FeedIncidentRuntime$Companion;
 	public fun <init> (Lcom/opencapture/opencine/appkit/diagnostics/ReliabilityReporting;)V
 	public fun <init> (Lcom/opencapture/opencine/appkit/diagnostics/ReliabilityReporting;Lkotlin/jvm/functions/Function0;)V
@@ -5974,6 +5975,8 @@ public final class com/opencapture/opencine/appkit/diagnostics/FeedIncidentRunti
 	public fun noteTestSource (Lcom/opencapture/opencine/media/FeedIncidentTestSource;)V
 	public fun noteUnexpectedDisconnect (D)V
 	public fun recordBreadcrumb (Lcom/opencapture/opencine/media/FeedIncidentBreadcrumb;)V
+	public final fun recordConnectFailure (Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;)V
+	public static synthetic fun recordConnectFailure$default (Lcom/opencapture/opencine/appkit/diagnostics/FeedIncidentRuntime;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;ILjava/lang/Object;)V
 	public fun recordRepair (Lcom/opencapture/opencine/media/FeedRepairRecord;)V
 	public final fun reportExtras ()Ljava/util/List;
 	public final fun sessionContext (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)Lcom/opencapture/opencine/media/FeedIncidentSessionContext;

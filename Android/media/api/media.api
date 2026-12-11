@@ -693,6 +693,23 @@ public final class com/opencapture/opencine/media/FeedIncidentClassifier {
 	public final fun suppression (Lcom/opencapture/opencine/media/FeedIncidentSnapshot;)Lcom/opencapture/opencine/media/FeedIncidentSuppression;
 }
 
+public final class com/opencapture/opencine/media/FeedIncidentConnectFailure : java/lang/Enum {
+	public static final field BUSY Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field CAMERA_SILENT Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field CONNECTION_CLOSED Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field OTHER Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field PAIRING_UNAVAILABLE Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field REFUSED Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field REJECTED_INITIATOR Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field SAVED_PROFILE_REQUIRED Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field TIMEOUT Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static final field UNREACHABLE Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+	public static fun values ()[Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
+}
+
 public final class com/opencapture/opencine/media/FeedIncidentCounterEpoch {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Boolean;)V
@@ -980,6 +997,7 @@ public final class com/opencapture/opencine/media/FeedIncidentIngress {
 
 public final class com/opencapture/opencine/media/FeedIncidentKind : java/lang/Enum {
 	public static final field ASSIST_STALLED Lcom/opencapture/opencine/media/FeedIncidentKind;
+	public static final field CONNECT_FAILED Lcom/opencapture/opencine/media/FeedIncidentKind;
 	public static final field Companion Lcom/opencapture/opencine/media/FeedIncidentKind$Companion;
 	public static final field DECODER_ERROR Lcom/opencapture/opencine/media/FeedIncidentKind;
 	public static final field FRESH_INPUT_STALE_OUTPUT Lcom/opencapture/opencine/media/FeedIncidentKind;
@@ -1224,6 +1242,8 @@ public final class com/opencapture/opencine/media/FeedIncidentRecorder {
 	public final fun getIncidentCount ()I
 	public final fun getOpenHeader ()Lcom/opencapture/opencine/media/FeedIncidentHeader;
 	public final fun isCollectingAftermath ()Z
+	public final fun noteConnectFailure (DJLcom/opencapture/opencine/media/FeedIncidentConnectFailure;)Lcom/opencapture/opencine/media/FeedIncidentPersistenceJob;
+	public static synthetic fun noteConnectFailure$default (Lcom/opencapture/opencine/media/FeedIncidentRecorder;DJLcom/opencapture/opencine/media/FeedIncidentConnectFailure;ILjava/lang/Object;)Lcom/opencapture/opencine/media/FeedIncidentPersistenceJob;
 	public final fun noteDecoderGeneration (I)V
 	public final fun noteExhausted (D)Lcom/opencapture/opencine/media/FeedIncidentPersistenceJob;
 	public final fun noteSocketGeneration (I)V

@@ -4456,6 +4456,29 @@ public final class PTPIPClientSession: @unchecked Sendable {
         return (events, roundTrip)
     }
 
+    /// Runs the read-only capability scan (``NikonCapabilityScanner``), taking the command lock
+    /// per transaction so live view and controls interleave. Reads nothing while `isRecording`;
+    /// a media session holding the command channel ends the scan as a lost link.
+    public func capabilityScan(isRecording: Bool) -> NikonCapabilityScanReport {
+        var scanner = NikonCapabilityScanner(isRecording: isRecording)
+        let started = Self.monotonicNanoseconds()
+        while let request = scanner.nextRequest(
+            now: Double(Self.monotonicNanoseconds() &- started) / 1_000_000_000)
+        {
+            commandLifecycleLock.lock()
+            let result =
+                isMediaModeActive
+                ? nil
+                : try? executeTransaction(
+                    request.operation, parameters: request.parameters, dataPhase: .dataIn)
+            commandLifecycleLock.unlock()
+            scanner.record(
+                result.map { .answered($0.operationResponse.responseCode, $0.data) }
+                    ?? .linkFailed)
+        }
+        return scanner.report
+    }
+
     /// Stops the event reader by closing its dedicated socket, then waits only
     /// until the reader observes that closure. This is intentionally private:
     /// an active PTP-IP session needs its event socket drained continuously.

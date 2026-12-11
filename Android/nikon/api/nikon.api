@@ -60,6 +60,7 @@ public final class com/opencapture/opencine/nikon/CameraConnectionFailure : java
 	public static final field TIMEOUT Lcom/opencapture/opencine/nikon/CameraConnectionFailure;
 	public static final field UNREACHABLE Lcom/opencapture/opencine/nikon/CameraConnectionFailure;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getIncidentFailure ()Lcom/opencapture/opencine/media/FeedIncidentConnectFailure;
 	public final fun getSavedProfileUnavailable ()Z
 	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/nikon/CameraConnectionFailure;
 	public static fun values ()[Lcom/opencapture/opencine/nikon/CameraConnectionFailure;
@@ -3072,6 +3073,7 @@ public final class com/opencapture/opencine/nikon/NikonNative {
 	public final fun sessionBeginMediaBrowse (J)Ljava/lang/String;
 	public final fun sessionCancelMediaBrowse (J)V
 	public final fun sessionCancelStillImage (J)V
+	public final fun sessionCapabilityScan (JZ)Ljava/lang/String;
 	public final fun sessionChangeAfArea (JII)I
 	public final fun sessionChangeAfAreaWithStyle (JIII)I
 	public final fun sessionConfigureLiveView (JIIJ)Z
@@ -3676,6 +3678,7 @@ public final class com/opencapture/opencine/nikon/SwiftCoreCameraSession : com/o
 	public fun applyControl (Lcom/opencapture/opencine/nikon/CameraControl;Ljava/lang/String;Lcom/opencapture/opencine/nikon/CameraCommandAdmission;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun applyControl (Lcom/opencapture/opencine/nikon/CameraControl;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun cancelStillImageFetch ()V
+	public final fun capabilityScan (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun changeAfArea (Lcom/opencapture/opencine/nikon/CameraFocusPoint;Lcom/opencapture/opencine/nikon/CameraCommandAdmission;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun changeAfArea (Lcom/opencapture/opencine/nikon/CameraFocusPoint;Lcom/opencapture/opencine/nikon/TouchFocusStyle;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun changeAfArea (Lcom/opencapture/opencine/nikon/CameraFocusPoint;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

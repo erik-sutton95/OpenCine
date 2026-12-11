@@ -137,6 +137,16 @@ case NikonCameraBatteryGauge.Urgency.nominal
 case NikonCameraBatteryGauge.bars(Swift.Int)
 case NikonCameraBatteryGauge.critical
 case NikonCameraBatteryGauge.unknown
+case NikonCapabilityScan.Stop.deviceInfoRefused
+case NikonCapabilityScan.Stop.linkLost
+case NikonCapabilityScan.Stop.readLimit
+case NikonCapabilityScan.Stop.recording
+case NikonCapabilityScan.Stop.timeBudget
+case NikonCapabilityScanDescriptor.Form.enumeration([[Swift.UInt8]], Swift.Int)
+case NikonCapabilityScanDescriptor.Form.none
+case NikonCapabilityScanDescriptor.Form.range([Swift.UInt8], [Swift.UInt8], [Swift.UInt8])
+case NikonCapabilityScanner.Answer.answered(PTPResponseCode, Foundation.Data)
+case NikonCapabilityScanner.Answer.linkFailed
 case NikonCapturePopupKind.aperture
 case NikonCapturePopupKind.codec
 case NikonCapturePopupKind.drive
@@ -445,6 +455,7 @@ case PTPOperationCode.getDevicePropValue
 case PTPOperationCode.getDevicePropValueEx
 case PTPOperationCode.getEvent
 case PTPOperationCode.getEventEx
+case PTPOperationCode.getLiveViewCompressedSize
 case PTPOperationCode.getLiveViewImageEx
 case PTPOperationCode.getObjectHandles
 case PTPOperationCode.getObjectInfo
@@ -747,6 +758,10 @@ enum NikonBodyWake.Progress: Equatable, Hashable, Sendable
 enum NikonBootstrapObservation: Sendable
 enum NikonCameraBatteryGauge.Urgency: Equatable, Hashable, Sendable
 enum NikonCameraBatteryGauge: Equatable, Sendable
+enum NikonCapabilityScan
+enum NikonCapabilityScan.Stop: Equatable, Hashable, RawRepresentable, Sendable
+enum NikonCapabilityScanDescriptor.Form: Equatable, Sendable
+enum NikonCapabilityScanner.Answer: Equatable, Sendable
 enum NikonCapturePopupKind: Equatable, Hashable, Sendable
 enum NikonConnectRequest: Equatable, Sendable
 enum NikonControlSetting: Equatable, Hashable, Sendable
@@ -888,6 +903,7 @@ enum WhiteBalanceTint
 enum ZCameraBodyGeneration: Equatable, Hashable, Sendable
 extension OpenCineCameraVocabulary.ControlRefusal
 extension OpenCineCameraVocabulary.RecordInterruption
+extension OpenCineMedia.FeedIncidentConnectFailure
 func CameraAnnouncedPropertyQueue.cancel(_: PTPPropertyCode) -> ()
 func CameraAnnouncedPropertyQueue.nextBatch(limit: Swift.Int) -> [PTPPropertyCode]
 func CameraAnnouncedPropertyQueue.note(_: PTPPropertyCode) -> ()
@@ -917,6 +933,7 @@ func NativeCameraSession.afDrive() async throws -> ()
 func NativeCameraSession.afDrive(admission: NikonCommandAdmission) async throws -> ()
 func NativeCameraSession.afDriveCancel() async throws -> ()
 func NativeCameraSession.alignActiveSlotToStillsCard(_: NikonCardSlotReadout) async -> Swift.Bool
+func NativeCameraSession.capabilityScan(isRecording: Swift.Bool) async -> NikonCapabilityScanReport
 func NativeCameraSession.changeAfArea(x: Swift.UInt32, y: Swift.UInt32) async throws -> ()
 func NativeCameraSession.changeAfArea(x: Swift.UInt32, y: Swift.UInt32, admission: NikonCommandAdmission) async throws -> ()
 func NativeCameraSession.changeCameraMode(remote: Swift.Bool) async throws -> ()
@@ -1022,6 +1039,8 @@ func NikonCameraSession.snapshots() -> _Concurrency.AsyncStream<OpenCineCore.Cam
 func NikonCameraSession.submit(_: OpenCineCore.CameraCommand) -> OpenCineCore.CommandReceipt
 func NikonCameraSession.submit(_: OpenCineCore.CameraCommand, admission: NikonCommandAdmission) -> OpenCineCore.CommandReceipt
 func NikonCameraSession.writeLanded(_: OpenCineCore.OperationID, write: PTPCameraPropertyWrite, readback: Foundation.Data?) -> ()
+func NikonCapabilityScanner.nextRequest(now: Swift.Double) -> NikonCapabilityScanner.Request?
+func NikonCapabilityScanner.record(_: NikonCapabilityScanner.Answer) -> ()
 func NikonCommandAdmission.admits(_: NikonCommandOwner?) -> Swift.Bool
 func NikonCommandAdmission.perform(_: () throws -> Result)<Result> throws -> Result
 func NikonCommandAdmission.require(owner: NikonCommandOwner?) throws -> ()
@@ -1277,6 +1296,7 @@ init CameraWiFiScreenParser.Credentials(ssid: Swift.String, key: Swift.String)
 init ControlRefusal(nikonError: any Swift.Error, controlLockEngaged: Swift.Bool, dialOwned: Swift.Bool)
 init ControlRefusal(nikonResponse: PTPResponseCode, controlLockEngaged: Swift.Bool, dialOwned: Swift.Bool)
 init DiscoveredCamera(ip: Swift.String, name: Swift.String?, source: DiscoverySource, heldByDeviceName: Swift.String?)
+init FeedIncidentConnectFailure(nikonConnectError: any Swift.Error)
 init ISOPickerMode(title: Swift.String, detail: Swift.String?, options: [Swift.String], base: Swift.String, activatesAutoISO: Swift.Bool?)
 init InfrastructureSearchReport(cameras: [DiscoveredCamera], miss: InfrastructureMissReason?, occupiedHosts: [Swift.String], openPTPHosts: [Swift.String], localSubnets: [Swift.String], directedHosts: [Swift.String])
 init InfrastructureSweepTally(openCount: Swift.Int, occupiedCount: Swift.Int, timeoutCount: Swift.Int, refusedCount: Swift.Int, noRouteCount: Swift.Int, deniedCount: Swift.Int, otherCount: Swift.Int, hostsProbed: Swift.Int, occupiedHosts: [Swift.String], openHosts: [Swift.String])
@@ -1297,6 +1317,8 @@ init NikonBodyCaptureFilter()
 init NikonBodyWake.DialFailure(underlying: any Swift.Error, wakeWorthy: Swift.Bool)
 init NikonBodyWake.SilentError(deviceName: Swift.String)
 init NikonCameraSession(driver: any NikonControlDriver, serialNumber: Swift.String, recordObservationTimeout: Swift.Duration, now: () -> OpenCineCore.MonotonicInstant, onClose: (OpenCineCore.SessionCloseReason) -> Swift.Void)
+init NikonCapabilityScanReport()
+init NikonCapabilityScanner(isRecording: Swift.Bool)
 init NikonCapturePopupState(kind: NikonCapturePopupKind, title: Swift.String, subtitle: Swift.String, modes: [NikonLadderMode])
 init NikonCardSlotReadout(cards: [NikonStorageCard], primarySlot: NikonScalarPropertyDescriptor?, activeSlot: NikonScalarPropertyDescriptor?)
 init NikonCardSlotReadout(storage: [(id: Swift.UInt32, info: PTPStorageInfo)], primarySlot: NikonScalarPropertyDescriptor?, activeSlot: NikonScalarPropertyDescriptor?)
@@ -1516,6 +1538,13 @@ let NikonBodyWake.DialFailure.underlying: any Swift.Error
 let NikonBodyWake.DialFailure.wakeWorthy: Swift.Bool
 let NikonBodyWake.SilentError.deviceName: Swift.String
 let NikonCameraSession.id: OpenCineCore.CameraSessionID
+let NikonCapabilityScanDescriptor.code: Swift.UInt32
+let NikonCapabilityScanDescriptor.current: [Swift.UInt8]?
+let NikonCapabilityScanDescriptor.dataType: Swift.UInt16
+let NikonCapabilityScanDescriptor.form: NikonCapabilityScanDescriptor.Form
+let NikonCapabilityScanDescriptor.writable: Swift.Bool
+let NikonCapabilityScanner.Request.operation: PTPOperationCode
+let NikonCapabilityScanner.Request.parameters: [Swift.UInt32]
 let NikonCardSlotReadout.activeSlot: NikonScalarPropertyDescriptor?
 let NikonCardSlotReadout.cards: [NikonStorageCard]
 let NikonCardSlotReadout.primarySlot: NikonScalarPropertyDescriptor?
@@ -2058,6 +2087,7 @@ static func NikonCameraSession.durableDevice(serialNumber: Swift.String?) -> Ope
 static func NikonCameraSession.readbackMatches(_: PTPCameraPropertyWrite, _: Foundation.Data) -> Swift.Bool
 static func NikonCameraSession.setting(_: NikonControlSetting, label: Swift.String) -> OpenCineCore.SettingValue?
 static func NikonCameraSession.settingValue(for: OpenCineCore.SettingValue) -> (NikonControlSetting, Swift.String)?
+static func NikonCapabilityScanDescriptor.parse(_: Foundation.Data, code: Swift.UInt32, extended: Swift.Bool) -> NikonCapabilityScanDescriptor?
 static func NikonCapturePopupState.including(_: Swift.String?, in: [Swift.String]) -> [Swift.String]
 static func NikonCardSlotReadout.physicalSlot(storageID: Swift.UInt32) -> Swift.Int?
 static func NikonCardSlotReadout.slot(selectedBy: NikonScalarPropertyDescriptor?) -> Swift.Int?
@@ -2417,6 +2447,10 @@ static let NikonBodyWake.slot: Swift.Duration
 static let NikonCameraBatteryGauge.barCount: Swift.Int
 static let NikonCameraSession.captureProfile: OpenCineCameraVocabulary.CameraCaptureProfile
 static let NikonCameraSession.integration: OpenCineCore.IntegrationID
+static let NikonCapabilityScan.descriptorReadLimit: Swift.Int
+static let NikonCapabilityScan.descriptorTimeBudgetSeconds: Swift.Double
+static let NikonCapabilityScan.listedEnumValues: Swift.Int
+static let NikonCapabilityScan.vendorOperationListParameter: Swift.UInt32
 static let NikonCapturePopupState.codecStepsHint: Swift.String?
 static let NikonCapturePopupState.kelvinStepsHint: Swift.String?
 static let NikonDiscovery.presenceSweepInterval: Foundation.TimeInterval
@@ -2595,6 +2629,10 @@ struct NikonAppleGalleryProjectionPolicy: MonitorMediaProjectionPolicy, Sendable
 struct NikonBodyCaptureFilter: Equatable, Sendable
 struct NikonBodyWake.DialFailure: Error, Sendable
 struct NikonBodyWake.SilentError: Error, LocalizedError, Sendable
+struct NikonCapabilityScanDescriptor: Equatable, Sendable
+struct NikonCapabilityScanReport: Equatable, Sendable
+struct NikonCapabilityScanner.Request: Equatable, Sendable
+struct NikonCapabilityScanner: Sendable
 struct NikonCapturePopupState: Sendable
 struct NikonCardSlotReadout: Equatable, Sendable
 struct NikonCommandAdmission: Sendable
@@ -2779,6 +2817,21 @@ var NikonCameraBatteryGauge.powerStatus: OpenCineCore.PowerStatus
 var NikonCameraBatteryGauge.pulses: Swift.Bool
 var NikonCameraBatteryGauge.urgency: NikonCameraBatteryGauge.Urgency
 var NikonCameraSession.commandSnapshot: OpenCineCore.CameraSnapshot
+var NikonCapabilityScanDescriptor.rendered: Swift.String
+var NikonCapabilityScanReport.descriptors: [NikonCapabilityScanDescriptor]
+var NikonCapabilityScanReport.deviceVersion: Swift.String?
+var NikonCapabilityScanReport.listsMTPOperations: Swift.Bool
+var NikonCapabilityScanReport.liveViewCompressedSize: Swift.UInt32?
+var NikonCapabilityScanReport.model: Swift.String?
+var NikonCapabilityScanReport.operations: [Swift.UInt16]
+var NikonCapabilityScanReport.refusals: [Swift.UInt32 : PTPResponseCode]
+var NikonCapabilityScanReport.rendered: Swift.String
+var NikonCapabilityScanReport.standardProperties: [Swift.UInt16]
+var NikonCapabilityScanReport.stop: NikonCapabilityScan.Stop?
+var NikonCapabilityScanReport.unread: Swift.Int
+var NikonCapabilityScanReport.vendorOperations: [Swift.UInt32]?
+var NikonCapabilityScanReport.vendorProperties: [Swift.UInt32]?
+var NikonCapabilityScanner.report: NikonCapabilityScanReport
 var NikonCapturePopupState.activeCodecDepth: Swift.Int?
 var NikonCapturePopupState.allowsManualISO: Swift.Bool
 var NikonCapturePopupState.autoISO: Swift.Bool
