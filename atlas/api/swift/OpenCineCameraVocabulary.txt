@@ -1442,6 +1442,7 @@ var CaptureCodecColorChoices.showsCodec: Swift.Bool
 var CaptureCodecColorChoices.showsColor: Swift.Bool
 var CaptureCodecColorChoices.title: Swift.String
 var CaptureCodecColorReadout.popup: CaptureCodecColorPopup
+var CaptureLadder.toggledValue: Swift.String?
 var CaptureLock.freezesSheet: Swift.Bool
 var CaptureNativeISOCapabilities.ceiling: Swift.Bool?
 var CaptureNativeISOCapabilities.hop: Swift.Bool?
