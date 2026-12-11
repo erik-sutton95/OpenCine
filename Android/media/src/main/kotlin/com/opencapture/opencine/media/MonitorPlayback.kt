@@ -16,6 +16,8 @@ public data class MonitorPlaybackItem(
 public data class MonitorPlaybackMetadata(
     public val duration: Double? = null, public val width: Double? = null, public val height: Double? = null,
     public val conform: MonitorConformPreview.Source = MonitorConformPreview.Source(),
+    /** The video track's codec ([MonitorVideoCodec]), for the clip details; null when unread. */
+    public val codec: String? = null,
 )
 /** Observed native transport, separate from the operator's requested play state. */
 public enum class MonitorPlaybackTransportState { PAUSED, WAITING, PLAYING }

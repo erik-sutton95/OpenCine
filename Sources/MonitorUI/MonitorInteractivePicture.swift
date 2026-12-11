@@ -23,6 +23,7 @@ public struct MonitorInteractivePicture<Source: Hashable, Picture: View>: View {
     private let enabled: Bool
     private let focus: MonitorPictureFocusInteraction?
     private let swipe: ((MonitorPlaybackChromeSwipe) -> Void)?
+    private let pageSwipe: ((MonitorPhotoPageSwipe) -> Void)?
     private let picture: (CGFloat) -> Picture
     private let pictureOverlay: ((MonitorPlaybackZoom) -> AnyView)?
     /// The canvas the picture may cover once zoomed, and the picture's unzoomed frame in it.
@@ -60,6 +61,7 @@ public struct MonitorInteractivePicture<Source: Hashable, Picture: View>: View {
         @ViewBuilder picture: @escaping (CGFloat) -> Picture) {
         self.source = source; self.size = size; self.enabled = enabled
         self.focus = focus; self.swipe = swipe; self.picture = picture
+        pageSwipe = nil
         self.presentationScale = presentationScale
         self.pictureOverlay = pictureOverlay
         stage = nil; pictureLabel = nil
@@ -71,12 +73,14 @@ public struct MonitorInteractivePicture<Source: Hashable, Picture: View>: View {
     /// canvas edge (never beyond), pinch and pan answer anywhere on the canvas, and the picture's
     /// edge pans to the canvas edge. The view fills `canvas`; `picture` is laid out at `feed` size.
     /// With an `accessibilityLabel` the picture is one element that zooms by its actions too.
+    /// `pageSwipe` hears a sideways swipe made at 1x (``MonitorPhotoPageSwipe``).
     public init(source: Source, canvas: CGSize, feed: CGRect,
         maximumZoom: CGFloat = MonitorPlaybackZoom.maxScale, enabled: Bool = true,
         swipe: ((MonitorPlaybackChromeSwipe) -> Void)? = nil, accessibilityLabel: String? = nil,
+        pageSwipe: ((MonitorPhotoPageSwipe) -> Void)? = nil,
         @ViewBuilder picture: @escaping (CGFloat) -> Picture) {
         self.source = source; self.size = canvas; self.enabled = enabled
-        self.focus = nil; self.swipe = swipe; self.picture = picture
+        self.focus = nil; self.swipe = swipe; self.picture = picture; self.pageSwipe = pageSwipe
         presentationScale = CGSize(width: 1, height: 1)
         stage = (canvas, feed); pictureLabel = accessibilityLabel
         pictureOverlay = nil
@@ -182,7 +186,10 @@ public struct MonitorInteractivePicture<Source: Hashable, Picture: View>: View {
                         size: size, picture: bounded)
                     zoom.endPan(size: size, picture: bounded)
                 } else {
-                    swipe?(MonitorPlaybackChromeSwipe.classify(dx: Double(value.translation.width), dy: Double(value.translation.height)))
+                    let dx = Double(value.translation.width), dy = Double(value.translation.height)
+                    swipe?(MonitorPlaybackChromeSwipe.classify(dx: dx, dy: dy))
+                    let page = MonitorPhotoPageSwipe.classify(dx: dx, dy: dy)
+                    if page != .none { pageSwipe?(page) }
                 }
             }
         return magnify.simultaneously(with: drag)
