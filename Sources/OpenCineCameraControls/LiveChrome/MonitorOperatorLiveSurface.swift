@@ -153,17 +153,20 @@ public struct MonitorOperatorLiveStatus<Key: Hashable, Section: Hashable> {
 }
 
 /// How this source records. Photo mode releases through the native shutter view; a source
-/// without a local control binding forwards record to `external`.
+/// without a local control binding forwards record to `external`. `blockedReason` is the camera's
+/// reason a start would fail now (a `RecordBlock` notice): it dims the record control without
+/// refusing the press.
 @MainActor public struct MonitorOperatorRecordSource {
     public let photo: Bool
     public let confirm: Bool
     public let busy: Bool
     public let openMode: (() -> Void)?
     public let external: MonitorOperatorExternalRecordSource?
+    public let blockedReason: String?
     public init(photo: Bool, confirm: Bool, busy: Bool, openMode: (() -> Void)?,
-        external: MonitorOperatorExternalRecordSource?) {
+        external: MonitorOperatorExternalRecordSource?, blockedReason: String? = nil) {
         self.photo = photo; self.confirm = confirm; self.busy = busy
-        self.openMode = openMode; self.external = external
+        self.openMode = openMode; self.external = external; self.blockedReason = blockedReason
     }
 }
 
@@ -1029,7 +1032,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 else { MonitorCaptureButton(control: control, diameter: layout.record.width, enabled: admitted, busy: !recordEnabled,
                     confirm: facts.record.confirm, haptics: host.hapticsEnabled,
                     openMode: facts.record.openMode.map { action in { if admitted && recordEnabled { action() } } },
-                    pressSignal: recordPress) }
+                    pressSignal: recordPress, blockedReason: facts.record.blockedReason) }
             }.modifier(ChromeEditableModifier<Host>(section: .railRecord, mode: editing))
         } display: {
             MonitorDisplayButton(selectedIndex: index, modeCount: modes.count,
@@ -1317,7 +1320,8 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
         Group {
             if recovering { capsule("Reconnecting", size: 11).position(x: layout.onFeed.midX, y: y) }
             if let note, !note.isEmpty, !recovering {
-                capsule(note, size: 12).opacity(ControlHud.toastOpacity).position(x: layout.onFeed.midX, y: y)
+                capsule(note, size: 12, tint: Self.tint(NoticeSeverity(notice: note)))
+                    .opacity(ControlHud.toastOpacity).position(x: layout.onFeed.midX, y: y)
                     .transition(.opacity).accessibilityIdentifier("monitor.note")
             }
         }.animation(.easeOut(duration: 0.18), value: note).animation(.easeOut(duration: 0.18), value: y)
@@ -1329,10 +1333,22 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
                 note = nil
             }
     }
-    private func capsule(_ text: String, size: CGFloat) -> some View {
+    /// A refused setting reads amber and a start that failed or a take that stopped red, so the
+    /// operator tells them apart without reading (Kotlin `OperatorToast`).
+    private static func tint(_ severity: NoticeSeverity) -> Color? {
+        switch severity {
+        case .neutral: nil
+        case .warning: Palette.amber
+        case .failure: Palette.rec
+        }
+    }
+    private func capsule(_ text: String, size: CGFloat, tint: Color? = nil) -> some View {
         Text(text).font(MonitorTheme.font(size, weight: .semibold)).foregroundStyle(Palette.text.opacity(0.92))
             .padding(.horizontal, size == 11 ? 10 : 12).padding(.vertical, size == 11 ? 4 : 6)
-            .liveChromeGlass(in: Capsule()).zIndex(3).allowsHitTesting(false)
+            .background { if let tint { Capsule().fill(tint.opacity(0.32)) } }
+            .liveChromeGlass(in: Capsule())
+            .overlay { if let tint { Capsule().strokeBorder(tint.opacity(0.9), lineWidth: 1) } }
+            .zIndex(3).allowsHitTesting(false)
     }
 }
 

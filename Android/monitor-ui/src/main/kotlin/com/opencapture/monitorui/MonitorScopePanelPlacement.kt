@@ -108,6 +108,16 @@ object MonitorScopePanelMath {
 
     fun clampedScale(value: Double): Double = value.coerceIn(SCALE_MIN, SCALE_MAX)
 
+    /** The scale a double-tap returns a scope to (#469). Android has no automatic size. */
+    const val DEFAULT_SCALE = 1.0
+
+    /**
+     * Pinch size (#469): the size at the pinch's start times the fingers' span ratio, kept in the
+     * corner grip's range. A span ratio that is not a finite positive number keeps the start size.
+     */
+    fun pinchedScale(start: Double, spanRatio: Float): Double =
+        if (!spanRatio.isFinite() || spanRatio <= 0f) clampedScale(start) else clampedScale(start * spanRatio)
+
     fun panelSize(base: MonitorScopeSize, scale: Double): MonitorScopeSize {
         val clamped = clampedScale(scale)
         return MonitorScopeSize(round(base.width * clamped.toFloat()), round(base.height * clamped.toFloat()))
