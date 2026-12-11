@@ -2833,6 +2833,7 @@ public final class com/opencapture/opencine/media/MonitorLUTCube {
 	public final fun getRgba ()[B
 	public final fun getSize ()I
 	public final fun map (FFF)Lkotlin/Triple;
+	public final fun toRGB ()[F
 }
 
 public final class com/opencapture/opencine/media/MonitorLUTCube$Companion {
