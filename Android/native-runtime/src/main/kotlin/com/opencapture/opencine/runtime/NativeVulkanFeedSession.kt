@@ -591,7 +591,7 @@ class NativeVulkanFeedSession(
                     runCatching {
                         val pm =
                             appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
-                        ScopeSampler.thermalMultiplier(pm.currentThermalStatus)
+                        ScopeSampler.thermalMultiplier(pm.currentThermalStatus, pm.isPowerSaveMode)
                     }.getOrDefault(1.0)
                 val intervalNs = policy.tapIntervalNs(thermal, backdrop?.hasDemand(this) == true)
                 scopeIntervalNs = policy.minIntervalNs(thermal)
