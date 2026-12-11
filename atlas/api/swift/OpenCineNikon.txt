@@ -707,6 +707,7 @@ enum NikonMonitorRelayProtocol
 enum NikonMonitorRelayProtocol.FrameCodec
 enum NikonMonitorRelayProtocol.Kind: Equatable, Hashable, RawRepresentable, Sendable
 enum NikonMonitorRuntime.PreviewEvent: Sendable
+enum NikonMovieAperture
 enum NikonMovieTone: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum NikonMovieToneCapability
 enum NikonMulticamPolicy
@@ -1256,7 +1257,7 @@ init PTPCameraCodecFamily(label: Swift.String, depths: [PTPCameraFileTypeMode])
 init PTPCameraFileTypeMode(raw: Swift.UInt32, label: Swift.String)
 init PTPCameraPropertySnapshot(iso: Swift.UInt32?, baseISO: Swift.String?, isoAuto: Swift.Bool?, exposureMode: Swift.String?, shutterMode: ShutterDisplayMode?, shutterLocked: Swift.Bool?, shutterSpeed: Swift.String?, shutterAngle: Swift.String?, fNumber: Swift.String?, wbMode: Swift.String?, stillWBMode: Swift.String?, wbKelvin: Swift.UInt16?, resolution: Swift.String?, fps: Swift.Int?, rawScreenSize: Swift.UInt64?, fileType: Swift.String?, batteryPercent: Swift.Int?, onExternalPower: Swift.Bool?, warningRaw: Swift.UInt8?, focalLength: Swift.String?, focalMinX100: Swift.UInt32?, focalMaxX100: Swift.UInt32?, apertureMinX100: Swift.UInt16?, focusMode: Swift.String?, stillFocusMode: Swift.String?, focusArea: Swift.String?, focusSubject: Swift.String?, microphoneSensitivity: Swift.String?, microphoneLevel: Swift.String?, windNoiseReduction: Swift.String?, inputAttenuator: Swift.String?, audioInput: Swift.String?, audioSensitivity: Swift.String?, audio32BitFloat: Swift.String?, vibrationReduction: Swift.String?, electronicVR: Swift.String?, gridDisplay: Swift.String?, captureSelector: CameraCaptureSelector?, stillCaptureMode: Swift.String?, imageSize: Swift.String?, compression: Swift.String?, meteringMode: Swift.String?, flashMode: Swift.String?, exposureBias: Swift.String?, shotsRemaining: Swift.Int?, imageArea: StillImageArea?, rawCompression: Swift.String?, userModeProgram: Swift.String?, pictureControl: Swift.String?, stillToneMode: Swift.String?, evIndicatorSixths: Swift.Int?, evIndicatorLit: Swift.Bool?, movieTones: [PTPPropertyCode : NikonMovieTone], stillsCardShots: Swift.Int?)
 init PTPCameraPropertyWrite(property: PTPPropertyCode, data: Foundation.Data)
-init PTPCameraScreenSize(width: Swift.Int, height: Swift.Int, fps: Swift.Int)
+init PTPCameraScreenSize(width: Swift.Int, height: Swift.Int, fps: Swift.Int, slowMotionFactor: Swift.Int?)
 init PTPCameraScreenSizeMode(raw: Swift.UInt64, label: Swift.String)
 init PTPDeviceInfo(data: Foundation.Data) throws
 init PTPEvent(eventCode: Swift.UInt16, parameters: [Swift.UInt32])
@@ -1538,6 +1539,7 @@ let NikonMonitorRelayState.values: [NikonMonitorRelayState.Value]
 let NikonMultiviewLink.repairDeadline: Swift.Duration
 let NikonRecordingFormatPresentation.frameRate: Swift.String
 let NikonRecordingFormatPresentation.imageArea: Swift.String?
+let NikonRecordingFormatPresentation.pixelSize: Swift.String
 let NikonRecordingFormatPresentation.resolution: Swift.String
 let NikonRecordingFormatPresentation.token: Swift.String
 let NikonScalarPropertyDescriptor.currentValue: [Swift.UInt8]
@@ -1637,6 +1639,7 @@ let PTPCameraPropertyWrite.data: Foundation.Data
 let PTPCameraPropertyWrite.property: PTPPropertyCode
 let PTPCameraScreenSize.fps: Swift.Int
 let PTPCameraScreenSize.height: Swift.Int
+let PTPCameraScreenSize.slowMotionFactor: Swift.Int?
 let PTPCameraScreenSize.width: Swift.Int
 let PTPCameraScreenSizeMode.label: Swift.String
 let PTPCameraScreenSizeMode.raw: Swift.UInt64
@@ -1922,6 +1925,7 @@ static func NikonMediaResolutionBucket.classify(filename: Swift.String, pixelWid
 static func NikonMediaResolutionBucket.from(pixelWidth: Swift.UInt32) -> NikonMediaResolutionBucket?
 static func NikonMediaResolutionBucket.fromFilename(_: Swift.String) -> NikonMediaResolutionBucket?
 static func NikonMonitorRelayState.==(_: NikonMonitorRelayState, _: NikonMonitorRelayState) -> Swift.Bool
+static func NikonMovieAperture.isCameraOwned(exposureMode: Swift.String?, userModeProgram: Swift.String?) -> Swift.Bool
 static func NikonMovieToneCapability.codecColorChoices(codecs: [PTPCameraFileTypeMode], fileType: Swift.UInt32?, offered: [NikonMovieTone], current: NikonMovieTone?) -> OpenCineCameraVocabulary.CaptureCodecColorChoices
 static func NikonMovieToneCapability.fixedTone(forFileType: Swift.UInt32) -> NikonMovieTone?
 static func NikonMovieToneCapability.raw(for: NikonMovieTone) -> Swift.UInt8?
@@ -2010,6 +2014,7 @@ static func PTPCameraPropertyDecoders.ptpStringData(_: Swift.String) -> Foundati
 static func PTPCameraPropertyDecoders.rawCompression(_: Swift.UInt8) -> Swift.String
 static func PTPCameraPropertyDecoders.rawCompressionCode(for: Swift.String) -> Swift.UInt8?
 static func PTPCameraPropertyDecoders.screenSize(_: Swift.UInt64) -> PTPCameraScreenSize
+static func PTPCameraPropertyDecoders.screenSizeMode(raw: Swift.UInt64) -> PTPCameraScreenSizeMode?
 static func PTPCameraPropertyDecoders.screenSizeModes(fromDescriptor: Foundation.Data) -> [PTPCameraScreenSizeMode]
 static func PTPCameraPropertyDecoders.shutterAngle(_: Swift.Int32) -> Swift.String
 static func PTPCameraPropertyDecoders.shutterMode(_: Swift.UInt8) -> ShutterDisplayMode
@@ -2227,6 +2232,7 @@ static let NikonMonitorRelayProtocol.servedCameraTXTKey: Swift.String
 static let NikonMonitorRelayProtocol.serviceType: Swift.String
 static let NikonMonitorRelayProtocol.version: Swift.Int
 static let NikonMonitorRelayProtocol.watchableTXTKey: Swift.String
+static let NikonMovieAperture.cameraOwnedReason: Swift.String
 static let NikonMovieToneCapability.toneProperties: [PTPPropertyCode]
 static let NikonMultiview.policy: OpenCineCore.MultiviewCameraPolicy<NikonMultiviewCamera>
 static let NikonMultiviewCopy.couldNotRestore: Swift.String
@@ -2679,6 +2685,9 @@ var PTPCameraPropertySnapshot.stillQualityCompactLabel: Swift.String?
 var PTPCameraPropertySnapshot.stillSizeCompactLabel: Swift.String?
 var PTPCameraPropertySnapshot.warningStatus: CameraWarningStatus
 var PTPCameraScreenSize.label: Swift.String
+var PTPCameraScreenSize.modeLabel: Swift.String
+var PTPCameraScreenSize.pixelSize: Swift.String
+var PTPCameraScreenSize.rateLabel: Swift.String
 var PTPDeviceInfoError.errorDescription: Swift.String?
 var PTPEvent.changedPropertyCode: PTPPropertyCode?
 var PTPEvent.inferredRecordState: RecordState?

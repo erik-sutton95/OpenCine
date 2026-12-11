@@ -755,6 +755,7 @@ public final class com/opencapture/opencine/vocabulary/CaptureLadder {
 	public final fun getCurrent ()Ljava/lang/String;
 	public final fun getLock ()Lcom/opencapture/opencine/vocabulary/CaptureLock;
 	public final fun getMarked ()Ljava/util/Set;
+	public final fun getToggledValue ()Ljava/lang/String;
 	public final fun getValues ()Ljava/util/List;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
