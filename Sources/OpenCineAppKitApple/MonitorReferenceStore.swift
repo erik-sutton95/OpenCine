@@ -1,5 +1,6 @@
 #if os(iOS)
     import Foundation
+    import MonitorPresentation
     import Observation
     import UIKit
 
@@ -31,10 +32,14 @@
         public var splitOpacity = 1.0
         public var divider = 0.5
         public var referenceOnRight = false
+        /// Seconds each side of the A/B blink shows, 0.1 to 10 (`MonitorReferenceBlink`).
+        public var blinkInterval = MonitorReferenceBlink.standard
 
         public enum Mode: String, CaseIterable, Hashable {
             case blend = "Blend"
             case split = "Split"
+            /// The reference and the live picture take turns every `blinkInterval` (issue #466).
+            case blink = "Blink"
         }
 
         @ObservationIgnored private let file: URL

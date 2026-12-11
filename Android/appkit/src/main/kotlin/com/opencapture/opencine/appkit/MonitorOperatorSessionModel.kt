@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.opencapture.monitorui.settings.MonitorSettingsTab
+import com.opencapture.opencine.media.MonitorRotationOverride
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,6 +38,55 @@ public class MonitorOperatorSessionModel(
     public var command: MonitorDisplayChrome
         get() = commandValue
         set(value) { commandValue = value; preferences.command = value }
+    private var recordingBorderValue by mutableStateOf(preferences.recordingBorder)
+    /**
+     * The REC border around the screen while recording, in every DISP mode. On by default; it is stored only
+     * by an app that offers the switch ([offersRecordingBorderSwitch]).
+     */
+    public var recordingBorder: Boolean
+        get() = recordingBorderValue
+        set(value) { recordingBorderValue = value; preferences.recordingBorder = value }
+    /** Whether Settings > Display offers the REC border switch. */
+    public val offersRecordingBorderSwitch: Boolean get() = preferences.offersRecordingBorder
+    private var touchFocusValue by mutableStateOf(preferences.touchFocus)
+    /**
+     * Tap-to-focus on the picture (the tray's AF chip). Off, picture touches never move or lock the AF
+     * point while every other control stays usable. On by default; stored only by an app that offers the
+     * switch ([offersTouchFocusSwitch]).
+     */
+    public var touchFocus: Boolean
+        get() = touchFocusValue
+        set(value) { touchFocusValue = value; preferences.touchFocus = value }
+    /** Whether the live tray offers the AF chip. */
+    public val offersTouchFocusSwitch: Boolean get() = preferences.offersTouchFocus
+    private var deviceBatteryValue by mutableStateOf(preferences.deviceBattery)
+    /**
+     * The phone's or tablet's own battery chip beside the camera's, in every DISP mode that shows the
+     * batteries. On by default; stored only by an app that offers the switch.
+     */
+    public var deviceBattery: Boolean
+        get() = deviceBatteryValue
+        set(value) { deviceBatteryValue = value; preferences.deviceBattery = value }
+    /** Whether Settings > Display offers the device battery switch. */
+    public val offersDeviceBatterySwitch: Boolean get() = preferences.offersDeviceBattery
+    private var feedRotationValue by mutableStateOf(preferences.feedRotation)
+    /**
+     * The live picture's rotation override (the tray's TURN chip, #468): Auto follows the camera's
+     * orientation report, a held turn locks the picture whatever the camera says. The host draws it (and
+     * maps tap focus and punch-in through it). Stored only by an app that offers the chip; Auto otherwise.
+     */
+    public var feedRotation: MonitorRotationOverride
+        get() = feedRotationValue
+        set(value) { feedRotationValue = value; preferences.feedRotation = value }
+    /** Whether the live tray offers the TURN chip. */
+    public val offersFeedRotationSwitch: Boolean get() = preferences.offersFeedRotation
+    /**
+     * The rotation lock (the tray's ROT chip): holds the screen's turn without locking any control. It
+     * lasts the app run, across monitors, and is never stored.
+     */
+    public var rotationLocked: Boolean by mutableStateOf(false)
+    /** Whether the live surface holds the screen's rotation: the rotation lock, or the interface lock. */
+    public val holdsRotation: Boolean get() = rotationLocked || locked
     /**
      * The one landing-tab rule (A2-84): Settings opens on the tab the operator last chose in this app
      * run, Link at first, whichever entry opens it (home, the monitor, a cover rehost). Only the chrome

@@ -30,4 +30,13 @@ import Testing
         #expect(availability.cameraSettingsSlot(selected: 3, occupiedSlots: [0, 1, 2]) == 1)
         #expect(availability.pictureLUTSlot(selected: 0, occupiedSlots: [0, 1, 2]) == 2)
     }
+
+    @Test func falseColorAndAudioNeedACameraThatHasThemWhileGuidesAlwaysShow() {
+        let tools: [MultiviewTool] = [.falseColor, .audio, .guides]
+        #expect(MultiviewToolAvailability().offeredTools(from: tools, occupiedSlots: [0]) == [.guides])
+        let mixed = MultiviewToolAvailability(falseColorSlots: [1], audioSlots: [0])
+        #expect(mixed.offeredTools(from: tools, occupiedSlots: [0]) == [.audio, .guides])
+        #expect(mixed.offeredTools(from: tools, occupiedSlots: [0, 1]) == tools)
+        #expect(mixed.offeredTools(from: tools, occupiedSlots: [2]) == [.guides], "a gone camera offers nothing")
+    }
 }

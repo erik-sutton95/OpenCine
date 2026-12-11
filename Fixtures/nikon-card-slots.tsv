@@ -1,0 +1,33 @@
+# Golden vectors for the Nikon card slot readout (`NikonCardSlots`), read by both shells.
+#
+# Swift owns them in `Sources/OpenCineNikon/NikonCardSlots.swift`; Kotlin re-implements them in
+# `Android/nikon/.../NikonCardSlots.kt`. `NikonCardSlotsVectorTests` (Swift) and
+# `NikonCardSlotsVectorTest` (Kotlin) both read this file.
+#
+# MovieRecordDestination (0xD0A3, UINT8) is 1 for slot 1 and 2 for slot 2 (Nikon MTP spec, ZR).
+# No property says CFexpress or SD, so the readout names slots, never card types. Each card shows
+# its free space in the shared storage form; the slot the body records video to is marked "*".
+# A tap may switch slots only with cards in both slots, a known slot, the body in standby (it
+# refuses the write while recording) and a settable property; the readback then decides.
+#
+# Rows (tab separated; "-" is an absent value):
+#   raw     <byte>  <slot>
+#   label   <text>  <byte>
+#   slots   <slot:freeBytes,...>  <active slot>  <recording 0|1>  <settable 0|1>  <cards>  <switch to>
+raw	1	1
+raw	2	2
+raw	0	-
+raw	3	-
+label	Slot 1	1
+label	Slot 2	2
+label	slot 2	2
+label	Slot 3	-
+label	2	-
+slots	1:904750000000,2:120000000000	1	0	1	1*:905GB 2:120GB	2
+slots	1:904750000000,2:120000000000	2	0	1	1:905GB 2*:120GB	1
+slots	1:904750000000,2:120000000000	1	1	1	1*:905GB 2:120GB	-
+slots	1:904750000000,2:120000000000	1	0	0	1*:905GB 2:120GB	-
+slots	1:904750000000,2:120000000000	-	0	1	1:905GB 2:120GB	-
+slots	1:904750000000	2	0	1	1:905GB	-
+slots	2:0	2	0	1	2*:0B	-
+slots	-	1	0	1	-	-

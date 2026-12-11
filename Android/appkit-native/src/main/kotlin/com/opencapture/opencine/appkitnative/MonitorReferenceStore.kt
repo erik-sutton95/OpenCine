@@ -8,6 +8,7 @@ import android.util.AtomicFile
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.opencapture.monitorui.MonitorReferenceBlink
 import com.opencapture.monitorui.MonitorReferenceMode
 import com.opencapture.monitorui.MonitorReferenceSide
 import com.opencapture.opencine.runtime.MonitorReferenceFrame
@@ -42,6 +43,8 @@ class MonitorReferenceStore(context: Context) {
     var splitOpacity: Float by mutableStateOf(1f)
     var split: Float by mutableStateOf(0.5f)
     var splitSide: MonitorReferenceSide by mutableStateOf(MonitorReferenceSide.LEFT)
+    /** Seconds each side of the A/B blink shows, 0.1 to 10 ([MonitorReferenceBlink]). */
+    var blinkInterval: Double by mutableStateOf(MonitorReferenceBlink.STANDARD)
     var isBusy: Boolean by mutableStateOf(false)
         private set
 

@@ -158,3 +158,88 @@ final class FeedIncidentRuntimeSourceTests: XCTestCase {
 private extension Array {
     var single: Element? { count == 1 ? first : nil }
 }
+
+/// A failed connect attempt as an incident: its own finalized bundle, never a feed session.
+final class FeedIncidentConnectFailureTests: XCTestCase {
+    func testAFailedConnectIsOneFinalizedIncidentWithItsClassAndNoSessionSummary() throws {
+        let (runtime, root, queue) = try Self.runtime(clock: { 5 })
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        runtime.recordConnectFailure(cameraFamily: "nikon-z", failure: .timeout)
+        queue.sync {}
+
+        let bundle = try XCTUnwrap(FeedIncidentStore(directory: root, product: "test").loadAll().first)
+        XCTAssertEqual(bundle.header.kind, .connectFailed)
+        XCTAssertEqual(bundle.header.failingStage, .packet)
+        XCTAssertEqual(bundle.header.outcome, .exhausted)
+        XCTAssertEqual(bundle.header.errorClass, "timeout")
+        XCTAssertEqual(bundle.header.cameraFamily, "nikon-z")
+        XCTAssertTrue(ReliabilityReporting.isFinalized(bundle))
+        XCTAssertNotNil(ReliabilityReportingPrivacy.validatedEnvelope(from: bundle))
+        XCTAssertTrue(FeedSessionSummaryStore.load(root: root).isEmpty)
+    }
+
+    func testARetryLoopReportsOncePerClassPerInterval() throws {
+        let now = LockedTime(5)
+        let (runtime, root, queue) = try Self.runtime(clock: { now.value })
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        runtime.recordConnectFailure(cameraFamily: "nikon-z", failure: .cameraSilent)
+        now.value = 65
+        runtime.recordConnectFailure(cameraFamily: "nikon-z", failure: .cameraSilent)
+        runtime.recordConnectFailure(cameraFamily: "nikon-z", failure: .busy)
+        now.value = 5 + FeedIncidentRuntime.connectFailureInterval
+        runtime.recordConnectFailure(cameraFamily: "nikon-z", failure: .cameraSilent)
+        queue.sync {}
+
+        let classes = FeedIncidentStore(directory: root, product: "test").loadAll()
+            .compactMap(\.header.errorClass).sorted()
+        XCTAssertEqual(classes, ["busy", "cameraSilent", "cameraSilent"])
+    }
+
+    func testAFailedConnectLeavesTheLiveSessionAlone() throws {
+        let (runtime, root, queue) = try Self.runtime(clock: { 5 })
+        defer { try? FileManager.default.removeItem(at: root) }
+        let live = runtime.beginBoundSession(
+            .init(sessionID: "30000000-0000-4000-8000-000000000001", appVersion: "1",
+                appBuild: "1", sourceRevision: "test", osName: "simulated", osVersion: "1",
+                hardwareClass: "test", cameraFamily: "test", testSource: .manual))
+
+        runtime.recordConnectFailure(cameraFamily: "nikon-z", failure: .refused)
+        queue.sync {}
+
+        XCTAssertTrue(live.isCurrent)
+        let summaries = FeedSessionSummaryStore.load(root: root)
+        XCTAssertEqual(summaries.map(\.outcome), ["live"])
+    }
+
+    private static func runtime(clock: @escaping @Sendable () -> TimeInterval) throws
+        -> (FeedIncidentRuntime, URL, DispatchQueue)
+    {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let defaults = UserDefaults(suiteName: "test.connect-failure.\(UUID().uuidString)")!
+        let reporting = ReliabilityReporting(host: TestDiagnostics.host,
+            consent: ReliabilityReportingConsent(defaults: defaults),
+            dsn: ReliabilityReportingDSN { [] },
+            gate: ReliabilityReportingGate(cameraIPv4Prefix: "192.0.2."),
+            origin: FeedIncidentOrigin(derivesTestSource: false, verification: false,
+                buildIdentity: nil, injectionActivated: { false }), sink: RecordingSink())
+        let queue = DispatchQueue(label: "test.connect-failure.writer")
+        return (
+            FeedIncidentRuntime(reporting: reporting, directory: root, writerQueue: queue, clock: clock),
+            root, queue
+        )
+    }
+}
+
+// SAFETY: `stored` is only touched under `lock`.
+private final class LockedTime: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: TimeInterval
+    init(_ value: TimeInterval) { stored = value }
+    var value: TimeInterval {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
+    }
+}

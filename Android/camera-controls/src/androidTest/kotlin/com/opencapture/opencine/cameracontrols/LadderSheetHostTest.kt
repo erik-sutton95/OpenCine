@@ -11,6 +11,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.opencapture.opencine.vocabulary.CaptureLadder
+import com.opencapture.opencine.vocabulary.CaptureTint
 import com.opencapture.opencine.vocabulary.LadderSheetPresentation
 import com.opencapture.opencine.vocabulary.LadderTab
 import com.opencapture.opencine.vocabulary.LadderWrite
@@ -69,6 +70,36 @@ class LadderSheetHostTest {
             }
             node("400")
             scenario.onActivity { assertEquals("Later report must not replay the edit", 1, writes.size) }
+        }
+    }
+
+    @Test fun tintResetWritesNeutralOnceAndRestsAtNeutral() {
+        var tint by mutableStateOf(CaptureTint(greenMagenta = 2, amberBlue = 2, range = -6..6))
+        val writes = mutableListOf<LadderWrite<String>>()
+        val click = AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK.id
+        ActivityScenario.launch(GalleryOpeningTestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContent {
+                    LadderSheet(
+                        LadderSheetPresentation("WB", "White balance", listOf(
+                            LadderTab("Tint", "tint", CaptureLadder(null, emptyList()), tint = tint))),
+                        enabled = true,
+                        onWrite = { writes += it },
+                        onClose = {}, chromeless = true,
+                        tintLabel = { if (it.greenMagenta == 0 && (it.amberBlue ?: 0) == 0) "Neutral" else "A1 · G0.5" },
+                    )
+                }
+            }
+            assertTrue(node("Reset tint to neutral", click).performAction(click))
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            scenario.onActivity {
+                assertEquals(listOf(LadderWrite("tint", "Neutral")), writes)
+                tint = CaptureTint(greenMagenta = 0, amberBlue = 0, range = -6..6)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            node("Reset tint to neutral").performAction(click)
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            scenario.onActivity { assertEquals("Reset at neutral has nothing to send", 1, writes.size) }
         }
     }
 

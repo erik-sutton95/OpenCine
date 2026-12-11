@@ -11,7 +11,14 @@ public class RelayWireProfile(
     public val jpegCodec: Int? = null,
     public val hevcCodec: Int = 1,
     public val acceptsPeerCodecDeclaration: Boolean = false,
-    messageKinds: Set<Int> = setOf(0x01, 0x02, 0x03, 0x04, 0x05, 0x10, 0x11, 0x12),
+    messageKinds: Set<Int> = CORE_MESSAGE_KINDS,
+    /**
+     * Additive features inside one [version]. Both sides declare it in their hello (absent means
+     * 0) and a host sends a revision-gated message only to peers that declared at least that
+     * revision, so an older peer, whose framing treats an unknown kind as desync, never receives
+     * one. The deployed exact-[version] match stays unchanged.
+     */
+    public val revision: Int = 0,
 ) {
     public val messageKinds: Set<Int> = messageKinds.toSet()
 
@@ -19,9 +26,22 @@ public class RelayWireProfile(
         require(maximumPayloadBytes >= 0 && maximumPayloadBytes < Int.MAX_VALUE - 4)
         require(this.messageKinds.all { it in 0..255 })
         require(presenceTcpPort == null || presenceTcpPort in 1..65535)
+        require(revision >= 0)
     }
 
+    /** The hello `revision` this side declares: null at revision 0, keeping original hello bytes. */
+    public val declaredRevision: Int? get() = revision.takeIf { it > 0 }
+
+    /** Whether [kind] is a listed extension message rather than one of the core kinds. */
+    public fun isExtensionKind(kind: Int): Boolean = kind in messageKinds && kind !in CORE_MESSAGE_KINDS
+
     public companion object {
+        /**
+         * The kinds every deployed relay wire shares: hello, state, frame, control token, join
+         * refusal, control request/release and command. Any other listed kind is an extension.
+         */
+        public val CORE_MESSAGE_KINDS: Set<Int> = setOf(0x01, 0x02, 0x03, 0x04, 0x05, 0x10, 0x11, 0x12)
+
         /** Original shared monitor protocol, unchanged. */
         public val SHARED_MONITOR: RelayWireProfile =
             RelayWireProfile(
@@ -47,8 +67,16 @@ public data class RelayPeerHello(
     public val passcode: String? = null,
     public val codecs: List<String>? = null,
     public val watcherID: String? = null,
+    /**
+     * The sender's [RelayWireProfile.revision]. Null, including every hello from before the
+     * field, means revision 0: that peer receives no revision-gated message.
+     */
+    public val revision: Int? = null,
 ) {
     public val acceptsHevc: Boolean get() = codecs?.contains("hevc") ?: true
+
+    /** The revision this peer declared; 0 when it sent none. */
+    public val declaredRevision: Int get() = maxOf(revision ?: 0, 0)
 }
 
 /** Only video reference-chain facts cross into common frame delivery policy. */

@@ -13,6 +13,8 @@
         public var scanning: Bool
         public var busy: Bool
         public var safeArea: EdgeInsets
+        /// One line under the title naming what the phone sees (`CamerasPageStatus`); nil hides it.
+        public var status: CamerasPageStatus?
         public var onConnect: (String) -> Void
         public var onPair: (String?) -> Void
         public var onCancel: () -> Void
@@ -36,7 +38,7 @@
         public init(
             brandName: String, paired: [CameraListItem], nearby: [CameraListItem],
             nearbyNote: String = "announcing over Bluetooth", scanning: Bool, busy: Bool,
-            safeArea: EdgeInsets = EdgeInsets(),
+            safeArea: EdgeInsets = EdgeInsets(), status: CamerasPageStatus? = nil,
             onConnect: @escaping (String) -> Void, onPair: @escaping (String?) -> Void,
             onCancel: @escaping () -> Void, onMedia: @escaping () -> Void,
             onSettings: @escaping () -> Void, onMultiview: (() -> Void)? = nil,
@@ -54,6 +56,7 @@
             self.scanning = scanning
             self.busy = busy
             self.safeArea = safeArea
+            self.status = status
             self.onConnect = onConnect
             self.onPair = onPair
             self.onCancel = onCancel
@@ -89,6 +92,7 @@
                 let fullLabels = landscape || tablet
                 VStack(spacing: 12) {
                     header(tablet: tablet, fullLabels: fullLabels)
+                    if let status { statusLine(status) }
                     ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 14) {
                             cameraGroup(
@@ -186,6 +190,22 @@
             }
             .buttonStyle(.plain).disabled(busy).opacity(busy ? 0.4 : 1)
             .accessibilityIdentifier("cameras.pair")
+        }
+
+        /// What the phone sees, under the title: a dot (amber when it needs attention) and one
+        /// line. A status, not a button.
+        private func statusLine(_ status: CamerasPageStatus) -> some View {
+            HStack(spacing: 7) {
+                Circle().fill(status.attention ? MonitorTheme.digitalCrop : MonitorTheme.muted)
+                    .frame(width: 6, height: 6)
+                Text(status.text).font(MonitorTheme.font(11.5))
+                    .foregroundStyle(status.attention ? MonitorTheme.text : MonitorTheme.muted)
+                    .lineLimit(1).truncationMode(.tail)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(status.spoken)
+            .accessibilityIdentifier("cameras.phoneStatus")
         }
 
         private func header(tablet: Bool, fullLabels: Bool) -> some View {

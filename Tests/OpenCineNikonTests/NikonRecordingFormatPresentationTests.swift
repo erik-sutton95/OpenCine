@@ -20,6 +20,19 @@ import Testing
             presentationLabels: [presented[0].token], modeLabels: [modes[0].label]) == nil)
     }
 
+    /// Exact pixel sizes and the slow-motion factor travel with each choice, so two modes of one
+    /// class (5376 and 6048 wide, or a normal and a slow 1080 30p) stay apart in the picker.
+    @Test func choicesCarryExactPixelSizeAndSlowMotionRate() {
+        let modes = [
+            PTPCameraPropertyDecoders.screenSizeMode(raw: 0x0780_0438_001E_0128),
+            PTPCameraPropertyDecoders.screenSizeMode(raw: 0x1500_0BD0_001E_0000),
+        ].compactMap { $0 }
+        let presented = modes.map { NikonRecordingFormatPresentation(mode: $0, currentCodec: "H.264", isNikonZR: true) }
+        #expect(presented.map(\.pixelSize) == ["1920×1080", "5376×3024"])
+        #expect(presented.map(\.frameRate) == ["30p ×4", "30p"])
+        #expect(presented.map(\.token) == ["1920 · 30p ×4", "6K · 30p"])
+    }
+
     @Test func unrecognizedCropAndUnsupportedCodecNeverAcquireAnArea() {
         let known = mode(width: 4032, height: 2268, fps: 25, label: "4K · 25p")
         let unknown = mode(width: 3840, height: 2160, fps: 25, label: "4K · 25p")

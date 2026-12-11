@@ -31,6 +31,13 @@ public final class MonitorScopePanelStore<Options: MonitorScopePanelOptions> {
         next.scale = Options.clampedScale(scale); next.hasCustomScale = true
         options = next
     }
+    /// Double-tap on the panel (#469): forget the operator's size, so the panel takes the
+    /// automatic size for its canvas again. Its place is kept.
+    public func resetScale() {
+        var next = options
+        next.scale = Options.default.scale; next.hasCustomScale = false
+        options = next
+    }
     public func presentationScale(width: Double, height: Double, tablet: Bool) -> Double {
         guard width > 1, height > 1 else { return options.scale }
         return MonitorScopeSizing.scale(portrait: height > width, tablet: tablet,

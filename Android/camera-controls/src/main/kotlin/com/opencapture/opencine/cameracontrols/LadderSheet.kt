@@ -504,10 +504,28 @@ private fun TintPad(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            val atNeutral = gm == 0 && (!horizontal || ab == 0)
+            TintReset(enabled = enabled && !atNeutral) { emit(0, 0) }
             if (!help.isNullOrBlank()) {
                 Text(help, style = LiveType.ui(11f), color = LiveDesign.muted)
             }
         }
+    }
+}
+
+/** Visible return to neutral tint (the double-tap on the pad stays as a shortcut). */
+@Composable
+private fun TintReset(enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.heightIn(min = 30.dp).alpha(if (enabled) 1f else 0.4f)
+            .background(LiveDesign.glassBright, RoundedCornerShape(50))
+            .chromeClickable(enabled = enabled, onClick = { if (enabled) onClick() })
+            .semantics { contentDescription = "Reset tint to neutral" }
+            .testTag("capture.tint.reset")
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Reset", style = LiveType.ui(13f, FontWeight.SemiBold), color = LiveDesign.text)
     }
 }
 

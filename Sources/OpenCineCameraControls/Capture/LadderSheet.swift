@@ -644,6 +644,7 @@ private extension String {
                                 ? MonitorTheme.edrMuted(gain: hdrGain) : MonitorTheme.edrAccent(gain: hdrGain)
                         )
                         .lineLimit(1)
+                    TintReset(enabled: enabled && !atNeutral) { emit(0, 0) }
                     if let help, !help.isBlank {
                         Text(help)
                             .font(MonitorTheme.font(11))
@@ -663,6 +664,9 @@ private extension String {
             let text = labelOf(CaptureTint(greenMagenta: gm, amberBlue: horizontal ? ab : nil, range: tint.range))
             return text.isBlank ? " " : text
         }
+
+        /// The pad sits on the centre of both axes, so Reset has nothing to do.
+        private var atNeutral: Bool { gm == 0 && (!horizontal || ab == 0) }
 
         private var pad: some View {
             let range = tint.range
@@ -742,6 +746,32 @@ private extension String {
             horizontal.addLine(to: CGPoint(x: size.width - inset, y: size.height / 2))
             context.stroke(vertical, with: .color(MonitorTheme.border), lineWidth: stroke)
             context.stroke(horizontal, with: .color(MonitorTheme.border), lineWidth: stroke)
+        }
+    }
+
+    /// Visible return to neutral tint (the double-tap on the pad stays as a shortcut).
+    private struct TintReset: View {
+        let enabled: Bool
+        let onClick: () -> Void
+        @Environment(\.monitorHDRChromeGain) private var hdrGain
+
+        var body: some View {
+            Button(action: { if enabled { onClick() } }) {
+                Text("Reset")
+                    .font(MonitorTheme.font(13, weight: .semibold))
+                    .foregroundStyle(MonitorTheme.edrText(gain: hdrGain))
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 30)
+                    .background(
+                        MonitorTheme.edrSRGB(
+                            red: 94 / 255, green: 98 / 255, blue: 98 / 255, gain: hdrGain, alpha: 0.18),
+                        in: Capsule())
+            }
+            .buttonStyle(MonitorButtonStyle())
+            .disabled(!enabled)
+            .opacity(enabled ? 1 : 0.4)
+            .accessibilityLabel("Reset tint to neutral")
+            .accessibilityIdentifier("capture.tint.reset")
         }
     }
 

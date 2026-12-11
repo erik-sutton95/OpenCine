@@ -29,6 +29,7 @@
             pending: Bool = false,
             applying: @escaping (Request) -> Bool = { _ in false }, sideColumnWidth: CGFloat? = nil,
             onOpenControl: @escaping (Request) -> Void, onMoveTile: @escaping (Kind, Int) -> Void,
+            onExplain: @escaping (String) -> Void = { _ in },
             @ViewBuilder healthTrailing: () -> HealthTrailing
         ) {
             self.tiles = tiles
@@ -38,7 +39,7 @@
             self.portrait = portrait
             controls = CommandControls(
                 enabled: controlsEnabled, pending: pending, applying: applying, open: onOpenControl,
-                move: onMoveTile)
+                move: onMoveTile, explain: onExplain)
             self.sideColumnWidth = sideColumnWidth
             self.healthTrailing = healthTrailing()
         }
@@ -84,6 +85,7 @@
         let applying: (Request) -> Bool
         let open: (Request) -> Void
         let move: (Kind, Int) -> Void
+        var explain: (String) -> Void = { _ in }
 
         func isApplying(_ tile: MonitorCommandTile<Kind, Request>) -> Bool {
             tile.request.map(applying) ?? false
@@ -92,6 +94,15 @@
         /// The request a tap opens now; nil for a read-only tile or locked controls.
         func openable(_ tile: MonitorCommandTile<Kind, Request>) -> Request? {
             enabled ? tile.request : nil
+        }
+
+        /// Runs a tap: opens a writable tile, or shows a greyed tile's reason.
+        func tap(_ tile: MonitorCommandTile<Kind, Request>) {
+            switch tile.tapAction(controlsEnabled: enabled) {
+            case .open(let request): open(request)
+            case .explain(let reason): explain(reason)
+            case .none: break
+            }
         }
 
         func hint(_ tile: MonitorCommandTile<Kind, Request>, reorderable: Bool) -> String {
@@ -116,13 +127,14 @@
         public init(
             tiles: [MonitorCommandTile<Kind, Request>], controlsEnabled: Bool, pending: Bool = false,
             applying: @escaping (Request) -> Bool = { _ in false },
-            onOpenControl: @escaping (Request) -> Void, onMoveTile: @escaping (Kind, Int) -> Void
+            onOpenControl: @escaping (Request) -> Void, onMoveTile: @escaping (Kind, Int) -> Void,
+            onExplain: @escaping (String) -> Void = { _ in }
         ) {
             self.init(
                 tiles: tiles,
                 controls: CommandControls(
                     enabled: controlsEnabled, pending: pending, applying: applying, open: onOpenControl,
-                    move: onMoveTile))
+                    move: onMoveTile, explain: onExplain))
         }
 
         init(tiles: [MonitorCommandTile<Kind, Request>], controls: CommandControls<Kind, Request>) {
@@ -180,10 +192,9 @@
             guard drag.admitsTap(at: ProcessInfo.processInfo.systemUptime), !tiles.isEmpty,
                 let index = MonitorCommandGridLayout.hitSlot(
                     at: location, tileWidth: cell.tileWidth, rowHeight: cell.rowHeight,
-                    spacing: cell.spacing, columns: cell.columns, itemCount: tiles.count),
-                let request = controls.openable(tiles[index])
+                    spacing: cell.spacing, columns: cell.columns, itemCount: tiles.count)
             else { return }
-            controls.open(request)
+            controls.tap(tiles[index])
         }
 
         private func reorder(_ cell: MonitorCommandGridCell) -> some Gesture {
@@ -239,7 +250,12 @@
 
         func body(content: Content) -> some View {
             let request = controls.openable(tile)
-            let open: (() -> Void)? = request.map { request in { controls.open(request) } }
+            let open: (() -> Void)? =
+                if case .none = tile.tapAction(controlsEnabled: controls.enabled) {
+                    nil
+                } else {
+                    { controls.tap(tile) }
+                }
             content
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(tile.title)
@@ -458,9 +474,9 @@
         }
 
         var body: some View {
-            let request = controls.openable(cell)
+            let tap = cell.tapAction(controlsEnabled: controls.enabled)
             Button {
-                if let request { controls.open(request) }
+                controls.tap(cell)
             } label: {
                 VStack(alignment: .leading, spacing: 5) {
                     CommandLabel(text: cell.title, color: MonitorTheme.muted, minimumScale: 0.66)
@@ -486,7 +502,7 @@
                         .strokeBorder(MonitorTheme.border, lineWidth: 1))
             }
             .buttonStyle(.monitorTapTarget)
-            .disabled(request == nil)
+            .disabled({ if case .none = tap { return true } else { return false } }())
             .accessibilityLabel(cell.title)
             .accessibilityValue(cell.value)
             .accessibilityHint(controls.hint(cell, reorderable: false))

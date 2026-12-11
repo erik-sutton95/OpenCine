@@ -40,11 +40,17 @@
         public var onFrame: (@MainActor (Codec.FrameMetadata, Data) -> Void)?
         public var onControlToken: (@MainActor (Codec.ControlToken) -> Void)?
         public var onJoinDenied: (@MainActor (Codec.JoinDenied) -> Void)?
+        /// An extension message (a kind the profile lists beyond the core kinds) from the host.
+        /// A host sends one only after this viewer's hello declared the revision it needs.
+        public var onExtension: (@MainActor (UInt8, Data) -> Void)?
         public var onWatcherChanged: (@MainActor (RelayWatcherStatus) -> Void)?
         public var onSourceBegan: (@MainActor (UUID, Bool) -> Void)?
         public var onReconnect: (@MainActor () -> Void)?
         public var resolveWatcherEndpoint: (@MainActor (NWEndpoint) -> NWEndpoint?)?
         public var sourceToken: UUID { lifetime.token }
+        /// The revision the connected host declared in its hello (0 for a host from before the
+        /// field), or nil before the hello arrives and after the connection ends.
+        public private(set) var hostRevision: Int?
         public var watcherStatus: RelayWatcherStatus? { watcherSession?.status }
         public var watcherCanControl: Bool { watcherSession?.status.phase == .live && watcherHoldsControl == true }
         private let codec: Codec
@@ -226,6 +232,7 @@
             actionRevision &+= 1
             reader = nil
             lastControl = nil
+            hostRevision = nil
             let retired = lifetime.token
             connectTimeout?.cancel()
             connectTimeout = nil
@@ -246,7 +253,7 @@
                     .init(
                         version: codec.profile.version,
                         hostName: deviceName, passcode: passcode, codecs: codecs,
-                        watcherID: watcherID))
+                        watcherID: watcherID, revision: codec.profile.declaredRevision))
             else { return }
             send(kind: 1, payload: payload, queueIntroduction: true)
         }
@@ -338,6 +345,7 @@
                     return
                 }
                 let token = lifetime.token
+                hostRevision = hello.declaredRevision
                 watcherSession?.connected(now: now())
                 update(.connected(hostName: hello.hostName, cameraName: hello.cameraName))
                 if lifetime.admits(token) { publishWatcher() }
@@ -380,6 +388,8 @@
                 }
                 onJoinDenied?(denial)
                 if lifetime.admits(token) { stop() }
+            case let kind where codec.profile.isExtensionKind(kind):
+                onExtension?(kind, message.payload)
             default: break
             }
         }
