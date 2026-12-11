@@ -438,6 +438,13 @@ object NikonNative {
     external fun sessionChangeAfArea(connectionOwner: Long, x: Int, y: Int): Int
 
     /**
+     * [sessionChangeAfArea] with the operator's touch focus style
+     * ([TouchFocusStyle.nativeValue]), which the shared core applies with the body's focus mode
+     * to decide whether the tap also drives autofocus. Blocking; call from an IO dispatcher.
+     */
+    external fun sessionChangeAfAreaWithStyle(connectionOwner: Long, x: Int, y: Int, style: Int): Int
+
+    /**
      * Recentres the AF area from current camera headers and focus properties,
      * including the shared subject-tracking release/restore policy. Blocking;
      * call from an IO dispatcher.

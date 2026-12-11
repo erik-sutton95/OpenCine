@@ -44,7 +44,22 @@ struct AndroidCameraControlWireTests {
         #expect(AndroidCameraControlWire.control(selector: 36) == .stillPictureControl)
         #expect(AndroidCameraControlWire.control(selector: -1) == nil)
         #expect(AndroidCameraControlWire.control(selector: 37) == .movieTone)
+        // Focus Punch sits in the focus block that starts at 60.
+        #expect(AndroidCameraControlWire.control(selector: 64) == .focusPunch)
+        #expect(AndroidCameraControl.focusPunch.sharedControl == nil)
+        #expect(!AndroidCameraControl.focusPunch.allowsEncodeWithoutCapabilityDomain)
         #expect(AndroidCameraControlWire.control(selector: 38) == nil)
+        #expect(AndroidCameraControlWire.control(selector: 60) == .movieAFSpeed)
+        #expect(AndroidCameraControlWire.control(selector: 61) == .movieAFSpeedApply)
+        #expect(AndroidCameraControlWire.control(selector: 62) == .movieAFTrackingSensitivity)
+        #expect(AndroidCameraControlWire.control(selector: 63) == nil)
+    }
+
+    @Test func touchFocusStyleCrossesJNIAsItsKotlinOrdinal() {
+        #expect(NikonTouchFocusStyle(wireValue: 0) == .auto)
+        #expect(NikonTouchFocusStyle(wireValue: 1) == .instant)
+        #expect(NikonTouchFocusStyle(wireValue: 2) == .cinematic)
+        #expect(NikonTouchFocusStyle(wireValue: 9) == .auto)
         // The focus and zoom block: 65 is Hi-Res Zoom; it needs the body's own Off / On domain.
         #expect(AndroidCameraControlWire.control(selector: 65) == .hiResZoom)
         #expect(AndroidCameraControl.hiResZoom.sharedControl == nil)

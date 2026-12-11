@@ -201,6 +201,9 @@ final class FakeZRServer: @unchecked Sendable {
         var focusMetadataEnabled = true
         var focusCoordinateWidth: UInt16 = 6_048
         var focusCoordinateHeight: UInt16 = 3_400
+        /// The camera magnifier's window in the header (offsets 20 to 27: width, height, centre x,
+        /// centre y); nil leaves the display area at zero, as before.
+        var zoomWindowArea: [UInt16]?
         var focusCenterX: UInt16 = 4_200
         var focusCenterY: UInt16 = 1_200
         var focusTrackingAFActive = true
@@ -1503,7 +1506,7 @@ final class FakeZRServer: @unchecked Sendable {
             1
         case .movieFileType, .movieShutterAngle, .movieShutterSpeed:
             4
-        case .primarySlot, .activeSlot:
+        case .primarySlot, .activeSlot, .liveViewZoomArea:
             2
         default:
             nil
@@ -1633,6 +1636,9 @@ final class FakeZRServer: @unchecked Sendable {
         }
         writeBE(options.focusCoordinateWidth, at: 16)
         writeBE(options.focusCoordinateHeight, at: 18)
+        if let window = options.zoomWindowArea, window.count == 4 {
+            for (index, value) in window.enumerated() { writeBE(value, at: 20 + index * 2) }
+        }
         header[42] = 2
         header[43] = subject ? 1 : 0
         header[44] = subject ? 2 : 1

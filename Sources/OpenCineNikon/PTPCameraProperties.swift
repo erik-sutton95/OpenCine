@@ -25,6 +25,10 @@ public enum PTPCameraControl: Equatable, Sendable {
     case windFilter
     case attenuator
     case audio32BitFloat
+    /// Movie AF speed, when it applies and tracking sensitivity (`NikonMovieAutofocus`).
+    case movieAFSpeed
+    case movieAFSpeedApply
+    case movieAFTrackingSensitivity
     // Stills / photo-mode controls (photography pickers; the movie controls above stay untouched).
     case stillISO
     case stillShutter
@@ -81,6 +85,13 @@ extension PTPPropertyCode {
         .movieFocusMode,
         .movieFocusMeteringMode,
         .movieAFSubjectDetection,
+        // Movie AF speed, when it applies, tracking sensitivity (`NikonMovieAutofocus`).
+        .movieAFSpeed,
+        .movieAFSpeedWhenToApply,
+        .movieAFTrackingSensitivity,
+        // Focus Punch: the camera magnifier's state (`NikonFocusPunch`). Standby only: during a
+        // take the recording set below runs instead.
+        .liveViewZoomArea,
         // Command-monitor extras (audio / stabilisation). The ZR-documented sound properties are
         // written by the command Audio tiles; the libgphoto2-era mic codes stay as read fallbacks.
         .movMicrophone,
@@ -313,6 +324,12 @@ public struct PTPCameraPropertyWrite: Equatable, Sendable {
             guard let code = PTPCameraPropertyDecoders.onOffCode(for: label) else { return nil }
             return PTPCameraPropertyWrite(
                 property: .movie32BitFloatAudioRecording, data: Data([code]))
+        case .movieAFSpeed:
+            return NikonMovieAutofocus.write(.movieAFSpeed, label: label)
+        case .movieAFSpeedApply:
+            return NikonMovieAutofocus.write(.movieAFSpeedWhenToApply, label: label)
+        case .movieAFTrackingSensitivity:
+            return NikonMovieAutofocus.write(.movieAFTrackingSensitivity, label: label)
         case .stillISO:
             // Stills ISO (`0xD0B4`, UINT32). Poll readback confirms via `isoControlSensitivity`.
             guard let iso = UInt32(label.trimmingCharacters(in: .whitespacesAndNewlines)) else {
@@ -1839,10 +1856,14 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         evIndicatorSixths: Int? = nil,
         evIndicatorLit: Bool? = nil,
         movieTones: [PTPPropertyCode: NikonMovieTone] = [:],
-        stillsCardShots: Int? = nil
+        stillsCardShots: Int? = nil,
+        movieAutofocus: NikonMovieAutofocus = .init(),
+        focusPunch: String? = nil
     ) {
         self.movieTones = movieTones
+        self.movieAutofocus = movieAutofocus
         self.stillsCardShots = stillsCardShots
+        self.focusPunch = focusPunch
         self.iso = iso
         self.baseISO = baseISO
         self.isoAuto = isoAuto
@@ -2007,6 +2028,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     public let cameraShotsRemaining: Int?
     /// Frames left on the stills card alone (``NikonCardSlotReadout/stillsCardShots``).
     public let stillsCardShots: Int?
+    /// The camera magnifier (`LiveViewZoomArea`): `Off`, a magnification such as `200%`, or `On`
+    /// for a value no spec lists (``NikonFocusPunch``); nil until read.
+    public let focusPunch: String?
     /// Photo image area (sensor crop) from `CaptureAreaCrop`.
     public let imageArea: StillImageArea?
     /// NEF (RAW) recording compression from `RawCompressionType`.
@@ -2021,6 +2045,8 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     /// The movie tone each per-codec tone property reported (`NikonMovieToneCapability`). A
     /// missing entry is unknown; `movieTone(forFileType:)` reads the one for the active codec.
     public let movieTones: [PTPPropertyCode: NikonMovieTone]
+    /// Movie AF speed, when it applies and tracking sensitivity; each `nil` until read.
+    public let movieAutofocus: NikonMovieAutofocus
     /// The body's exposure-indicator needle in 1/6 EV steps (±60 == ±10 EV).
     public let evIndicatorSixths: Int?
     /// Whether the body's exposure indicator is lit — its value is undefined while unlit.
@@ -2046,6 +2072,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
     /// Returns a new snapshot with the specified property updated.
     public func applying(property: PTPPropertyCode, data: Data) -> PTPCameraPropertySnapshot {
         let bytes = Array(data)
+        if let autofocus = movieAutofocus.applying(property, bytes: bytes) {
+            return replacing(movieAutofocus: autofocus)
+        }
         switch property {
         case .isoControlSensitivity where bytes.count >= 4:
             // `ISOControlSensitivity` 0xD0B5 — effective/working ISO the body is applying
@@ -2231,6 +2260,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
                     Int16(bitPattern: ByteCoding.readUInt16LE(bytes, at: 0))))
         case .stillISOAutoControl where bytes.count >= 1:
             return replacing(isoAuto: bytes[0] != 0)
+        case .liveViewZoomArea where bytes.count >= 2:
+            return replacing(
+                focusPunch: NikonFocusPunch.label(zoomArea: ByteCoding.readUInt16LE(bytes, at: 0)))
         case .exposureRemaining where bytes.count >= 4:
             let reported = Int(ByteCoding.readUInt32LE(bytes, at: 0))
             return replacing(
@@ -2325,7 +2357,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
         evIndicatorLit: Bool? = nil,
         clearsStillToneMode: Bool = false,
         movieTone: (property: PTPPropertyCode, tone: NikonMovieTone?)? = nil,
-        stillsCardShots: Int?? = nil
+        stillsCardShots: Int?? = nil,
+        movieAutofocus: NikonMovieAutofocus? = nil,
+        focusPunch: String? = nil
     ) -> PTPCameraPropertySnapshot {
         var tones = movieTones
         if let movieTone { tones[movieTone.property] = movieTone.tone }
@@ -2385,7 +2419,9 @@ public struct PTPCameraPropertySnapshot: Equatable, Sendable {
             evIndicatorSixths: evIndicatorSixths ?? self.evIndicatorSixths,
             evIndicatorLit: evIndicatorLit ?? self.evIndicatorLit,
             movieTones: tones,
-            stillsCardShots: stillsCardShots ?? self.stillsCardShots
+            stillsCardShots: stillsCardShots ?? self.stillsCardShots,
+            movieAutofocus: movieAutofocus ?? self.movieAutofocus,
+            focusPunch: focusPunch ?? self.focusPunch
         )
     }
 

@@ -305,6 +305,18 @@ public enum class CameraControl {
 
     /** Movie tone (colour) of the active codec, such as `"N-Log"`; Swift picks the property. */
     MOVIE_TONE,
+
+    /** Movie AF speed, `"-5"` (slow) to `"+5"` (fast) ([NikonMovieAutofocus]). */
+    MOVIE_AF_SPEED,
+
+    /** When the movie AF speed applies: `"Always"` or `"REC only"`. */
+    MOVIE_AF_SPEED_APPLY,
+
+    /** Movie AF tracking sensitivity, `"1"` (high) to `"7"` (low). */
+    MOVIE_AF_TRACKING_SENSITIVITY,
+
+    /** The camera magnifier ([NikonFocusPunch]): `"Off"` or a magnification such as `"200%"`. */
+    FOCUS_PUNCH,
 }
 
 /** Progress of a still release as reported by polling after the release op. */
@@ -477,6 +489,11 @@ public data class CameraControlCapabilities(
      */
     val rawCompressions: List<String> = emptyList(),
     /**
+     * The camera magnifier's ladder from the body's own descriptor (`"Off"`, `"50%"` ...), decided
+     * by the shared Swift core ([NikonFocusPunch]). Empty when the body describes none.
+     */
+    val focusPunchSteps: List<String> = emptyList(),
+    /**
      * Bit depths behind the [codecs] rows. Present only for codecs the body advertises at more
      * than one depth; the Swift core makes that call ([PTPCameraCodecFamily]), so a depth button
      * can never name a combination this body did not offer.
@@ -541,6 +558,11 @@ public data class CameraControlCapabilities(
             CameraControl.ELECTRONIC_VR -> electronicVr
             CameraControl.HI_RES_ZOOM -> hiResZoom
             CameraControl.MOVIE_TONE -> if (movieToneEditable) movieTones else emptyList()
+            // Fixed ladders on every Z body; the body is the authority.
+            CameraControl.MOVIE_AF_SPEED -> NikonMovieAutofocus.speedOptions
+            CameraControl.MOVIE_AF_SPEED_APPLY -> NikonMovieAutofocus.applyOptions
+            CameraControl.MOVIE_AF_TRACKING_SENSITIVITY -> NikonMovieAutofocus.trackingSensitivityOptions
+            CameraControl.FOCUS_PUNCH -> focusPunchSteps
             else -> emptyList()
         }
 }
@@ -628,6 +650,14 @@ public data class CameraPropertySnapshot(
     val focusArea: String? = null,
     /** Movie focus subject-detection label. */
     val focusSubject: String? = null,
+    /** Movie AF speed (`"-5"` to `"+5"`); null until read or on a body without it. */
+    val movieAfSpeed: String? = null,
+    /** When the movie AF speed applies (`"Always"`, `"REC only"`); null while unknown. */
+    val movieAfSpeedApply: String? = null,
+    /** Movie AF tracking sensitivity (`"1"` to `"7"`); null while unknown. */
+    val movieAfTrackingSensitivity: String? = null,
+    /** The camera magnifier: `"Off"`, a magnification such as `"200%"`, or `"On"`; null until read. */
+    val focusPunch: String? = null,
     /** Microphone sensitivity label. */
     val microphoneSensitivity: String? = null,
     /** Microphone level label. */
@@ -1191,6 +1221,22 @@ public interface CameraSession {
         if (!admission.admits(this)) throw CameraFocusException.CommandRejected
         return changeAfArea(point)
     }
+
+    /**
+     * Moves the autofocus area to [point] with an explicit [style] instead of the operator's: a
+     * focus pull asks for Cinematic (let continuous AF rack) or Instant (drive AF at each mark).
+     * A session without styles moves the point as [changeAfArea] does.
+     */
+    @Throws(CameraFocusException::class)
+    public suspend fun changeAfArea(point: CameraFocusPoint, style: TouchFocusStyle): Boolean =
+        changeAfArea(point)
+
+    /**
+     * Sets what a later [changeAfArea] does besides moving the point: the operator's touch focus
+     * style. The shared core applies it with the body's focus mode; it persists across reconnects
+     * of this session. A session without autofocus ignores it.
+     */
+    public fun setTouchFocusStyle(style: TouchFocusStyle) {}
 
     /**
      * Starts the power zoom toward [direction] at a camera-menu [speed] (-5 to +5), or stops it

@@ -123,7 +123,8 @@ internal interface SwiftCoreSessionBridge {
 
     fun requestActiveFocusRackStop(connectionOwner: Long) = Unit
 
-    fun changeAfArea(connectionOwner: Long, point: CameraFocusPoint): Int =
+    /** Moves the AF area; [style] decides whether the tap also drives autofocus. */
+    fun changeAfArea(connectionOwner: Long, point: CameraFocusPoint, style: TouchFocusStyle): Int =
         NikonNative.FOCUS_COMMAND_UNAVAILABLE
 
     fun resetFocusPoint(connectionOwner: Long): Int = NikonNative.FOCUS_COMMAND_UNAVAILABLE
@@ -279,8 +280,12 @@ internal interface SwiftCoreSessionBridge {
             NikonNative.sessionRequestActiveFocusRackStop(connectionOwner)
         }
 
-        override fun changeAfArea(connectionOwner: Long, point: CameraFocusPoint): Int =
-            NikonNative.sessionChangeAfArea(connectionOwner, point.x, point.y)
+        override fun changeAfArea(
+            connectionOwner: Long, point: CameraFocusPoint, style: TouchFocusStyle,
+        ): Int =
+            NikonNative.sessionChangeAfAreaWithStyle(
+                connectionOwner, point.x, point.y, style.nativeValue,
+            )
 
         override fun resetFocusPoint(connectionOwner: Long): Int =
             NikonNative.sessionResetFocusPoint(connectionOwner)
@@ -375,6 +380,12 @@ private val CameraControl.nativeSelector: Int
             CameraControl.STILL_USER_MODE_PROGRAM -> 35
             CameraControl.STILL_PICTURE_CONTROL -> 36
             CameraControl.MOVIE_TONE -> 37
+            // 60 onward: the movie AF block (Swift `AndroidCameraControlWire`).
+            CameraControl.MOVIE_AF_SPEED -> 60
+            CameraControl.MOVIE_AF_SPEED_APPLY -> 61
+            CameraControl.MOVIE_AF_TRACKING_SENSITIVITY -> 62
+            // 64: Focus Punch, in the focus block from 60 (Swift `AndroidCameraControlWire`).
+            CameraControl.FOCUS_PUNCH -> 64
             // 65: Hi-Res Zoom, in the focus and zoom block from 60 (Swift `AndroidCameraControlWire`).
             CameraControl.HI_RES_ZOOM -> 65
         }
@@ -556,6 +567,9 @@ class SwiftCoreCameraSession internal constructor(
 
     /** Newer tap generations invalidate coordinates still waiting for native work. */
     private val focusRequestVersion = AtomicLong()
+
+    /** The operator's touch focus style, sent with every AF tap; survives reconnects. */
+    @Volatile private var touchFocusStyle: TouchFocusStyle = TouchFocusStyle.AUTO
 
     /**
      * The iOS shell defers camera-header readback for 1.5 seconds after an app
@@ -1085,18 +1099,21 @@ class SwiftCoreCameraSession internal constructor(
      * no-op instead of replaying stale taps afterward.
      */
     override suspend fun changeAfArea(point: CameraFocusPoint): Boolean {
-        return changeAfAreaAdmitted(point, null)
+        return changeAfAreaAdmitted(point, null, touchFocusStyle)
     }
 
     override suspend fun changeAfArea(
         point: CameraFocusPoint, admission: CameraCommandAdmission,
-    ): Boolean = changeAfAreaAdmitted(point, admission)
+    ): Boolean = changeAfAreaAdmitted(point, admission, touchFocusStyle)
+
+    override suspend fun changeAfArea(point: CameraFocusPoint, style: TouchFocusStyle): Boolean =
+        changeAfAreaAdmitted(point, null, style)
 
     private fun admits(admission: CameraCommandAdmission?): Boolean =
         admission == null || admission.admits(this)
 
     private suspend fun changeAfAreaAdmitted(
-        point: CameraFocusPoint, admission: CameraCommandAdmission?,
+        point: CameraFocusPoint, admission: CameraCommandAdmission?, style: TouchFocusStyle,
     ): Boolean {
         if (!admits(admission)) throw CameraFocusException.CommandRejected
         val requestVersion = focusRequestVersion.incrementAndGet()
@@ -1114,7 +1131,7 @@ class SwiftCoreCameraSession internal constructor(
                 val nativeResult =
                     withContext(cameraCommandDispatcher + NonCancellable) {
                         if (!admits(admission)) throw CameraFocusException.CommandRejected
-                        connectionOwner?.let { core.changeAfArea(it, point) }
+                        connectionOwner?.let { core.changeAfArea(it, point, style) }
                             ?: NikonNative.FOCUS_COMMAND_NO_SESSION
                     }
                 updateRoundTripMeasurement(force = true)
@@ -1126,6 +1143,10 @@ class SwiftCoreCameraSession internal constructor(
                 throw CameraFocusException.TransportFailed
             }
         }
+    }
+
+    override fun setTouchFocusStyle(style: TouchFocusStyle) {
+        touchFocusStyle = style
     }
 
     /** Runs the shared camera-authoritative recenter sequence on native I/O. */

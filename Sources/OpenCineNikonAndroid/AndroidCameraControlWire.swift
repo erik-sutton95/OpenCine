@@ -30,6 +30,14 @@ enum AndroidCameraControl: Hashable, Sendable {
     case electronicVR
     /// Movie tone (SDR / HLG / N-Log) of the active codec; the session picks its property.
     case movieTone
+    /// Movie AF speed, when it applies and tracking sensitivity: fixed ladders on every Z body
+    /// (`NikonMovieAutofocus`), encoded by the shared core with the body as the authority.
+    case movieAFSpeed
+    case movieAFSpeedApply
+    case movieAFTrackingSensitivity
+    /// The camera magnifier (`NikonFocusPunch`): `Off` or a magnification from the body's own
+    /// `LiveViewZoomArea` descriptor.
+    case focusPunch
     /// Video menu Hi-Res Zoom (Off / On); offered only when the body lists the property.
     case hiResZoom
     // Stills / photo-mode controls (photography pickers; the movie controls
@@ -81,12 +89,13 @@ enum AndroidCameraControl: Hashable, Sendable {
         switch self {
         case .iso, .isoAuto, .shutter, .iris, .whiteBalance, .focusMode, .focusArea, .focusSubject,
             .exposureMode, .audioSensitivity, .audioInput, .windFilter, .attenuator,
-            .audio32BitFloat, .shutterMode, .shutterLock, .vibrationReduction, .baseISO:
+            .audio32BitFloat, .shutterMode, .shutterLock, .vibrationReduction, .baseISO,
+            .movieAFSpeed, .movieAFSpeedApply, .movieAFTrackingSensitivity:
             // baseISO: the capture-bar dual-base tabs always send Low/High; encode when the
             // active codec is dual-base even if the MovieBaseISO descriptor has not landed.
             true
         case .whiteBalanceTint, .resolutionFrameRate, .codec, .electronicVR, .movieTone,
-            .hiResZoom:
+            .focusPunch, .hiResZoom:
             false
         default:
             // Stills controls skip capability validation outright (`isStillControl`), so this
@@ -113,6 +122,9 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .windFilter: .windFilter
         case .attenuator: .attenuator
         case .audio32BitFloat: .audio32BitFloat
+        case .movieAFSpeed: .movieAFSpeed
+        case .movieAFSpeedApply: .movieAFSpeedApply
+        case .movieAFTrackingSensitivity: .movieAFTrackingSensitivity
         case .resolutionFrameRate: .resolution
         case .codec: .codec
         case .stillISO: .stillISO
@@ -130,7 +142,7 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .stillPictureControl: .stillPictureControl
         case .baseISO, .shutterMode, .shutterLock, .whiteBalanceTint,
             .vibrationReduction, .electronicVR, .movieTone, .stillISOAuto, .stillImageArea,
-            .hiResZoom:
+            .focusPunch, .hiResZoom:
             // stillISOAuto / stillImageArea are session-local byte writes (no
             // shared label encoder), mirroring iOS's raw property writes.
             nil
@@ -158,6 +170,9 @@ enum AndroidCameraControl: Hashable, Sendable {
         case .windFilter: self = .windFilter
         case .attenuator: self = .attenuator
         case .audio32BitFloat: self = .audio32BitFloat
+        case .movieAFSpeed: self = .movieAFSpeed
+        case .movieAFSpeedApply: self = .movieAFSpeedApply
+        case .movieAFTrackingSensitivity: self = .movieAFTrackingSensitivity
         case .stillISO: self = .stillISO
         case .stillShutter: self = .stillShutter
         case .stillIris: self = .stillIris
@@ -224,9 +239,27 @@ enum AndroidCameraControlWire {
         case 35: return .stillUserModeProgram
         case 36: return .stillPictureControl
         case 37: return .movieTone
+        // 60 onward: the movie AF block, numbered apart so parallel additions cannot collide.
+        case 60: return .movieAFSpeed
+        case 61: return .movieAFSpeedApply
+        case 62: return .movieAFTrackingSensitivity
+        // 64: Focus Punch, in the focus block that starts at 60 so parallel additions cannot collide.
+        case 64: return .focusPunch
         // 60 and up: the focus and zoom block (60 to 62 AF, 64 Punch, 65 Hi-Res Zoom).
         case 65: return .hiResZoom
         default: return nil
+        }
+    }
+}
+
+extension NikonTouchFocusStyle {
+    /// The Kotlin `TouchFocusStyle.nativeValue` a tap carries over JNI: 0 Auto, 1 Instant,
+    /// 2 Cinematic. Anything else is Auto, the rule taps followed before the setting existed.
+    init(wireValue: Int) {
+        switch wireValue {
+        case 1: self = .instant
+        case 2: self = .cinematic
+        default: self = .auto
         }
     }
 }
