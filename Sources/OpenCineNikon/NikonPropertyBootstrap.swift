@@ -212,7 +212,8 @@ public final class NikonPropertyBootstrap {
     private static let photoControls: [(PTPPropertyCode, Int)] = [
         (.stillCaptureMode, 2), (.userMode, 1), (.exposureMeteringMode, 2), (.flashMode, 2),
         (.compressionSetting, 1), (.rawCompressionType, 1), (.activePicCtrlItem, 2),
-        (.stillFocusMode, 1), (.stillFocusMeteringMode, 2), (.afSubjectDetection, 1),
+        (.stillFocusMode, 1), (.stillFocusMeteringMode, 2), (.focusMeteringMode, 2),
+        (.afSubjectDetection, 1),
     ]
 }
 

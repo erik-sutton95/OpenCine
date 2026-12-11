@@ -57,6 +57,7 @@ public final class com/opencapture/opencine/relayruntime/RelayBroadcastOwner {
 	public final fun getWatcherPasscode ()Ljava/lang/String;
 	public final fun grantPendingControl ()V
 	public final fun grantPendingControl (Lcom/opencapture/opencine/relay/RelayHostControl$PendingRequest;)V
+	public final fun publishExtension (I[BI)Z
 	public final fun reclaimControl ()V
 	public final fun setAllowsControlRequests (Z)V
 	public final fun setEncoderProfile (Lcom/opencapture/opencine/relay/RelayEncoderProfile;)V
@@ -130,6 +131,13 @@ public final class com/opencapture/opencine/relayruntime/RelayClientEvent$Contro
 	public fun getSource ()Ljava/util/UUID;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/relayruntime/RelayClientEvent$ExtensionReceived : com/opencapture/opencine/relayruntime/RelayClientEvent {
+	public fun <init> (I[BLjava/util/UUID;)V
+	public final fun getKind ()I
+	public final fun getPayload ()[B
+	public fun getSource ()Ljava/util/UUID;
 }
 
 public final class com/opencapture/opencine/relayruntime/RelayClientEvent$FrameReceived : com/opencapture/opencine/relayruntime/RelayClientEvent {
@@ -375,6 +383,7 @@ public final class com/opencapture/opencine/relayruntime/RelaySocketHost {
 	public final fun getWatcherPasscode ()Ljava/lang/String;
 	public final fun grantPendingControl (Lcom/opencapture/opencine/relay/RelayHostControl$PendingRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun grantPendingControl (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun publishExtension (I[BI)Z
 	public final fun reclaimControl (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun retireSource ()V
 	public final fun setAllowsControlRequests (Z)V
@@ -459,8 +468,8 @@ public final class com/opencapture/opencine/relayruntime/RelayViewerFocusCoordin
 }
 
 public final class com/opencapture/opencine/relayruntime/RelayViewerOwner {
-	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lcom/opencapture/opencine/relay/RelayControlWireCodec;Lcom/opencapture/opencine/relayruntime/RelayViewerConfiguration;Lcom/opencapture/opencine/relayruntime/RelayViewerFacts;Lcom/opencapture/opencine/relayruntime/RelayDecodedPictureOwner;Lcom/opencapture/opencine/relayruntime/RelayViewerCredentials;Lcom/opencapture/opencine/relayruntime/RelayViewerPolicy;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lcom/opencapture/opencine/relay/RelayControlWireCodec;Lcom/opencapture/opencine/relayruntime/RelayViewerConfiguration;Lcom/opencapture/opencine/relayruntime/RelayViewerFacts;Lcom/opencapture/opencine/relayruntime/RelayDecodedPictureOwner;Lcom/opencapture/opencine/relayruntime/RelayViewerCredentials;Lcom/opencapture/opencine/relayruntime/RelayViewerPolicy;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lcom/opencapture/opencine/relay/RelayControlWireCodec;Lcom/opencapture/opencine/relayruntime/RelayViewerConfiguration;Lcom/opencapture/opencine/relayruntime/RelayViewerFacts;Lcom/opencapture/opencine/relayruntime/RelayDecodedPictureOwner;Lcom/opencapture/opencine/relayruntime/RelayViewerCredentials;Lcom/opencapture/opencine/relayruntime/RelayViewerPolicy;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lcom/opencapture/opencine/relay/RelayControlWireCodec;Lcom/opencapture/opencine/relayruntime/RelayViewerConfiguration;Lcom/opencapture/opencine/relayruntime/RelayViewerFacts;Lcom/opencapture/opencine/relayruntime/RelayDecodedPictureOwner;Lcom/opencapture/opencine/relayruntime/RelayViewerCredentials;Lcom/opencapture/opencine/relayruntime/RelayViewerPolicy;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun commandAdmission ()Lcom/opencapture/opencine/relayruntime/RelayViewerCommandAdmission;
 	public final fun getFocusCoordinates ()Lcom/opencapture/opencine/relayruntime/RelayViewerFocusCoordinates;
 	public final fun getSourceToken ()Ljava/util/UUID;

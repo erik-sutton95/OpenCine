@@ -32,6 +32,8 @@ import Testing
         #expect(list.map(\.name) == ["ZR studio", "Camera 192.168.1.22", "Z f"], "a saved setup names its host's row")
         #expect(list[1].heldByAnotherDevice && list[1].holder == "iPad")
         let policy = NikonMultiview.policy
+        #expect(policy.seenNearby(list[0]), "a pass saw it")
+        #expect(!policy.seenNearby(list[2]), "a saved setup no pass saw may be off")
         #expect(!policy.discoversByProbe, "bodies are never probed")
         #expect(policy.qualification(list[0], experimental: false) == .qualified)
         #expect(policy.qualification(list[1], experimental: false) == .refused(.notReachable))

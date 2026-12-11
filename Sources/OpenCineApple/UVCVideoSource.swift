@@ -13,11 +13,13 @@
         case permissionDenied
         /// Supported and permitted, but nothing is plugged in.
         case waitingForDevice
-        /// A device is attached and the session is coming up.
+        /// A device is attached and the session is coming up, or is coming back after the
+        /// picture stopped (the camera's HDMI dropped, the session failed or was interrupted).
         case starting
-        /// Frames are arriving. Carries the device's own product name and the format actually
-        /// selected: the resolution and rate are the first thing to check when the picture looks
-        /// worse than expected, and they should not need a console to read.
+        /// Frames are arriving: published on the first frame of each session, so a device with no
+        /// signal behind it reads as `starting`. Carries the device's own product name and the
+        /// format actually selected: the resolution and rate are the first thing to check when the
+        /// picture looks worse than expected, and they should not need a console to read.
         case streaming(deviceName: String, format: String?)
         case failed(reason: String)
 
@@ -52,6 +54,15 @@
     /// The source used to render every frame to a `UIImage` on the capture queue; that render (an
     /// app whose consumers need a CGImage-backed bitmap) is now the app's, done only for the frames
     /// the newest-wins stream actually hands over.
+    ///
+    /// ## Cadence and recovery
+    ///
+    /// The automatic format runs the camera's movie rate (`sourceFrameRate`) when the chosen
+    /// resolution offers it (`UVCCaptureFormatPolicy`), and frames that repeat the previous
+    /// picture are dropped before the stream (`CaptureFrameRepeatFilter`), so what reaches the
+    /// consumer is the camera's own cadence. `UVCCaptureWatchdog` restarts the session when frames
+    /// stop (the camera's HDMI dropped), when the session reports a runtime error, and when an
+    /// interruption ends without the session resuming; meanwhile the state reads `starting`.
     public final class UVCVideoSource: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
         @unchecked Sendable
     {
@@ -95,7 +106,19 @@
         private var currentDevice: AVCaptureDevice?
         private let selectedDeviceID: String?
         private let requestedMode: UVCCaptureMode?
+        /// The camera's own movie rate, which the automatic pick runs when the device offers it.
+        /// Capture queue only.
+        private var sourceFrameRate: Double?
         private var deviceObservers: [NSObjectProtocol] = []
+        /// Session error and interruption observers; removed on stop.
+        private var sessionObservers: [NSObjectProtocol] = []
+        /// Restarts a session whose frames stopped. Capture queue only.
+        private var watchdog = UVCCaptureWatchdog()
+        private var watchdogTimer: DispatchSourceTimer?
+        /// Drops the repeats a device running faster than the camera sends. Capture queue only.
+        private var repeatFilter = CaptureFrameRepeatFilter()
+        /// What `.streaming` will say once the running session's first frame arrives.
+        private var pendingStreamingState: UVCVideoSourceState?
         private var isRunning = false
         private let identityLock = NSLock()
         private var deviceIdentity: CaptureDeviceIdentity?
@@ -126,18 +149,26 @@
             public var captured: UInt64 = 0
             public var captureDropped: UInt64 = 0
             public var consumerReplaced: UInt64 = 0
+            /// Frames that repeated the previous picture and were not handed on.
+            public var repeated: UInt64 = 0
+            /// Sessions the watchdog restarted after the picture stopped.
+            public var restarts: UInt64 = 0
         }
         private let counters = OSAllocatedUnfairLock(initialState: Statistics())
         public var statistics: Statistics { counters.withLock { $0 } }
 
         /// `queueLabel` and `logSubsystem` name the capture queue and log category after the app.
+        /// `requestedMode` runs one mode and nothing else; without it the automatic pick runs, at
+        /// `sourceFrameRate` (the camera's movie rate) when the chosen resolution offers it.
         public init(
             stream: StreamID = StreamID(), queueLabel: String, logSubsystem: String,
             selectedDeviceID: String? = nil, requestedMode: UVCCaptureMode? = nil,
+            sourceFrameRate: Double? = nil,
             onStateChange: @escaping @MainActor (UVCVideoSourceState) -> Void
         ) {
             self.selectedDeviceID = selectedDeviceID
             self.requestedMode = requestedMode
+            self.sourceFrameRate = sourceFrameRate
             (self.frames, self.framesContinuation) = AsyncStream.makeStream(
                 of: DecodedFrameLease.self, bufferingPolicy: .bufferingNewest(1))
             self.fence = DecodedFrameFence(stream: stream)
@@ -163,11 +194,26 @@
             }
             guard !stopped else { return }
             observeDeviceChanges()
+            observeSession()
             Self.logDiscoverableVideoDevices()
             onStateChange(.starting)
             captureQueue.async { [weak self] in
                 self?.wantsCapture = true
+                self?.startWatchdogTimer()
                 self?.configureAndRun()
+            }
+        }
+
+        /// Runs the automatic pick at the camera's movie rate from now on (nil: unknown). A change
+        /// restarts a running automatic session in the new mode; a requested mode is left alone.
+        public func setSourceFrameRate(_ rate: Double?) {
+            captureQueue.async { [weak self] in
+                guard let self, self.sourceFrameRate != rate else { return }
+                self.sourceFrameRate = rate
+                guard self.wantsCapture, self.requestedMode == nil, self.currentDevice != nil
+                else { return }
+                self.log.info("UVC camera rate \(rate ?? 0, privacy: .public): reconfiguring")
+                self.restartSession()
             }
         }
 
@@ -201,12 +247,17 @@
             stopped = true
             deviceObservers.forEach(NotificationCenter.default.removeObserver)
             deviceObservers.removeAll()
+            sessionObservers.forEach(NotificationCenter.default.removeObserver)
+            sessionObservers.removeAll()
             // Ends the consumer's `for await`, so a stopped source can never keep a loop alive.
             framesContinuation.finish()
             fence.advance()
             captureQueue.async { [weak self] in
                 guard let self else { return }
                 self.wantsCapture = false
+                self.watchdogTimer?.cancel()
+                self.watchdogTimer = nil
+                self.watchdog.stopped()
                 if self.session.isRunning { self.session.stopRunning() }
                 self.isRunning = false
                 self.session.inputs.forEach(self.session.removeInput)
@@ -244,6 +295,112 @@
             }
         }
 
+        /// A session that fails or is interrupted does not come back by itself in every case, and
+        /// a capture device whose HDMI signal drops often just stops delivering frames: the
+        /// watchdog restarts the session in all three cases (S10-017, S14-006).
+        @MainActor
+        private func observeSession() {
+            let center = NotificationCenter.default
+            sessionObservers.forEach(center.removeObserver)
+            sessionObservers.removeAll()
+            let events: [(Notification.Name, SessionEvent)] = [
+                (AVCaptureSession.runtimeErrorNotification, .runtimeError),
+                (AVCaptureSession.wasInterruptedNotification, .interrupted),
+                (AVCaptureSession.interruptionEndedNotification, .interruptionEnded),
+            ]
+            for (name, event) in events {
+                let observer = center.addObserver(
+                    forName: name, object: session, queue: nil
+                ) { [weak self] notification in
+                    let detail = Self.sessionEventDetail(notification)
+                    guard let self else { return }
+                    self.captureQueue.async { [weak self] in self?.handle(event, detail: detail) }
+                }
+                sessionObservers.append(observer)
+            }
+        }
+
+        private enum SessionEvent {
+            case runtimeError, interrupted, interruptionEnded
+        }
+
+        private static func sessionEventDetail(_ notification: Notification) -> String {
+            if let error = notification.userInfo?[AVCaptureSessionErrorKey] as? NSError {
+                return "\(error.domain) \(error.code)"
+            }
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+                if let reason = notification.userInfo?[AVCaptureSessionInterruptionReasonKey]
+                    as? Int
+                {
+                    return "reason \(reason)"
+                }
+            #endif
+            return ""
+        }
+
+        private func handle(_ event: SessionEvent, detail: String) {
+            dispatchPrecondition(condition: .onQueue(captureQueue))
+            guard wantsCapture else { return }
+            let now = Self.monotonicSeconds()
+            switch event {
+            case .runtimeError:
+                log.error("UVC session runtime error \(detail, privacy: .public)")
+                watchdog.runtimeError(at: now)
+            case .interrupted:
+                log.notice("UVC session interrupted \(detail, privacy: .public)")
+                watchdog.interrupted()
+                // Nothing arrives while another app holds the device: say so rather than leave a
+                // frozen frame up.
+                publish(.starting)
+            case .interruptionEnded:
+                log.notice("UVC session interruption ended")
+                watchdog.interruptionEnded(at: now)
+            }
+            pollWatchdog()
+        }
+
+        // MARK: - Watchdog (capture queue only)
+
+        private func startWatchdogTimer() {
+            dispatchPrecondition(condition: .onQueue(captureQueue))
+            guard watchdogTimer == nil else { return }
+            let timer = DispatchSource.makeTimerSource(queue: captureQueue)
+            timer.schedule(deadline: .now() + 0.5, repeating: 0.5, leeway: .milliseconds(100))
+            timer.setEventHandler { [weak self] in self?.pollWatchdog() }
+            timer.resume()
+            watchdogTimer = timer
+        }
+
+        private func pollWatchdog() {
+            dispatchPrecondition(condition: .onQueue(captureQueue))
+            guard wantsCapture else { return }
+            guard case .restart(let reason) = watchdog.poll(at: Self.monotonicSeconds()) else {
+                return
+            }
+            counters.withLock { $0.restarts &+= 1 }
+            log.notice("UVC watchdog restarting the session: \(String(describing: reason), privacy: .public)")
+            restartSession()
+        }
+
+        /// Tears the running session down and brings it up again around whatever is attached.
+        private func restartSession() {
+            dispatchPrecondition(condition: .onQueue(captureQueue))
+            if session.isRunning { session.stopRunning() }
+            session.inputs.forEach(session.removeInput)
+            session.outputs.forEach(session.removeOutput)
+            isRunning = false
+            currentDevice = nil
+            pendingStreamingState = nil
+            // Frames buffered from the session being replaced are stale.
+            fence.advance()
+            publish(.starting)
+            configureAndRun()
+        }
+
+        private static func monotonicSeconds() -> Double {
+            Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000
+        }
+
         // MARK: - Session configuration (capture queue only)
 
         private func configureAndRun() {
@@ -259,6 +416,8 @@
                     fence.advance()
                 }
                 setDeviceIdentity(nil)
+                pendingStreamingState = nil
+                watchdog.stopped()
                 publish(.waitingForDevice)
                 return
             }
@@ -266,8 +425,10 @@
             // running session alone rather than restarting it and dropping frames.
             if isRunning, currentDevice?.uniqueID == device.uniqueID { return }
             if currentDevice != nil { fence.advance() }
-            // A new device reports its own format and colorimetry on its first frame.
+            // A new or restarted session reports its own format and colorimetry on its first
+            // frame, and its first picture always passes the repeat filter.
             reportedColorimetry = false
+            repeatFilter.reset()
             let identity = Self.identity(modelID: device.modelID, uniqueID: device.uniqueID)
             setDeviceIdentity(identity)
             // The raw IDs the identity is read from, for a device whose IDs are not understood.
@@ -279,6 +440,7 @@
             do {
                 selectedFormat = try configure(for: device)
             } catch {
+                watchdog.stopped()
                 publish(
                     .failed(
                         reason:
@@ -289,10 +451,16 @@
             if !session.isRunning { session.startRunning() }
             isRunning = session.isRunning
             currentDevice = device
-            publish(
-                isRunning
-                    ? .streaming(deviceName: device.localizedName, format: selectedFormat)
-                    : .failed(reason: "The capture session didn't start."))
+            guard isRunning else {
+                watchdog.stopped()
+                publish(.failed(reason: "The capture session didn't start."))
+                return
+            }
+            // Live only once a frame arrives: a device with no signal behind it stays `starting`,
+            // and the watchdog restarts it.
+            pendingStreamingState = .streaming(
+                deviceName: device.localizedName, format: selectedFormat)
+            watchdog.sessionStarted(at: Self.monotonicSeconds())
         }
 
         /// Returns a human-readable description of the format actually selected, if one was.
@@ -338,25 +506,12 @@
             let selected: String?
             if let requestedMode {
                 guard
-                    let format = device.formats.first(where: { format in
-                        let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
-                        return format.videoSupportedFrameRateRanges.contains { range in
-                            requestedMode.matches(
-                                width: Int(size.width), height: Int(size.height),
-                                minimumRate: range.minFrameRate, maximumRate: range.maxFrameRate)
-                        }
-                    })
+                    let choice = UVCCaptureFormatPolicy.requested(
+                        requestedMode, in: Self.formatOptions(device))
                 else { throw UVCError.unsupportedMode }
-                try device.lockForConfiguration()
-                defer { device.unlockForConfiguration() }
-                device.activeFormat = format
-                let duration = CMTime(
-                    seconds: 1 / requestedMode.framesPerSecond,
-                    preferredTimescale: 600_000)
-                device.activeVideoMinFrameDuration = duration
-                device.activeVideoMaxFrameDuration = duration
+                try apply(choice, to: device)
                 selected =
-                    "\(requestedMode.width)x\(requestedMode.height) @\(requestedMode.framesPerSecond)"
+                    "\(requestedMode.width)x\(requestedMode.height) @\(Self.rateLabel(choice.mode.framesPerSecond))"
             } else {
                 selected = selectBestFormat(on: device)
             }
@@ -373,100 +528,87 @@
             return selected
         }
 
-        /// Below this a format is a slideshow, not a monitor feed.
-        private static let minimumUsableFrameRate = 24.0
-
-        /// Frame heights to prefer when the incoming signal's own resolution is unknowable.
-        ///
-        /// AVFoundation exposes what the device can send over USB but never what it locked on HDMI,
-        /// and capturing ABOVE the input resolution is pure upscale: it spends bandwidth on pixels
-        /// that carry no detail the device ever received, and on a compressed format it takes bits
-        /// away from the pixels that do. A device's largest mode is therefore only its best mode
-        /// when the input is at least that large: the UGREEN's 2560x1440 is a genuine mode of its
-        /// (spec: capture up to 2K@30) yet the wrong choice while the camera feeds it 1080p.
-        ///
-        /// Preferring broadcast standards lands on the input's own resolution in the common cases,
-        /// and on this class of device the 1080p mode is additionally offered at twice the frame
-        /// rate of the largest one. It stays a heuristic: the honest answer for an operator who
-        /// knows their own signal chain is to pick the format explicitly. [verify-on-HW]
-        private static let preferredCaptureHeights = [2160, 1080, 720]
-
         /// True for a 16:9 mode: the shape a camera's HDMI output actually is, as opposed to the
         /// DCI (256:135) modes a 4K-capable link also advertises.
         public static func isBroadcastShaped(_ dimensions: CMVideoDimensions) -> Bool {
-            guard dimensions.width > 0, dimensions.height > 0 else { return false }
-            let aspect = Double(dimensions.width) / Double(dimensions.height)
-            return abs(aspect / (16.0 / 9.0) - 1) <= 0.02
+            UVCCaptureFormatPolicy.isBroadcastShaped(
+                width: Int(dimensions.width), height: Int(dimensions.height))
         }
 
-        /// Picks the best format the device can actually feed, and returns a description of it.
-        ///
-        /// Three filters in order, because each one alone picks wrongly on real hardware: usable
-        /// frame rate (a dongle advertises the resolutions it accepts on HDMI, not the ones it can
-        /// push down USB), then a natively-produced resolution (it also advertises sizes its scaler
-        /// invents), then the largest of what survives. Devices list the same resolution twice
-        /// (MJPEG and uncompressed), so the final rate tiebreak lands on whichever encoding the
-        /// device can sustain.
+        /// The device's formats as values the format policy decides over.
+        private static func formatOptions(_ device: AVCaptureDevice) -> [UVCCaptureFormatOption] {
+            device.formats.map { format in
+                let dimensions = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+                return UVCCaptureFormatOption(
+                    width: Int(dimensions.width), height: Int(dimensions.height),
+                    frameRateRanges: format.videoSupportedFrameRateRanges.compactMap {
+                        $0.minFrameRate <= $0.maxFrameRate
+                            ? $0.minFrameRate...$0.maxFrameRate : nil
+                    })
+            }
+        }
+
+        /// Sets the chosen format, and its rate when the choice names one.
+        private func apply(_ choice: UVCCaptureFormatChoice, to device: AVCaptureDevice) throws {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            device.activeFormat = device.formats[choice.formatIndex]
+            if let rate = choice.framesPerSecond {
+                // 600 000 holds every NTSC duration exactly (23.976 is 25 025 of them).
+                let duration = CMTime(seconds: 1 / rate, preferredTimescale: 600_000)
+                device.activeVideoMinFrameDuration = duration
+                device.activeVideoMaxFrameDuration = duration
+            }
+        }
+
+        /// A rate for the operator: whole rates bare, NTSC rates to two places.
+        static func rateLabel(_ rate: Double) -> String {
+            rate == rate.rounded() ? "\(Int(rate))" : String(format: "%.2f", rate)
+        }
+
+        /// Picks the best format the device can actually feed (`UVCCaptureFormatPolicy`), at the
+        /// camera's own rate when the chosen resolution offers it, and returns a description.
         @discardableResult
         private func selectBestFormat(on device: AVCaptureDevice) -> String? {
-            let ranked = device.formats.map {
-                format -> (
-                    format: AVCaptureDevice.Format, pixels: Int, fps: Double,
-                    dimensions: CMVideoDimensions
-                ) in
-                let dimensions = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
-                let fps = format.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0
-                return (format, Int(dimensions.width) * Int(dimensions.height), fps, dimensions)
-            }
+            let options = Self.formatOptions(device)
             #if DEBUG
                 let census =
-                    ranked
-                    .map {
-                        "\($0.dimensions.width)x\($0.dimensions.height)@\(Int($0.fps.rounded()))"
-                    }
+                    options
+                    .map { "\($0.width)x\($0.height)@\(Int($0.maximumFrameRate.rounded()))" }
                     .joined(separator: ", ")
-                print("UVC formats (\(ranked.count)): \(census)")
+                print("UVC formats (\(options.count)): \(census)")
             #endif
-
-            // MOTION BEFORE PIXELS. Ranking on resolution alone picks whatever descriptor the
-            // device advertises largest, and a capture dongle advertises the resolutions it will
-            // *accept on HDMI*, not the ones it can push down USB. Selecting one of those is a good
-            // way to end up holding a format the hardware never feeds, which presents as a dead or
-            // "no signal" stream rather than an error. Take the largest format that can still carry
-            // motion, and only fall back to the unfiltered list if the device offers nothing at
-            // rate at all.
-            let usable = ranked.filter { $0.fps >= Self.minimumUsableFrameRate }
-            let candidates = usable.isEmpty ? ranked : usable
-            // Then prefer a resolution the incoming signal plausibly IS, over the largest the
-            // device can synthesise (see `preferredCaptureHeights`). Falls through to the full list
-            // for anything unusual, so a device offering only non-standard sizes still streams.
-            let preferred = candidates.filter {
-                Self.preferredCaptureHeights.contains(Int($0.dimensions.height))
-            }
-            let pool = preferred.isEmpty ? candidates : preferred
-            // Then prefer a mode shaped like the signal. A camera's HDMI output is 16:9, while a
-            // DCI 4096x2160 mode is 256:135: asking a link for that mode makes it fit a 16:9 signal
-            // into a shape the signal never had, and the cheap ones resolve that by cropping rather
-            // than padding. Ranking on pixels alone picks DCI over UHD (8.8M beats 8.3M), which is
-            // how a 4K60-capable link started cropping a feed the previous one showed whole
-            // (issue #115 of the app it came from). DCI stays in the pool for a signal that really is 4096 wide.
-            let signalShaped = pool.filter { Self.isBroadcastShaped($0.dimensions) }
-            let shaped = signalShaped.isEmpty ? pool : signalShaped
             guard
-                let best = shaped.max(by: { lhs, rhs in
-                    lhs.pixels == rhs.pixels ? lhs.fps < rhs.fps : lhs.pixels < rhs.pixels
-                })
+                let choice = UVCCaptureFormatPolicy.automatic(
+                    options, sourceFrameRate: sourceFrameRate)
             else { return nil }
             do {
-                try device.lockForConfiguration()
-                defer { device.unlockForConfiguration() }
-                device.activeFormat = best.format
+                try apply(choice, to: device)
             } catch {
                 // A device that refuses configuration still streams in its default format, which
                 // is a worse picture but a working one: not worth failing the whole session over.
                 return nil
             }
-            return "\(best.dimensions.width)×\(best.dimensions.height) @\(Int(best.fps.rounded()))"
+            let rate = Self.rateLabel(choice.mode.framesPerSecond)
+            // "×" keeps the readout the operator already knows; the camera-rate mark says the
+            // capture runs the camera's own cadence.
+            return "\(choice.mode.width)×\(choice.mode.height) @\(rate)"
+                + (choice.matchesSourceRate ? " (camera rate)" : "")
+        }
+
+        /// The modes an attached capture device offers, for the operator's mode list, without
+        /// opening a session. Empty when the device is not attached.
+        @MainActor public static func captureModes(deviceID: String) -> [UVCCaptureMode] {
+            guard isSupportedHardware,
+                let device = discoverCaptureDevices().first(where: { $0.uniqueID == deviceID })
+            else { return [] }
+            return UVCCaptureFormatPolicy.offeredModes(formatOptions(device))
+        }
+
+        /// The device the automatic choice would open (or `selectedID`'s), without a session.
+        @MainActor public static func attachedDeviceID(selectedID: String? = nil) -> String? {
+            guard isSupportedHardware else { return nil }
+            return attachedCaptureDevice(selectedID: selectedID)?.uniqueID
         }
 
         /// The attached capture device's product name, without opening a session.
@@ -606,6 +748,17 @@
             from connection: AVCaptureConnection
         ) {
             guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+            let now = Self.monotonicSeconds()
+            // Any frame, repeat or not, proves the signal is alive.
+            if watchdog.frameArrived(at: now), let live = pendingStreamingState {
+                // Published before the colorimetry readout, which amends the streaming state.
+                publish(live)
+            }
+            guard repeatFilter.admits(fingerprint: CaptureFrameFingerprint.of(pixelBuffer), at: now)
+            else {
+                counters.withLock { $0.repeated &+= 1 }
+                return
+            }
             // Read the claim before the decision overwrites it, then decide for every consumer.
             reportSignalColorimetryOnce(of: pixelBuffer)
             CaptureFrameColorimetry.prepareForDisplay(pixelBuffer)

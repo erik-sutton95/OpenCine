@@ -82,6 +82,9 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
     private let bottomAccessoryInset: CGFloat
     private let selectRecord: (@MainActor (MonitorMediaRecord<Payload>) -> Void)?
     private let collectionThumbnail: (@MainActor (MonitorMediaPictureRequest<Payload>) -> AnyView)?
+    private let swipeList: [MonitorMediaRecord<Payload>]
+    private let swipeTo: (@MainActor (MonitorMediaRecord<Payload>) -> Void)?
+    private let exif: (@MainActor (MonitorMediaPictureRequest<Payload>) async -> MonitorStillExif?)?
     private let close: @MainActor () -> Void
     private let deleted: @MainActor () -> Void
     private let deletedReturning: (@MainActor (MonitorMediaLibraryActionToken) -> Void)?
@@ -95,6 +98,9 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
     @State private var renderer = MonitorStillLookRenderer()
     @State private var look: MonitorStillLook?
     @State private var scopes: MonitorStillScopes?
+    /// Kept for the scene, so the INFO panel stays open from photo to photo.
+    @SceneStorage("monitor.photo.infoShown") private var infoShown = false
+    @State private var shootingData: (id: MediaAssetID, exif: MonitorStillExif?)?
     @Environment(\.monitorWindowGeometry) private var windowGeometry
 
     public init(library: MonitorMediaLibraryModel<Payload>, record: MonitorMediaRecord<Payload>,
@@ -113,8 +119,12 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
         deleted: (@MainActor () -> Void)? = nil,
         share: (@MainActor (MonitorMediaPictureRequest<Payload>) -> Void)? = nil,
         deletedReturning: (@MainActor (MonitorMediaLibraryActionToken) -> Void)? = nil,
-        assistTools: MonitorPhotoAssistTools<Looks>? = nil) {
+        assistTools: MonitorPhotoAssistTools<Looks>? = nil,
+        swipeList: [MonitorMediaRecord<Payload>] = [],
+        swipeTo: (@MainActor (MonitorMediaRecord<Payload>) -> Void)? = nil,
+        exif: (@MainActor (MonitorMediaPictureRequest<Payload>) async -> MonitorStillExif?)? = nil) {
         self.tools = assistTools ?? .standard
+        self.swipeList = swipeList; self.swipeTo = swipeTo; self.exif = exif
         self.loaders = loaders; self.policy = policy; self.operations = operations
         self.assist = assist; self.haptics = haptics; self.coverPresented = coverPresented; self.close = close; self.share = share
         self.rating = rating; self.sharing = sharing; self.collection = collection
@@ -141,6 +151,7 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
         .onChange(of: coverPresented) { _, covered in if covered { assist.configureTool = nil; assistExpanded = false } }
         .task(id: lookKey) { await renderLook() }
         .task(id: scopeKey) { await sampleScopes() }
+        .task(id: infoKey) { await readShootingData() }
         .onChange(of: model.isCurrent) { _, current in if !current && !model.closing { model.sourceChanged() } }
         .onChange(of: model.library.lifetimeToken) { _, _ in model.sourceChanged() }
         .confirmationDialog(model.deletionMessage ?? "Delete this photo from the camera?",
@@ -186,6 +197,12 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
                         .foregroundStyle(MonitorTheme.text).lineLimit(1)
                     Spacer(minLength: 8)
                     if model.variants.count > 1 { variantChoices }
+                    if exif != nil {
+                        Button { infoShown.toggle() } label: { icon(.info) }
+                            .buttonStyle(.monitorTapTarget)
+                            .accessibilityLabel(infoShown ? "Hide photo info" : "Show photo info")
+                            .accessibilityIdentifier("monitor.photo.info")
+                    }
                     if !collection.isEmpty, model.canDelete(operations) {
                         Button("Delete all") { model.requestDelete(operations, records: collection) }
                             .font(MonitorTheme.font(13, weight: .semibold)).foregroundStyle(.red)
@@ -204,6 +221,7 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 14 + windowGeometry.topControlInset)
+                if infoShown, exif != nil { infoPanel }
                 Spacer()
                 VStack(spacing: 10) {
                     if let message = model.ratingNotice ?? model.status.message {
@@ -229,6 +247,52 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
             }
             if model.isCurrent, !coverPresented, !available.isEmpty { assistBar }
         }
+    }
+    // MARK: Photo info and paging
+
+    /// Shooting data loads when the panel opens and again for each photo shown while it is open.
+    private var infoKey: MediaAssetID? { infoShown && exif != nil ? model.record.asset.id : nil }
+    private func readShootingData() async {
+        guard let id = infoKey, let exif, shootingData?.id != id, let request = model.request() else { return }
+        let value = await exif(request)
+        guard !Task.isCancelled, infoKey == id, request.isCurrent() else { return }
+        shootingData = (id, value)
+    }
+    private var infoPanel: some View {
+        let id = model.record.asset.id
+        let rows = shootingData?.id == id ? shootingData?.exif?.rows ?? [] : []
+        return VStack(alignment: .leading, spacing: 6) {
+            if shootingData?.id != id {
+                ProgressView().tint(MonitorTheme.accent)
+            } else if rows.isEmpty {
+                Text("No shooting data in this file").font(MonitorTheme.font(13, weight: .medium))
+                    .foregroundStyle(MonitorTheme.muted)
+            } else {
+                ForEach(rows, id: \.title) { row in
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(row.title.uppercased()).font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(MonitorTheme.muted).frame(width: 92, alignment: .leading)
+                        Text(row.value).font(MonitorTheme.font(13, weight: .semibold))
+                            .foregroundStyle(MonitorTheme.text).lineLimit(1).minimumScaleFactor(0.8)
+                    }.accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .frame(maxWidth: 320, alignment: .leading)
+        .liquidGlass(in: RoundedRectangle(cornerRadius: 14))
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.horizontal, 16).padding(.top, 8)
+        .accessibilityIdentifier("monitor.photo.infoPanel")
+    }
+    /// A sideways swipe at 1x shows the neighbouring photo through the same handoff as the
+    /// filmstrip; a burst pages as one item of the gallery.
+    private func page(_ swipe: MonitorPhotoPageSwipe) {
+        guard let swipeTo, model.isCurrent, !model.closing else { return }
+        let current = [model.baseRecord.asset.id] + collection.map(\.asset.id)
+        guard let target = swipe.neighbour(in: swipeList.map(\.asset.id), of: current) else { return }
+        haptics.selection()
+        model.navigate(to: target, selected: swipeTo)
     }
     private func back() {
         if assist.configureTool != nil { assist.configureTool = nil; return }
@@ -339,9 +403,11 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
             let rect = DesqueezeAssist.presentationRect(sourceSize: picture.size, in: canvas, effects: effects)
             ZStack(alignment: .topLeading) {
                 MonitorInteractivePicture(source: model.presentation, canvas: proxy.size, feed: rect,
+                    maximumZoom: MonitorPlaybackZoom.stillMaxScale,
                     enabled: model.isCurrent && !coverPresented && assist.configureTool == nil
                         && model.deleteRequestID == nil,
-                    accessibilityLabel: "Photo preview for \(model.record.asset.filename)") { _ in
+                    accessibilityLabel: "Photo preview for \(model.record.asset.filename)",
+                    pageSwipe: swipeTo == nil ? nil : { page($0) }) { _ in
                         Image(uiImage: displayed(picture)).resizable()
                             .scaleEffect(x: effects.mirror ? -1 : 1, y: effects.mirrorVertical ? -1 : 1)
                     }

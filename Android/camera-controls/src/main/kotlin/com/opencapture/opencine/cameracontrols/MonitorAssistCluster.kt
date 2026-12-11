@@ -30,12 +30,13 @@ fun MonitorAssistCluster(prefs: OperatorPreferenceStore, portrait: Boolean, lock
     showsAudio: Boolean = true, inspectorOpen: Boolean = false, playback: Boolean = false,
     onBoundsChanged: (MonitorRect?) -> Unit = {}, collapseRevision: Long = 0L,
     availableTools: Set<MonitorAssistTool>? = null,
-    hasOptions: (MonitorAssistTool) -> Boolean = { it.hasConfiguration }) {
+    hasOptions: (MonitorAssistTool) -> Boolean = { it.hasConfiguration },
+    badge: (MonitorAssistTool) -> String? = { null }) {
     val context = LocalContext.current
     val usageStore = remember(prefs, context) { prefs.assistToolUsagePreferences(context) }
     MonitorAssistCluster(usageStore, portrait, locked, isOn, onToggle, onLongPress,
         modifier, requestExpand, onExpansionHandled, showsAudio, inspectorOpen, playback,
-        onBoundsChanged, collapseRevision, availableTools, hasOptions)
+        onBoundsChanged, collapseRevision, availableTools, hasOptions, badge)
 }
 
 /** Borrows an existing usage store without constructing a second namespace. */
@@ -46,7 +47,9 @@ fun MonitorAssistCluster(usageStore: MonitorToolUsagePreferences?, portrait: Boo
     showsAudio: Boolean = true, inspectorOpen: Boolean = false, playback: Boolean = false,
     onBoundsChanged: (MonitorRect?) -> Unit = {}, collapseRevision: Long = 0L,
     availableTools: Set<MonitorAssistTool>? = null,
-    hasOptions: (MonitorAssistTool) -> Boolean = { it.hasConfiguration }) {
+    hasOptions: (MonitorAssistTool) -> Boolean = { it.hasConfiguration },
+    /** A short value on a chip's top edge, such as `MonitorAssistState.guideChipLabel` for GUIDES. */
+    badge: (MonitorAssistTool) -> String? = { null }) {
     if (inspectorOpen) return
     val density = LocalDensity.current.density
     val origin = LocalLiveCanvasOrigin.current
@@ -63,7 +66,7 @@ fun MonitorAssistCluster(usageStore: MonitorToolUsagePreferences?, portrait: Boo
                 else { if (expanded) MonitorIcon.CHEVRON_LEFT else MonitorIcon.CHEVRON_RIGHT }
             MonitorIcon(icon, null, Modifier.size(14.dp), LiveDesign.muted)
         }, modifier = modifier, requestExpand = requestExpand, onExpansionHandled = onExpansionHandled,
-        collapseRevision = collapseRevision,
+        collapseRevision = collapseRevision, badge = badge,
         idOf = { it.name }, usage = usage,
         onUsageChange = { next: MonitorToolUsageState ->
             usage = next

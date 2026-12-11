@@ -61,11 +61,12 @@ public fun monitorOperatorLiveLayout(viewport: MonitorOperatorViewport, assist: 
  * The field-monitor entry for a source laid out by [LiveMonitorLayout.fieldMonitor] in both orientations, as the
  * Swift field-monitor shell lays out. Portrait fill yields to de-squeeze; a vertical picture always fills. [portraitAspect] is
  * null when the source offers no fit/fill choice now (fit). Scopes float clear of the system band in portrait and
- * reach both side edges in either orientation, fit or fill, as the Swift surface places them.
+ * reach both side edges in either orientation, fit or fill, as the Swift surface places them. [interfaceScale] is
+ * the operator's camera values size (`MonitorInterfaceLayoutModel.scale`).
  */
 public fun monitorOperatorFieldLayout(viewport: MonitorOperatorViewport, assist: MonitorAssistState,
     mounts: (MonitorDisplaySection) -> Boolean, portraitAspect: PortraitFeedAspect?, pictureAspect: Float,
-    verticalPicture: Boolean, valueCount: Int? = null): MonitorOperatorLiveLayout {
+    verticalPicture: Boolean, valueCount: Int? = null, interfaceScale: Float = 1f): MonitorOperatorLiveLayout {
     val desqueezed = assist.isVisible(MonitorAssistTool.DESQ)
     val fill = verticalPicture || (!desqueezed && portraitAspect == PortraitFeedAspect.FILL)
     val showsToolbar = mounts(MonitorDisplaySection.TOOL_BAR)
@@ -74,7 +75,7 @@ public fun monitorOperatorFieldLayout(viewport: MonitorOperatorViewport, assist:
         safeLeading = viewport.leading, safeTrailing = viewport.trailing, safeTop = viewport.top,
         safeBottom = viewport.bottom, showsBottomBars = showsToolbar || showsValues, chromeScale = viewport.chromeScale,
         pictureAspect = pictureAspect, hasDisplayCutout = viewport.hasDisplayCutout, fill = fill, showsValues = showsValues,
-        valueCount = valueCount)
+        valueCount = valueCount, interfaceScale = interfaceScale)
     val field = checkNotNull(layout.field)
     val picture = if (desqueezed) layout.onFeed.fittedContent(assist.presentedAspect(pictureAspect)) else layout.onFeed
     val right = viewport.width - viewport.trailing

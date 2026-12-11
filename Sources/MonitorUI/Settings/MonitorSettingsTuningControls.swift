@@ -6,18 +6,54 @@ public struct MonitorSettingsPercentSlider: View {
     private let range: ClosedRange<Int>
     private let tint: Color
     private let textColor: Color
+    private let accessibilityName: String?
     public init(value: Binding<Int>, range: ClosedRange<Int>, tint: Color = MonitorTheme.accent,
-        textColor: Color = MonitorTheme.text) {
+        textColor: Color = MonitorTheme.text, accessibilityLabel: String? = nil) {
         self._value = value; self.range = range; self.tint = tint; self.textColor = textColor
+        self.accessibilityName = accessibilityLabel
+    }
+    public var body: some View {
+        HStack(spacing: 9) {
+            if let accessibilityName {
+                slider.accessibilityLabel(accessibilityName)
+            } else {
+                slider
+            }
+            Text("\(value)%")
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(textColor).frame(width: 40, alignment: .trailing).monospacedDigit()
+        }
+    }
+}
+
+extension MonitorSettingsPercentSlider {
+    private var slider: some View {
+        Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }),
+            in: Double(range.lowerBound)...Double(range.upperBound), step: 1)
+            .tint(tint).frame(minWidth: 120, idealWidth: 190)
+    }
+}
+
+/// A whole-step slider with its own value label, such as "1.0 s". Compose twin:
+/// `MonitorSettingsValueSlider`.
+public struct MonitorSettingsValueSlider: View {
+    @Binding private var value: Int
+    private let range: ClosedRange<Int>
+    private let label: String
+    private let labelWidth: CGFloat
+    public init(value: Binding<Int>, range: ClosedRange<Int>, label: String, labelWidth: CGFloat = 40) {
+        self._value = value; self.range = range; self.label = label; self.labelWidth = labelWidth
     }
     public var body: some View {
         HStack(spacing: 9) {
             Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }),
                 in: Double(range.lowerBound)...Double(range.upperBound), step: 1)
-                .tint(tint).frame(minWidth: 120, idealWidth: 190)
-            Text("\(value)%")
+                .tint(MonitorTheme.accent).frame(minWidth: 120, idealWidth: 190)
+                .accessibilityValue(label)
+            Text(label)
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
-                .foregroundStyle(textColor).frame(width: 40, alignment: .trailing).monospacedDigit()
+                .foregroundStyle(MonitorTheme.text).frame(width: labelWidth, alignment: .trailing)
+                .monospacedDigit().accessibilityHidden(true)
         }
     }
 }

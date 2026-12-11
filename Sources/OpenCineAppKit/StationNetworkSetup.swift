@@ -104,11 +104,14 @@ public enum StationNetworkSetupRules {
 
     /// Host copy and supported station routes; the app keeps network and credential steps.
     /// `routes` are the kinds this host offers (Wi-Fi and Hotspot by default); a host adds its
-    /// own, such as USB-C or the camera's Wi-Fi, as data and keeps what each one does.
+    /// own, such as USB-C or the camera's Wi-Fi, as data and keeps what each one does. `cable` is
+    /// what the phone sees on its cable before any prompt; it sets the options' badges
+    /// (`RouteBadges`).
     public static func setupChooser(
         context: StationNetworkSetupContext,
         routes: [StationSetupRoute] = StationSetupRoute.stationNetworks,
-        notice: AddSetupNotice? = nil
+        notice: AddSetupNotice? = nil,
+        cable: CableSight = .unknown
     ) -> AddSetupChooser {
         func detail(_ kind: RouteKind, _ body: String, _ tag: String) -> String {
             [context.camera.flatMap { network($0, kind) }.map { "Added · \($0)" }, body, tag]
@@ -120,7 +123,8 @@ public enum StationNetworkSetupRules {
             return AddSetupOption(
                 id: copy.id, kind: kind, title: copy.title,
                 detail: detail(kind, copy.body, copy.tag),
-                actionTitle: route.actionTitle ?? copy.action, enabled: route.enabled)
+                actionTitle: route.actionTitle ?? copy.action, enabled: route.enabled,
+                badge: RouteBadges.badge(kind, cable: cable))
         }
         let footer: String
         if context.camera == nil {

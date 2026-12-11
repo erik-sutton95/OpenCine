@@ -51,6 +51,11 @@ class MonitorPictureClock(val nowMs: () -> Long) {
  * [CameraSession.connect], so identity, property, event and recording readback restart on the
  * full session path, and an attempt ends recovery only on a fresh frame and presented picture.
  * A spent budget or a storm pause waits for the operator ([retry]) across lifecycle restarts.
+ *
+ * A body recording a movie refuses OpenSession until the take ends (Nikon MTP spec (ZR), section
+ * 6.2; [CameraConnectionFailure.CAMERA_RECORDING]). That refusal holds the episode without spending
+ * its budget, and a drop while the camera reported recording shows the recording copy
+ * ([recoveryCameraRecording]) (#429).
  */
 class PictureAwareMonitorSessionRecoveryCoordinator(
     private val session: CameraSession,
@@ -71,6 +76,17 @@ class PictureAwareMonitorSessionRecoveryCoordinator(
 
     /** Drives the monitor's recovery affordance. */
     val recoveryState: StateFlow<SessionRecoveryUi> = mutableRecoveryState.asStateFlow()
+
+    private val mutableCameraRecording = MutableStateFlow(false)
+
+    /**
+     * The camera is still rolling as far as recovery knows: it reported recording when the link
+     * dropped, or refused the reconnect because it records. The card's recording copy reads it.
+     */
+    val recoveryCameraRecording: StateFlow<Boolean> = mutableCameraRecording.asStateFlow()
+
+    /** The record state the camera last reported; a drop clears the session's own reading. */
+    @Volatile private var lastReportedRecording = false
 
     /** The operator's retry from the card: a fresh ledger, and the next [run] starts a fresh episode. */
     fun retry() {
@@ -102,22 +118,32 @@ class PictureAwareMonitorSessionRecoveryCoordinator(
                 // The admission snapshot (idle, picture held) is not a state to show.
                 if (snapshot.state != SessionRecoveryUi.Idle || !snapshot.holdsPicture) {
                     mutableRecoveryState.value = snapshot.state
+                    mutableCameraRecording.value = snapshot.cameraRecording
                 }
             }
-        while (true) {
-            if (trigger == null) {
-                if (session.state.value is CameraSessionState.Disconnected) session.connect()
-                if (session.state.first { it !is CameraSessionState.Connecting } is CameraSessionState.Connected) {
-                    mutableRecoveryState.value = SessionRecoveryUi.Idle
-                    session.state.first { it !is CameraSessionState.Connected }
+        // A drop resets the session's reading to unknown, so keep the last answer it gave.
+        val recordingWatch =
+            launch { session.reportedRecording.collect { reported -> reported?.let { lastReportedRecording = it } } }
+        try {
+            while (true) {
+                if (trigger == null) {
+                    if (session.state.value is CameraSessionState.Disconnected) session.connect()
+                    if (session.state.first { it !is CameraSessionState.Connecting } is CameraSessionState.Connected) {
+                        mutableRecoveryState.value = SessionRecoveryUi.Idle
+                        mutableCameraRecording.value = false
+                        session.state.first { it !is CameraSessionState.Connected }
+                    }
                 }
+                if (!episode.begin(TARGET, trigger ?: SessionRecoveryTrigger.DATALINK_LOST, "monitor session lost")) {
+                    return@coroutineScope
+                }
+                trigger = null
+                val ended = episode.snapshot.first { it.state !is SessionRecoveryUi.Retrying }
+                if (ended.state != SessionRecoveryUi.Idle) return@coroutineScope // the operator decides
+                lastReportedRecording = false
             }
-            if (!episode.begin(TARGET, trigger ?: SessionRecoveryTrigger.DATALINK_LOST, "monitor session lost")) {
-                return@coroutineScope
-            }
-            trigger = null
-            val ended = episode.snapshot.first { it.state !is SessionRecoveryUi.Retrying }
-            if (ended.state != SessionRecoveryUi.Idle) return@coroutineScope // the operator decides
+        } finally {
+            recordingWatch.cancel()
         }
     }
 
@@ -136,6 +162,10 @@ class PictureAwareMonitorSessionRecoveryCoordinator(
                     },
                 sourceAtMs = pictures.sourceFrameAtMs,
                 presentedAtMs = pictures.presentedAtMs,
+                cameraRecording = lastReportedRecording,
+                refusedWhileRecording =
+                    session.state.value is CameraSessionState.Disconnected &&
+                        session.connectionProgress.value.failure == CameraConnectionFailure.CAMERA_RECORDING,
             )
 
         override fun cleanup(kind: SessionRecoveryEpisode.Cleanup, attempt: SessionRecoveryEpisode.Attempt) {

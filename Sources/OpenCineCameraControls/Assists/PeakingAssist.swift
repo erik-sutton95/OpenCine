@@ -8,11 +8,12 @@
 
     /// Reference monitor `Peaking` operator options + long-press rows (`AssistQuickSettingsContent.peakingRows`).
     ///
-    /// Reference monitor exposes exactly two peaking controls - there is no type / style / thickness picker:
-    /// * Sensitivity - Low / Med / High (`Peaking.Sensitivity`)
-    /// * Color - White / Blue / Red / Green (`Peaking.Color`)
+    /// Three peaking controls - there is no type / style / thickness picker:
+    /// * Sensitivity - 0 to 100% (``MonitorPeakingSensitivityScale``; 85% is the calibrated Med)
+    /// * Color - White / Blue / Red / Green / Yellow (`Peaking.Color`)
+    /// * Mono background - the picture goes black and white while peaking is on
     ///
-    /// Defaults match `AssistConfiguration`: red, medium. The GPU compositor reads ``overlay(from:)``.
+    /// Defaults: red, 85%, colour background. The GPU compositor reads ``overlay(from:)``.
     public enum PeakingAssist {
         /// Reference monitor `peakingRows` Sensitivity help.
         public static let sensitivityHelp =
@@ -20,11 +21,14 @@
         /// Reference monitor `peakingRows` Color help.
         public static let colorHelp =
             "Choose the edge color that stays readable over your typical scene."
+        /// Mono background help.
+        public static let monoBackgroundHelp =
+            "Shows the picture in black and white while peaking is on, so the edges stand out. The LUT stays selected."
 
         public typealias Color = MonitorPeakingColor
         public typealias Sensitivity = MonitorPeakingSense
 
-        /// Reference monitor `SettingsPalette.peaking` order - White / Blue / Red / Green.
+        /// Palette order - White / Blue / Red / Green / Yellow.
         public static let palette: [Color] = Color.allCases
         /// Segmented-control copy in `peakingRows`.
         public static let sensitivityOptions = Sensitivity.allCases.map(\.rawValue)
@@ -35,8 +39,7 @@
         }
 
         public static func overlay(from effects: MonitorFrameEffects) -> MonitorPeakingOverlaySpec {
-            MonitorPeakingOverlaySpec(
-                color: effects.peakingColor, sensitivity: effects.peakingSensitivity)
+            effects.peakingOverlay
         }
 
         public static func overlay(color: Color, sensitivity: Sensitivity)
@@ -72,15 +75,36 @@
             )
         }
 
-        /// Reference monitor `peakingRows` Sensitivity tap - same-value is a no-op (`SettingsSegmented`).
+        /// Calibrated-step selection (Low / Med / High) - same-value is a no-op. Sets the step's percentage.
         @MainActor
         public static func selectSensitivity<Looks: MonitorLookProvider>(
             _ raw: String, assist: MonitorAssistState<Looks>
         ) {
             guard let level = Sensitivity(rawValue: raw),
-                level != assist.peakingSensitivity
+                level.percent != assist.peakingSensitivityPercent
             else { return }
             assist.peakingSensitivity = level
+            assist.persist()
+        }
+
+        /// Slider selection - clamped to 0...100; same-value is a no-op.
+        @MainActor
+        public static func selectSensitivity<Looks: MonitorLookProvider>(
+            percent: Int, assist: MonitorAssistState<Looks>
+        ) {
+            let value = MonitorPeakingSensitivityScale.clamp(percent)
+            guard value != assist.peakingSensitivityPercent else { return }
+            assist.peakingSensitivityPercent = value
+            assist.persist()
+        }
+
+        /// Mono background switch.
+        @MainActor
+        public static func setMonoBackground<Looks: MonitorLookProvider>(
+            _ on: Bool, assist: MonitorAssistState<Looks>
+        ) {
+            guard on != assist.peakingMonoBackground else { return }
+            assist.peakingMonoBackground = on
             assist.persist()
         }
 
@@ -96,7 +120,7 @@
             assist.persist()
         }
 
-        /// Reference monitor `resetPeaking` - red / medium.
+        /// Reset - red / 85% / colour background.
         @MainActor
         public static func reset<Looks: MonitorLookProvider>(_ assist: MonitorAssistState<Looks>) {
             assist.peakingOptions = .default
@@ -106,20 +130,30 @@
 
     extension MonitorFrameEffects {
         public var peakingOptions: MonitorPeakingOptions {
-            get { MonitorPeakingOptions(color: peakingColor, sensitivity: peakingSensitivity) }
+            get {
+                MonitorPeakingOptions(
+                    color: peakingColor, sensitivityPercent: peakingSensitivityPercent,
+                    monoBackground: peakingMonoBackground)
+            }
             set {
                 peakingColor = newValue.color
-                peakingSensitivity = newValue.sensitivity
+                peakingSensitivityPercent = newValue.sensitivityPercent
+                peakingMonoBackground = newValue.monoBackground
             }
         }
     }
 
     extension MonitorAssistState {
         public var peakingOptions: MonitorPeakingOptions {
-            get { MonitorPeakingOptions(color: peakingColor, sensitivity: peakingSensitivity) }
+            get {
+                MonitorPeakingOptions(
+                    color: peakingColor, sensitivityPercent: peakingSensitivityPercent,
+                    monoBackground: peakingMonoBackground)
+            }
             set {
                 peakingColor = newValue.color
-                peakingSensitivity = newValue.sensitivity
+                peakingSensitivityPercent = newValue.sensitivityPercent
+                peakingMonoBackground = newValue.monoBackground
             }
         }
     }
@@ -146,6 +180,7 @@
                     .init(value: $0, title: $0.rawValue, color: $0.swatch(Palette.self))
                 }, sensitivityHelp: PeakingAssist.sensitivityHelp,
                 colorHelp: PeakingAssist.colorHelp,
+                monoBackgroundHelp: PeakingAssist.monoBackgroundHelp,
                 compact: compact, feedback: { haptics.selection() })
         }
     }
@@ -157,6 +192,7 @@
             case .white: Palette.text
             case .blue: Palette.chromeColor(red: 64.0 / 255, green: 142.0 / 255, blue: 1)
             case .red: Palette.rec
+            case .yellow: Palette.chromeColor(red: 1, green: 214.0 / 255, blue: 10.0 / 255)
             case .green: Palette.good
             }
         }

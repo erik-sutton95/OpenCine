@@ -47,7 +47,7 @@ struct NikonFocusRackDriveTests {
         var machine = NikonFocusRackDriveMachine()
         #expect(machine.next(stopRequested: false) == .activate)
         machine.received(.accessDenied)
-        #expect(machine.next(stopRequested: false) == .finished(.activationRejected(0x2013)))
+        #expect(machine.next(stopRequested: false) == .finished(.activationRejected(0x200F)))
     }
 
     @Test func cancelledMoveRequiresCancelAndReadiness() {

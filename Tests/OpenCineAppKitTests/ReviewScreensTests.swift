@@ -24,9 +24,10 @@
             return CamerasModel(integrations: [AppIntegration(fake)], store: store)
         }
 
-        func cameras(_ model: CamerasModel) -> some View {
+        func cameras(_ model: CamerasModel, phoneLinks: PhoneLinks? = nil) -> some View {
             CamerasScreen(
-                model: model, brandName: "REVIEW", safeArea: safeArea, onPair: {}, onMedia: {}, onSettings: {})
+                model: model, brandName: "REVIEW", safeArea: safeArea, onPair: {}, onMedia: {},
+                onSettings: {}, phoneLinks: phoneLinks)
         }
 
         func pair(_ model: CamerasModel) -> some View {
@@ -50,6 +51,14 @@
             ])
             #expect(await eventually { listed.nearby.count == 2 })
             try write(cameras(listed), "02-cameras-saved-and-nearby")
+            // OpenCine #477: the line naming what the phone sees, calm and needing attention.
+            try write(
+                cameras(
+                    listed, phoneLinks: PhoneLinks(usbCameras: 1, wiFi: .joined(name: "Set-5G"))),
+                "02a-cameras-phone-links")
+            try write(
+                cameras(listed, phoneLinks: PhoneLinks(cellular: true, localNetworkOff: true)),
+                "02b-cameras-phone-links-attention")
 
             listed.connect(T.camera)
             fake.liveAttempt(for: "camera-1")?.progress(

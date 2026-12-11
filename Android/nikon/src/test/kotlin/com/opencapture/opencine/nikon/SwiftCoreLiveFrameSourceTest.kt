@@ -3,6 +3,7 @@ package com.opencapture.opencine.nikon
 import com.opencapture.opencine.core.CameraTimecode
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -138,6 +139,42 @@ class SwiftCoreLiveFrameSourceTest {
         assertEquals(listOf(null, true), reports)
         // The first two reports are the two frames' (the stream's end then clears the clock).
         assertEquals(listOf(null, gen3.timecode), timecodes.take(2))
+    }
+
+    /** The header's remaining record time reaches the session per frame; `-1` means none. */
+    @Test
+    fun `the remaining record time follows each frame and clears when the stream ends`() = runTest {
+        lateinit var listener: NikonNative.LiveFrameListener
+        val remaining = mutableListOf<kotlin.time.Duration?>()
+        val source =
+            SwiftCoreLiveFrameSource(
+                available = { true },
+                start = { listener = it },
+                stop = {},
+                configurePreview = { true },
+                sharingScope = backgroundScope,
+                onRemainingRecordTime = { remaining += it },
+            )
+        fun frame(timestamp: Long) =
+            listener.onFrame(
+                jpeg = byteArrayOf(1), timestampNanos = timestamp, isRecording = true,
+                leftLevelDb = -60.0, leftPeakDb = -60.0, rightLevelDb = -60.0, rightPeakDb = -60.0,
+                hasAudioLevels = false,
+            )
+
+        val result = async { source.frames.take(2).toList() }
+        runCurrent()
+        listener.onRecordRemaining(5_130_000L)
+        frame(timestamp = 1L)
+        runCurrent()
+        listener.onRecordRemaining(-1L)
+        frame(timestamp = 2L)
+        runCurrent()
+        result.await()
+        runCurrent()
+
+        assertEquals(listOf(5_130_000L.milliseconds, null), remaining.take(2))
+        assertEquals(null, remaining.last())
     }
 
     @Test

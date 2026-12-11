@@ -19,6 +19,10 @@ case RelayEncoderProfile.quality
 case RelayEnvelopeFraming.DecodeError.empty
 case RelayEnvelopeFraming.DecodeError.unknownKind(Swift.UInt8)
 case RelayFrameBlob.DecodeError.truncated(Swift.Int)
+case RelayHostLookAvailability.pending
+case RelayHostLookAvailability.received
+case RelayHostLookAvailability.unsupported
+case RelayHostLookAvailability.unusable
 case RelayHostSessionEvent.closing(Swift.String)
 case RelayHostSessionEvent.connected(Swift.Int)
 case RelayHostSessionEvent.holderParked
@@ -41,6 +45,12 @@ case RelayPeerDelivery.FrameDecision.unavailable
 case RelayPeerDelivery.FrameDecision.wrongCodec
 case RelayStreamFraming.DecodeError.payloadTooLarge(Swift.Int)
 case RelayStreamFraming.DecodeError.unknownKind(Swift.UInt8)
+case RelayViewerLookChoice.followHost
+case RelayViewerLookChoice.off
+case RelayViewerLookChoice.own
+case RelayViewerLookSource.host
+case RelayViewerLookSource.none
+case RelayViewerLookSource.own
 case RelayWatchAction.capture
 case RelayWatchAction.resume
 case RelayWatchAction.toggleRecord
@@ -114,6 +124,7 @@ enum RelayEnvelopeFraming
 enum RelayEnvelopeFraming.DecodeError: Equatable, Error, Sendable
 enum RelayFrameBlob
 enum RelayFrameBlob.DecodeError: Equatable, Error, Sendable
+enum RelayHostLookAvailability: Equatable, Hashable, Sendable
 enum RelayHostSessionEvent: Sendable
 enum RelayHostSessionPolicy.Introduction: Equatable, Hashable, Sendable
 enum RelayJoinPolicy
@@ -123,6 +134,9 @@ enum RelayNearbyLedgerPolicy.HiddenIdentity: Equatable, Hashable, Sendable
 enum RelayPeerDelivery.FrameDecision: Equatable, Hashable, Sendable
 enum RelayStreamFraming
 enum RelayStreamFraming.DecodeError: Equatable, Error, Sendable
+enum RelayViewerLookChoice: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum RelayViewerLookPolicy
+enum RelayViewerLookSource: Equatable, Hashable, Sendable
 enum RelayWatchAction: Equatable, Hashable, Sendable
 enum RelayWatchEnvelope.Kind: Equatable, Hashable, RawRepresentable, Sendable
 enum RelayWatchEnvelope: Sendable
@@ -200,6 +214,7 @@ func RelayHostSession.drop(_: RelayHostSessionPeer)<Codec where Codec : RelayWir
 func RelayHostSession.grantControl()<Codec where Codec : RelayWireCodec> -> ()
 func RelayHostSession.handle(_: RelayStreamFraming.Decoded, from: RelayHostSessionPeer)<Codec where Codec : RelayWireCodec> throws -> ()
 func RelayHostSession.install(_: RelayHostSessionPeer)<Codec where Codec : RelayWireCodec> -> ()
+func RelayHostSession.publishExtension(kind: Swift.UInt8, payload: Foundation.Data, minimumRevision: Swift.Int)<Codec where Codec : RelayWireCodec> -> Swift.Bool
 func RelayHostSession.receive(_: Foundation.Data, from: RelayHostSessionPeer)<Codec where Codec : RelayWireCodec> throws -> ()
 func RelayHostSession.reclaimControl()<Codec where Codec : RelayWireCodec> -> ()
 func RelayHostSession.reclaimControl(publication: RelayHostCommandGate.Publication)<Codec where Codec : RelayWireCodec> -> ()
@@ -307,6 +322,7 @@ func RelayWireCodec.encodeHello(_: RelayPeerHello) throws -> Foundation.Data
 func RelayWireCodec.encodeState(_: Self.State) throws -> Foundation.Data
 func RelayWireCodec.joinDenied(reason: Swift.String, passcodeRequired: Swift.Bool) -> Self.JoinDenied
 func RelayWireCodec.videoDescription(of: Self.FrameMetadata) -> RelayVideoDescription
+func RelayWireProfile.isExtensionKind(_: Swift.UInt8) -> Swift.Bool
 func SharedMonitorRelayCodec.controlToken(holderName: Swift.String, holderIsRecipient: Swift.Bool) -> SharedMonitorRelayCodec.ControlToken
 func SharedMonitorRelayCodec.joinDenied(reason: Swift.String, passcodeRequired: Swift.Bool) -> SharedMonitorRelayCodec.JoinDenied
 func SharedMonitorRelayCodec.videoDescription(of: SharedMonitorRelayCodec.FrameMetadata) -> RelayVideoDescription
@@ -367,7 +383,7 @@ init RelayNearbyPresenceFacts(name: Swift.String, isWatchable: Swift.Bool, relay
 init RelayNetworkPolicy(includePeerToPeer: Swift.Bool, prohibitsCellular: Swift.Bool, keepaliveIdle: Swift.Int, keepaliveInterval: Swift.Int, keepaliveCount: Swift.Int)
 init RelayParkedControlLease(windowSeconds: Foundation.TimeInterval)
 init RelayPeerDelivery(authorized: Swift.Bool)
-init RelayPeerHello(version: Swift.Int, hostName: Swift.String, cameraName: Swift.String?, passcode: Swift.String?, codecs: [Swift.String]?, watcherID: Swift.String?)
+init RelayPeerHello(version: Swift.Int, hostName: Swift.String, cameraName: Swift.String?, passcode: Swift.String?, codecs: [Swift.String]?, watcherID: Swift.String?, revision: Swift.Int?)
 init RelayPreviewPacing(policy: RelayPreviewPacingPolicy)
 init RelayPreviewPacingPolicy(profiles: [RelayPreviewProfile], roundTripThresholds: [Foundation.TimeInterval], initialIndex: Swift.Int, initialRoundTripHint: Foundation.TimeInterval?, previousSampleWeight: Swift.Double, currentSampleWeight: Swift.Double, maximumSampleSeconds: Foundation.TimeInterval?, sampleUnitsPerSecond: Swift.Double)
 init RelayPreviewProfile(maximumWidth: Swift.Int, qualityPercent: Swift.Int)
@@ -378,6 +394,8 @@ init RelayStatePoller(interval: Foundation.TimeInterval, scheduler: (any RelayWa
 init RelayStreamBuffer(profile: RelayWireProfile)
 init RelayStreamFraming.Decoded(kind: Swift.UInt8, payload: Foundation.Data, consumedBytes: Swift.Int)
 init RelayVideoDescription(codec: Swift.Int, isKeyframe: Swift.Bool, parameterSets: [Foundation.Data]?)
+init RelayViewerLookChoice(storedValue: Swift.String?)
+init RelayViewerLookDecision(source: RelayViewerLookSource, hostLookUnavailable: Swift.Bool)
 init RelayWatchFrameSequence()
 init RelayWatchFreshness(maximumAgeSeconds: Foundation.TimeInterval)
 init RelayWatchPendingCommand(peer: Swift.String, request: Swift.UInt64, source: Foundation.UUID)
@@ -389,7 +407,7 @@ init RelayWatcherRefusal(reason: Swift.String, passcodeRequired: Swift.Bool)
 init RelayWatcherSession(policy: RelayWatcherTimingPolicy)
 init RelayWatcherStatus()
 init RelayWatcherTimingPolicy(pollInterval: Foundation.TimeInterval, fpsWindow: Foundation.TimeInterval, pictureWait: Foundation.TimeInterval, controlRequestTimeout: Foundation.TimeInterval)
-init RelayWireProfile(serviceType: Swift.String, version: Swift.Int, maximumPayloadBytes: Swift.Int, servedCameraTXTKey: Swift.String, watchableTXTKey: Swift.String, presenceTCPPort: Swift.UInt16?, jpegCodec: Swift.Int?, hevcCodec: Swift.Int, acceptsPeerCodecDeclaration: Swift.Bool, messageKinds: Swift.Set<Swift.UInt8>)
+init RelayWireProfile(serviceType: Swift.String, version: Swift.Int, maximumPayloadBytes: Swift.Int, servedCameraTXTKey: Swift.String, watchableTXTKey: Swift.String, presenceTCPPort: Swift.UInt16?, jpegCodec: Swift.Int?, hevcCodec: Swift.Int, acceptsPeerCodecDeclaration: Swift.Bool, messageKinds: Swift.Set<Swift.UInt8>, revision: Swift.Int)
 init SharedMonitorRelayCodec()
 init WatchCommandFacts(isRecording: Swift.Bool, isBusy: Swift.Bool, isLive: Swift.Bool, isPhotography: Swift.Bool)
 init WatchCommandResult(accepted: Swift.Bool, isRecording: Swift.Bool, error: Swift.String?)
@@ -486,6 +504,7 @@ let RelayPeerHello.cameraName: Swift.String?
 let RelayPeerHello.codecs: [Swift.String]?
 let RelayPeerHello.hostName: Swift.String
 let RelayPeerHello.passcode: Swift.String?
+let RelayPeerHello.revision: Swift.Int?
 let RelayPeerHello.version: Swift.Int
 let RelayPeerHello.watcherID: Swift.String?
 let RelayPreviewPacing.policy: RelayPreviewPacingPolicy
@@ -512,6 +531,8 @@ let RelayStreamFraming.Decoded.payload: Foundation.Data
 let RelayVideoDescription.codec: Swift.Int
 let RelayVideoDescription.isKeyframe: Swift.Bool
 let RelayVideoDescription.parameterSets: [Foundation.Data]?
+let RelayViewerLookDecision.hostLookUnavailable: Swift.Bool
+let RelayViewerLookDecision.source: RelayViewerLookSource
 let RelayWatchCommandAdmission.request: Swift.UInt64
 let RelayWatchCommandAdmission.source: Foundation.UUID
 let RelayWatchFreshness.maximumAgeSeconds: Foundation.TimeInterval
@@ -537,6 +558,7 @@ let RelayWireProfile.jpegCodec: Swift.Int?
 let RelayWireProfile.maximumPayloadBytes: Swift.Int
 let RelayWireProfile.messageKinds: Swift.Set<Swift.UInt8>
 let RelayWireProfile.presenceTCPPort: Swift.UInt16?
+let RelayWireProfile.revision: Swift.Int
 let RelayWireProfile.servedCameraTXTKey: Swift.String
 let RelayWireProfile.serviceType: Swift.String
 let RelayWireProfile.version: Swift.Int
@@ -577,6 +599,8 @@ static func RelayJoinPolicy.normalizedPasscode(_: Swift.String) -> Swift.String
 static func RelayJoinPolicy.refusal(hello: RelayPeerHello, profile: RelayWireProfile, requiredPasscode: Swift.String, versionMismatchReason: Swift.String, passcodeReason: Swift.String, requiresVersionMatch: Swift.Bool) -> RelayJoinPolicy.Refusal?
 static func RelayStreamFraming.decode(from: Foundation.Data, profile: RelayWireProfile) throws -> RelayStreamFraming.Decoded?
 static func RelayStreamFraming.encode(kind: Swift.UInt8, payload: Foundation.Data) -> Foundation.Data
+static func RelayViewerLookPolicy.availability(hostRevision: Swift.Int?, requiredRevision: Swift.Int, hasLook: Swift.Bool, lookIsUsable: Swift.Bool) -> RelayHostLookAvailability
+static func RelayViewerLookPolicy.decide(choice: RelayViewerLookChoice, host: RelayHostLookAvailability) -> RelayViewerLookDecision
 static func RelayWatchEnvelope.decode(_: Value.Type, from: Foundation.Data)<Value where Value : Swift.Decodable> throws -> Value
 static func RelayWatchEnvelope.encode(_: Value, kind: RelayWatchEnvelope.Kind)<Value where Value : Swift.Encodable> throws -> Foundation.Data
 static func RelayWatchEnvelope.kind(_: Foundation.Data) throws -> RelayWatchEnvelope.Kind
@@ -600,6 +624,8 @@ static func WatcherRelayState.==(_: WatcherRelayState, _: WatcherRelayState) -> 
 static let RelayEncodeLane.defaultDepth: Swift.Int
 static let RelayParkedControlLease.defaultWindowSeconds: Foundation.TimeInterval
 static let RelayStreamFraming.headerBytes: Swift.Int
+static let RelayViewerLookChoice.defaultChoice: RelayViewerLookChoice
+static let RelayWireProfile.coreMessageKinds: Swift.Set<Swift.UInt8>
 static let RelayWireProfile.sharedMonitor: RelayWireProfile
 static let WatchCommandPolicy.unavailable: WatchCommandResult
 static let WatchRelayContext.stateKey: Swift.String
@@ -663,6 +689,7 @@ struct RelayProbeShieldPolicy: Equatable, Sendable
 struct RelayStreamBuffer: Sendable
 struct RelayStreamFraming.Decoded: Equatable, Sendable
 struct RelayVideoDescription: Equatable, Sendable
+struct RelayViewerLookDecision: Equatable, Sendable
 struct RelayWatchCommandAdmission: Sendable
 struct RelayWatchFrameSequence: Sendable
 struct RelayWatchFreshness: Sendable
@@ -772,6 +799,7 @@ var RelayPeerDelivery.inFlightFrames: Swift.Int
 var RelayPeerDelivery.inFlightStates: Swift.Int
 var RelayPeerDelivery.needsKeyframe: Swift.Bool
 var RelayPeerHello.acceptsHEVC: Swift.Bool
+var RelayPeerHello.declaredRevision: Swift.Int
 var RelayPreviewPacing.currentProfile: RelayPreviewProfile
 var RelayPreviewPacing.observedRoundTripSeconds: Foundation.TimeInterval?
 var RelayPreviewPacing.profileIndex: Swift.Int
@@ -801,6 +829,7 @@ var RelayWatcherStatus.phase: RelayWatcherPhase
 var RelayWatcherStatus.receivedFPS: Swift.Int
 var RelayWatcherStatus.waitingForPicture: Swift.Bool
 var RelayWireCodec.profile: RelayWireProfile
+var RelayWireProfile.declaredRevision: Swift.Int?
 var WatchCommandFacts.isBusy: Swift.Bool
 var WatchCommandFacts.isLive: Swift.Bool
 var WatchCommandFacts.isPhotography: Swift.Bool
