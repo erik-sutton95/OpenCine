@@ -616,6 +616,12 @@ public struct PTPObjectInfo: Equatable, Sendable {
         MediaClipFilename.isR3D(filename)
     }
 
+    /// True for RAW video masters: R3D NE and N-RAW, by extension or by the Nikon object format
+    /// codes 0xB202 (R3D NE) and 0xB201 (NEV) (Nikon MTP spec (ZR), object formats).
+    public var isRawVideoMaster: Bool {
+        MediaClipFilename.isRawVideoMaster(filename) || [0xB201, 0xB202].contains(objectFormat)
+    }
+
     /// Best-effort movie classification by object-format code or filename extension. The ZR's actual
     /// movie OFC is unverified, so we accept the standard movie OFCs *and* fall back to the file
     /// extension. [ZR · verify-on-HW]
@@ -631,7 +637,7 @@ public struct PTPObjectInfo: Equatable, Sendable {
     /// Standard still OFCs follow PIMA 15740 / libgphoto2 `PTP_OFC_*`; Nikon NEF/NRW/HEIF may use
     /// vendor codes on hardware — extension fallback covers those until [ZR · verify-on-HW].
     public var isStillImage: Bool {
-        if isMovie || isR3D { return false }
+        if isMovie || isRawVideoMaster { return false }
         // Standard PTP still formats (EXIF JPEG, TIFF, DNG, PNG, JP2) plus common vendor HEIF.
         let stillFormats: Set<UInt16> = [
             0x3801,  // EXIF JPEG
@@ -648,9 +654,10 @@ public struct PTPObjectInfo: Equatable, Sendable {
         return MediaClipFilename.isPhoto(filename)
     }
 
-    /// Objects indexed by the Media library: movies, stills, and R3D masters for resolution pairing.
+    /// Objects indexed by the Media library: movies, stills, and RAW video masters (listed as
+    /// cards that cannot play, and R3D for resolution pairing).
     public var isMediaLibraryObject: Bool {
-        isMovie || isR3D || isStillImage
+        isMovie || isRawVideoMaster || isStillImage
     }
 }
 
