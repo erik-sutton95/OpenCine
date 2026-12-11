@@ -69,6 +69,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         codecs: [String] = [],
         vibrationReduction: [String] = [],
         electronicVR: [String] = [],
+        hiResZoom: [String] = [],
         imageSizes: [String] = [],
         exposureModes: [String] = [],
         userModePrograms: [String] = [],
@@ -114,6 +115,7 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
         self.codecs = codecs
         self.vibrationReduction = vibrationReduction
         self.electronicVR = electronicVR
+        self.hiResZoom = hiResZoom
         self.imageSizes = imageSizes
         self.exposureModes = exposureModes
         self.userModePrograms = userModePrograms
@@ -179,6 +181,8 @@ public struct AndroidCameraControlCapabilities: Equatable, Sendable {
     public let vibrationReduction: [String]
     /// Electronic-VR values from the camera descriptor.
     public let electronicVR: [String]
+    /// Hi-Res Zoom labels (Off / On) when the body lists the property, empty otherwise.
+    public let hiResZoom: [String]
     /// Retained scalar facts and the latest describe attempt, separate from effective options.
     public let vibrationReductionDescriptor: NikonDescriptorEvidence
     public let electronicVRDescriptor: NikonDescriptorEvidence
@@ -346,6 +350,10 @@ public enum AndroidCameraPropertyReadbackWire {
         append("audio32BitFloat", value: properties.audio32BitFloat, to: &fields)
         append("vibrationReduction", value: properties.vibrationReduction, to: &fields)
         append("electronicVr", value: properties.electronicVR, to: &fields)
+        append(
+            "powerZoomLens", value: properties.powerZoomLens.map { $0 ? "true" : "false" },
+            to: &fields)
+        append("hiResZoom", value: properties.hiResZoom, to: &fields)
         append("cameraGrid", value: properties.gridDisplay, to: &fields)
         append("captureSelector", value: properties.captureSelector?.rawValue, to: &fields)
         append("stillCaptureMode", value: properties.stillCaptureMode, to: &fields)
@@ -409,6 +417,7 @@ public enum AndroidCameraPropertyReadbackWire {
         appendOptions(
             "options.vibrationReduction", values: controls.vibrationReduction, to: &fields)
         appendOptions("options.electronicVr", values: controls.electronicVR, to: &fields)
+        appendOptions("options.hiResZoom", values: controls.hiResZoom, to: &fields)
         appendDescriptor(
             "descriptor.vibrationReduction", evidence: controls.vibrationReductionDescriptor,
             to: &fields)

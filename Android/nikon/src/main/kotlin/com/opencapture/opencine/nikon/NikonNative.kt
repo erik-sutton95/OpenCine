@@ -390,6 +390,12 @@ object NikonNative {
     /** Publishes a current-run stop before record-stop or teardown waits on any command lock. */
     external fun sessionRequestActiveFocusRackStop(connectionOwner: Long)
 
+    /**
+     * Starts the power zoom toward wide (1) or tele (2) at a menu speed (-5 to +5), or stops it
+     * (0). Returns a `FOCUS_COMMAND_*` code; accepted only says a PZ lens is mounted. Blocking.
+     */
+    external fun sessionPowerZoom(connectionOwner: Long, direction: Int, speed: Int): Int
+
     /** Snapshots the card's handle sets as the instant-review diff baseline. */
     external fun sessionSeedStillReviewBaseline(connectionOwner: Long): Int
 

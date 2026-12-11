@@ -184,6 +184,7 @@ public enum StillCapturePolicy: Sendable {
         .acPower,
         .warningStatus,
         .focalLength,
+        .lensTypeML,
     ]
 
     /// Compact health set during continuous/high-speed still capture bursts.
