@@ -551,6 +551,14 @@ object NikonNative {
         fun onHeaderValidity(hasRecordState: Boolean, hasTimecode: Boolean) {}
 
         /**
+         * The body's remaining record time in the immediately following frame's header, in
+         * milliseconds, or `-1` when the header carries none (standby, a first-generation header,
+         * or a value past the documented 125 minutes). The native pump serializes this call with
+         * its frame callback. Older native libraries omit it, so listeners default to none.
+         */
+        fun onRecordRemaining(milliseconds: Long) {}
+
+        /**
          * Additive rich live-frame callback. The Swift facade prefers this
          * descriptor when it exists, while retaining [onFrame]'s established
          * descriptor as a safe fallback for older listeners.

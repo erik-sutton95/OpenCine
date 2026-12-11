@@ -8,7 +8,8 @@ public struct PTPLiveViewFrame: Equatable, Sendable {
         isRecording: Bool? = nil, level: PTPLevelAngles? = nil,
         sound: PTPLiveViewSoundIndicator? = nil,
         rotation: PTPLiveViewRotation = .landscape,
-        zoomWindow: PTPLiveViewZoomWindow? = nil
+        zoomWindow: PTPLiveViewZoomWindow? = nil,
+        remainingRecordTime: Duration? = nil
     ) {
         self.zoomWindow = zoomWindow
         self.jpeg = jpeg
@@ -18,6 +19,7 @@ public struct PTPLiveViewFrame: Equatable, Sendable {
         self.level = level
         self.sound = sound
         self.rotation = rotation
+        self.remainingRecordTime = remainingRecordTime
     }
 
     public let jpeg: Data
@@ -42,6 +44,9 @@ public struct PTPLiveViewFrame: Equatable, Sendable {
     /// when the picture is the whole frame. While set, `focus` is in the window's coordinates and
     /// a point on the picture goes back to the camera through `wholePoint(x:y:)`.
     public let zoomWindow: PTPLiveViewZoomWindow?
+    /// The body's own remaining record time, which it reports only while recording; nil in
+    /// standby and on headers without it (`PTPLiveViewObject.remainingRecordTime(from:)`).
+    public let remainingRecordTime: Duration?
 }
 
 /// The camera-body rotation from the LiveViewObject header (byte 839: 0 Off, 1 rotate
@@ -477,6 +482,7 @@ public enum PTPLiveViewObject {
         static let soundPeakRight = 825  // uint8 0–14 — sound indicator peak value, R
         static let soundCurrentLeft = 826  // uint8 0–14 — sound indicator current value, L
         static let soundCurrentRight = 827  // uint8 0–14 — sound indicator current value, R
+        static let remainingRecordTime = 816  // BE uint32 ms, valid only while recording
         static let recordState = 828  // uint8 — 0 = live view, 1 = recording
         static let rotation = 839  // uint8 — 0 off, 1 rotate CCW, 2 rotate CW, 3 upside down
         static let angleRolling = 840  // BE 16.16 fixed-point INT32 — roll (degrees = value/65536)
@@ -497,6 +503,28 @@ public enum PTPLiveViewObject {
         guard bytes.count > HeaderOffset.recordState else { return nil }
         return bytes[HeaderOffset.recordState] == 1
     }
+
+    /// The body's remaining record time from the header: a big-endian count of milliseconds at
+    /// offset 816, up to 7,500,000 (125 minutes), valid only while the body records (Nikon MTP
+    /// spec, ZR: the LiveViewObject with version). nil in standby, on a first-generation 512-byte
+    /// header, and for a value past the documented range, so a standby or garbage figure never
+    /// replaces the app's marked estimate. The spec does not say whether the figure follows the
+    /// card space or the clip-length limit. [verify-on-HW]
+    public static func remainingRecordTime(from liveViewObject: Data) -> Duration? {
+        remainingRecordTime(fromHeader: headerBytes(from: liveViewObject))
+    }
+
+    private static func remainingRecordTime(fromHeader bytes: [UInt8]) -> Duration? {
+        guard recordingState(fromHeader: bytes) == true,
+            bytes.count >= HeaderOffset.remainingRecordTime + 4
+        else { return nil }
+        let milliseconds = ByteCoding.readUInt32BE(bytes, at: HeaderOffset.remainingRecordTime)
+        guard milliseconds <= maxRemainingRecordMilliseconds else { return nil }
+        return .milliseconds(Int64(milliseconds))
+    }
+
+    /// The documented ceiling of the header's remaining record time: 125 minutes.
+    static let maxRemainingRecordMilliseconds: UInt32 = 7_500_000
 
     /// The body rotation from the header (byte 839). Short headers and undocumented values decode
     /// as `.landscape` so a misreported byte can never turn the feed sideways.
@@ -665,7 +693,8 @@ public enum PTPLiveViewObject {
             level: levelAngles(fromHeader: header),
             sound: soundIndicator(fromHeader: header),
             rotation: rotation(fromHeader: header),
-            zoomWindow: window
+            zoomWindow: window,
+            remainingRecordTime: remainingRecordTime(fromHeader: header)
         )
     }
 }

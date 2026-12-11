@@ -101,6 +101,8 @@ final class FakeZRServer: @unchecked Sendable {
         /// fake unpaired and verifies the app does not claim body confirmation.
         var confirmPairingResponseCode: UInt16 = PTPResponseCode.ok.rawValue
         var batteryPercent: UInt8 = 80
+        /// `MovieRecordDestination`: the slot the body records video to.
+        var movieRecordDestination: UInt8 = 1
         /// Properties the fake rejects as unsupported for readback tests.
         var unsupportedPropertyCodes: Set<UInt32> = []
         /// Per-property descriptor enums used to prove the app never exposes values outside the
@@ -1340,6 +1342,8 @@ final class FakeZRServer: @unchecked Sendable {
             return Data([12])
         case .movWindNoiseReduction:
             return Data([1])
+        case .movieRecordDestination:
+            return Data([options.movieRecordDestination])
         case .movieAttenuator:
             return Data([0])
         case .audioInputSelection:
@@ -1503,6 +1507,8 @@ final class FakeZRServer: @unchecked Sendable {
             return enumDescriptor(property: property, valueByteCount: 1, values: [[1], [2]])
         case .movWindNoiseReduction, .movieAttenuator, .movie32BitFloatAudioRecording:
             return enumDescriptor(property: property, valueByteCount: 1, values: [[0], [1]])
+        case .movieRecordDestination:
+            return enumDescriptor(property: property, valueByteCount: 1, values: [[1], [2]])
         case .movieShutterAngle:
             return enumDescriptor(
                 property: property,
@@ -1562,7 +1568,8 @@ final class FakeZRServer: @unchecked Sendable {
             .movie32BitFloatAudioRecording, .movieBaseISO, .movieShutterMode,
             .movieTVLockSetting, .movieVibrationReduction, .electronicVR, .hiResZoom,
             .movieH265ToneMode,
-            .movieProResToneMode, .movieNRawToneMode, .movieProResRawToneMode:
+            .movieProResToneMode, .movieNRawToneMode, .movieProResRawToneMode,
+            .movieRecordDestination:
             1
         case .movieFileType, .movieShutterAngle, .movieShutterSpeed, .movieExposureIndex,
             .movieISOSensitivity, .exposureIndexEx:

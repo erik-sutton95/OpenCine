@@ -47,6 +47,7 @@ fun CameraPropertySnapshot.withOptimisticControlValue(
         CameraControl.WIND_FILTER -> copy(windFilter = label)
         CameraControl.ATTENUATOR -> copy(inputAttenuator = label)
         CameraControl.AUDIO_32_BIT_FLOAT -> copy(audio32BitFloat = label)
+        CameraControl.MOVIE_RECORD_SLOT -> copy(movieRecordSlot = label)
         CameraControl.BASE_ISO -> copy(baseIso = label)
         CameraControl.SHUTTER_MODE ->
             when (label) {
