@@ -386,8 +386,10 @@ and Grid's inline values); `choose` gets the choice as shown, so the app writes 
 camera still advertises. Qualified camera counts, routes and limits stay app parameters.
 
 `MultiviewStageJournal` is the saved stage: `Stage` (network name, layout, focus, assigned cameras,
-the camera-network cleanup ledger `pendingReset`, fit or fill) and `Camera`, with `validated(tileCount:)`
-(the app passes its own tile count; a stage with no network is valid only as a cleanup ledger),
+the camera-network cleanup ledger `pendingReset`, fit or fill, and `remembered`: the last stage's
+cameras for Reconnect last cameras) and `Camera`, with `validated(tileCount:)` (the app passes its
+own tile count; a stage with no network is valid only as a cleanup ledger or with remembered
+cameras; remembered cameras that do not fit are dropped, not the stage),
 `cleanupTargets` (replace by id, append new) and, on Android, `encode`/`decode` (org.json). The JSON
 keys are the ones the apps already store (`deviceAddress` is written as `bleAddress`, Android's
 identity is hex, iOS's an array of bytes), so earlier saved stages decode unchanged. Storage (Keychain,
@@ -407,8 +409,9 @@ session, the reference): it drives cameras only through Core's Multiview seams a
 for what only the app has through a small `MultiviewHost` (every requirement has a default, so
 Plan 4's screen and tile picture can grow it without breaking an adopter).
 
-- Lifecycle: `start` always asks for a network and starts with empty slots, takes presentation and
-  cleanup from the journal and runs the 1 s monitor (keepalive, record freshness, repair);
+- Lifecycle: `start` always asks for a network and starts with empty slots, takes presentation,
+  cleanup and the remembered cameras from the journal and runs the 1 s monitor (keepalive, record
+  freshness, sighting age, repair);
   `stop` closes every link, task and scan; `closeStage` closes the links first, then returns each
   camera to its own access point in parallel, also for a cancelled caller. Unfinished returns
   (failed, deferred, cancelled or thrown) stay in the journal for the next close; nothing gives
@@ -427,6 +430,19 @@ Plan 4's screen and tile picture can grow it without breaking an adopter).
   also when the commissioner's join found it (`StationVerifyFinal`). `reconnect` tries the known
   camera, then sets it up again; `remove` sends no camera command and forgets the member's address
   except for the same camera added again.
+- Discovery: nearby discovery runs while a slot is empty (or a camera connects) and the app is
+  active, and stops while every slot is full. A scanner that reports its cameras again every pass
+  names a `sightingLifetime` (Nikon: 20 s, about three passes); a found camera it has not reported
+  for that long leaves the Add list, and its latest report replaces the earlier one. A scanner
+  without one keeps its cameras until the scan restarts.
+- Reconnect last cameras: the cameras on the stage when it last closed (or, after a crash, the
+  journal's members) are `rememberedCameras`. The stage still opens empty; `lastCamerasFound`
+  counts remembered cameras that discovery offers now, the policy has seen nearby (`seenNearby`:
+  not only a saved setup that may be off) and that have a free slot, and `reconnectLastCameras`
+  adds each through the same `add` as the Add list, into its remembered slot when free, with its
+  last address first and its Auto LUT choice. Without a commissioner its proven identity is
+  expected again (a different body at the address is refused, and a later Reconnect checks it).
+  A camera discovery does not offer (one another device holds) is never opened.
 - Recovery: each member's link judges its picture once a second; the coordinator owns when it may
   (foreground, 3 s after a return, no network scan, the app shows the picture), the 45 s
   path-loss rule, the race against the link's deadline, and a bounded rejoin (`RecoveryBudget`:

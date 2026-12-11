@@ -125,6 +125,8 @@ public class MultiviewStageButton(
     public val icon: MonitorIcon,
     public val enabled: Boolean = true,
     public val identifier: String,
+    /** What the button stands for now, read after its title (TalkBack state). */
+    public val value: String = "",
     public val action: () -> Unit,
 )
 
@@ -153,6 +155,7 @@ private fun Modifier.glass(shape: androidx.compose.ui.graphics.Shape = TileShape
  * @param groupBusy a group record runs.
  * @param closing the stage is closing: tools lock and no record starts.
  * @param interactive false while an app overlay covers the stage.
+ * @param reconnectLast Reconnect last cameras, shown on the Add camera tile; null hides it.
  */
 @Composable
 public fun MultiviewStage(
@@ -173,6 +176,7 @@ public fun MultiviewStage(
     closing: Boolean = false,
     interactive: Boolean = true,
     network: MultiviewStageButton? = null,
+    reconnectLast: MultiviewStageButton? = null,
     picture: @Composable (slot: Int) -> Unit,
 ) {
     val fallback = remember(tiles.size) { MultiviewStageState(maxOf(1, tiles.size)) }
@@ -194,6 +198,7 @@ public fun MultiviewStage(
                 footerStart = if (overlay) layout.readouts.x - layout.tiles[index].x else 0f,
                 // Grid's selected tile carries its values between the footer columns.
                 inlineValues = overlay && arrangement == MultiviewArrangement.GRID,
+                reconnectLast = reconnectLast,
                 picture = picture,
             )
         }
@@ -247,6 +252,37 @@ private fun NetworkButton(button: MultiviewStageButton, modifier: Modifier, feed
             .monitorChromeClickable(enabled = button.enabled, onClickFeedback = feedback, onClick = button.action)
             .semantics { role = Role.Button },
     ) { tint -> MonitorIcon(button.icon, null, Modifier.fillMaxSize(), tint) }
+}
+
+/**
+ * Reconnect last cameras on the Add camera tile: one tap reopens the remembered cameras discovery
+ * finds now. A compact tile shows its icon only.
+ */
+@Composable
+private fun ReconnectLastButton(
+    button: MultiviewStageButton, compact: Boolean, enabled: Boolean, feedback: () -> Unit, modifier: Modifier,
+) {
+    val active = enabled && button.enabled
+    Row(
+        modifier.heightIn(min = 40.dp).widthIn(min = 44.dp).alpha(if (active) 1f else 0.4f)
+            .glass(CircleShape)
+            .monitorChromeClickable(enabled = active, onClickFeedback = feedback, onClick = button.action)
+            .semantics {
+                contentDescription = button.title
+                stateDescription = button.value
+                role = Role.Button
+            }
+            .testTag(button.identifier)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    ) {
+        MonitorIcon(button.icon, null, Modifier.size(16.dp), MonitorPalette.accent)
+        if (!compact) {
+            Text(button.title, color = MonitorPalette.accent, maxLines = 1,
+                style = MonitorTypography.text(12f, FontWeight.SemiBold))
+        }
+    }
 }
 
 @Composable
@@ -565,6 +601,7 @@ private fun TileView(
     actions: MultiviewStageActions,
     footerStart: Float,
     inlineValues: Boolean,
+    reconnectLast: MultiviewStageButton?,
     picture: @Composable (Int) -> Unit,
 ) {
     val tile = tiles[index]
@@ -658,6 +695,13 @@ private fun TileView(
                     MonitorIcon(MonitorIcon.PLUS, null, Modifier.size(if (compact) 24.dp else 34.dp), MonitorPalette.muted)
                     Text("Add camera", color = MonitorPalette.muted,
                         style = MonitorTypography.text(if (compact) 10f else 14f, FontWeight.SemiBold))
+                }
+                if (reconnectLast != null) {
+                    ReconnectLastButton(
+                        reconnectLast, compact, enabled && !busy && !groupBusy, actions.feedback,
+                        Modifier.align(if (compact) Alignment.CenterEnd else Alignment.BottomCenter)
+                            .padding(if (compact) 6.dp else 10.dp),
+                    )
                 }
             } else if (!clean) {
                 Text(MultiviewTile.letter(index), color = MonitorPalette.muted.copy(alpha = 0.35f),

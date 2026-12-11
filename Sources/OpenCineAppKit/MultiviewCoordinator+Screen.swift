@@ -46,7 +46,7 @@ extension MultiviewCoordinator {
         return true
     }
 
-    private var addable: [Camera] {
+    var addable: [Camera] {
         let members = Set(members.compactMap { $0.camera.map { describe($0).id } })
         let experimental = offersExperimentalJoin
         return found.filter { camera in

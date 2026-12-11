@@ -207,6 +207,14 @@
                         enabled: !(coordinator.busy || coordinator.connectingCameras || !startsSession),
                         identifier: "multiview.network", action: { showNetwork = true }
                     ) : nil,
+                // One tap reopens the remembered cameras discovery finds now (none: hidden).
+                reconnectLast: coordinator.lastCamerasFound > 0
+                    ? MultiviewStageButton(
+                        title: MultiviewCopy.reconnectLast,
+                        value: MultiviewCopy.lastCamerasFound(coordinator.lastCamerasFound),
+                        icon: .refreshCw, identifier: "multiview.reconnectLast",
+                        action: { coordinator.reconnectLastCameras() }
+                    ) : nil,
                 geometry: stageGeometry,
                 actions: MultiviewStageActions(
                     openLiveView: openLiveView, add: add, perform: perform,
