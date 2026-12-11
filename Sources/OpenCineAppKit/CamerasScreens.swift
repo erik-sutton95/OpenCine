@@ -24,6 +24,8 @@
         /// calls `onExtraNearby` with the row id.
         public var extraNearby: [CameraListItem]
         public var onExtraNearby: (String) -> Void
+        /// What the phone sees of its links, as one line under the title; nil hides it.
+        public var phoneLinks: PhoneLinks?
 
         @State private var adding: SavedCamera?
 
@@ -33,7 +35,8 @@
             onMedia: @escaping () -> Void, onSettings: @escaping () -> Void,
             onMultiview: (() -> Void)? = nil, onWatchFeed: (() -> Void)? = nil,
             onIntegrationAction: ((String, String) -> Void)? = nil,
-            extraNearby: [CameraListItem] = [], onExtraNearby: @escaping (String) -> Void = { _ in }
+            extraNearby: [CameraListItem] = [],
+            onExtraNearby: @escaping (String) -> Void = { _ in }, phoneLinks: PhoneLinks? = nil
         ) {
             self.model = model
             self.brandName = brandName
@@ -47,13 +50,14 @@
             self.onIntegrationAction = onIntegrationAction
             self.extraNearby = extraNearby
             self.onExtraNearby = onExtraNearby
+            self.phoneLinks = phoneLinks
         }
 
         public var body: some View {
             CamerasPage(
                 brandName: brandName, paired: paired, nearby: CamerasMapping.nearby(model) + extraNearby,
                 nearbyNote: nearbyNote, scanning: model.scanning, busy: !model.attempts.isEmpty,
-                safeArea: safeArea,
+                safeArea: safeArea, status: phoneLinks?.status,
                 onConnect: { id in
                     if let camera = camera(id) { model.connect(camera) }
                 },

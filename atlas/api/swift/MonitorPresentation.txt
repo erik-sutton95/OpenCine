@@ -590,6 +590,7 @@ init CameraPairingPresentation(steps: [CameraPairingStep], currentStep: Swift.In
 init CameraPairingStep(_: Swift.String, _: Swift.String)
 init CameraPresentationDetail(_: Swift.String, _: Swift.String)
 init CameraSetupChip(id: Swift.String, title: Swift.String, isActive: Swift.Bool, canForget: Swift.Bool, kind: Swift.String?)
+init CamerasPageStatus(text: Swift.String, attention: Swift.Bool)
 init FieldMonitorLayout(width: Swift.Double, height: Swift.Double, safeArea: MonitorSafeArea, sourceAspect: Swift.Double, fill: Swift.Bool, showsValues: Swift.Bool, topControlInset: Swift.Double, joystick: MonitorJoystickSize, valueCount: Swift.Int?, chrome: MonitorChromeStyle, interfaceScale: Swift.Double)
 init LiveStreamControlState(phase: LiveStreamPhase, eligibility: LiveStreamEligibility, serviceName: Swift.String, elapsedSeconds: Swift.Int)
 init LiveStreamMonitorState(control: LiveStreamControlState, serviceName: Swift.String, quality: LiveStreamQuality?, encrypted: Swift.Bool, status: LiveStreamStatusState?, end: LiveStreamEnd?, warning: LiveStreamWarning?, cameraStatus: LiveStreamCameraStatus?, networkChoices: [LiveStreamNetworkChoice])
@@ -1570,6 +1571,7 @@ struct CameraPairingPresentation: Equatable, Sendable
 struct CameraPairingStep: Equatable, Identifiable, Sendable
 struct CameraPresentationDetail: Equatable, Identifiable, Sendable
 struct CameraSetupChip: Equatable, Identifiable, Sendable
+struct CamerasPageStatus: Equatable, Sendable
 struct FieldMonitorLayout: Equatable, Sendable
 struct GimbalCluster: Equatable, Sendable
 struct LiveStreamControlState: Equatable, Hashable, Sendable
@@ -1762,6 +1764,9 @@ var CameraSetupChip.id: Swift.String
 var CameraSetupChip.isActive: Swift.Bool
 var CameraSetupChip.kind: Swift.String?
 var CameraSetupChip.title: Swift.String
+var CamerasPageStatus.attention: Swift.Bool
+var CamerasPageStatus.spoken: Swift.String
+var CamerasPageStatus.text: Swift.String
 var FieldMonitorLayout.aeUnlock: MonitorRect
 var FieldMonitorLayout.appBadge: MonitorRect
 var FieldMonitorLayout.liveStreamDeck: MonitorRect

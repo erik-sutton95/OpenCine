@@ -264,7 +264,7 @@ func View.monitorTabSurface(selected: Swift.Bool, separator: Swift.Bool) -> some
 func View.observeMonitorWindowGeometry() -> some SwiftUI.View
 init CameraPageButtonStyle(primary: Swift.Bool, destructive: Swift.Bool)
 init CameraPairingCheckRow(_: MonitorPresentation.CameraPairingCheck)
-init CamerasPage(brandName: Swift.String, paired: [MonitorPresentation.CameraListItem], nearby: [MonitorPresentation.CameraListItem], nearbyNote: Swift.String, scanning: Swift.Bool, busy: Swift.Bool, safeArea: SwiftUI.EdgeInsets, onConnect: (Swift.String) -> Swift.Void, onPair: (Swift.String?) -> Swift.Void, onCancel: () -> Swift.Void, onMedia: () -> Swift.Void, onSettings: () -> Swift.Void, onMultiview: (() -> Swift.Void)?, onWatchFeed: (() -> Swift.Void)?, onRename: ((Swift.String, Swift.String) -> Swift.Void)?, onForget: ((Swift.String) -> Swift.Void)?, onConnectSetup: ((Swift.String, Swift.String) -> Swift.Void)?, onAddSetup: ((Swift.String) -> Swift.Void)?, onForgetSetup: ((Swift.String, Swift.String) -> Swift.Void)?, onFailureAction: ((Swift.String, Swift.String) -> Swift.Void)?)
+init CamerasPage(brandName: Swift.String, paired: [MonitorPresentation.CameraListItem], nearby: [MonitorPresentation.CameraListItem], nearbyNote: Swift.String, scanning: Swift.Bool, busy: Swift.Bool, safeArea: SwiftUI.EdgeInsets, status: MonitorPresentation.CamerasPageStatus?, onConnect: (Swift.String) -> Swift.Void, onPair: (Swift.String?) -> Swift.Void, onCancel: () -> Swift.Void, onMedia: () -> Swift.Void, onSettings: () -> Swift.Void, onMultiview: (() -> Swift.Void)?, onWatchFeed: (() -> Swift.Void)?, onRename: ((Swift.String, Swift.String) -> Swift.Void)?, onForget: ((Swift.String) -> Swift.Void)?, onConnectSetup: ((Swift.String, Swift.String) -> Swift.Void)?, onAddSetup: ((Swift.String) -> Swift.Void)?, onForgetSetup: ((Swift.String, Swift.String) -> Swift.Void)?, onFailureAction: ((Swift.String, Swift.String) -> Swift.Void)?)
 init InterfaceOrientationObserver(notificationCenter: Foundation.NotificationCenter)
 init LivePopupPlacement.Box(x: CoreGraphics.CGFloat, y: CoreGraphics.CGFloat, width: CoreGraphics.CGFloat, maxHeight: CoreGraphics.CGFloat)
 init LiveStreamGoLiveButton(control: MonitorPresentation.LiveStreamControlState, onTap: () -> Swift.Void)
@@ -1245,6 +1245,7 @@ var CamerasPage.onWatchFeed: (() -> Swift.Void)?
 var CamerasPage.paired: [MonitorPresentation.CameraListItem]
 var CamerasPage.safeArea: SwiftUI.EdgeInsets
 var CamerasPage.scanning: Swift.Bool
+var CamerasPage.status: MonitorPresentation.CamerasPageStatus?
 var EnvironmentValues.interfaceLocked: Swift.Bool
 var EnvironmentValues.monitorAdaptiveTelemetryPadding: Swift.Bool
 var EnvironmentValues.monitorChromeStyle: MonitorChromeStyle
