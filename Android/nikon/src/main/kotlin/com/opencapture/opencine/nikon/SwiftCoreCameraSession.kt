@@ -402,6 +402,8 @@ private val CameraControl.nativeSelector: Int
             CameraControl.FOCUS_PUNCH -> 64
             // 65: Hi-Res Zoom, in the focus and zoom block from 60 (Swift `AndroidCameraControlWire`).
             CameraControl.HI_RES_ZOOM -> 65
+            CameraControl.EXPOSURE_COMPENSATION -> 38
+            CameraControl.STILL_EXPOSURE_COMPENSATION -> 39
         }
 
 /**

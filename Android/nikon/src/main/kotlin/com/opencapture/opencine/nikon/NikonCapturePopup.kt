@@ -20,6 +20,7 @@ enum class NikonControlSetting(val key: SettingKey, val control: CameraControl) 
     WHITE_BALANCE(SettingKey.WHITE_BALANCE, CameraControl.WHITE_BALANCE),
     SHUTTER(SettingKey.SHUTTER, CameraControl.SHUTTER),
     APERTURE(SettingKey.APERTURE, CameraControl.IRIS),
+    EXPOSURE_COMPENSATION(SettingKey.EXPOSURE_COMPENSATION, CameraControl.EXPOSURE_COMPENSATION),
     ;
 
     /** The common value for a monitor label, or null outside this setting. */

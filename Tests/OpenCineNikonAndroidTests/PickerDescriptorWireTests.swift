@@ -102,6 +102,44 @@ struct PickerDescriptorWireTests {
         #expect(throws: (any Error).self) { try session.applyAndroidControl(.movieTone, label: "Log3G10") }
     }
 
+    /// OpenCine #434: the video EV drum is the body's own 0xD1AB list, low to high, and a pick
+    /// writes its thousandths; a side that lists nothing gets the body's step ladder.
+    @Test func theBodysEVListReachesTheShellAndAPickWritesItsThousandths() throws {
+        var options = FakeZRServer.Options()
+        options.model = "ZR"
+        options.serialNumber = "6002199"
+        options.descriptorEnumOverrides = [
+            .movieExposureBiasCompensation: [
+                3000, 1500, 500, 0, UInt32(UInt16(bitPattern: -500)),
+                UInt32(UInt16(bitPattern: -3000)),
+            ]
+        ]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        server.setCameraProperty(
+            .movieExposureBiasCompensation, data: Data(ByteCoding.uint16LE(500)))
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        let readback = session.refreshAndroidPropertySnapshot(.bootstrap)
+        #expect(
+            readback.controls.exposureCompensations
+                == ["\u{2212}3.0", "\u{2212}0.5", "0.0", "+0.5", "+1.5", "+3.0"])
+        // The photo property lists nothing here: its thirds ladder, +5 to -5.
+        #expect(readback.controls.stillExposureCompensations.count == 31)
+        let wire = AndroidCameraPropertyReadbackWire.encode(
+            session.refreshAndroidPropertySnapshot(.bootstrap))
+        #expect(
+            wire.contains(
+                "options.exposureCompensation\t\u{2212}3.0\u{1F}\u{2212}0.5\u{1F}0.0\u{1F}+0.5"))
+
+        try session.applyAndroidControl(.exposureCompensation, label: "+1.5")
+        let writes = server.receivedPropertyWrites()
+            .filter { $0.property == PTPPropertyCode.movieExposureBiasCompensation.rawValue }
+            .map(\.data)
+        #expect(writes == [Data(ByteCoding.uint16LE(1500))])
+    }
+
     @Test func r3dReportsItsFixedToneAndRefusesAToneWrite() throws {
         let server = try toneBody()
         defer { server.stop() }

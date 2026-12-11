@@ -58,6 +58,9 @@ public enum ControlUnavailability: String, CaseIterable, Hashable, Sendable {
     case setOnCameraDial
     /// The camera does not allow this change while it records.
     case lockedWhileRecording
+    /// The camera takes the change but it does nothing in the current mode (exposure
+    /// compensation in M with manual ISO).
+    case noEffectInMode
 
     public var detail: String {
         switch self {
@@ -66,6 +69,7 @@ public enum ControlUnavailability: String, CaseIterable, Hashable, Sendable {
         case .readOnlyInMode: "Read-only in the camera's current mode."
         case .setOnCameraDial: "Set on the camera dial."
         case .lockedWhileRecording: "Locked while recording."
+        case .noEffectInMode: "No effect in the camera's current mode."
         }
     }
 

@@ -64,6 +64,12 @@ public enum class ControlUnavailability(public val detail: String) {
 
     /** The camera does not allow this change while it records. */
     LOCKED_WHILE_RECORDING("Locked while recording."),
+
+    /**
+     * The camera takes the change but it does nothing in the current mode (exposure compensation
+     * in M with manual ISO).
+     */
+    NO_EFFECT_IN_MODE("No effect in the camera's current mode."),
     ;
 
     /** The one-line notice for [setting], for example "Mode: Set on the camera dial." */

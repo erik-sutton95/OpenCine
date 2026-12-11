@@ -48,11 +48,17 @@ struct AndroidCameraControlWireTests {
         #expect(AndroidCameraControlWire.control(selector: 64) == .focusPunch)
         #expect(AndroidCameraControl.focusPunch.sharedControl == nil)
         #expect(!AndroidCameraControl.focusPunch.allowsEncodeWithoutCapabilityDomain)
-        #expect(AndroidCameraControlWire.control(selector: 38) == nil)
+        #expect(AndroidCameraControlWire.control(selector: 38) == .exposureCompensation)
+        #expect(AndroidCameraControlWire.control(selector: 39) == .stillExposureCompensation)
+        #expect(AndroidCameraControlWire.control(selector: 40) == nil)
         #expect(AndroidCameraControlWire.control(selector: 60) == .movieAFSpeed)
         #expect(AndroidCameraControlWire.control(selector: 61) == .movieAFSpeedApply)
         #expect(AndroidCameraControlWire.control(selector: 62) == .movieAFTrackingSensitivity)
         #expect(AndroidCameraControlWire.control(selector: 63) == nil)
+        // The focus and zoom block: 65 is Hi-Res Zoom; it needs the body's own Off / On domain.
+        #expect(AndroidCameraControlWire.control(selector: 65) == .hiResZoom)
+        #expect(AndroidCameraControl.hiResZoom.sharedControl == nil)
+        #expect(!AndroidCameraControl.hiResZoom.allowsEncodeWithoutCapabilityDomain)
     }
 
     @Test func touchFocusStyleCrossesJNIAsItsKotlinOrdinal() {
@@ -60,10 +66,16 @@ struct AndroidCameraControlWireTests {
         #expect(NikonTouchFocusStyle(wireValue: 1) == .instant)
         #expect(NikonTouchFocusStyle(wireValue: 2) == .cinematic)
         #expect(NikonTouchFocusStyle(wireValue: 9) == .auto)
-        // The focus and zoom block: 65 is Hi-Res Zoom; it needs the body's own Off / On domain.
-        #expect(AndroidCameraControlWire.control(selector: 65) == .hiResZoom)
-        #expect(AndroidCameraControl.hiResZoom.sharedControl == nil)
-        #expect(!AndroidCameraControl.hiResZoom.allowsEncodeWithoutCapabilityDomain)
+    }
+
+    /// OpenCine #434: EV writes the side's own property, encoded by the shared core; the body's
+    /// list is the authority, so no descriptor domain gates the write.
+    @Test func exposureCompensationEncodesEachSidesProperty() {
+        #expect(AndroidCameraControl.exposureCompensation.sharedControl == .exposureCompensation)
+        #expect(AndroidCameraControl.stillExposureCompensation.sharedControl == .stillExposureCompensation)
+        #expect(!AndroidCameraControl.exposureCompensation.requiresCapabilityValidation)
+        #expect(AndroidCameraControl.stillExposureCompensation.isStillControl)
+        #expect(AndroidCameraControl(.exposureCompensation) == .exposureCompensation)
     }
 
     @Test func photoModeSeedsAndPollsTheStillsPropertySet() {
