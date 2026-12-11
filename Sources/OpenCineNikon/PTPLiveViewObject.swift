@@ -1,4 +1,5 @@
 import Foundation
+import OpenCineMedia
 
 /// A decoded Nikon `GetLiveViewImageEx` object.
 public struct PTPLiveViewFrame: Equatable, Sendable {
@@ -79,6 +80,33 @@ public enum PTPLiveViewRotation: UInt8, Equatable, Sendable, CaseIterable {
     /// sensor orientation even when the body is on its side or upside down.
     public func displayed(autoRotateEnabled: Bool) -> PTPLiveViewRotation {
         autoRotateEnabled ? self : .landscape
+    }
+
+    /// Rotation the monitor applies under the operator's override (#468): a held turn wins over
+    /// the body's report and the auto-rotate switch, since the report gets unreliable with the
+    /// lens near straight up or down; Auto keeps ``displayed(autoRotateEnabled:)``.
+    public func displayed(autoRotateEnabled: Bool, override: MonitorRotationOverride) -> PTPLiveViewRotation {
+        override.turn.map(Self.init(turn:)) ?? displayed(autoRotateEnabled: autoRotateEnabled)
+    }
+
+    /// The quarter turn this orientation displays at.
+    public var turn: MonitorQuarterTurn {
+        switch self {
+        case .landscape: .upright
+        case .portraitGripUp: .counterClockwise
+        case .portraitGripDown: .clockwise
+        case .upsideDown: .upsideDown
+        }
+    }
+
+    /// The orientation that displays at `turn`.
+    public init(turn: MonitorQuarterTurn) {
+        switch turn {
+        case .upright: self = .landscape
+        case .counterClockwise: self = .portraitGripUp
+        case .clockwise: self = .portraitGripDown
+        case .upsideDown: self = .upsideDown
+        }
     }
 }
 

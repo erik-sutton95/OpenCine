@@ -1247,16 +1247,23 @@ public final class com/opencapture/opencine/nikon/LiveCameraLevel {
 }
 
 public final class com/opencapture/opencine/nikon/LiveFeedRotation : java/lang/Enum {
+	public static final field Companion Lcom/opencapture/opencine/nikon/LiveFeedRotation$Companion;
 	public static final field LANDSCAPE Lcom/opencapture/opencine/nikon/LiveFeedRotation;
 	public static final field PORTRAIT_GRIP_DOWN Lcom/opencapture/opencine/nikon/LiveFeedRotation;
 	public static final field PORTRAIT_GRIP_UP Lcom/opencapture/opencine/nikon/LiveFeedRotation;
 	public static final field UPSIDE_DOWN Lcom/opencapture/opencine/nikon/LiveFeedRotation;
 	public final fun displayed (Z)Lcom/opencapture/opencine/nikon/LiveFeedRotation;
+	public final fun displayed (ZLcom/opencapture/opencine/media/MonitorRotationOverride;)Lcom/opencapture/opencine/nikon/LiveFeedRotation;
 	public final fun getDisplayDegreesClockwise ()F
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getTurn ()Lcom/opencapture/opencine/media/MonitorQuarterTurn;
 	public final fun isVertical ()Z
 	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/nikon/LiveFeedRotation;
 	public static fun values ()[Lcom/opencapture/opencine/nikon/LiveFeedRotation;
+}
+
+public final class com/opencapture/opencine/nikon/LiveFeedRotation$Companion {
+	public final fun of (Lcom/opencapture/opencine/media/MonitorQuarterTurn;)Lcom/opencapture/opencine/nikon/LiveFeedRotation;
 }
 
 public final class com/opencapture/opencine/nikon/LiveFocusBox {

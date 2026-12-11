@@ -11,6 +11,7 @@ enum NativeCancelContract {
         "Previous clip", "Next clip", "Favorite clip", "Clip information", "Share clip",
         "Delete clip from camera", "Back to media", "Back 15 seconds", "Play",
         "Forward 15 seconds", "Conform preview", "Mute", "Loop playback", "Hide playback controls",
+        "Rotate picture",
     ]
     static let scrubber = "Playback position"
 }

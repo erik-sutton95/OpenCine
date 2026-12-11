@@ -1,6 +1,7 @@
 package com.opencapture.opencine.appkit
 
 import android.content.SharedPreferences
+import com.opencapture.opencine.media.MonitorRotationOverride
 import java.lang.reflect.Proxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -155,6 +156,26 @@ class MonitorDisplayPreferencesTest {
         keyless.deviceBattery = false
         assertTrue(keyless.touchFocus && keyless.deviceBattery)
         assertEquals(setOf("monitor.touchFocus", "monitor.deviceBattery"), memory.values.keys)
+    }
+
+    /** #468: the rotation override is Auto by default, stored under the app's key; unknown reads as Auto. */
+    @Test fun feedRotationIsAutoByDefaultAndStoredOnlyUnderTheAppsKey() {
+        val memory = DisplayPreferencesMemory()
+        val keys = MonitorDisplayPreferences.Keys("live", "clean", feedRotation = "monitor.feedRotation")
+        val stored = MonitorDisplayPreferences(memory.storage, keys)
+        assertTrue(stored.offersFeedRotation)
+        assertEquals(MonitorRotationOverride.AUTO, stored.feedRotation)
+        stored.feedRotation = MonitorRotationOverride.UPSIDE_DOWN
+        assertEquals("upsideDown", memory.values["monitor.feedRotation"])
+        assertEquals(MonitorRotationOverride.UPSIDE_DOWN, MonitorDisplayPreferences(memory.storage, keys).feedRotation)
+        memory.values["monitor.feedRotation"] = "sideways"
+        assertEquals(MonitorRotationOverride.AUTO, MonitorDisplayPreferences(memory.storage, keys).feedRotation)
+
+        val keyless = MonitorDisplayPreferences(memory.storage, MonitorDisplayPreferences.Keys("l2", "c2"))
+        assertFalse(keyless.offersFeedRotation)
+        keyless.feedRotation = MonitorRotationOverride.CLOCKWISE
+        assertEquals(MonitorRotationOverride.AUTO, keyless.feedRotation)
+        assertEquals(setOf("monitor.feedRotation"), memory.values.keys)
     }
 }
 

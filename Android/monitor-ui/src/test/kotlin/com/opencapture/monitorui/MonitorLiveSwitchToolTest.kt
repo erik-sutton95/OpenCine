@@ -1,5 +1,6 @@
 package com.opencapture.monitorui
 
+import com.opencapture.opencine.media.MonitorRotationOverride
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -27,6 +28,18 @@ class MonitorLiveSwitchToolTest {
         assertEquals("ROT", MonitorLiveSwitchTool.ROTATION_LOCK.chipLabel)
         assertEquals("Touch AF", MonitorLiveSwitchTool.TOUCH_FOCUS.title)
         assertEquals("Rotation Lock", MonitorLiveSwitchTool.ROTATION_LOCK.title)
+    }
+
+    /** #468: TURN joins after AF and ROT where the app stores the rotation override. */
+    @Test fun theTurnChipShowsTheHeldAngle() {
+        assertEquals(listOf(MonitorLiveSwitchTool.TOUCH_FOCUS, MonitorLiveSwitchTool.ROTATION_LOCK, MonitorLiveSwitchTool.PICTURE_TURN),
+            MonitorLiveSwitchTool.offered(touchFocus = true, rotationLock = true, pictureTurn = true))
+        assertEquals(listOf(MonitorLiveSwitchTool.PICTURE_TURN), MonitorLiveSwitchTool.offered(false, false, true))
+        assertEquals("Picture Rotation", MonitorLiveSwitchTool.PICTURE_TURN.title)
+        assertEquals("monitor.tool.pictureTurn", MonitorLiveSwitchTool.PICTURE_TURN.accessibilityIdentifier)
+        assertEquals("TURN", MonitorLiveSwitchTool.turnLabel(MonitorRotationOverride.AUTO))
+        assertEquals("180°", MonitorLiveSwitchTool.turnLabel(MonitorRotationOverride.UPSIDE_DOWN))
+        assertEquals("270°", MonitorLiveSwitchTool.turnLabel(MonitorRotationOverride.COUNTER_CLOCKWISE))
     }
 
     @Test fun spokenValueSaysWhatTheSwitchDoes() {

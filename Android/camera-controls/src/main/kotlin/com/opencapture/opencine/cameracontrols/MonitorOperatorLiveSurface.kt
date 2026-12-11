@@ -60,6 +60,7 @@ import com.opencapture.opencine.appkit.MonitorOperatorCaptureState
 import com.opencapture.opencine.appkit.MonitorOperatorSessionModel
 import com.opencapture.opencine.appkit.rememberPhoneBatteryReadout
 import com.opencapture.opencine.core.LocalVPNFilter
+import com.opencapture.opencine.media.MonitorRotationOverride
 import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.ScopeAssistBundle
 import com.opencapture.opencine.motion.LevelReading
@@ -280,12 +281,14 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
 }
 
 /**
- * Touch AF and the rotation lock in the tray (#474): operator switches beside the view assists, lit while on,
- * with no options. AF only where the app stores the Touch AF switch; ROT always, since an activity can hold
- * its turn. Swift twin: the switch items of `MonitorOperatorLiveBody.trayTools`.
+ * Touch AF and the rotation lock in the tray (#474), and the picture turn (#468): operator switches beside the
+ * view assists, lit while on, with no options. AF only where the app stores the Touch AF switch; ROT always,
+ * since an activity can hold its turn; TURN only where the app stores the rotation override, reading the held
+ * angle and stepping it on each tap. Swift twin: the switch items of `MonitorOperatorLiveBody.trayTools`.
  */
 internal fun operatorSwitchItems(session: MonitorOperatorSessionModel): List<MonitorOperatorPaletteItem> =
-    MonitorLiveSwitchTool.offered(touchFocus = session.offersTouchFocusSwitch, rotationLock = true).map { tool ->
+    MonitorLiveSwitchTool.offered(touchFocus = session.offersTouchFocusSwitch, rotationLock = true,
+        pictureTurn = session.offersFeedRotationSwitch).map { tool ->
         when (tool) {
             MonitorLiveSwitchTool.TOUCH_FOCUS -> MonitorOperatorPaletteItem(tool.id, tool.title, tool.chipLabel,
                 null, isOn = session.touchFocus, toggle = { session.touchFocus = !session.touchFocus },
@@ -293,6 +296,12 @@ internal fun operatorSwitchItems(session: MonitorOperatorSessionModel): List<Mon
                 accessibilityIdentifier = tool.accessibilityIdentifier)
             MonitorLiveSwitchTool.ROTATION_LOCK -> MonitorOperatorPaletteItem(tool.id, tool.title, tool.chipLabel,
                 null, isOn = session.rotationLocked, toggle = { session.rotationLocked = !session.rotationLocked },
+                hasOptions = false, glyph = { tint, modifier -> MonitorIcon(MonitorIcon.SMARTPHONE, null, modifier, tint) },
+                accessibilityIdentifier = tool.accessibilityIdentifier)
+            MonitorLiveSwitchTool.PICTURE_TURN -> MonitorOperatorPaletteItem(tool.id, tool.title,
+                MonitorLiveSwitchTool.turnLabel(session.feedRotation), null,
+                isOn = session.feedRotation != MonitorRotationOverride.AUTO,
+                toggle = { session.feedRotation = session.feedRotation.next },
                 hasOptions = false, glyph = { tint, modifier -> MonitorIcon(MonitorIcon.ROTATE_CW, null, modifier, tint) },
                 accessibilityIdentifier = tool.accessibilityIdentifier)
         }

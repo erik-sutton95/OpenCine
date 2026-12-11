@@ -50,6 +50,8 @@ object MonitorPlaybackCopy {
     const val MUTE = "Mute"
     const val UNMUTE = "Unmute"
     const val LOOP = "Loop playback"
+    /** The ROT chip: turns the picture 90 degrees clockwise per tap; its value reads `MonitorQuarterTurn.spokenValue`. */
+    const val ROTATE_PICTURE = "Rotate picture"
     const val ON = "On"
     const val OFF = "Off"
     const val HIDE_CONTROLS = "Hide playback controls"

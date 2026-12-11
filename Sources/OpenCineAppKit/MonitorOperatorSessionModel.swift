@@ -2,6 +2,7 @@ import Foundation
 import MonitorPresentation
 import Observation
 import OpenCineCore
+import OpenCineMedia
 
 /// The one owner of the monitor's display intent: the DISP modes a source offers and the current
 /// one, each mode's chrome, the chrome editor and its return to Settings, the interface lock and
@@ -31,6 +32,13 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
     public var deviceBattery: Bool { didSet { preferences.deviceBattery = deviceBattery } }
     /// Whether Settings > Display offers the device battery switch.
     public var offersDeviceBatterySwitch: Bool { preferences.offersDeviceBattery }
+    /// The live picture's rotation override (the tray's TURN chip, #468): Auto follows the
+    /// camera's orientation report, a held turn locks the picture whatever the camera says. The
+    /// host draws it (and maps tap focus and punch-in through it). Stored only by an app that
+    /// offers the chip; Auto otherwise.
+    public var feedRotation: MonitorRotationOverride { didSet { preferences.feedRotation = feedRotation } }
+    /// Whether the live tray offers the TURN chip.
+    public var offersFeedRotationSwitch: Bool { preferences.offersFeedRotation }
     /// The rotation lock (the tray's ROT chip): holds the screen's turn without locking any
     /// control. It lasts the app run, across monitors, and is never stored.
     public var rotationLocked = false
@@ -100,6 +108,7 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
         recordingBorder = display.recordingBorder
         touchFocus = display.touchFocus
         deviceBattery = display.deviceBattery
+        feedRotation = display.feedRotation
     }
 
     public var mode: MonitorDisplayMode { commandShown ? .command : assist.clean ? .clean : .live }
