@@ -25,13 +25,13 @@ public struct MonitorSettingsProcessingSource {
     var group: MonitorSettingsSourceGroup? {
         let upscaler = self.upscaler
         let choice = supported.count > 1 ? [MonitorSettingsSourceProperty(id: "processing.upscaler",
-            title: "Feed Upscaler", help: MonitorSettingsCopy.feedUpscaler,
+            title: localized("Feed Upscaler"), help: MonitorSettingsCopy.feedUpscaler,
             value: .choice(.init(options: supported.map(\.rawValue), selection: Binding(
                 get: { upscaler.wrappedValue.rawValue },
                 set: { if let next = MonitorUpscaler(rawValue: $0) { upscaler.wrappedValue = next } }),
                 help: MonitorSettingsCopy.feedUpscaler, feedback: feedback)), compact: true)] : []
         let properties = choice + rows
-        return properties.isEmpty ? nil : .init(id: "processing", title: "Processing", properties: properties)
+        return properties.isEmpty ? nil : .init(id: "processing", title: localized("Processing"), properties: properties)
     }
 }
 
@@ -55,7 +55,7 @@ public struct MonitorSettingsLinkSpeedSource {
     }
 
     /// What the Card Read Speed row shows, the same on every app.
-    public var value: String { isTesting ? "Testing…" : status ?? readout ?? "Not measured" }
+    public var value: String { isTesting ? localized("Testing…") : status ?? readout ?? localized("Not measured") }
 
     /// Card Read Speed help, the same on every app (Kotlin `MONITOR_LINK_SPEED_HELP`).
     public static let help =
@@ -128,7 +128,7 @@ public struct MonitorSettingsSharingSource {
         self.enabled = enabled; self.unavailableHelp = unavailableHelp
         self.sharing = sharing; self.passcode = passcode; self.controlRequests = controlRequests; self.priority = priority
         self.prioritySelection = nil; self.priorities = nil; self.watchers = nil
-        self.unavailableTitle = "Sharing unavailable in Multiview"; self.unavailableValue = nil
+        self.unavailableTitle = localized("Sharing unavailable in Multiview"); self.unavailableValue = nil
         self.help = help; self.browseHelp = browseHelp; self.browse = browse
         self.passcodeChanged = passcodeChanged; self.joinCode = joinCode
     }
@@ -136,7 +136,7 @@ public struct MonitorSettingsSharingSource {
         sharing: Binding<Bool>, passcode: Binding<String>, controlRequests: Binding<Bool>,
         prioritySelection: Binding<String>, priorities: [String], help: MonitorFeedSharingHelp,
         browseHelp: String, browse: @escaping () -> Void, passcodeChanged: @escaping (String) -> Void,
-        watchers: MonitorSettingsWatchersSource? = nil, unavailableTitle: String = "Sharing unavailable",
+        watchers: MonitorSettingsWatchersSource? = nil, unavailableTitle: String = localized("Sharing unavailable"),
         unavailableValue: String? = nil, joinCode: (@MainActor @Sendable () -> AnyView)? = nil,
         additionalGroups: [MonitorSettingsSourceGroup] = []) {
         self.additionalGroups = additionalGroups
@@ -170,7 +170,7 @@ public struct MonitorSettingsMotionSource {
     let controllerStatus: String, controllerHelp: String
     public init(sensitivity: MonitorMotionIntegerSetting? = nil, headTracking: MonitorMotionToggleSetting? = nil,
         joystick: MonitorSettingsJoystickSource? = nil, controller: MonitorMotionChoiceSetting? = nil,
-        controllerStatus: String = "Not connected", controllerHelp: String = "") {
+        controllerStatus: String = localized("Not connected"), controllerHelp: String = "") {
         self.sensitivity = sensitivity; self.headTracking = headTracking; self.joystick = joystick
         self.controller = controller; self.controllerStatus = controllerStatus; self.controllerHelp = controllerHelp
     }
@@ -189,13 +189,13 @@ public struct MonitorSettingsAccountSource {
         signIn: @escaping () -> Void, signOut: @escaping () -> Void) {
         self.title = title; self.help = help; self.state = state; self.signIn = signIn; self.signOut = signOut
         self.model = nil; self.actions = nil; self.readState = nil
-        self.consentTitle = "Leave camera Wi-Fi?"; self.consentMessage = ""; self.consentAction = "Continue"
-        self.status = nil; self.signInTitle = "Sign in"; self.signOutTitle = "Log out"; self.busyTitle = nil
+        self.consentTitle = localized("Leave camera Wi-Fi?"); self.consentMessage = ""; self.consentAction = localized("Continue")
+        self.status = nil; self.signInTitle = localized("Sign in"); self.signOutTitle = localized("Log out"); self.busyTitle = nil
     }
     @MainActor public init(title: String, help: String, model: MonitorSettingsAccountModel,
         actions: MonitorSettingsAccountActions, readState: @escaping @MainActor () -> MonitorAccountState,
         consentTitle: String, consentMessage: String, consentAction: String,
-        status: String? = nil, signInTitle: String = "Sign in", signOutTitle: String = "Log out",
+        status: String? = nil, signInTitle: String = localized("Sign in"), signOutTitle: String = localized("Log out"),
         busyTitle: String? = nil) {
         self.title = title; self.help = help; self.state = .signedOut
         self.model = model; self.actions = actions; self.readState = readState
@@ -293,7 +293,7 @@ public struct MonitorSettingsSupportSource {
         self.report = report; self.document = document; self.shareReport = shareReport
         self.model = nil; self.actions = nil; self.links = []
         self.privacyDestination = nil; self.sourceDestination = nil; self.termsDestination = nil
-        self.reportTitle = "Report a problem"; self.reportActionTitle = "Open"; self.diagnosticsHelp = ""
+        self.reportTitle = localized("Report a problem"); self.reportActionTitle = localized("Open"); self.diagnosticsHelp = ""
         self.supportEmail = supportEmail
         self.deleteStoredReports = nil; self.deleteReportsHelp = ""
         self.legal = nil; self.hostActions = []
@@ -301,7 +301,7 @@ public struct MonitorSettingsSupportSource {
     /// A report action and the host's own support actions, with no automatic reports, browser
     /// links or support model (Kotlin `MonitorSettingsSupportSource(report, actions)`).
     public init(report: @escaping () -> Void, actions: [MonitorSupportAction] = [],
-        reportTitle: String = "Report a problem", reportActionTitle: String = "Open",
+        reportTitle: String = localized("Report a problem"), reportActionTitle: String = localized("Open"),
         legal: MonitorLegalDocuments? = nil, supportEmail: String = "support@opencapture.org") {
         self.consent = nil; self.available = false; self.automaticHelp = ""; self.unavailableHelp = ""
         self.deleteHelp = ""; self.sourceHelp = ""; self.termsHelp = ""; self.sourceURL = nil; self.termsURL = nil
@@ -364,14 +364,14 @@ extension MonitorSettingsSupportSource {
                 actionTitle: link.actionTitle, accessibilityLabel: link.accessibilityLabel,
                 action: { model?.request(link.destination) })
         }
-        + [MonitorSupportAction(id: "support.diagnostics", title: "Share Diagnostics", help: diagnosticsHelp,
-            actionTitle: reportPreparing ? "Preparing…" : "Share",
-            accessibilityLabel: "Share Diagnostics", enabled: !reportPreparing,
+        + [MonitorSupportAction(id: "support.diagnostics", title: localized("Share Diagnostics"), help: diagnosticsHelp,
+            actionTitle: reportPreparing ? localized("Preparing…") : localized("Share"),
+            accessibilityLabel: localized("Share Diagnostics"), enabled: !reportPreparing,
             action: { Task { @MainActor in model?.prepareReport() } })]
         + (deleteStoredReports.map { delete in
-            [MonitorSupportAction(id: "support.deleteReports", title: "Delete saved feed reports",
-                help: deleteReportsHelp, actionTitle: "Delete",
-                accessibilityLabel: "Delete saved feed reports", action: delete)]
+            [MonitorSupportAction(id: "support.deleteReports", title: localized("Delete saved feed reports"),
+                help: deleteReportsHelp, actionTitle: localized("Delete"),
+                accessibilityLabel: localized("Delete saved feed reports"), action: delete)]
         } ?? [])
     }
 

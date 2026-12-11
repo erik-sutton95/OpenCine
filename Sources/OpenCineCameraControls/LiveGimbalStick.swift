@@ -99,9 +99,9 @@
             .sensoryFeedback(.impact(weight: .medium), trigger: recenterTick)
             .sensoryFeedback(.impact(weight: .heavy), trigger: flipTick)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Gimbal stick")
+            .accessibilityLabel(localized("Gimbal stick"))
             .accessibilityHint(
-                "Drag to move the gimbal. Double-tap to recenter. Triple-tap to flip."
+                localized("Drag to move the gimbal. Double-tap to recenter. Triple-tap to flip.")
             )
             .accessibilityIdentifier("monitor.system.gimbal")
             .onDisappear {

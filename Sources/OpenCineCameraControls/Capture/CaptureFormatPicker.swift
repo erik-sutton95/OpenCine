@@ -121,7 +121,7 @@ public struct CaptureFormatPickerState<Value: Hashable & Sendable>: Equatable, S
     /// Tab titles for these groups: the short title, or the detail where another group shares
     /// that title (two "6K" sizes read "5376×3024" and "6048×3402"). No group is "Other".
     public static func tabTitles(_ groups: [CaptureFormatGroup?]) -> [String] {
-        let titles = groups.map { $0?.title ?? "Other" }
+        let titles = groups.map { $0?.title ?? localized("Other") }
         return zip(groups, titles).map { group, title in
             titles.filter { $0 == title }.count > 1 ? group?.detail ?? title : title
         }
@@ -235,7 +235,7 @@ public enum CaptureVideoFormatChoices {
         ) -> some View {
             let titles = Dictionary(
                 zip(groups, CaptureFormatPickerState<Value>.tabTitles(groups)), uniquingKeysWith: { first, _ in first })
-            return MonitorCaptureTabs(options: groups, selection: .some(selected), title: { titles[$0] ?? "Other" },
+            return MonitorCaptureTabs(options: groups, selection: .some(selected), title: { titles[$0] ?? localized("Other") },
                 identifier: { identifier + "." + ($0?.id ?? "unclassified") }, select: select)
                 .disabled(!enabled)
         }
