@@ -161,6 +161,83 @@ struct LiveViewPumpTests {
         #expect(collector.frameCount < 15)
     }
 
+    /// Nikon MTP spec (ZR): no StartLiveView while LiveViewProhibitionCondition names a factor.
+    @Test func noStartLiveViewWhileTheBodyProhibitsIt() throws {
+        var options = FakeZRServer.Options()
+        options.liveViewProhibitionValues = [0x0000_0100]  // battery exhausted
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        #expect(
+            throws: NikonLiveViewProhibitedError(
+                prohibition: NikonLiveViewProhibition(rawValue: 0x100))
+        ) {
+            try session.startLiveView(onFrame: { _, _ in }, onEnded: {})
+        }
+        #expect(!server.receivedOperations().contains(.startLiveView))
+        // The failed start released the pump: a later start is not "already active".
+        #expect(throws: NikonLiveViewProhibitedError.self) {
+            try session.startLiveView(onFrame: { _, _ in }, onEnded: {})
+        }
+    }
+
+    @Test func aFinishingCaptureDelaysLiveViewUntilItClears() throws {
+        var options = FakeZRServer.Options()
+        options.liveViewProhibitionValues = [0x0000_8000, 0x0000_8000, 0]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        try session.startLiveView(onFrame: { _, _ in }, onEnded: {})
+        session.stopLiveView()
+        let requests = server.receivedRequests()
+        let start = try #require(requests.firstIndex { $0.operation == .startLiveView })
+        let prohibitionReads = requests[..<start].filter {
+            $0.parameters.first == PTPPropertyCode.liveViewProhibitionCondition.rawValue
+        }
+        #expect(prohibitionReads.count == 3)
+    }
+
+    /// Only Device_Busy keeps the readiness poll going; any other answer ends the attempt.
+    @Test func aReadinessRefusalEndsTheAttemptAtOnce() throws {
+        var options = FakeZRServer.Options()
+        options.liveViewReadinessResponses = [
+            PTPResponseCode.deviceBusy.rawValue, PTPResponseCode.notLiveView.rawValue,
+        ]
+        let server = try FakeZRServer(options: options)
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+
+        #expect(
+            throws: PTPIPClientSessionError.operationRejected(.deviceReady, .notLiveView)
+        ) {
+            try session.startLiveView(onFrame: { _, _ in }, onEnded: {})
+        }
+        #expect(server.receivedOperations().filter { $0 == .deviceReady }.count == 2)
+    }
+
+    /// The record prohibition is read once live view runs (its value is unfixed before), once.
+    @Test func recordProhibitionIsReadOnceLiveViewRunsNotAtConnect() throws {
+        let server = try FakeZRServer()
+        defer { server.stop() }
+        let session = try connect(to: server)
+        defer { session.disconnect() }
+        server.setCameraProperty(
+            .movieRecProhibitionCondition, data: Data(ByteCoding.uint32LE(0x2000)))
+        #expect(server.cameraPropertyReadCount(.movieRecProhibitionCondition) == 0)
+
+        try session.startLiveView(onFrame: { _, _ in }, onEnded: {})
+        session.stopLiveView()
+        try session.startLiveView(onFrame: { _, _ in }, onEnded: {})
+        session.stopLiveView()
+        #expect(session.movieRecordProhibitionWhenLiveViewStarted == 0x2000)
+        #expect(server.cameraPropertyReadCount(.movieRecProhibitionCondition) == 1)
+    }
+
     @Test func secondStartWhileStreamingIsRejected() throws {
         let server = try FakeZRServer()
         defer { server.stop() }

@@ -33,6 +33,43 @@ Android JNI facade keep their imports.
 swift build && swift test --filter OpenCineNikonTests   # from the repository root
 ```
 
+## Nikon reference material
+
+This is the one statement of what Nikon material the OpenCapture apps use; OpenZCine's
+`docs/nikon-sdk.md` and handbook link here.
+
+- **What is used.** The maintainer holds a Nikon camera SDK agreement (December 2026) that lets
+  these open-source apps use the Nikon SDK as a reference. Its per-body MTP specifications
+  document operation and property codes, value encodings and command rules (which operations a
+  body refuses while recording, how to enter live view). We implement what they document in our
+  own code.
+- **What is never committed.** No SDK file is ever committed to or redistributed from any
+  repository: no headers, libraries, sample code, PDFs or text converted from them. Keep a local
+  copy outside every checkout. No long verbatim passages go into code, docs, issues or PRs;
+  state the code, its name, its encoding and the rule in our own words.
+- **How to cite.** Comments and docs cite the source as `Nikon MTP spec (<body>)`, for example
+  `Nikon MTP spec (ZR)`.
+- **What it does not cover.** The MTP specifications describe USB only. The PTP-IP handshake and
+  Wi-Fi pairing (`GetPairingInfo` `0x952B`, `ConfirmPairing` `0x935A`) are not in them and stay
+  sourced from CIPA DC-005 and hardware. A spec-documented rule is still `[verify-on-HW]` over
+  Wi-Fi until a body confirms it there.
+- **Nothing depends on it.** The apps link no Nikon library and need no Nikon file to build, run
+  or contribute.
+
+Sources, in order: PIMA 15740 (PTP) and CIPA DC-005 (PTP-IP), the Nikon MTP specifications,
+libgphoto2 (`camlibs/ptp2/ptp.h`, the public catalog that case names mirror), and hardware
+observation (OpenZCine `docs/nikon-mtp.md` has the maintenance rules).
+
+## Live-view entry
+
+`NikonLiveViewEntry`, run by `NativeCameraSession` and `PTPIPClientSession` (Nikon MTP spec, ZR,
+Z9, Z6): `StartLiveView` only while `LiveViewProhibitionCondition` (`0xD1A4`) reads 0 (a capture still
+being processed is read again for about 2 s; any other factor throws
+`NikonLiveViewProhibitedError`, whose description names it), `DeviceReady` polled only while it
+answers Device_Busy, and `MovieRecProhibitionCondition` (`0xD0A4`) read once per session after
+live view runs, when its value is fixed (iOS writes it to the connect trace; both sessions expose
+it as `movieRecordProhibitionWhenLiveViewStarted`).
+
 ## Android (`OpenCineNikonAndroid`, `Android/nikon`, `com.opencapture.opencine:nikon`)
 
 Moved from OpenZCine's Android facade and Kotlin bridge without behavior change (SHELL-04):
