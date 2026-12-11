@@ -33,7 +33,7 @@ class CameraConnectionFailureTest {
                 "CONNECTION_CLOSED=connectionClosed", "TIMEOUT=timeout",
                 "PAIRING_CHALLENGE_UNAVAILABLE=pairingUnavailable",
                 "SAVED_PROFILE_REQUIRED=savedProfileRequired", "NON_NUMERIC_HOST=other",
-                "UNREACHABLE=unreachable", "CAMERA_SILENT=cameraSilent",
+                "UNREACHABLE=unreachable", "CAMERA_SILENT=cameraSilent", "CAMERA_RECORDING=other",
             ),
             CameraConnectionFailure.entries.map { "$it=${it.incidentFailure.wire}" },
         )

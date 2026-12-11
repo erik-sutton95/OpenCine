@@ -147,7 +147,9 @@ public enum class CameraConnectionFailure(internal val wireCode: Int) {
     public val incidentFailure: FeedIncidentConnectFailure
         get() =
             when (this) {
-                OTHER, NON_NUMERIC_HOST -> FeedIncidentConnectFailure.OTHER
+                // A body still recording holds the recovery instead of failing it (#429); iOS's
+                // `.cameraRecording` reads as other too.
+                OTHER, NON_NUMERIC_HOST, CAMERA_RECORDING -> FeedIncidentConnectFailure.OTHER
                 REJECTED_INITIATOR -> FeedIncidentConnectFailure.REJECTED_INITIATOR
                 BUSY -> FeedIncidentConnectFailure.BUSY
                 CONNECTION_CLOSED -> FeedIncidentConnectFailure.CONNECTION_CLOSED
