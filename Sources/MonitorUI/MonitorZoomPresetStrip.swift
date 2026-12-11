@@ -71,7 +71,7 @@
                 .monitorSecondaryClick { save(index) }
                 .accessibilityElement(children: .ignore)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityLabel(localized("Zoom preset \(index + 1)"))
+                .accessibilityLabel(localized("Zoom preset \(String(index + 1))"))
                 .accessibilityValue(saved.map(label) ?? localized("Empty"))
                 .accessibilityHint(
                     saved == nil

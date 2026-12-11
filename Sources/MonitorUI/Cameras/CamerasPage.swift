@@ -680,7 +680,7 @@
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Self.caption(steps))
-            .accessibilityValue(localized("\(Int(fraction * 100)) percent"))
+            .accessibilityValue(localized("\(String(Int(fraction * 100))) percent"))
         }
     }
 #endif

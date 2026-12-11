@@ -159,7 +159,7 @@
             }
             .buttonStyle(MonitorButtonStyle())
             .accessibilityLabel(localized("Filter library"))
-            .accessibilityValue(activeCount == 0 ? localized("Off") : localized("\(activeCount) active"))
+            .accessibilityValue(activeCount == 0 ? localized("Off") : localized("\(String(activeCount)) active"))
             .accessibilityAddTraits(on ? .isSelected : [])
             .accessibilityIdentifier("monitor.media.filter")
         }

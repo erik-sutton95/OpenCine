@@ -14,6 +14,12 @@
         }
       }
     },
+    "%@ active" : {
+
+    },
+    "%@ percent" : {
+
+    },
     "%@ size" : {
 
     },
@@ -39,9 +45,6 @@
     "%lld" : {
 
     },
-    "%lld active" : {
-
-    },
     "%lld items · %@" : {
       "localizations" : {
         "en" : {
@@ -51,9 +54,6 @@
           }
         }
       }
-    },
-    "%lld percent" : {
-
     },
     "%lld selected" : {
 
@@ -917,7 +917,7 @@
     "Sign in" : {
 
     },
-    "Signal %lld of 4" : {
+    "Signal %@ of 4" : {
 
     },
     "Signed out" : {
@@ -1059,7 +1059,7 @@
     "Zoom out" : {
 
     },
-    "Zoom preset %lld" : {
+    "Zoom preset %@" : {
 
     },
     "announcing over Bluetooth" : {
