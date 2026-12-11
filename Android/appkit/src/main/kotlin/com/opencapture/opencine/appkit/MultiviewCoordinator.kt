@@ -952,6 +952,9 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         member.connecting = true
         var client: StationCommission? = null
         member.camera = camera
+        // A camera added past the layout's tiles (Reconnect into a remembered slot) is moved
+        // onto a shown tile, or the layout grows to show it.
+        revealMembers()
         member.experimental = experimental
         member.networkVerified = false
         member.status =
@@ -1039,6 +1042,11 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         }
     }
 
+    /** Keeps every member's tile on screen (see [MultiviewStageState.reveal]). */
+    internal fun revealMembers() {
+        presentation.reveal(members.indices.filter { members[it].camera != null }.toSet())
+    }
+
     // Reconnect last cameras
 
     /**
@@ -1072,7 +1080,8 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
     public fun reconnectLastCameras(): Int {
         if (lastCamerasFound == 0) return 0
         val candidates = reconnectable()
-        val free = members.indices.filter { members[it].camera == null && !members[it].connecting }.toMutableList()
+        // The first free tile is the first in the operator's order.
+        val free = presentation.order.filter { members[it].camera == null && !members[it].connecting }.toMutableList()
         val plan = mutableListOf<Triple<Int, MultiviewStageJournal.Camera, Camera>>()
         for ((record, camera) in candidates) {
             if (record.slot in free) {
@@ -1506,11 +1515,8 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         cleanupJournalWritten = pendingReset.isNotEmpty()
         presentation.importLegacy(
             MultiviewStagePreferences(
-                layout = if (stage.layout == MultiviewStageLayout.GRID.rawValue) {
-                    MultiviewStageLayout.GRID
-                } else {
-                    MultiviewStageLayout.CENTER_STAGE
-                },
+                layout = MultiviewStageLayout.entries.firstOrNull { it.rawValue == stage.layout }
+                    ?: MultiviewStageLayout.CENTER_STAGE,
                 selected = stage.focusedIndex,
                 fill = stage.fill == true,
             ),

@@ -796,6 +796,73 @@ class MultiviewCoordinatorTest {
     }
 
     @Test
+    fun reconnectLastCamerasIntoSideBySideKeepsEveryCameraOnATile() = runTest {
+        val slots = listOf(0, 2, 3)
+        val bodies = slots.map { FakeStationCamera("Body $it") }
+        val remembered = slots.zip(bodies).map { (slot, body) ->
+            MultiviewStageJournal.Camera(
+                slot = slot, id = body.id, name = body.name, address = "192.168.1.2$slot",
+                experimental = false, lutEnabled = false,
+            )
+        }
+        val stage = Fixture(
+            this,
+            saved = MultiviewStageJournal.Stage(
+                ssid = "Previous network", hotspot = false, layout = "Side by side", focusedIndex = 0,
+                cameras = remembered, returnedToCameraWiFi = true,
+            ),
+        )
+        stage.configure()
+        val c = stage.coordinator
+        assertEquals(MultiviewStageLayout.SIDE_BY_SIDE, c.presentation.layout)
+        runCurrent()
+        for ((slot, body) in slots.zip(bodies)) {
+            stage.scanner.see(body)
+            stage.links[slot].place(body, "192.168.1.2$slot")
+        }
+        assertEquals(3, c.reconnectLastCameras())
+        runCurrent()
+        assertTrue(slots.all { c.members[it].publishing })
+        assertEquals(MultiviewStageLayout.GRID, c.presentation.layout, "three cameras do not fit side by side")
+        assertTrue(c.presentation.shownSlots.containsAll(slots))
+        c.stop()
+    }
+
+    @Test
+    fun reconnectLastCamerasTakesTheFirstFreeTileInTheOperatorsOrder() = runTest {
+        val body = FakeStationCamera("Body A")
+        val other = FakeStationCamera("Body C")
+        val stage = Fixture(
+            this,
+            saved = MultiviewStageJournal.Stage(
+                ssid = "Previous network", hotspot = false, layout = "2 × 2 grid", focusedIndex = 0,
+                cameras = listOf(
+                    MultiviewStageJournal.Camera(
+                        slot = 0, id = body.id, name = body.name, address = "192.168.1.12",
+                        experimental = false, lutEnabled = false,
+                    ),
+                ),
+                returnedToCameraWiFi = true,
+            ),
+        )
+        stage.configure()
+        val c = stage.coordinator
+        c.presentation.move(3, 0)
+        assertEquals(listOf(3, 1, 2, 0), c.presentation.order)
+        // Its remembered slot is taken by a camera added by hand.
+        stage.links[0].place(other, "192.168.1.14")
+        c.add(other, 0)
+        runCurrent()
+        stage.scanner.see(body)
+        stage.links[3].place(body, "192.168.1.12")
+        assertEquals(1, c.reconnectLastCameras())
+        runCurrent()
+        assertTrue(c.members[3].publishing)
+        assertEquals(body, c.members[3].camera, "the first tile is slot 3 now")
+        c.stop()
+    }
+
+    @Test
     fun reconnectLastCamerasWaitsUntilARememberedCameraIsSeenNotOnlyListed() = runTest {
         val body = FakeStationCamera("Body A")
         val remembered = MultiviewStageJournal.Camera(
