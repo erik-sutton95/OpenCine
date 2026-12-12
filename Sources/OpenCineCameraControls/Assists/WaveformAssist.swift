@@ -94,7 +94,7 @@
             MonitorScopeStoredPanel(
                 store: stores.waveform, baseSize: baseSize, canvas: canvas,
                 chromeClearance: chromeClearance,
-                resizeLabel: "Resize waveform",
+                resizeLabel: localized("Resize waveform"),
                 onOpenOptions: onOpenOptions, onConfirm: { haptics.confirm() }, content: content)
         }
     }

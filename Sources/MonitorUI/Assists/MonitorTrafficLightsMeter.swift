@@ -5,7 +5,7 @@ import SwiftUI
 public enum MonitorTrafficLightsGeometry {
     public static let baseSize = MonitorScopePanelSize.trafficLights
     public static let meterTitle = "TL"
-    public static let accessibilityTitle = "Traffic Lights"
+    public static let accessibilityTitle = localized("Traffic Lights")
     public static let titleSize: CGFloat = 8.5
     public static let titleSpacing: CGFloat = 6
     public static let columnSpacing: CGFloat = 6

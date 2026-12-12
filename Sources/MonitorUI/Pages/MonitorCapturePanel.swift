@@ -121,7 +121,7 @@
                         }
                         .buttonStyle(MonitorButtonStyle())
                         .padding(-11)
-                        .accessibilityLabel("Close")
+                        .accessibilityLabel(localized("Close"))
                         .accessibilityIdentifier("monitor.capture.close")
                     }
                 }
@@ -295,11 +295,11 @@
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                step("\u{2212}", to: value - 1, description: "Decrease \(title)")
+                step("\u{2212}", to: value - 1, description: localized("Decrease \(title)"))
                 Text("\(value)").font(MonitorTheme.font(15, weight: .semibold).monospacedDigit())
                     .foregroundStyle(MonitorTheme.text).frame(minWidth: 24)
                     .accessibilityHidden(true)
-                step("+", to: value + 1, description: "Increase \(title)")
+                step("+", to: value + 1, description: localized("Increase \(title)"))
             }
             .padding(.top, 9)
             .overlay(alignment: .top) { Color.white.opacity(0.08).frame(height: 1) }
@@ -340,7 +340,7 @@
             }
             .buttonStyle(MonitorButtonStyle())
             .accessibilityLabel(label)
-            .accessibilityValue(configuration.isOn ? "On" : "Off")
+            .accessibilityValue(configuration.isOn ? localized("On") : localized("Off"))
             .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
         }
     }

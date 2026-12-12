@@ -14,7 +14,7 @@ public struct OperatorConsentRequest: Identifiable {
     var onCancel: () -> Void
 
     public init(
-        title: String, message: String, confirmTitle: String, cancelTitle: String = "Cancel",
+        title: String, message: String, confirmTitle: String, cancelTitle: String = localized("Cancel"),
         id: String = UUID().uuidString, onConfirm: @escaping () -> Void,
         onCancel: @escaping () -> Void = {}
     ) {

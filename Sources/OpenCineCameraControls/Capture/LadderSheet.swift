@@ -617,21 +617,21 @@ private extension String {
             HStack(alignment: .center, spacing: 20) {
                 HStack(spacing: 8) {
                     if horizontal {
-                        TintArrow(icon: .chevronLeft, enabled: enabled, description: "Shift toward blue") {
+                        TintArrow(icon: .chevronLeft, enabled: enabled, description: localized("Shift toward blue")) {
                             emit(ab - 1, gm)
                         }
                     }
                     VStack(spacing: 8) {
-                        TintArrow(icon: .chevronUp, enabled: enabled, description: "Shift toward green") {
+                        TintArrow(icon: .chevronUp, enabled: enabled, description: localized("Shift toward green")) {
                             emit(ab, gm + 1)
                         }
                         pad
-                        TintArrow(icon: .chevronDown, enabled: enabled, description: "Shift toward magenta") {
+                        TintArrow(icon: .chevronDown, enabled: enabled, description: localized("Shift toward magenta")) {
                             emit(ab, gm - 1)
                         }
                     }
                     if horizontal {
-                        TintArrow(icon: .chevronRight, enabled: enabled, description: "Shift toward amber") {
+                        TintArrow(icon: .chevronRight, enabled: enabled, description: localized("Shift toward amber")) {
                             emit(ab + 1, gm)
                         }
                     }
@@ -655,7 +655,7 @@ private extension String {
             }
             .opacity(enabled ? 1 : 0.45)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Tint \(shown)")
+            .accessibilityLabel(localized("Tint \(shown)"))
             .onChange(of: tint.amberBlue) { _, _ in reseed() }
             .onChange(of: tint.greenMagenta) { _, _ in reseed() }
         }
@@ -692,7 +692,7 @@ private extension String {
             .frame(width: side, height: side)
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Tint pad")
+            .accessibilityLabel(localized("Tint pad"))
             .accessibilityIdentifier("capture.tint.pad")
             // A tap changes nothing; a double-tap resets to neutral; only a drag moves the tint
             // (baseline Z, and the Kotlin twin's tap and drag detectors).
@@ -757,7 +757,7 @@ private extension String {
 
         var body: some View {
             Button(action: { if enabled { onClick() } }) {
-                Text("Reset")
+                Text("Reset", bundle: .module)
                     .font(MonitorTheme.font(13, weight: .semibold))
                     .foregroundStyle(MonitorTheme.edrText(gain: hdrGain))
                     .padding(.horizontal, 14)
@@ -770,7 +770,7 @@ private extension String {
             .buttonStyle(MonitorButtonStyle())
             .disabled(!enabled)
             .opacity(enabled ? 1 : 0.4)
-            .accessibilityLabel("Reset tint to neutral")
+            .accessibilityLabel(localized("Reset tint to neutral"))
             .accessibilityIdentifier("capture.tint.reset")
         }
     }

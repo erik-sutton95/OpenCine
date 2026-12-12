@@ -207,15 +207,15 @@ public struct MultiviewNetworkStorage {
 
 /// The coordinator's operator copy, the same in every app. Kotlin twin: `MultiviewCopy`.
 public enum MultiviewCopy {
-    public static let addCamera = "Add camera"
-    public static let approveOnCamera = "Connecting · approve on camera"
-    public static let connectingPreview = "Connecting normal preview"
-    public static let waitingForVideo = "Waiting for video"
-    public static let live = "Live · Video mode"
+    public static let addCamera = localized("Add camera")
+    public static let approveOnCamera = localized("Connecting · approve on camera")
+    public static let connectingPreview = localized("Connecting normal preview")
+    public static let waitingForVideo = localized("Waiting for video")
+    public static let live = localized("Live · Video mode")
     public static let reconnecting = "Reconnecting…"
-    public static let couldNotConnect = "Could not connect"
-    public static let couldNotConnectPreview = "Could not connect preview"
-    public static let couldNotRestore = "Could not restore preview. Tap Reconnect to try again."
+    public static let couldNotConnect = localized("Could not connect")
+    public static let couldNotConnectPreview = localized("Could not connect preview")
+    public static let couldNotRestore = localized("Could not restore preview. Tap Reconnect to try again.")
     public static let sharedNetworkLost =
         "Shared network unavailable. Rejoin it, then reconnect this camera."
     public static let notFound =
@@ -224,23 +224,23 @@ public enum MultiviewCopy {
         "Camera discovery returned an unavailable address. Tap Reconnect to search again."
     public static let unsupportedSubnet =
         "Automatic discovery needs a shared IPv4 network with at most 1,022 device addresses."
-    public static let duplicate = "This camera is already in Multiview."
-    public static let verifiedWithoutPreview = "Wi-Fi join verified · Preview not supported yet"
-    public static let notQualified = "Multiview preview is not available for this camera model yet."
-    public static let joinNetworkFirst = "Join the shared Wi-Fi network on this device first."
-    public static let notNearby = "Camera is not nearby. Check that it is powered on."
-    public static let checkNetwork = "Check the network name and password."
-    public static let cleanupNotSaved = "Could not save camera Wi-Fi cleanup. Try again."
+    public static let duplicate = localized("This camera is already in Multiview.")
+    public static let verifiedWithoutPreview = localized("Wi-Fi join verified · Preview not supported yet")
+    public static let notQualified = localized("Multiview preview is not available for this camera model yet.")
+    public static let joinNetworkFirst = localized("Join the shared Wi-Fi network on this device first.")
+    public static let notNearby = localized("Camera is not nearby. Check that it is powered on.")
+    public static let checkNetwork = localized("Check the network name and password.")
+    public static let cleanupNotSaved = localized("Could not save camera Wi-Fi cleanup. Try again.")
     public static let scanCleanupFailed =
         "Camera Wi-Fi could not be restored. Keep it powered on and close Multiview to retry."
     public static let closeCleanupFailed =
         "Some cameras could not return to their own Wi-Fi. Keep them powered on and close Multiview again to retry."
 
-    public static let reconnectLast = "Reconnect last cameras"
+    public static let reconnectLast = localized("Reconnect last cameras")
 
     /// Reconnect last cameras' value: how many remembered cameras it would open now.
     public static func lastCamerasFound(_ count: Int) -> String {
-        count == 1 ? "1 camera found" : "\(count) cameras found"
+        count == 1 ? localized("1 camera found") : localized("\(String(count)) cameras found")
     }
 
     /// The search line while the stage looks for a member on the shared network.

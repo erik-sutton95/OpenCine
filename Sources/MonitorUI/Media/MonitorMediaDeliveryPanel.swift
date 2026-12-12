@@ -47,7 +47,7 @@
             HStack(spacing: 10) {
                 if value.step == .destination {
                     Label {
-                        Text("Share")
+                        Text("Share", bundle: .module)
                     } icon: {
                         MonitorIcon.share.frame(width: 13, height: 13)
                     }
@@ -58,7 +58,7 @@
                         action(.back)
                     } label: {
                         Label {
-                            Text("Back")
+                            Text("Back", bundle: .module)
                         } icon: {
                             MonitorIcon.chevronLeft.frame(width: 12, height: 12)
                         }
@@ -70,7 +70,7 @@
                     VStack(alignment: .leading, spacing: 2) {
                         Text(value.title).font(MonitorTheme.font(9, weight: .bold)).tracking(1.8)
                             .textCase(.uppercase).foregroundStyle(MonitorTheme.text)
-                        Text("Options").font(MonitorTheme.font(11, weight: .medium))
+                        Text("Options", bundle: .module).font(MonitorTheme.font(11, weight: .medium))
                             .foregroundStyle(MonitorTheme.muted)
                     }
                 }
@@ -84,7 +84,7 @@
                     .frame(width: 30, height: 30).background(MonitorTheme.surface, in: Circle())
                     .overlay(Circle().stroke(MonitorTheme.border, lineWidth: 1))
                 }
-                .buttonStyle(MonitorSettingsButtonStyle()).accessibilityLabel("Close")
+                .buttonStyle(MonitorSettingsButtonStyle()).accessibilityLabel(localized("Close"))
                 .accessibilityIdentifier("monitor.share.close")
             }
         }
@@ -115,7 +115,7 @@
         }
         private var destinations: some View {
             VStack(alignment: .leading, spacing: 8) {
-                sectionHeader("DESTINATION")
+                sectionHeader(localized("DESTINATION"))
                 LazyVGrid(
                     columns: Array(
                         repeating: GridItem(.flexible(), spacing: 7),
@@ -151,7 +151,7 @@
                             MonitorIcon.folder.frame(width: 24, height: 24)
                             Text(title).font(MonitorTheme.font(14, weight: .semibold))
                             Spacer(minLength: 8)
-                            Text("Coming soon").font(MonitorTheme.font(11))
+                            Text("Coming soon", bundle: .module).font(MonitorTheme.font(11))
                         }
                         .foregroundStyle(MonitorTheme.muted).padding(.horizontal, 12).padding(
                             .vertical, 14
@@ -182,7 +182,7 @@
                             action(.hopToInternet)
                         } label: {
                             Label {
-                                Text("Hop to internet")
+                                Text("Hop to internet", bundle: .module)
                             } icon: {
                                 MonitorIcon.wifiOff.frame(width: 16, height: 16)
                             }
@@ -194,7 +194,7 @@
                     let selectedID, let allowsCreation, _):
                     sectionHeader(heading)
                     HStack(spacing: 4) {
-                        Text("Project").font(MonitorTheme.font(14, weight: .semibold))
+                        Text("Project", bundle: .module).font(MonitorTheme.font(14, weight: .semibold))
                             .foregroundStyle(MonitorTheme.text)
                         MonitorSettingsHelpBadge(text: help)
                     }
@@ -203,16 +203,16 @@
                             MonitorTheme.muted)
                     }
                     if loading {
-                        busyLabel("Loading projects…", size: 12)
+                        busyLabel(localized("Loading projects…"), size: 12)
                     } else if let error {
                         Text(error).font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.accent)
-                        Button("Retry") { action(.retryProjects) }.font(
+                        Button(localized("Retry")) { action(.retryProjects) }.font(
                             MonitorTheme.font(13, weight: .semibold)
                         )
                         .foregroundStyle(MonitorTheme.accent)
                     } else if let choices {
                         Menu {
-                            if choices.isEmpty { Button("No projects") {}.disabled(true) }
+                            if choices.isEmpty { Button(localized("No projects")) {}.disabled(true) }
                             ForEach(choices) { choice in
                                 Button {
                                     action(.selection(.project, choice.id))
@@ -233,7 +233,7 @@
                                 MonitorIcon.folder.frame(width: 14, height: 14).foregroundStyle(
                                     MonitorTheme.muted)
                                 Text(
-                                    service.selectedProjectLabel ?? "Select a project"
+                                    service.selectedProjectLabel ?? localized("Select a project")
                                 )
                                 .font(MonitorTheme.font(13, weight: .semibold))
                                 .foregroundStyle(
@@ -252,7 +252,7 @@
                                 HStack(spacing: 10) {
                                     MonitorIcon.circlePlus.frame(width: 16, height: 16)
                                         .foregroundStyle(MonitorTheme.accent)
-                                    Text("Create new project").font(
+                                    Text("Create new project", bundle: .module).font(
                                         MonitorTheme.font(13, weight: .semibold)
                                     ).foregroundStyle(MonitorTheme.text)
                                     Spacer()
@@ -266,10 +266,10 @@
         }
         private func exportView(_ export: MonitorMediaDeliveryValue.Export) -> some View {
             VStack(alignment: .leading, spacing: 10) {
-                sectionHeader("EXPORT")
+                sectionHeader(localized("EXPORT"))
                 if let filename = export.filename {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Filename").font(MonitorTheme.font(12, weight: .semibold))
+                        Text("Filename", bundle: .module).font(MonitorTheme.font(12, weight: .semibold))
                             .foregroundStyle(MonitorTheme.muted)
                         Text(filename).font(MonitorTheme.font(13)).monospacedDigit()
                             .foregroundStyle(MonitorTheme.text)

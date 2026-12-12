@@ -90,6 +90,22 @@ public final class com/opencapture/opencine/appkit/AppIntegration {
 	public final fun getSlots ()Lcom/opencapture/opencine/appkit/IntegrationSlots;
 }
 
+public final class com/opencapture/opencine/appkit/AppLanguageStore {
+	public static final field $stable I
+	public static final field Companion Lcom/opencapture/opencine/appkit/AppLanguageStore$Companion;
+	public fun <init> (Landroid/content/Context;Ljava/util/List;)V
+	public final fun getChoice ()Lcom/opencapture/monitorui/language/AppLanguageChoice;
+	public final fun getOptions ()Ljava/util/List;
+	public final fun getShipped ()Ljava/util/List;
+	public final fun select (Lcom/opencapture/monitorui/language/AppLanguageChoice;Landroid/app/Activity;)V
+	public static synthetic fun select$default (Lcom/opencapture/opencine/appkit/AppLanguageStore;Lcom/opencapture/monitorui/language/AppLanguageChoice;Landroid/app/Activity;ILjava/lang/Object;)V
+}
+
+public final class com/opencapture/opencine/appkit/AppLanguageStore$Companion {
+	public final fun localeConfigTags (Landroid/content/Context;I)Ljava/util/List;
+	public final fun wrap (Landroid/content/Context;)Landroid/content/Context;
+}
+
 public final class com/opencapture/opencine/appkit/AppShellKt {
 	public static final fun AppShell (Lcom/opencapture/opencine/appkit/ShellModel;Lcom/opencapture/opencine/appkit/ShellBrand;Lcom/opencapture/opencine/appkit/ShellActions;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function4;Ljava/util/List;Lkotlin/jvm/functions/Function2;Lcom/opencapture/opencine/appkit/IntegrationPairingFlow;Lcom/opencapture/opencine/appkit/ShellCoverPresentation;Lcom/opencapture/opencine/appkit/PhoneLinks;Landroidx/compose/runtime/Composer;III)V
 	public static final fun pairPageFrame (Landroidx/compose/ui/Modifier;)Landroidx/compose/ui/Modifier;

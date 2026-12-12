@@ -46,8 +46,8 @@ public enum MultiviewStageLayout: String, Codable, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .grid: "2 × 2"
-        case .centerStage: "Center stage"
-        case .sideBySide: "Side by side"
+        case .centerStage: localized("Center stage")
+        case .sideBySide: localized("Side by side")
         case .grid3x2: "3 × 2"
         case .grid4x2: "4 × 2"
         }
@@ -412,10 +412,10 @@ public enum MultiviewNetworkRestore: Sendable {
 
     public var closeQuestion: String {
         switch self {
-        case .none: "Close Multiview? Recording continues."
+        case .none: localized("Close Multiview? Recording continues.")
         case .cameraNetworks:
             "Close Multiview and return cameras to their own Wi-Fi? Recording continues."
         }
     }
-    public static let closeAction = "Close monitoring"
+    public static let closeAction = localized("Close monitoring")
 }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.res.stringResource
 import com.opencapture.monitorui.MonitorQuickPreview
 import com.opencapture.monitorui.monitorScrollFade
 import androidx.compose.runtime.LaunchedEffect
@@ -143,7 +144,7 @@ private fun RecordingSetupPanel(
                     .monitorScrollFade(modeScroll).verticalScroll(modeScroll, enabled = preview == null).padding(14.dp)),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.runtime.SideEffect { onHeaderChanged("SHOOTING MODE", "Capture mode") }
-                if (!chromeless) SheetHeader("SHOOTING MODE", "Capture mode", onDismiss)
+                if (!chromeless) SheetHeader(stringResource(R.string.controls_shooting_mode), stringResource(R.string.controls_capture_mode), onDismiss)
                 val bodyName = host.camera?.name
                 val labels = CaptureLists.shootingModeLabels(bodyName, status.shootingMode, host.labelProfile)
                 CaptureDrumWheel(labels, CameraCommands.shootingModeLabel(status.shootingMode, bodyName, host.labelProfile).orEmpty()
@@ -156,7 +157,7 @@ private fun RecordingSetupPanel(
                 ) {
                     categories()
                 }
-                if (status.isRecording) Text("Stop recording to change mode.", color = LiveDesign.muted, style = LiveType.text(11f))
+                if (status.isRecording) Text(stringResource(R.string.controls_stop_recording_to_change_mode), color = LiveDesign.muted, style = LiveType.text(11f))
                 if (!chromeless && com.opencapture.monitorui.MonitorLayoutPolicy.showsCaptureGrabber(preview != null, fromTop = true)) {
                     com.opencapture.monitorui.MonitorPanelGrabber()
                 }
@@ -517,7 +518,7 @@ private fun LiveControlSheetContent(
                 title = if (sheet == LiveSheet.COLOR) host.recordingCodecColor(status).title
                     else CaptureLists.headerTitle(sheet, status.expoMode, status.shootingMode),
                 subtitle =
-                    if (compact) "drag to set"
+                    if (compact) stringResource(R.string.controls_drag_to_set)
                     else
                         CaptureLists.headerSubtitle(
                             sheet,
@@ -724,7 +725,7 @@ private fun LiveControlSheetContent(
                             applyDrum(it)
                         },
                     )
-                    if (status.isRecording) Text("Stop recording to change mode.",
+                    if (status.isRecording) Text(stringResource(R.string.controls_stop_recording_to_change_mode),
                         color = LiveDesign.muted, style = LiveType.text(11f))
                 }
             }
@@ -819,7 +820,7 @@ private fun AudioBody(status: CameraStatus, enabled: Boolean, selectedMode: Int,
     val sourceID = remember(host) { service?.sourceID }
     var refusal by remember(host) { mutableStateOf<String?>(null) }
     val field = service?.fields?.getOrNull(selectedMode)
-    if (field == null) Text("Audio controls unavailable", color = LiveDesign.faint)
+    if (field == null) Text(stringResource(R.string.controls_audio_controls_unavailable), color = LiveDesign.faint)
     else CheckedRows(field.choices.map { it.label }, field.observed?.label,
         enabled && field.isEditable && service?.sourceID == sourceID) { label ->
         val current = host.audioService

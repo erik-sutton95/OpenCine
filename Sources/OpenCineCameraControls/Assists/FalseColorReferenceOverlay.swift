@@ -88,9 +88,9 @@
             .opacity(MonitorScopePanelPlacement.isUsable(movement) ? 1 : 0)
             .allowsHitTesting(!interfaceLocked && MonitorScopePanelPlacement.isUsable(movement))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("False color reference")
+            .accessibilityLabel(localized("False color reference"))
             .accessibilityIdentifier("monitor.falseColor.reference")
-            .accessibilityAction(named: "False color options") {
+            .accessibilityAction(named: localized("False color options")) {
                 guard !interfaceLocked else { return }
                 onConfigure()
             }

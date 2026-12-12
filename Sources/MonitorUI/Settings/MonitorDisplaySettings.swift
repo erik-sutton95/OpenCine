@@ -38,7 +38,7 @@
         public let pins: [MonitorDisplayToggle]
         public init(
             id: String, title: String, caption: String, reset: (() -> Void)? = nil,
-            editTitle: String = "Edit view", editHint: String? = nil, edit: (() -> Void)? = nil,
+            editTitle: String = localized("Edit view"), editHint: String? = nil, edit: (() -> Void)? = nil,
             unavailableEditHelp: String? = nil, visibility: [MonitorDisplayToggle] = [],
             pinsTitle: String? = nil, pins: [MonitorDisplayToggle] = []
         ) {
@@ -94,7 +94,7 @@
                         MonitorSnapshotRows(section.pins, id: \.id) { item in
                             MonitorSettingsDisplayToggle(title: item.title, isOn: item.isOn, action: item.action)
                                 .accessibilityLabel(item.accessibilityLabel)
-                                .accessibilityValue(item.isOn ? "On" : "Off")
+                                .accessibilityValue(item.isOn ? localized("On") : localized("Off"))
                                 .accessibilityIdentifier("monitor.settings.display.toggle.\(item.id)")
                         }.rows
                     }

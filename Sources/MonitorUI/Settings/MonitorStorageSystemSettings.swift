@@ -34,17 +34,17 @@ public struct MonitorCacheSettings: View {
     public var body: some View {
         MonitorSettingsRowCard {
             if let cacheOriginals {
-                MonitorSettingsSwitchInlineRow(title: "Full Resolution Caching", help: cacheHelp,
+                MonitorSettingsSwitchInlineRow(title: localized("Full Resolution Caching"), help: cacheHelp,
                     showTopDivider: false, isOn: cacheOriginals.wrappedValue, feedback: feedback) {
                         cacheOriginals.wrappedValue.toggle()
                     }
             }
-            MonitorSettingsInlineRow(title: "Local Media Cache", help: scopeHelp,
+            MonitorSettingsInlineRow(title: localized("Local Media Cache"), help: scopeHelp,
                 showTopDivider: cacheOriginals != nil) {
                 MonitorSettingsValueText(value: sizeLabel)
             }
             if let cacheLimit {
-                MonitorSettingsInlineRow(title: "Cache Limit", help: limitHelp, stacked: true) {
+                MonitorSettingsInlineRow(title: localized("Cache Limit"), help: limitHelp, stacked: true) {
                     MonitorSettingsFractionControl(options: MediaCacheLimit.choices,
                         selected: cacheLimit.wrappedValue, title: { "Cache limit \($0.label)" },
                         glyph: \.label) { choice in
@@ -54,9 +54,9 @@ public struct MonitorCacheSettings: View {
                         .accessibilityIdentifier("monitor.cache.limit")
                 }
             }
-            MonitorSettingsInlineRow(title: "Clear Cache", help: clearHelp) {
+            MonitorSettingsInlineRow(title: localized("Clear Cache"), help: clearHelp) {
                 Button(action: clear) {
-                    Text(clearing ? "Clearing…" : "Clear").font(MonitorTheme.font(13, weight: .semibold))
+                    Text(clearing ? localized("Clearing…") : localized("Clear")).font(MonitorTheme.font(13, weight: .semibold))
                         .foregroundStyle(MonitorTheme.recording)
                 }
                 .buttonStyle(MonitorSettingsButtonStyle())
@@ -84,14 +84,14 @@ public struct MonitorAppInformationSettings: View {
         self.themeHelp = themeHelp; self.protocolHelp = protocolHelp; self.versionHelp = versionHelp
     }
     public var body: some View {
-        MonitorSettingsRowCard(title: "App Information") {
-            MonitorSettingsInlineRow(title: "Theme", help: themeHelp, showTopDivider: false) {
+        MonitorSettingsRowCard(title: localized("App Information")) {
+            MonitorSettingsInlineRow(title: localized("Theme"), help: themeHelp, showTopDivider: false) {
                 MonitorSettingsValueText(value: theme)
             }
-            MonitorSettingsInlineRow(title: "Protocol Implementation", help: protocolHelp) {
+            MonitorSettingsInlineRow(title: localized("Protocol Implementation"), help: protocolHelp) {
                 MonitorSettingsValueText(value: protocolName)
             }
-            MonitorSettingsInlineRow(title: "App Version", help: versionHelp) {
+            MonitorSettingsInlineRow(title: localized("App Version"), help: versionHelp) {
                 MonitorSettingsValueText(value: version)
             }
         }
@@ -114,19 +114,28 @@ public struct MonitorProjectLegalSettings: View {
         self.privacy = privacy; self.terms = terms; self.licenses = licenses; self.notice = notice
     }
     public var body: some View {
-        MonitorSettingsRowCard(title: "Project & Legal") {
-            row("Source Code", help: sourceHelp, divider: false, action: source)
-            row("Privacy", help: "What this app stores on this phone.", action: privacy)
-            row("Terms", help: termsHelp, action: terms)
-            if let licenses { row("Licenses", help: "Apache 2.0 and third-party notices.", action: licenses) }
-            if let notice { row("NOTICE", help: "Attribution shipped with the app.", action: notice) }
+        MonitorSettingsRowCard(title: localized("Project & Legal")) {
+            row(localized("Source Code"), open: localized("Open Source Code"), help: sourceHelp, divider: false,
+                action: source)
+            row(localized("Privacy"), open: localized("Open Privacy Policy"),
+                help: localized("What this app stores on this phone."), action: privacy)
+            row(localized("Terms"), open: localized("Open Terms of Use"), help: termsHelp, action: terms)
+            if let licenses {
+                row(localized("Licenses"), open: localized("Open Licenses"),
+                    help: localized("Apache 2.0 and third-party notices."), action: licenses)
+            }
+            // NOTICE names the file, so it stays as it is in every language.
+            if let notice {
+                row("NOTICE", open: localized("Open NOTICE"), help: localized("Attribution shipped with the app."),
+                    action: notice)
+            }
         }
     }
-    private func row(_ title: String, help: String, divider: Bool = true, action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, open: String, help: String, divider: Bool = true,
+        action: @escaping () -> Void) -> some View {
         MonitorSettingsInlineRow(title: title, help: help, showTopDivider: divider) {
-            MonitorSettingsActionPill(title: "Open", action: action)
-                .accessibilityLabel(title == "Privacy" ? "Open Privacy Policy"
-                    : title == "Terms" ? "Open Terms of Use" : "Open \(title)")
+            MonitorSettingsActionPill(title: localized("Open"), action: action)
+                .accessibilityLabel(open)
         }
     }
 }

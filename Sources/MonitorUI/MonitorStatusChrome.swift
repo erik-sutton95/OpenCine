@@ -345,7 +345,7 @@
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(status.recordingAccessibilityLabel)
       .accessibilityValue(
-        status.elapsedSeconds == nil ? "Elapsed time unknown" : status.elapsedLabel
+        status.elapsedSeconds == nil ? localized("Elapsed time unknown") : status.elapsedLabel
       )
       .accessibilityIdentifier("monitor.recording.readout")
     }
@@ -367,7 +367,7 @@
         + Text(components.accent).foregroundColor(MonitorTheme.accent))
         .font(MonitorTheme.font(fit.clockSize, weight: .medium)).monospacedDigit()
         .tracking(fit.tracking).lineLimit(1).fixedSize(horizontal: true, vertical: true)
-        .accessibilityLabel(clock.map { "Timecode \($0)" } ?? "Timecode not available")
+        .accessibilityLabel(clock.map { "Timecode \($0)" } ?? localized("Timecode not available"))
     }
   }
 #endif

@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -240,7 +241,7 @@ private class CaptureReadoutActions(
                     state.show(MonitorOperatorCapturePreview(readout.id, value, field, native?.identity), currentInputs.previewChanged)
                 }
             }
-            MonitorOperatorCaptureDrawer(readout.title, "drag to set", maximum,
+            MonitorOperatorCaptureDrawer(readout.title, stringResource(R.string.appkit_drag_to_set), maximum,
                 inputs.isTop(readout.id), portrait, compact = true, close = {}) {
                 MonitorValueDrum(value.control.options, value.selection, markedValues = value.control.marked,
                     interactive = false, displayPosition = value.position, onSelect = {})
@@ -415,8 +416,8 @@ public fun monitorOperatorCapturePlacement(layout: MonitorFieldLayout, top: Bool
         Box(Modifier.offset(place.x.dp, place.y.dp).width(place.width.dp).onGloballyPositioned {
             height = with(density) { it.size.height.toDp().value }
         }) {
-            MonitorOperatorCaptureDrawer(header?.title ?: panel.title ?: field?.title ?: "Camera",
-                header?.subtitle ?: panel.subtitle ?: field?.label ?: "Not set", place.maxHeight, panel.top, layout.portrait,
+            MonitorOperatorCaptureDrawer(header?.title ?: panel.title ?: field?.title ?: stringResource(R.string.appkit_camera),
+                header?.subtitle ?: panel.subtitle ?: field?.label ?: stringResource(R.string.appkit_not_set), place.maxHeight, panel.top, layout.portrait,
                 close = { if (enabled && currentSource()) inputs.dismiss() }) {
                 if (panel.chrome == MonitorOperatorCameraPanelChrome.DESCRIPTOR && field != null) {
                     MonitorCaptureDrum(control, field, enabled = commandEnabled && currentSource())

@@ -105,7 +105,7 @@
                         VStack(alignment: .leading, spacing: 3) {
                             Text(LiveGimbalCopy.programmedMove).font(
                                 MonitorTheme.font(11, weight: .semibold))
-                            Text("Experimental").font(MonitorTheme.font(9)).foregroundStyle(
+                            Text("Experimental", bundle: .module).font(MonitorTheme.font(9)).foregroundStyle(
                                 MonitorTheme.muted)
                         }
                         Spacer(minLength: 2)

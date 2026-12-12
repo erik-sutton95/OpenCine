@@ -41,8 +41,8 @@ public struct MonitorSettingsPage<Rows: View>: View {
     public var body: some View {
         MonitorPage(
             safeArea: safeArea, navigationWidth: 188,
-            heading: MonitorPageHeading(brand: brand, title: "Operator Setup"),
-            backLabel: isLive ? "Back to live" : "Your cameras", back: onClose
+            heading: MonitorPageHeading(brand: brand, title: localized("Operator Setup")),
+            backLabel: isLive ? localized("Back to live") : localized("Your cameras"), back: onClose
         ) { portrait in
             navigation(portrait: portrait)
         } detail: { _ in
@@ -86,7 +86,7 @@ public struct MonitorSettingsPage<Rows: View>: View {
                 Circle().fill(isLive ? Color.green : MonitorTheme.faint)
                     .frame(width: 7, height: 7)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isLive ? "Active link" : "No camera connected")
+                    Text(isLive ? localized("Active link") : localized("No camera connected"))
                         .font(MonitorTheme.font(11.5, weight: .semibold))
                         .foregroundStyle(MonitorTheme.text)
                     Text(phaseLabel).font(MonitorTheme.font(9))
@@ -100,7 +100,7 @@ public struct MonitorSettingsPage<Rows: View>: View {
                 Button(action: disconnect) {
                     HStack(spacing: 7) {
                         MonitorIcon.link2Off.frame(width: 14, height: 14)
-                        Text("Disconnect")
+                        Text("Disconnect", bundle: .module)
                     }
                     .frame(maxWidth: portrait ? nil : .infinity)
                 }

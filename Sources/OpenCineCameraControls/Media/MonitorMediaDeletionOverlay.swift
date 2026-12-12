@@ -17,9 +17,9 @@ public struct MonitorMediaDeletionOverlay: View {
         ZStack {
             Color.black.opacity(0.35).ignoresSafeArea()
             VStack(spacing: 6) {
-                Text("Deleting \(progress.selectedCount) \(progress.selectedCount == 1 ? "item" : "items")…")
+                Text("Deleting \(progress.selectedCount) \(progress.selectedCount == 1 ? "item" : "items")…", bundle: .module)
                     .font(MonitorTheme.font(14, weight: .semibold)).foregroundStyle(MonitorTheme.text)
-                Text(detail ?? "\(progress.completed) of \(progress.total)")
+                Text(detail ?? localized("\(String(progress.completed)) of \(String(progress.total))"))
                     .font(MonitorTheme.font(11)).foregroundStyle(MonitorTheme.muted)
                 ProgressView(value: progress.total == 0 ? 0 : Double(progress.completed) / Double(progress.total))
                     .tint(MonitorTheme.accent).frame(width: 220).padding(.top, 6)

@@ -38,7 +38,7 @@
             .init(
                 value: .init(
                     status: statusLine(),
-                    batch: totalClips > 1 ? "Clip \(min(clipIndex, totalClips)) of \(totalClips)" : nil,
+                    batch: totalClips > 1 ? localized("Clip \(String(min(clipIndex, totalClips))) of \(String(totalClips))") : nil,
                     fraction: overallFraction, preparing: showsBusySpinner,
                     showsProgress: !isPreparingClip),
                 destination: destination,

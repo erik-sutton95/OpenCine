@@ -37,13 +37,13 @@
         }
 
         public static func accessibilityValue(
-            _ display: MonitorLevelDisplay, noDataLabel: String = "No level data"
+            _ display: MonitorLevelDisplay, noDataLabel: String = localized("No level data")
         ) -> String {
             switch display {
             case .unavailable: noDataLabel
-            case .gauges(let roll, let tilt): String(format: "Roll %+.1f°, tilt %+.1f°", roll, tilt)
-            case .bubble(let x, let y): String(format: "Off plumb %+.1f° / %+.1f°", x, y)
-            case .horizon(let roll): String(format: "Horizon roll %+.1f°", roll)
+            case .gauges(let roll, let tilt): String(format: localized("Roll %+.1f°, tilt %+.1f°"), roll, tilt)
+            case .bubble(let x, let y): String(format: localized("Off plumb %+.1f° / %+.1f°"), x, y)
+            case .horizon(let roll): String(format: localized("Horizon roll %+.1f°"), roll)
             }
         }
     }
@@ -58,7 +58,7 @@
 
         public init(
             display: MonitorLevelDisplay, feed: CGRect, viewport: CGRect, portrait: Bool,
-            noDataLabel: String = "No level data"
+            noDataLabel: String = localized("No level data")
         ) {
             self.display = display
             self.feed = feed
@@ -70,7 +70,7 @@
         public var body: some View {
             content(display)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Level")
+                .accessibilityLabel(localized("Level"))
                 .accessibilityValue(
                     MonitorLevelGeometry.accessibilityValue(display, noDataLabel: noDataLabel)
                 )

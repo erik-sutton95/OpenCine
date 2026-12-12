@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -215,13 +216,13 @@ private fun PairingRail(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    "STEP ${current + 1} OF ${presentation.steps.size}",
+                    stringResource(R.string.monitor_step_x_of_x, current + 1, presentation.steps.size),
                     color = MonitorPalette.accent,
                     style = MonitorTypography.text(8f, FontWeight.Bold).copy(letterSpacing = 1.4.sp),
                     maxLines = 1,
                 )
                 Text(
-                    "Pair a camera",
+                    stringResource(R.string.monitor_pair_a_camera),
                     color = MonitorPalette.text,
                     style = MonitorTypography.text(13f, FontWeight.SemiBold),
                     maxLines = 1,
@@ -254,7 +255,7 @@ private fun PairingRail(
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Text(
-                "TARGET",
+                stringResource(R.string.monitor_target),
                 color = MonitorPalette.faint,
                 style = MonitorTypography.text(8f, FontWeight.Bold).copy(letterSpacing = 1.3.sp),
                 maxLines = 1,
@@ -274,7 +275,7 @@ private fun PairingRail(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                "Report a problem",
+                stringResource(R.string.monitor_report_a_problem),
                 color = MonitorPalette.accent,
                 style = MonitorTypography.text(12f, FontWeight.SemiBold),
             )
@@ -298,7 +299,7 @@ private fun PairingOverflowMenu(onDiagnostics: () -> Unit, onWatchFeed: (() -> U
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = {
-                    Text("Share Diagnostics", style = MonitorTypography.text(13f, FontWeight.SemiBold))
+                    Text(stringResource(R.string.monitor_share_diagnostics), style = MonitorTypography.text(13f, FontWeight.SemiBold))
                 },
                 onClick = {
                     open = false
@@ -308,7 +309,7 @@ private fun PairingOverflowMenu(onDiagnostics: () -> Unit, onWatchFeed: (() -> U
             if (onWatchFeed != null) {
                 DropdownMenuItem(
                     text = {
-                        Text("Watch a feed", style = MonitorTypography.text(13f, FontWeight.SemiBold))
+                        Text(stringResource(R.string.monitor_watch_a_feed), style = MonitorTypography.text(13f, FontWeight.SemiBold))
                     },
                     onClick = {
                         open = false

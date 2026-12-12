@@ -41,11 +41,11 @@ public enum CamerasMapping {
                 id: camera.id, name: camera.displayName,
                 subtitle: [camera.model, network ?? ""].filter { !$0.isEmpty }.joined(separator: " · "),
                 badge: attempt != nil
-                    ? "CONNECTING"
-                    : failure != nil ? "NOT CONNECTED" : camera.id == latest ? "LAST USED" : nearby ? "PAIRED" : "OFFLINE",
+                    ? localized("CONNECTING")
+                    : failure != nil ? localized("NOT CONNECTED") : camera.id == latest ? localized("LAST USED") : nearby ? localized("PAIRED") : localized("OFFLINE"),
                 status: attempt.map(status)
-                    ?? (nearby ? "Nearby · ready to connect" : "Not found. Power it on to reconnect"),
-                actionTitle: nearby ? "Connect" : "Reconnect", isPrimary: camera.id == latest,
+                    ?? (nearby ? localized("Nearby · ready to connect") : localized("Not found. Power it on to reconnect")),
+                actionTitle: nearby ? localized("Connect") : localized("Reconnect"), isPrimary: camera.id == latest,
                 isBusy: attempt != nil, isAvailable: nearby,
                 setups: camera.routes.map {
                     CameraSetupChip(
@@ -68,11 +68,11 @@ public enum CamerasMapping {
     public static func title(of route: SavedRoute) -> String {
         if let title = route.title { return title }
         switch route.kind {
-        case .cameraAccessPoint: return "Camera Wi-Fi"
+        case .cameraAccessPoint: return localized("Camera Wi-Fi")
         case .infrastructureNetwork: return route.network.map { "Wi-Fi · \($0)" } ?? "Wi-Fi"
-        case .phoneHotspot: return "Hotspot"
+        case .phoneHotspot: return localized("Hotspot")
         case .usb: return "USB-C"
-        case .captureDevice: return "HDMI"
+        case .captureDevice: return localized("HDMI")
         }
     }
 
@@ -104,11 +104,11 @@ public enum CamerasMapping {
             case .useRoute(let id):
                 let route = camera?.routes.first { $0.id == id }
                 link = .init(
-                    id: self.id(of: action), title: "Connect over \(route.map(title) ?? "another setup") instead")
-            case .retry: actions.append(.init(id: id(of: action), title: "Try again", primary: true))
-            case .editRoute: actions.append(.init(id: id(of: action), title: "Edit setup"))
-            case .pairAgain: actions.append(.init(id: id(of: action), title: "Pair again"))
-            case .openSettings: actions.append(.init(id: id(of: action), title: "Open Settings"))
+                    id: self.id(of: action), title: localized("Connect over \(route.map(title) ?? "another setup") instead"))
+            case .retry: actions.append(.init(id: id(of: action), title: localized("Try again"), primary: true))
+            case .editRoute: actions.append(.init(id: id(of: action), title: localized("Edit setup")))
+            case .pairAgain: actions.append(.init(id: id(of: action), title: localized("Pair again")))
+            case .openSettings: actions.append(.init(id: id(of: action), title: localized("Open Settings")))
             case .integration(_, let title): actions.append(.init(id: id(of: action), title: title))
             }
         }
@@ -119,11 +119,11 @@ public enum CamerasMapping {
     public static func id(of action: RecoveryAction) -> String {
         switch action {
         case .retry: "retry"
-        case .useRoute(let route): "route:\(route)"
-        case .editRoute(let route): "edit:\(route)"
+        case .useRoute(let route): localized("route:\(route)")
+        case .editRoute(let route): localized("edit:\(route)")
         case .pairAgain: "pair"
         case .openSettings: "settings"
-        case .integration(let id, _): "integration:\(id)"
+        case .integration(let id, _): localized("integration:\(id)")
         }
     }
 
@@ -146,29 +146,29 @@ public enum CamerasMapping {
         let step = attempt?.progress.flatMap { $0.steps.indices.contains($0.current) ? $0.steps[$0.current] : nil }
         let instructions: [CameraPairingInstruction] =
             switch attempt?.prompt {
-            case .approveOnCamera(let text): [.init(title: "On the camera", icon: .camera, lines: [text])]
-            case .acceptNetworkJoin(_, let text): [.init(title: "On this phone", icon: .phone, lines: [text])]
-            case .integration(let prompt): [.init(title: "Next", icon: .camera, lines: [prompt.fallbackText])]
+            case .approveOnCamera(let text): [.init(title: localized("On the camera"), icon: .camera, lines: [text])]
+            case .acceptNetworkJoin(_, let text): [.init(title: localized("On this phone"), icon: .phone, lines: [text])]
+            case .integration(let prompt): [.init(title: localized("Next"), icon: .camera, lines: [prompt.fallbackText])]
             case nil: []
             }
         let settings = failure?.actions.contains(.openSettings) == true
         return CameraPairingPresentation(
             steps: [choose] + plan.map { CameraPairingStep($0.title, $0.detail) },
             currentStep: current,
-            title: failure?.title ?? step?.title ?? "Find your camera",
-            body: failure?.message ?? step?.detail ?? "Turn the camera on and keep this phone nearby.",
-            target: selected?.camera.name ?? "Nothing selected yet",
+            title: failure?.title ?? step?.title ?? localized("Find your camera"),
+            body: failure?.message ?? step?.detail ?? localized("Turn the camera on and keep this phone nearby."),
+            target: selected?.camera.name ?? localized("Nothing selected yet"),
             hint: choosing
                 ? selected.map { "Selected \($0.camera.name)" } ?? "Choose the camera that matches your screen"
-                : "Monitoring opens when the picture is ready",
+                : localized("Monitoring opens when the picture is ready"),
             // The prompt has its own card; the live line is the integration's note or step.
-            progress: attempt.map { $0.progress?.note ?? step?.title ?? "Connecting…" },
+            progress: attempt.map { $0.progress?.note ?? step?.title ?? localized("Connecting…") },
             devices: choosing ? model.nearby.map { device($0, in: model, busy: !model.attempts.isEmpty) } : [],
             instructions: instructions,
-            emptyTitle: choosing && model.nearby.isEmpty ? model.scanning ? "Looking for cameras" : "No cameras yet" : nil,
-            primaryAction: failure != nil ? settings ? "Open Settings" : "Try again" : choosing ? "Continue" : nil,
+            emptyTitle: choosing && model.nearby.isEmpty ? model.scanning ? localized("Looking for cameras") : "No cameras yet" : nil,
+            primaryAction: failure != nil ? settings ? localized("Open Settings") : "Try again" : choosing ? localized("Continue") : nil,
             primaryActionEnabled: failure != nil || (choosing && selected != nil),
-            backAction: !choosing ? "Cancel" : model.saved.isEmpty ? nil : "Back")
+            backAction: !choosing ? localized("Cancel") : model.saved.isEmpty ? nil : "Back")
     }
 
     // MARK: Helpers
@@ -181,18 +181,18 @@ public enum CamerasMapping {
         let copy = model.entries.first { $0.integration.id == sighting.integration }?.slots.nearbyCard?(camera)
         return CameraListItem(
             id: camera.id, name: copy?.name ?? camera.name,
-            subtitle: copy?.subtitle ?? (camera.model.isEmpty ? "nearby" : "\(camera.model) · nearby"),
-            badge: held ? "IN USE" : "NEW",
-            status: held ? "In use by another device" : copy?.status ?? "Ready to pair", actionTitle: "Pair",
+            subtitle: copy?.subtitle ?? (camera.model.isEmpty ? localized("nearby") : localized("\(camera.model) · nearby")),
+            badge: held ? localized("IN USE") : localized("NEW"),
+            status: held ? localized("In use by another device") : copy?.status ?? localized("Ready to pair"), actionTitle: localized("Pair"),
             isPrimary: model.selection == camera.id,
             isBusy: busy ?? (model.attempts[ConnectTarget.nearby(camera).cameraID] != nil), isAvailable: !held,
             signalBars: camera.signalBars)
     }
 
     static func status(_ attempt: CamerasModel.Attempt) -> String {
-        guard let progress = attempt.progress else { return "Connecting…" }
+        guard let progress = attempt.progress else { return localized("Connecting…") }
         let step = progress.steps.indices.contains(progress.current) ? progress.steps[progress.current].title : nil
-        return attempt.prompt?.text ?? progress.note ?? step ?? "Connecting…"
+        return attempt.prompt?.text ?? progress.note ?? step ?? localized("Connecting…")
     }
 
     static func matches(_ sighting: CamerasModel.Sighting, _ camera: SavedCamera) -> Bool {

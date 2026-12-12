@@ -45,13 +45,13 @@ extension MonitorCaptureField {
 public enum MonitorCapturePresentation {
     public static func title(_ key: SettingKey) -> String? {
         switch key {
-        case .iso: "ISO"
-        case .shutter: "SHUTTER"
-        case .aperture: "IRIS"
-        case .whiteBalance: "WB"
-        case .exposureCompensation: "EV"
-        case .focusMode: "FOCUS"
-        case .frameRate: "FPS"
+        case .iso: localized("ISO")
+        case .shutter: localized("SHUTTER")
+        case .aperture: localized("IRIS")
+        case .whiteBalance: localized("WB")
+        case .exposureCompensation: localized("EV")
+        case .focusMode: localized("FOCUS")
+        case .frameRate: localized("FPS")
         default: nil
         }
     }
@@ -62,7 +62,7 @@ public enum MonitorCapturePresentation {
     /// What assistive technology reads for a readout's drawn value: an unreported value is drawn
     /// as a dash and read as "Not set", never as punctuation.
     public static func spokenValue(_ drawn: String) -> String {
-        isUnreported(drawn) ? "Not set" : drawn
+        isUnreported(drawn) ? localized("Not set") : drawn
     }
 
     /// Whether a readout's drawn value stands for a value the camera has not reported.
@@ -95,20 +95,20 @@ public enum MonitorCapturePresentation {
 
     public static func label(_ value: SettingValue) -> String {
         switch value {
-        case .iso(.auto): "Auto"
-        case .iso(.autoLimited(let maximum)): "Auto \(maximum)"
+        case .iso(.auto): localized("Auto")
+        case .iso(.autoLimited(let maximum)): localized("Auto \(String(maximum))")
         case .iso(.manual(let iso)): String(iso)
-        case .shutter(.auto): "Auto"
+        case .shutter(.auto): localized("Auto")
         case .shutter(.duration(let seconds)):
-            seconds.numerator == 1 ? "1/\(seconds.denominator)" : "\(number(seconds.doubleValue))s"
+            seconds.numerator == 1 ? "1/\(seconds.denominator)" : localized("\(String(number(seconds.doubleValue)))s")
         case .shutter(.angle(let angle)): "\(number(angle))°"
         // One decimal, as every body and its menus spell it ("f/4.0").
         case .aperture(let aperture): String(format: "f/%.1f", aperture)
-        case .whiteBalance(.auto): "Auto"
+        case .whiteBalance(.auto): localized("Auto")
         case .whiteBalance(.preset(let name)): name
-        case .whiteBalance(.kelvin(let kelvin)): "\(kelvin)K"
+        case .whiteBalance(.kelvin(let kelvin)): localized("\(String(kelvin))K")
         case .exposureCompensation(let stops): ExposureCompensation.label(stops: stops.doubleValue)
-        case .focusMode(.manual): "MF"
+        case .focusMode(.manual): localized("MF")
         case .focusMode(.single): "AF-S"
         case .focusMode(.continuous): "AF-C"
         case .frameRate(let rate): frameRate(rate)

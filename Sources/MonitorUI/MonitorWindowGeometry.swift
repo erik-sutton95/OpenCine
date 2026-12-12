@@ -103,7 +103,7 @@
             backgroundColor = .clear
             isAccessibilityElement = true
             accessibilityIdentifier = "monitor.review.safeArea"
-            accessibilityLabel = "Safe area"
+            accessibilityLabel = localized("Safe area")
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { nil }

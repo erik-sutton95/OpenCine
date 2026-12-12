@@ -52,7 +52,7 @@ public struct MonitorAudioMeter: View {
             .monitorGlass(in: RoundedRectangle(cornerRadius: 10), density: .scope)
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Audio Levels")
+            .accessibilityLabel(localized("Audio Levels"))
             .accessibilityValue(accessibilityValue)
     }
 

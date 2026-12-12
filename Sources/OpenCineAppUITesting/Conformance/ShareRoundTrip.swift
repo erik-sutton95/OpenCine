@@ -84,7 +84,17 @@ open class ShareRoundTrip: SharedAppUITestCase {
         // The destination opens its options; an app without export options shows no summary line.
         closeBudget = TransitionBudget(seconds: 5)
         XCTAssertTrue(app.buttons["monitor.share.begin"].waitForExistence(timeout: 5))
-        closeBudget.excluding { checkpoint("clip-share-summary") }
+        closeBudget.excluding {
+            // #540: the panel covers the player. Its dim is no accessibility element, so the
+            // player's controls must leave the tree under it, or VoiceOver lands on them.
+            let rotate = app.buttons["monitor.playback.rotate"]
+            for (name, control) in [("Back", back), ("Loop", loop), ("ROT", rotate)] {
+                XCTAssertFalse(
+                    control.exists && control.isHittable,
+                    "\(name) must not be reachable under the share panel")
+            }
+            checkpoint("clip-share-summary")
+        }
         guard tapWhenReady(close, in: app, deadline: closeBudget.deadline) else { return }
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         XCTAssertEqual(title.label, clipTitle, "Closing the share must keep the same clip")

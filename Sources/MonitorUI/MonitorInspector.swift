@@ -88,7 +88,7 @@
                     ? .trailing : (trailing ? .topTrailing : .topLeading)
             ) {
                 Color.black.opacity(0.14).contentShape(Rectangle()).onTapGesture(perform: onClose)
-                    .accessibilityLabel("Dismiss \(title)")
+                    .accessibilityLabel(localized("Dismiss \(title)"))
                     .accessibilityAddTraits(.isButton)
                 // A tap outside still closes the inspector; only these controls (the reference
                 // divider's drag target) sit above that layer. Compose twin: `backgroundControls`.
@@ -176,15 +176,15 @@
                             )
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }.buttonStyle(MonitorButtonStyle()).padding(.vertical, compactHeader ? -11 : 0)
-                    .accessibilityLabel("Show option help")
-                        .accessibilityValue(helpVisible.wrappedValue ? "On" : "Off")
+                    .accessibilityLabel(localized("Show option help"))
+                        .accessibilityValue(helpVisible.wrappedValue ? localized("On") : localized("Off"))
                 }
                 Button(action: onClose) {
                     MonitorIcon.x.frame(width: 14, height: 14)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.buttonStyle(MonitorButtonStyle()).foregroundStyle(MonitorTheme.secondary)
                     .padding(.vertical, compactHeader ? -11 : 0)
-                    .accessibilityLabel("Close \(title)")
+                    .accessibilityLabel(localized("Close \(title)"))
                     .accessibilityIdentifier(closeIdentifier)
             }
             // A compact header is one title line: the 44 pt close target overflows it,

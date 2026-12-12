@@ -37,7 +37,7 @@ struct MonitorOperatorTelemetry<Palette: LiveChromePalette>: View {
     @State private var showsFPS = false
     @Environment(\.monitorAdaptiveTelemetryPadding) private var adaptivePadding
     @Environment(\.monitorLargeScreen) private var largeScreen
-    @State private var phone = MonitorOperatorPowerReading(id: "phone", title: "Phone battery", camera: false)
+    @State private var phone = MonitorOperatorPowerReading(id: "phone", title: localized("Phone battery"), camera: false)
     static var nativeMetrics: MonitorTelemetryMetrics {
         HostDevice.current.isLargeScreen ? .tablet : .phone
     }
@@ -60,7 +60,7 @@ struct MonitorOperatorTelemetry<Palette: LiveChromePalette>: View {
                 // The landscape layout spaces the gauges for exactly this padded target.
                 .buttonStyle(MonitorTapTargetButtonStyle(minSize: FieldMonitorLayout.minimumTapTarget))
                 .accessibilityLabel(linkLabel)
-                .accessibilityHint(showsFPS ? "Shows signal strength" : "Shows feed frame rate")
+                .accessibilityHint(showsFPS ? localized("Shows signal strength") : localized("Shows feed frame rate"))
                 .accessibilityIdentifier("monitor.telemetry.signal")
             }
             if showsPower {
@@ -83,7 +83,7 @@ struct MonitorOperatorTelemetry<Palette: LiveChromePalette>: View {
     private func updatePhone() {
         let level = UIDevice.current.batteryLevel
         let state = UIDevice.current.batteryState
-        phone = .init(id: "phone", title: "Phone battery", camera: false,
+        phone = .init(id: "phone", title: localized("Phone battery"), camera: false,
             percent: level < 0 ? nil : Int((level * 100).rounded()),
             charging: state == .unknown ? nil : state == .charging || state == .full)
     }
@@ -152,7 +152,7 @@ private struct MonitorOperatorPowerTelemetry<Palette: LiveChromePalette>: View {
             .accessibilityLabel(reading.title)
             .accessibilityValue(Text(verbatim: MonitorTelemetryValues.batterySpokenValue(percent: reading.percent,
                 bars: reading.bars, barCount: reading.barCount, charging: reading.charging,
-                externalPower: reading.externalPower, exhausted: reading.exhausted) ?? "Unavailable"))
+                externalPower: reading.externalPower, exhausted: reading.exhausted) ?? localized("Unavailable")))
             .accessibilityIdentifier(reading.camera ? "monitor.telemetry.camera" : "monitor.telemetry.phone")
             // The passive bitmap spans the viewport; native focus belongs to the visible pill.
             .contentShape(.accessibility, RoundedRectangle(cornerRadius: 7, style: .continuous))

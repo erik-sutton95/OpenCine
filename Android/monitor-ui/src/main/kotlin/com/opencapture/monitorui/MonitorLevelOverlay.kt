@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
@@ -89,7 +90,7 @@ fun MonitorLevelOverlay(
     viewportDp: MonitorScopeRect,
     portrait: Boolean,
     modifier: Modifier = Modifier,
-    noDataLabel: String = "No level data",
+    noDataLabel: String = stringResource(R.string.monitor_no_level_data),
     unknownLabel: String = "?",
 ) {
     val measurer = rememberTextMeasurer()

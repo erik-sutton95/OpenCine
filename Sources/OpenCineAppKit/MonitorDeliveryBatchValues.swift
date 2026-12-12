@@ -5,13 +5,13 @@ public enum MonitorDeliveryDestination: String, CaseIterable, Identifiable, Send
     case nativeShare, remoteUpload
     public var id: String { rawValue }
     public func title(remoteDisplayName: String?) -> String {
-        self == .nativeShare ? "Share" : remoteDisplayName ?? "Upload"
+        self == .nativeShare ? localized("Share") : remoteDisplayName ?? localized("Upload")
     }
-    public var actionTitle: String { self == .nativeShare ? "Share" : "Upload" }
+    public var actionTitle: String { self == .nativeShare ? localized("Share") : localized("Upload") }
     public func subtitle(remoteDisplayName: String?) -> String {
         self == .nativeShare
-            ? "Convert log, Bake LUT, AirDrop, Files"
-            : "Upload to your \(remoteDisplayName ?? "remote") project"
+            ? localized("Convert log, Bake LUT, AirDrop, Files")
+            : localized("Upload to your \(remoteDisplayName ?? "remote") project")
     }
 }
 public enum MonitorDeliveryPostExportAction: String, Sendable { case systemShare, saveToPhotos }
@@ -70,28 +70,28 @@ public struct MonitorDeliveryBatchProgress: Equatable, Sendable {
         isPreparingClip || isSwitchingNetworks || stage == .saving || stage == .awaitingPhotosAccess
     }
     public var percentText: String {
-        isPreparingClip ? "" : "\(Int((overallFraction * 100).rounded()))%"
+        isPreparingClip ? "" : localized("\(String(Int((overallFraction * 100).rounded())))%")
     }
     public func statusLine(uploadCaption: String? = nil) -> String {
-        if isSwitchingNetworks { return "Switching networks…" }
-        if stage == .awaitingPhotosAccess { return "Waiting for Photos access…" }
-        if stage == .saving { return "Saving to Photos…" }
+        if isSwitchingNetworks { return localized("Switching networks…") }
+        if stage == .awaitingPhotosAccess { return localized("Waiting for Photos access…") }
+        if stage == .saving { return localized("Saving to Photos…") }
         let verb: String
         if isCaching {
-            verb = isPreparingClip ? "Caching from camera…" : "Caching from camera"
+            verb = isPreparingClip ? localized("Caching from camera…") : localized("Caching from camera")
         } else if destination == .nativeShare {
             verb =
                 clipFraction > 0 && clipFraction < 0.95
-                ? "Exporting" : isPreparingClip ? "Preparing…" : "Preparing to share"
+                ? localized("Exporting") : isPreparingClip ? localized("Preparing…") : localized("Preparing to share")
         } else {
             verb =
                 clipFraction > 0 && clipFraction < 0.45
-                ? "Exporting"
+                ? localized("Exporting")
                 : isPreparingClip
-                    ? "Preparing…" : uploadCaption ?? self.uploadCaption ?? "Uploading"
+                    ? localized("Preparing…") : uploadCaption ?? self.uploadCaption ?? localized("Uploading")
         }
         // Before the first byte the only reading is Stalled: it still shows.
-        if isCaching, isPreparingClip, let transferRate { return "Caching from camera · \(transferRate)" }
+        if isCaching, isPreparingClip, let transferRate { return localized("Caching from camera · \(transferRate)") }
         guard !isPreparingClip else { return verb }
         if isCaching, let transferRate { return "\(verb) \(percentText) · \(transferRate)" }
         return "\(verb) \(percentText)"
@@ -213,7 +213,7 @@ public struct MonitorDeliveryShareFiles<Artifact: Sendable>: Sendable {
     public let upload:
         @MainActor (Artifact, @escaping @MainActor @Sendable (Double) -> Void) async throws -> Void
     public init(
-        progressCaption: String = "Uploading",
+        progressCaption: String = localized("Uploading"),
         upload:
             @escaping @MainActor (Artifact, @escaping @MainActor @Sendable (Double) -> Void)
             async throws -> Void
@@ -298,7 +298,7 @@ public enum MonitorDeliveryBatchPolicy {
     public static func cameraStoppedResponding(_ count: Int) -> String {
         "The camera stopped responding while caching \(count) clip(s). Reconnect and try again."
     }
-    public static let emptySelection = "Select at least one clip."
+    public static let emptySelection = localized("Select at least one clip.")
     public static let internetFailure =
         "Couldn't reach the internet after leaving the camera's Wi‑Fi. Check cellular or home Wi‑Fi and try again."
     /// The note shared beside a partial native share, or nil when every item was prepared.
@@ -312,7 +312,7 @@ public enum MonitorDeliveryBatchPolicy {
     }
     /// A Photos save that saved nothing or rejected an item fails with its exact counts.
     public static func photosFailure(saved: Int, failed: Int) -> String? {
-        saved == 0 || failed > 0 ? "Saved \(saved); \(failed) couldn't be saved to Photos." : nil
+        saved == 0 || failed > 0 ? localized("Saved \(String(saved)); \(String(failed)) couldn't be saved to Photos.") : nil
     }
 }
 

@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -171,11 +172,11 @@ fun MonitorMediaFilterForm(
             FilterChoices("STORAGE", it.options, setOfNotNull(it.selectedId), chipLayout, it.onToggle)
         }
         if (empty) {
-            Text("Nothing in this tab to filter by.", color = MonitorPalette.faint, style = MonitorTypography.text(11f))
+            Text(stringResource(R.string.monitor_nothing_in_this_tab_to_filter), color = MonitorPalette.faint, style = MonitorTypography.text(11f))
         }
         if (showsInlineClear && active) {
             Text(
-                "Clear all filters",
+                stringResource(R.string.monitor_clear_all_filters),
                 color = MonitorPalette.accent,
                 style = MonitorTypography.text(11f, FontWeight.SemiBold),
                 modifier = Modifier.padding(top = 2.dp).clickable(onClick = onClear).testTag("monitor.media.filter.clear"),
@@ -188,7 +189,7 @@ fun MonitorMediaFilterForm(
 private fun SessionChoices(session: MonitorMediaSessionChoices, layout: MonitorMediaFilterChipLayout) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         FilterChoices("SESSION", session.options, setOfNotNull(session.selectedId), layout, session.onSelect)
-        val follow = MonitorMediaFilterChoice(MonitorMediaSessionChoices.FOLLOW_LATEST_ID, "FOLLOW LATEST")
+        val follow = MonitorMediaFilterChoice(MonitorMediaSessionChoices.FOLLOW_LATEST_ID, stringResource(R.string.monitor_filter_follow_latest))
         if (layout == MonitorMediaFilterChipLayout.HORIZONTAL_SCROLL) {
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChoice("SESSION", follow, session.followsLatest, true) { session.onToggleFollowLatest() }
@@ -198,7 +199,7 @@ private fun SessionChoices(session: MonitorMediaSessionChoices, layout: MonitorM
         }
         session.onNewSession?.let { start ->
             Text(
-                "Start new session",
+                stringResource(R.string.monitor_start_new_session),
                 color = MonitorPalette.accent,
                 style = MonitorTypography.text(11f, FontWeight.SemiBold),
                 modifier = Modifier.padding(top = 2.dp).clickable(onClick = start).testTag("monitor.media.filter.session.new"),
@@ -207,9 +208,26 @@ private fun SessionChoices(session: MonitorMediaSessionChoices, layout: MonitorM
     }
 }
 
+/** The words shown for a filter section or date field. Its English [title] stays its identifier. */
+@Composable
+private fun filterHeading(title: String): String = when (title) {
+    "FORMAT" -> stringResource(R.string.monitor_filter_format)
+    "RESOLUTION" -> stringResource(R.string.monitor_filter_resolution)
+    "SIZE" -> stringResource(R.string.monitor_filter_size)
+    "SHAPE" -> stringResource(R.string.monitor_filter_shape)
+    "DATE" -> stringResource(R.string.monitor_filter_date)
+    "RATING" -> stringResource(R.string.monitor_filter_rating)
+    "COLOUR" -> stringResource(R.string.monitor_filter_colour)
+    "STORAGE" -> stringResource(R.string.monitor_filter_storage)
+    "SESSION" -> stringResource(R.string.monitor_filter_session)
+    "Start" -> stringResource(R.string.monitor_filter_start)
+    "End" -> stringResource(R.string.monitor_filter_end)
+    else -> title
+}
+
 @Composable
 private fun FilterHeading(title: String) {
-    Text(title, color = MonitorPalette.muted, style = MonitorTypography.text(9f, FontWeight.Bold),
+    Text(filterHeading(title), color = MonitorPalette.muted, style = MonitorTypography.text(9f, FontWeight.Bold),
         modifier = Modifier.padding(bottom = 5.dp))
 }
 
@@ -260,15 +278,16 @@ private fun FilterChoice(group: String, choice: MonitorMediaFilterChoice, active
 
 @Composable
 private fun FilterDateChip(title: String, label: String?, modifier: Modifier, onClick: () -> Unit) {
+    val heading = filterHeading(title)
     Text(
-        label ?: title,
+        label ?: heading,
         color = if (label == null) MonitorPalette.muted else MonitorPalette.text,
         style = MonitorTypography.text(10.5f, FontWeight.SemiBold),
         modifier = modifier
             .clip(RoundedCornerShape(9.dp))
             .background(Color.White.copy(alpha = 0.04f))
             .clickable(onClick = onClick)
-            .semantics { contentDescription = title }
+            .semantics { contentDescription = heading }
             .heightIn(min = 34.dp)
             .padding(horizontal = 11.dp, vertical = 8.dp),
     )

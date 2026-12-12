@@ -20,16 +20,16 @@ public struct MonitorPeakingMenu: View {
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MonitorSettingsInlineRow(title: "Sensitivity", help: sensitivityHelp, showTopDivider: false, stacked: true) {
+            MonitorSettingsInlineRow(title: localized("Sensitivity"), help: sensitivityHelp, showTopDivider: false, stacked: true) {
                 MonitorSettingsPercentSlider(value: $options.sensitivityPercent,
-                    range: MonitorPeakingSensitivityScale.range, accessibilityLabel: "Peaking sensitivity")
+                    range: MonitorPeakingSensitivityScale.range, accessibilityLabel: localized("Peaking sensitivity"))
             }
-            MonitorSettingsInlineRow(title: "Color", help: colorHelp, stacked: compact) {
+            MonitorSettingsInlineRow(title: localized("Color"), help: colorHelp, stacked: compact) {
                 MonitorSettingsColorDots(colors: colors, selected: options.color, compact: compact) {
                     feedback(); options.color = $0
                 }.buttonStyle(MonitorSettingsButtonStyle())
             }
-            MonitorSettingsSwitchInlineRow(title: "Mono background", help: monoBackgroundHelp,
+            MonitorSettingsSwitchInlineRow(title: localized("Mono background"), help: monoBackgroundHelp,
                 isOn: options.monoBackground, identifier: "peakingMonoBackground", feedback: feedback) {
                 options.monoBackground.toggle()
             }
@@ -83,26 +83,26 @@ public struct MonitorFalseColorMenu<Scale: Hashable>: View {
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MonitorSettingsInlineRow(title: "Scale", help: scaleHelp, showTopDivider: false, stacked: true) {
+            MonitorSettingsInlineRow(title: localized("Scale"), help: scaleHelp, showTopDivider: false, stacked: true) {
                 MonitorSegmentedControl(options: scales, selection: $scale, compact: compact,
                     stacked: true, title: title, onSelectionFeedback: selectionFeedback)
                     .buttonStyle(MonitorSettingsButtonStyle())
             }
             if let read709 {
-                MonitorSettingsInlineRow(title: "Read", help: readHelp, stacked: true) {
+                MonitorSettingsInlineRow(title: localized("Read"), help: readHelp, stacked: true) {
                     MonitorSegmentedControl(options: [false, true], selection: read709, compact: compact,
-                        stacked: true, title: { $0 ? "709" : "LOG" }, onSelectionFeedback: readFeedback)
+                        stacked: true, title: { $0 ? "709" : localized("LOG") }, onSelectionFeedback: readFeedback)
                         .buttonStyle(MonitorSettingsButtonStyle())
                 }
             }
             if let reference {
-                MonitorSettingsInlineRow(title: "Reference key", stacked: true) {
+                MonitorSettingsInlineRow(title: localized("Reference key"), stacked: true) {
                     MonitorFalseColorReference(values: reference, inspector: true)
-                        .accessibilityLabel("False color reference key")
+                        .accessibilityLabel(localized("False color reference key"))
                 }
             }
             if referenceDisplayAvailable {
-                MonitorSettingsSwitchInlineRow(title: "Reference Display", help: referenceHelp, stacked: compact,
+                MonitorSettingsSwitchInlineRow(title: localized("Reference Display"), help: referenceHelp, stacked: compact,
                     isOn: referenceEnabled, feedback: referenceFeedback) {
                     referenceEnabled.toggle()
                     if referenceEnabled { onReferenceEnabled() }
@@ -198,10 +198,10 @@ public struct MonitorZebraMenu<Unit: Hashable, Paint: Hashable>: View {
                 MonitorSegmentedControl(options: units, selection: $unit, compact: compact, stacked: compact,
                     title: title, onSelectionFeedback: selectionFeedback).buttonStyle(MonitorSettingsButtonStyle())
             }
-            zone(title: "Highlight", help: highlightHelp, values: highlight, fixedLevel: false)
-            zone(title: "Midtone", help: midtoneHelp, values: midtone, fixedLevel: midtoneFollowsGray)
+            zone(title: localized("Highlight"), help: highlightHelp, values: highlight, fixedLevel: false)
+            zone(title: localized("Midtone"), help: midtoneHelp, values: midtone, fixedLevel: midtoneFollowsGray)
             if let midtoneTarget {
-                MonitorSettingsInlineRow(title: "Midtone marks", help: Self.midtoneTargetHelp,
+                MonitorSettingsInlineRow(title: localized("Midtone marks"), help: Self.midtoneTargetHelp,
                     stacked: compact) {
                     MonitorSegmentedControl(options: MonitorZebraMidtoneTarget.allCases,
                         selection: midtoneTarget, compact: compact, stacked: compact,
@@ -227,17 +227,17 @@ public struct MonitorZebraMenu<Unit: Hashable, Paint: Hashable>: View {
                 feedback: toggleFeedback) { values.enabled.wrappedValue.toggle() }
             VStack(alignment: .leading, spacing: 0) {
                 if !fixedLevel {
-                    MonitorSettingsInlineRow(title: "Threshold") {
+                    MonitorSettingsInlineRow(title: localized("Threshold")) {
                         HStack(spacing: 9) {
                             Slider(value: values.threshold, in: 0...100, step: 1)
                                 .frame(minWidth: 76, idealWidth: 110, maxWidth: 140)
-                                .tint(MonitorTheme.accent).accessibilityLabel("\(title) threshold")
+                                .tint(MonitorTheme.accent).accessibilityLabel(localized("\(title) threshold"))
                             Text("\(values.displayValue)").font(MonitorTheme.font(12, weight: .medium)).monospacedDigit()
                                 .foregroundStyle(MonitorTheme.secondary).frame(width: 34, alignment: .trailing)
                         }
                     }
                 }
-                MonitorSettingsInlineRow(title: "Colour") {
+                MonitorSettingsInlineRow(title: localized("Colour")) {
                     MonitorSettingsColorDots(colors: values.colors, selected: values.paint.wrappedValue, compact: compact) {
                         selectionFeedback(); values.paint.wrappedValue = $0
                     }.buttonStyle(MonitorSettingsButtonStyle())
@@ -273,7 +273,7 @@ public struct MonitorZebraMenu<Unit: Hashable, Paint: Hashable>: View {
         } label: {
             MonitorSettingsSwitchGraphic(isOn: values.enabled.wrappedValue)
         }.buttonStyle(MonitorSettingsButtonStyle())
-            .accessibilityLabel(title).accessibilityValue(values.enabled.wrappedValue ? "On" : "Off")
+            .accessibilityLabel(title).accessibilityValue(values.enabled.wrappedValue ? localized("On") : localized("Off"))
     }
     @ViewBuilder private func numberEntry(_ entry: MonitorZebraNumberEntry?) -> some View {
         if let entry {

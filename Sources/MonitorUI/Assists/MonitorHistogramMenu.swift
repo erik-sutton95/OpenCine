@@ -24,7 +24,7 @@ public struct MonitorHistogramMenu: View {
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MonitorSettingsSwitchInlineRow(title: "Traffic Lights", help: trafficHelp,
+            MonitorSettingsSwitchInlineRow(title: localized("Traffic Lights"), help: trafficHelp,
                 showTopDivider: false, stacked: compact, isOn: trafficLights,
                 feedback: trafficFeedback) { trafficLights.toggle() }
             MonitorCrushClipMenu(compensation: $compensation, help: compensationHelp, compact: compact)
@@ -56,14 +56,14 @@ public struct MonitorCrushClipMenu: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let display {
-                MonitorSettingsInlineRow(title: "Show", help: Self.displayHelp,
+                MonitorSettingsInlineRow(title: localized("Show"), help: Self.displayHelp,
                     showTopDivider: showTopDivider, stacked: compact) {
                     MonitorSegmentedControl(options: MonitorTrafficLightsDisplay.allCases,
                         selection: display, compact: compact, stacked: compact, title: { $0.rawValue })
                         .buttonStyle(MonitorSettingsButtonStyle())
                 }
             }
-            MonitorSettingsInlineRow(title: "Crush/Clip Compensation", help: help,
+            MonitorSettingsInlineRow(title: localized("Crush/Clip Compensation"), help: help,
                 showTopDivider: showTopDivider || display != nil, stacked: compact) {
                 MonitorSettingsFractionControl(options: MonitorCrushClipCompensation.allCases,
                     selected: compensation, compact: compact, title: { $0.label },

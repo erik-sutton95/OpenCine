@@ -244,7 +244,7 @@
                 ZStack {
                     Color.black.opacity(0.18).contentShape(Rectangle())
                         .onTapGesture { closePopups() }
-                        .accessibilityLabel("Dismiss camera panel")
+                        .accessibilityLabel(localized("Dismiss camera panel"))
                         .accessibilityAddTraits(.isButton)
                         .accessibilityIdentifier("multiview.popup.dismiss")
                     MultiviewCameraOptions(
@@ -280,11 +280,11 @@
             return ZStack {
                 Color.black.opacity(0.18).contentShape(Rectangle())
                     .onTapGesture { closePopups() }
-                    .accessibilityLabel("Dismiss layouts")
+                    .accessibilityLabel(localized("Dismiss layouts"))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("multiview.layout.dismiss")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("LAYOUT").font(MonitorTheme.font(10, weight: .semibold)).tracking(0.8)
+                    Text("LAYOUT", bundle: .module).font(MonitorTheme.font(10, weight: .semibold)).tracking(0.8)
                         .foregroundStyle(MonitorTheme.muted)
                         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
                         .accessibilityAddTraits(.isHeader)
@@ -311,11 +311,11 @@
             ZStack {
                 Color.black.opacity(0.18).contentShape(Rectangle())
                     .onTapGesture { closePopups() }
-                    .accessibilityLabel("Dismiss frame guides")
+                    .accessibilityLabel(localized("Dismiss frame guides"))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("multiview.guides.dismiss")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("GUIDES").font(MonitorTheme.font(10, weight: .semibold)).tracking(0.8)
+                    Text("GUIDES", bundle: .module).font(MonitorTheme.font(10, weight: .semibold)).tracking(0.8)
                         .foregroundStyle(MonitorTheme.muted)
                         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
                         .accessibilityAddTraits(.isHeader)
@@ -373,7 +373,7 @@
             .disabled(!fits)
             .opacity(fits ? 1 : 0.45)
             .accessibilityLabel(layout.title)
-            .accessibilityValue(current ? "Selected" : fits ? "" : limit)
+            .accessibilityValue(current ? localized("Selected") : fits ? "" : limit)
             .accessibilityAddTraits(current ? .isSelected : [])
             .accessibilityIdentifier("multiview.layout.\(layout.key)")
         }
@@ -436,54 +436,54 @@
                 case .layout:
                     // Opens the layout picker; the label names the tool, not lens focus.
                     MonitorToolItem(
-                        id: tool.rawValue, title: "LAYOUT", enabled: layoutPickerOpen,
-                        hasOptions: false, accessibilityLabel: "Layout",
+                        id: tool.rawValue, title: localized("LAYOUT"), enabled: layoutPickerOpen,
+                        hasOptions: false, accessibilityLabel: localized("Layout"),
                         accessibilityValue: MultiviewStageLayout(arrangement: arrangement).title,
                         accessibilityIdentifier: "multiview.layout")
                 case .camera:
                     MonitorToolItem(
-                        id: tool.rawValue, title: "CAMERA", enabled: false, hasOptions: false,
-                        available: cameras, accessibilityLabel: "Camera settings",
+                        id: tool.rawValue, title: localized("CAMERA"), enabled: false, hasOptions: false,
+                        available: cameras, accessibilityLabel: localized("Camera settings"),
                         accessibilityValue: "", accessibilityIdentifier: "multiview.settings")
                 case .fit:
                     MonitorToolItem(
-                        id: tool.rawValue, title: fill ? "FILL" : "FIT", enabled: false,
+                        id: tool.rawValue, title: fill ? localized("FILL") : localized("FIT"), enabled: false,
                         hasOptions: false,
-                        accessibilityLabel: fill ? "Fit feed in frame" : "Fill frame with feed",
-                        accessibilityValue: fill ? "Fill" : "Fit",
+                        accessibilityLabel: fill ? localized("Fit feed in frame") : localized("Fill frame with feed"),
+                        accessibilityValue: fill ? localized("Fill") : localized("Fit"),
                         accessibilityIdentifier: "multiview.fitFill")
                 case .lut:
                     MonitorToolItem(
-                        id: tool.rawValue, title: "LUT", enabled: lut,
+                        id: tool.rawValue, title: localized("LUT"), enabled: lut,
                         hasOptions: services?.configureLUT != nil,
                         available: cameras, accessibilityLabel: services?.automaticLUT == false
-                            ? "Toggle LUT for all cameras" : "Toggle Auto LUT for all cameras")
+                            ? localized("Toggle LUT for all cameras") : localized("Toggle Auto LUT for all cameras"))
                 case .guides:
                     MonitorToolItem(
-                        id: tool.rawValue, title: "GUIDES", enabled: presentation.guides,
+                        id: tool.rawValue, title: localized("GUIDES"), enabled: presentation.guides,
                         hasOptions: true, available: cameras,
-                        accessibilityLabel: "Frame guides on all cameras",
+                        accessibilityLabel: localized("Frame guides on all cameras"),
                         accessibilityValue: presentation.guides
                             ? presentation.guideRatios.map(\.rawValue).sorted().joined(separator: ", ")
-                            : "Off",
+                            : localized("Off"),
                         accessibilityIdentifier: "multiview.guides")
                 case .falseColor:
                     MonitorToolItem(
-                        id: tool.rawValue, title: "FALSE", enabled: presentation.falseColor,
+                        id: tool.rawValue, title: localized("FALSE"), enabled: presentation.falseColor,
                         hasOptions: false, available: cameras,
-                        accessibilityLabel: "False color on all cameras",
+                        accessibilityLabel: localized("False color on all cameras"),
                         accessibilityIdentifier: "multiview.falseColor")
                 case .audio:
                     MonitorToolItem(
-                        id: tool.rawValue, title: "AUDIO", enabled: presentation.audioMeters,
+                        id: tool.rawValue, title: localized("AUDIO"), enabled: presentation.audioMeters,
                         hasOptions: false, available: cameras,
-                        accessibilityLabel: "Audio meters on all cameras",
+                        accessibilityLabel: localized("Audio meters on all cameras"),
                         accessibilityIdentifier: "multiview.audio")
                 case .timecode:
                     MonitorToolItem(
-                        id: tool.rawValue, title: "TC", enabled: false, hasOptions: false,
+                        id: tool.rawValue, title: localized("TC"), enabled: false, hasOptions: false,
                         available: cameras && services?.openTimecodeJam != nil,
-                        accessibilityLabel: "Timecode jam", accessibilityValue: "",
+                        accessibilityLabel: localized("Timecode jam"), accessibilityValue: "",
                         accessibilityIdentifier: "multiview.timecode")
                 }
             }
@@ -524,15 +524,15 @@
                     .modifier(
                         ToolOptionsMenu(
                             enabled: tool.hasOptions,
-                            title: tool.id == MultiviewTool.guides.rawValue ? "Configure guides" : "Configure LUT"
+                            title: tool.id == MultiviewTool.guides.rawValue ? localized("Configure guides") : localized("Configure LUT")
                         ) { configureTool(tool.id) }
                     )
                     .disabled(!tool.available)
                     .opacity(tool.available ? 1 : 0.4)
                     .accessibilityLabel(tool.accessibilityLabel ?? tool.title)
-                    .accessibilityValue(tool.accessibilityValue ?? (tool.enabled ? "On" : "Off"))
+                    .accessibilityValue(tool.accessibilityValue ?? (tool.enabled ? localized("On") : localized("Off")))
                     .accessibilityIdentifier(
-                        tool.accessibilityIdentifier ?? "multiview.tool.\(tool.id)")
+                        tool.accessibilityIdentifier ?? localized("multiview.tool.\(tool.id)"))
                 }
             }
             .padding(4)
@@ -567,7 +567,7 @@
                     get: { presentation.toolsExpanded }, set: { presentation.toolsExpanded = $0 }),
                 onToggle: activate,
                 onOptions: configureTool,
-                accessibilityName: "Multiview tools", accessibilityPrefix: "multiview.toolbar"
+                accessibilityName: localized("Multiview tools"), accessibilityPrefix: "multiview.toolbar"
             ) { id in
                 toolIcon(id)
             }
@@ -637,7 +637,7 @@
                 presentation.clean.toggle()
             } label: {
                 VStack(spacing: 4) {
-                    Text("DISP").font(MonitorTheme.font(12, weight: .bold)).tracking(0.4)
+                    Text("DISP", bundle: .module).font(MonitorTheme.font(12, weight: .bold)).tracking(0.4)
                     HStack(spacing: 3) {
                         Capsule().fill(clean ? Color.white.opacity(0.28) : MonitorTheme.accent)
                         Capsule().fill(clean ? MonitorTheme.accent : Color.white.opacity(0.28))
@@ -648,18 +648,18 @@
                 .contentShape(Rectangle())
             }
             .foregroundStyle(clean ? .white : MonitorTheme.muted).buttonStyle(.plain)
-            .accessibilityLabel("Change display mode").accessibilityValue(clean ? "Clean" : "Live")
+            .accessibilityLabel(localized("Change display mode")).accessibilityValue(clean ? localized("Clean") : localized("Live"))
             .accessibilityIdentifier("multiview.display")
         }
 
         private func exitButton(size: CGFloat) -> some View {
-            MonitorChromeButton("Close Multiview", size: CGSize(width: size, height: size)) {
+            MonitorChromeButton(localized("Close Multiview"), size: CGSize(width: size, height: size)) {
                 actions.close()
             } label: {
                 MonitorIcon.x.frame(width: size * 26 / 54, height: size * 26 / 54)
             }
             .accessibilityIdentifier("multiview.close")
-            .accessibilityLabel("Close Multiview").disabled(busy || groupBusy)
+            .accessibilityLabel(localized("Close Multiview")).disabled(busy || groupBusy)
         }
 
         private func recordAll(diameter: CGFloat) -> some View {
@@ -676,7 +676,7 @@
                         (!context.busy && context.plan.isExecutable) || groupBusy ? 1 : 0.4)
             }
             .buttonStyle(MultiviewPressStyle())
-            .accessibilityLabel(recording ? "Stop all recording" : "Record all")
+            .accessibilityLabel(recording ? localized("Stop all recording") : localized("Record all"))
             .accessibilityIdentifier("multiview.recordAll")
         }
 
@@ -784,12 +784,12 @@
                         // Long press and drag onto another tile to trade places.
                         .simultaneousGesture(reorder(index))
                         .accessibilityElement()
-                        .accessibilityLabel("Select camera " + letter)
-                        .accessibilityValue((isSelected ? "Selected; " : "") + tile.accessibilityValue)
+                        .accessibilityLabel(localized("Select camera ") + letter)
+                        .accessibilityValue((isSelected ? localized("Selected; ") : "") + tile.accessibilityValue)
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction { selected = index }
-                        .accessibilityAction(named: "Move earlier") { step(index, by: -1) }
-                        .accessibilityAction(named: "Move later") { step(index, by: 1) }
+                        .accessibilityAction(named: localized("Move earlier")) { step(index, by: -1) }
+                        .accessibilityAction(named: localized("Move later")) { step(index, by: 1) }
                         .accessibilityIdentifier("multiview.tile.\(index)")
                     if !clean {
                         MultiviewTileChrome(
@@ -819,14 +819,14 @@
                     } label: {
                         HStack(spacing: 9) {
                             MonitorIcon.plus.frame(width: 23, height: 23)
-                            Text("Add camera").font(MonitorTheme.font(12, weight: .medium))
+                            Text("Add camera", bundle: .module).font(MonitorTheme.font(12, weight: .medium))
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(MonitorTheme.muted)
-                    .accessibilityLabel("Add camera")
+                    .accessibilityLabel(localized("Add camera"))
                     .accessibilityIdentifier("multiview.add")
                     .disabled(busy || groupBusy)
                     if let reconnectLast {
@@ -908,7 +908,7 @@
             }
             .buttonStyle(.plain).padding(.horizontal, 8)
             .accessibilityLabel(status.detail)
-            .accessibilityHint("Open camera options for details and recovery")
+            .accessibilityHint(localized("Open camera options for details and recovery"))
         }
 
         private func openLiveView(_ slot: Int) {
@@ -1044,7 +1044,7 @@
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Camera \(shownLetter) options")
+            .accessibilityLabel(localized("Camera \(shownLetter) options"))
             .accessibilityIdentifier("multiview.options.\(index)")
         }
 
@@ -1070,7 +1070,7 @@
                         Text(timecode)
                             .font(MonitorTheme.font(11, weight: .medium)).monospacedDigit()
                             .lineLimit(1).fixedSize()
-                            .accessibilityLabel("Timecode " + timecode)
+                            .accessibilityLabel(localized("Timecode ") + timecode)
                     }
                     optionsButton
                 }
@@ -1093,7 +1093,7 @@
                         if compact, let timecode = tile.timecode {
                             Text(timecode).monospacedDigit()
                                 .font(MonitorTheme.font(8, weight: .medium))
-                                .accessibilityLabel("Timecode " + timecode)
+                                .accessibilityLabel(localized("Timecode ") + timecode)
                         }
                     }
                     .layoutPriority(1)
@@ -1115,11 +1115,11 @@
                             .foregroundStyle(tile.recording ? .red : .white)
                             .font(MonitorTheme.font(compact ? 7.5 : 9, weight: .medium))
                         HStack(spacing: 6) {
-                            if tile.lut { Text("LUT").foregroundStyle(MonitorTheme.accent) }
+                            if tile.lut { Text("LUT", bundle: .module).foregroundStyle(MonitorTheme.accent) }
                             if let note = tile.tileNote {
                                 Text(note).foregroundStyle(.orange).lineLimit(1)
                             } else if selected && !compact {
-                                Text("SELECTED").foregroundStyle(MonitorTheme.accent)
+                                Text("SELECTED", bundle: .module).foregroundStyle(MonitorTheme.accent)
                             }
                         }
                         .font(MonitorTheme.font(compact ? 8 : 10, weight: .medium))
@@ -1213,7 +1213,7 @@
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
                     bars.map { "Camera battery \($0) of \(barCount) bars" }
-                        ?? percent.map { "Camera battery \($0) percent" } ?? "Camera battery unavailable")
+                        ?? percent.map { "Camera battery \($0) percent" } ?? localized("Camera battery unavailable"))
         }
 
         /// Phone and camera batteries share one scale.
@@ -1353,7 +1353,7 @@
                         .offset(x: 3)
                 }
             }
-            .accessibilityLabel("Camera battery")
+            .accessibilityLabel(localized("Camera battery"))
             .accessibilityValue(bars.map { "\($0) of \(barCount) bars" } ?? readout)
         }
 
@@ -1438,13 +1438,13 @@
                 titleVisibility: .visible
             ) {
                 if let approved = pending {
-                    Button(now.stopping ? "Stop" : "Start", role: now.stopping ? .destructive : nil) {
+                    Button(now.stopping ? localized("Stop") : localized("Start"), role: now.stopping ? .destructive : nil) {
                         guard pending?.id == approved.id else { return }
                         pending = nil
                         perform(approved.context)
                     }
                 }
-                Button("Cancel", role: .cancel) { pending = nil }
+                Button(localized("Cancel"), role: .cancel) { pending = nil }
             } message: {
                 Text(single ?? MultiviewRecordContext.groupNote)
             }
@@ -1487,7 +1487,7 @@
         ///   - searching: shown with a spinner while `rows` is empty and `empty` is `nil`.
         ///   - empty: shown instead when nothing more will appear.
         public init(
-            rows: [MultiviewPickerRow], searching: String = "Looking for nearby cameras…",
+            rows: [MultiviewPickerRow], searching: String = localized("Looking for nearby cameras…"),
             empty: String? = nil, footer: String? = nil, cancel: @escaping () -> Void,
             pick: @escaping (String) -> Void
         ) {
@@ -1505,9 +1505,9 @@
                     Color.black.opacity(0.55).ignoresSafeArea()
                     VStack(alignment: .leading, spacing: 0) {
                         HStack {
-                            Text("Add camera").font(MonitorTheme.font(20, weight: .semibold))
+                            Text("Add camera", bundle: .module).font(MonitorTheme.font(20, weight: .semibold))
                             Spacer()
-                            Button("Cancel", action: cancel)
+                            Button(localized("Cancel"), action: cancel)
                                 .frame(minWidth: 64, minHeight: 44)
                                 .contentShape(Rectangle())
                         }.padding(.horizontal, 20).padding(.top, 8)
@@ -1653,10 +1653,10 @@
             .shadow(color: .black.opacity(0.6), radius: 1)
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Camera \(letter) audio")
+            .accessibilityLabel(localized("Camera \(letter) audio"))
             .accessibilityValue(
-                "Left \(MonitorAudioReadout.label(levels.left.level)) dBFS, right "
-                    + "\(MonitorAudioReadout.label(levels.right.level)) dBFS")
+                localized(
+                    "Left \(MonitorAudioReadout.label(levels.left.level)) dBFS, right \(MonitorAudioReadout.label(levels.right.level)) dBFS"))
         }
     }
 #endif

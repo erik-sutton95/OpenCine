@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -562,7 +563,7 @@ fun MonitorPlaybackScreen(value: MonitorPlaybackPresentation, actions: MonitorPl
                                     MediaTransferRate.caption(progress, value.transferRate)
                                         ?.takeIf { value.transferRate != null }
                                         ?.let { "Buffering from camera…\n$it" } ?: "Buffering from camera…"
-                                } else "Preparing playback…",
+                                } else stringResource(R.string.monitor_preparing_playback),
                             textAlign = TextAlign.Center,
                             color = MonitorPalette.muted,
                             style = MonitorTypography.text(14f, FontWeight.Medium),
@@ -951,7 +952,7 @@ fun MonitorConfirmPopup(
     onClickFeedback: () -> Unit = LocalMonitorPlaybackSelectionFeedback.current,
     /** A line under the title that explains the consequence. */
     message: String? = null,
-    cancelTitle: String = "Cancel",
+    cancelTitle: String = stringResource(R.string.monitor_cancel),
     /** What TalkBack says for each action; the visible titles are the drawing alone (ZAB-443). */
     cancelDescription: String = cancelTitle,
     confirmDescription: String = confirmTitle,

@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
@@ -180,7 +181,7 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
                         maximumZoom = MonitorPlaybackZoom.STILL_MAX_SCALE,
                         enabled = model.isCurrent && !coverPresented && assist.configureTool == null && state.deleteRequestID == null,
                         onTransform = { transform = it },
-                        contentDescription = "Photo preview for ${displayRecord.asset.filename}",
+                        contentDescription = stringResource(R.string.controls_photo_preview_for_x, displayRecord.asset.filename),
                         onPageSwipe = if (swipeTo != null) ::page else null) {
                             Image(shown.asImageBitmap(), null, contentScale = ContentScale.FillBounds,
                                 modifier = Modifier.fillMaxSize().graphicsLayer {
@@ -195,7 +196,7 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
                 Column(Modifier.align(Alignment.Center).clip(MediaCornerShape).mediaGlass(MediaCornerShape).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = LiveDesign.accent)
-                    Text("Preparing image…", color = LiveDesign.muted, style = LiveType.ui(14f, FontWeight.Medium))
+                    Text(stringResource(R.string.controls_preparing_image), color = LiveDesign.muted, style = LiveType.ui(14f, FontWeight.Medium))
                 }
             }
             scrims()
@@ -204,26 +205,26 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
                 end = (trailing + MonitorPlaybackLayout.PHOTO_HEADER_HORIZONTAL).dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = (top + MonitorPlaybackLayout.PHOTO_HEADER_TOP_EXTRA).dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MediaCircleIconButton(MonitorIcon.X, "Back to media", { if (!model.back()) model.close(close) },
+                    MediaCircleIconButton(MonitorIcon.X, stringResource(R.string.controls_back_to_media), { if (!model.back()) model.close(close) },
                         enabled = !state.closing, modifier = Modifier.testTag("monitor.photo.back"))
                     Text(displayRecord.asset.filename, color = LiveDesign.text, style = LiveType.ui(14f, FontWeight.SemiBold),
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (model.variants.size > 1) photoVariantChoices(model.variants, displayRecord.asset.id,
                         !state.variantSwitching && model.isCurrent) { model.selectVariant(it, loaders, policy) }
                     if (exif != null) MediaCircleIconButton(MonitorIcon.INFO,
-                        if (infoShown) "Hide photo info" else "Show photo info", { infoShown = !infoShown },
+                        if (infoShown) stringResource(R.string.controls_hide_photo_info) else stringResource(R.string.controls_show_photo_info), { infoShown = !infoShown },
                         modifier = Modifier.testTag("monitor.photo.info"), highlighted = infoShown)
-                    if (collection.isNotEmpty() && model.canDelete(operations)) Text("Delete all",
+                    if (collection.isNotEmpty() && model.canDelete(operations)) Text(stringResource(R.string.controls_delete_all),
                         style = LiveType.ui(13f, FontWeight.SemiBold), color = Color(0xFFFF5A54),
                         modifier = Modifier
                             .semantics { contentDescription = "Delete the whole burst series"; role = Role.Button }
                             .chromeClickable { model.requestDelete(operations, collection) }.padding(8.dp))
                     if (model.canDelete(operations))
-                        MediaCircleIconButton(MonitorIcon.TRASH, "Delete photo from the camera card",
+                        MediaCircleIconButton(MonitorIcon.TRASH, stringResource(R.string.controls_delete_photo_from_the_camera_card),
                             { model.requestDelete(operations) })
                     if (share != null) {
                         if (state.preparingShare) CircularProgressIndicator(color = LiveDesign.accent, modifier = Modifier.size(34.dp))
-                        else MediaCircleIconButton(MonitorIcon.SHARE, "Share photo", { model.share(share, sharing) },
+                        else MediaCircleIconButton(MonitorIcon.SHARE, stringResource(R.string.controls_share_photo), { model.share(share, sharing) },
                             enabled = model.canShare(sharing))
                     }
                 }
@@ -243,7 +244,7 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
                     if (rating != null && stars != null && state.status.showsRating) MonitorStarRating(stars,
                         select = { model.setRating(it, rating) }, levels = rating.levels,
                         enabled = model.isCurrent, selectionFeedback = haptics::selection)
-                    else if (rating == null) MediaCircleIconButton(MonitorIcon.STAR, if (favorite) "Remove from favorites" else "Add to favorites",
+                    else if (rating == null) MediaCircleIconButton(MonitorIcon.STAR, if (favorite) stringResource(R.string.controls_remove_from_favorites) else stringResource(R.string.controls_add_to_favorites),
                         { model.toggleFavorite(operations) }, filled = favorite, tint = if (favorite) LiveDesign.accent else LiveDesign.text)
                 }
             }
@@ -270,7 +271,7 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
                 }
             }
             val deleteID = state.deleteRequestID
-            if (deleteID != null) MonitorConfirmPopup(title = state.deletionMessage ?: "Delete this photo from the camera?", confirmTitle = "Delete",
+            if (deleteID != null) MonitorConfirmPopup(title = state.deletionMessage ?: stringResource(R.string.controls_delete_this_photo_from_the_camera), confirmTitle = stringResource(R.string.controls_delete),
                 onClickFeedback = haptics::selection, onDismiss = { model.cancelDelete(deleteID) },
                 cancelDescription = MonitorPlaybackCopy.DELETE_CANCEL_DESCRIPTION,
                 confirmDescription = MonitorPlaybackCopy.DELETE_CONFIRM_DESCRIPTION,
@@ -281,7 +282,7 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
                     else if (deletedReturning == null) (deleted ?: close)()
                 } })
             state.failure?.let { message -> AlertDialog(onDismissRequest = model::dismissFailure, text = { Text(message) },
-                confirmButton = { TextButton(model::dismissFailure) { Text("OK") } }) }
+                confirmButton = { TextButton(model::dismissFailure) { Text(stringResource(R.string.controls_ok)) } }) }
         }
     }
 }
@@ -334,7 +335,7 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
         preview = tool == MonitorAssistTool.DESQ)
     val mirror = tool == MonitorAssistTool.MIRROR
     Box(Modifier.fillMaxWidth().height(STILL_PREVIEW_HEIGHT.dp), contentAlignment = Alignment.Center) {
-        Image((rendered ?: picture).asImageBitmap(), "Preview of ${tool.title}", contentScale = ContentScale.FillBounds,
+        Image((rendered ?: picture).asImageBitmap(), stringResource(R.string.controls_preview_of_x, tool.title), contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxHeight().aspectRatio(aspect.coerceIn(0.4f, 3f), matchHeightConstraintsFirst = true)
                 .clip(MediaCornerShape).graphicsLayer {
                     scaleX = if (mirror && assist.mirrorHorizontal) -1f else 1f
@@ -408,7 +409,7 @@ private fun MonitorPhotoInfoPanel(rows: List<MonitorPlaybackMetadataValue>?, mod
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when {
             rows == null -> CircularProgressIndicator(color = LiveDesign.accent, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            rows.isEmpty() -> Text("No shooting data in this file", color = LiveDesign.muted,
+            rows.isEmpty() -> Text(stringResource(R.string.controls_no_shooting_data_in_this_file), color = LiveDesign.muted,
                 style = LiveType.ui(13f, FontWeight.Medium))
             else -> rows.forEach { row ->
                 Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,

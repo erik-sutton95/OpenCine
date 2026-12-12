@@ -56,7 +56,7 @@
         }
 
         public var title: String {
-            sharedTool?.title ?? (self == .instantReview ? "Instant Playback" : "Magnify")
+            sharedTool?.title ?? (self == .instantReview ? localized("Instant Playback") : localized("Magnify"))
         }
     }
 #endif

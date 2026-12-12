@@ -175,12 +175,12 @@ public enum MultiviewTally {
         recording: Bool?, seconds: Int? = nil, waiting: Bool = false, holding: Bool = false,
         failed: Bool = false
     ) -> String {
-        if waiting { return "WAIT" }
-        if holding { return "HOLD" }
-        if failed { return "CHECK" }
+        if waiting { return localized("WAIT") }
+        if holding { return localized("HOLD") }
+        if failed { return localized("CHECK") }
         guard let recording else { return unavailable }
-        guard recording else { return "STBY" }
-        return seconds.map(running) ?? "REC"
+        guard recording else { return localized("STBY") }
+        return seconds.map(running) ?? localized("REC")
     }
 
     /// `REC mm:ss`.
@@ -310,18 +310,18 @@ public struct MultiviewRecordContext: Hashable, Sendable {
     public var refusal: String? {
         guard plan.isRefused, let reason = plan.exclusions.first?.reason else { return nil }
         switch reason {
-        case .busy, .cameraTransitioning: return "A camera is busy."
-        case .rejected(.recordingStateUnknown): return "Waiting for a camera's record state."
-        case .rejected(.unavailable(.mode)): return "A camera is not in a video mode."
-        default: return "A camera is not connected."
+        case .busy, .cameraTransitioning: return localized("A camera is busy.")
+        case .rejected(.recordingStateUnknown): return localized("Waiting for a camera's record state.")
+        case .rejected(.unavailable(.mode)): return localized("A camera is not in a video mode.")
+        default: return localized("A camera is not connected.")
         }
     }
 
     /// The confirmation question for every camera, or for one (`single`).
     public func question(single: Bool) -> String {
         single
-            ? (stopping ? "Stop recording?" : "Start recording?")
-            : (stopping ? "Stop recording on all cameras?" : "Record on all cameras?")
+            ? (stopping ? localized("Stop recording?") : localized("Start recording?"))
+            : (stopping ? localized("Stop recording on all cameras?") : localized("Record on all cameras?"))
     }
 
     /// A group command is coordinated dispatch, not synchronized recording.
@@ -371,7 +371,7 @@ extension MultiviewTile {
             actions: [
                 MultiviewCameraAction(MultiviewCameraAction.liveView, "Live View"),
                 MultiviewCameraAction(
-                    "record", summary.recording.value == .recording ? "Stop recording" : "Start recording",
+                    "record", summary.recording.value == .recording ? localized("Stop recording") : localized("Start recording"),
                     kind: .record),
                 MultiviewCameraAction("remove", "Remove camera", kind: .destructive),
             ])

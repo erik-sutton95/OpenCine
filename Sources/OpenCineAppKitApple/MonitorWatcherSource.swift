@@ -39,7 +39,7 @@ private struct WatcherJoinDestination {
         get { access(keyPath: \.state); return reportedState }
         set { guard reportedState != newValue else { return }; reportedState = newValue; notify(.state) }
     }
-    @ObservationIgnored private var reportedToken: WatcherRelayControlToken = .init(holderName: "Host", holderIsRecipient: false)
+    @ObservationIgnored private var reportedToken: WatcherRelayControlToken = .init(holderName: localized("Host"), holderIsRecipient: false)
     public var token: WatcherRelayControlToken {
         get { access(keyPath: \.token); return reportedToken }
         set { guard reportedToken != newValue else { return }; reportedToken = newValue; notify(.token) }
@@ -120,7 +120,7 @@ private struct WatcherJoinDestination {
         guard nativeEpisode == episode else { return }
         state = .init()
         guard nativeEpisode == episode else { return }
-        token = .init(holderName: "Host", holderIsRecipient: false)
+        token = .init(holderName: localized("Host"), holderIsRecipient: false)
         guard nativeEpisode == episode else { return }
         receivedFPS = 0
         guard nativeEpisode == episode else { return }

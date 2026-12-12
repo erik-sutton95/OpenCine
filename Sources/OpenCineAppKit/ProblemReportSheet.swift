@@ -44,17 +44,17 @@
             NavigationStack {
                 reportForm
                     .font(MonitorTheme.font(15, weight: .regular))
-                    .navigationTitle("Report a problem").navigationBarTitleDisplayMode(.inline)
+                    .navigationTitle(localized("Report a problem")).navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Close") { dismiss() }
+                            Button(localized("Close")) { dismiss() }
                         }
                     }
                     .alert(
-                        "Report unavailable",
+                        localized("Report unavailable"),
                         isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })
                     ) {
-                        Button("OK") { error = nil }
+                        Button(localized("OK")) { error = nil }
                     } message: {
                         Text(error ?? "")
                     }
@@ -96,13 +96,13 @@
                     Section {
                         Text(reporting.status).accessibilityIdentifier("support.report.status")
                         if let pending = reporting.pending {
-                            Text("Report ID: \(pending.id)").font(.caption).textSelection(.enabled)
+                            Text("Report ID: \(pending.id)", bundle: .module).font(.caption).textSelection(.enabled)
                             Text(
-                                "Keep the app open with internet access after leaving camera Wi-Fi. Unsent reports expire after 7 days."
+                                "Keep the app open with internet access after leaving camera Wi-Fi. Unsent reports expire after 7 days.", bundle: .module
                             )
                             .font(.footnote).foregroundStyle(.secondary)
                             Button(
-                                pending.accepted ? "Remove local copy" : "Remove unsent report",
+                                pending.accepted ? localized("Remove local copy") : localized("Remove unsent report"),
                                 role: .destructive
                             ) {
                                 do {
@@ -115,27 +115,27 @@
                         }
                     }
                 } else {
-                    Section("What happened?") {
+                    Section(localized("What happened?")) {
                         TextEditor(text: $message).frame(minHeight: 110)
-                            .accessibilityLabel("What happened?")
+                            .accessibilityLabel(localized("What happened?"))
                             .onChange(of: message) { _, value in
                                 message = String(value.prefix(4_000))
                             }
                         Text(
-                            "Describe what you were doing and what went wrong. Please don’t include passwords or other sensitive information."
+                            "Describe what you were doing and what went wrong. Please don’t include passwords or other sensitive information.", bundle: .module
                         )
                         .font(.footnote).foregroundStyle(.secondary)
                     }
-                    Section("Reply email (optional)") {
-                        TextField("Email address", text: $email)
+                    Section(localized("Reply email (optional)")) {
+                        TextField(localized("Email address"), text: $email)
                             .keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                            .autocorrectionDisabled().accessibilityLabel("Reply email (optional)")
+                            .autocorrectionDisabled().accessibilityLabel(localized("Reply email (optional)"))
                             .onChange(of: email) { _, value in email = String(value.prefix(254)) }
-                        Text("Include an address if you'd like us to contact you.").font(.footnote)
+                        Text("Include an address if you'd like us to contact you.", bundle: .module).font(.footnote)
                             .foregroundStyle(.secondary)
                     }
                     Section {
-                        Toggle("Include technical details", isOn: $includeDetails)
+                        Toggle(localized("Include technical details"), isOn: $includeDetails)
                             .onChange(of: includeDetails) { _, include in
                                 guard include else {
                                     details = nil
@@ -144,11 +144,11 @@
                                 details = technicalDetails()
                             }
                         Text(
-                            "App and device versions, connection events and errors. No footage, screenshots or GPS location."
+                            "App and device versions, connection events and errors. No footage, screenshots or GPS location.", bundle: .module
                         )
                         .font(.footnote).foregroundStyle(.secondary)
                         if let details, includeDetails {
-                            DisclosureGroup("Review technical details") {
+                            DisclosureGroup(localized("Review technical details")) {
                                 Text(details).font(.caption.monospaced()).textSelection(.enabled)
                             }
                         }
@@ -156,16 +156,16 @@
                     imageSection
                     Section {
                         Text(
-                            "Send this report to OpenCapture through Sentry to help improve the app. Your message, optional email and chosen images are included. This does not enable automatic reports."
+                            "Send this report to OpenCapture through Sentry to help improve the app. Your message, optional email and chosen images are included. This does not enable automatic reports.", bundle: .module
                         )
                         .font(.footnote)
-                        Button("Reporting privacy") { showPrivacy = true }
+                        Button(localized("Reporting privacy")) { showPrivacy = true }
                         if !isAvailable {
                             Text(
-                                "Reporting isn't available in this build. Contact \(supportEmail)."
+                                "Reporting isn't available in this build. Contact \(supportEmail).", bundle: .module
                             )
                         }
-                        Button("Send report") {
+                        Button(localized("Send report")) {
                             do {
                                 try reporting.submit(
                                     message: message, email: email,
@@ -189,32 +189,32 @@
             }
         }
         private var imageSection: some View {
-            Section("Photos or screenshots (optional)") {
+            Section(localized("Photos or screenshots (optional)")) {
                 if images.count < ProblemReportImage.maximumCount {
                     PhotosPicker(
                         selection: $selectedImages,
                         maxSelectionCount: ProblemReportImage.maximumCount - images.count,
                         matching: .images
-                    ) { Label("Add photos or screenshots", systemImage: "photo.badge.plus") }
+                    ) { Label(localized("Add photos or screenshots"), systemImage: "photo.badge.plus") }
                     .disabled(preparingImages)
                     .accessibilityIdentifier("support.report.images.add")
                 }
-                if preparingImages { ProgressView("Preparing images…") }
+                if preparingImages { ProgressView(localized("Preparing images…")) }
                 ForEach(images) { image in
                     HStack {
                         if let preview = UIImage(data: image.jpeg) {
                             Image(uiImage: preview).resizable().scaledToFit().frame(height: 100)
                         }
                         Spacer()
-                        Button("Remove", role: .destructive) {
+                        Button(localized("Remove"), role: .destructive) {
                             images.removeAll { $0.id == image.id }
                         }
                         .disabled(preparingImages)
-                        .accessibilityLabel("Remove attached image")
+                        .accessibilityLabel(localized("Remove attached image"))
                     }
                 }
                 Text(
-                    "Choose up to 3 images you have permission to share. Location metadata is removed. Images are sent only with this report."
+                    "Choose up to 3 images you have permission to share. Location metadata is removed. Images are sent only with this report.", bundle: .module
                 )
                 .font(.footnote).foregroundStyle(.secondary)
             }
@@ -247,18 +247,18 @@
         public var body: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Help improve \(productName)").font(
+                    Text("Help improve \(productName)", bundle: .module).font(
                         MonitorTheme.font(23, weight: .semibold))
                     Text(
-                        "Optional crash, error and feed-dropout reports are used only to improve the app's stability and reliability."
+                        "Optional crash, error and feed-dropout reports are used only to improve the app's stability and reliability.", bundle: .module
                     )
                     Text(
-                        "Reports go to OpenCapture through Sentry. No footage, screenshots or GPS location are included. You can turn this on or off later in System."
+                        "Reports go to OpenCapture through Sentry. No footage, screenshots or GPS location are included. You can turn this on or off later in System.", bundle: .module
                     )
                     .foregroundStyle(.secondary)
-                    Button("Reporting privacy") { showPrivacy = true }
+                    Button(localized("Reporting privacy")) { showPrivacy = true }
                     enableButton
-                    Button("Not now") { onChoice(false) }
+                    Button(localized("Not now")) { onChoice(false) }
                         .buttonStyle(.bordered).accessibilityIdentifier(
                             "reliability.consent.decline")
                 }
@@ -272,7 +272,7 @@
         }
 
         @ViewBuilder private var enableButton: some View {
-            let button = Button("Enable automatic reports") { onChoice(true) }
+            let button = Button(localized("Enable automatic reports")) { onChoice(true) }
                 .buttonStyle(.borderedProminent)
             if let onAccent {
                 button.foregroundStyle(onAccent).accessibilityIdentifier(

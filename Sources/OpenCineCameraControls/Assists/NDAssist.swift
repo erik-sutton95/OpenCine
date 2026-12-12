@@ -13,11 +13,11 @@
         public static let panelID = "nd-meter"
         public static let baseSize = MonitorScopePanelSize.ndMeter
         public static let meterTitle = "ND"
-        public static let accessibilityTitle = "ND Suggestion"
+        public static let accessibilityTitle = localized("ND Suggestion")
         public static let defaultNotation = MonitorNDFilterNotation.factor
         /// No-filter label for the chip and its reading.
         public static let noneLabel = "\u{2014}"
-        public static let notationTitle = "Units"
+        public static let notationTitle = localized("Units")
         public static let notationHelp =
             "Stops vs middle gray, filter factor (ND16 / ND32 / ND64), or optical density (ND 0.3 = 1 stop)."
         public static let helpCopy =
@@ -133,7 +133,7 @@
                     baseSize: NDAssist.baseSize,
                     preferredSize: size, center: center, scale: store.scale, canvas: bounds,
                     movementBounds: movement, obstacles: obstacles),
-                enabled: !interfaceLocked, resizeLabel: "Resize ND meter",
+                enabled: !interfaceLocked, resizeLabel: localized("Resize ND meter"),
                 onMove: { event in
                     switch event {
                     case .began: break

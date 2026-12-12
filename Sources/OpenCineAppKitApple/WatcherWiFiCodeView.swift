@@ -26,9 +26,9 @@
             NavigationStack {
                 ScrollView {
                     VStack(spacing: 20) {
-                        Text("Join camera Wi-Fi")
+                        Text("Join camera Wi-Fi", bundle: .module)
                             .font(MonitorTheme.font(22, weight: .bold))
-                        Text(ssid ?? "Camera Wi-Fi")
+                        Text(ssid ?? localized("Camera Wi-Fi"))
                             .font(MonitorTheme.font(16, weight: .medium))
                         if scenePhase == .active, isLive, let code {
                             Image(decorative: code, scale: 1)
@@ -41,14 +41,14 @@
                                 .privacySensitive()
                         } else {
                             Text(
-                                "Wi-Fi code unavailable. Reconnect the camera or join its Wi-Fi in Settings."
+                                "Wi-Fi code unavailable. Reconnect the camera or join its Wi-Fi in Settings.", bundle: .module
                             )
                         }
                         Text(
-                            "On the watching device, open Camera and scan this code. Tap Join Network, then return to \(appName) → Watch a feed."
+                            "On the watching device, open Camera and scan this code. Tap Join Network, then return to \(appName) → Watch a feed.", bundle: .module
                         )
                         Text(
-                            "This code shares the camera’s Wi-Fi password. Keep this phone connected to the camera; watching devices only join the shared feed."
+                            "This code shares the camera’s Wi-Fi password. Keep this phone connected to the camera; watching devices only join the shared feed.", bundle: .module
                         )
                         .foregroundStyle(.secondary)
                     }
@@ -58,7 +58,7 @@
                 .monitorScrollFade()
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
+                        Button(localized("Done")) { dismiss() }
                     }
                 }
             }

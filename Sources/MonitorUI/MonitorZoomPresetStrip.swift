@@ -71,25 +71,25 @@
                 .monitorSecondaryClick { save(index) }
                 .accessibilityElement(children: .ignore)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityLabel("Zoom preset \(index + 1)")
-                .accessibilityValue(saved.map(label) ?? "Empty")
+                .accessibilityLabel(localized("Zoom preset \(String(index + 1))"))
+                .accessibilityValue(saved.map(label) ?? localized("Empty"))
                 .accessibilityHint(
                     saved == nil
-                        ? "Saves the current zoom."
+                        ? localized("Saves the current zoom.")
                         : target == nil
-                            ? "Past this format's zoom limit. Hold saves the current zoom."
-                            : "Goes to this zoom. Hold saves the current zoom.")
+                            ? localized("Past this format's zoom limit. Hold saves the current zoom.")
+                            : localized("Goes to this zoom. Hold saves the current zoom."))
                 .accessibilityAction {
                     if saved == nil { save(index) } else { controls.onSelect(index) }
                 }
-                .accessibilityAction(named: "Save current zoom") { save(index) }
+                .accessibilityAction(named: localized("Save current zoom")) { save(index) }
                 .accessibilityIdentifier("monitor.zoom.preset.\(index + 1)")
         }
 
         private var ramp: some View {
             Button(action: onRampTap) {
                 VStack(spacing: 1) {
-                    Text("RAMP").font(MonitorTheme.font(8, weight: .semibold)).tracking(0.6)
+                    Text("RAMP", bundle: .module).font(MonitorTheme.font(8, weight: .semibold)).tracking(0.6)
                         .foregroundStyle(MonitorTheme.secondary)
                     Text(MonitorZoomPresets.rampLabel(controls.presets.rampSeconds))
                         .font(MonitorTheme.font(11, weight: .bold)).monospacedDigit()
@@ -102,9 +102,9 @@
                 .contentShape(Self.slotShape)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Preset zoom ramp")
+            .accessibilityLabel(localized("Preset zoom ramp"))
             .accessibilityValue(MonitorZoomPresets.rampLabel(controls.presets.rampSeconds))
-            .accessibilityHint("Opens the ramp choices.")
+            .accessibilityHint(localized("Opens the ramp choices."))
             .accessibilityIdentifier("monitor.zoom.preset.ramp")
         }
 

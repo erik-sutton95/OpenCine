@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,8 +72,8 @@ fun <T> MonitorCameraPage(
     key: (T) -> Any,
     emptyMessage: String,
     modifier: Modifier = Modifier,
-    title: String = "Your cameras",
-    emptyTitle: String = "No cameras saved yet",
+    title: String = stringResource(R.string.monitor_your_cameras),
+    emptyTitle: String = stringResource(R.string.monitor_no_cameras_saved_yet),
     scanning: Boolean = false,
     /** What the phone sees, one line under the title; null hides it. */
     status: CamerasPageStatus? = null,
@@ -356,10 +357,10 @@ fun MonitorCameraCard(
                 }
             } else {
                 MonitorCameraAction(
-                    text = if (busy) "Cancel" else actionTitle,
+                    text = if (busy) stringResource(R.string.monitor_cancel) else actionTitle,
                     primary = primary && !busy,
                     enabled = if (busy) onCancel != null else enabled,
-                    contentDescription = if (busy) "Cancel connecting to $title" else "$actionTitle $title",
+                    contentDescription = if (busy) stringResource(R.string.monitor_cancel_connecting_to_x, title) else "$actionTitle $title",
                     onClick = { if (busy) onCancel?.invoke() else onOpen() },
                 )
             }
@@ -408,7 +409,7 @@ private fun MonitorCameraScanStatus(fullLabels: Boolean) {
         )
         if (fullLabels) {
             Text(
-                "SCANNING",
+                stringResource(R.string.monitor_scanning),
                 color = MonitorPalette.accent,
                 style = MonitorTypography.text(9.5f, FontWeight.Bold).copy(letterSpacing = 1.1.sp),
                 maxLines = 1,

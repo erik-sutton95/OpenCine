@@ -189,13 +189,13 @@
                 let iso = options.isoIndices.compactMap { raw -> MonitorWatcherChoice? in
                     IsoIndex(rawValue: UInt8(clamping: raw)).map { MonitorWatcherChoice(id: raw, title: $0.label) }
                 }
-                if !iso.isEmpty { settings.append(.init(id: .iso, title: "ISO \(client.state.iso)", choices: iso)) }
+                if !iso.isEmpty { settings.append(.init(id: .iso, title: localized("ISO \(client.state.iso)"), choices: iso)) }
                 if !options.shutterDenominators.isEmpty {
-                    settings.append(.init(id: .shutter, title: client.state.shutter.isEmpty ? "Shutter" : client.state.shutter,
+                    settings.append(.init(id: .shutter, title: client.state.shutter.isEmpty ? localized("Shutter") : client.state.shutter,
                         choices: options.shutterDenominators.map { .init(id: $0, title: "1/\($0)") }))
                 }
                 if !options.zoomHundredths.isEmpty {
-                    settings.append(.init(id: .zoom, title: client.state.zoom.isEmpty ? "Zoom" : client.state.zoom,
+                    settings.append(.init(id: .zoom, title: client.state.zoom.isEmpty ? localized("Zoom") : client.state.zoom,
                         choices: zip(options.zoomHundredths, Self.zoomChoiceTitles(options.zoomHundredths)).map {
                             .init(id: $0, title: $1)
                         }))
@@ -209,10 +209,10 @@
             default: notice = MonitorWatcherNotices.joining
             }
             return MonitorWatcherPresentation(context: context, hostTitle: client.hostTitle, receivedFPS: client.receivedFPS,
-                readings: [.init("FORMAT", value: client.state.format), .init("COLOR", value: client.state.color),
-                    .init("SHUTTER", value: client.state.shutter), .init("ISO", value: client.state.iso),
-                    .init("ZOOM", value: client.state.zoom),
-                    .init("BATTERY", value: MonitorOperatorPowerReading.readoutLabel(client.state.batteryReading))],
+                readings: [.init(localized("FORMAT"), value: client.state.format), .init(localized("COLOR"), value: client.state.color),
+                    .init(localized("SHUTTER"), value: client.state.shutter), .init("ISO", value: client.state.iso),
+                    .init(localized("ZOOM"), value: client.state.zoom),
+                    .init(localized("BATTERY"), value: MonitorOperatorPowerReading.readoutLabel(client.state.batteryReading))],
                 settings: settings, holderName: client.token.holderName,
                 canRequestControl: model.watcherJoinStatus == .live && client.state.allowsControlRequests,
                 controlRequested: client.controlRequested, notice: notice)

@@ -29,9 +29,9 @@
                 if let network = pairing.network, model.attempts.isEmpty {
                     HStack(spacing: 10) {
                         MonitorIcon.wifi.frame(width: 16, height: 16).foregroundStyle(MonitorTheme.accent)
-                        Text("Cameras join \(network)").font(MonitorTheme.font(13)).lineLimit(1)
+                        Text("Cameras join \(network)", bundle: .module).font(MonitorTheme.font(13)).lineLimit(1)
                         Spacer(minLength: 8)
-                        Button("Change network") { pairing.change() }
+                        Button(localized("Change network")) { pairing.change() }
                             .font(MonitorTheme.font(13, weight: .semibold))
                             .accessibilityIdentifier("pair.cameraNetwork.change")
                     }

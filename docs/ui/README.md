@@ -411,6 +411,11 @@ Text size, speed, mirroring, backing opacity and live preview are
 saved per app. Closing or covering the reader pauses playback and keeps the
 current position for the next time it opens.
 
+## Localisation
+
+Module String Catalogs and Android string resources, the catalog sync script and the shared
+language picker: [localisation.md](localisation.md).
+
 ## Import rules
 
 - Native scope plots consume portable Media values for histogram/traffic readings, transfer

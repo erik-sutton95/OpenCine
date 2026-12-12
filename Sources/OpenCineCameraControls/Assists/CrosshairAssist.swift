@@ -16,7 +16,7 @@
     /// centre mark, and `AssistConfiguration` has no crosshair fields.
     public enum CrosshairAssist {
         /// Reference monitor `AssistPanel` / Android `OptionCopy` for CROSS.
-        public static let helpCopy = "Tap the toolbar button to show or hide the centre crosshair."
+        public static let helpCopy = localized("Tap the toolbar button to show or hide the centre crosshair.")
 
         /// Full arm length in points (Android `20.dp` each side).
         public static let armLength: CGFloat = 40

@@ -90,12 +90,12 @@
         }
 
         public var body: some View {
-            MonitorChromeButton(locked ? "Unlock monitor controls" : "Lock monitor controls",
+            MonitorChromeButton(locked ? localized("Unlock monitor controls") : localized("Lock monitor controls"),
                 size: CGSize(width: side, height: side), active: locked) { locked.toggle() } label: {
                 MonitorIcon.lock.frame(width: side * 26 / 54, height: side * 26 / 54)
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: locked)
-            .accessibilityHint("Prevents accidental camera and View Assist changes and holds the screen rotation")
+            .accessibilityHint(localized("Prevents accidental camera and View Assist changes and holds the screen rotation"))
             .accessibilityIdentifier("monitor.system.lock")
         }
     }
@@ -111,7 +111,7 @@
 
         public init(clean: Bool, size: CGSize, enabled: Bool = true, action: @escaping () -> Void) {
             self.init(selectedIndex: clean ? 1 : 0, modeCount: 2,
-                title: clean ? "DISP 2 clean" : "DISP 1 live", size: size, enabled: enabled,
+                title: clean ? localized("DISP 2 clean") : localized("DISP 1 live"), size: size, enabled: enabled,
                 mutedLabel: !clean, action: action)
         }
 
@@ -128,9 +128,9 @@
         }
 
         public var body: some View {
-            MonitorChromeButton("Change display mode", size: size, action: action) {
+            MonitorChromeButton(localized("Change display mode"), size: size, action: action) {
                 VStack(spacing: 3) {
-                    Text("DISP").font(MonitorTheme.font(CGFloat(MonitorCapturePopupChrome.dispSize), weight: .bold))
+                    Text("DISP", bundle: .module).font(MonitorTheme.font(CGFloat(MonitorCapturePopupChrome.dispSize), weight: .bold))
                         .tracking(CGFloat(MonitorCapturePopupChrome.dispTracking))
                     HStack(spacing: 3) {
                         ForEach(0..<modeCount, id: \.self) { index in

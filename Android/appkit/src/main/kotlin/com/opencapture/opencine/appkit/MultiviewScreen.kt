@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -228,15 +229,15 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewScreen(
     coordinator.error?.let { message ->
         AlertDialog(
             onDismissRequest = { coordinator.error = null },
-            title = { Text("Multiview") },
+            title = { Text(stringResource(R.string.appkit_multiview)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { coordinator.error = null }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { coordinator.error = null }) { Text(stringResource(R.string.appkit_ok)) } },
             dismissButton = if (coordinator.hasPendingCleanup) {
                 {
                     TextButton(onClick = {
                         coordinator.error = null
                         close.value()
-                    }) { Text("Close anyway") }
+                    }) { Text(stringResource(R.string.appkit_close_anyway)) }
                 }
             } else {
                 null
@@ -253,7 +254,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewScreen(
                     closeStage()
                 }) { Text(MultiviewNetworkRestore.CLOSE_ACTION) }
             },
-            dismissButton = { TextButton(onClick = { showLeave = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showLeave = false }) { Text(stringResource(R.string.appkit_cancel)) } },
         )
     }
 }

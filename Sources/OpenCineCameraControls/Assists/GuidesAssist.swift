@@ -68,7 +68,7 @@
         /// Reference monitor `AssistConfiguration.Guides.summaryLabel`.
         public static func summaryLabel(for selected: Set<MonitorGuideAspect>) -> String {
             if selected.count == 1 { return selected.first?.rawValue ?? "\u{2014}" }
-            return selected.isEmpty ? "\u{2014}" : "\(selected.count) ratios"
+            return selected.isEmpty ? "\u{2014}" : localized("\(String(selected.count)) ratios")
         }
 
         /// Centered guide geometry comes from the common monitor UI.

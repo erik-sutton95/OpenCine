@@ -99,8 +99,8 @@ public struct MonitorOperatorScene<Payload: Sendable, Look: Sendable, Looks: Mon
                     thumbnail: thumbnail, playbackPicture: playbackPicture)
             } else {
                 VStack(spacing: 16) {
-                    Text("No media service is available for this camera.").foregroundStyle(MonitorTheme.muted)
-                    Button("Back", action: shell.dismissCover).accessibilityIdentifier("monitor.page.back")
+                    Text("No media service is available for this camera.", bundle: .module).foregroundStyle(MonitorTheme.muted)
+                    Button(localized("Back"), action: shell.dismissCover).accessibilityIdentifier("monitor.page.back")
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).background(MonitorTheme.canvas)
             }
         }
@@ -174,7 +174,7 @@ public struct MonitorOperatorScreen<Looks: MonitorLookProvider, Picture: View>: 
                 preview: { assistPreview?($0) ?? AnyView(EmptyView()) }, lookMenu: { lookMenu?() ?? AnyView(EmptyView()) })
             .overlay(alignment: .topLeading) {
                 if shell.cover == nil && !operatorSession.isEditing {
-                    Button("Back to cameras", action: shell.close)
+                    Button(localized("Back to cameras"), action: shell.close)
                         .buttonStyle(MonitorButtonStyle()).padding(8)
                         .accessibilityIdentifier("monitor.page.back")
                 }
@@ -217,7 +217,7 @@ public struct MonitorOperatorScreen<Looks: MonitorLookProvider, Picture: View>: 
     private var statusProjection: MonitorOperatorLiveStatus<MonitorOperatorSceneCaptureKey, MonitorDisplayChrome.Section> {
         let format = shell.control.snapshot?.mode.value.map {
             MonitorOperatorLiveReadout<MonitorOperatorSceneCaptureKey, MonitorDisplayChrome.Section>(
-                id: .mode, title: "Shooting mode", value: $0.id, section: .format, action: {})
+                id: .mode, title: localized("Shooting mode"), value: $0.id, section: .format, action: {})
         }
         let live = shell.control.liveStatusPresentation()
         return .init(recording: live.status, showsTimecode: operatorSession.mounts(.timecode),
@@ -229,11 +229,11 @@ public struct MonitorOperatorScreen<Looks: MonitorLookProvider, Picture: View>: 
         let fields = captureKeys.compactMap(shell.control.captureField)
         let values = fields.map { field in
             MonitorOperatorLiveReadout<MonitorOperatorSceneCaptureKey, MonitorDisplayChrome.Section>(
-                id: .setting(field.key), title: field.title, value: field.label ?? "Not set", section: .cameraValues,
+                id: .setting(field.key), title: field.title, value: field.label ?? localized("Not set"), section: .cameraValues,
                 field: field, accessibilityIdentifier: "monitor.capture." + field.key.rawValue)
         }
         return .init(readouts: values, panel: opened.map {
-            .init(key: .setting($0.key), title: $0.title, subtitle: $0.label ?? "Not set", field: $0)
+            .init(key: .setting($0.key), title: $0.title, subtitle: $0.label ?? localized("Not set"), field: $0)
         }, haptics: preferences.haptics,
             open: { key in
                 guard !operatorSession.locked, shell.cover == nil, operatorSession.interactive, !operatorSession.isEditing,

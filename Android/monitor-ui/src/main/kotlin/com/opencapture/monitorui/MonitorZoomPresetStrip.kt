@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -94,7 +95,7 @@ private fun PresetRamp(controls: MonitorZoomPresetControls, onTap: () -> Unit) {
         .semantics { contentDescription = "Preset zoom ramp, $current. Opens the ramp choices" },
         contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("RAMP", color = MonitorPalette.secondary, style = MonitorTypography.text(8f, FontWeight.SemiBold))
+            Text(stringResource(R.string.monitor_ramp), color = MonitorPalette.secondary, style = MonitorTypography.text(8f, FontWeight.SemiBold))
             Text(current, color = MonitorPalette.text, style = MonitorTypography.readout(11f, FontWeight.Bold), maxLines = 1)
         }
     }

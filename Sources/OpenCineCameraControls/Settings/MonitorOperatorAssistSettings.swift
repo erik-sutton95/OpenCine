@@ -117,7 +117,7 @@ public struct MonitorOperatorAssistSettings<Looks: MonitorLookProvider, Palette:
 extension FalseColorLooks {
     /// Missing official-look facts keep the reference on the reported signal.
     public static var signal: FalseColorLooks {
-        FalseColorLooks(scaleHelp: "False color reads the source signal. Stops center on middle gray; IRE and Limits show monitoring levels.",
+        FalseColorLooks(scaleHelp: localized("False color reads the source signal. Stops center on middle gray; IRE and Limits show monitoring levels."),
             rec709LookCurve: { _ in nil })
     }
 }

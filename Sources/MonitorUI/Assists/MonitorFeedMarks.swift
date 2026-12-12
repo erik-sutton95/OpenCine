@@ -161,7 +161,7 @@ public struct MonitorFeedComparisonMarks: View {
     let boundary: Double
     let onBoundary: ((Double) -> Void)?
     let onBoundaryEnded: (() -> Void)?
-    public init(vertical: Bool, feed: CGRect, originalLabel: String = "LOG", processedLabel: String = "LUT",
+    public init(vertical: Bool, feed: CGRect, originalLabel: String = localized("LOG"), processedLabel: String = localized("LUT"),
         boundary: Double = MonitorSplitComparison.centered, onBoundary: ((Double) -> Void)? = nil,
         onBoundaryEnded: (() -> Void)? = nil) {
         self.vertical = vertical; self.feed = feed
@@ -209,7 +209,7 @@ public struct MonitorFeedComparisonMarks: View {
                 }
                 .onEnded { _ in onBoundaryEnded?() })
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("LUT split divider")
+            .accessibilityLabel(localized("LUT split divider"))
             .accessibilityValue(MonitorSplitComparison.spokenValue(boundary, vertical: vertical))
             .accessibilityIdentifier("monitor.lut.divider")
             .accessibilityAdjustableAction { direction in

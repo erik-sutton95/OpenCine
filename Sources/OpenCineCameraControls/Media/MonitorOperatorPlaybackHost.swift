@@ -142,6 +142,7 @@ public struct MonitorOperatorPlaybackHost<Source: MonitorPlaybackPresentationSou
         Group {
             if let page {
                 player(page)
+                    .coveredBySharePopup(delivery != nil)
                     .overlay {
                         if let delivery {
                             deliveryPopup(delivery) { self.delivery = nil }.zIndex(5)
@@ -318,6 +319,7 @@ public struct MonitorOperatorPhotoHost<Payload: Sendable, Host: MonitorMediaHost
                 guard request.isCurrent() else { return }
                 deliveryRecord = request.record
             }, assistTools: .init(host: host, values: values, options: options))
+        .coveredBySharePopup(deliveryRecord != nil)
         .overlay {
             if let deliveryRecord {
                 deliveryPopup(deliveryRecord) { self.deliveryRecord = nil }
@@ -329,6 +331,33 @@ public struct MonitorOperatorPhotoHost<Payload: Sendable, Host: MonitorMediaHost
         }
         .onDisappear { deliveryRecord = nil }
         .onChange(of: library.lifetimeToken) { _, _ in deliveryRecord = nil }
+    }
+}
+
+extension View {
+    /// The page under the share popup (#540). The popup's dim takes every touch but is not an
+    /// accessibility element, so the page's controls stayed in the accessibility tree under it:
+    /// VoiceOver could reach them and XCUITest found them hittable. While the popup is up the
+    /// page takes no touch and leaves accessibility; it stays drawn under the dim, and a
+    /// delivery run (no popup) keeps it operable. The delivery chrome is mounted outside.
+    fileprivate func coveredBySharePopup(_ covered: Bool) -> some View {
+        modifier(SharePopupCover(covered: covered))
+    }
+}
+
+/// SwiftUI applies a container's `accessibilityHidden(false)` to every descendant, so an
+/// uncovered page that attached it would re-expose what its layers hide themselves (a
+/// full-screen layer then takes the controls' hit points), as `MonitorScreen`'s slot
+/// visibility explains. From iOS 18 nothing is attached while uncovered and the page keeps its
+/// identity; iOS 17 has no such form, so there the covered page only stops taking touches.
+private struct SharePopupCover: ViewModifier {
+    let covered: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.allowsHitTesting(!covered).accessibilityHidden(true, isEnabled: covered)
+        } else {
+            content.allowsHitTesting(!covered)
+        }
     }
 }
 #endif

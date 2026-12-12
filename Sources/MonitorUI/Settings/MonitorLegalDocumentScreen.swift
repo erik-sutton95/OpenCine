@@ -66,7 +66,7 @@ public struct MonitorLegalDocumentScreen: View {
                         .glassCircle(interactive: true)
                 }
                 .buttonStyle(.monitorTapTarget)
-                .accessibilityLabel("Close")
+                .accessibilityLabel(localized("Close"))
                 .accessibilityIdentifier("legal.document.close")
                 .padding(.leading, OperatorPanelMetrics.closeLeading)
                 .padding(.top, OperatorPanelMetrics.closeTopPadding(safeArea: insets))

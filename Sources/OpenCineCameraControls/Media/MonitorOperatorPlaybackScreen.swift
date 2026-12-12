@@ -308,24 +308,24 @@ public struct MonitorOperatorPlaybackScreen<Payload: Sendable, Look: Sendable,
         let frameRate = asset.frameRate.map { String(format: "%g", $0) }
         let subtitle = values.headerSubtitle(facts: [record.facts.resolution, frameRate.map { $0 + "p" }, color, byteLabel]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-        var metadata = [MonitorMetadataRow("File", asset.filename)]
-        if let date = asset.capturedAt { metadata.append(.init("Captured", date.formatted(date: .abbreviated, time: .standard))) }
-        if let resolution = record.facts.resolution { metadata.append(.init("Format", resolution)) }
-        if let codec = player.metadata.codec { metadata.append(.init("Codec", codec)) }
-        if let frameRate { metadata.append(.init("Frame rate", frameRate + " fps")) }
-        if let color { metadata.append(.init("Colour", color)) }
-        metadata.append(.init("Duration", time(duration, player: player, values: values)))
-        if let byteLabel { metadata.append(.init("Size", byteLabel)) }
+        var metadata = [MonitorMetadataRow(localized("File"), asset.filename)]
+        if let date = asset.capturedAt { metadata.append(.init(localized("Captured"), date.formatted(date: .abbreviated, time: .standard))) }
+        if let resolution = record.facts.resolution { metadata.append(.init(localized("Format"), resolution)) }
+        if let codec = player.metadata.codec { metadata.append(.init(localized("Codec"), codec)) }
+        if let frameRate { metadata.append(.init(localized("Frame rate"), frameRate + " fps")) }
+        if let color { metadata.append(.init(localized("Colour"), color)) }
+        metadata.append(.init(localized("Duration"), time(duration, player: player, values: values)))
+        if let byteLabel { metadata.append(.init(localized("Size"), byteLabel)) }
         if let bytes, let rate = MonitorVideoCodec.bitRateLabel(bytes: bytes,
             seconds: player.metadata.duration ?? asset.durationSeconds ?? 0) {
-            metadata.append(.init("Bit rate", rate))
+            metadata.append(.init(localized("Bit rate"), rate))
         }
-        if let label = values.sourceLabel { metadata.append(.init("Availability", label)) }
+        if let label = values.sourceLabel { metadata.append(.init(localized("Availability"), label)) }
         metadata.append(contentsOf: values.metadata.map { .init($0.title, $0.value) })
         return .init(item: player.token, title: asset.filename, subtitle: subtitle, source: values.sourceLabel,
             metadata: metadata, aspect: Double(rect.width / max(1, rect.height)),
             mirrorHorizontal: effects.mirror, mirrorVertical: effects.mirrorVertical,
-            ready: player.ready, error: values.loadError(player: player.error) ?? (player.closed ? "This clip is not cached on the phone." : nil), progress: values.progress,
+            ready: player.ready, error: values.loadError(player: player.error) ?? (player.closed ? localized("This clip is not cached on the phone.") : nil), progress: values.progress,
             position: position, duration: duration, buffered: buffered,
             positionLabel: time(position, player: player, values: values),
             durationLabel: time(duration, player: player, values: values),
@@ -408,11 +408,11 @@ public struct MonitorOperatorMediaUnavailable: View {
     }
     public var body: some View {
         VStack(spacing: 16) {
-            Text("Media unavailable").font(MonitorTheme.font(20, weight: .semibold))
+            Text("Media unavailable", bundle: .module).font(MonitorTheme.font(20, weight: .semibold))
                 .foregroundStyle(MonitorTheme.text).accessibilityIdentifier("monitor.media.unavailable")
-            Text("This media is no longer available.").font(MonitorTheme.font(14, weight: .medium))
+            Text("This media is no longer available.", bundle: .module).font(MonitorTheme.font(14, weight: .medium))
                 .foregroundStyle(MonitorTheme.muted).multilineTextAlignment(.center)
-            Button("Close", action: close).font(MonitorTheme.font(14, weight: .semibold))
+            Button(localized("Close"), action: close).font(MonitorTheme.font(14, weight: .semibold))
                 .foregroundStyle(MonitorTheme.text).padding(.horizontal, 24).padding(.vertical, 14)
                 .background(MonitorTheme.surface, in: Capsule()).buttonStyle(.monitorTapTarget)
                 .disabled(!closeEnabled).accessibilityIdentifier("monitor.media.unavailable.close")

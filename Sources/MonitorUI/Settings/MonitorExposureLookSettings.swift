@@ -15,8 +15,8 @@ public struct MonitorExposureMeterSettings: View {
     }
 
     public var body: some View {
-        MonitorSettingsRowCard(title: "EV Meter") {
-            MonitorSettingsSwitchInlineRow(title: "Enabled", help: help,
+        MonitorSettingsRowCard(title: localized("EV Meter")) {
+            MonitorSettingsSwitchInlineRow(title: localized("Enabled"), help: help,
                 showTopDivider: false, isOn: isOn, feedback: feedback, action: onToggle)
         }
     }
@@ -33,12 +33,12 @@ public struct MonitorLookSettings: View {
     }
 
     public var body: some View {
-        MonitorSettingsRowCard(title: "LUT") {
-            MonitorSettingsInlineRow(title: "Look", help: help, showTopDivider: false) {
+        MonitorSettingsRowCard(title: localized("LUT")) {
+            MonitorSettingsInlineRow(title: localized("Look"), help: help, showTopDivider: false) {
                 MonitorSettingsValueText(value: look)
             }
-            MonitorSettingsInlineRow(title: "Choose look") {
-                MonitorSettingsActionPill(title: "Open", action: onOpen)
+            MonitorSettingsInlineRow(title: localized("Choose look")) {
+                MonitorSettingsActionPill(title: localized("Open"), action: onOpen)
             }
         }
     }

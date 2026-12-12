@@ -68,11 +68,11 @@ public struct MonitorLutPackCopy: Sendable {
         hopUnavailable: String, downloading: String, success: @escaping @Sendable (Int) -> String,
         successDetail: String, unexpectedSite: String, noFile: String, pageFailed: String,
         httpFailure: @escaping @Sendable (Int) -> String, webPageInsteadOfArchive: String,
-        notAnArchive: String, blockedTitle: String = "Internet required",
-        switching: String = "Switching networks…", hopAction: String = "Download over internet",
-        importing: String = "Adding LUTs…", failedTitle: String = "Download failed",
+        notAnArchive: String, blockedTitle: String = localized("Internet required"),
+        switching: String = localized("Switching networks…"), hopAction: String = localized("Download over internet"),
+        importing: String = "Adding LUTs…", failedTitle: String = localized("Download failed"),
         downloadFailed: String = "Download failed.",
-        opening: String = "Opening the download page…",
+        opening: String = localized("Opening the download page…"),
         offline: String = "No internet connection right now. Reconnect and try again.",
         unreadableLink: String = "Couldn't read the download link. Please try again.",
         pageKeptClosing: String = "The download page kept closing. Please try again.",
@@ -283,18 +283,18 @@ public struct MonitorLutPackFetchError: Error, Equatable, Sendable {
                     if !pageCommitted { statusPage(title: copy.opening, spinner: true) }
                 case .downloading:
                     statusPage(
-                        title: copy.downloading, progress: progress, secondary: ("Cancel", onClose))
+                        title: copy.downloading, progress: progress, secondary: (localized("Cancel"), onClose))
                 case .importing:
-                    statusPage(title: copy.importing, spinner: true, secondary: ("Cancel", onClose))
+                    statusPage(title: copy.importing, spinner: true, secondary: (localized("Cancel"), onClose))
                 case .success(let count):
                     statusPage(
                         title: copy.success(count), body: copy.successDetail,
-                        primary: ("Done", onClose))
+                        primary: (localized("Done"), onClose))
                 case .failed(let message):
                     statusPage(
                         title: copy.failedTitle, body: message,
                         primary: (
-                            "Retry",
+                            localized("Retry"),
                             {
                                 phase = .gateway
                                 progress = 0
@@ -431,7 +431,7 @@ public struct MonitorLutPackFetchError: Error, Equatable, Sendable {
                         }
                     }
                     Spacer().frame(height: 16)
-                    action(switching ? "Cancel" : closeLabel, primary: false, perform: onClose)
+                    action(switching ? localized("Cancel") : closeLabel, primary: false, perform: onClose)
                 } else {
                     text(copy.intro, size: 15, weight: .medium, color: MonitorTheme.text)
                     Spacer().frame(height: 12)

@@ -39,7 +39,7 @@
         public static func chip(_ mode: Mode) -> String { mode.rawValue.uppercased() }
 
         public static func accessibilityLabel(_ mode: Mode) -> String {
-            mode == .yrgb ? "YRGB parade" : "RGB parade"
+            mode == .yrgb ? localized("YRGB parade") : localized("RGB parade")
         }
 
         /// Lane letters in draw order - YRGB prepends luma (the reference monitor `ParadeScopePlot`).
@@ -109,7 +109,7 @@
             MonitorScopeStoredPanel(
                 store: stores.parade, baseSize: baseSize, canvas: canvas,
                 chromeClearance: chromeClearance,
-                resizeLabel: "Resize parade", content: content)
+                resizeLabel: localized("Resize parade"), content: content)
         }
     }
 

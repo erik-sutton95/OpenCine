@@ -7,7 +7,7 @@ public enum MonitorReviewDuration: Int, CaseIterable, Codable, Hashable, Sendabl
     case sevenSeconds = 7
     case untilDismissed = 0
 
-    public var label: String { rawValue > 0 ? "\(rawValue)s" : "∞" }
+    public var label: String { rawValue > 0 ? localized("\(String(rawValue))s") : "∞" }
 
     /// No deadline means the operator closes the review explicitly.
     public var automaticDismissDuration: Duration? { rawValue > 0 ? .seconds(rawValue) : nil }

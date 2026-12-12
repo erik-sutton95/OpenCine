@@ -30,8 +30,8 @@
                     .overlay(Circle().strokeBorder(outline, lineWidth: 1))
             }
             .buttonStyle(.monitorTapTarget)
-            .accessibilityLabel("Recenter focus")
-            .accessibilityHint("Moves the focus box back to the center and ends subject tracking")
+            .accessibilityLabel(localized("Recenter focus"))
+            .accessibilityHint(localized("Moves the focus box back to the center and ends subject tracking"))
             .accessibilityIdentifier("monitor.system.focusReset")
         }
     }

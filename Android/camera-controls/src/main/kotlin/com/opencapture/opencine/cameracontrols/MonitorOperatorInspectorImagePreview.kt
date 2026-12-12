@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -35,7 +36,7 @@ object MonitorInspectorImagePreviewPolicy {
 fun MonitorOperatorInspectorImagePreview(tool: MonitorAssistTool, state: MonitorAssistState?,
     client: MonitorInspectorPreviewClient<ImageBitmap>, plan: FeedEffectsRenderPlan,
     sourceIdentity: Any?, colorMode: Int?, playback: Boolean,
-    modifier: Modifier = Modifier, description: String = "${tool.title} image preview",
+    modifier: Modifier = Modifier, description: String = stringResource(R.string.controls_x_image_preview, tool.title),
     layout: MonitorInspectorPreviewLayout = MonitorInspectorPreviewLayout.VIEWPORT) {
     if (!MonitorInspectorImagePreviewPolicy.supports(tool)) return
     val lifecycle = LocalLifecycleOwner.current.lifecycle

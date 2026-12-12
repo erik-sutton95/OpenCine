@@ -19,14 +19,14 @@
         public var body: some View {
             HStack(alignment: .center, spacing: 14) {
                 dial(
-                    title: "YAW",
+                    title: localized("YAW"),
                     lookDeg: pose.yawDeg,
                     rotationDeg: HeadTrack.yawDialDeg(lookRightDeg: pose.yawDeg),
                     gimbalDeg: pose.gimbalYawDeg,
                     gimbalRotationDeg: pose.gimbalYawDeg.map(HeadTrack.yawDialDeg(lookRightDeg:)),
                     forward: .up)
                 dial(
-                    title: "PITCH",
+                    title: localized("PITCH"),
                     lookDeg: pose.pitchDeg,
                     rotationDeg: HeadTrack.pitchDialDeg(lookUpDeg: pose.pitchDeg),
                     gimbalDeg: pose.gimbalPitchDeg,
@@ -38,16 +38,16 @@
             .padding(.bottom, 8)
             .overlay(alignment: .topLeading) {
                 HStack(spacing: 8) {
-                    legendSwatch(Palette.text, "HEAD")
+                    legendSwatch(Palette.text, localized("HEAD"))
                     if pose.gimbalYawDeg != nil || pose.gimbalPitchDeg != nil {
-                        legendSwatch(Palette.accent, "GIMBAL")
+                        legendSwatch(Palette.accent, localized("GIMBAL"))
                     }
                 }
                 .padding(.top, 6)
                 .padding(.leading, 10)
             }
             .overlay(alignment: .topTrailing) {
-                Text(pose.locked ? "SET" : "IMU")
+                Text(pose.locked ? localized("SET") : localized("IMU"))
                     .font(MonitorTheme.font(9, weight: .semibold))
                     .foregroundStyle(Palette.text.opacity(0.72))
                     .padding(.top, 6)

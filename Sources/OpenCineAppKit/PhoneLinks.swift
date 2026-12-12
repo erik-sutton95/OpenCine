@@ -50,11 +50,11 @@ public struct PhoneLinks: Equatable, Sendable {
         }
         if case .joined(let name) = wiFi {
             let named = name?.trimmingCharacters(in: .whitespaces) ?? ""
-            parts.append(named.isEmpty ? "On Wi-Fi" : "Wi-Fi “\(named)”")
+            parts.append(named.isEmpty ? localized("On Wi-Fi") : localized("Wi-Fi “\(named)”"))
         }
         if hotspotOn { parts.append("Hotspot on") }
         let offline = wiFi == .off && !hotspotOn
-        if offline { parts.append(cellular ? "Cellular only" : "No Wi-Fi") }
+        if offline { parts.append(cellular ? localized("Cellular only") : localized("No Wi-Fi")) }
         if localNetworkOff { parts.append("Local Network off") }
         return CamerasPageStatus(
             text: parts.joined(separator: " · "),
@@ -80,8 +80,8 @@ public enum CableSight: Sendable, Equatable, CaseIterable {
 public enum RouteBadges {
     public static func badge(_ kind: RouteKind, cable: CableSight) -> String? {
         switch kind {
-        case .usb: "Best"
-        case .phoneHotspot: cable == .nothing ? "Suggested" : nil
+        case .usb: localized("Best")
+        case .phoneHotspot: cable == .nothing ? localized("Suggested") : nil
         case .cameraAccessPoint, .infrastructureNetwork, .captureDevice: nil
         }
     }

@@ -21,7 +21,7 @@
                 Form {
                     Section {
                         Picker(
-                            "Mode",
+                            localized("Mode"),
                             selection: Binding(get: { jam.mode }, set: { jam.select(mode: $0) })
                         ) {
                             ForEach(TimecodeJamMode.allCases, id: \.self) { mode in
@@ -31,11 +31,11 @@
                         .pickerStyle(.segmented)
                         .accessibilityIdentifier("multiview.timecode.mode")
                     } header: {
-                        Text("Mode")
+                        Text("Mode", bundle: .module)
                     } footer: {
-                        Text("Rec Run counts only while recording. Free Run counts all the time.")
+                        Text("Rec Run counts only while recording. Free Run counts all the time.", bundle: .module)
                     }
-                    Section("Start") {
+                    Section(localized("Start")) {
                         ForEach(MultiviewTimecodeJam.presets, id: \.self) { preset in
                             Button {
                                 entryFocused = false
@@ -63,7 +63,7 @@
                                 .focused($entryFocused)
                                 .onSubmit { jam.applyManualEntry() }
                                 .accessibilityIdentifier("multiview.timecode.manual")
-                            Button("Set") {
+                            Button(localized("Set")) {
                                 entryFocused = false
                                 jam.applyManualEntry()
                             }
@@ -82,7 +82,7 @@
                             .accessibilityElement(children: .combine)
                         }
                     } header: {
-                        Text("Cameras")
+                        Text("Cameras", bundle: .module)
                     } footer: {
                         Text(
                             "Each camera counts from the start written to it, a few frames "
@@ -107,11 +107,11 @@
                 }
                 .scrollContentBackground(.hidden)
                 .background(MonitorTheme.background)
-                .navigationTitle("Timecode Jam")
+                .navigationTitle(localized("Timecode Jam"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", action: close)
+                        Button(localized("Done"), action: close)
                             .accessibilityIdentifier("multiview.timecode.done")
                     }
                 }

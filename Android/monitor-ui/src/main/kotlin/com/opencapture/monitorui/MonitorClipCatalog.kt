@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -134,7 +135,7 @@ fun MonitorClipCard(clip: MonitorClipValue, list: Boolean, selecting: Boolean, s
             clip.source?.let { Text(it, color = MonitorPalette.muted, style = MonitorTypography.text(7.5f, FontWeight.SemiBold)) }
         }
         if (favoriteAction != null) {
-            MonitorClipFavorite(clip.favorite, favoriteAction, clip.favoriteLabel ?: if (clip.favorite) "Remove from favorites" else "Add to favorites")
+            MonitorClipFavorite(clip.favorite, favoriteAction, clip.favoriteLabel ?: if (clip.favorite) stringResource(R.string.monitor_remove_from_favorites) else stringResource(R.string.monitor_add_to_favorites))
         }
     } else Column(surface, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         // The grid card's picture keeps the shape the masonry placed it with; the thumbnail fills
@@ -147,11 +148,11 @@ fun MonitorClipCard(clip: MonitorClipValue, list: Boolean, selecting: Boolean, s
                     MonitorClipSelection(selected, if (clicks) onSelect else null)
                 }
             } else clip.burstCount?.let {
-                ClipBadge("$it frames", Modifier.align(Alignment.TopStart).padding(6.dp))
+                ClipBadge(stringResource(R.string.monitor_x_frames, it), Modifier.align(Alignment.TopStart).padding(6.dp))
             }
             if (favoriteAction != null) {
                 Box(Modifier.align(Alignment.TopEnd)) {
-                    MonitorClipFavorite(clip.favorite, favoriteAction, clip.favoriteLabel ?: if (clip.favorite) "Remove from favorites" else "Add to favorites")
+                    MonitorClipFavorite(clip.favorite, favoriteAction, clip.favoriteLabel ?: if (clip.favorite) stringResource(R.string.monitor_remove_from_favorites) else stringResource(R.string.monitor_add_to_favorites))
                 }
             }
             clip.source?.let {
@@ -230,9 +231,9 @@ fun MonitorCatalogDisplayControls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            CatalogLayoutCell(MonitorIcon.LAYOUT_GRID, "Grid view", "monitor.media.layout.grid",
+            CatalogLayoutCell(MonitorIcon.LAYOUT_GRID, stringResource(R.string.monitor_grid_view), "monitor.media.layout.grid",
                 selected = !list, onClick = { onList(false) })
-            CatalogLayoutCell(MonitorIcon.MENU, "List view", "monitor.media.layout.list",
+            CatalogLayoutCell(MonitorIcon.MENU, stringResource(R.string.monitor_list_view), "monitor.media.layout.list",
                 selected = list, onClick = { onList(true) })
         }
         Row(
@@ -290,7 +291,7 @@ fun MonitorCatalogHeader(title: String, subtitle: String, compact: Boolean, sort
             Row(Modifier.height(34.dp).clip(RoundedCornerShape(8.dp)).background(MonitorPalette.tile)
                 .combinedClickable(role = Role.Button, onClick = onSort).padding(horizontal = 9.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                MonitorIcon(MonitorIcon.ARROW_UP_DOWN, "Sort clips", Modifier.size(12.dp), MonitorPalette.muted)
+                MonitorIcon(MonitorIcon.ARROW_UP_DOWN, stringResource(R.string.monitor_sort_clips), Modifier.size(12.dp), MonitorPalette.muted)
                 Text(sort, style = MonitorTypography.text(10.5f, FontWeight.Medium), color = MonitorPalette.muted)
             }
             Row(
@@ -313,7 +314,7 @@ fun MonitorCatalogHeader(title: String, subtitle: String, compact: Boolean, sort
                     if (filterActive) MonitorPalette.text else MonitorPalette.muted,
                 )
                 Text(
-                    "Filter",
+                    stringResource(R.string.monitor_filter),
                     style = MonitorTypography.text(10.5f, FontWeight.Medium),
                     color = if (filterActive) MonitorPalette.text else MonitorPalette.muted,
                 )

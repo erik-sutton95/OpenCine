@@ -21,9 +21,9 @@ public struct MonitorLinkHealthScale: View {
     }
     private var bandName: String {
         switch band {
-        case .poor: "POOR"
-        case .watch: "WATCH"
-        case .stable: "STABLE"
+        case .poor: localized("POOR")
+        case .watch: localized("WATCH")
+        case .stable: localized("STABLE")
         }
     }
     private var litCount: Int {
@@ -66,9 +66,9 @@ public struct MonitorLinkHealthScale: View {
                 }
             }
             HStack(spacing: 0) {
-                legend("Poor", "<50").frame(maxWidth: .infinity, alignment: .leading)
-                legend("Watch", "50-79").frame(maxWidth: .infinity, alignment: .center)
-                legend("Stable", "80+").frame(maxWidth: .infinity, alignment: .trailing)
+                legend(localized("Poor"), "<50").frame(maxWidth: .infinity, alignment: .leading)
+                legend(localized("Watch"), "50-79").frame(maxWidth: .infinity, alignment: .center)
+                legend(localized("Stable"), "80+").frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .padding(13)

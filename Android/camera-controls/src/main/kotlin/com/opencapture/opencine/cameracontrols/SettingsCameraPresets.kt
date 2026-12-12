@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,8 +58,8 @@ internal fun SettingsCameraPresets(model: CameraSettingsPresetsModel?, feedback:
         if (model.scope == null) {
             PresetNote(CameraSettingsPresetCopy.CONNECT_FIRST)
         } else {
-            MonitorSettingsInlineRow("Save current settings", CameraSettingsPresetCopy.HELP, showTopDivider = false) {
-                MonitorSettingsActionPill("Save", enabled = model.canSave,
+            MonitorSettingsInlineRow(stringResource(R.string.controls_save_current_settings), CameraSettingsPresetCopy.HELP, showTopDivider = false) {
+                MonitorSettingsActionPill(stringResource(R.string.controls_save), enabled = model.canSave,
                     modifier = Modifier.testTag("monitor.settings.presets.save")) {
                     feedback(); name = ""; naming = true
                 }
@@ -74,23 +75,23 @@ internal fun SettingsCameraPresets(model: CameraSettingsPresetsModel?, feedback:
         model.message?.let { PresetNote(it, Modifier.testTag("monitor.settings.presets.message")) }
     }
     if (naming) AlertDialog(onDismissRequest = { naming = false },
-        title = { Text("Save preset") },
+        title = { Text(stringResource(R.string.controls_save_preset)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Saves the camera's current exposure and white balance.")
+                Text(stringResource(R.string.controls_saves_the_camera_s_current_exposure))
                 OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
                     placeholder = { Text(model.suggestedName) },
                     modifier = Modifier.fillMaxWidth().testTag("monitor.settings.presets.name"))
             }
         },
-        confirmButton = { TextButton(onClick = { naming = false; model.save(name) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = { naming = false }) { Text("Cancel") } })
+        confirmButton = { TextButton(onClick = { naming = false; model.save(name) }) { Text(stringResource(R.string.controls_save)) } },
+        dismissButton = { TextButton(onClick = { naming = false }) { Text(stringResource(R.string.controls_cancel)) } })
     deleting?.let { preset ->
         AlertDialog(onDismissRequest = { deleting = null },
-            title = { Text("Delete preset?") },
-            text = { Text("${preset.name} is removed from this phone. The camera is unchanged.") },
-            confirmButton = { TextButton(onClick = { deleting = null; model.delete(preset) }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } })
+            title = { Text(stringResource(R.string.controls_delete_preset)) },
+            text = { Text(stringResource(R.string.controls_x_is_removed_from_this_phone, preset.name)) },
+            confirmButton = { TextButton(onClick = { deleting = null; model.delete(preset) }) { Text(stringResource(R.string.controls_delete)) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.controls_cancel)) } })
     }
 }
 
@@ -109,10 +110,10 @@ private fun PresetRow(
                 Text(CameraSettingsPresetCopy.summary(preset), style = MonitorTypography.text(11f),
                     color = MonitorPalette.muted, maxLines = 2)
             }
-            MonitorSettingsActionPill("Recall", enabled = recallEnabled,
+            MonitorSettingsActionPill(stringResource(R.string.controls_recall), enabled = recallEnabled,
                 modifier = Modifier.testTag("monitor.settings.presets.recall")
                     .semantics { contentDescription = "Recall ${preset.name}" }, onClick = recall)
-            MonitorSettingsActionPill("Delete", tint = MonitorPalette.muted, background = Color.Transparent,
+            MonitorSettingsActionPill(stringResource(R.string.controls_delete), tint = MonitorPalette.muted, background = Color.Transparent,
                 enabled = deleteEnabled, modifier = Modifier.testTag("monitor.settings.presets.delete")
                     .semantics { contentDescription = "Delete ${preset.name}" }, onClick = delete)
         }

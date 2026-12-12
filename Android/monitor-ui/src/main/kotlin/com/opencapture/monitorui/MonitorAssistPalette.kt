@@ -54,6 +54,7 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -95,7 +96,7 @@ fun <T> MonitorAssistPalette(tools: List<T>, portrait: Boolean, locked: Boolean,
     accessibilityLabel: (T) -> String? = { null },
     accessibilityValue: (T) -> String? = { null },
     accessibilityIdentifier: (T) -> String? = { null },
-    expansionAccessibilityName: String = "view assists",
+    expansionAccessibilityName: String = stringResource(R.string.monitor_view_assists),
     expansionAccessibilityIdentifier: String = "monitor.assists.expand",
     cellSize: Float? = null,
     maxExpandedHeight: Float? = null,

@@ -154,11 +154,11 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
         .task(id: infoKey) { await readShootingData() }
         .onChange(of: model.isCurrent) { _, current in if !current && !model.closing { model.sourceChanged() } }
         .onChange(of: model.library.lifetimeToken) { _, _ in model.sourceChanged() }
-        .confirmationDialog(model.deletionMessage ?? "Delete this photo from the camera?",
+        .confirmationDialog(model.deletionMessage ?? localized("Delete this photo from the camera?"),
             isPresented: Binding(get: { model.deleteRequestID != nil }, set: { if !$0 { model.cancelDelete(admitted: deleteID) } }),
             titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { model.confirmDelete(deleteID, operations: operations, completed: finishDeletion) }
-                Button("Cancel", role: .cancel) { model.cancelDelete(admitted: deleteID) }
+                Button(localized("Delete"), role: .destructive) { model.confirmDelete(deleteID, operations: operations, completed: finishDeletion) }
+                Button(localized("Cancel"), role: .cancel) { model.cancelDelete(admitted: deleteID) }
             }
         .overlay(alignment: .bottom) {
             if model.isCurrent, let selectRecord, collection.count > 1 {
@@ -173,9 +173,9 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
         }
         // The option panel covers the page as it covers playback.
         .overlay { if model.isCurrent { inspector } }
-        .alert("Couldn't share this photo", isPresented: Binding(get: { model.failure != nil },
+        .alert(localized("Couldn't share this photo"), isPresented: Binding(get: { model.failure != nil },
             set: { if !$0 { model.dismissFailure() } })) {
-                Button("OK") { model.dismissFailure() }
+                Button(localized("OK")) { model.dismissFailure() }
             } message: { Text(model.failure ?? "") }
     }
     private var photoContent: some View {
@@ -185,13 +185,13 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
             else if model.loading {
                 VStack(spacing: 12) {
                     ProgressView().tint(MonitorTheme.accent)
-                    Text("Preparing image…").font(MonitorTheme.font(14, weight: .medium)).foregroundStyle(MonitorTheme.muted)
+                    Text("Preparing image…", bundle: .module).font(MonitorTheme.font(14, weight: .medium)).foregroundStyle(MonitorTheme.muted)
                 }
             }
             VStack {
                 HStack(spacing: 10) {
                     Button { back() } label: { icon(.x) }
-                        .buttonStyle(.monitorTapTarget).accessibilityLabel("Back to media")
+                        .buttonStyle(.monitorTapTarget).accessibilityLabel(localized("Back to media"))
                         .accessibilityIdentifier("monitor.photo.back").disabled(model.closing)
                     Text(model.record.asset.filename).font(MonitorTheme.font(14, weight: .semibold))
                         .foregroundStyle(MonitorTheme.text).lineLimit(1)
@@ -200,24 +200,24 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
                     if exif != nil {
                         Button { infoShown.toggle() } label: { icon(.info) }
                             .buttonStyle(.monitorTapTarget)
-                            .accessibilityLabel(infoShown ? "Hide photo info" : "Show photo info")
+                            .accessibilityLabel(infoShown ? localized("Hide photo info") : localized("Show photo info"))
                             .accessibilityIdentifier("monitor.photo.info")
                     }
                     if !collection.isEmpty, model.canDelete(operations) {
-                        Button("Delete all") { model.requestDelete(operations, records: collection) }
+                        Button(localized("Delete all")) { model.requestDelete(operations, records: collection) }
                             .font(MonitorTheme.font(13, weight: .semibold)).foregroundStyle(.red)
-                            .buttonStyle(.monitorTapTarget).accessibilityLabel("Delete the whole burst series")
+                            .buttonStyle(.monitorTapTarget).accessibilityLabel(localized("Delete the whole burst series"))
                     }
                     if model.canDelete(operations) {
                         Button { model.requestDelete(operations) } label: { icon(.trash) }
-                            .buttonStyle(.monitorTapTarget).accessibilityLabel("Delete photo")
+                            .buttonStyle(.monitorTapTarget).accessibilityLabel(localized("Delete photo"))
                     }
                     if let share {
                         Button { model.share(share, sharing: sharing) } label: {
                             if model.preparingShare { ProgressView().tint(MonitorTheme.accent).frame(width: 34, height: 34) }
                             else { icon(.share) }
                         }.disabled(!model.canShare(sharing))
-                            .buttonStyle(.monitorTapTarget).accessibilityLabel("Share photo")
+                            .buttonStyle(.monitorTapTarget).accessibilityLabel(localized("Share photo"))
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 14 + windowGeometry.topControlInset)
@@ -240,7 +240,7 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
                             .foregroundStyle(model.favorite ? MonitorTheme.accent : MonitorTheme.text)
                             .frame(width: 34, height: 34).liquidGlass(in: Circle(), interactive: true)
                     }.buttonStyle(.monitorTapTarget)
-                        .accessibilityLabel(model.favorite ? "Remove from favorites" : "Add to favorites")
+                        .accessibilityLabel(model.favorite ? localized("Remove from favorites") : localized("Add to favorites"))
                     }
                     }
                 }.padding(.bottom, 18 + bottomAccessoryInset + (selectRecord != nil && collection.count > 1 ? 64 : 0))
@@ -265,7 +265,7 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
             if shootingData?.id != id {
                 ProgressView().tint(MonitorTheme.accent)
             } else if rows.isEmpty {
-                Text("No shooting data in this file").font(MonitorTheme.font(13, weight: .medium))
+                Text("No shooting data in this file", bundle: .module).font(MonitorTheme.font(13, weight: .medium))
                     .foregroundStyle(MonitorTheme.muted)
             } else {
                 ForEach(rows, id: \.title) { row in
@@ -318,10 +318,10 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .background(choice.id == model.record.asset.id ? MonitorTheme.accent.opacity(0.15) : .clear, in: Capsule())
                 }.buttonStyle(.monitorTapTarget).disabled(model.variantSwitching || !model.isCurrent)
-                    .accessibilityLabel("Show \(choice.label)")
+                    .accessibilityLabel(localized("Show \(choice.label)"))
             }
         }.padding(2).background(.black.opacity(0.35), in: Capsule())
-            .accessibilityLabel("Photo format")
+            .accessibilityLabel(localized("Photo format"))
     }
     private func icon(_ icon: MonitorIcon) -> some View {
         icon.frame(width: 34 * 0.38, height: 34 * 0.38).foregroundStyle(MonitorTheme.text)
@@ -406,7 +406,7 @@ public struct MonitorOperatorPhotoScreen<Payload: Sendable, Looks: MonitorLookPr
                     maximumZoom: MonitorPlaybackZoom.stillMaxScale,
                     enabled: model.isCurrent && !coverPresented && assist.configureTool == nil
                         && model.deleteRequestID == nil,
-                    accessibilityLabel: "Photo preview for \(model.record.asset.filename)",
+                    accessibilityLabel: localized("Photo preview for \(model.record.asset.filename)"),
                     pageSwipe: swipeTo == nil ? nil : { page($0) }) { _ in
                         Image(uiImage: displayed(picture)).resizable()
                             .scaleEffect(x: effects.mirror ? -1 : 1, y: effects.mirrorVertical ? -1 : 1)

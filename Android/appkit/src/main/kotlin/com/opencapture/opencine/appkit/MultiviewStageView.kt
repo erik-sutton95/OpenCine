@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -300,7 +301,7 @@ public fun MultiviewStage(
         }
         if (!clean) {
             ChromeButton(
-                MonitorIcon.X, "Exit Multiview", Modifier.at(layout.sessionControls),
+                MonitorIcon.X, stringResource(R.string.appkit_exit_multiview), Modifier.at(layout.sessionControls),
                 enabled = !busy && !groupBusy, feedback = actions.feedback, onClick = actions.close,
             )
             if (arrangement == MultiviewArrangement.CENTER_STAGE && readouts != null) {
@@ -362,7 +363,7 @@ private fun GuidesMenu(presentation: MultiviewStageState, feedback: () -> Unit, 
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(6.dp),
         ) {
-            Text("GUIDES", color = MonitorPalette.muted, style = MonitorTypography.text(10f, FontWeight.SemiBold),
+            Text(stringResource(R.string.appkit_guides), color = MonitorPalette.muted, style = MonitorTypography.text(10f, FontWeight.SemiBold),
                 modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp).semantics { heading() })
             MonitorGuidesMenu(
                 family = presentation.guideFamily, selected = presentation.guideRatios,
@@ -459,7 +460,7 @@ private fun LayoutPicker(
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(6.dp),
         ) {
-            Text("LAYOUT", color = MonitorPalette.muted, style = MonitorTypography.text(10f, FontWeight.SemiBold),
+            Text(stringResource(R.string.appkit_layout), color = MonitorPalette.muted, style = MonitorTypography.text(10f, FontWeight.SemiBold),
                 modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp).semantics { heading() })
             presentation.layouts.forEach { layout ->
                 val fits = presentation.fits(layout, occupied.size)
@@ -797,7 +798,7 @@ private fun AssistPalette(
             accessibilityLabel = ::title,
             accessibilityIdentifier = ::identifier,
             accessibilityValue = ::value,
-            expansionAccessibilityName = "Multiview tools", expansionAccessibilityIdentifier = "multiview.tools.expand",
+            expansionAccessibilityName = stringResource(R.string.appkit_multiview_tools), expansionAccessibilityIdentifier = "multiview.tools.expand",
             cellSize = cell, maxExpandedHeight = maxExpandedHeight,
             idOf = { it.name }, usage = presentation.toolUsage, onUsageChange = { presentation.toolUsage = it },
             onToggle = ::toggle,
@@ -825,7 +826,7 @@ private fun DisplayButton(clean: Boolean, modifier: Modifier, feedback: () -> Un
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
         Text(
-            "DISP", color = if (clean) Color.White else MonitorPalette.muted,
+            stringResource(R.string.appkit_disp), color = if (clean) Color.White else MonitorPalette.muted,
             style = MonitorTypography.text(12f, FontWeight.Bold).copy(letterSpacing = 0.4.sp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -918,17 +919,17 @@ public fun MultiviewRecordConfirmation(
                     .padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(prompt ?: if (stopping) "Stop recording?" else "Start recording?", color = MonitorPalette.text,
+                Text(prompt ?: if (stopping) stringResource(R.string.appkit_stop_recording) else stringResource(R.string.appkit_start_recording), color = MonitorPalette.text,
                     style = MonitorTypography.text(16f, FontWeight.SemiBold))
                 (single ?: "All connected cameras".takeIf { prompt == null })?.let {
                     Text(it, color = MonitorPalette.muted, style = MonitorTypography.text(13f))
                 }
                 TextButton(onClick = onConfirm, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (stopping) "Stop" else "Start",
+                    Text(if (stopping) stringResource(R.string.appkit_stop) else stringResource(R.string.appkit_start),
                         color = if (stopping) MonitorPalette.recording else MonitorPalette.accent)
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text("Cancel", color = MonitorPalette.muted)
+                    Text(stringResource(R.string.appkit_cancel), color = MonitorPalette.muted)
                 }
             }
         }
@@ -1072,7 +1073,7 @@ private fun TileView(
                     verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
                 ) {
                     MonitorIcon(MonitorIcon.PLUS, null, Modifier.size(if (compact) 24.dp else 34.dp), MonitorPalette.muted)
-                    Text("Add camera", color = MonitorPalette.muted,
+                    Text(stringResource(R.string.appkit_add_camera), color = MonitorPalette.muted,
                         style = MonitorTypography.text(if (compact) 10f else 14f, FontWeight.SemiBold))
                 }
                 if (reconnectLast != null) {
@@ -1112,7 +1113,7 @@ private fun CameraMenuHeader(tile: MultiviewTile) {
     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         Text(tile.name, style = MonitorTypography.text(14f, FontWeight.SemiBold))
         Text(tile.model, style = MonitorTypography.text(12f))
-        Text("TC ${tile.timecode ?: MultiviewTally.UNAVAILABLE}", style = MonitorTypography.readout(12f))
+        Text(stringResource(R.string.appkit_tc_x, tile.timecode ?: MultiviewTally.UNAVAILABLE), style = MonitorTypography.readout(12f))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             MonitorBatteryOutlineRow(tile.battery ?: -1, tile.charging, camera = true, tile.batteryBars, tile.batteryBarCount)
             Text(tile.storage, style = MonitorTypography.text(12f))
@@ -1265,7 +1266,7 @@ private fun TileChrome(
                     val timecode = tile.timecode ?: MultiviewTally.UNAVAILABLE
                     Text(tile.model, color = Color.White.copy(alpha = 0.7f), style = MonitorTypography.text(small),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("TC $timecode", color = Color.White, style = MonitorTypography.readout(small),
+                    Text(stringResource(R.string.appkit_tc_x, timecode), color = Color.White, style = MonitorTypography.readout(small),
                         maxLines = 1, modifier = Modifier.semantics { contentDescription = "Timecode $timecode" })
                 }
             }
@@ -1370,7 +1371,7 @@ public fun MultiviewCameraPicker(
     rows: List<MultiviewPickerRow>,
     onCancel: () -> Unit,
     onPick: (String) -> Unit,
-    searching: String = "Looking for nearby cameras…",
+    searching: String = stringResource(R.string.appkit_looking_for_nearby_cameras),
     empty: String? = null,
     footer: String? = null,
     feedback: () -> Unit = {},
@@ -1381,7 +1382,7 @@ public fun MultiviewCameraPicker(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Add camera", color = MonitorPalette.text, style = MonitorTypography.text(20f, FontWeight.SemiBold),
+            Text(stringResource(R.string.appkit_add_camera), color = MonitorPalette.text, style = MonitorTypography.text(20f, FontWeight.SemiBold),
                 modifier = Modifier.weight(1f))
             Box(
                 Modifier.heightIn(min = 44.dp).widthIn(min = 64.dp)
@@ -1389,7 +1390,7 @@ public fun MultiviewCameraPicker(
                     .semantics { role = Role.Button },
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Text("Cancel", color = MonitorPalette.accent, style = MonitorTypography.text(16f))
+                Text(stringResource(R.string.appkit_cancel), color = MonitorPalette.accent, style = MonitorTypography.text(16f))
             }
         }
         val pickerScroll = rememberScrollState()

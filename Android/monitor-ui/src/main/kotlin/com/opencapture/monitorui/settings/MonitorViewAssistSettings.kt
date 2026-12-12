@@ -1,5 +1,6 @@
 package com.opencapture.monitorui.settings
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.opencapture.monitorui.*
+import com.opencapture.monitorui.R
 import com.opencapture.opencine.media.MonitorCrushClipCompensation
 import com.opencapture.opencine.media.MonitorTrafficLightsDisplay
 import com.opencapture.opencine.media.MonitorZebraMidtoneTarget
@@ -228,7 +230,7 @@ private fun AssistSettingsCard(section: MonitorAssistSettingsSection): Unit {
         else -> error("No settings menu for ${section.tool}")
     }
     Column(Modifier.testTag("settings.assist.$tag")) {
-        MonitorSettingsRowCard(title = if (section.tool == MonitorAssistTool.PARADE) "Parade" else section.tool.title,
+        MonitorSettingsRowCard(title = if (section.tool == MonitorAssistTool.PARADE) stringResource(R.string.monitor_parade) else section.tool.title,
             onReset = section.reset) { section.Menu() }
     }
 }

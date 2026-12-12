@@ -5,8 +5,8 @@ import Foundation
 public enum MonitorSettingsCopy {
     public static let keepScreenAwake =
         "Keeps the screen awake while this app is active. Turn off to use the device's normal auto-lock setting. The system may still dim the screen when the device is hot."
-    public static let haptics = "Short confirmation pulses for switches, settings and controls."
-    public static let hdrDisplay = "Show the native monitor in HDR when the display supports it."
+    public static let haptics = localized("Short confirmation pulses for switches, settings and controls.")
+    public static let hdrDisplay = localized("Show the native monitor in HDR when the display supports it.")
     /// The REC border switch's help (Settings > Display). Kotlin twin: `MonitorSettingsCopy.recordingBorder`.
     public static let recordingBorder =
         "A red frame around the screen while the camera records, readable from across the set. Display only."
@@ -54,8 +54,8 @@ public enum MonitorSettingsCopy {
     }
     public static let shareThisFeed =
         "Watching devices join this camera’s Wi-Fi, then receive the shared picture from this phone."
-    public static let broadcastPriority = "Steadier picture uses more delay when the radio is busy."
-    public static let watcherPasscode = "Watchers enter this once. Leave empty for an open feed."
+    public static let broadcastPriority = localized("Steadier picture uses more delay when the radio is busy.")
+    public static let watcherPasscode = localized("Watchers enter this once. Leave empty for an open feed.")
     public static let controlRequests =
         "A watcher can ask to record, focus, and change exposure. You grant or deny on this phone."
 
@@ -92,11 +92,11 @@ public enum MonitorSettingsCopy {
 
     /// The account sign-in consent on the camera's Wi-Fi (A2-23): signing in hops to the internet
     /// through the app's one internet hop, then reconnects the camera.
-    public static let accountConsentTitle = "Leave camera Wi\u{2011}Fi to sign in?"
+    public static let accountConsentTitle = localized("Leave camera Wi\u{2011}Fi to sign in?")
     public static func accountConsentMessage(service: String) -> String {
         "We'll hop to home Wi\u{2011}Fi or cellular so you can sign in to \(service), then reconnect to the camera automatically."
     }
-    public static let accountConsentAction = "Sign in"
+    public static let accountConsentAction = localized("Sign in")
     /// Asked before a Settings browser link leaves the camera's Wi-Fi (A2-22).
     public static func browserConfirmation(title: String, app: String) -> String {
         "To open \(title), \(app) will disconnect from the camera's Wi-Fi and switch to cellular or another internet-connected Wi-Fi network. You can reconnect to the camera after you finish."

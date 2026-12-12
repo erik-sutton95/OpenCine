@@ -70,7 +70,7 @@
         public var appliesLUTExposure: Bool { sourceTransfer != nil }
         public func statusLabel(enabled: Bool) -> String {
             if liveIsPhoto, enabled, lutSelection == .auto || lutSelection == .officialAuto {
-                return "Auto · Rec.709"
+                return localized("Auto · Rec.709")
             }
             return LUTResolver.statusLabel(
                 enabled: enabled, selection: lutSelection, source: resolvedSource())

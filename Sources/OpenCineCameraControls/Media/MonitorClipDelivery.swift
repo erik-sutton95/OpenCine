@@ -107,8 +107,8 @@ public enum MonitorClipDeliveryError: LocalizedError {
     case noLook
     public var errorDescription: String? {
         switch self {
-        case .notCached(let name): "\(name) isn't fully cached yet."
-        case .noLook: "Turn on a LUT before baking one into the file."
+        case .notCached(let name): localized("\(name) isn't fully cached yet.")
+        case .noLook: localized("Turn on a LUT before baking one into the file.")
         }
     }
 }

@@ -4,22 +4,22 @@ import OpenCineCore
 
 /// Operator copy for exposure and white balance presets. Kotlin twin: `CameraSettingsPresetCopy`.
 public enum CameraSettingsPresetCopy {
-    public static let title = "Camera presets"
+    public static let title = localized("Camera presets")
     public static let help =
         "Save this camera's exposure and white balance, then recall them later. A recall sets only what the connected camera offers."
-    public static let connectFirst = "Connect a camera to save or recall its presets."
+    public static let connectFirst = localized("Connect a camera to save or recall its presets.")
     public static let nothingToSave =
         "This camera reports no exposure or white balance it can set right now."
-    public static let empty = "No presets saved for this camera model yet."
+    public static let empty = localized("No presets saved for this camera model yet.")
 
     public static func title(_ key: SettingKey) -> String {
         switch key {
-        case .iso: "ISO"
-        case .shutter: "Shutter"
-        case .aperture: "Aperture"
-        case .exposureCompensation: "EV"
-        case .whiteBalance: "White balance"
-        case .whiteBalanceTint: "Tint"
+        case .iso: localized("ISO")
+        case .shutter: localized("Shutter")
+        case .aperture: localized("Aperture")
+        case .exposureCompensation: localized("EV")
+        case .whiteBalance: localized("White balance")
+        case .whiteBalanceTint: localized("Tint")
         default: key.rawValue
         }
     }
@@ -36,10 +36,10 @@ public enum CameraSettingsPresetCopy {
     public static func summary(_ preset: CameraSettingsPreset) -> String {
         preset.values.map { value in
             switch value.key {
-            case .iso: "ISO \(Self.value(value))"
-            case .exposureCompensation: "EV \(Self.value(value))"
-            case .whiteBalance: "WB \(Self.value(value))"
-            case .whiteBalanceTint: "Tint \(Self.value(value))"
+            case .iso: localized("ISO \(Self.value(value))")
+            case .exposureCompensation: localized("EV \(Self.value(value))")
+            case .whiteBalance: localized("WB \(Self.value(value))")
+            case .whiteBalanceTint: localized("Tint \(Self.value(value))")
             default: Self.value(value)
             }
         }.joined(separator: " · ")
@@ -47,27 +47,27 @@ public enum CameraSettingsPresetCopy {
 
     public static func skip(_ skip: CameraSettingsPresetSkip) -> String {
         switch skip {
-        case .unsupported: "not offered by this camera"
-        case .readOnly: "read-only on this camera"
-        case .outOfDomain: "value not offered by this camera"
-        case .unavailable(.mode): "not available in this mode"
-        case .unavailable(.recordingActive): "not available while recording"
-        case .unavailable(.otherSetting(let key)): "needs \(title(key)) first"
-        case .unavailable: "not available right now"
+        case .unsupported: localized("not offered by this camera")
+        case .readOnly: localized("read-only on this camera")
+        case .outOfDomain: localized("value not offered by this camera")
+        case .unavailable(.mode): localized("not available in this mode")
+        case .unavailable(.recordingActive): localized("not available while recording")
+        case .unavailable(.otherSetting(let key)): localized("needs \(title(key)) first")
+        case .unavailable: localized("not available right now")
         }
     }
 
     public static func failure(_ stage: CommandStage) -> String {
         switch stage {
-        case .rejected(.cameraRefused): "refused by the camera"
-        case .rejected(.sessionClosed), .rejected(.notConnected), .rejected(.wrongSession): "camera not connected"
-        case .rejected(.noAuthority), .rejected(.authorityExpired): "no control of the camera"
-        case .rejected: "not sent"
-        case .failed(.notApplied): "not applied by the camera"
-        case .failed(.superseded): "replaced by a newer change"
-        case .failed(.notSent): "not sent"
-        case .outcomeUnknown: "link dropped before it confirmed"
-        default: "not confirmed by the camera"
+        case .rejected(.cameraRefused): localized("refused by the camera")
+        case .rejected(.sessionClosed), .rejected(.notConnected), .rejected(.wrongSession): localized("camera not connected")
+        case .rejected(.noAuthority), .rejected(.authorityExpired): localized("no control of the camera")
+        case .rejected: localized("not sent")
+        case .failed(.notApplied): localized("not applied by the camera")
+        case .failed(.superseded): localized("replaced by a newer change")
+        case .failed(.notSent): localized("not sent")
+        case .outcomeUnknown: localized("link dropped before it confirmed")
+        default: localized("not confirmed by the camera")
         }
     }
 

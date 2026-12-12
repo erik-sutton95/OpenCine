@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -132,7 +133,7 @@ fun MediaCategoryTab(tab: MediaLibraryTab, active: Boolean, fill: Boolean = fals
         }
     MonitorTab(active, { haptics.selection(); onClick() }, Modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier),
         vertical = fill, separator = tab != MediaLibraryTab.entries.first(),
-        accessibilityLabel = "Show $label media") {
+        accessibilityLabel = stringResource(R.string.controls_show_x_media, label)) {
         Row(Modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // iOS category tabs carry no glyph.
@@ -193,7 +194,7 @@ fun MediaCacheBar(filename: String, progress: Double, rate: String? = null) {
         com.opencapture.monitorui.MonitorMediaProgressTrack(progress.toFloat(), trackWidth = 120.dp,
             modifier = Modifier.semantics { stateDescription = caption })
         Text(
-            "CACHING $filename $caption",
+            stringResource(R.string.controls_caching_x_x, filename, caption),
             color = LiveDesign.muted,
             fontSize = 10.sp,
             fontFamily = MonitorTypography.fontFamily,
@@ -243,7 +244,7 @@ fun MediaEmptyState(listing: Boolean, subtitle: String, title: String? = null, r
             style = LiveType.ui(12f),
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
-        if (retry != null) Text("Retry", color = LiveDesign.accent, style = LiveType.ui(13f, FontWeight.SemiBold),
+        if (retry != null) Text(stringResource(R.string.controls_retry), color = LiveDesign.accent, style = LiveType.ui(13f, FontWeight.SemiBold),
             modifier = Modifier.chromeClickable(onClick = retry).padding(horizontal = 16.dp, vertical = 8.dp))
     }
 }
@@ -256,10 +257,10 @@ fun MediaListingState(listed: Int) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         CircularProgressIndicator(color = LiveDesign.muted)
-        Text("Listing clips on camera…", color = LiveDesign.muted, style = LiveType.ui(15f, FontWeight.Medium), modifier = Modifier.padding(top = 12.dp))
+        Text(stringResource(R.string.controls_listing_clips_on_camera), color = LiveDesign.muted, style = LiveType.ui(15f, FontWeight.Medium), modifier = Modifier.padding(top = 12.dp))
         Text(
-            if (listed == 0) "Querying card storage…"
-            else "$listed clip${if (listed == 1) "" else "s"} found so far",
+            if (listed == 0) stringResource(R.string.controls_querying_card_storage)
+            else stringResource(R.string.controls_x_clip_x_found_so_far, listed, if (listed == 1) "" else "s"),
             color = LiveDesign.faint,
             style = LiveType.ui(12f),
         )
@@ -331,14 +332,14 @@ fun MediaFilterPopup(
                 Column(Modifier.padding(top = 72.dp, start = 20.dp, end = 20.dp).widthIn(max = 400.dp).fillMaxWidth()
                     .mediaPanelGlass(MediaCornerShape).chromeClickable(onClick = {}).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Filters", style = LiveType.ui(16f, FontWeight.SemiBold), color = LiveDesign.text)
+                    Text(stringResource(R.string.controls_filters), style = LiveType.ui(16f, FontWeight.SemiBold), color = LiveDesign.text)
                     val scroll = rememberScrollState()
                     Column(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 290.dp).verticalScroll(scroll)) { form() }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Clear all", style = LiveType.ui(13f, FontWeight.Medium),
+                        Text(stringResource(R.string.controls_clear_all), style = LiveType.ui(13f, FontWeight.Medium),
                             color = if (hasActiveFilters) LiveDesign.accent else LiveDesign.faint,
                             modifier = Modifier.chromeClickable(enabled = hasActiveFilters, onClick = onClear))
-                        Text("Done", style = LiveType.ui(13f, FontWeight.SemiBold), color = LiveDesign.accent,
+                        Text(stringResource(R.string.controls_done), style = LiveType.ui(13f, FontWeight.SemiBold), color = LiveDesign.accent,
                             modifier = Modifier.chromeClickable(onClick = onClose))
                     }
                 }
@@ -378,7 +379,7 @@ fun MediaFilterPopup(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "FILTER",
+                    stringResource(R.string.controls_filter),
                     color = LiveDesign.muted,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -407,12 +408,12 @@ fun MediaFilterPopup(
                                 edit.commit(key)
                             }
                             edit.cancel(); pickingDate = null
-                        }) { Text("Done") }
+                        }) { Text(stringResource(R.string.controls_done)) }
                     },
                     dismissButton = {
                         TextButton(onClick = {
                             edit.commit(null); edit.cancel(); pickingDate = null
-                        }) { Text("Clear") }
+                        }) { Text(stringResource(R.string.controls_clear)) }
                     },
                 ) {
                     DatePicker(pickerState)
@@ -591,11 +592,11 @@ fun MediaLibraryPage(
                 modifier = Modifier.windowInsetsPadding(safe).padding(horizontal = 12.dp, vertical = 10.dp),
                 navigationWidth = 206f,
                 back = close?.let { onClose ->
-                    { MonitorChromeButton(MonitorIcon.CHEVRON_LEFT, "Back", Modifier.testTag("monitor.page.back"),
+                    { MonitorChromeButton(MonitorIcon.CHEVRON_LEFT, stringResource(R.string.controls_back), Modifier.testTag("monitor.page.back"),
                         onClick = onClose) }
                 },
                 heading = {
-                    com.opencapture.monitorui.MonitorPageHeading("Media", state.cameraName)
+                    com.opencapture.monitorui.MonitorPageHeading(stringResource(R.string.controls_media), state.cameraName)
                 },
                 navigation = { compact ->
                     Column(

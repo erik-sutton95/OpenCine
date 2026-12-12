@@ -44,9 +44,9 @@ public struct MonitorSupportSettings: View {
     public init(automaticReports: Binding<Bool>? = nil, available: Bool = false,
         automaticHelp: String = "", unavailableHelp: String = "", status: MonitorReportStatus? = nil,
         discard: (() -> Void)? = nil, feedback: @escaping () -> Void = {},
-        reportTitle: String = "Report a problem",
-        reportHelp: String = "Tell us what happened in the app. Choose whether to include technical details and an email for a reply.",
-        reportActionTitle: String = "Open", actions: [MonitorSupportAction] = [],
+        reportTitle: String = localized("Report a problem"),
+        reportHelp: String = localized("Tell us what happened in the app. Choose whether to include technical details and an email for a reply."),
+        reportActionTitle: String = localized("Open"), actions: [MonitorSupportAction] = [],
         report: @escaping () -> Void, privacy: (() -> Void)? = nil) {
         self.automaticReports = automaticReports; self.available = available
         self.automaticHelp = automaticHelp; self.unavailableHelp = unavailableHelp
@@ -56,7 +56,7 @@ public struct MonitorSupportSettings: View {
         self.reportActionTitle = reportActionTitle; self.actions = actions
     }
     public var body: some View {
-        MonitorSettingsRowCard(title: "Help & Feedback") {
+        MonitorSettingsRowCard(title: localized("Help & Feedback")) {
             MonitorSettingsInlineRow(title: reportTitle, help: reportHelp,
                 showTopDivider: false) {
                 MonitorSettingsActionPill(title: reportActionTitle, action: report)
@@ -72,36 +72,36 @@ public struct MonitorSupportSettings: View {
                 }
             }
             if let status {
-                MonitorSettingsInlineRow(title: "Report status", help: status.detail) {
+                MonitorSettingsInlineRow(title: localized("Report status"), help: status.detail) {
                     MonitorSettingsValueText(value: status.label)
                 }
                 if let id = status.id {
-                    MonitorSettingsInlineRow(title: "Report ID", help: "Use this ID if you follow up.") {
+                    MonitorSettingsInlineRow(title: localized("Report ID"), help: localized("Use this ID if you follow up.")) {
                         MonitorSettingsValueText(value: id)
                     }
                 }
                 if let discard {
-                    MonitorSettingsInlineRow(title: "Queued report", help: "Remove the unsent report from this phone.") {
-                        MonitorSettingsActionPill(title: "Discard", action: discard)
+                    MonitorSettingsInlineRow(title: localized("Queued report"), help: localized("Remove the unsent report from this phone.")) {
+                        MonitorSettingsActionPill(title: localized("Discard"), action: discard)
                     }
                 }
             }
             if let automaticReports {
                 if available {
-                    MonitorSettingsSwitchInlineRow(title: "Automatic error reports", help: automaticHelp,
+                    MonitorSettingsSwitchInlineRow(title: localized("Automatic error reports"), help: automaticHelp,
                         isOn: automaticReports.wrappedValue, feedback: feedback) {
                             automaticReports.wrappedValue.toggle()
                         }
                 } else {
-                    MonitorSettingsInlineRow(title: "Automatic error reports", help: unavailableHelp) {
-                        MonitorSettingsValueText(value: "Off")
+                    MonitorSettingsInlineRow(title: localized("Automatic error reports"), help: unavailableHelp) {
+                        MonitorSettingsValueText(value: localized("Off"))
                     }
                 }
             }
             if let privacy {
-                MonitorSettingsInlineRow(title: "Reporting Privacy",
-                    help: "What reports contain, retention, and how to request deletion.") {
-                    MonitorSettingsActionPill(title: "Read", action: privacy)
+                MonitorSettingsInlineRow(title: localized("Reporting Privacy"),
+                    help: localized("What reports contain, retention, and how to request deletion.")) {
+                    MonitorSettingsActionPill(title: localized("Read"), action: privacy)
                 }
             }
         }
@@ -123,8 +123,8 @@ public struct MonitorDiagnosticSettings: View {
             Button { expanded.toggle() } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Diagnostic options").font(MonitorTheme.font(13, weight: .semibold))
-                        Text("Save or remove reports on this phone").font(MonitorTheme.font(11.5))
+                        Text("Diagnostic options", bundle: .module).font(MonitorTheme.font(13, weight: .semibold))
+                        Text("Save or remove reports on this phone", bundle: .module).font(MonitorTheme.font(11.5))
                             .foregroundStyle(MonitorTheme.muted)
                     }
                     Spacer()
@@ -135,13 +135,13 @@ public struct MonitorDiagnosticSettings: View {
             }
             .buttonStyle(.plain).foregroundStyle(MonitorTheme.text)
             .accessibilityIdentifier("support.diagnostics.disclosure")
-            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            .accessibilityValue(expanded ? localized("Expanded") : localized("Collapsed"))
             if expanded {
-                MonitorSettingsInlineRow(title: "Save diagnostic report", help: "Keep a copy or share it with support.") {
-                    MonitorSettingsActionPill(title: "Save", action: save)
+                MonitorSettingsInlineRow(title: localized("Save diagnostic report"), help: localized("Keep a copy or share it with support.")) {
+                    MonitorSettingsActionPill(title: localized("Save"), action: save)
                 }
-                MonitorSettingsInlineRow(title: "Delete saved feed reports", help: deleteHelp) {
-                    MonitorSettingsActionPill(title: "Delete", action: delete)
+                MonitorSettingsInlineRow(title: localized("Delete saved feed reports"), help: deleteHelp) {
+                    MonitorSettingsActionPill(title: localized("Delete"), action: delete)
                 }
             }
         }

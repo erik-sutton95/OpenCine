@@ -268,11 +268,11 @@
                         storage.onToggle)
                 }
                 if empty {
-                    Text("Nothing in this tab to filter by.")
+                    Text("Nothing in this tab to filter by.", bundle: .module)
                         .font(MonitorTheme.font(11)).foregroundStyle(MonitorTheme.faint)
                 }
                 if showsInlineClear && active {
-                    Button("Clear all filters", action: onClear)
+                    Button(localized("Clear all filters"), action: onClear)
                         .font(MonitorTheme.font(11, weight: .semibold))
                         .foregroundStyle(MonitorTheme.accent)
                         .accessibilityIdentifier("monitor.media.filter.clear")
@@ -288,12 +288,12 @@
                         session.options, Set(session.selectedId.map { [$0] } ?? []),
                         group: "session", session.onSelect)
                     choiceGrid(
-                        [.init(id: MonitorMediaSessionChoices.followLatestID, label: "FOLLOW LATEST")],
+                        [.init(id: MonitorMediaSessionChoices.followLatestID, label: localized("FOLLOW LATEST"))],
                         session.followsLatest ? [MonitorMediaSessionChoices.followLatestID] : [],
                         group: "session"
                     ) { _ in session.onToggleFollowLatest() }
                     if let onNewSession = session.onNewSession {
-                        Button("Start new session", action: onNewSession)
+                        Button(localized("Start new session"), action: onNewSession)
                             .font(MonitorTheme.font(11, weight: .semibold))
                             .foregroundStyle(MonitorTheme.accent)
                             .accessibilityIdentifier("monitor.media.filter.session.new")
@@ -302,11 +302,29 @@
             }
         }
 
+        /// The words shown for a section or date field. Its English `title` stays its identifier.
+        private static func heading(_ title: String) -> String {
+            switch title {
+            case "FORMAT": localized("FORMAT")
+            case "RESOLUTION": localized("RESOLUTION")
+            case "SIZE": localized("SIZE")
+            case "SHAPE": localized("SHAPE")
+            case "DATE": localized("DATE")
+            case "RATING": localized("RATING")
+            case "COLOUR": localized("COLOUR")
+            case "STORAGE": localized("STORAGE")
+            case "SESSION": localized("SESSION")
+            case "Start": localized("Start")
+            case "End": localized("End")
+            default: title
+            }
+        }
+
         private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content)
             -> some View
         {
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(MonitorTheme.font(9, weight: .bold)).foregroundStyle(
+                Text(Self.heading(title)).font(MonitorTheme.font(9, weight: .bold)).foregroundStyle(
                     MonitorTheme.muted)
                 content()
             }
@@ -402,15 +420,15 @@
             -> some View
         {
             Button(action: action) {
-                Text(label ?? title)
+                Text(label ?? Self.heading(title))
                     .font(MonitorTheme.font(10.5, weight: .semibold))
                     .foregroundStyle(label == nil ? MonitorTheme.muted : MonitorTheme.text)
                     .frame(maxWidth: .infinity, minHeight: 34)
                     .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 9))
             }
             .buttonStyle(MonitorButtonStyle())
-            .accessibilityLabel(title)
-            .accessibilityValue(label ?? "Any")
+            .accessibilityLabel(Self.heading(title))
+            .accessibilityValue(label ?? localized("Any"))
             .accessibilityIdentifier("monitor.media.filter.\(title.lowercased())")
         }
     }

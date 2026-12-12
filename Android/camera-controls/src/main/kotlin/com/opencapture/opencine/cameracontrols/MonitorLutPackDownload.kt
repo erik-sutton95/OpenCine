@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -211,11 +212,11 @@ public fun MonitorLutPackDownloadScreen(
                     }
                 },
                 onFailed = { phase = PackPhase.Failed(it) })
-            PackPhase.Downloading -> PackStatusPage(copy.downloading, null, progress, null, "Cancel" to onClose)
-            PackPhase.Importing -> PackStatusPage(copy.importing, null, null, null, "Cancel" to onClose)
-            is PackPhase.Success -> PackStatusPage(copy.success(current.count), copy.successDetail, null, "Done" to onClose)
+            PackPhase.Downloading -> PackStatusPage(copy.downloading, null, progress, null, stringResource(R.string.controls_cancel) to onClose)
+            PackPhase.Importing -> PackStatusPage(copy.importing, null, null, null, stringResource(R.string.controls_cancel) to onClose)
+            is PackPhase.Success -> PackStatusPage(copy.success(current.count), copy.successDetail, null, stringResource(R.string.controls_done) to onClose)
             is PackPhase.Failed -> PackStatusPage(copy.failedTitle, current.message, null,
-                "Retry" to { phase = PackPhase.Gateway; progress = 0f }, closeLabel to onClose)
+                stringResource(R.string.controls_retry) to { phase = PackPhase.Gateway; progress = 0f }, closeLabel to onClose)
         }
         // Above the web view so the close button always receives taps.
         MonitorActionButton(closeLabel,

@@ -32,7 +32,7 @@ public struct StationNetworkRows: Equatable, Sendable {
     /// the operator types the network's name.
     public static func emptyNote(host: HostDevice, locationDenied: Bool) -> String {
         host.isComputer && locationDenied
-            ? "Allow Location for this module in System Settings to show the Mac’s Wi-Fi."
-            : "Type the name of the Wi-Fi the cameras should join."
+            ? localized("Allow Location for this module in System Settings to show the Mac’s Wi-Fi.")
+            : localized("Type the name of the Wi-Fi the cameras should join.")
     }
 }

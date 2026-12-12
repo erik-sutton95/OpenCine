@@ -46,7 +46,7 @@ public struct MonitorScopeOverlay<Looks: MonitorLookProvider>: View {
         let options = stores.waveform.options
         let size = MonitorScopePanelPlacement.size(WaveformAssist.panelSize(scale: stores.waveform.presentationScale(in: canvas)),
             canvas: canvas, clearance: clearance)
-        let plot = MonitorScopePanelPlate(title: "Wave", chip: options.mode.rawValue.uppercased(), size: size,
+        let plot = MonitorScopePanelPlate(title: localized("Wave"), chip: options.mode.rawValue.uppercased(), size: size,
             opacity: assist.scopeOpacity.fraction) {
             MonitorScopeBundleContent(read: readBundle) { bundle in
                 MonitorWaveformScopePlot(samples: bundle.samples, trail: bundle.trailSamples,
@@ -55,7 +55,7 @@ public struct MonitorScopeOverlay<Looks: MonitorLookProvider>: View {
                     revision: bundle.revision, intensity: WaveformAssist.intensity(options.brightness),
                     guides: options.guides, size: size, configureDisplay: configureDisplay)
             }
-        }.accessibilityLabel(options.mode == .rgb ? "RGB waveform" : "Luma waveform")
+        }.accessibilityLabel(options.mode == .rgb ? localized("RGB waveform") : localized("Luma waveform"))
         if hasCanvas {
             WaveformAssist.overlay(stores: stores, haptics: haptics, canvas: canvas, feed: feed,
                 chromeClearance: clearance, onOpenOptions: { WaveformAssist.presentOptions(anchor: $0, assist: assist) }) { plot }
@@ -65,7 +65,7 @@ public struct MonitorScopeOverlay<Looks: MonitorLookProvider>: View {
         let options = stores.parade.options
         let size = MonitorScopePanelPlacement.size(ParadeAssist.panelSize(scale: stores.parade.presentationScale(in: canvas)),
             canvas: canvas, clearance: clearance)
-        let plot = MonitorScopePanelPlate(title: "Parade", chip: ParadeAssist.chip(options.mode), size: size,
+        let plot = MonitorScopePanelPlate(title: localized("Parade"), chip: ParadeAssist.chip(options.mode), size: size,
             opacity: assist.scopeOpacity.fraction) {
             MonitorScopeBundleContent(read: readBundle) { bundle in
                 MonitorWaveformScopePlot(samples: bundle.samples, trail: bundle.trailSamples,
@@ -90,7 +90,7 @@ public struct MonitorScopeOverlay<Looks: MonitorLookProvider>: View {
                     axis: bundle.levelAxis ?? ScopeLevelAxis(transfer: bundle.transfer, clipByte: bundle.clipByte),
                     guides: options.guides)
             }
-        }.accessibilityLabel("RGB histogram, scale 0 to 100")
+        }.accessibilityLabel(localized("RGB histogram, scale 0 to 100"))
         if hasCanvas { HistogramAssist.overlay(stores: stores, canvas: canvas, feed: feed, chromeClearance: clearance) { plot } }
         else { plot }
     }
@@ -98,14 +98,14 @@ public struct MonitorScopeOverlay<Looks: MonitorLookProvider>: View {
         let options = stores.vectorscope.options
         let size = MonitorScopePanelPlacement.size(VectorscopeAssist.panelSize(scale: stores.vectorscope.presentationScale(in: canvas)),
             canvas: canvas, clearance: clearance)
-        let plot = MonitorScopePanelPlate(title: "Vector", chip: VectorscopeAssist.chip(zoom: options.zoom), size: size,
+        let plot = MonitorScopePanelPlate(title: localized("Vector"), chip: VectorscopeAssist.chip(zoom: options.zoom), size: size,
             opacity: assist.scopeOpacity.fraction) {
             MonitorScopeBundleContent(read: readBundle) { bundle in
                 MonitorVectorscopeScopePlot(points: bundle.vectorscopePoints, trail: bundle.trailVectorscopePoints,
                     zoom: options.zoom, brightness: options.brightness, revision: bundle.revision,
                     configureDisplay: configureDisplay)
             }
-        }.accessibilityLabel("Vectorscope")
+        }.accessibilityLabel(localized("Vectorscope"))
         if hasCanvas { VectorscopeAssist.overlay(stores: stores, canvas: canvas, feed: feed, chromeClearance: clearance) { plot } }
         else { plot }
     }

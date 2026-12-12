@@ -240,11 +240,11 @@
 
         /// The shutter panel's subtitle: the tabs, or what the camera really makes for the held angle.
         func shutterPanelSubtitle(selection: MonitorCaptureSelection) -> String {
-            if cameraStatus.isPhoto { return "Speed" }
+            if cameraStatus.isPhoto { return localized("Speed") }
             guard shutterUsesAngle, let achieved = shutterAngleReadout(selection: selection).achieved else {
-                return "Angle · speed"
+                return localized("Angle · speed")
             }
-            return "Angle · actual \(achieved)"
+            return localized("Angle · actual \(achieved)")
         }
 
         /// Compatibility for existing hosts; migrated composition supplies routing explicitly.

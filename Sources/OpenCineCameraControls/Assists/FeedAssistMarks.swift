@@ -16,7 +16,7 @@
         public let onBoundary: ((Double) -> Void)?
         /// A drag or adjustment finished, so the host can save the boundary.
         public let onBoundaryEnded: (() -> Void)?
-        public init(vertical: Bool, originalLabel: String = "LOG", processedLabel: String = "LUT",
+        public init(vertical: Bool, originalLabel: String = localized("LOG"), processedLabel: String = localized("LUT"),
             boundary: Double = MonitorSplitComparison.centered, onBoundary: ((Double) -> Void)? = nil,
             onBoundaryEnded: (() -> Void)? = nil) {
             self.vertical = vertical; self.originalLabel = originalLabel; self.processedLabel = processedLabel
@@ -25,7 +25,7 @@
 
         /// The assist's split with a draggable line that writes and saves its boundary.
         @MainActor public static func dragging<Looks: MonitorLookProvider>(_ assist: MonitorAssistState<Looks>,
-            originalLabel: String = "LOG", processedLabel: String = "LUT") -> Self {
+            originalLabel: String = localized("LOG"), processedLabel: String = localized("LUT")) -> Self {
             .init(vertical: assist.splitVertical, originalLabel: originalLabel, processedLabel: processedLabel,
                 boundary: assist.splitBoundary, onBoundary: { assist.splitBoundary = $0 },
                 onBoundaryEnded: { assist.persist() })

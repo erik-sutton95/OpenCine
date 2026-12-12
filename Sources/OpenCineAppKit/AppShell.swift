@@ -11,7 +11,7 @@
         /// How nearby cameras are found, under NEARBY ("announcing over Bluetooth").
         public var nearbyNote: String
 
-        public init(name: String, nearbyNote: String = "announcing over Bluetooth") {
+        public init(name: String, nearbyNote: String = localized("announcing over Bluetooth")) {
             self.name = name
             self.nearbyNote = nearbyNote
         }

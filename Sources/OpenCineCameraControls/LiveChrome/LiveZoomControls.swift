@@ -42,7 +42,7 @@
         public static let focusBoxSideFraction: CGFloat = 0.14
         /// Room around the focus box that still counts as pressing it.
         public static let focusBoxHitMargin: CGFloat = 14
-        public static let focusLockedNote = "Focus box locked. Long-press it to unlock."
+        public static let focusLockedNote = localized("Focus box locked. Long-press it to unlock.")
 
         /// Whether `location` (well coordinates) presses the tap-focus box at camera point `focus`.
         public static func hitsFocusBox(
@@ -350,7 +350,7 @@
                     Self.playAELockHaptic()
                     UIAccessibility.post(
                         notification: .announcement,
-                        argument: host.focusBoxLocked ? "Focus box locked" : "Focus box unlocked")
+                        argument: host.focusBoxLocked ? localized("Focus box locked") : localized("Focus box unlocked"))
                     return
                 }
                 guard host.canLockAutoExposure else { return }
@@ -475,20 +475,20 @@
             .accessibilityAction { cycle() }
             .accessibilityActions {
                 if !tapStops.doubleTap.isEmpty {
-                    Button("Extended zoom") { cycle(extended: true) }
+                    Button(localized("Extended zoom")) { cycle(extended: true) }
                 }
-                Button("Continuous zoom") { if !interfaceLocked { onOpenDial?() } }
+                Button(localized("Continuous zoom")) { if !interfaceLocked { onOpenDial?() } }
             }
             .opacity(interfaceLocked || zoomBlockedWhileRecording ? 0.4 : 1)
             .allowsHitTesting(!interfaceLocked)
             .disabled(interfaceLocked)
             .accessibilityLabel(
-                isDigitalCrop ? "Zoom \(title), digital crop" : "Zoom \(title)"
+                isDigitalCrop ? localized("Zoom \(title), digital crop") : localized("Zoom \(title)")
             )
             .accessibilityHint(
                 tapStops.doubleTap.isEmpty
-                    ? "Tap cycles camera zoom stops. Hold opens the continuous zoom dial."
-                    : "Tap cycles 1 and 3 times. Double tap cycles 6 and 12 times. Hold opens the continuous zoom dial."
+                    ? localized("Tap cycles camera zoom stops. Hold opens the continuous zoom dial.")
+                    : localized("Tap cycles 1 and 3 times. Double tap cycles 6 and 12 times. Hold opens the continuous zoom dial.")
             )
             .accessibilityIdentifier("monitor.system.zoom")
             .sensoryFeedback(trigger: snapTick) { _, _ in host.hapticsEnabled ? .impact(weight: .medium) : nil }

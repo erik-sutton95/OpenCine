@@ -110,12 +110,12 @@
 
         static func title(_ kind: MonitorDesktopStatus.Chip.Kind) -> String {
             switch kind {
-            case .link: "Live link"
-            case .battery: "Camera battery"
-            case .card: "Storage remaining"
-            case .format: "Recording format"
-            case .logProfile: "Color mode"
-            case .mode: "Shooting mode"
+            case .link: localized("Live link")
+            case .battery: localized("Camera battery")
+            case .card: localized("Storage remaining")
+            case .format: localized("Recording format")
+            case .logProfile: localized("Color mode")
+            case .mode: localized("Shooting mode")
             }
         }
 

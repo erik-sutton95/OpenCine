@@ -20,13 +20,13 @@
     public enum ZebraAssist {
         /// Reference monitor `zebraRows` / `SettingsSegmented` labels.
         public static let unitOptions = ["0-255", "IRE"]
-        public static let unitsTitle = "Units"
+        public static let unitsTitle = localized("Units")
         public static let unitsHelp =
             "Switch between native 0-255 encoded codes and a 0-100 monitoring IRE scale."
-        public static let highlightTitle = "Highlight"
+        public static let highlightTitle = localized("Highlight")
         public static let highlightHelp =
             "High zebra warns when bright detail approaches clipping after the active log curve is compensated."
-        public static let midtoneTitle = "Midtone"
+        public static let midtoneTitle = localized("Midtone")
         public static let midtoneHelp =
             "Midtone zebra gives a curve-compensated reference band for faces or key subject exposure."
 
@@ -48,7 +48,7 @@
             public var editorLabel: String {
                 switch self {
                 case .native: "0-255"
-                case .ire: "IRE"
+                case .ire: localized("IRE")
                 }
             }
 

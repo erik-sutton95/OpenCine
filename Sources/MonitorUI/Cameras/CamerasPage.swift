@@ -37,7 +37,7 @@
 
         public init(
             brandName: String, paired: [CameraListItem], nearby: [CameraListItem],
-            nearbyNote: String = "announcing over Bluetooth", scanning: Bool, busy: Bool,
+            nearbyNote: String = localized("announcing over Bluetooth"), scanning: Bool, busy: Bool,
             safeArea: EdgeInsets = EdgeInsets(), status: CamerasPageStatus? = nil,
             onConnect: @escaping (String) -> Void, onPair: @escaping (String?) -> Void,
             onCancel: @escaping () -> Void, onMedia: @escaping () -> Void,
@@ -96,18 +96,18 @@
                     ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 14) {
                             cameraGroup(
-                                "PAIRED", note: "tap to reconnect", items: paired, saved: true,
+                                localized("PAIRED"), note: localized("tap to reconnect"), items: paired, saved: true,
                                 tablet: tablet)
                             if !nearby.isEmpty {
                                 cameraGroup(
-                                    "NEARBY", note: nearbyNote, items: nearby,
+                                    localized("NEARBY"), note: nearbyNote, items: nearby,
                                     saved: false, tablet: tablet)
                             }
                             if paired.isEmpty && nearby.isEmpty {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text("No cameras saved yet").font(
+                                    Text("No cameras saved yet", bundle: .module).font(
                                         MonitorTheme.font(15, weight: .semibold))
-                                    Text("Pair a new camera to start monitoring.")
+                                    Text("Pair a new camera to start monitoring.", bundle: .module)
                                         .font(MonitorTheme.font(12)).foregroundStyle(
                                             MonitorTheme.muted)
                                 }
@@ -140,32 +140,32 @@
             }
             .onDisappear { desktopCommands?.unregister(desktopOwner) }
             .alert(
-                "Rename camera",
+                localized("Rename camera"),
                 isPresented: Binding(
                     get: { renameItem != nil }, set: { if !$0 { renameItem = nil } })
             ) {
-                TextField("Name", text: $renameText)
-                Button("Cancel", role: .cancel) { renameItem = nil }
-                Button("Save") {
+                TextField(localized("Name"), text: $renameText)
+                Button(localized("Cancel"), role: .cancel) { renameItem = nil }
+                Button(localized("Save")) {
                     if let item = renameItem, !busy { onRename?(item.id, renameText) }
                     renameItem = nil
                 }.disabled(busy)
             } message: {
-                Text("Give this camera a name you'll recognize.")
+                Text("Give this camera a name you'll recognize.", bundle: .module)
             }
             .alert(
-                "Remove camera?",
+                localized("Remove camera?"),
                 isPresented: Binding(
                     get: { removeItem != nil }, set: { if !$0 { removeItem = nil } })
             ) {
-                Button("Cancel", role: .cancel) { removeItem = nil }
-                Button("Remove", role: .destructive) {
+                Button(localized("Cancel"), role: .cancel) { removeItem = nil }
+                Button(localized("Remove"), role: .destructive) {
                     if let item = removeItem, !busy { onForget?(item.id) }
                     removeItem = nil
                 }.disabled(busy)
             } message: {
                 Text(
-                    "This removes \(removeItem?.name ?? "the camera") from this phone. You can pair it again later."
+                    "This removes \(removeItem?.name ?? "the camera") from this phone. You can pair it again later.", bundle: .module
                 )
             }
         }
@@ -176,7 +176,7 @@
             } label: {
                 HStack(spacing: 9) {
                     CameraPageGlyph(icon: .plus).frame(width: 14, height: 14)
-                    Text("Pair a new camera").font(MonitorTheme.font(13, weight: .semibold))
+                    Text("Pair a new camera", bundle: .module).font(MonitorTheme.font(13, weight: .semibold))
                 }
                 .frame(maxWidth: .infinity).frame(height: 46)
                 .background(
@@ -214,7 +214,7 @@
                     Text(brandName.uppercased()).font(MonitorTheme.font(8.5, weight: .bold))
                         .tracking(1.7).foregroundStyle(MonitorTheme.accent).lineLimit(1)
                     HStack(spacing: 10) {
-                        Text("Your cameras").font(
+                        Text("Your cameras", bundle: .module).font(
                             MonitorTheme.font(tablet ? 24 : 19, weight: .semibold)
                         )
                         .tracking(-0.2).lineLimit(1).minimumScaleFactor(0.75)
@@ -224,22 +224,22 @@
                                 Circle().fill(MonitorTheme.accent).frame(width: 6, height: 6)
                                     .monitorPulse(period: MonitorMotion.scanPulseDuration)
                                 if fullLabels {
-                                    Text("SCANNING").font(MonitorTheme.font(9.5, weight: .bold))
+                                    Text("SCANNING", bundle: .module).font(MonitorTheme.font(9.5, weight: .bold))
                                         .tracking(1.1).fixedSize()
                                 }
                             }
                             .foregroundStyle(MonitorTheme.accent)
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("Scanning for cameras")
+                            .accessibilityLabel(localized("Scanning for cameras"))
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if headerButtons.contains(.multiview), let onMultiview {
                     Menu {
-                        Button("Open Multiview", action: onMultiview).disabled(busy)
+                        Button(localized("Open Multiview"), action: onMultiview).disabled(busy)
                         if let onWatchFeed {
-                            Button("Watch a feed", action: onWatchFeed).disabled(busy)
+                            Button(localized("Watch a feed"), action: onWatchFeed).disabled(busy)
                         }
                     } label: {
                         headerIcon(
@@ -249,21 +249,21 @@
                         if !busy { onMultiview() }
                     }
                     .monitorMenuStyle()
-                    .disabled(busy).accessibilityLabel("Open Multiview")
-                    .accessibilityHint("Touch and hold for Watch a feed")
+                    .disabled(busy).accessibilityLabel(localized("Open Multiview"))
+                    .accessibilityHint(localized("Touch and hold for Watch a feed"))
                     .accessibilityIdentifier("cameras.multiview")
                 } else if headerButtons.contains(.watchFeed), let onWatchFeed {
                     Button(action: onWatchFeed) { headerIcon(.eye, tablet: tablet) }.disabled(busy)
-                        .accessibilityLabel("Watch a feed").accessibilityIdentifier(
+                        .accessibilityLabel(localized("Watch a feed")).accessibilityIdentifier(
                             "cameras.watchFeed")
                 }
                 if headerButtons.contains(.media) {
                     Button(action: onMedia) { headerIcon(.film, tablet: tablet) }
-                        .accessibilityLabel("Media library").accessibilityIdentifier("cameras.media")
+                        .accessibilityLabel(localized("Media library")).accessibilityIdentifier("cameras.media")
                 }
                 if headerButtons.contains(.settings) {
                     Button(action: onSettings) { headerIcon(.settings, tablet: tablet) }
-                        .accessibilityLabel("Settings").accessibilityIdentifier("cameras.settings")
+                        .accessibilityLabel(localized("Settings")).accessibilityIdentifier("cameras.settings")
                 }
             }
             .buttonStyle(.plain)
@@ -483,16 +483,16 @@
                     if saved && (actions.rename != nil || actions.remove != nil) {
                         Menu {
                             if let rename = actions.rename {
-                                Button("Rename") { rename(item) }
+                                Button(localized("Rename")) { rename(item) }
                             }
                             if let remove = actions.remove {
-                                Button("Remove", role: .destructive) { remove(item) }
+                                Button(localized("Remove"), role: .destructive) { remove(item) }
                             }
                         } label: {
                             CameraPageGlyph(icon: .more).frame(
                                 width: 15, height: 15
                             ).frame(width: 36, height: 44)
-                        }.monitorMenuStyle().disabled(busy).accessibilityLabel("Options for \(item.name)")
+                        }.monitorMenuStyle().disabled(busy).accessibilityLabel(localized("Options for \(item.name)"))
                     }
                     if let failure = item.failure, !item.isBusy, let act = actions.failureAction {
                         ForEach(failure.actions) { action in
@@ -504,13 +504,13 @@
                         Button {
                             if item.isBusy { actions.cancel() } else { actions.activate(item) }
                         } label: {
-                            Text(item.isBusy ? "Cancel" : item.actionTitle)
+                            Text(item.isBusy ? localized("Cancel") : item.actionTitle)
                         }
                         .buttonStyle(CameraPageButtonStyle(primary: item.isPrimary && !item.isBusy))
                         .disabled(busy && !item.isBusy)
                         .accessibilityLabel(
                             item.isBusy
-                                ? "Cancel connecting to \(item.name)"
+                                ? localized("Cancel connecting to \(item.name)")
                                 : "\(item.actionTitle) \(item.name)")
                     }
                 }
@@ -519,8 +519,8 @@
             // A Mac's right-click on the card offers what its "..." button offers.
             .monitorMacContextMenu {
                 if saved, !busy {
-                    if let rename = actions.rename { Button("Rename") { rename(item) } }
-                    if let remove = actions.remove { Button("Remove", role: .destructive) { remove(item) } }
+                    if let rename = actions.rename { Button(localized("Rename")) { rename(item) } }
+                    if let remove = actions.remove { Button(localized("Remove"), role: .destructive) { remove(item) } }
                 }
             }
             .background(
@@ -551,12 +551,12 @@
                         .buttonStyle(.plain).disabled(busy)
                         .contextMenu {
                             if setup.canForget, let forget = actions.forgetSetup {
-                                Button("Forget \(setup.title) setup", role: .destructive) {
+                                Button(localized("Forget \(setup.title) setup"), role: .destructive) {
                                     forget(item, setup)
                                 }
                             }
                         }
-                        .accessibilityLabel("Connect \(item.name) over \(setup.title)")
+                        .accessibilityLabel(localized("Connect \(item.name) over \(setup.title)"))
                         .accessibilityIdentifier("cameras.setup.\(setup.kind ?? setup.id)")
                     }
                     if item.canAddSetup, let add = actions.addSetup {
@@ -565,7 +565,7 @@
                         } label: {
                             HStack(spacing: 6) {
                                 CameraPageGlyph(icon: .plus).frame(width: 11, height: 11)
-                                Text("Add setup")
+                                Text("Add setup", bundle: .module)
                             }
                             .font(MonitorTheme.font(11, weight: .semibold))
                             .foregroundStyle(MonitorTheme.muted)
@@ -578,7 +578,7 @@
                             .padding(.vertical, 5).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain).disabled(busy)
-                        .accessibilityLabel("Add a setup for \(item.name)")
+                        .accessibilityLabel(localized("Add a setup for \(item.name)"))
                         .accessibilityIdentifier("cameras.addSetup")
                     }
                 }
@@ -641,7 +641,7 @@
             guard
                 let step = steps.first(where: { $0.state == .active })
                     ?? steps.last(where: { $0.state == .done })
-            else { return "Connecting" }
+            else { return localized("Connecting") }
             return step.detail.isEmpty ? step.title : "\(step.title) · \(step.detail)"
         }
 
@@ -680,7 +680,7 @@
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Self.caption(steps))
-            .accessibilityValue("\(Int(fraction * 100)) percent")
+            .accessibilityValue(localized("\(String(Int(fraction * 100))) percent"))
         }
     }
 #endif

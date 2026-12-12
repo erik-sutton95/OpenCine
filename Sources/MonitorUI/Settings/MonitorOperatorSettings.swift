@@ -12,8 +12,8 @@ public struct MonitorOperatorSafetySettings: View {
 
     public init(
         recordConfirmation: Binding<Bool>, haptics: Binding<Bool>, keepScreenAwake: Binding<Bool>,
-        hapticsHelp: String = "Short confirmation pulses for switches, settings and controls.",
-        keepScreenAwakeHelp: String = "Prevents auto-lock while this app is open. A monitor should stay lit.",
+        hapticsHelp: String = localized("Short confirmation pulses for switches, settings and controls."),
+        keepScreenAwakeHelp: String = localized("Prevents auto-lock while this app is open. A monitor should stay lit."),
         feedback: @escaping () -> Void = {}
     ) {
         self._recordConfirmation = recordConfirmation; self._haptics = haptics
@@ -22,14 +22,14 @@ public struct MonitorOperatorSafetySettings: View {
     }
 
     public var body: some View {
-        MonitorSettingsRowCard(title: "Touch & safety") {
+        MonitorSettingsRowCard(title: localized("Touch & safety")) {
             MonitorSettingsSwitchInlineRow(
-                title: "Record confirmation", help: "Ask before starting or stopping recording to prevent mistaps.",
+                title: localized("Record confirmation"), help: localized("Ask before starting or stopping recording to prevent mistaps."),
                 showTopDivider: false, isOn: recordConfirmation, feedback: feedback
             ) { recordConfirmation.toggle() }
-            MonitorSettingsSwitchInlineRow(title: "Haptics", help: hapticsHelp,
+            MonitorSettingsSwitchInlineRow(title: localized("Haptics"), help: hapticsHelp,
                 isOn: haptics, feedback: feedback) { haptics.toggle() }
-            MonitorSettingsSwitchInlineRow(title: "Keep screen awake", help: keepScreenAwakeHelp,
+            MonitorSettingsSwitchInlineRow(title: localized("Keep screen awake"), help: keepScreenAwakeHelp,
                 isOn: keepScreenAwake, feedback: feedback) { keepScreenAwake.toggle() }
         }
     }
@@ -59,18 +59,18 @@ public struct MonitorPanelSettings: View {
         self.deviceBatteryHelp = deviceBatteryHelp; self.feedback = feedback
     }
     public var body: some View {
-        MonitorSettingsRowCard(title: "Panel") {
+        MonitorSettingsRowCard(title: localized("Panel")) {
             if let hdrDisplay {
-                MonitorSettingsSwitchInlineRow(title: "HDR display", help: help, showTopDivider: false,
+                MonitorSettingsSwitchInlineRow(title: localized("HDR display"), help: help, showTopDivider: false,
                     isOn: hdrDisplay.wrappedValue, feedback: feedback) { hdrDisplay.wrappedValue.toggle() }
             }
             if let recordingBorder {
-                MonitorSettingsSwitchInlineRow(title: "Recording Border", help: recordingBorderHelp,
+                MonitorSettingsSwitchInlineRow(title: localized("Recording Border"), help: recordingBorderHelp,
                     showTopDivider: hdrDisplay != nil, isOn: recordingBorder.wrappedValue,
                     feedback: feedback) { recordingBorder.wrappedValue.toggle() }
             }
             if let deviceBattery {
-                MonitorSettingsSwitchInlineRow(title: "Device Battery", help: deviceBatteryHelp,
+                MonitorSettingsSwitchInlineRow(title: localized("Device Battery"), help: deviceBatteryHelp,
                     showTopDivider: hdrDisplay != nil || recordingBorder != nil, isOn: deviceBattery.wrappedValue,
                     feedback: feedback) { deviceBattery.wrappedValue.toggle() }
             }

@@ -163,7 +163,7 @@
         private var root: Page { Self.root(host) }
         private var networkHint: String {
             mac
-                ? "The camera joins this network. This Mac must be on it too, by Wi-Fi or Ethernet."
+                ? localized("The camera joins this network. This Mac must be on it too, by Wi-Fi or Ethernet.")
                 : context.networkHint
         }
 
@@ -176,9 +176,9 @@
         /// The decisions of the Shared Wi-Fi page, kept apart from its rendering.
         struct LockedPage: Equatable {
             let network: StationNetwork
-            var title: String { "Shared Wi-Fi" }
+            var title: String { localized("Shared Wi-Fi") }
             var ssid: String { network.ssid }
-            var message: String { "Cameras are using this network. Remove them before changing it." }
+            var message: String { localized("Cameras are using this network. Remove them before changing it.") }
             var allowsScan: Bool { false }
         }
 
@@ -205,7 +205,7 @@
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { complete() }
+                        Button(localized("Done")) { complete() }
                     }
                 }
             }
@@ -224,7 +224,7 @@
                 screen(root)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel", action: dismiss)
+                            Button(localized("Cancel"), action: dismiss)
                         }
                     }
                     .navigationDestination(for: Page.self) { screen($0) }
@@ -233,11 +233,11 @@
             .foregroundStyle(MonitorTheme.text)
             .tint(MonitorTheme.accent)
             .preferredColorScheme(.dark)
-            .alert("Other network", isPresented: $otherNetwork) {
-                TextField("Network name", text: $otherName)
+            .alert(localized("Other network"), isPresented: $otherNetwork) {
+                TextField(localized("Network name"), text: $otherName)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button("Cancel", role: .cancel) {}
-                Button("Next") {
+                Button(localized("Cancel"), role: .cancel) {}
+                Button(localized("Next")) {
                     let name = otherName.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !name.isEmpty { open(.password(name)) }
                 }
@@ -325,7 +325,7 @@
                 VStack(alignment: .leading, spacing: 16) {
                     content(page, landscape: landscape, side: side)
                     if working {
-                        ProgressView(scanning ? "Finishing camera scan…" : "Connecting…")
+                        ProgressView(scanning ? localized("Finishing camera scan…") : localized("Connecting…"))
                             .accessibilityIdentifier("\(context.prefix).progress")
                     }
                     if let errorMessage {
@@ -349,7 +349,7 @@
             switch page {
             case .choose: context.title
             case .networks, .password: "Wi-Fi"
-            case .hotspot: "Hotspot"
+            case .hotspot: localized("Hotspot")
             }
         }
 
@@ -372,12 +372,12 @@
             if current != nil || access.undecided {
                 locationHint = nil
             } else if access.denied {
-                locationHint = mac ? "Allow Location to show this Mac’s Wi-Fi" : "Allow Location to show this iPhone’s Wi-Fi"
+                locationHint = mac ? localized("Allow Location to show this Mac’s Wi-Fi") : localized("Allow Location to show this iPhone’s Wi-Fi")
             } else if access.approximateOnly {
                 locationHint =
                     mac
-                    ? "Turn on Precise Location to show this Mac’s Wi-Fi"
-                    : "Turn on Precise Location to show this iPhone’s Wi-Fi"
+                    ? localized("Turn on Precise Location to show this Mac’s Wi-Fi")
+                    : localized("Turn on Precise Location to show this iPhone’s Wi-Fi")
             } else {
                 locationHint = nil
             }
@@ -556,24 +556,24 @@
             let savedNetworks = rows.saved
             let known = VStack(alignment: .leading, spacing: 7) {
                 if side == nil {
-                    Text("Choose the network").font(MonitorTheme.font(22, weight: .semibold))
+                    Text("Choose the network", bundle: .module).font(MonitorTheme.font(22, weight: .semibold))
                     hint(networkHint).padding(.bottom, 8)
                 }
                 if emptyList {
                     group { otherNetworkButton }
                     emptyNote.padding(.top, 4)
                 } else if let currentSSID = rows.current {
-                    sectionHeader(mac ? "THIS MAC IS ON" : "THIS IPHONE IS ON")
+                    sectionHeader(mac ? localized("THIS MAC IS ON") : localized("THIS IPHONE IS ON"))
                         .accessibilityIdentifier("\(context.prefix).currentHeader")
                     group {
                         networkRow(
                             currentSSID,
                             detail: hasPassword(currentSSID)
-                                ? "Connected · password saved" : "Connected",
+                                ? localized("Connected · password saved") : localized("Connected"),
                             detailColor: good)
                     }
                 } else if let locationHint {
-                    sectionHeader(mac ? "THIS MAC IS ON" : "THIS IPHONE IS ON")
+                    sectionHeader(mac ? localized("THIS MAC IS ON") : localized("THIS IPHONE IS ON"))
                         .accessibilityIdentifier("\(context.prefix).currentHeader")
                     group {
                         Button {
@@ -584,8 +584,8 @@
                             row(
                                 icon: .wifi, title: locationHint,
                                 detail: mac
-                                    ? "System Settings › Privacy & Security › Location Services. Only the Wi-Fi name is used."
-                                    : "Settings › \(brand.appName) › Location. Only the Wi-Fi name is used."
+                                    ? localized("System Settings › Privacy & Security › Location Services. Only the Wi-Fi name is used.")
+                                    : localized("Settings › \(brand.appName) › Location. Only the Wi-Fi name is used.")
                             )
                         }
                         .buttonStyle(.plain)
@@ -593,22 +593,22 @@
                     }
                 }
                 if !savedNetworks.isEmpty {
-                    sectionHeader(mac ? "SAVED ON THIS MAC" : "SAVED ON THIS IPHONE").padding(.top, 6)
+                    sectionHeader(mac ? localized("SAVED ON THIS MAC") : localized("SAVED ON THIS IPHONE")).padding(.top, 6)
                     group {
                         ForEach(Array(savedNetworks.enumerated()), id: \.element) { index, name in
                             if index > 0 { divider }
-                            networkRow(name, detail: hasPassword(name) ? "Password saved" : nil)
+                            networkRow(name, detail: hasPassword(name) ? localized("Password saved") : nil)
                         }
                     }
                 }
             }
             let nearby = VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 8) {
-                    sectionLabel("NEARBY")
+                    sectionLabel(localized("NEARBY"))
                     if scanning { ProgressView().controlSize(.mini) }
                     Spacer()
                     if !scanning, scan != nil {
-                        Button("Scan again", action: rescan)
+                        Button(localized("Scan again"), action: rescan)
                             .font(MonitorTheme.font(12, weight: .semibold))
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("\(context.prefix).rescan")
@@ -623,7 +623,7 @@
                     let nearbyNames = rows.nearby
                     ForEach(Array(nearbyNames.enumerated()), id: \.element) { index, name in
                         if index > 0 { divider }
-                        networkRow(name, detail: hasPassword(name) ? "Password saved" : nil)
+                        networkRow(name, detail: hasPassword(name) ? localized("Password saved") : nil)
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                     if scan == nil || scanning || nearbyNames.isEmpty {
@@ -631,16 +631,16 @@
                         row(
                             icon: scanning ? nil : .scan,
                             title: scanning
-                                ? "The camera is looking for networks…"
+                                ? localized("The camera is looking for networks…")
                                 : !cameraScansNetworks
-                                    ? "This camera can’t list networks"
+                                    ? localized("This camera can’t list networks")
                                     : scan == nil
-                                        ? "Turn the camera on to find networks" : "No networks found yet",
+                                        ? localized("Turn the camera on to find networks") : localized("No networks found yet"),
                             detail: scanning
-                                ? "Networks appear here as it finds them"
+                                ? localized("Networks appear here as it finds them")
                                 : !cameraScansNetworks
-                                    ? "Choose a known network, or Other network."
-                                    : scanFailed ? "The scan did not finish. Try Scan again." : nil,
+                                    ? localized("Choose a known network, or Other network.")
+                                    : scanFailed ? localized("The scan did not finish. Try Scan again.") : nil,
                             showsProgress: scanning, chevron: false
                         )
                         .accessibilityIdentifier("\(context.prefix).scanStatus")
@@ -662,7 +662,7 @@
             if computerScanning || !names.isEmpty {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack(spacing: 8) {
-                        sectionLabel("NEARBY")
+                        sectionLabel(localized("NEARBY"))
                         if computerScanning { ProgressView().controlSize(.mini) }
                         Spacer()
                     }
@@ -673,11 +673,11 @@
                     group {
                         ForEach(Array(names.enumerated()), id: \.element) { index, name in
                             if index > 0 { divider }
-                            networkRow(name, detail: hasPassword(name) ? "Password saved" : nil)
+                            networkRow(name, detail: hasPassword(name) ? localized("Password saved") : nil)
                         }
                         if names.isEmpty {
                             row(
-                                icon: nil, title: "Looking for networks nearby…", detail: nil,
+                                icon: nil, title: localized("Looking for networks nearby…"), detail: nil,
                                 showsProgress: true, chevron: false
                             )
                             .accessibilityIdentifier("\(context.prefix).scanStatus")
@@ -708,7 +708,7 @@
                 otherName = ""
                 otherNetwork = true
             } label: {
-                row(icon: .plus, title: "Other network…", detail: nil)
+                row(icon: .plus, title: localized("Other network…"), detail: nil)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("\(context.prefix).otherNetwork")
@@ -736,8 +736,8 @@
                     Text(ssid).font(MonitorTheme.font(16, weight: .semibold))
                     Text(
                         ssid == currentSSID
-                            ? mac ? "This Mac’s current network" : "This iPhone’s current network"
-                            : mac ? "This Mac must be on it, by Wi-Fi or Ethernet" : "This iPhone joins it too"
+                            ? mac ? localized("This Mac’s current network") : "This iPhone’s current network"
+                            : mac ? localized("This Mac must be on it, by Wi-Fi or Ethernet") : localized("This iPhone joins it too")
                     )
                     .font(MonitorTheme.font(11.5)).foregroundStyle(MonitorTheme.muted)
                 }
@@ -747,32 +747,32 @@
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("\(context.prefix).networkSummary")
             let summary = VStack(alignment: .leading, spacing: 6) {
-                sectionHeader("NETWORK")
+                sectionHeader(localized("NETWORK"))
                 network
             }
             let checklist = VStack(alignment: .leading, spacing: 13) {
-                sectionLabel("BEFORE YOU CONNECT")
+                sectionLabel(localized("BEFORE YOU CONNECT"))
                 check(
-                    "WPA2 or WPA2/WPA3 mixed",
-                    landscape ? nil : "WPA3-only networks can refuse some cameras.")
+                    localized("WPA2 or WPA2/WPA3 mixed"),
+                    landscape ? nil : localized("WPA3-only networks can refuse some cameras."))
                 check(
-                    "Devices can see each other",
-                    landscape ? nil : "Guest networks with client isolation block the picture.")
+                    localized("Devices can see each other"),
+                    landscape ? nil : localized("Guest networks with client isolation block the picture."))
                 check(
-                    "Camera within range",
-                    landscape ? nil : "The camera leaves its own Wi-Fi and joins this one.")
+                    localized("Camera within range"),
+                    landscape ? nil : localized("The camera leaves its own Wi-Fi and joins this one."))
             }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(card)
             let secured = security?.ssid == ssid ? security?.secured : nil
             let field = VStack(alignment: .leading, spacing: 6) {
-                secureField("PASSWORD", text: $password, id: "\(context.prefix).password")
+                secureField(localized("PASSWORD"), text: $password, id: "\(context.prefix).password")
                 if let note = StationNetworkSetupRules.passwordNote(password, secured: secured) {
                     hint(note).accessibilityIdentifier("\(context.prefix).passwordNote")
                 }
                 hint(
                     mac
-                        ? "Saved in this Mac’s Keychain. Every camera you add joins it."
-                        : "Saved in this iPhone’s Keychain. Multiview can reuse it.")
+                        ? localized("Saved in this Mac’s Keychain. Every camera you add joins it.")
+                        : localized("Saved in this iPhone’s Keychain. Multiview can reuse it."))
             }
             .task(id: ssid) {
                 let lookup = services.networkSecured ?? StationNetworkSecurity.currentNetwork(named:)
@@ -810,8 +810,8 @@
                     .frame(width: 18, height: 18)
                 Text(
                     hotspotActive
-                        ? "Personal Hotspot is on"
-                        : "Personal Hotspot not detected yet. It can appear once the camera joins."
+                        ? localized("Personal Hotspot is on")
+                        : localized("Personal Hotspot not detected yet. It can appear once the camera joins.")
                 )
                 .font(MonitorTheme.font(13, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
@@ -828,19 +828,19 @@
             )
             .accessibilityIdentifier("\(context.prefix).hotspotStatus")
             let checklist = VStack(alignment: .leading, spacing: 13) {
-                sectionLabel("IN SETTINGS › PERSONAL HOTSPOT")
+                sectionLabel(localized("IN SETTINGS › PERSONAL HOTSPOT"))
                 numbered(
-                    1, "Allow Others to Join",
-                    landscape ? nil : "Lets the camera join without a prompt.")
+                    1, localized("Allow Others to Join"),
+                    landscape ? nil : localized("Lets the camera join without a prompt."))
                 numbered(
-                    2, "Maximize Compatibility",
-                    landscape ? nil : "Uses 2.4 GHz, which every \(brand.cameraFamily) camera supports.")
+                    2, localized("Maximize Compatibility"),
+                    landscape ? nil : localized("Uses 2.4 GHz, which every \(brand.cameraFamily) camera supports."))
                 Button {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 } label: {
                     HStack(spacing: 8) {
                         MonitorIcon.settings.frame(width: 16, height: 16)
-                        Text("Open Settings").font(MonitorTheme.font(13.5, weight: .semibold))
+                        Text("Open Settings", bundle: .module).font(MonitorTheme.font(13.5, weight: .semibold))
                     }
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .background(MonitorTheme.raised, in: RoundedRectangle(cornerRadius: 12))
@@ -850,9 +850,9 @@
             }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(card)
             let name = VStack(alignment: .leading, spacing: 6) {
-                sectionHeader("HOTSPOT NAME")
+                sectionHeader(localized("HOTSPOT NAME"))
                 TextField(
-                    "Hotspot name",
+                    localized("Hotspot name"),
                     text: Binding(
                         get: { hotspotName },
                         set: {
@@ -886,18 +886,18 @@
                 if scanning, hotspotName.isEmpty {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.mini)
-                        hint("The camera is looking for this iPhone’s hotspot…")
+                        hint(localized("The camera is looking for this iPhone’s hotspot…"))
                     }
                 } else if !landscape {
-                    hint("This iPhone’s name, as in Settings › General › About › Name.")
+                    hint(localized("This iPhone’s name, as in Settings › General › About › Name."))
                 }
             }
             let pass = VStack(alignment: .leading, spacing: 6) {
                 secureField(
-                    "HOTSPOT PASSWORD", text: $hotspotPassword, id: "\(context.prefix).hotspotPassword")
+                    localized("HOTSPOT PASSWORD"), text: $hotspotPassword, id: "\(context.prefix).hotspotPassword")
                 if !landscape {
                     hint(
-                        "iOS keeps it private: copy it from Settings › Personal Hotspot once. It is remembered here."
+                        localized("iOS keeps it private: copy it from Settings › Personal Hotspot once. It is remembered here.")
                     )
                 }
             }
@@ -907,7 +907,7 @@
                         side, spacing: 10,
                         VStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 6) {
-                                sectionHeader("THIS IPHONE’S HOTSPOT")
+                                sectionHeader(localized("THIS IPHONE’S HOTSPOT"))
                                 status
                             }
                             checklist
@@ -948,7 +948,7 @@
                 let valid =
                     StationNetworkSetupRules.acceptsPassword(password, secured: secured)
                     && services.acceptsJoin(ssid, password)
-                connectButton("Connect over Wi-Fi", enabled: valid) {
+                connectButton(localized("Connect over Wi-Fi"), enabled: valid) {
                     await save(StationNetwork(ssid: ssid, password: password, hotspot: false))
                 }
             case .hotspot:
@@ -956,7 +956,7 @@
                 let valid =
                     hotspotPassword.count >= 8
                     && services.acceptsJoin(trimmed, hotspotPassword)
-                connectButton("Connect over Hotspot", enabled: valid) {
+                connectButton(localized("Connect over Hotspot"), enabled: valid) {
                     await save(StationNetwork(ssid: trimmed, password: hotspotPassword, hotspot: true))
                 }
             case .choose: EmptyView()
@@ -1054,9 +1054,9 @@
                 HStack(spacing: 0) {
                     Group {
                         if reveal {
-                            TextField("Password", text: text)
+                            TextField(localized("Password"), text: text)
                         } else {
-                            SecureField("Password", text: text)
+                            SecureField(localized("Password"), text: text)
                         }
                     }
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -1070,7 +1070,7 @@
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(reveal ? "Hide password" : "Show password")
+                    .accessibilityLabel(reveal ? localized("Hide password") : localized("Show password"))
                 }
                 .modifier(InputStyle(trailing: 2))
                 .accessibilityElement(children: .contain)

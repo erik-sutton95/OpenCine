@@ -132,7 +132,7 @@
             if connected != model?.gamepadConnected {
                 model?.gamepadConnected = connected
                 if let model {
-                    model.controlNote = connected ? "Gamepad connected" : "Gamepad disconnected"
+                    model.controlNote = connected ? localized("Gamepad connected") : localized("Gamepad disconnected")
                 }
             }
             boundPad = gamepad

@@ -16,8 +16,8 @@
 
         public static let panelSize = MonitorAudioMetrics.panelSize
         public static let barCrossAxis = MonitorAudioMetrics.barCrossAxis
-        public static let helpCopy = "Meters the camera's audio. Available while live view is up."
-        public static let playbackHelpCopy = "Meters the playing clip."
+        public static let helpCopy = localized("Meters the camera's audio. Available while live view is up.")
+        public static let playbackHelpCopy = localized("Meters the playing clip.")
 
         public static func displayedSensitivity(_ value: String?) -> String {
             let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

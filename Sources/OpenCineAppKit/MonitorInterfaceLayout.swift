@@ -25,29 +25,29 @@ public enum MonitorReadoutTile: String, CaseIterable, Codable, Hashable, Identif
 
     public var title: String {
         switch self {
-        case .mode: "Mode"
-        case .aperture: "Aperture"
-        case .shutter: "Shutter"
-        case .iso: "ISO"
-        case .exposureCompensation: "Exposure Compensation"
-        case .whiteBalance: "White Balance"
-        case .focus: "Focus"
-        case .metering: "Metering"
-        case .stabilization: "Stabilization"
-        case .audio: "Audio"
-        case .photoTimer: "Photo Timer"
-        case .releaseMode: "Release Mode"
-        case .photoQuality: "Photo Quality"
-        case .imageArea: "Image Area"
-        case .pictureControl: "Picture Control"
+        case .mode: localized("Mode")
+        case .aperture: localized("Aperture")
+        case .shutter: localized("Shutter")
+        case .iso: localized("ISO")
+        case .exposureCompensation: localized("Exposure Compensation")
+        case .whiteBalance: localized("White Balance")
+        case .focus: localized("Focus")
+        case .metering: localized("Metering")
+        case .stabilization: localized("Stabilization")
+        case .audio: localized("Audio")
+        case .photoTimer: localized("Photo Timer")
+        case .releaseMode: localized("Release Mode")
+        case .photoQuality: localized("Photo Quality")
+        case .imageArea: localized("Image Area")
+        case .pictureControl: localized("Picture Control")
         }
     }
 
     /// What the tile carries besides its own value, where its title does not say.
     public var help: String? {
         switch self {
-        case .whiteBalance: "Kelvin and tint show inside this tile."
-        case .iso: "Dual base ISO shows inside this tile."
+        case .whiteBalance: localized("Kelvin and tint show inside this tile.")
+        case .iso: localized("Dual base ISO shows inside this tile.")
         default: nil
         }
     }
@@ -141,18 +141,18 @@ public final class MonitorInterfaceLayoutStore: @unchecked Sendable {
 
 /// Settings copy for the readouts and layout card. Kotlin twin: `MonitorInterfaceLayoutCopy`.
 public enum MonitorInterfaceLayoutCopy {
-    public static let title = "Readouts and Layout"
-    public static let size = "Camera Values Size"
-    public static let sizeHelp = "Scales the camera values along the bottom, 70 to 160%. The record button keeps its size."
+    public static let title = localized("Readouts and Layout")
+    public static let size = localized("Camera Values Size")
+    public static let sizeHelp = localized("Scales the camera values along the bottom, 70 to 160%. The record button keeps its size.")
     public static let smaller = "Smaller"
     public static let larger = "Larger"
-    public static let videoTiles = "Video readouts"
-    public static let photoTiles = "Photo readouts"
-    public static let tilesHelp = "Hidden readouts leave the capture strip; the camera keeps its settings."
-    public static let resetPositions = "Reset On-Screen Tool Positions"
+    public static let videoTiles = localized("Video readouts")
+    public static let photoTiles = localized("Photo readouts")
+    public static let tilesHelp = localized("Hidden readouts leave the capture strip; the camera keeps its settings.")
+    public static let resetPositions = localized("Reset On-Screen Tool Positions")
     public static let resetPositionsHelp =
         "Puts the scopes, meters and false color key back where they start, in both orientations."
-    public static let positionsReset = "Tool positions reset."
+    public static let positionsReset = localized("Tool positions reset.")
     public static func sizeLabel(_ percent: Int) -> String { "\(percent)%" }
 }
 

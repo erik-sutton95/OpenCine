@@ -25,7 +25,7 @@ struct MonitorSettingsInterfaceLayoutCard: View {
             if let resetPositions {
                 MonitorSettingsInlineRow(title: Copy.resetPositions, help: Copy.resetPositionsHelp,
                     showTopDivider: model != nil, stacked: true) {
-                    MonitorSettingsActionPill(title: "Reset") {
+                    MonitorSettingsActionPill(title: localized("Reset")) {
                         feedback(); resetPositions(); positionsReset = true
                     }
                     .accessibilityLabel(Copy.resetPositions)

@@ -49,13 +49,13 @@ public struct MonitorGimbalSettings: View {
     }
 
     public var body: some View {
-        MonitorSettingsRowCard(title: "Gimbal") {
-            MonitorSettingsInlineRow(title: "Joystick sensitivity", help: sensitivity.help,
+        MonitorSettingsRowCard(title: localized("Gimbal")) {
+            MonitorSettingsInlineRow(title: localized("Joystick sensitivity"), help: sensitivity.help,
                 showTopDivider: false, stacked: true) {
-                MotionIntegerSlider(setting: sensitivity, title: "Joystick sensitivity", labelWidth: 24)
+                MotionIntegerSlider(setting: sensitivity, title: localized("Joystick sensitivity"), labelWidth: 24)
             }
             if let headTracking {
-                MonitorSettingsSwitchInlineRow(title: "Head Tracking (Experimental)",
+                MonitorSettingsSwitchInlineRow(title: localized("Head Tracking (Experimental)"),
                     help: headTracking.help, isOn: headTracking.value.wrappedValue,
                     feedback: headTracking.feedback) { headTracking.value.wrappedValue.toggle() }
             }
@@ -79,23 +79,23 @@ public struct MonitorJoystickSettings: View {
     }
 
     public var body: some View {
-        MonitorSettingsRowCard(title: "On-screen joystick") {
-            MonitorSettingsInlineRow(title: "Size", help: size.help,
+        MonitorSettingsRowCard(title: localized("On-screen joystick")) {
+            MonitorSettingsInlineRow(title: localized("Size"), help: size.help,
                 showTopDivider: false, stacked: true) {
                 MotionChoiceControl(setting: size)
                     .accessibilityIdentifier(identifierPrefix + ".size")
             }
-            MonitorSettingsSwitchInlineRow(title: "Invert pan", help: invertPan.help,
+            MonitorSettingsSwitchInlineRow(title: localized("Invert pan"), help: invertPan.help,
                 isOn: invertPan.value.wrappedValue, identifier: identifierPrefix + ".invertPan",
                 feedback: invertPan.feedback) { invertPan.value.wrappedValue.toggle() }
-            MonitorSettingsSwitchInlineRow(title: "Invert tilt", help: invertTilt.help,
+            MonitorSettingsSwitchInlineRow(title: localized("Invert tilt"), help: invertTilt.help,
                 isOn: invertTilt.value.wrappedValue, identifier: identifierPrefix + ".invertTilt",
                 feedback: invertTilt.feedback) { invertTilt.value.wrappedValue.toggle() }
-            MonitorSettingsInlineRow(title: "Dead zone", help: deadZone.help, stacked: true) {
-                MotionIntegerSlider(setting: deadZone, title: "Dead zone", labelWidth: 40,
+            MonitorSettingsInlineRow(title: localized("Dead zone"), help: deadZone.help, stacked: true) {
+                MotionIntegerSlider(setting: deadZone, title: localized("Dead zone"), labelWidth: 40,
                     identifier: identifierPrefix + ".deadzone")
             }
-            MonitorSettingsInlineRow(title: "Response curve", help: response.help, stacked: true) {
+            MonitorSettingsInlineRow(title: localized("Response curve"), help: response.help, stacked: true) {
                 MotionChoiceControl(setting: response)
                     .accessibilityIdentifier(identifierPrefix + ".response")
             }
@@ -113,10 +113,10 @@ public struct MonitorControllerSettings: View {
     }
 
     public var body: some View {
-        MonitorSettingsRowCard(title: "Controller") {
-            MonitorSettingsInlineRow(title: "Gimbal joystick", help: stick.help,
+        MonitorSettingsRowCard(title: localized("Controller")) {
+            MonitorSettingsInlineRow(title: localized("Gimbal joystick"), help: stick.help,
                 showTopDivider: false, stacked: true) { MotionChoiceControl(setting: stick) }
-            MonitorSettingsInlineRow(title: "Gamepad", help: statusHelp) {
+            MonitorSettingsInlineRow(title: localized("Gamepad"), help: statusHelp) {
                 MonitorSettingsValueText(value: status)
             }
         }

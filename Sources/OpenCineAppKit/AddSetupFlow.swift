@@ -16,7 +16,7 @@ public struct AddSetupFlow: Sendable {
         chooser: AddSetupChooser, onSelect: @escaping (AddSetupOption) -> Void,
         destination: ((AddSetupOption) -> AnyView)? = nil, initialSelection: String? = nil,
         onDismiss: @escaping () -> Void = {}, onNoticeAction: @escaping (String) -> Void = { _ in },
-        onCancel: @escaping () -> Void = {}, cancelTitle: String? = "Cancel"
+        onCancel: @escaping () -> Void = {}, cancelTitle: String? = localized("Cancel")
     ) {
         self.chooser = chooser
         self.onSelect = onSelect

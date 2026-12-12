@@ -13,9 +13,9 @@
         private let feedback: () -> Void
 
         public init(
-            remoteShutter: Binding<Bool>? = nil, remoteTitle: String = "Remote shutter",
+            remoteShutter: Binding<Bool>? = nil, remoteTitle: String = localized("Remote shutter"),
             remoteHelp: String? = nil, remoteCaption: String? = nil,
-            autoRotateFeed: Binding<Bool>? = nil, rotationTitle: String = "Auto-Rotate Feed",
+            autoRotateFeed: Binding<Bool>? = nil, rotationTitle: String = localized("Auto-Rotate Feed"),
             rotationHelp: String, feedback: @escaping () -> Void = {}
         ) {
             self.remoteShutter = remoteShutter
@@ -30,7 +30,7 @@
 
         public var body: some View {
             if remoteShutter != nil || autoRotateFeed != nil {
-                MonitorSettingsRowCard(title: "Input & orientation") {
+                MonitorSettingsRowCard(title: localized("Input & orientation")) {
                     if let remoteShutter {
                         MonitorSettingsSwitchInlineRow(
                             title: remoteTitle, help: remoteHelp,

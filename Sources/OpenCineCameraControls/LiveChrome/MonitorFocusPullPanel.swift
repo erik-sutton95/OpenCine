@@ -97,13 +97,13 @@ public struct MonitorFocusPullTransport: View {
         let shape = RoundedRectangle(cornerRadius: MonitorTheme.radius, style: .continuous)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text("FOCUS PULL").font(MonitorTheme.font(10, weight: .semibold)).tracking(0.6)
+                Text("FOCUS PULL", bundle: .module).font(MonitorTheme.font(10, weight: .semibold)).tracking(0.6)
                     .foregroundStyle(MonitorTheme.muted)
                 Text(state.modes.indices.contains(state.mode) ? state.modes[state.mode] : "")
                     .font(MonitorTheme.font(10, weight: .semibold)).foregroundStyle(MonitorTheme.accent)
                 Spacer(minLength: 0)
                 if !state.running {
-                    Button("Edit") { actions.expand(true) }
+                    Button(localized("Edit")) { actions.expand(true) }
                         .font(MonitorTheme.font(11, weight: .semibold)).foregroundStyle(MonitorTheme.text)
                         .accessibilityIdentifier("focusPull.edit")
                 }
@@ -115,13 +115,13 @@ public struct MonitorFocusPullTransport: View {
                 .accessibilityIdentifier("focusPull.status")
             HStack(spacing: 8) {
                 if state.running {
-                    MonitorFocusPullButton(title: "Next", identifier: "focusPull.next", action: actions.next)
+                    MonitorFocusPullButton(title: localized("Next"), identifier: "focusPull.next", action: actions.next)
                     MonitorFocusPullButton(
-                        title: "Stop", identifier: "focusPull.stop", tint: MonitorTheme.recording,
+                        title: localized("Stop"), identifier: "focusPull.stop", tint: MonitorTheme.recording,
                         action: actions.stop)
                 } else {
                     MonitorFocusPullButton(
-                        title: "Run", identifier: "focusPull.run", tint: MonitorTheme.accent, action: actions.run
+                        title: localized("Run"), identifier: "focusPull.run", tint: MonitorTheme.accent, action: actions.run
                     )
                     .disabled(!state.canRun)
                 }
@@ -148,10 +148,10 @@ public struct MonitorFocusPullSetup: View {
         let shape = RoundedRectangle(cornerRadius: MonitorTheme.radius, style: .continuous)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("FOCUS PULL").font(MonitorTheme.font(11, weight: .semibold)).tracking(0.6)
+                Text("FOCUS PULL", bundle: .module).font(MonitorTheme.font(11, weight: .semibold)).tracking(0.6)
                     .foregroundStyle(MonitorTheme.text)
                 Spacer(minLength: 0)
-                Button("Done") { actions.expand(false) }
+                Button(localized("Done")) { actions.expand(false) }
                     .font(MonitorTheme.font(11, weight: .semibold)).foregroundStyle(MonitorTheme.accent)
                     .accessibilityIdentifier("focusPull.done")
             }
@@ -159,10 +159,10 @@ public struct MonitorFocusPullSetup: View {
                 options: Array(state.modes.indices), selection: state.mode, title: { state.modes[$0] },
                 identifier: { "focusPull.mode.\(state.modes[$0])" }, select: actions.selectMode)
             MonitorCaptureToggle(
-                "Add points",
+                localized("Add points"),
                 help: state.addingPoints
-                    ? "Tap the picture to place marks, up to \(state.capacity). Drag a mark to move it."
-                    : "Tap the picture to move the AF point as usual.",
+                    ? localized("Tap the picture to place marks, up to \(String(state.capacity)). Drag a mark to move it.")
+                    : localized("Tap the picture to move the AF point as usual."),
                 isOn: Binding(get: { state.addingPoints }, set: actions.setAddingPoints)
             )
             .disabled(!state.editable)
@@ -172,22 +172,22 @@ public struct MonitorFocusPullSetup: View {
                         markRow(index: index, mark: mark)
                     }
                     if state.marks.isEmpty {
-                        Text("No marks yet.").font(MonitorTheme.font(10.5)).foregroundStyle(MonitorTheme.faint)
+                        Text("No marks yet.", bundle: .module).font(MonitorTheme.font(10.5)).foregroundStyle(MonitorTheme.faint)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
-            holdRow(title: "NEW HOLD", selected: state.newHold, identifier: "focusPull.newHold") {
+            holdRow(title: localized("NEW HOLD"), selected: state.newHold, identifier: "focusPull.newHold") {
                 actions.setNewHold($0)
             }
             if let unavailable = state.unavailable {
                 Text(unavailable).font(MonitorTheme.font(10)).foregroundStyle(MonitorTheme.faint)
             }
             HStack(spacing: 8) {
-                MonitorFocusPullButton(title: "Clear", identifier: "focusPull.clear", action: actions.clear)
+                MonitorFocusPullButton(title: localized("Clear"), identifier: "focusPull.clear", action: actions.clear)
                     .disabled(state.marks.isEmpty || !state.editable)
                 MonitorFocusPullButton(
-                    title: "Run", identifier: "focusPull.runSetup", tint: MonitorTheme.accent, action: actions.run
+                    title: localized("Run"), identifier: "focusPull.runSetup", tint: MonitorTheme.accent, action: actions.run
                 )
                 .disabled(!state.canRun)
             }
@@ -210,7 +210,7 @@ public struct MonitorFocusPullSetup: View {
                     .frame(width: 28, height: 28)
             }
             .foregroundStyle(MonitorTheme.muted)
-            .accessibilityLabel("Remove mark \(index + 1)")
+            .accessibilityLabel(localized("Remove mark \(String(index + 1))"))
             .accessibilityIdentifier("focusPull.remove.\(index + 1)")
         }
         .disabled(!state.editable)
@@ -229,7 +229,7 @@ public struct MonitorFocusPullSetup: View {
                     .font(MonitorTheme.font(10.5, weight: hold == selected ? .semibold : .regular))
                     .foregroundStyle(hold == selected ? MonitorTheme.accent : MonitorTheme.muted)
                     .frame(maxWidth: .infinity, minHeight: 28)
-                    .accessibilityLabel("Hold \(hold)")
+                    .accessibilityLabel(localized("Hold \(hold)"))
                     .accessibilityAddTraits(hold == selected ? .isSelected : [])
                     .accessibilityIdentifier("\(identifier).\(hold)")
             }
@@ -259,7 +259,7 @@ public struct MonitorFocusPullMarkBadge: View {
                 Circle().strokeBorder(
                     missed ? MonitorTheme.recording : MonitorTheme.accent.opacity(active ? 0 : 0.9),
                     lineWidth: 1.5))
-            .accessibilityLabel(missed ? "Mark \(number), missed focus" : "Mark \(number)")
+            .accessibilityLabel(missed ? localized("Mark \(String(number)), missed focus") : localized("Mark \(String(number))"))
     }
 }
 

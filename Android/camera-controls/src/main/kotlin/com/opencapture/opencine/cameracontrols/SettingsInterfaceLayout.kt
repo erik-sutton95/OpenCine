@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -68,7 +69,7 @@ internal fun SettingsInterfaceLayout(model: MonitorInterfaceLayoutModel?, resetP
         if (resetPositions != null) {
             MonitorSettingsInlineRow(Copy.RESET_POSITIONS, Copy.RESET_POSITIONS_HELP, showTopDivider = model != null,
                 stacked = true) {
-                MonitorSettingsActionPill("Reset", modifier = Modifier.testTag("monitor.settings.interface.resetPositions")
+                MonitorSettingsActionPill(stringResource(R.string.controls_reset), modifier = Modifier.testTag("monitor.settings.interface.resetPositions")
                     .semantics { contentDescription = Copy.RESET_POSITIONS }) {
                     feedback(); resetPositions(); positionsReset = true
                 }

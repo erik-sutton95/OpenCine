@@ -61,7 +61,7 @@
         /// Optional axis rings and IMU/native-target readout. Diagnostic logs
         /// remain throttled independently of this operator display.
         public static let debugHud = false
-        public static let calibrateTitle = "Calibrate Head Lock"
+        public static let calibrateTitle = localized("Calibrate Head Lock")
         public static let stopTitle = "STOP"
 
         private struct HeadSample: Sendable {
@@ -758,7 +758,7 @@
                 calibratedByUser ? (track.lastTarget?.pitchDeg ?? gimbalPitch0Deg) - gimbalPitch0Deg : 0
             let rawY = host.gimbalYawTenthDeg.map { String($0) } ?? "-"
             let rawP = host.gimbalPitchTenthDeg.map { String($0) } ?? "-"
-            let setMark = calibratedByUser ? "SET" : "no SET"
+            let setMark = calibratedByUser ? localized("SET") : localized("no SET")
             if hudDue {
                 lastHudAt = now
                 let readout =

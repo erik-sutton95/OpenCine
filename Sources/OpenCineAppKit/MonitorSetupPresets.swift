@@ -53,16 +53,16 @@ public struct MonitorSetupPart {
 
 /// Operator copy for monitor presets. Kotlin twin: `MonitorSetupPresetCopy`.
 public enum MonitorSetupPresetCopy {
-    public static let title = "Monitor Presets"
+    public static let title = localized("Monitor Presets")
     public static let help =
         "Save this monitor's setup: view assists, LUT, guides, scopes and peaking, layouts, tool bar and panel places. Applying a preset never changes the camera or its recording format."
-    public static let saveNew = "Save New Preset"
-    public static let saveOver = "Save to Preset"
+    public static let saveNew = localized("Save New Preset")
+    public static let saveOver = localized("Save to Preset")
     public static let rename = "Rename"
     public static let delete = "Delete"
     public static let apply = "Apply"
-    public static let empty = "No monitor presets yet. Save one to switch the whole setup in one tap."
-    public static let rowHelp = "Tap to apply. Touch and hold to save over, rename or delete."
+    public static let empty = localized("No monitor presets yet. Save one to switch the whole setup in one tap.")
+    public static let rowHelp = localized("Tap to apply. Touch and hold to save over, rename or delete.")
     public static let nameLimit = 40
 
     public static func suggestedName(_ number: Int) -> String { "Preset \(number)" }
@@ -74,7 +74,7 @@ public enum MonitorSetupPresetCopy {
 
     /// One line naming what a preset holds, from its parts' labels: "LUT · PEAK · WAVE".
     public static func summary(_ labels: [String]) -> String {
-        labels.isEmpty ? "No view assists on" : labels.joined(separator: " · ")
+        labels.isEmpty ? localized("No view assists on") : labels.joined(separator: " · ")
     }
 
     /// A trimmed, single-line name of at most `nameLimit` characters; nil when nothing is left.

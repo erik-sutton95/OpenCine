@@ -48,11 +48,11 @@
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
-                        Text("Watch a feed")
+                        Text("Watch a feed", bundle: .module)
                             .font(MonitorTheme.font(22, weight: .bold))
                             .foregroundStyle(StartupColors.ink)
                         Spacer()
-                        Button("Close") { host.stopWatching() }
+                        Button(localized("Close")) { host.stopWatching() }
                             .font(MonitorTheme.font(15, weight: .semibold))
                     }
                     Text(networkInstructions)
@@ -60,11 +60,11 @@
                         .foregroundStyle(StartupColors.muted)
 
                     Text(
-                        "Already joined? Choose the shared feed below. Keep the camera connection inside the app on the sharing phone only."
+                        "Already joined? Choose the shared feed below. Keep the camera connection inside the app on the sharing phone only.", bundle: .module
                     )
                     .font(MonitorTheme.font(13, weight: .regular))
                     .foregroundStyle(StartupColors.muted)
-                    Button("Find shared feeds") { host.startWatcherBrowse() }
+                    Button(localized("Find shared feeds")) { host.startWatcherBrowse() }
                         .buttonStyle(StartupFilledButtonStyle())
 
                     switch host.watcherJoinStatus {
@@ -75,11 +75,11 @@
                             .font(MonitorTheme.font(14, weight: .medium))
                             .foregroundStyle(Host.Palette.rec)
                     case .reconnecting(let attempt, let maximum):
-                        Text("Reconnecting… \(attempt) of \(maximum)")
+                        Text("Reconnecting… \(attempt) of \(maximum)", bundle: .module)
                             .font(MonitorTheme.font(14, weight: .medium))
                             .foregroundStyle(StartupColors.muted)
                     case .connecting:
-                        Text("Joining…")
+                        Text("Joining…", bundle: .module)
                             .font(MonitorTheme.font(14, weight: .medium))
                             .foregroundStyle(StartupColors.muted)
                     default:
@@ -127,18 +127,18 @@
 
         private var passcodePrompt: some View {
             VStack(alignment: .leading, spacing: 8) {
-                Text("This feed needs a passcode.")
+                Text("This feed needs a passcode.", bundle: .module)
                     .font(MonitorTheme.font(14, weight: .medium))
                 if let error = host.watcherPasscodeError {
                     Text(error)
                         .font(MonitorTheme.font(14, weight: .medium))
                         .foregroundStyle(Host.Palette.rec)
                 }
-                SecureField("Passcode", text: $passcode)
+                SecureField(localized("Passcode"), text: $passcode)
                     .textFieldStyle(.roundedBorder)
                     .submitLabel(.join)
                     .onSubmit(join)
-                Button("Join", action: join)
+                Button(localized("Join"), action: join)
                     .buttonStyle(StartupFilledButtonStyle())
                     .disabled(MonitorWatcherPasscodeRule.answer(passcode) == nil)
             }
