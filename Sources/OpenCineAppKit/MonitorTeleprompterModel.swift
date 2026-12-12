@@ -59,14 +59,6 @@ public final class MonitorTeleprompterModel {
         self.loadLink = loadLink
         if let data = try? Data(contentsOf: scriptFile) {
             script = try? JSONDecoder().decode(TeleprompterScript.self, from: data)
-        } else if let text = defaults.string(forKey: keyPrefix + "script"), !text.isEmpty {
-            let previous = TeleprompterScript(text: text, name: defaults.string(forKey: keyPrefix + "name")
-                ?? MonitorTeleprompterCopy.script,
-                sourceURL: defaults.string(forKey: keyPrefix + "sourceURL").flatMap(URL.init(string:)))
-            script = previous
-            if (try? Self.write(previous, to: scriptFile)) != nil {
-                for suffix in ["script", "name", "sourceURL"] { defaults.removeObject(forKey: keyPrefix + suffix) }
-            }
         }
         fontSize = min(
             72, max(24, defaults.object(forKey: keyPrefix + "fontSize") as? Double ?? 40))

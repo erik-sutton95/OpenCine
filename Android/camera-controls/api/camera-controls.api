@@ -2863,14 +2863,12 @@ public final class com/opencapture/opencine/cameracontrols/MonitorOperatorLevelO
 
 public final class com/opencapture/opencine/cameracontrols/MonitorOperatorLiveAssists {
 	public static final field $stable I
-	public fun <init> (Lcom/opencapture/opencine/cameracontrols/MonitorOperatorAssistSource;Ljava/util/List;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorTransfer;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorSignalOptions;Lcom/opencapture/monitorui/MonitorToolUsageState;Lkotlin/jvm/functions/Function1;Ljava/util/Map;Lcom/opencapture/opencine/appkit/MonitorTeleprompterModel;)V
-	public synthetic fun <init> (Lcom/opencapture/opencine/cameracontrols/MonitorOperatorAssistSource;Ljava/util/List;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorTransfer;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorSignalOptions;Lcom/opencapture/monitorui/MonitorToolUsageState;Lkotlin/jvm/functions/Function1;Ljava/util/Map;Lcom/opencapture/opencine/appkit/MonitorTeleprompterModel;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/opencine/cameracontrols/MonitorOperatorAssistSource;Ljava/util/List;Ljava/util/Set;Lcom/opencapture/opencine/media/MonitorTransfer;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorSignalOptions;Lcom/opencapture/monitorui/MonitorToolUsageState;Lkotlin/jvm/functions/Function1;Ljava/util/Map;)V
 	public final fun getPalette ()Ljava/util/List;
 	public final fun getRendered ()Ljava/util/Set;
 	public final fun getScopes ()Lcom/opencapture/opencine/cameracontrols/MonitorOperatorAssistSource;
 	public final fun getSetUsage ()Lkotlin/jvm/functions/Function1;
 	public final fun getSignalOptions ()Lcom/opencapture/opencine/cameracontrols/MonitorOperatorSignalOptions;
-	public final fun getTeleprompter ()Lcom/opencapture/opencine/appkit/MonitorTeleprompterModel;
 	public final fun getTransfer ()Lcom/opencapture/opencine/media/MonitorTransfer;
 	public final fun getUsage ()Lcom/opencapture/monitorui/MonitorToolUsageState;
 	public final fun getUsageSeed ()Ljava/util/Map;
@@ -3354,7 +3352,7 @@ public final class com/opencapture/opencine/cameracontrols/MonitorOperatorViewpo
 }
 
 public final class com/opencapture/opencine/cameracontrols/MonitorOperatorVocabularySurfaceKt {
-	public static final fun MonitorOperatorLiveSurface (Lcom/opencapture/opencine/cameracontrols/MonitorOperatorLiveChromeSource;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorLiveLayout;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorLiveState;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorLiveSource;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorAssistSource;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorFocusObservation;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorFocusActions;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorReference;Lcom/opencapture/opencine/appkit/MonitorTeleprompterModel;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public static final fun MonitorOperatorLiveSurface (Lcom/opencapture/opencine/cameracontrols/MonitorOperatorLiveChromeSource;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorLiveLayout;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorLiveState;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorLiveSource;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorAssistSource;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorFocusObservation;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorFocusActions;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorReference;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public static final fun cameraStatusLiveSource (Lcom/opencapture/opencine/cameracontrols/MonitorOperatorLiveChromeSource;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorLiveLayout;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorLiveState;Ljava/lang/String;IZZZZZLjava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ZLcom/opencapture/opencine/motion/LevelReading;ZLkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorMeteringTile;Landroidx/compose/runtime/Composer;III)Lcom/opencapture/opencine/cameracontrols/MonitorOperatorLiveSource;
 }
 

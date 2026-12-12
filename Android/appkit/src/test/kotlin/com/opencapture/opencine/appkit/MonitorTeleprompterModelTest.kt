@@ -5,6 +5,9 @@ import java.io.File
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import com.opencapture.monitorui.MonitorTeleprompterCopy
+import com.opencapture.monitorui.TeleprompterImportFailure
+import com.opencapture.monitorui.TeleprompterScript
+import com.opencapture.monitorui.TeleprompterScriptImportException
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -19,21 +22,10 @@ import kotlin.test.assertTrue
 class MonitorTeleprompterModelTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private fun openModel(storage: PrompterPreferencesMemory = PrompterPreferencesMemory(),
-        legacy: SharedPreferences? = null): MonitorTeleprompterModel =
-        MonitorTeleprompterModel(storage.preferences, "test.", File(folder.root, "reader"), legacy) {
+    private fun openModel(storage: PrompterPreferencesMemory = PrompterPreferencesMemory()): MonitorTeleprompterModel =
+        MonitorTeleprompterModel(storage.preferences, "test.", File(folder.root, "reader")) {
             error("Unexpected network access")
         }
-
-    @Test fun legacyScriptWithNoNameRestoresItsExactOfflineText() {
-        val storage = PrompterPreferencesMemory()
-        storage.values["script"] = "Legacy text.\nSecond paragraph."
-        val model = openModel(legacy = storage.preferences)
-        assertFalse("script" in storage.values)
-        assertEquals("Legacy text.\nSecond paragraph.", model.script?.text)
-        assertEquals("Script", model.script?.name)
-        assertFalse(model.playing)
-    }
 
     @Test fun unacceptedLinksAndRouteErrorsLeaveTheOfflineCopyAlone(): Unit = runBlocking {
         var requests = 0
@@ -59,16 +51,6 @@ class MonitorTeleprompterModelTest {
             assertEquals(speed, model.speed)
             assertEquals(speed, openModel(storage).speed)
         }
-    }
-
-    @Test fun reopeningDoesNotDecodeReadableMarkdownAgain() {
-        val storage = PrompterPreferencesMemory()
-        storage.values["script"] = "Say # literally and keep **these words**."
-        storage.values["name"] = "presentation.md"
-        storage.values["sourceUrl"] = "https://example.com/script.md"
-        val model = openModel(legacy = storage.preferences)
-        assertEquals("Say # literally and keep **these words**.", model.script?.text)
-        assertEquals("https://example.com/script.md", model.script?.sourceUrl)
     }
 
     @Test fun cancelledAndInvalidImportsPreserveTheSavedScript(): Unit = runBlocking {
@@ -127,16 +109,17 @@ class MonitorTeleprompterModelTest {
         val storage = PrompterPreferencesMemory()
         val model = openModel(storage)
         val source = "https://example.com/script.md"
-        model.load { com.opencapture.monitorui.TeleprompterScript("Offline script", "script.md", source) }
+        val script = TeleprompterScript("Say # literally and keep **these words**.", "script.md", source)
+        model.load { script }
         assertTrue(model.useCandidate())
         val restored = openModel(storage)
-        assertEquals(source, restored.script?.sourceUrl)
-        assertFalse(storage.values.values.contains("Offline script"))
-        restored.load { throw IllegalStateException("Offline") }
-        assertEquals("Offline script", restored.script?.text)
-        assertEquals(MonitorTeleprompterCopy.loadFailed, restored.error)
-        restored.load { com.opencapture.monitorui.TeleprompterScript("Refreshed script", "script.md", source) }
-        assertEquals("Offline script", restored.script?.text)
+        assertEquals(script, restored.script)
+        assertFalse(storage.values.values.contains(script.text))
+        restored.load { throw TeleprompterScriptImportException(TeleprompterImportFailure.OFFLINE) }
+        assertEquals(script, restored.script)
+        assertEquals(MonitorTeleprompterCopy.networkUnavailable, restored.error)
+        restored.load { TeleprompterScript("Refreshed script", "script.md", source) }
+        assertEquals(script, restored.script)
         assertEquals("Refreshed script", restored.candidate?.text)
         assertTrue(restored.useCandidate())
         assertEquals("Refreshed script", openModel(storage).script?.text)
@@ -154,15 +137,18 @@ class MonitorTeleprompterModelTest {
     }
 }
 
+internal fun TemporaryFolder.emptyTeleprompter(): MonitorTeleprompterModel =
+    MonitorTeleprompterModel(PrompterPreferencesMemory().preferences, "test.", root.resolve("script.properties")) {
+        error("Unexpected network access")
+    }
+
 /** Exercises the public native preference contract, with no Android process or private-state inspection. */
 private class PrompterPreferencesMemory {
     val values = mutableMapOf<String, Any>()
     val preferences: SharedPreferences = Proxy.newProxyInstance(SharedPreferences::class.java.classLoader,
         arrayOf(SharedPreferences::class.java)) { _, method, args ->
         when (method.name) {
-            "getAll" -> values.toMap()
-            "contains" -> values.containsKey(args!![0])
-            "getString", "getFloat", "getBoolean" -> values[args!![0] as String] ?: args[1]
+            "getFloat", "getBoolean" -> values[args!![0] as String] ?: args[1]
             "edit" -> editor()
             else -> error("Unexpected preferences call ${method.name}")
         }
@@ -170,13 +156,11 @@ private class PrompterPreferencesMemory {
     private fun editor(): SharedPreferences.Editor = Proxy.newProxyInstance(SharedPreferences.Editor::class.java.classLoader,
         arrayOf(SharedPreferences.Editor::class.java)) { proxy, method, args ->
         when (method.name) {
-            "putString", "putFloat", "putBoolean" -> {
+            "putFloat", "putBoolean" -> {
                 val key = args!![0] as String
                 args[1]?.let { values[key] = it } ?: values.remove(key)
                 proxy
             }
-            "remove" -> { values.remove(args!![0]); proxy }
-            "commit" -> true
             "apply" -> null
             else -> error("Unexpected editor call ${method.name}")
         }

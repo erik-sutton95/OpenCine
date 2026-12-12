@@ -27,13 +27,8 @@ public class MonitorTeleprompterModel(
     private val preferences: SharedPreferences,
     private val keyPrefix: String,
     private val scriptFile: File,
-    legacyPreferences: SharedPreferences? = null,
     private val loadLink: suspend (String) -> TeleprompterScript,
 ) {
-    init {
-        if (legacyPreferences != null) migrate(legacyPreferences)
-    }
-
     /** Visible Go Live/status/notice bounds in root pixels, reported by the stream overlay. */
     public var streamControlsInRoot: Rect? by mutableStateOf(null)
 
@@ -181,31 +176,6 @@ public class MonitorTeleprompterModel(
             temporary.writer().use { record.store(it, null) }
             Files.move(temporary.toPath(), scriptFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally { temporary.delete() }
-    }
-
-    private fun migrate(legacy: SharedPreferences) {
-        val previous = legacy.all
-        if (previous.isEmpty()) return
-        val text = previous["script"] as? String
-        if (!text.isNullOrBlank() && !scriptFile.exists()) {
-            try {
-                writeScript(TeleprompterScript(text, previous["name"] as? String ?: MonitorTeleprompterCopy.script,
-                    previous["sourceUrl"] as? String))
-            } catch (_: IOException) { return }
-        }
-        val destination = preferences.edit()
-        val retired = legacy.edit()
-        for (key in listOf("speed", "fontSize", "mirrored", "backgroundOpacity", "showsPreview")) {
-            val target = keyPrefix + key
-            if (!preferences.contains(target)) {
-                when (val value = previous[key]) {
-                    is Boolean -> destination.putBoolean(target, value)
-                    is Float -> destination.putFloat(target, value)
-                }
-            }
-            retired.remove(key)
-        }
-        if (destination.commit()) retired.remove("script").remove("name").remove("sourceUrl").apply()
     }
 
     private fun saveOptions() {

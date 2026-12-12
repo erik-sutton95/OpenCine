@@ -391,8 +391,11 @@ file, or import a direct HTTPS link. New imports are limited to 256 KiB. Preview
 the candidate and choose **Use script** to replace the saved copy. Refresh also
 produces a candidate. Cancelling or failing to load leaves the accepted script
 available offline. The host supplies the private file, preference keys and
-network action so a camera Wi-Fi session can return after an internet handoff.
-The source label shows the link's host.
+network action. On iOS the operator can approve an internet handoff and
+the app rejoins the camera afterward. Android keeps the camera connection.
+When camera Wi-Fi has no internet, links require another validated network,
+such as mobile data. Explain this before download and offer **Paste** and
+**Import file** when offline. The source label shows only the link's host.
 
 Standalone **Read** fills the screen. In portrait live view the reader spans
 the width between the side margins wherever it can fit the playback buttons
@@ -400,8 +403,11 @@ and a line of text at the default size. While the portrait reader is open,
 zoom and manual focus sit between the tools and Fit/Fill buttons where space
 permits. Only the visible controls take space away from the script.
 In tighter spaces and in landscape, the reader uses the largest area clear
-of the camera controls, stream controls and zoom ruler. Text scrolls within
-the plate. Text size, speed, mirroring, backing opacity and live preview are
+of the camera controls, stream controls and zoom ruler. During playback,
+focus and exposure buttons and stream notices leave the reader in place.
+Rotation or resizing can change its bounds. Opening the zoom ruler pauses
+scrolling and preserves the reading position.
+Text size, speed, mirroring, backing opacity and live preview are
 saved per app. Closing or covering the reader pauses playback and keeps the
 current position for the next time it opens.
 

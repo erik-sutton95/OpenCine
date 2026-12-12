@@ -817,7 +817,7 @@ fun OperatorDisplayRows(model: OperatorSetupModel, state: OperatorSetupState, ap
                 else -> true
             }
         }.toSet(),
-        pinnable = MonitorAssistTool.cleanPinCases(app.teleprompter != null).filter {
+        pinnable = model.assist.cleanPinTools.filter {
             it != MonitorAssistTool.AUDIO || state.layout.audio
         }.toSet(),
         onPinsChanged = { pins ->

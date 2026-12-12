@@ -6,18 +6,22 @@ import com.opencapture.monitorui.MonitorScopeStoredCenter
 import com.opencapture.monitorui.MonitorZebraUnit
 import com.opencapture.opencine.media.MonitorCrushClipCompensation
 import org.json.JSONObject
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MonitorAssistStateTest {
+    @get:Rule val folder = TemporaryFolder()
+
     @Test fun teleprompterUsesAuthoritativeLiveVisibilityAndNeverEntersPlayback() {
         var hostToggles = 0
         var stored: String? = null
-        val state = MonitorAssistState(onPersist = { stored = it }, onToggle = { _, _ -> hostToggles++ })
-        assertFalse(MonitorAssistTool.PROMPT in MonitorAssistTool.cleanPinCases)
-        assertTrue(MonitorAssistTool.PROMPT in MonitorAssistTool.cleanPinCases(teleprompterOffered = true))
+        val owner = folder.emptyTeleprompter()
+        val state = MonitorAssistState(onPersist = { stored = it }, onToggle = { _, _ -> hostToggles++ }, teleprompter = owner)
+        assertTrue(MonitorAssistTool.PROMPT in state.cleanPinTools)
         state.toggle(MonitorAssistTool.PROMPT)
         assertTrue(state.teleprompterEnabled)
         assertTrue(state.isVisible(MonitorAssistTool.PROMPT))
@@ -31,7 +35,40 @@ class MonitorAssistStateTest {
         assertFalse(MonitorAssistState(playbackNames = setOf("PROMPT")).isPlaybackVisible(MonitorAssistTool.PROMPT))
         assertFalse(MonitorAssistTool.PROMPT in MonitorAssistTool.playbackToolbarCases)
         assertFalse(MonitorAssistTool.PROMPT in MonitorAssistTool.photoToolbarCases)
-        assertTrue(MonitorAssistState(encoded = stored).teleprompterEnabled)
+        val restored = MonitorAssistState(encoded = stored, pinnedNames = setOf("PROMPT", "GRID"), teleprompter = owner)
+        assertTrue(restored.teleprompterEnabled)
+        assertEquals(setOf(MonitorAssistTool.PROMPT, MonitorAssistTool.GRID), restored.pinned)
+        restored.restorePins(setOf(MonitorAssistTool.PROMPT, MonitorAssistTool.PEAK))
+        assertEquals(setOf(MonitorAssistTool.PROMPT, MonitorAssistTool.PEAK), restored.pinned)
+    }
+
+    @Test fun hostWithoutAScriptModelRejectsPromptFromSavedPinsPresetsAndEdits() {
+        val prompt = MonitorAssistTool.PROMPT
+        val peak = MonitorAssistTool.PEAK
+        val encoded = """{"tools":["PROMPT","PEAK"]}"""
+        var storedPins: Set<String>? = null
+        val state = MonitorAssistState(encoded = encoded, pinnedNames = setOf("PROMPT", "PEAK"),
+            onPersistPins = { storedPins = it })
+        assertFalse(prompt in state.cleanPinTools)
+        assertEquals(setOf(peak), state.pinned)
+        assertFalse(state.isOn(prompt))
+        assertTrue(state.isOn(peak))
+
+        state.pinned = setOf(peak, prompt)
+        assertEquals(setOf(peak), state.pinned)
+        state.togglePin(prompt)
+        assertEquals(null, storedPins)
+        state.restorePins(setOf(peak, prompt))
+        assertEquals(setOf("PEAK"), storedPins)
+        state.restore(encoded)
+        assertFalse(state.isOn(prompt))
+        state.syncVisible(setOf(peak, prompt))
+        assertFalse(state.isOn(prompt))
+        state.toggle(prompt)
+        assertFalse(state.isOn(prompt))
+        state.teleprompterEnabled = true
+        assertFalse(state.isOn(prompt))
+        assertTrue(state.isOn(peak))
     }
 
     @Test fun legacySelectionsKeepTheirActualStoredMeaning() {

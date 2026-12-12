@@ -94,7 +94,7 @@ public struct MonitorOperatorAssistInspector<Looks: MonitorLookProvider, Palette
     }
 
     private var tools: [MonitorAssistSelection] {
-        (MonitorAssistSelection.offeringTeleprompter(MonitorAssistSelection.settingsCases, available: available.contains(.teleprompter))
+        (MonitorAssistSelection.offeringTeleprompter(MonitorAssistSelection.settingsCases, available: assist.offers(.teleprompter))
             + (signalOptions.instantReview == nil ? [] : [.instantReview])).filter {
             available.contains($0) && ($0.hasConfiguration || $0 == .instantReview)
                 && ($0 != .audioMeters || (audioAvailable ?? assist.cameraHasAudio))

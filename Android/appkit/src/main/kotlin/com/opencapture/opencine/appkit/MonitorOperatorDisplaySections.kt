@@ -17,7 +17,7 @@ public fun MonitorOperatorDisplaySections(
     assist: MonitorAssistState,
     onChange: (MonitorDisplayMode, MonitorDisplayChrome) -> Unit,
     available: Set<MonitorDisplaySection> = MonitorDisplaySection.entries.toSet(),
-    pinnable: Set<MonitorAssistTool> = MonitorAssistTool.cleanPinCases.toSet(),
+    pinnable: Set<MonitorAssistTool> = assist.cleanPinTools,
     onPinsChanged: ((Set<MonitorAssistTool>) -> Unit)? = null,
     edit: ((MonitorDisplayMode) -> Unit)? = null,
     feedback: () -> Unit = {},
@@ -48,7 +48,7 @@ public fun MonitorOperatorDisplaySections(
                     feedback(); onChange(mode, value.toggling(section))
                 }
             }, pinsTitle = "View assists that stay on in clean view",
-            pins = if (mode != MonitorDisplayMode.CLEAN) emptyList() else MonitorAssistTool.cleanPinCases(true).filter { it in pinnable }.map { tool ->
+            pins = if (mode != MonitorDisplayMode.CLEAN) emptyList() else assist.cleanPinTools.filter { it in pinnable }.map { tool ->
                 MonitorDisplayToggle(id = "clean.pin." + tool.name, title = tool.title,
                     isOn = tool in assist.pinned, accessibilityLabel = "Keep ${tool.title} in clean view") {
                     feedback()

@@ -1,5 +1,24 @@
 import MonitorPresentation
 
+// Camera controls stay above the reader. Keep its line breaks until pause or a window change.
+struct TeleprompterPlate: Equatable {
+    let viewport: MonitorRect
+    let safeArea: MonitorSafeArea
+    let frame: MonitorRect
+
+    init(previous: Self?, playing: Bool, viewport: MonitorRect, safeArea: MonitorSafeArea, fit: () -> MonitorRect) {
+        if playing, let previous, previous.viewport == viewport, previous.safeArea == safeArea,
+            previous.frame.width > 0, previous.frame.height > 0
+        {
+            self = previous
+            return
+        }
+        self.viewport = viewport
+        self.safeArea = safeArea
+        frame = fit()
+    }
+}
+
 extension FieldMonitorLayout {
     // Leave room for the widest 48-point rocker and an 8-point gap on either side.
     var teleprompterDriveDock: MonitorRect? {
@@ -26,12 +45,16 @@ extension FieldMonitorLayout {
         let interactive: Bool
         let onSettings: () -> Void
         @Environment(\.monitorTeleprompterObstacles) private var chromeObstacles
+        @State private var playbackPlate: TeleprompterPlate?
 
         var body: some View {
             if let script = model.script {
-                let frame = TeleprompterOverlayLayout.frame(
-                    layout: layout, safeArea: safeArea,
-                    shown: shown, motionCluster: motionCluster, extraObstacles: extraObstacles() + chromeObstacles)
+                let plate = TeleprompterPlate(previous: playbackPlate, playing: model.playing,
+                    viewport: layout.viewport, safeArea: safeArea) {
+                    TeleprompterOverlayLayout.frame(layout: layout, safeArea: safeArea,
+                        shown: shown, motionCluster: motionCluster, extraObstacles: extraObstacles() + chromeObstacles)
+                }
+                let frame = plate.frame
                 if !model.showsPreview {
                     Color.black.frame(width: layout.picture.width, height: layout.picture.height)
                         .position(x: layout.picture.midX, y: layout.picture.midY).allowsHitTesting(
@@ -49,6 +72,7 @@ extension FieldMonitorLayout {
                 )
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("teleprompter.overlay")
+                .onChange(of: model.playing ? plate : nil, initial: true) { _, value in playbackPlate = value }
             }
         }
     }

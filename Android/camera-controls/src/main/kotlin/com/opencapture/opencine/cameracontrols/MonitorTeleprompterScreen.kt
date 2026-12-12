@@ -215,7 +215,7 @@ private fun ScriptField(value: String, onChange: (String) -> Unit, label: String
 @Composable
 private fun ScriptNote(text: String, error: Boolean = false) {
     Text(text, style = MonitorTypography.text(13f, FontWeight.Normal),
-        color = if (error) MonitorPalette.digitalCrop else MonitorPalette.secondary,
+        color = if (error) MonitorPalette.recording else MonitorPalette.secondary,
         modifier = if (error) Modifier.testTag("teleprompter.error") else Modifier)
 }
 

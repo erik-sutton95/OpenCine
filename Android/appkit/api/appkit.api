@@ -612,8 +612,8 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public static final field $stable I
 	public static final field Companion Lcom/opencapture/opencine/appkit/MonitorAssistState$Companion;
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lcom/opencapture/opencine/appkit/MonitorAssistDefaults;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lcom/opencapture/opencine/appkit/MonitorAssistDefaults;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lcom/opencapture/opencine/appkit/MonitorAssistDefaults;Lcom/opencapture/opencine/appkit/MonitorTeleprompterModel;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lcom/opencapture/opencine/appkit/MonitorAssistDefaults;Lcom/opencapture/opencine/appkit/MonitorTeleprompterModel;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun acceptScopeBundle (Lcom/opencapture/opencine/media/ScopeAssistBundle;)V
 	public final fun armLut ()V
 	public final fun audioCenterFor (Z)Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
@@ -627,6 +627,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getAudioPortraitCenter ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
 	public final fun getAudioShowDB ()Z
 	public final fun getClean ()Z
+	public final fun getCleanPinTools ()Ljava/util/Set;
 	public final fun getConfigureTool ()Lcom/opencapture/monitorui/MonitorAssistTool;
 	public final fun getCrosshair ()Z
 	public final fun getCrushClipCompensation ()Lcom/opencapture/opencine/media/MonitorCrushClipCompensation;
@@ -681,6 +682,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getNdMeter ()Z
 	public final fun getNdNotation ()Lcom/opencapture/opencine/media/MonitorNDFilterNotation;
 	public final fun getNdScale ()D
+	public final fun getOffersTeleprompter ()Z
 	public final fun getParade ()Z
 	public final fun getParadeBrightness ()I
 	public final fun getParadeCenter ()Lcom/opencapture/monitorui/MonitorScopeStoredCenter;
@@ -704,6 +706,7 @@ public final class com/opencapture/opencine/appkit/MonitorAssistState {
 	public final fun getSplitBoundary ()D
 	public final fun getSplitComparison ()Z
 	public final fun getSplitVertical ()Z
+	public final fun getTeleprompter ()Lcom/opencapture/opencine/appkit/MonitorTeleprompterModel;
 	public final fun getTeleprompterEnabled ()Z
 	public final fun getTrafficLights ()Z
 	public final fun getTrafficLightsDisplay ()Lcom/opencapture/opencine/media/MonitorTrafficLightsDisplay;
@@ -4680,8 +4683,7 @@ public final class com/opencapture/opencine/appkit/MonitorSystemBarsKt {
 
 public final class com/opencapture/opencine/appkit/MonitorTeleprompterModel {
 	public static final field $stable I
-	public fun <init> (Landroid/content/SharedPreferences;Ljava/lang/String;Ljava/io/File;Landroid/content/SharedPreferences;Lkotlin/jvm/functions/Function2;)V
-	public synthetic fun <init> (Landroid/content/SharedPreferences;Ljava/lang/String;Ljava/io/File;Landroid/content/SharedPreferences;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Landroid/content/SharedPreferences;Ljava/lang/String;Ljava/io/File;Lkotlin/jvm/functions/Function2;)V
 	public final fun cancelImport ()V
 	public final fun getBackgroundOpacity ()F
 	public final fun getBusy ()Z

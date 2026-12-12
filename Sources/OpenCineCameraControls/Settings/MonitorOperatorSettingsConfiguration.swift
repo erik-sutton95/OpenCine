@@ -419,13 +419,10 @@ public struct MonitorSettingsControlsSource {
     let keepAwake: MonitorSettingsToggle
     let input: MonitorSettingsInputSource?
     let motion: MonitorSettingsMotionSource?
-    let teleprompter: (() -> Void)?
     public init(recordConfirmation: Binding<Bool>, haptics: MonitorSettingsToggle, keepAwake: MonitorSettingsToggle,
-        input: MonitorSettingsInputSource? = nil, motion: MonitorSettingsMotionSource? = nil,
-        teleprompter: (() -> Void)? = nil) {
+        input: MonitorSettingsInputSource? = nil, motion: MonitorSettingsMotionSource? = nil) {
         self.recordConfirmation = recordConfirmation; self.haptics = haptics; self.keepAwake = keepAwake
         self.input = input; self.motion = motion
-        self.teleprompter = teleprompter
     }
 }
 
@@ -723,7 +720,7 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
             let motion = controls.motion
             let input = controls.input.map { $0.remoteShutter != nil || $0.autoRotate != nil } ?? false
             return (cameraPresets == nil ? [] : [.cameraPresets]) + (gyro == nil ? [] : [.gyro]) + [.safety]
-                + (controls.teleprompter == nil ? [] : [.teleprompter]) + (input ? [.input] : [])
+                + (assist.offers(.teleprompter) ? [.teleprompter] : []) + (input ? [.input] : [])
                 + (motion?.sensitivity == nil ? [] : [.gimbal]) + (motion?.joystick == nil ? [] : [.joystick])
                 + (motion?.controller == nil ? [] : [.controller])
         case .display:

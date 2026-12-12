@@ -38,7 +38,8 @@ public object MonitorTeleprompterCopy {
     public const val emptyHelp = "Paste text, choose a TXT or Markdown file, or import a direct HTTPS text link. Review it before replacing your saved script."
     public const val replaceHelp = "Use script replaces the saved script."
     public const val previewLimit = "Preview of the first 4,000 characters. The complete script will be saved."
-    public const val linkHelp = "Use a direct HTTPS link to a TXT or Markdown file."
+    public const val linkHelp = "Use a direct HTTPS link to a TXT or Markdown file. " +
+        "On camera Wi-Fi, links need another internet connection, such as mobile data. The app stays connected to the camera."
     public const val placeholder = "https://example.com/script.txt"
     public const val tooLarge = "Choose a script of 256 KiB or less."
     public const val invalidEncoding = "Choose a UTF-8 text or Markdown file."
@@ -49,7 +50,7 @@ public object MonitorTeleprompterCopy {
     public const val response = "The link did not return a readable HTTPS text file. Use a direct TXT or Markdown link."
     public const val loadFailed = "The script could not be loaded. Try again."
     public const val saveFailed = "The script could not be saved on this device."
-    public const val networkUnavailable = "An internet connection is unavailable."
+    public const val networkUnavailable = "No internet connection. On camera Wi-Fi, turn on mobile data or use Paste or Import file."
     public const val leaveCamera = "Leave camera Wi-Fi?"
     public const val leaveHelp = "The app will reconnect to the camera after loading the script."
     public const val continueLoad = "Continue"

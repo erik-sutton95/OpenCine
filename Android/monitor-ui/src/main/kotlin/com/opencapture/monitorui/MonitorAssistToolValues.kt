@@ -58,7 +58,7 @@ enum class MonitorAssistTool {
                 LEVEL -> "Level"
                 DESQ -> "Anamorphic Desqueeze"
                 MIRROR -> "Mirror"
-                PROMPT -> "Teleprompter"
+                PROMPT -> MonitorTeleprompterCopy.title
             }
 
     /** The fixed camera EV meter and LEVEL are tap-only toggles. */

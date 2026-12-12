@@ -256,13 +256,13 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         case .cameraPresets:
             if let presets = source.cameraPresets { MonitorSettingsCameraPresetsCard(model: presets, feedback: source.feedback) }
         case .teleprompter:
-            if let open = controls.teleprompter {
-                MonitorSettingsRowCard(title: MonitorTeleprompterCopy.title) {
-                    MonitorSettingsInlineRow(title: MonitorTeleprompterCopy.readScript, help: MonitorTeleprompterCopy.settingsHelp,
-                        showTopDivider: false) {
-                        MonitorSettingsActionPill(title: MonitorTeleprompterCopy.open, action: open)
-                            .accessibilityIdentifier("settings.controls.teleprompter")
-                    }
+            MonitorSettingsRowCard(title: MonitorTeleprompterCopy.title) {
+                MonitorSettingsInlineRow(title: MonitorTeleprompterCopy.readScript, help: MonitorTeleprompterCopy.settingsHelp,
+                    showTopDivider: false) {
+                    MonitorSettingsActionPill(title: MonitorTeleprompterCopy.open, action: {
+                        source.assist.teleprompterSettingsPresented = true
+                    })
+                    .accessibilityIdentifier("settings.controls.teleprompter")
                 }
             }
         case .gyro:
@@ -311,9 +311,9 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
                     deviceBatteryHelp: source.display.deviceBattery?.help ?? "", feedback: source.feedback)
             }
         case .displaySections:
-            MonitorOperatorDisplaySections(modes: operatorSession.modes, chrome: displayValue, assist: assist,
+            MonitorOperatorDisplaySections(modes: operatorSession.modes, chrome: displayValue, assist: source.assist,
                 available: source.display.sections, edit: editChrome(source), feedback: source.feedback,
-                focusAccessory: source.display.focusAccessory, teleprompterAvailable: source.controls.teleprompter != nil)
+                focusAccessory: source.display.focusAccessory)
                 .onAppear { operatorSession.returnedMode = nil }
         case .gyroLogs:
             if let gyro = source.gyro {

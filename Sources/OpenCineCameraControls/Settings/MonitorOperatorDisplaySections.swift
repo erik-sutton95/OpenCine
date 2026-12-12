@@ -14,16 +14,14 @@ public struct MonitorOperatorDisplaySections<Looks: MonitorLookProvider>: View {
     private let edit: ((MonitorDisplayMode) -> Void)?
     private let feedback: () -> Void
     private let focusAccessory: Bool
-    private let teleprompterAvailable: Bool
 
     /// `focusAccessory`: the host composes an on-picture focus accessory, so its Focus Panel row
     /// shows. Without one the row never appears, whatever `available` holds.
     public init(modes: [MonitorDisplayMode], chrome: @escaping (MonitorDisplayMode) -> Binding<MonitorDisplayChrome>,
         assist: MonitorAssistState<Looks>, available: Set<MonitorDisplayChrome.Section>,
-        edit: ((MonitorDisplayMode) -> Void)?, feedback: @escaping () -> Void, focusAccessory: Bool = false, teleprompterAvailable: Bool = false) {
+        edit: ((MonitorDisplayMode) -> Void)?, feedback: @escaping () -> Void, focusAccessory: Bool = false) {
         self.modes = modes; self.chrome = chrome; self.assist = assist
         self.available = available; self.edit = edit; self.feedback = feedback
-        self.teleprompterAvailable = teleprompterAvailable
         self.focusAccessory = focusAccessory
     }
 
@@ -50,7 +48,8 @@ public struct MonitorOperatorDisplaySections<Looks: MonitorLookProvider>: View {
                         feedback(); chrome.wrappedValue.toggle(section)
                     }
                 }, pinsTitle: "View assists that stay on in clean view",
-                pins: mode == .clean ? MonitorAssistSelection.offeringTeleprompter(MonitorAssistSelection.cleanPinCases, available: teleprompterAvailable).map { tool in
+                pins: mode == .clean ? MonitorAssistSelection.offeringTeleprompter(
+                    MonitorAssistSelection.cleanPinCases, available: assist.offers(.teleprompter)).map { tool in
                     MonitorDisplayToggle(id: "clean.pin." + tool.rawValue, title: tool.displaySettingsTitle,
                         isOn: assist.cleanViewPinnedTools.contains(tool),
                         accessibilityLabel: "Keep \(tool.displaySettingsTitle) in clean view") {

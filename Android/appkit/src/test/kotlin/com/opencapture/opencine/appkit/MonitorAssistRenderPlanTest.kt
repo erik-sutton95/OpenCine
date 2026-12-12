@@ -4,6 +4,8 @@ import com.opencapture.monitorui.MonitorAssistTool
 import com.opencapture.monitorui.MonitorFalseColorSelection
 import com.opencapture.opencine.media.MonitorLUTCube
 import com.opencapture.opencine.media.MonitorTransfer
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,8 +13,10 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class MonitorAssistRenderPlanTest {
+    @get:Rule val folder = TemporaryFolder()
+
     @Test fun theLocalScriptAndItsInspectorDoNotChangeImageProcessingDemand() {
-        val assist = MonitorAssistState()
+        val assist = MonitorAssistState(teleprompter = folder.emptyTeleprompter())
         val before = assist.renderPlan(MonitorTransfer.REC709)
         assist.toggle(MonitorAssistTool.PROMPT)
         assist.configureTool = MonitorAssistTool.PROMPT

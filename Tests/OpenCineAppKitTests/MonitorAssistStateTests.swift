@@ -209,10 +209,15 @@ import Testing
         guard #available(macOS 14, *) else { return }
         let (defaults, domain) = try storage()
         defer { defaults.removePersistentDomain(forName: domain) }
+        let reader = MonitorTeleprompterModel(
+            defaults: defaults, keyPrefix: "test.",
+            scriptFile: FileManager.default.temporaryDirectory.appendingPathComponent(domain)
+        ) { _ in throw CancellationError() }
         var cameraHooks = 0
         let state = MonitorAssistState(
             looks: StateTestLooks(), storage: defaults, keys: keys,
-            cleanPinCases: allowed, onToggle: { _, _ in cameraHooks += 1 })
+            cleanPinCases: [.peaking], teleprompter: reader, onToggle: { _, _ in cameraHooks += 1 })
+        #expect(state.offers(.teleprompter))
         state.toggle(.teleprompter)
         #expect(state.teleprompterEnabled && cameraHooks == 0)
         state.clean = true
@@ -223,9 +228,20 @@ import Testing
         state.configureTool = .teleprompter
         #expect(!state.isPlaybackVisible(.teleprompter) && !state.effects.inspectorSample)
         let restored = MonitorAssistState(
-            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: [.peaking], teleprompter: reader)
         #expect(
             restored.teleprompterEnabled && restored.cleanViewPinnedTools.contains(.teleprompter))
+
+        let withoutReader = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(!withoutReader.offers(.teleprompter) && !withoutReader.teleprompterEnabled)
+        #expect(!withoutReader.cleanViewPinnedTools.contains(.teleprompter))
+        withoutReader.toggle(.teleprompter)
+        withoutReader.toggleCleanViewPin(.teleprompter)
+        #expect(!withoutReader.isVisible(.teleprompter) && !withoutReader.cleanViewPinnedTools.contains(.teleprompter))
+        withoutReader.restoreCleanViewPins([.peaking, .teleprompter])
+        #expect(withoutReader.cleanViewPinnedTools == [.peaking])
+        #expect(defaults.stringArray(forKey: keys.cleanPins) == [MonitorAssistSelection.peaking.rawValue])
     }
 
     @Test func legacySelectionsDoNotExpandTheCurrentCatalog() throws {

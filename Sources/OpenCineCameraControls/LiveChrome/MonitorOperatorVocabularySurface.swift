@@ -108,7 +108,6 @@ extension MonitorOperatorLiveSurface where Host: LiveChromeHost & GimbalPanelHos
         headTracking: MonitorOperatorHeadTrackingSource? = nil,
         readLevel: ((TimeInterval, Bool) -> MonitorLevelDisplay)? = nil,
         pictureEV: (() -> EvComp?)? = nil, reference: MonitorReferenceControls? = nil,
-        teleprompter: MonitorTeleprompterModel? = nil,
         @ViewBuilder picture: @escaping () -> Picture,
         @ViewBuilder preview: @escaping (MonitorAssistSelection) -> Preview,
         @ViewBuilder lookMenu: @escaping () -> LookMenu) {
@@ -159,7 +158,7 @@ extension MonitorOperatorLiveSurface where Host: LiveChromeHost & GimbalPanelHos
                         + (host.cameraStatus.isPhoto || !host.controlCapabilities.liveAudioLevels.isShown ? [] : [.audioMeters])
                 }, rendered: { nil }, signalOptions: .init(),
                 usage: Binding(get: { host.assistToolUsage }, set: { host.assistToolUsage = $0 }),
-                usageSeed: MonitorToolUsage.fieldMonitorSeed, toggle: host.assist.toggle, teleprompter: teleprompter),
+                usageSeed: MonitorToolUsage.fieldMonitorSeed, toggle: host.assist.toggle),
             views: accessories.views, portraitAspect: portraitAspect, picture: picture,
             cameraPanel: { key, popup in
                 let camera = host.control.snapshot?.session, epoch = host.control.snapshot?.epoch

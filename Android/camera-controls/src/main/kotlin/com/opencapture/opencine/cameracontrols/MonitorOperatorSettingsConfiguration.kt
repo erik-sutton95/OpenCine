@@ -649,7 +649,7 @@ internal fun SettingsGyro(source: MonitorSettingsGyroSource?, feedback: () -> Un
 }
 
 @Composable
-internal fun SettingsControls(source: MonitorSettingsControlsSource, feedback: () -> Unit) {
+internal fun SettingsControls(source: MonitorSettingsControlsSource, feedback: () -> Unit, offersTeleprompter: Boolean) {
     if (source.hapticsHelp != null) {
         MonitorOperatorSafetySettings(source.recordConfirmation, source.haptics, source.keepAwake,
             source.setRecordConfirmation, source.setHaptics, source.setKeepAwake, hapticsHelp = source.hapticsHelp,
@@ -660,7 +660,7 @@ internal fun SettingsControls(source: MonitorSettingsControlsSource, feedback: (
             keepScreenAwakeHelp = source.keepAwakeHelp, feedback = feedback)
     }
     val shutter = source.shutter
-    source.teleprompter?.let { open ->
+    source.teleprompter?.takeIf { offersTeleprompter }?.let { open ->
         MonitorSettingsRowCard(MonitorTeleprompterCopy.title) {
             MonitorSettingsInlineRow(MonitorTeleprompterCopy.readScript, MonitorTeleprompterCopy.settingsHelp, showTopDivider = false) {
                 MonitorSettingsActionPill(MonitorTeleprompterCopy.open, onClick = open, modifier = Modifier.testTag("settings.controls.teleprompter"))

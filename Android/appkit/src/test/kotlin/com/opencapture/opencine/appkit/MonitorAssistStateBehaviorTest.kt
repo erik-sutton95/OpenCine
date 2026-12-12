@@ -23,12 +23,16 @@ import com.opencapture.opencine.media.MonitorZebraPaint
 import com.opencapture.opencine.media.MonitorZebraMidtoneTarget
 import com.opencapture.opencine.media.MonitorTrafficLightsDisplay
 import com.opencapture.opencine.media.ScopeDisplayScale
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MonitorAssistStateBehaviorTest {
+    @get:Rule val folder = TemporaryFolder()
+
     /** #470. Swift mirror: MonitorAssistStateTests `falseColourAndZebraNeverStackWhilePeakingStaysIndependent`. */
     @Test
     fun falseColourAndZebraNeverStack() {
@@ -173,10 +177,11 @@ class MonitorAssistStateBehaviorTest {
 
     @Test
     fun toggleAndCleanPinsFilterVisibility() {
+        val owner = folder.emptyTeleprompter()
         for (tool in listOf(MonitorAssistTool.WAVE, MonitorAssistTool.PROMPT)) {
             var saved: String? = null
             var pins = setOf("LUT", "PEAK", "MIRROR", "DESQ")
-            val state = MonitorAssistState(onPersist = { saved = it }, onPersistPins = { pins = it })
+            val state = MonitorAssistState(onPersist = { saved = it }, onPersistPins = { pins = it }, teleprompter = owner)
             state.toggle(tool)
             assertTrue(state.isOn(tool))
             assertTrue(state.isVisible(tool))
@@ -186,7 +191,7 @@ class MonitorAssistStateBehaviorTest {
             assertTrue(state.isVisible(MonitorAssistTool.LUT))
             state.togglePin(tool)
             assertTrue(state.isVisible(tool))
-            val restored = MonitorAssistState(encoded = saved, pinnedNames = pins)
+            val restored = MonitorAssistState(encoded = saved, pinnedNames = pins, teleprompter = owner)
             restored.clean = true
             assertTrue(restored.isVisible(tool))
             state.togglePin(tool)
@@ -363,7 +368,7 @@ class MonitorAssistStateBehaviorTest {
 
     @Test
     fun syncVisibleAppliesToolSetWithoutClearingPins() {
-        val state = MonitorAssistState()
+        val state = MonitorAssistState(teleprompter = folder.emptyTeleprompter())
         state.syncVisible(setOf(MonitorAssistTool.GRID, MonitorAssistTool.WAVE, MonitorAssistTool.PROMPT), guideRatio = 1.85f)
         assertTrue(state.isOn(MonitorAssistTool.GRID))
         assertTrue(state.isOn(MonitorAssistTool.WAVE))

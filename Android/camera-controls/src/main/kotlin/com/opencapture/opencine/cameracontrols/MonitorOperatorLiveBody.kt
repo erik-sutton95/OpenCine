@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -275,12 +275,12 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     picture: @Composable BoxScope.() -> Unit,
     cameraPanel: @Composable (K, MonitorRect, Boolean, MonitorOperatorCaptureState<K, N>) -> Unit,
     photoRelease: (@Composable (Boolean, Modifier) -> Unit)? = null,
-    teleprompter: MonitorTeleprompterModel? = null,
 ): Unit {
+    val teleprompter = assist.teleprompter
     val density = LocalDensity.current
     var managesTeleprompter by remember(teleprompter) { mutableStateOf(false) }
     val offeredPalette = MonitorAssistTool.offeringTeleprompter(
-        palette, teleprompter != null, MonitorOperatorPaletteItem::tool,
+        palette, assist.offersTeleprompter, MonitorOperatorPaletteItem::tool,
     ) {
         MonitorOperatorPaletteItem(
             "PROMPT", MonitorTeleprompterCopy.title, "PROMPT", MonitorAssistTool.PROMPT, assist.teleprompterEnabled,
@@ -662,10 +662,17 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                             }
                         }
                     }
-                    val promptFrame = TeleprompterOverlayLayout.frame(layout, safeLeading, safeTop, safeBottom, safeTrailing,
-                        scopeChrome, cameraViews.motionCluster, promptObstacles)
+                    var playbackPlate by remember(teleprompter, safeLeading, safeTop, safeBottom, safeTrailing) {
+                        mutableStateOf<TeleprompterPlate?>(null)
+                    }
+                    val playing = teleprompter.playing
+                    val plate = layout.teleprompterPlate(playbackPlate, playing) {
+                        TeleprompterOverlayLayout.frame(layout, safeLeading, safeTop, safeBottom, safeTrailing,
+                            scopeChrome, cameraViews.motionCluster, promptObstacles)
+                    }
+                    SideEffect { playbackPlate = if (playing) plate else null }
                     val readerInteractive = accepts && interactive && !inspecting && !zoomRulerOpen
-                    Box(Modifier.descriptorFrame(promptFrame).refusingInput(!readerInteractive)) {
+                    Box(Modifier.descriptorFrame(plate.frame).refusingInput(!readerInteractive)) {
                         MonitorTeleprompterOverlay(teleprompter, Modifier.fillMaxSize(), readerInteractive) {
                             if (interactive && currentSource()) { teleprompter.pause(); assist.configureTool = MonitorAssistTool.PROMPT }
                         }
@@ -872,6 +879,16 @@ public fun Modifier.monitorOperatorChromeEditable(section: MonitorDisplaySection
 /** Hardware slots keep their look but take no touch while commands are not admitted. */
 internal fun Modifier.refusingInput(refused: Boolean): Modifier = if (!refused) this else pointerInput(Unit) {
     awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
+}
+
+// Camera controls stay above the reader. Keep its line breaks until pause or a window change.
+internal data class TeleprompterPlate(val viewport: MonitorRect, val frame: MonitorRect)
+
+internal fun MonitorFieldLayout.teleprompterPlate(previous: TeleprompterPlate?, playing: Boolean,
+    fit: () -> MonitorRect): TeleprompterPlate {
+    if (playing && previous != null && previous.viewport == viewport &&
+        previous.frame.width > 0f && previous.frame.height > 0f) return previous
+    return TeleprompterPlate(viewport, fit())
 }
 
 // Keep the focus and zoom controls between the portrait tools and the aspect toggle.

@@ -265,16 +265,12 @@ public struct MonitorOperatorLiveAudio {
     public let usage: Binding<MonitorToolUsage>
     public let usageSeed: [String: Int]
     public let toggle: (MonitorAssistSelection) -> Void
-    /// Optional local script domain; a supplied model admits the shared PROMPT tool.
-    public let teleprompter: MonitorTeleprompterModel?
     public init(scopes: MonitorOperatorLiveAssistSource?, tools: @escaping () -> [MonitorAssistSelection],
         rendered: @escaping () -> Set<MonitorAssistSelection>?,
         signalOptions: MonitorOperatorSignalOptions, usage: Binding<MonitorToolUsage>,
-        usageSeed: [String: Int], toggle: @escaping (MonitorAssistSelection) -> Void,
-        teleprompter: MonitorTeleprompterModel? = nil) {
+        usageSeed: [String: Int], toggle: @escaping (MonitorAssistSelection) -> Void) {
         self.scopes = scopes; self.tools = tools; self.rendered = rendered
         self.signalOptions = signalOptions; self.usage = usage; self.usageSeed = usageSeed; self.toggle = toggle
-        self.teleprompter = teleprompter
     }
 }
 
@@ -403,7 +399,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     public var body: some View {
         // A curve-reading tool waits for a known source curve (product ruling 2026-10-16).
         let assist = session.assist
-        let tools = MonitorAssistSelection.offeringTeleprompter(assists.tools(), available: assists.teleprompter != nil)
+        let tools = MonitorAssistSelection.offeringTeleprompter(assists.tools(), available: assist.offers(.teleprompter))
             .filter(assist.offers)
         MonitorOperatorLiveBody(host: host, control: control, session: session, live: layout, source: source,
             facts: .init(identity: source.identity(), available: source.available(), picture: source.picture(), status: source.status(),
@@ -595,7 +591,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     }
     private var assistInspectorPresented: Bool {
         assist.configureTool != nil && presentationAdmitted
-            && ((assist.configureTool == .teleprompter && assists.teleprompter != nil) || (assistSource != nil && stores != nil))
+            && ((assist.configureTool == .teleprompter && assist.teleprompter != nil) || (assistSource != nil && stores != nil))
     }
     private var context: MonitorInteractionContext {
         .init(locked: locked, covered: covered, editing: editing != nil, clean: session.mode == .clean,
@@ -698,20 +694,22 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             .onChange(of: assist.sourceCurveKnown) { _, _ in
                 if let tool = assist.configureTool, !assist.offers(tool) { assist.configureTool = nil }
             }
-            .onChange(of: teleprompterVisible, initial: true) { _, visible in if !visible { assists.teleprompter?.pause() } }
-            .sheet(isPresented: Binding(get: { assists.teleprompter?.editorRequested == true },
+            .onChange(of: teleprompterVisible && !zoomRulerOpen, initial: true) { _, canRead in
+                if !canRead { assist.teleprompter?.pause() }
+            }
+            .sheet(isPresented: Binding(get: { assist.teleprompter?.editorRequested == true },
                 set: {
-                    guard let model = assists.teleprompter, !model.loading else { return }
+                    guard let model = assist.teleprompter, !model.loading else { return }
                     if !$0 { model.cancelImport() }
                     model.editorRequested = $0
                 })) {
-                if let prompter = assists.teleprompter {
+                if let prompter = assist.teleprompter {
                     MonitorTeleprompterScreen(model: prompter, onClose: { prompter.editorRequested = false },
                         onUseScript: { assist.teleprompterEnabled = true; assist.persist(); prompter.editorRequested = false })
                         .interactiveDismissDisabled(prompter.loading)
                 }
             }
-            .onDisappear { apply(lifecycle.close()); assist.liveCovered = false; unregisterDesktopCommands(); assists.teleprompter?.pause() }
+            .onDisappear { apply(lifecycle.close()); assist.liveCovered = false; unregisterDesktopCommands(); assist.teleprompter?.pause() }
             // Again on every appearance (a cover over the monitor took it off screen) and change.
             .onAppear { registerDesktopCommands() }
             .onChange(of: desktopRegistration) { _, _ in registerDesktopCommands() }
@@ -1109,8 +1107,8 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             }
     }
     private var teleprompterVisible: Bool {
-        assists.teleprompter?.script != nil && assist.isVisible(.teleprompter) && !covered
-            && editing == nil && !command && assists.teleprompter?.editorRequested != true
+        assist.teleprompter?.script != nil && assist.isVisible(.teleprompter) && !covered
+            && editing == nil && !command && assist.teleprompter?.editorRequested != true
     }
 
     private var teleprompterDriveDock: MonitorRect? {
@@ -1135,10 +1133,11 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     }
 
     @ViewBuilder private var teleprompterOverlay: some View {
-        if teleprompterVisible, let prompter = assists.teleprompter {
+        if teleprompterVisible, let prompter = assist.teleprompter {
             MonitorTeleprompterOverlay(model: prompter, layout: layout, safeArea: safeArea,
                 shown: scopeChrome, motionCluster: cameraViews.motion != nil,
-                extraObstacles: { teleprompterObstacles }, interactive: presentationAdmitted && !assistInspectorPresented,
+                extraObstacles: { teleprompterObstacles },
+                interactive: presentationAdmitted && !assistInspectorPresented && !zoomRulerOpen,
                 onSettings: { openOptions(MonitorAssistSelection.teleprompter.rawValue) })
         }
     }
@@ -1232,7 +1231,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         } else if let tool = tools.first(where: { $0.rawValue == id }) {
             assistSource?.haptics.selection()
             guard presentationAdmitted else { return }
-            if tool == .teleprompter, let model = assists.teleprompter {
+            if tool == .teleprompter, let model = assist.teleprompter {
                 if model.script == nil { model.requestEditor() } else { assist.toggle(tool) }
             } else { assists.toggle(tool) }
         }
@@ -1371,7 +1370,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 backgroundControls: referenceDividerHandle,
                 onClose: { referenceOptions = false },
                 navigation: { EmptyView() }, content: { reference }, footer: { EmptyView() })
-        } else if assist.configureTool == .teleprompter, assistInspectorPresented, let prompter = assists.teleprompter {
+        } else if assist.configureTool == .teleprompter, assistInspectorPresented, let prompter = assist.teleprompter {
             MonitorTeleprompterInspector(model: prompter, assist: assist, viewport: live.viewport, safeArea: safeArea,
                 tools: tools, onDismiss: { assist.configureTool = nil })
         } else if let tool = assist.configureTool, assistInspectorPresented, let assistSource, let stores {

@@ -1105,7 +1105,7 @@ init MonitorAppStartup(reports: MonitorStartupReports, sleep: (Swift.Duration) a
 init MonitorAssistDefaults(zebraHighlightIRE: Swift.Double, crushClipCompensation: OpenCineMedia.MonitorCrushClipCompensation)
 init MonitorAssistPreferenceKeys(assist: Swift.String, cleanPins: Swift.String, playback: Swift.String)
 init MonitorAssistSnapshot(_: MonitorAssistState<Looks>)<Looks where Looks : MonitorLookProvider>
-init MonitorAssistState(looks: Looks, storage: Foundation.UserDefaults, keys: MonitorAssistPreferenceKeys, cleanPinCases: [MonitorPresentation.MonitorAssistSelection], defaults: MonitorAssistDefaults, onToggle: ((MonitorPresentation.MonitorAssistSelection, Swift.Bool) -> Swift.Void)?)<Looks where Looks : MonitorLookProvider>
+init MonitorAssistState(looks: Looks, storage: Foundation.UserDefaults, keys: MonitorAssistPreferenceKeys, cleanPinCases: [MonitorPresentation.MonitorAssistSelection], defaults: MonitorAssistDefaults, teleprompter: MonitorTeleprompterModel?, onToggle: ((MonitorPresentation.MonitorAssistSelection, Swift.Bool) -> Swift.Void)?)<Looks where Looks : MonitorLookProvider>
 init MonitorAudioPreferenceStore(storage: Foundation.UserDefaults, key: Swift.String)
 init MonitorAudioStoredCenter(_: CoreFoundation.CGPoint, in: CoreFoundation.CGRect)
 init MonitorBrowserInternetHandoff(hop: MonitorInternetHop<Route>)<Route>
@@ -1338,6 +1338,7 @@ let MonitorAssistPreferenceKeys.cleanPins: Swift.String
 let MonitorAssistPreferenceKeys.playback: Swift.String
 let MonitorAssistState.defaults: MonitorAssistDefaults
 let MonitorAssistState.looks: Looks
+let MonitorAssistState.teleprompter: MonitorTeleprompterModel?
 let MonitorCaptureChoice.label: Swift.String
 let MonitorCaptureChoice.value: OpenCineCore.SettingValue
 let MonitorCaptureField.choices: [MonitorCaptureChoice]
@@ -2470,6 +2471,7 @@ var MonitorAssistState.splitBoundary: Swift.Double
 var MonitorAssistState.splitComparison: Swift.Bool
 var MonitorAssistState.splitVertical: Swift.Bool
 var MonitorAssistState.teleprompterEnabled: Swift.Bool
+var MonitorAssistState.teleprompterSettingsPresented: Swift.Bool
 var MonitorAssistState.trafficLights: Swift.Bool
 var MonitorAssistState.trafficLightsPosition: MonitorPresentation.MonitorScopeStoredCenter?
 var MonitorAssistState.trafficLightsScale: Swift.Double

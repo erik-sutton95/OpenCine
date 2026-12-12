@@ -87,6 +87,9 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
     public var level = false
     public var desqueeze = false
     public var mirror = false
+    /// A host supplies one reader for Settings, live view and clean-view pins.
+    public let teleprompter: MonitorTeleprompterModel?
+    public var teleprompterSettingsPresented = false
     /// Local script visibility; independent of camera recording and reader playback.
     public var teleprompterEnabled = false
     /// MIRROR axes. Tap toggles the tool; the options pick which axes it flips.
@@ -147,7 +150,11 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
     public var lutExposureStops: Double = 0
     public var clean = false
     /// View-assist tools that stay on the picture in DISP 2. Filter only; never mutates `isOn`.
-    public var cleanViewPinnedTools: Set<MonitorAssistSelection> = MonitorAssistState<Looks>.cleanViewDefaultPinnedTools
+    public var cleanViewPinnedTools: Set<MonitorAssistSelection> {
+        get { pinnedTools }
+        set { pinnedTools = newValue.intersection(cleanPinCases) }
+    }
+    private var pinnedTools = MonitorAssistState<Looks>.cleanViewDefaultPinnedTools
     public var playbackVisibleTools: Set<MonitorAssistSelection> = []
     public var showLUTPicker = false
     public var configureTool: MonitorAssistSelection? {
@@ -185,7 +192,8 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
 
     /// Whether a surface offers `tool` now: a curve-reading tool waits for a known source curve.
     public func offers(_ tool: MonitorAssistSelection) -> Bool {
-        sourceCurveKnown || !MonitorAssistSelection.readsSourceCurve.contains(tool)
+        if tool == .teleprompter { return teleprompter != nil }
+        return sourceCurveKnown || !MonitorAssistSelection.readsSourceCurve.contains(tool)
     }
 
     /// The input exposure the picture applies: none while the source curve is unknown.
@@ -317,7 +325,10 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
     @ObservationIgnored private let storage: UserDefaults
     @ObservationIgnored private let keys: MonitorAssistPreferenceKeys
     @ObservationIgnored private let onToggle: (@MainActor (MonitorAssistSelection, Bool) -> Void)?
-    @ObservationIgnored private let cleanPinCases: [MonitorAssistSelection]
+    private let baseCleanPinCases: [MonitorAssistSelection]
+    private var cleanPinCases: [MonitorAssistSelection] {
+        MonitorAssistSelection.offeringTeleprompter(baseCleanPinCases, available: offers(.teleprompter))
+    }
     /// What a fresh state and each Reset land on.
     public let defaults: MonitorAssistDefaults
 
@@ -325,10 +336,12 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
     /// Direct assignments and visibility changes do not invoke this callback.
     public init(looks: Looks, storage: UserDefaults, keys: MonitorAssistPreferenceKeys,
         cleanPinCases: [MonitorAssistSelection], defaults: MonitorAssistDefaults = .standard,
+        teleprompter: MonitorTeleprompterModel? = nil,
         onToggle: (@MainActor (MonitorAssistSelection, Bool) -> Void)? = nil
     ) {
         self.onToggle = onToggle
-        self.looks = looks; self.storage = storage; self.keys = keys; self.cleanPinCases = cleanPinCases
+        self.looks = looks; self.storage = storage; self.keys = keys
+        self.baseCleanPinCases = cleanPinCases; self.teleprompter = teleprompter
         self.defaults = defaults
         zebraHighlightIRE = defaults.zebraHighlightIRE
         crushClipCompensation = defaults.crushClipCompensation
@@ -337,7 +350,7 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
             snapshot.apply(to: self)
         }
         if let raw = storage.array(forKey: keys.cleanPins) as? [String] {
-            cleanViewPinnedTools = Set(raw.compactMap(MonitorAssistSelection.init(rawValue:))).intersection(cleanPinCases)
+            cleanViewPinnedTools = Set(raw.compactMap(MonitorAssistSelection.init(rawValue:)))
         }
         if let raw = storage.array(forKey: keys.playback) as? [String] {
             playbackVisibleTools = Set(raw.compactMap(MonitorAssistSelection.init(rawValue:)))
@@ -369,7 +382,7 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
         case .level: level
         case .desqueeze: desqueeze
         case .mirror: mirror
-        case .teleprompter: teleprompterEnabled
+        case .teleprompter: offers(tool) && teleprompterEnabled
         case .instantReview: instantReview
         case .magnification: false
         default: false
@@ -394,15 +407,13 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
         } else {
             pins.insert(tool)
         }
-        cleanViewPinnedTools = pins
-        storage.set(cleanPinCases.filter { pins.contains($0) }.map(\.rawValue), forKey: keys.cleanPins)
+        restoreCleanViewPins(pins)
     }
 
     /// Puts back a saved clean-view pin set (a monitor preset) and stores it.
     public func restoreCleanViewPins(_ tools: Set<MonitorAssistSelection>) {
-        let pins = tools.intersection(cleanPinCases)
-        cleanViewPinnedTools = pins
-        storage.set(cleanPinCases.filter { pins.contains($0) }.map(\.rawValue), forKey: keys.cleanPins)
+        cleanViewPinnedTools = tools
+        storage.set(cleanPinCases.filter { tools.contains($0) }.map(\.rawValue), forKey: keys.cleanPins)
     }
 
     /// Puts back a saved snapshot (a monitor preset): the tools, their options and the LUT's
@@ -464,7 +475,9 @@ public final class MonitorAssistState<Looks: MonitorLookProvider> {
         case .level: level.toggle()
         case .desqueeze: desqueeze.toggle()
         case .mirror: mirror.toggle()
-        case .teleprompter: teleprompterEnabled.toggle()
+        case .teleprompter:
+            guard offers(tool) else { return }
+            teleprompterEnabled.toggle()
         case .instantReview: instantReview.toggle()
         case .magnification: break
         default: break

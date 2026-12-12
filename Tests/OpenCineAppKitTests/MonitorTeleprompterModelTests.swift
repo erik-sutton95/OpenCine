@@ -6,28 +6,6 @@ import Testing
 
 @MainActor
 struct MonitorTeleprompterModelTests {
-    @Test func legacyTextAndPreferencesMigrateWithoutDecodingOrAutoplay() throws {
-        guard #available(macOS 14, *) else { return }
-        let key = "teleprompter-test-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: key))
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent(key)
-        defer { try? FileManager.default.removeItem(at: file) }
-        defer { defaults.removePersistentDomain(forName: key) }
-        defaults.set(
-            "Keep **these words** exactly.\n\nSecond paragraph.", forKey: "teleprompter.script")
-        defaults.set(54.0, forKey: "teleprompter.fontSize")
-        defaults.set(28.0, forKey: "teleprompter.speed")
-        defaults.set(true, forKey: "teleprompter.mirrored")
-        let model = modelForTest(defaults, file)
-        #expect(model.script?.text == "Keep **these words** exactly.\n\nSecond paragraph.")
-        #expect(model.script?.name == "Script" && model.script?.sourceURL == nil)
-        #expect(model.fontSize == 54 && model.speed == 28 && model.mirrored)
-        #expect(defaults.string(forKey: "teleprompter.script") == nil)
-        #expect(modelForTest(defaults, file).script == model.script)
-        #expect(model.showsPreview && model.backgroundOpacity == 0.4)
-        #expect(!model.playing && model.position == 0)
-    }
-
     @Test func previewCancelAndFailurePreserveTheAcceptedOfflineScript() async throws {
         guard #available(macOS 14, *) else { return }
         let key = "teleprompter-test-\(UUID().uuidString)"
@@ -102,6 +80,7 @@ struct MonitorTeleprompterModelTests {
         defer { try? FileManager.default.removeItem(at: file) }
         defer { defaults.removePersistentDomain(forName: key) }
         let model = modelForTest(defaults, file)
+        #expect(model.script == nil)
         let url = try #require(URL(string: "https://example.com/script.md"))
         let script = TeleprompterScript(
             text: "First paragraph.\n\nSecond paragraph: café.", name: "script.md", sourceURL: url)
@@ -119,6 +98,7 @@ struct MonitorTeleprompterModelTests {
         #expect(model.position == 120)
         #expect(model.updateText(script.text))
         #expect(model.position == 120 && !model.playing)
+        #expect(defaults.string(forKey: "teleprompter.script") == nil)
         let restored = modelForTest(defaults, file)
         #expect(restored.script == script)
         #expect(restored.fontSize == 54 && restored.speed == 28 && restored.mirrored)
