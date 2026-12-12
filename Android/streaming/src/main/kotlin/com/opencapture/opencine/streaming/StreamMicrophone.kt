@@ -58,7 +58,7 @@ class StreamMicrophone(private val sampleRate: Int = 48_000, private val channel
 
     fun stop() {
         running = false
-        record?.let { runCatching { it.stop() }; it.release() }
+        record?.let { val _ = runCatching { it.stop() }; it.release() }
         record = null
     }
 }

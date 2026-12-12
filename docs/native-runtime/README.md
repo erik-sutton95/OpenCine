@@ -31,6 +31,15 @@ correction, together with zebra zone/stripe math. Peaking paint and sensitivity 
 and the vocabulary's Android feed-effects wire consume this calibration; app compatibility names
 resolve to the same types. Frozen camera-frame corpus tests remain with the camera parser.
 
+The operator sets peaking sensitivity as a percentage (`MonitorPeakingSensitivityScale`, 0 to
+100%, default 85%). The scale passes exactly through the three calibrated steps (Low 50%, Med 85%,
+High 100%), so the default is bit-identical to Med; between them the ratio threshold moves
+linearly and the noise gate geometrically. Settings saved as a step name load as that step's
+percentage. The mono background draws the picture as Rec.709 luma after the LUT and before false
+colour, peaking and zebra paint. Apple treats it as an identity-replacing product (like a LUT);
+every Android shader reads it from the existing peaking flag (0 off, 1 on, 2 on with mono), so the
+Vulkan JNI signature apps call does not change.
+
 `ThermalTier` preserves the cosmetic 1/1/1.5/2 cadence policy used by non-program multicam
 polling. The existing Android live-view wire validates its raw tiers but retains fixed cadence. Native scope sampling retains its separate, existing 1/1/3/5 load
 policy. Neither policy changes recording commands or stream settings.
@@ -188,8 +197,16 @@ once; the monitor keeps presenting.
 | `NativeGlesFeedSession` | After present, on a new source picture only, an OES copy at `FeedPresentPolicy.workingSize(source, maxWidth)` and one `glReadPixels` on the monitor's GL thread (the scope tap's pattern), submitted bottom row first. A failure disables only this readback |
 
 The bitmap sessions (`MonitorBitmapGlesSession`, `MonitorBitmapVulkanSession`) and playback do not
-feed the tap. Vulkan delivers pictures only while the monitor window presents (`nativeSubmit` needs
+feed the streaming tap. Vulkan delivers pictures only while the monitor window presents (`nativeSubmit` needs
 the swapchain). The operator's view flips are not applied: the stream gets the camera's orientation.
+
+The continuity reference reuses the same identity readback. A `MonitorReferenceCapture` request
+(armed only while an app asks to save a reference, so nothing extra runs otherwise) is answered by
+the live Vulkan and GLES sessions, and by GLES playback: `MonitorPlaybackFeedView(referencePicture =)`
+hands the request to its GLES session (`playback = true`), which reads back the presented picture
+even when no new source picture arrives, so a parked clip can be saved. The request accepts only a
+timestamp the caller proves (`Media3ReferenceFrames.capturePaused` checks it against Media3's
+output receipts); the picture carries no LUT, assist or overlay.
 
 App composition: `MonitorLiveFeedIntegration(cleanPicture = tap)` (default null) hands the tap to
 the live host's Vulkan or GLES session only, never playback or multiview, and keeps

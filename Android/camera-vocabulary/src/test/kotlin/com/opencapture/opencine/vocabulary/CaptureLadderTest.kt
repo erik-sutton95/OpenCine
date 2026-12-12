@@ -24,6 +24,16 @@ class CaptureLadderTest {
     }
 
     @Test
+    fun onlyAKnownUnlockedTwoValueSettingToggles() {
+        assertEquals("ON", CaptureLadder("OFF", listOf("OFF", "ON")).toggledValue)
+        assertEquals("OFF", CaptureLadder("ON", listOf("OFF", "ON")).toggledValue)
+        assertNull(CaptureLadder(null, listOf("OFF", "ON")).toggledValue)
+        assertNull(CaptureLadder("AUTO", listOf("OFF", "ON")).toggledValue)
+        assertNull(CaptureLadder("OFF", listOf("OFF", "ON", "SPORT")).toggledValue)
+        assertNull(CaptureLadder("OFF", listOf("OFF", "ON"), lock = CaptureLock.RECORDING).toggledValue)
+    }
+
+    @Test
     fun aTintMayOmitTheAmberBlueAxis() {
         val tint = CaptureTint(greenMagenta = 2, amberBlue = null, range = -6..6)
         assertNull(tint.amberBlue)

@@ -119,7 +119,7 @@ object StreamingNative : StreamingNativeApi {
                 System.loadLibrary(library)
                 true
             } catch (e: UnsatisfiedLinkError) {
-                runCatching { Log.e("StreamingNative", "lib$library.so did not load", e) }
+                val _ = runCatching { Log.e("StreamingNative", "lib$library.so did not load", e) }
                 false
             }
         return isAvailable

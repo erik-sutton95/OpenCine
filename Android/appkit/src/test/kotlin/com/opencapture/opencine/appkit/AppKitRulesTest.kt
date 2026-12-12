@@ -20,6 +20,7 @@ class AppKitRulesTest {
             "import androidx.", "import com.opencapture.opencine.core.", "import com.opencapture.opencine.multicam.",
             "import com.opencapture.opencine.appkit.", "import com.opencapture.opencine.media.", "import com.opencapture.monitorui.",
             "import com.opencapture.opencine.motion.", // Motion value types are owned by Core.
+            "import java.nio.ByteBuffer", // Codec plane IO for the timelapse encoder.
         )
         for (file in files) {
             for (line in file.readLines().filter { it.startsWith("import ") }) {

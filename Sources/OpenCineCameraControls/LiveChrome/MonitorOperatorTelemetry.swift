@@ -1,6 +1,7 @@
 #if os(iOS)
 import MonitorPresentation
 import MonitorUI
+import OpenCineCore
 import SwiftUI
 import UIKit
 
@@ -29,14 +30,20 @@ struct MonitorOperatorTelemetry<Palette: LiveChromePalette>: View {
     var horizontal = false
     var showsLink = true
     var showsPower = true
+    /// This phone's or tablet's own battery beside the camera's (the operator's Device Battery
+    /// switch, #474). The camera's still shows without it.
+    var showsDevice = true
     var metrics: MonitorTelemetryMetrics? = nil
     @State private var showsFPS = false
     @Environment(\.monitorAdaptiveTelemetryPadding) private var adaptivePadding
+    @Environment(\.monitorLargeScreen) private var largeScreen
     @State private var phone = MonitorOperatorPowerReading(id: "phone", title: "Phone battery", camera: false)
     static var nativeMetrics: MonitorTelemetryMetrics {
-        UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone
+        HostDevice.current.isLargeScreen ? .tablet : .phone
     }
-    private var resolvedMetrics: MonitorTelemetryMetrics { metrics ?? Self.nativeMetrics }
+    private var resolvedMetrics: MonitorTelemetryMetrics {
+        metrics ?? (MonitorHostDevice.isLargeScreen(window: largeScreen) ? .tablet : .phone)
+    }
 
     var body: some View {
         let axis = horizontal
@@ -57,7 +64,7 @@ struct MonitorOperatorTelemetry<Palette: LiveChromePalette>: View {
                 .accessibilityIdentifier("monitor.telemetry.signal")
             }
             if showsPower {
-                powerGauge(phone)
+                if showsDevice { powerGauge(phone) }
                 if let camera { powerGauge(camera) }
             }
         }

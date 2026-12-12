@@ -11,11 +11,16 @@
         public var accessibilityLabel: String?
         public var accessibilityValue: String?
         public var accessibilityIdentifier: String?
+        /// A short value drawn on the chip's top edge, such as the GUIDES chip's ratio, so the
+        /// operator sees what will draw before switching the tool on.
+        public var badge: String?
         public init(
             id: String, title: String, enabled: Bool, hasOptions: Bool,
             available: Bool = true, accessibilityLabel: String? = nil,
-            accessibilityValue: String? = nil, accessibilityIdentifier: String? = nil
+            accessibilityValue: String? = nil, accessibilityIdentifier: String? = nil,
+            badge: String? = nil
         ) {
+            self.badge = badge
             self.id = id
             self.title = title
             self.enabled = enabled
@@ -165,8 +170,12 @@
                 ranked: rankedIDs, pinned: pinned, frozen: frozen
             )
             .compactMap { id in tools.first { $0.id == id } }
-            if frozen, let trailingTool { return ordered + [trailingTool] }
-            return ordered
+            guard let trailingTool else { return ordered }
+            if frozen { return ordered + [trailingTool] }
+            guard trailingTool.enabled else { return ordered }
+            // An active tool stays reachable in the last compact cell without changing favorites.
+            let count = MonitorAssistPaletteReveal.compactToolCount(portrait: layout.portrait)
+            return Array(ordered.prefix(count - 1)) + [trailingTool]
         }
 
         /// The landscape columns to lay out. Fully collapsed, only the compact cells: the lazy
@@ -366,6 +375,13 @@
                     .offset(y: full.cellHeight / 2 - 8)
                     .opacity(labelOpacity)
                     .accessibilityHidden(true)
+                if let badge = tool.badge {
+                    Text(badge).font(.system(size: 7, weight: .bold, design: .monospaced))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(maxWidth: full.cellWidth - 4)
+                        .offset(y: -(full.cellHeight / 2 - 6))
+                        .accessibilityHidden(true)
+                }
             }
             .foregroundStyle(
                 tool.enabled
@@ -390,6 +406,8 @@
                                 }
                             }
                     )
+                    // A Mac's right-click shows the tool's options, as the long press does.
+                    .monitorSecondaryClick { showOptions(tool) }
                 } else {
                     // Bare tools have no hold action. A native button keeps a
                     // slow press as one toggle on release, with drag cancellation.
@@ -403,7 +421,9 @@
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(tool.accessibilityLabel ?? tool.title)
-            .accessibilityValue(tool.accessibilityValue ?? (tool.enabled ? "On" : "Off"))
+            .accessibilityValue(
+                tool.accessibilityValue
+                    ?? [tool.enabled ? "On" : "Off", tool.badge].compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { toggle(tool) }
             .accessibilityActions {
@@ -426,7 +446,7 @@
 
         private func showOptions(_ tool: MonitorToolItem) {
             guard tool.available, tool.hasOptions else { return }
-            usage.recordUse(of: tool.id, seed: usageSeed)
+            if tool.id != trailingTool?.id { usage.recordUse(of: tool.id, seed: usageSeed) }
             expanded = false
             onOptions(tool.id)
         }

@@ -167,11 +167,11 @@ internal fun applyPrivacyOptions(options: SentryAndroidOptions, reporting: Relia
     options.setBeforeSendTransaction { _, _ -> null }
     options.setTransportGate { reporting.gate.isConnected }
     options.setTransportFactory(ReliabilityReportingTransportFactory(reporting))
-    runCatching { options.logs.isEnabled = false }
-    runCatching { options.setEnableLegacyProfiling(false) }
-    runCatching { options.anrProfilingSampleRate = null }
-    runCatching { options.isTombstoneEnabled = false }
-    runCatching { options.isEnableAppStartProfiling = false }
+    val _ = runCatching { options.logs.isEnabled = false }
+    val _ = runCatching { options.setEnableLegacyProfiling(false) }
+    val _ = runCatching { options.anrProfilingSampleRate = null }
+    val _ = runCatching { options.isTombstoneEnabled = false }
+    val _ = runCatching { options.isEnableAppStartProfiling = false }
 }
 
 internal fun makeOptions(dsn: String, reporting: ReliabilityReporting): SentryAndroidOptions {
@@ -372,7 +372,7 @@ internal class ReliabilityReportingTransport(
                                     "Dropping a reliability envelope that cannot be sent (%s)",
                                     error.javaClass.simpleName)
                                 forget(id, entry)
-                                runCatching { options.envelopeDiskCache.discard(entry.first) }
+                                val _ = runCatching { options.envelopeDiskCache.discard(entry.first) }
                                 val sdkHint = io.sentry.util.HintUtils.getSentrySdkHint(entry.second)
                                 (sdkHint as? io.sentry.hints.Retryable)?.setRetry(false)
                                 (sdkHint as? io.sentry.hints.SubmissionResult)?.setResult(false)
@@ -478,7 +478,7 @@ internal class ReliabilityReportingTransport(
 
     override fun cancel() {
         for (call in inflight.toList()) {
-            runCatching { call.cancel() }
+            val _ = runCatching { call.cancel() }
         }
         inflight.clear()
     }

@@ -31,7 +31,15 @@ class MonitorVoicePreferencesTest {
         assertTrue(presetCommands.none(preferences::allows))
         assertTrue(preferences.allows(VoiceCommand.Start))
         assertTrue(preferences.allows(VoiceCommand.Stop))
-        assertFalse(preferences.allows(VoiceCommand.SwitchLens))
+    }
+
+    @Test
+    fun `disabling every command prevents arming until a command is enabled`() {
+        val preferences = MonitorVoicePreferences(voicePreferencesStorage())
+        MonitorVoiceAction.entries.forEach { preferences.setEnabled(it, false) }
+        assertFalse(preferences.canArm)
+        preferences.setEnabled(MonitorVoiceAction.PRESET, true)
+        assertTrue(preferences.canArm)
     }
 
     private fun voicePreferencesStorage(): SharedPreferences {

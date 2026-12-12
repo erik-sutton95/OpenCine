@@ -25,8 +25,6 @@ import Testing
         #expect(VoiceCommand.parse("Camera, load next") == .nextPreset)
         #expect(VoiceCommand.parse("Camera, load previous") == .previousPreset)
         #expect(VoiceCommand.parse("Camera, load 2") == .preset(2))
-        #expect(VoiceCommand.parse("camera switch lens") == .switchLens)
-        #expect(VoiceCommand.parse("Camera, change lens!") == .switchLens)
         for rejected in ["stop", "camera", "don't say camera stop", "camera don't stop",
             "camera stop recording now", "camera stop camera start",
             "camera load zero", "camera load 0", "camera load -3", "camera load 3.5",
@@ -35,8 +33,7 @@ import Testing
             "preset one", "camera preset one later", "camera preset two please", "camera present one",
             "load one", "camera load one later", "camera press it one", "camera pressed one",
             "camera press it two", "camera press it to",
-            "switch lens", "change lens", "camera switch", "camera change lenses", "camera switch lens later",
-            "please camera change lens", "camera switch lens camera switch lens",
+            "camera switch lens", "Camera, change lens!",
             "camera wide", "camerawide", "camera tele", "camera lens 1x", "camera lens 3x",
             "camera white", "camera white balance", "camera 25 fps", "camera 60 fps",
             "Camera, twenty-five frames per second.", "Camera, ISO 800", "Camera, I S O eight hundred"] {
@@ -51,9 +48,56 @@ import Testing
         #expect(gate.accept("camera start", start: 1, end: 2, now: 8) == nil)
         #expect(gate.accept("camera start", start: 8, end: 9, now: 8.5) == nil)
         #expect(gate.accept("camera start", start: 8, end: 9, now: 9.2) == .start)
-        #expect(gate.accept("camera switch lens", start: 10, end: 11, now: 11.1) == .switchLens)
-        #expect(gate.accept("camera change lens", start: 10, end: 11, now: 11.2) == nil)
-        #expect(gate.accept("camera switch lens", start: 14, end: 15, now: 15.2) == .switchLens)
+        #expect(gate.accept("camera load next", start: 10, end: 11, now: 11.1) == .nextPreset)
+        #expect(gate.accept("camera load previous", start: 10, end: 11, now: 11.2) == nil)
+        #expect(gate.accept("camera load next", start: 14, end: 15, now: 15.2) == .nextPreset)
+    }
+
+    @Test func settingsResumesOnlyAnArmedMonitorOnce() throws {
+        var camera = CameraSnapshot(session: CameraSessionID(), connection: .ready, authority: .owner)
+        camera.mode = ObservedValue(CaptureMode(role: .video, id: "video", title: "Video"),
+            origin: .cameraReported, at: nil)
+        let target = try #require(VoiceControlTarget(camera))
+        var session = VoiceListeningSession()
+        session.pauseForSettings()
+        #expect(session.takeResume(for: target, eligible: true) == false)
+
+        session.arm(target)
+        session.pauseForSettings()
+        #expect(!session.armed)
+        camera.recording = ObservedValue(.recording, origin: .cameraReported, at: nil)
+        #expect(session.takeResume(for: VoiceControlTarget(camera), eligible: true) == true)
+        #expect(session.takeResume(for: target, eligible: true) == false)
+    }
+
+    @Test func settingsDoesNotReviveAnInterruptedOrReplacedSource() throws {
+        var camera = CameraSnapshot(session: CameraSessionID(), connection: .ready, authority: .owner)
+        camera.mode = ObservedValue(CaptureMode(role: .video, id: "video", title: "Video"),
+            origin: .cameraReported, at: nil)
+        let target = try #require(VoiceControlTarget(camera))
+        var another = camera
+        another.session = CameraSessionID()
+        var reconnected = camera
+        reconnected.epoch = ControlEpoch(1)
+        var changedMode = camera
+        changedMode.mode = ObservedValue(CaptureMode(role: .video, id: "slow", title: "Slow motion"),
+            origin: .cameraReported, at: nil)
+        var session = VoiceListeningSession()
+        for replacement in [VoiceControlTarget(another), VoiceControlTarget(reconnected),
+            VoiceControlTarget(changedMode), nil] {
+            session.arm(target)
+            session.pauseForSettings()
+            #expect(session.takeResume(for: replacement, eligible: true) == false)
+            #expect(session.takeResume(for: target, eligible: true) == false)
+        }
+        session.arm(target)
+        session.pauseForSettings()
+        session.disarm()
+        #expect(session.takeResume(for: target, eligible: true) == false)
+        session.arm(target)
+        session.pauseForSettings()
+        #expect(session.takeResume(for: target, eligible: false) == false)
+        #expect(session.takeResume(for: target, eligible: true) == false)
     }
 
     @Test func requiresReportedRecordingAndControlAuthority() {
@@ -62,10 +106,9 @@ import Testing
             origin: .cameraReported, at: nil)
         snapshot.capabilities = CapabilitySnapshot(descriptors: [SettingDescriptor(.recording)])
         #expect(!VoiceCommand.start.allows(snapshot))
-        #expect(!VoiceCommand.switchLens.allows(snapshot))
+        #expect(!VoiceCommand.preset(1).allows(snapshot))
         snapshot.recording = ObservedValue(.idle, origin: .cameraReported, at: nil)
         #expect(VoiceCommand.start.allows(snapshot))
-        #expect(VoiceCommand.switchLens.allows(snapshot))
         #expect(VoiceCommand.preset(1).allows(snapshot))
         #expect(!VoiceCommand.stop.allows(snapshot))
         snapshot.recording = ObservedValue(.recording, origin: .cameraReported, at: nil)
@@ -74,7 +117,6 @@ import Testing
         #expect(!VoiceCommand.preset(1).allows(snapshot))
         #expect(!VoiceCommand.nextPreset.allows(snapshot))
         #expect(!VoiceCommand.previousPreset.allows(snapshot))
-        #expect(!VoiceCommand.switchLens.allows(snapshot))
         snapshot.authority = .readOnly
         #expect(!VoiceCommand.stop.allows(snapshot))
     }
@@ -198,8 +240,8 @@ import Testing
             isCurrent: { true }, submit: { await camera.submit($0) })
 
         await camera.cameraReportsRecording(true)
-        let settings = await model.executeVoiceCommand(.switchLens, target: idle, presets: presets,
-            admission: admission, switchLens: { Issue.record("Unexpected lens change"); return "" })
+        let settings = await model.executeVoiceCommand(.nextPreset, target: idle, presets: presets,
+            admission: admission)
         #expect(settings == "Command unavailable in the current camera state.")
         #expect(await camera.wire.isEmpty)
         try #require(await eventually { model.voiceTarget?.recording == .recording })

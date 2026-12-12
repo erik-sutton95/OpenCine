@@ -1,7 +1,9 @@
 #if os(iOS)
+import MonitorPresentation
 import SwiftUI
 
 /// Direct drag, stationary hold and corner resize without source or storage ownership.
+/// A scope panel that passes `onResetSize` also resets on double-tap and resizes by pinch (#469).
 public struct MonitorMovableScopePanel<Content: View>: View {
     let layout: MonitorScopePanelLayout
     let enabled: Bool
@@ -9,24 +11,31 @@ public struct MonitorMovableScopePanel<Content: View>: View {
     let onMove: (MonitorScopePanelMove) -> Void
     let onResize: ((Double) -> Void)?
     let onResizeEnded: () -> Void
+    let onResetSize: (() -> Void)?
     let onOpenOptions: ((CGRect) -> Void)?
     let onConfirm: () -> Void
     let content: () -> Content
 
+    /// `onResetSize` opts a resizable scope panel into its size gestures: a double-tap calls it
+    /// (back to the automatic size) and a pinch on the body resizes through `onResize`, in the
+    /// corner handle's range. Nil (the meters) keeps the corner handle only.
     public init(layout: MonitorScopePanelLayout, enabled: Bool = true, resizeLabel: String = "",
         onMove: @escaping (MonitorScopePanelMove) -> Void,
         onResize: ((Double) -> Void)? = nil,
         onResizeEnded: @escaping () -> Void = {},
+        onResetSize: (() -> Void)? = nil,
         onOpenOptions: ((CGRect) -> Void)? = nil, onConfirm: @escaping () -> Void = {},
         @ViewBuilder content: @escaping () -> Content) {
         self.layout = layout; self.enabled = enabled; self.resizeLabel = resizeLabel
         self.onMove = onMove; self.onResize = onResize; self.onResizeEnded = onResizeEnded
+        self.onResetSize = onResetSize
         self.onOpenOptions = onOpenOptions
         self.onConfirm = onConfirm; self.content = content
     }
     private var movementBounds: CGRect { layout.movementBounds }
     private var interfaceLocked: Bool { !enabled }
     private var resizable: Bool { layout.resizable && onResize != nil }
+    private var sizeGestures: Bool { resizable && onResetSize != nil && !interfaceLocked }
     @State private var dragOrigin: CGPoint?
     @State private var dragCanvas: CGRect?
     @State private var isDragging = false
@@ -35,6 +44,9 @@ public struct MonitorMovableScopePanel<Content: View>: View {
     @State private var resizeStartScale = 1.0
     @State private var dragCancelled = false
     @State private var resizeCancelled = false
+    @State private var isPinching = false
+    @State private var pinchStartScale = 1.0
+    @State private var pinchCancelled = false
 
     private var gripCornerInset: CGFloat {
         14 - 2
@@ -55,19 +67,35 @@ public struct MonitorMovableScopePanel<Content: View>: View {
                 .contentShape(Rectangle())
                 .padding(-10)
                 .gesture(interfaceLocked ? nil : panelDragGesture(center: center))
+                .simultaneousGesture(sizeGestures ? pinchGesture : nil)
+                .simultaneousGesture(
+                    sizeGestures
+                        ? TapGesture(count: 2).onEnded {
+                            guard !isDragging, !isPinching, !isResizing else { return }
+                            onConfirm()
+                            onResetSize?()
+                        } : nil)
                 .simultaneousGesture(
                     (interfaceLocked || onOpenOptions == nil)
                         ? nil
                         : LongPressGesture(
                             minimumDuration: 0.3, maximumDistance: 4
                         ).onEnded { _ in
-                            guard !isDragging else { return }
+                            guard !isDragging, !isPinching else { return }
                             let frame = CGRect(
                                 x: center.x - size.width / 2, y: center.y - size.height / 2,
                                 width: size.width, height: size.height)
                             onConfirm()
                             onOpenOptions?(frame)
                         })
+                // A Mac's right-click opens the panel's options, as the long press does.
+                .monitorSecondaryClick(enabled: !interfaceLocked && onOpenOptions != nil && !isDragging) {
+                    let frame = CGRect(
+                        x: center.x - size.width / 2, y: center.y - size.height / 2,
+                        width: size.width, height: size.height)
+                    onConfirm()
+                    onOpenOptions?(frame)
+                }
         }
         .frame(
             width: size.width + gripPad,
@@ -75,7 +103,9 @@ public struct MonitorMovableScopePanel<Content: View>: View {
             alignment: .topLeading
         )
         .opacity(MonitorScopePanelPlacement.isUsable(movementBounds) ? 1 : 0)
-        .shadow(color: .black.opacity((isDragging || isResizing) ? 0.5 : 0), radius: 18, y: 8)
+        .shadow(
+            color: .black.opacity((isDragging || isResizing || isPinching) ? 0.5 : 0), radius: 18,
+            y: 8)
         .position(x: center.x + gripPad / 2, y: center.y + gripBottom / 2)
         .sensoryFeedback(trigger: isDragging) { _, dragging in
             dragging ? .impact(flexibility: .rigid, intensity: 1) : nil
@@ -84,8 +114,12 @@ public struct MonitorMovableScopePanel<Content: View>: View {
         .sensoryFeedback(trigger: isResizing) { _, resizing in
             resizing ? .impact(flexibility: .rigid, intensity: 0.8) : nil
         }
+        .sensoryFeedback(trigger: isPinching) { _, pinching in
+            pinching ? .impact(flexibility: .rigid, intensity: 0.8) : nil
+        }
         .animation(.easeOut(duration: 0.14), value: isDragging)
         .animation(.easeOut(duration: 0.14), value: isResizing)
+        .animation(.easeOut(duration: 0.14), value: isPinching)
         .onChange(of: layout.canvas) { _, _ in cancelGesture() }
         .onChange(of: layout.movementBounds) { _, _ in cancelGesture() }
         .onChange(of: enabled) { _, _ in cancelGesture() }
@@ -100,7 +134,9 @@ public struct MonitorMovableScopePanel<Content: View>: View {
             if let dragCanvas { onMove(.cancelled(canvas: dragCanvas)) }
         }
         if isResizing { resizeCancelled = true }
+        if isPinching { pinchCancelled = true }
         isDragging = false; dragOrigin = nil; dragCanvas = nil; isResizing = false
+        isPinching = false
     }
     private static func snap(_ point: CGPoint) -> CGPoint {
         CGPoint(x: (point.x / 4).rounded() * 4, y: (point.y / 4).rounded() * 4)
@@ -112,7 +148,8 @@ public struct MonitorMovableScopePanel<Content: View>: View {
     private func panelDragGesture(center: CGPoint) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { drag in
-                guard !dragCancelled, enabled else { return }
+                // A pinch owns the panel: the body drag does not move it meanwhile.
+                guard !dragCancelled, !isPinching, enabled else { return }
                 if !isDragging {
                     isDragging = true
                     dragOrigin = center
@@ -138,6 +175,33 @@ public struct MonitorMovableScopePanel<Content: View>: View {
                 isDragging = false
                 dragOrigin = nil
                 dragCanvas = nil
+            }
+    }
+
+    /// Pinch on the body (#469): the start size times the pinch, through the corner handle's
+    /// `onResize` path and range. A drag already under way is cancelled back to where it began.
+    private var pinchGesture: some Gesture {
+        MagnifyGesture(minimumScaleDelta: 0.01)
+            .onChanged { value in
+                guard !pinchCancelled, enabled else { return }
+                if !isPinching {
+                    isPinching = true
+                    pinchStartScale = layout.scale
+                    if isDragging {
+                        dragCancelled = true
+                        if let dragCanvas { onMove(.cancelled(canvas: dragCanvas)) }
+                        isDragging = false; dragOrigin = nil; dragCanvas = nil
+                    }
+                }
+                onResize?(
+                    MonitorScopeSizing.pinched(
+                        from: pinchStartScale, magnification: Double(value.magnification)))
+            }
+            .onEnded { _ in
+                if pinchCancelled { pinchCancelled = false; return }
+                guard isPinching else { return }
+                isPinching = false
+                onResizeEnded()
             }
     }
 

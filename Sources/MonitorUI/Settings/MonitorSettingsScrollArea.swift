@@ -35,8 +35,14 @@ public struct MonitorSettingsTabScrollArea<Content: View>: View {
     }
 }
 
+extension EnvironmentValues {
+    /// An explicit settings shortcut takes precedence over the restored offset.
+    @Entry package var monitorSettingsScrollReady: (@MainActor () -> Void)?
+}
+
 private struct MonitorSettingsScrollObserver: UIViewRepresentable {
     let savedOffset: Binding<CGFloat>
+    @Environment(\.monitorSettingsScrollReady) private var scrollReady
 
     func makeCoordinator() -> MonitorSettingsScrollMemory { MonitorSettingsScrollMemory() }
 
@@ -56,6 +62,7 @@ private struct MonitorSettingsScrollObserver: UIViewRepresentable {
             while let current = ancestor {
                 if let scrollView = current as? UIScrollView {
                     coordinator.attach(scrollView, savedOffset: binding)
+                    scrollReady?()
                     return
                 }
                 ancestor = current.superview

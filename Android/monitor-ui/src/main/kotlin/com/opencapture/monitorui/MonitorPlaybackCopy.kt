@@ -50,6 +50,8 @@ object MonitorPlaybackCopy {
     const val MUTE = "Mute"
     const val UNMUTE = "Unmute"
     const val LOOP = "Loop playback"
+    /** The ROT chip: turns the picture 90 degrees clockwise per tap; its value reads `MonitorQuarterTurn.spokenValue`. */
+    const val ROTATE_PICTURE = "Rotate picture"
     const val ON = "On"
     const val OFF = "Off"
     const val HIDE_CONTROLS = "Hide playback controls"
@@ -69,6 +71,10 @@ object MonitorPlaybackCopy {
     // Rating shade.
     const val SHOW_RATING = "Show star rating"
     const val HIDE_RATING = "Hide star rating"
+
+    // Reference: the paused frame becomes the live continuity reference. Its replace prompt and
+    // failure alert use the live tool's wording ([MonitorReferenceCopy]).
+    const val USE_AS_REFERENCE = "Use as reference"
 
     /** The one transport button: restart after the end, else pause while playing, else play. */
     fun transport(reachedEnd: Boolean, playing: Boolean): String =

@@ -13,6 +13,8 @@
         public var scanning: Bool
         public var busy: Bool
         public var safeArea: EdgeInsets
+        /// One line under the title naming what the phone sees (`CamerasPageStatus`); nil hides it.
+        public var status: CamerasPageStatus?
         public var onConnect: (String) -> Void
         public var onPair: (String?) -> Void
         public var onCancel: () -> Void
@@ -36,7 +38,7 @@
         public init(
             brandName: String, paired: [CameraListItem], nearby: [CameraListItem],
             nearbyNote: String = "announcing over Bluetooth", scanning: Bool, busy: Bool,
-            safeArea: EdgeInsets = EdgeInsets(),
+            safeArea: EdgeInsets = EdgeInsets(), status: CamerasPageStatus? = nil,
             onConnect: @escaping (String) -> Void, onPair: @escaping (String?) -> Void,
             onCancel: @escaping () -> Void, onMedia: @escaping () -> Void,
             onSettings: @escaping () -> Void, onMultiview: (() -> Void)? = nil,
@@ -54,6 +56,7 @@
             self.scanning = scanning
             self.busy = busy
             self.safeArea = safeArea
+            self.status = status
             self.onConnect = onConnect
             self.onPair = onPair
             self.onCancel = onCancel
@@ -70,6 +73,16 @@
         }
 
         @Environment(\.monitorWindowGeometry) private var windowGeometry
+        @Environment(\.monitorChromeStyle) private var chromeStyle
+        /// A desktop window's toolbar: its Media and Settings run this page's actions.
+        @Environment(\.monitorDesktopCommands) private var desktopCommands
+        /// This page, as the desktop window knows it: leaving clears only its own actions.
+        @State private var desktopOwner = UUID()
+
+        private var headerButtons: [CamerasPageHeaderButton] {
+            CamerasPageHeaderButton.buttons(
+                chrome: chromeStyle, multiview: onMultiview != nil, watchFeed: onWatchFeed != nil)
+        }
 
         public var body: some View {
             GeometryReader { proxy in
@@ -79,6 +92,7 @@
                 let fullLabels = landscape || tablet
                 VStack(spacing: 12) {
                     header(tablet: tablet, fullLabels: fullLabels)
+                    if let status { statusLine(status) }
                     ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 14) {
                             cameraGroup(
@@ -117,6 +131,14 @@
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
             .background(MonitorTheme.background).foregroundStyle(MonitorTheme.text)
+            // The window's toolbar Media and Settings (and their keys) open what this page's
+            // buttons open on a phone.
+            .onAppear {
+                guard let sink = desktopCommands else { return }
+                sink.register(desktopOwner, onSettings, onMedia, nil, nil, nil)
+                sink.applyMonitorLook(media: .film)
+            }
+            .onDisappear { desktopCommands?.unregister(desktopOwner) }
             .alert(
                 "Rename camera",
                 isPresented: Binding(
@@ -170,6 +192,22 @@
             .accessibilityIdentifier("cameras.pair")
         }
 
+        /// What the phone sees, under the title: a dot (amber when it needs attention) and one
+        /// line. A status, not a button.
+        private func statusLine(_ status: CamerasPageStatus) -> some View {
+            HStack(spacing: 7) {
+                Circle().fill(status.attention ? MonitorTheme.digitalCrop : MonitorTheme.muted)
+                    .frame(width: 6, height: 6)
+                Text(status.text).font(MonitorTheme.font(11.5))
+                    .foregroundStyle(status.attention ? MonitorTheme.text : MonitorTheme.muted)
+                    .lineLimit(1).truncationMode(.tail)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(status.spoken)
+            .accessibilityIdentifier("cameras.phoneStatus")
+        }
+
         private func header(tablet: Bool, fullLabels: Bool) -> some View {
             HStack(spacing: fullLabels ? 12 : 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -197,7 +235,7 @@
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let onMultiview {
+                if headerButtons.contains(.multiview), let onMultiview {
                     Menu {
                         Button("Open Multiview", action: onMultiview).disabled(busy)
                         if let onWatchFeed {
@@ -210,18 +248,23 @@
                     } primaryAction: {
                         if !busy { onMultiview() }
                     }
+                    .monitorMenuStyle()
                     .disabled(busy).accessibilityLabel("Open Multiview")
                     .accessibilityHint("Touch and hold for Watch a feed")
                     .accessibilityIdentifier("cameras.multiview")
-                } else if let onWatchFeed {
+                } else if headerButtons.contains(.watchFeed), let onWatchFeed {
                     Button(action: onWatchFeed) { headerIcon(.eye, tablet: tablet) }.disabled(busy)
                         .accessibilityLabel("Watch a feed").accessibilityIdentifier(
                             "cameras.watchFeed")
                 }
-                Button(action: onMedia) { headerIcon(.film, tablet: tablet) }
-                    .accessibilityLabel("Media library").accessibilityIdentifier("cameras.media")
-                Button(action: onSettings) { headerIcon(.settings, tablet: tablet) }
-                    .accessibilityLabel("Settings").accessibilityIdentifier("cameras.settings")
+                if headerButtons.contains(.media) {
+                    Button(action: onMedia) { headerIcon(.film, tablet: tablet) }
+                        .accessibilityLabel("Media library").accessibilityIdentifier("cameras.media")
+                }
+                if headerButtons.contains(.settings) {
+                    Button(action: onSettings) { headerIcon(.settings, tablet: tablet) }
+                        .accessibilityLabel("Settings").accessibilityIdentifier("cameras.settings")
+                }
             }
             .buttonStyle(.plain)
         }
@@ -449,7 +492,7 @@
                             CameraPageGlyph(icon: .more).frame(
                                 width: 15, height: 15
                             ).frame(width: 36, height: 44)
-                        }.disabled(busy).accessibilityLabel("Options for \(item.name)")
+                        }.monitorMenuStyle().disabled(busy).accessibilityLabel("Options for \(item.name)")
                     }
                     if let failure = item.failure, !item.isBusy, let act = actions.failureAction {
                         ForEach(failure.actions) { action in
@@ -473,6 +516,13 @@
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 13)
+            // A Mac's right-click on the card offers what its "..." button offers.
+            .monitorMacContextMenu {
+                if saved, !busy {
+                    if let rename = actions.rename { Button("Rename") { rename(item) } }
+                    if let remove = actions.remove { Button("Remove", role: .destructive) { remove(item) } }
+                }
+            }
             .background(
                 item.isPrimary
                     ? Color(red: 28 / 255, green: 30 / 255, blue: 31 / 255)

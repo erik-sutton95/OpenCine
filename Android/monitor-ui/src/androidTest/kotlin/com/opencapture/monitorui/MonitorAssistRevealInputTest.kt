@@ -1,9 +1,11 @@
 package com.opencapture.monitorui
 
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -135,27 +137,50 @@ class MonitorAssistRevealInputTest {
         }
     }
 
-    @Test fun trailingToolOnlyAppearsAtTheEndOfTheExpandedPlate() {
+    @Test fun armedTrailingToolStaysAccessibleWhenCollapsedWithoutChangingFavorites() {
         ActivityScenario.launch(MonitorTestActivity::class.java).use { scenario ->
             val probe = AssistRevealProbe()
             composePalette(scenario, probe, portrait = false, trailingTool = "Voice control")
-            val voiceLabel = "Voice control, off"
+            val voiceLabel = "Voice control"
             assertTrue(LiveAccessibilityTree.awaitGone(voiceLabel))
 
             tap(requireChevron(probe))
-            val voice = checkNotNull(LiveAccessibilityTree.await(voiceLabel))
+            val voice = LiveAccessibilityTree.clickable(voiceLabel)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) assertEquals("Off", voice.stateDescription?.toString())
             val second = checkNotNull(LiveAccessibilityTree.await("False Color, off"))
             val voiceBounds = android.graphics.Rect().also(voice::getBoundsInScreen)
             val secondBounds = android.graphics.Rect().also(second::getBoundsInScreen)
             assertTrue(voiceBounds.left > secondBounds.right)
             LiveAccessibilityTree.click(voiceLabel)
+            tap(requireChevron(probe))
+            assertTrue(LiveAccessibilityTree.awaitGone("False Color, off"))
+            val compact = LiveAccessibilityTree.clickable(voiceLabel)
+            assertTrue(compact.isVisibleToUser && compact.isEnabled)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) assertEquals("Listening", compact.stateDescription?.toString())
+            LiveAccessibilityTree.click(voiceLabel)
+            assertTrue(LiveAccessibilityTree.awaitGone(voiceLabel))
+            checkNotNull(LiveAccessibilityTree.await("False Color, off"))
             scenario.onActivity {
-                assertEquals(listOf("Voice control"), probe.toolClicks)
+                assertEquals(listOf(voiceLabel, voiceLabel), probe.toolClicks)
                 assertEquals(0, probe.usageChanges)
             }
+        }
+    }
 
+    @Test fun longPressOpensTrailingToolOptionsWithoutTogglingOrChangingFavorites() {
+        ActivityScenario.launch(MonitorTestActivity::class.java).use { scenario ->
+            val probe = AssistRevealProbe()
+            val label = "Voice control"
+            composePalette(scenario, probe, portrait = false, trailingTool = label)
             tap(requireChevron(probe))
-            assertTrue(LiveAccessibilityTree.awaitGone(voiceLabel))
+            val voice = LiveAccessibilityTree.clickable(label)
+            assertTrue(voice.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+            assertTrue(LiveAccessibilityTree.awaitGone(label))
+            scenario.onActivity {
+                assertEquals(listOf(label), probe.options)
+                assertTrue(probe.toolClicks.isEmpty())
+                assertEquals(0, probe.usageChanges)
+            }
         }
     }
 
@@ -322,7 +347,9 @@ class MonitorAssistRevealInputTest {
         var aboveSize = IntSize.Zero
         var aboveClicks = 0
         val toolClicks = mutableListOf<String>()
+        val options = mutableListOf<String>()
         var usageChanges = 0
+        var trailingActive by mutableStateOf(false)
     }
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -370,9 +397,17 @@ class MonitorAssistRevealInputTest {
                                     "Peaking", "False Color", "Zebra", "Waveform",
                                     "Parade", "Histogram", "Vectorscope", "Guides",
                                 ),
-                                portrait = portrait, locked = probe.locked, isOn = { false },
-                                title = { it }, label = { it }, hasOptions = { false },
-                                onToggle = { probe.toolClicks += it }, onOptions = {},
+                                portrait = portrait, locked = probe.locked,
+                                isOn = { it == trailingTool && probe.trailingActive },
+                                accessibilityLabel = { if (it == trailingTool) it else null },
+                                accessibilityValue = {
+                                    if (it != trailingTool) null else if (probe.trailingActive) "Listening" else "Off"
+                                },
+                                title = { it }, label = { it }, hasOptions = { it == trailingTool },
+                                onToggle = {
+                                    probe.toolClicks += it
+                                    if (it == trailingTool) probe.trailingActive = !probe.trailingActive
+                                }, onOptions = { probe.options += it },
                                 onUsageChange = { probe.usageChanges++ },
                                 glyph = { tool, _, modifier -> Text(tool.take(1), modifier) },
                                 chevron = { _, _ ->

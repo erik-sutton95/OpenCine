@@ -119,7 +119,7 @@ public fun PairingCalloutStack(
                 body = "Android 10 and 11 only find Bluetooth cameras while Location is on.",
                 icon = MonitorIcon.RADIO,
                 action = "Turn on",
-                onAction = { runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } },
+                onAction = { val _ = runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } },
             )
         }
         if (slowScan && waitingForCamera) {

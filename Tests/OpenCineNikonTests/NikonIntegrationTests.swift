@@ -204,6 +204,62 @@ private final class LegacyNikonPort: NikonConnectPort {
         #expect(camera.session.id == marker.sessionID)
     }
 
+    /// The failure card's headline names the cause (#477), with the cable named on a USB attempt.
+    @Test func aFailureHeadlineNamesTheCause() {
+        #expect(
+            NikonIntegration.failure(NativeCameraSessionError.pairingRejected, message: nil).title
+                == "The camera refused the pairing")
+        #expect(
+            NikonIntegration.failure(NativeCameraSessionError.localNetworkPermissionDenied, message: nil)
+                .title == "Local Network access is off")
+        #expect(
+            NikonIntegration.failure(NativeCameraSessionError.initFailed(.busy), message: nil).title
+                == "Camera in use")
+        #expect(
+            NikonIntegration.failure(NativeCameraSessionError.timeout("x"), message: nil).title
+                == "The camera didn't answer")
+        #expect(
+            NikonIntegration.failure(NativeCameraSessionError.timeout("x"), message: nil, usb: true)
+                .title == "The camera didn't answer over USB")
+        #expect(
+            NikonIntegration.failure(NativeCameraSessionError.connectionClosed, message: nil).title
+                == "The camera stopped responding")
+        #expect(
+            NikonIntegration.failure(NativeCameraSessionError.connectionClosed, message: nil, usb: true)
+                .title == "The camera dropped off USB")
+        #expect(NikonIntegration.headline(.notFound, usb: true) == "The phone doesn't see the camera on USB")
+        #expect(NikonIntegration.headline(.other, usb: true) == "Couldn't open the camera over USB")
+        #expect(NikonIntegration.headline(.other) == "Couldn't connect", "an untyped cause stays generic")
+    }
+
+    /// USB access turned off is one tap from its fix: the card offers Settings first (#477).
+    @Test func usbAccessOffOffersSettings() {
+        let failure = NikonIntegration.failure(.permission(.usb), "usb.denied", "Allow USB camera access.")
+        #expect(failure.title == "USB camera access is off")
+        #expect(failure.actions == [.openSettings, .retry])
+    }
+
+    /// A cable attempt's failure names the cable (#477).
+    @Test func aCableAttemptNamesTheCableInItsHeadline() async throws {
+        let cable = PTPIPSavedCameraRecord(
+            host: "usb:3001234", displayName: "ZR_3001234", transport: "USB-C", lastSeenAt: Self.when,
+            serialNumber: "3001234", path: .usbC)
+        port.savedRecords = Self.records + [cable]
+        let nikon = NikonIntegration(port: port)
+        let camera = try #require(
+            NikonSavedRecordsV0.cameras(from: port.savedRecords).first { $0.routes.contains { $0.kind == .usb } })
+        let route = try #require(camera.routes.first { $0.kind == .usb })
+        let events = nikon.connect(.saved(camera, route: route.id))
+        #expect(await eventually { port.connects.count == 1 })
+        port.finish(.failure(NativeCameraSessionError.timeout("USB camera session open")))
+        let (_, _, end) = await outcome(events)
+        guard case .failed(let failure) = end else {
+            Issue.record("not failed")
+            return
+        }
+        #expect(failure.title == "The camera didn't answer over USB")
+    }
+
     @Test func aSavedSetupConnectsThroughTheAppFunnel() async throws {
         let nikon = integration()
         let camera = try #require(NikonSavedRecordsV0.cameras(from: Self.records).first)
@@ -479,6 +535,10 @@ private final class LegacyNikonPort: NikonConnectPort {
         #expect(denied.reason == .permission(.localNetwork) && denied.actions == [.openSettings, .retry])
         #expect(denied.message == "Allow Local Network" && denied.code == "org.opencapture.nikon-ptp.local-network.denied")
         #expect(NikonIntegration.failure(CocoaError(.fileNoSuchFile), message: "x").reason == .other)
+        // #429: a body refusing OpenSession while it records keeps its own code and copy.
+        let recording = NikonIntegration.failure(NativeCameraSessionError.cameraRecording, message: nil)
+        #expect(recording.code == "org.opencapture.nikon-ptp.camera.recording")
+        #expect(recording.message == "The camera is recording. It reconnects when the take ends.")
     }
 
     @Test func aRefusedWiFiJoinKeepsTheSharedCopyAndSettingsFallback() {

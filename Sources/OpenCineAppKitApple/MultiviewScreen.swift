@@ -75,6 +75,8 @@
         @State private var showLeave = false
         @State private var liveSlot: MultiviewLiveSlot?
         @State private var settingsSlot: Int?
+        /// The Timecode Jam panel is open (the TC tool, #454).
+        @State private var showTimecode = false
         @State private var stageGeometry = MultiviewStageGeometry()
 
         /// - Parameter startsSession: false for a review fixture: the stage is not started, and
@@ -89,7 +91,8 @@
             NavigationStack {
                 MultiviewStageSurface(
                     arrangement: coordinator.presentation.layout.arrangement,
-                    selected: coordinator.presentation.selected
+                    selected: coordinator.presentation.selected,
+                    slots: coordinator.members.count, order: coordinator.presentation.order
                 ) { viewport in
                     stageContent(viewport: viewport)
                         .toolbar(.hidden, for: .navigationBar)
@@ -175,6 +178,14 @@
                 .presentationBackground(MonitorTheme.background)
                 .interactiveDismissDisabled()
             }
+            .sheet(isPresented: $showTimecode) {
+                if let jam = host.timecodeJam {
+                    MultiviewTimecodeJamPanel(jam: jam, close: { showTimecode = false })
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                        .presentationBackground(MonitorTheme.background)
+                }
+            }
         }
 
         private func stageContent(viewport: MultiviewStageViewport) -> some View {
@@ -185,8 +196,8 @@
                 tiles: coordinator.members.indices.map(coordinator.stageTile), layout: layout,
                 viewport: viewport.size, safeArea: safe,
                 arrangement: Binding(
-                    get: { presentation.layout == .grid ? .grid : .centerStage },
-                    set: { presentation.layout = $0 == .grid ? .grid : .centerStage }),
+                    get: { presentation.layout.arrangement },
+                    set: { presentation.layout = MultiviewStageLayout(arrangement: $0) }),
                 selected: Binding(get: { presentation.selected }, set: { presentation.selected = $0 }),
                 fill: Binding(
                     get: { presentation.fill },
@@ -207,6 +218,14 @@
                         enabled: !(coordinator.busy || coordinator.connectingCameras || !startsSession),
                         identifier: "multiview.network", action: { showNetwork = true }
                     ) : nil,
+                // One tap reopens the remembered cameras discovery finds now (none: hidden).
+                reconnectLast: coordinator.lastCamerasFound > 0
+                    ? MultiviewStageButton(
+                        title: MultiviewCopy.reconnectLast,
+                        value: MultiviewCopy.lastCamerasFound(coordinator.lastCamerasFound),
+                        icon: .refreshCw, identifier: "multiview.reconnectLast",
+                        action: { coordinator.reconnectLastCameras() }
+                    ) : nil,
                 geometry: stageGeometry,
                 actions: MultiviewStageActions(
                     openLiveView: openLiveView, add: add, perform: perform,
@@ -214,7 +233,8 @@
                     openSettings: { settingsSlot = $0 }, close: close,
                     recordContext: coordinator.recordContext(slot:),
                     record: { plan, slot in await coordinator.record(plan, together: slot == nil) },
-                    popupsClosed: closePopups),
+                    popupsClosed: closePopups,
+                    toggleFalseColor: { coordinator.toggleFalseColor() }),
                 picture: { host.picture(slot: $0, fill: presentation.fill) },
                 backdrop: host.backdrop(
                     layout: layout, geometry: stageGeometry,
@@ -224,9 +244,17 @@
             .multiviewStageState(presentation)
             .multiviewStageServices(
                 MultiviewStageServices(
-                    availability: coordinator.toolAvailability, automaticLUT: true))
+                    availability: coordinator.toolAvailability, automaticLUT: true,
+                    openTimecodeJam: openTimecodeJam))
             .multiviewStageVisible(liveSlot == nil)
             .overlay { settingsPanel(viewport: viewport.size, safe: safe) }
+        }
+
+        /// The TC tool's action: opens the Timecode Jam panel; nil while the app jams no camera.
+        private var openTimecodeJam: (@MainActor @Sendable () -> Void)? {
+            guard host.timecodeJam != nil else { return nil }
+            let open = $showTimecode
+            return { open.wrappedValue = true }
         }
 
         private func closePopups() {

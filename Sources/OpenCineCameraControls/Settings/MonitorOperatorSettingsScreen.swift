@@ -145,13 +145,37 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         }
     }
 
-    private func page(_ source: MonitorOperatorSettingsConfiguration<Looks>, safeArea: EdgeInsets) -> some View {
+    /// The display owner's REC border switch, when the app stores it.
+    private var recordingBorderToggle: MonitorSettingsToggle? {
+        guard operatorSession.offersRecordingBorderSwitch else { return nil }
+        let session = operatorSession
+        return MonitorSettingsToggle(value: Binding(get: { session.recordingBorder }, set: { session.recordingBorder = $0 }),
+            help: MonitorSettingsCopy.recordingBorder)
+    }
+
+    /// The display owner's device battery switch, when the app stores it.
+    private var deviceBatteryToggle: MonitorSettingsToggle? {
+        guard operatorSession.offersDeviceBatterySwitch else { return nil }
+        let session = operatorSession
+        return MonitorSettingsToggle(value: Binding(get: { session.deviceBattery }, set: { session.deviceBattery = $0 }),
+            help: MonitorSettingsCopy.deviceBattery)
+    }
+
+    private func page(_ configured: MonitorOperatorSettingsConfiguration<Looks>, safeArea: EdgeInsets) -> some View {
+        let source = configured.withRecordingBorder(recordingBorderToggle).withDeviceBattery(deviceBatteryToggle)
         let hasLibrary = library != nil
-        return MonitorSettingsPage(safeArea: safeArea, brand: brand, selection: selectedTab,
-            tabs: source.tabs(library: hasLibrary), isLive: source.isLive, phaseLabel: source.phase,
-            sharingSubtitle: source.sharingSubtitle, scrollOffsets: scrollOffsets, feedback: source.feedback,
-            onClose: source.close, disconnect: source.disconnect) { tab in
-            ForEach(source.rows(tab, library: hasLibrary), id: \.self) { row($0, source) }
+        return ScrollViewReader { proxy in
+            MonitorSettingsPage(safeArea: safeArea, brand: brand, selection: selectedTab,
+                tabs: source.tabs(library: hasLibrary), isLive: source.isLive, phaseLabel: source.phase,
+                sharingSubtitle: source.sharingSubtitle, scrollOffsets: scrollOffsets, feedback: source.feedback,
+                onClose: source.close, disconnect: source.disconnect) { tab in
+                ForEach(source.rows(tab, library: hasLibrary), id: \.self) { row($0, source) }
+            }
+            .environment(\.monitorSettingsScrollReady, {
+                if operatorSession.takeVoiceSettingsRequest() {
+                    proxy.scrollTo(MonitorSettingsRow.voiceControl, anchor: .top)
+                }
+            })
         }
         .modifier(MonitorSettingsSupportPresentation(source: source.support))
         .overlay {
@@ -178,7 +202,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
     /// The one renderer: each row kind draws from its own domain value.
     @ViewBuilder private func row(_ row: MonitorSettingsRow, _ source: MonitorOperatorSettingsConfiguration<Looks>) -> some View {
         switch row {
-        case .linkHealth, .connection, .processing, .savedCameras, .sourceGroups: linkRow(row, source)
+        case .linkHealth, .connection, .linkSpeed, .processing, .savedCameras, .sourceGroups: linkRow(row, source)
         case .sharingUnavailable, .sharing, .watchers, .watchFeed:
             if let sharing = source.sharing { sharingRow(row, sharing, feedback: source.feedback) }
         case .liveStream:
@@ -186,7 +210,9 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         case .assistTools, .assistPanels, .exposureMeter, .look: assistRow(row, source)
         case .cameraPresets, .voiceControl, .gyro, .safety, .input, .gimbal, .joystick, .controller:
             controlsRow(row, source)
-        case .hdrPanel, .displaySections, .gyroLogs, .account, .cache: displayStorageRow(row, source)
+        case .monitorPresets, .interfaceLayout, .hdrPanel, .displaySections, .gyroLogs, .account,
+            .cache, .rawVideo:
+            displayStorageRow(row, source)
         case .support, .diagnosticOptions, .projectLegal, .information: systemRow(row, source)
         }
     }
@@ -201,6 +227,8 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         case .connection:
             MonitorConnectionSettings(transport: link.transport, transportHelp: link.transportHelp,
                 phase: link.phase, phaseHelp: link.phaseHelp, network: link.network, networkHelp: link.networkHelp)
+        case .linkSpeed:
+            if let speed = link.linkSpeed { MonitorSettingsLinkSpeedCard(source: speed, feedback: source.feedback) }
         case .processing:
             if let group = link.processing?.group { MonitorSettingsSourceGroups(groups: [group]) }
         case .savedCameras:
@@ -237,8 +265,8 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
             if let presets = source.cameraPresets { MonitorSettingsCameraPresetsCard(model: presets, feedback: source.feedback) }
         case .voiceControl:
             if let voice = source.voiceControl {
-                MonitorSettingsVoiceCard(preferences: voice.preferences, supportsLens: voice.supportsLens,
-                    feedback: source.feedback)
+                MonitorSettingsVoiceCard(preferences: voice, feedback: source.feedback)
+                    .id(MonitorSettingsRow.voiceControl)
             }
         case .gyro:
             if let gyro = source.gyro { MonitorSettingsGyroCard(gyro: gyro, feedback: source.feedback) }
@@ -272,13 +300,23 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
     @ViewBuilder private func displayStorageRow(_ row: MonitorSettingsRow,
         _ source: MonitorOperatorSettingsConfiguration<Looks>) -> some View {
         switch row {
+        case .monitorPresets:
+            if let presets = source.monitorPresets { MonitorSettingsMonitorPresetsCard(model: presets, feedback: source.feedback) }
+        case .interfaceLayout:
+            MonitorSettingsInterfaceLayoutCard(model: source.interfaceLayout, resetPositions: source.resetPositions,
+                feedback: source.feedback)
         case .hdrPanel:
-            if let hdr = source.display.hdr {
-                MonitorPanelSettings(hdrDisplay: hdr.value, help: hdr.help, feedback: source.feedback)
+            if source.display.hdr != nil || source.display.recordingBorder != nil || source.display.deviceBattery != nil {
+                MonitorPanelSettings(hdrDisplay: source.display.hdr?.value, help: source.display.hdr?.help ?? "",
+                    recordingBorder: source.display.recordingBorder?.value,
+                    recordingBorderHelp: source.display.recordingBorder?.help ?? "",
+                    deviceBattery: source.display.deviceBattery?.value,
+                    deviceBatteryHelp: source.display.deviceBattery?.help ?? "", feedback: source.feedback)
             }
         case .displaySections:
             MonitorOperatorDisplaySections(modes: operatorSession.modes, chrome: displayValue, assist: assist,
-                available: source.display.sections, edit: editChrome(source), feedback: source.feedback)
+                available: source.display.sections, edit: editChrome(source), feedback: source.feedback,
+                focusAccessory: source.display.focusAccessory)
                 .onAppear { operatorSession.returnedMode = nil }
         case .gyroLogs:
             if let gyro = source.gyro {
@@ -294,11 +332,21 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
             }
         case .account:
             if let account = source.account { MonitorSettingsConfiguredAccount(source: account) }
+        case .rawVideo:
+            if let raw = source.rawVideo {
+                MonitorSettingsRowCard(title: "Media") {
+                    MonitorSettingsSwitchInlineRow(title: "Show RAW Video", help: raw.help,
+                        showTopDivider: false, isOn: raw.value.wrappedValue, identifier: "monitor.media.rawVideo",
+                        feedback: source.feedback) {
+                        raw.value.wrappedValue.toggle()
+                    }
+                }
+            }
         default:
             if let cache = source.cache ?? libraryCache(source) {
                 MonitorSettingsCapturedCache(source: cache.source, cacheOriginals: cache.cacheOriginals?.value,
                     cacheHelp: cache.cacheOriginals?.help ?? "", clearHelp: cache.clearHelp, feedback: source.feedback,
-                    scopeHelp: cache.scopeHelp, confirmationMessage: cache.confirmationMessage)
+                    scopeHelp: cache.scopeHelp, confirmationMessage: cache.confirmationMessage, limit: cache.limit)
             }
         }
     }
@@ -370,6 +418,11 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
                     MonitorSettingsActionPill(title: "Browse", action: source.browse)
                 }
             }
+        }
+        switch row {
+        case .sharing, .sharingUnavailable, .watchFeed:
+            MonitorSettingsSourceGroups(groups: source.additionalGroups)
+        default: EmptyView()
         }
     }
     private func watcherRows(_ source: MonitorSettingsWatchersSource) -> some View {
@@ -550,6 +603,7 @@ struct MonitorSettingsCapturedCache: View {
     let feedback: () -> Void
     var scopeHelp: String? = nil
     var confirmationMessage: String? = nil
+    var limit: Binding<MediaCacheLimit>? = nil
     @State private var model = MonitorSettingsCacheModel()
     private struct Request: Equatable { let identity: MonitorSettingsCacheIdentity; let revision: UInt64 }
     private var request: Request { .init(identity: source.identity, revision: source.revision) }
@@ -559,7 +613,8 @@ struct MonitorSettingsCapturedCache: View {
     var body: some View {
         MonitorCacheSettings(cacheOriginals: cacheOriginals, sizeLabel: sizeLabel, clearing: model.clearing,
             cacheHelp: cacheHelp, scopeHelp: scopeHelp ?? Self.scopeHelpText,
-            clearHelp: clearHelp, feedback: feedback, clear: model.requestClear, clearSummary: model.clearSummary)
+            clearHelp: clearHelp, feedback: feedback, clear: model.requestClear, clearSummary: model.clearSummary,
+            cacheLimit: limit)
         .confirmationDialog("Clear cache?", isPresented: confirm, titleVisibility: .visible) {
             Button("Clear", role: .destructive, action: model.clear)
             Button("Cancel", role: .cancel, action: model.cancelConfirmation)
@@ -653,6 +708,32 @@ struct MonitorSettingsGyroCard: View {
                         MonitorSettingsActionPill(title: "Configure", action: configureMount)
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Link Speed: the card read speed readout and the Test Link Speed button (#464).
+private struct MonitorSettingsLinkSpeedCard: View {
+    let source: MonitorSettingsLinkSpeedSource
+    let feedback: () -> Void
+    var body: some View {
+        MonitorSettingsRowCard(title: "Link Speed") {
+            MonitorSettingsInlineRow(title: "Card Read Speed", help: MonitorSettingsLinkSpeedSource.help,
+                showTopDivider: false) {
+                MonitorSettingsValueText(value: source.value).accessibilityIdentifier("monitor.link.readSpeed")
+            }
+            MonitorSettingsInlineRow(title: "Test Link Speed") {
+                Button {
+                    feedback()
+                    source.test()
+                } label: {
+                    Text(source.isTesting ? "Testing…" : "Test").font(MonitorTheme.font(13, weight: .semibold))
+                        .foregroundStyle(MonitorTheme.accent)
+                }
+                .buttonStyle(MonitorSettingsButtonStyle())
+                .disabled(source.isTesting || !source.canTest)
+                .accessibilityIdentifier("monitor.link.testSpeed")
             }
         }
     }

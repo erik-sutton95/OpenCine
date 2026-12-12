@@ -107,6 +107,11 @@ fun <T> MonitorAssistPalette(tools: List<T>, portrait: Boolean, locked: Boolean,
      */
     passesOutsideTouches: Boolean = false,
     onBoundsInRootChanged: (Rect?) -> Unit = {}, collapseRevision: Long = 0L,
+    /**
+     * A short value drawn on a chip's top edge, such as the GUIDES chip's ratio, so the operator
+     * sees what will draw before switching the tool on.
+     */
+    badge: (T) -> String? = { null },
     trailingTool: T? = null) {
     val localExpanded = remember { mutableStateOf(false) }
     var expanded by (LocalMonitorAssistExpansion.current ?: localExpanded)
@@ -131,7 +136,14 @@ fun <T> MonitorAssistPalette(tools: List<T>, portrait: Boolean, locked: Boolean,
         val byId = tools.associateBy(idOf)
         rankedIds.mapNotNull { byId[it] }
     }
-    val catalog = if (expanded && trailingTool != null) ranked + trailingTool else ranked
+    val compactCount = MonitorAssistPaletteReveal.compactToolCount(portrait)
+    // An active trailing tool takes the last compact slot without changing the favorites.
+    val catalog = when {
+        trailingTool == null -> ranked
+        frozen -> ranked + trailingTool
+        isOn(trailingTool) -> ranked.take(compactCount - 1) + trailingTool
+        else -> ranked
+    }
     LaunchedEffect(tools, usageSeed) {
         if (pinnedIds.isEmpty()) pinnedIds = liveRanked.map(idOf)
     }
@@ -217,13 +229,12 @@ fun <T> MonitorAssistPalette(tools: List<T>, portrait: Boolean, locked: Boolean,
     SideEffect { nowBoundsChanged(reservedBounds) }
     val labelOpacity = ((reveal - 0.7f) / 0.3f).coerceIn(0f, 1f)
     val extraOpacity = MonitorAssistPaletteReveal.extraToolOpacity(reveal)
-    val compactCount = MonitorAssistPaletteReveal.compactToolCount(portrait)
     val key: @Composable (T, Int) -> Unit = { tool, index ->
         val active = isOn(tool)
         val available = isAvailable(tool)
         val tint = if (active) MonitorPalette.accent else MonitorPalette.text
         val isTrailing = trailingTool != null && tool == trailingTool
-        val shown = if (index < compactCount && !isTrailing) 1f else extraOpacity
+        val shown = if (index < compactCount) 1f else extraOpacity
         val recordUsage = { if (!isTrailing) used(tool) }
         val identifier = accessibilityIdentifier(tool)
         Box(Modifier.size(buttonSize).graphicsLayer { alpha = shown * if (available) 1f else .4f }
@@ -234,13 +245,17 @@ fun <T> MonitorAssistPalette(tools: List<T>, portrait: Boolean, locked: Boolean,
             .semantics {
                 role = Role.Button
                 contentDescription = accessibilityLabel(tool) ?: "${title(tool)}, ${if (active) "on" else "off"}"
-                accessibilityValue(tool)?.let { stateDescription = it }
+                (accessibilityValue(tool) ?: badge(tool))?.let { stateDescription = it }
             },
             contentAlignment = Alignment.Center) {
             glyph(tool, tint, Modifier.size(iconSize))
             Text(label(tool), color = tint.copy(alpha = tint.alpha * labelOpacity),
                 style = MonitorTypography.text(7.5f, FontWeight.SemiBold).copy(letterSpacing = .75.sp),
                 maxLines = 1, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp))
+            badge(tool)?.let {
+                Text(it, color = tint, style = MonitorTypography.text(7f, FontWeight.Bold),
+                    maxLines = 1, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
+            }
         }
     }
     val handleDrag = rememberDraggableState { delta ->

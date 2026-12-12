@@ -13,12 +13,22 @@ public struct MonitorOperatorDisplaySections<Looks: MonitorLookProvider>: View {
     private let available: Set<MonitorDisplayChrome.Section>
     private let edit: ((MonitorDisplayMode) -> Void)?
     private let feedback: () -> Void
+    private let focusAccessory: Bool
 
+    /// `focusAccessory`: the host composes an on-picture focus accessory, so its Focus Panel row
+    /// shows. Without one the row never appears, whatever `available` holds.
     public init(modes: [MonitorDisplayMode], chrome: @escaping (MonitorDisplayMode) -> Binding<MonitorDisplayChrome>,
         assist: MonitorAssistState<Looks>, available: Set<MonitorDisplayChrome.Section>,
-        edit: ((MonitorDisplayMode) -> Void)?, feedback: @escaping () -> Void) {
+        edit: ((MonitorDisplayMode) -> Void)?, feedback: @escaping () -> Void, focusAccessory: Bool = false) {
         self.modes = modes; self.chrome = chrome; self.assist = assist
         self.available = available; self.edit = edit; self.feedback = feedback
+        self.focusAccessory = focusAccessory
+    }
+
+    private var offered: Set<MonitorDisplayChrome.Section> {
+        var sections = available
+        if focusAccessory { sections.insert(.focusAccessory) } else { sections.remove(.focusAccessory) }
+        return sections
     }
 
     public var body: some View {
@@ -30,7 +40,7 @@ public struct MonitorOperatorDisplaySections<Looks: MonitorLookProvider>: View {
                 editHint: "Opens the monitor with an eye on each element you can show or hide.",
                 edit: edit.map { action in { action(mode) } },
                 unavailableEditHelp: "Connect to arrange this on the monitor.",
-                visibility: Self.order.filter { available.contains($0) && MonitorDisplayChrome.isConfigurable($0, in: mode) }
+                visibility: Self.order.filter { offered.contains($0) && MonitorDisplayChrome.isConfigurable($0, in: mode) }
                     .map { section in
                     MonitorDisplayToggle(id: mode.rawValue + "." + Self.title(section),
                         title: Self.title(section), isOn: chrome.wrappedValue.isVisible(section),
@@ -52,7 +62,7 @@ public struct MonitorOperatorDisplaySections<Looks: MonitorLookProvider>: View {
     private static var order: [MonitorDisplayChrome.Section] {
         [.statusBar, .toolBar, .cameraValues, .lockButton, .batteries, .recReadout, .timecode,
          .format, .codec, .color, .storage, .fps, .railRecord, .railMedia, .railSettings, .zoomChip,
-         .gimbalStick, .focusBox]
+         .gimbalStick, .focusBox, .focusAccessory]
     }
     private static func title(_ section: MonitorDisplayChrome.Section) -> String {
         section == .focusBox ? "AF Box" : section.title
@@ -77,6 +87,7 @@ public struct MonitorOperatorDisplaySections<Looks: MonitorLookProvider>: View {
         case .zoomChip: "Live zoom readout on the feed."
         case .gimbalStick: "On-screen gimbal stick."
         case .focusBox: "Focus and face-tracking brackets on the feed."
+        case .focusAccessory: "Focus setup and transport on the feed. A running move keeps Stop and Pause in every view."
         }
     }
 }

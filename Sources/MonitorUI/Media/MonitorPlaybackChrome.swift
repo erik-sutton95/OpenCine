@@ -3,20 +3,24 @@
     import SwiftUI
 
     /// The common floating action appearance for both playback and photo review.
-    /// Glyphs remain injectable so host apps can supply their native icon catalog.
+    /// Glyphs remain injectable so host apps can supply their native icon catalog. A chip that is
+    /// not `enabled` draws its glyph and title in the theme's faint tint, as the Compose twin
+    /// `MonitorPlaybackActionChip` does.
     public struct MonitorPlaybackChip<Icon: View>: View {
         private let icon: Icon
         private let title: String?
         private let active: Bool
         private let destructive: Bool
+        private let enabled: Bool
 
         public init(
             title: String? = nil, active: Bool = false, destructive: Bool = false,
-            @ViewBuilder icon: () -> Icon
+            enabled: Bool = true, @ViewBuilder icon: () -> Icon
         ) {
             self.title = title
             self.active = active
             self.destructive = destructive
+            self.enabled = enabled
             self.icon = icon()
         }
 
@@ -28,9 +32,11 @@
                 }
             }
             .foregroundStyle(
-                destructive
-                    ? MonitorTheme.recording
-                    : active ? MonitorTheme.accent : MonitorTheme.text.opacity(0.86)
+                !enabled
+                    ? MonitorTheme.faint
+                    : destructive
+                        ? MonitorTheme.recording
+                        : active ? MonitorTheme.accent : MonitorTheme.text.opacity(0.86)
             )
             .padding(.horizontal, title == nil ? 13 : 14).frame(height: 44)
             .background(

@@ -207,3 +207,38 @@ public struct CameraConnectFailure: Equatable, Sendable {
         self.link = link
     }
 }
+
+/// The buttons in the cameras page's header, leading to trailing. In a desktop window the window's
+/// toolbar holds Media and Settings, so the page leaves them out and keeps Multiview; a phone or
+/// tablet shows all of them.
+public enum CamerasPageHeaderButton: Equatable, Sendable {
+    /// Multiview, with Watch a feed in its menu when offered.
+    case multiview
+    /// Watch a feed alone, when there is no Multiview.
+    case watchFeed
+    case media
+    case settings
+
+    public static func buttons(chrome: MonitorChromeStyle, multiview: Bool, watchFeed: Bool) -> [Self] {
+        let lead: [Self] = multiview ? [.multiview] : watchFeed ? [.watchFeed] : []
+        return chrome == .desktop ? lead : lead + [.media, .settings]
+    }
+}
+
+/// One line under the cameras page's title: what the phone itself sees of its links to cameras
+/// (a camera on the cable, its Wi-Fi or hotspot, cellular only, Local Network off). `attention`
+/// marks a line the operator should act on before walking to the camera.
+public struct CamerasPageStatus: Equatable, Sendable {
+    public var text: String
+    public var attention: Bool
+
+    public init(text: String, attention: Bool = false) {
+        self.text = text
+        self.attention = attention
+    }
+
+    /// The line as VoiceOver and TalkBack read it: whose links these are, then each one.
+    public var spoken: String {
+        "This phone: " + text.replacingOccurrences(of: " · ", with: ", ")
+    }
+}

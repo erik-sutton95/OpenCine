@@ -23,7 +23,6 @@ public sealed interface VoiceCommand {
     public data class Preset(val number: Int) : VoiceCommand
     public data object NextPreset : VoiceCommand
     public data object PreviousPreset : VoiceCommand
-    public data object SwitchLens : VoiceCommand
 
     public val changesSettings: Boolean get() = this != Start && this != Stop
 
@@ -34,7 +33,7 @@ public sealed interface VoiceCommand {
         val intent = when (this) {
             Start -> CameraCommandIntent.StartRecording
             Stop -> CameraCommandIntent.StopRecording
-            is Preset, NextPreset, PreviousPreset, SwitchLens -> return true
+            is Preset, NextPreset, PreviousPreset -> return true
         }
         return snapshot.rejection(CameraCommand(intent, CommandPreconditions(snapshot)), MonotonicInstant.now()) == null
     }
@@ -43,7 +42,6 @@ public sealed interface VoiceCommand {
         private val phrases by lazy { mapOf(
             "start" to Start, "record" to Start, "stop" to Stop,
             "load next" to NextPreset, "load previous" to PreviousPreset,
-            "switch lens" to SwitchLens, "change lens" to SwitchLens,
         ) }
         private val spokenPresetNumbers = mapOf("one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5,
             "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9)
@@ -82,13 +80,55 @@ public data class VoiceControlTarget(
     }
 }
 
+/** Shared card, spoken state and feedback. Swift twin: MonitorVoiceCopy. */
+public object MonitorVoiceCopy {
+    public const val TITLE: String = "Voice control"
+    public const val INTRO: String = "Tap Voice to listen for these commands."
+    public const val START_TITLE: String = "Start recording"
+    public const val START_HELP: String = "“Camera, start” or “Camera, record”"
+    public const val STOP_TITLE: String = "Stop recording"
+    public const val STOP_HELP: String = "“Camera, stop”"
+    public const val PRESET_TITLE: String = "Recall preset"
+    public const val PRESET_HELP: String =
+        "“Camera, load next” or “Camera, load previous” follows the preset list. “Camera, load three” loads Preset 3."
+    public const val OFF: String = "Off"
+    public const val PREPARING: String = "Preparing"
+    public const val LISTENING: String = "Listening"
+    public const val PREPARING_NOTE: String = "Preparing voice control…"
+    public const val LISTENING_NOTE: String = "Listening for Camera commands"
+    public const val ENDED: String = "Voice listening ended. Tap Voice to resume."
+    public const val PERMISSION: String = "Allow microphone access in Settings to use voice control."
+    public const val MIC_UNAVAILABLE: String = "Couldn’t start the microphone. Check your audio input and try again."
+    public const val RECOGNIZER_FAILURE: String = "The speech recognizer stopped. Tap Voice to try again."
+    public const val MIC_BUSY: String = "The microphone is busy."
+    public const val MODEL_MISSING: String = "Install English offline speech in Android settings."
+    public const val UNAVAILABLE: String = "Offline speech recognition is unavailable."
+    internal const val COMMAND_UNAVAILABLE: String = "Command unavailable in the current camera state."
+    internal const val RECORDING_STARTED: String = "Recording started."
+    internal const val RECORDING_STOPPED: String = "Recording stopped."
+    internal const val NOT_SENT: String = "The recording command was not sent."
+    internal const val NOT_CONFIRMED: String = "The recording command was not confirmed."
+    internal const val LAST_PRESET: String = "Already at the last preset."
+    internal const val FIRST_PRESET: String = "Already at the first preset."
+    internal const val RECALL_UNAVAILABLE: String = "Preset recall is unavailable."
+    internal fun presetUnavailable(name: String): String = "$name is unavailable."
+}
+
 /** An operator's voice toggle and feedback for the current live monitor. */
 public class MonitorVoiceTool(
-    public val armed: Boolean,
+    public val state: State,
+    public val canToggle: Boolean,
     public val message: String?,
     public val toggle: () -> Unit,
     public val pauseForSettings: () -> Unit,
-)
+    public val disarm: () -> Unit,
+) {
+    public enum class State(public val value: String) {
+        OFF(MonitorVoiceCopy.OFF), PREPARING(MonitorVoiceCopy.PREPARING), LISTENING(MonitorVoiceCopy.LISTENING)
+    }
+
+    public val armed: Boolean get() = state != State.OFF
+}
 
 public suspend fun MonitorControlModel.executeVoiceCommand(
     command: VoiceCommand,
@@ -98,7 +138,7 @@ public suspend fun MonitorControlModel.executeVoiceCommand(
 ): String {
     val fresh = state.value.session?.snapshots?.value
     if (state.value.recordPending || fresh == null || VoiceControlTarget.from(fresh) != target || !command.allows(fresh)) {
-        return "Command unavailable in the current camera state."
+        return MonitorVoiceCopy.COMMAND_UNAVAILABLE
     }
     return when (command) {
         VoiceCommand.Start, VoiceCommand.Stop -> {
@@ -106,20 +146,19 @@ public suspend fun MonitorControlModel.executeVoiceCommand(
             val editor = recordEditor()?.takeIf { it.recording == stop }
             val receipt = editor?.let { commitRecordAndWait(it, admission) }
             when (receipt?.stage) {
-                null -> "The recording command was not sent."
-                CommandStage.Confirmed -> if (stop) "Recording stopped." else "Recording started."
+                null -> MonitorVoiceCopy.NOT_SENT
+                CommandStage.Confirmed -> if (stop) MonitorVoiceCopy.RECORDING_STOPPED else MonitorVoiceCopy.RECORDING_STARTED
                 else -> MonitorControlModel.note(receipt.stage, if (stop) "Stop" else "Record")
-                    ?: "The recording command was not confirmed."
+                    ?: MonitorVoiceCopy.NOT_CONFIRMED
             }
         }
         is VoiceCommand.Preset -> {
             val name = "Preset ${command.number}"
             val preset = presets.presets.firstOrNull { it.name.equals(name, ignoreCase = true) }
             preset?.let { presets.recall(it, admission) }?.let(CameraSettingsPresetCopy::result)
-                ?: "$name is unavailable."
+                ?: MonitorVoiceCopy.presetUnavailable(name)
         }
         VoiceCommand.NextPreset, VoiceCommand.PreviousPreset ->
             presets.recallAdjacent(next = command == VoiceCommand.NextPreset, admission = admission)
-        VoiceCommand.SwitchLens -> "Lens switching is unavailable for this camera."
     }
 }

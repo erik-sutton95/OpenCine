@@ -29,8 +29,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.opencapture.opencine.appkit.MonitorVoiceTool
+import com.opencapture.opencine.appkit.MonitorVoiceCopy
 import com.opencapture.opencine.appkit.MonitorVoicePreferences
+import com.opencapture.opencine.appkit.MonitorVoiceTool
 import com.opencapture.opencine.appkit.VoiceCommand
 import com.opencapture.opencine.appkit.VoiceControlTarget
 import java.util.concurrent.atomic.AtomicBoolean
@@ -45,8 +46,9 @@ private class VoiceRecognition(private val context: Context, private val scope: 
     private var audio: MonitorVoiceAudio? = null
     private var alive: AtomicBoolean? = null
     private var action: Job? = null
-    var armed by mutableStateOf(false)
+    var state by mutableStateOf(MonitorVoiceTool.State.OFF)
         private set
+    val armed get() = state != MonitorVoiceTool.State.OFF
     var message by mutableStateOf<String?>(null)
         private set
 
@@ -57,7 +59,7 @@ private class VoiceRecognition(private val context: Context, private val scope: 
     ) {
         if (armed || Build.VERSION.SDK_INT < 31 || !canListen()) return
         val recognizer = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }
-            .getOrElse { message = "Offline speech recognition is unavailable."; return }
+            .getOrElse { message = MonitorVoiceCopy.UNAVAILABLE; return }
         val current = AtomicBoolean(true)
         service = recognizer
         alive = current
@@ -75,20 +77,27 @@ private class VoiceRecognition(private val context: Context, private val scope: 
                 input.configure(intent)
                 input.start {
                     scope.launch {
-                        if (current.get()) stop("The microphone is unavailable.")
+                        if (current.get()) stop(MonitorVoiceCopy.MIC_UNAVAILABLE)
                     }
                 }
             }.onFailure {
-                stop("The microphone is unavailable.")
+                stop(MonitorVoiceCopy.MIC_UNAVAILABLE)
                 return
             }
         }
-        armed = true
-        message = "Listening for Camera commands"
+        state = MonitorVoiceTool.State.PREPARING
+        message = MonitorVoiceCopy.PREPARING_NOTE
         var speechBegan = false
         var receivedTerminalResult = false
         var lastCommand: VoiceCommand? = null
         var lastCommandAt = 0L
+
+        fun listening() {
+            if (current.get() && state == MonitorVoiceTool.State.PREPARING) {
+                state = MonitorVoiceTool.State.LISTENING
+                message = MonitorVoiceCopy.LISTENING_NOTE
+            }
+        }
 
         fun complete(results: Bundle?, terminal: Boolean) {
             if (!current.get() || receivedTerminalResult) return
@@ -96,6 +105,7 @@ private class VoiceRecognition(private val context: Context, private val scope: 
                 stop()
                 return
             }
+            if (!terminal) listening()
             receivedTerminalResult = terminal
             val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
             val command = if (!terminal || speechBegan) text?.let { VoiceCommand.parse(it) } else null
@@ -103,7 +113,7 @@ private class VoiceRecognition(private val context: Context, private val scope: 
             if (command == null || !accepts(command) || action?.isActive == true ||
                 (command == lastCommand && now - lastCommandAt < 750)
             ) {
-                if (terminal) stop("Voice listening ended. Tap Voice to resume.")
+                if (terminal) stop(MonitorVoiceCopy.ENDED)
                 return
             }
             lastCommand = command
@@ -121,23 +131,23 @@ private class VoiceRecognition(private val context: Context, private val scope: 
                 override fun onSegmentResults(segmentResults: Bundle) = complete(segmentResults, terminal = false)
                 override fun onResults(results: Bundle?) = complete(results, terminal = true)
                 override fun onEndOfSegmentedSession() {
-                    if (current.get()) stop("Voice listening ended. Tap Voice to resume.")
+                    if (current.get()) stop(MonitorVoiceCopy.ENDED)
                 }
 
                 override fun onError(error: Int) {
                     if (!current.get()) return
                     val note = when (error) {
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                            "Voice listening ended. Tap Voice to resume."
-                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "The microphone is busy."
-                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "Install English offline speech in Android settings."
-                        else -> "Offline speech recognition ended."
+                            MonitorVoiceCopy.ENDED
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> MonitorVoiceCopy.MIC_BUSY
+                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> MonitorVoiceCopy.MODEL_MISSING
+                        else -> MonitorVoiceCopy.RECOGNIZER_FAILURE
                     }
                     stop(note)
                 }
 
-                override fun onReadyForSpeech(params: Bundle?) {}
-                override fun onBeginningOfSpeech() { speechBegan = true }
+                override fun onReadyForSpeech(params: Bundle?) = listening()
+                override fun onBeginningOfSpeech() { listening(); speechBegan = true }
                 override fun onEndOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
@@ -146,7 +156,7 @@ private class VoiceRecognition(private val context: Context, private val scope: 
             })
             recognizer.startListening(intent)
         } catch (_: RuntimeException) {
-            stop("Offline speech recognition is unavailable.")
+            stop(MonitorVoiceCopy.UNAVAILABLE)
         }
     }
 
@@ -160,14 +170,18 @@ private class VoiceRecognition(private val context: Context, private val scope: 
         service?.cancel()
         service?.destroy()
         service = null
-        armed = false
+        state = MonitorVoiceTool.State.OFF
         message = note
     }
 
-    fun permissionDenied() { message = "Allow microphone access to use voice control." }
+    fun permissionDenied() { message = MonitorVoiceCopy.PERMISSION }
 
     fun clearMessage(shown: String) { if (message == shown) message = null }
 }
+
+/** The monitor and Settings offer Voice only on devices with on-device speech recognition. */
+public fun monitorVoiceSupported(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
 
 @Composable
 public fun rememberMonitorVoiceTool(
@@ -181,9 +195,7 @@ public fun rememberMonitorVoiceTool(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val available = remember(context) {
-        Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
-    }
+    val available = remember(context) { monitorVoiceSupported(context) }
     if (!available) return null
     val recognition = remember(context, scope) { VoiceRecognition(context, scope) }
     val run by rememberUpdatedState(execute)
@@ -198,7 +210,7 @@ public fun rememberMonitorVoiceTool(
     fun arm(expected: VoiceControlTarget) {
         recognition.start(
             canListen = {
-                sameSource(expected) && availableInMonitor() &&
+                voicePreferences.canArm && sameSource(expected) && availableInMonitor() &&
                     context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked != true
             },
             accepts = { voicePreferences.allows(it) },
@@ -265,7 +277,7 @@ public fun rememberMonitorVoiceTool(
         }
     }
     if (target == null || settingsOpen) return null
-    return MonitorVoiceTool(recognition.armed, recognition.message, toggle = {
+    return MonitorVoiceTool(recognition.state, recognition.armed || preferences.canArm, recognition.message, toggle = {
         if (recognition.armed) disarm()
         else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
             == PackageManager.PERMISSION_GRANTED
@@ -274,5 +286,5 @@ public fun rememberMonitorVoiceTool(
             permissionTarget = target
             permission.launch(Manifest.permission.RECORD_AUDIO)
         }
-    }, pauseForSettings = pauseForSettings)
+    }, pauseForSettings = pauseForSettings, disarm = ::disarm)
 }

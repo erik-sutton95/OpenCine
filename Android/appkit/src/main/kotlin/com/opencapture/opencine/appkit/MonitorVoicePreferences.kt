@@ -10,11 +10,10 @@ public enum class MonitorVoiceAction {
     START, STOP, PRESET;
 
     public companion object {
-        public fun forCommand(command: VoiceCommand): MonitorVoiceAction? = when (command) {
+        public fun forCommand(command: VoiceCommand): MonitorVoiceAction = when (command) {
             VoiceCommand.Start -> START
             VoiceCommand.Stop -> STOP
             is VoiceCommand.Preset, VoiceCommand.NextPreset, VoiceCommand.PreviousPreset -> PRESET
-            VoiceCommand.SwitchLens -> null
         }
     }
 }
@@ -32,6 +31,7 @@ public class MonitorVoicePreferences(private val storage: SharedPreferences) {
         storage.edit().putStringSet("disabled", disabled).apply()
     }
 
-    public fun allows(command: VoiceCommand): Boolean =
-        MonitorVoiceAction.forCommand(command)?.let(::isEnabled) == true
+    public val canArm: Boolean get() = MonitorVoiceAction.entries.any(::isEnabled)
+
+    public fun allows(command: VoiceCommand): Boolean = isEnabled(MonitorVoiceAction.forCommand(command))
 }

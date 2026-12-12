@@ -1,5 +1,6 @@
 package com.opencapture.opencine.appkit
 
+import com.opencapture.opencine.core.AudioLevels
 import com.opencapture.opencine.core.CameraSession
 import com.opencapture.opencine.core.CameraSessionID
 import com.opencapture.opencine.core.ControlAuthority
@@ -36,6 +37,10 @@ public data class MultiviewTileReadings(
     /** A picture has arrived on the member's current link. */
     val hasPicture: Boolean,
     val accessibilityValue: String = "",
+    /** The recording tone (N-Log, SDR, HLG, R3D NE), null when unknown. */
+    val tone: String? = null,
+    /** The camera's live audio levels, null when it reports none. */
+    val audio: AudioLevels? = null,
 )
 
 /**
@@ -132,7 +137,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
     slots: List<Int>? = null,
 ): MulticamGroup {
     val group = MulticamGroup()
-    for (slot in slots ?: memberSlots) entry(slot)?.let { runCatching { group.add(it) } }
+    for (slot in slots ?: memberSlots) entry(slot)?.let { val _ = runCatching { group.add(it) } }
     return group
 }
 
@@ -285,5 +290,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
         },
         actions = actions,
         accessibilityValue = readings.accessibilityValue,
+        tone = readings.tone,
+        audio = readings.audio,
     ).withPower(readings.power)
 }

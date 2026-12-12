@@ -2,6 +2,7 @@ import Foundation
 import MonitorPresentation
 import Observation
 import OpenCineCore
+import OpenCineMedia
 
 /// The one owner of the monitor's display intent: the DISP modes a source offers and the current
 /// one, each mode's chrome, the chrome editor and its return to Settings, the interface lock and
@@ -15,16 +16,47 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
     public var live: MonitorDisplayChrome { didSet { preferences.live = live } }
     public var clean: MonitorDisplayChrome { didSet { preferences.clean = clean } }
     public var command: MonitorDisplayChrome { didSet { preferences.command = command } }
-    /// The one landing-tab rule (A2-84): Settings opens on the tab the operator last chose in this
-    /// app run, Link at first, whichever entry opens it (home, the monitor, a cover rehost). Only
-    /// the chrome editor's Done picks a tab, Display, the page it returns to.
+    /// The REC border around the screen while recording, in every DISP mode. On by default; it is
+    /// stored only by an app that offers the switch (`offersRecordingBorderSwitch`).
+    public var recordingBorder: Bool { didSet { preferences.recordingBorder = recordingBorder } }
+    /// Whether Settings > Display offers the REC border switch.
+    public var offersRecordingBorderSwitch: Bool { preferences.offersRecordingBorder }
+    /// Tap-to-focus on the picture (the tray's AF chip). Off, picture touches never move or lock
+    /// the AF point while every other control stays usable. On by default; stored only by an app
+    /// that offers the switch (`offersTouchFocusSwitch`).
+    public var touchFocus: Bool { didSet { preferences.touchFocus = touchFocus } }
+    /// Whether the live tray offers the AF chip.
+    public var offersTouchFocusSwitch: Bool { preferences.offersTouchFocus }
+    /// The phone's or tablet's own battery chip beside the camera's, in every DISP mode that shows
+    /// the batteries. On by default; stored only by an app that offers the switch.
+    public var deviceBattery: Bool { didSet { preferences.deviceBattery = deviceBattery } }
+    /// Whether Settings > Display offers the device battery switch.
+    public var offersDeviceBatterySwitch: Bool { preferences.offersDeviceBattery }
+    /// The live picture's rotation override (the tray's TURN chip, #468): Auto follows the
+    /// camera's orientation report, a held turn locks the picture whatever the camera says. The
+    /// host draws it (and maps tap focus and punch-in through it). Stored only by an app that
+    /// offers the chip; Auto otherwise.
+    public var feedRotation: MonitorRotationOverride { didSet { preferences.feedRotation = feedRotation } }
+    /// Whether the live tray offers the TURN chip.
+    public var offersFeedRotationSwitch: Bool { preferences.offersFeedRotation }
+    /// The rotation lock (the tray's ROT chip): holds the screen's turn without locking any
+    /// control. It lasts the app run, across monitors, and is never stored.
+    public var rotationLocked = false
+    /// Whether the live surface holds the screen's rotation: the rotation lock, or the interface
+    /// lock, which holds it too.
+    public var holdsRotation: Bool { rotationLocked || locked }
+    /// Settings normally restores the last tab (Link at first). The chrome editor returns to
+    /// Display and holding Voice opens Controls.
     public var settingsTab: MonitorSettingsTab = .link
     /// Each settings tab's scroll offset for this app run, so a tab reopens where it was left
     /// (A2-84): after Edit view, a cover rehost or closing Settings.
     public var settingsScrollOffsets: [MonitorSettingsTab: Double] = [:]
     public var editingMode: MonitorDisplayMode? {
         get { displaySession.editingMode }
-        set { displaySession.editingMode = newValue }
+        set {
+            if let newValue, newValue != displaySession.editingMode { onEditingWillBegin() }
+            displaySession.editingMode = newValue
+        }
     }
     public var returnedMode: MonitorDisplayMode? {
         get { displaySession.returnedMode }
@@ -34,8 +66,26 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
     public private(set) var modes: [MonitorDisplayMode] = [.live, .clean]
     /// The interface lock. It refuses the DISP cycle here; the surface refuses every other
     /// operator input while it holds. It lasts one monitor lifetime.
-    public var locked = false
+    public var locked = false {
+        willSet { if newValue != locked { onLockWillChange(newValue) } }
+    }
     public private(set) var interactive = true
+    /// Called synchronously before the interface lock changes, including direct assignment.
+    /// One owner: the composing app assigns it once; a second assignment traps.
+    @ObservationIgnored public var onLockWillChange: (Bool) -> Void = { _ in } {
+        willSet { hooks.claim("onLockWillChange") }
+    }
+    /// Called synchronously before an accepted display-mode change mutates presentation.
+    /// One owner: the composing app assigns it once; a second assignment traps.
+    @ObservationIgnored public var onModeWillChange: (MonitorDisplayMode) -> Void = { _ in } {
+        willSet { hooks.claim("onModeWillChange") }
+    }
+    /// Called before a new chrome editor opens, including direct editing-mode assignment.
+    /// One owner: the composing app assigns it once; a second assignment traps.
+    @ObservationIgnored public var onEditingWillBegin: () -> Void = {} {
+        willSet { hooks.claim("onEditingWillBegin") }
+    }
+    @ObservationIgnored private var hooks = MonitorSingleOwnerHooks()
 
     private let shell: ShellModel
     public let assist: MonitorAssistState<Looks>
@@ -54,6 +104,10 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
         sleep: @escaping @MainActor (Duration) async -> Void = hostSleepUntilCancelled(for:)) {
         self.shell = shell; self.assist = assist; preferences = display; self.sleep = sleep
         live = display.live; clean = display.clean; command = display.command
+        recordingBorder = display.recordingBorder
+        touchFocus = display.touchFocus
+        deviceBattery = display.deviceBattery
+        feedRotation = display.feedRotation
     }
 
     public var mode: MonitorDisplayMode { commandShown ? .command : assist.clean ? .clean : .live }
@@ -110,6 +164,7 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
     }
 
     public func beginEditing(_ mode: MonitorDisplayMode) {
+        if mode != editingMode { onEditingWillBegin() }
         shell.dismissCover()
         show(mode)
         displaySession.beginEditing(mode)
@@ -119,6 +174,18 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
         guard displaySession.finishEditing(order: modes) != nil else { return }
         settingsTab = .display
         shell.open(.settings)
+    }
+
+    @ObservationIgnored private var voiceSettingsRequested = false
+
+    package func requestVoiceSettings() {
+        settingsTab = .controls
+        voiceSettingsRequested = true
+    }
+
+    package func takeVoiceSettingsRequest() -> Bool {
+        defer { voiceSettingsRequested = false }
+        return voiceSettingsRequested && settingsTab == .controls
     }
 
     /// Opens Settings on the operator's last tab and scroll position (the landing-tab rule).
@@ -148,6 +215,7 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
     }
 
     private func show(_ next: MonitorDisplayMode) {
+        if next != mode { onModeWillChange(next) }
         if commandShown != (next == .command) { commandShown = next == .command }
         if assist.clean != (next == .clean) { assist.clean = next == .clean }
     }
@@ -157,6 +225,7 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
         armTask?.cancel(); armTask = nil
         interactive = true
         locked = false
+        voiceSettingsRequested = false
         displaySession.retireEditor()
     }
 }

@@ -232,8 +232,8 @@ public class CameraSettingsPresetsModel(
             previous + (if (next) 1 else -1)
         }
         val preset = list.getOrNull(index)
-            ?: return if (next) "Already at the last preset." else "Already at the first preset."
-        val result = recall(preset, admission) ?: return "Preset recall is unavailable."
+            ?: return if (next) MonitorVoiceCopy.LAST_PRESET else MonitorVoiceCopy.FIRST_PRESET
+        val result = recall(preset, admission) ?: return MonitorVoiceCopy.RECALL_UNAVAILABLE
         return CameraSettingsPresetCopy.result(result)
     }
 

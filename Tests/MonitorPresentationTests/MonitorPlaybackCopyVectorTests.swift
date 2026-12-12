@@ -46,6 +46,7 @@ import Testing
         "mute": MonitorPlaybackCopy.mute,
         "unmute": MonitorPlaybackCopy.unmute,
         "loop": MonitorPlaybackCopy.loop,
+        "rotatePicture": MonitorPlaybackCopy.rotatePicture,
         "on": MonitorPlaybackCopy.on,
         "off": MonitorPlaybackCopy.off,
         "hideControls": MonitorPlaybackCopy.hideControls,
@@ -56,6 +57,7 @@ import Testing
         "realTime": MonitorPlaybackCopy.realTime,
         "showRating": MonitorPlaybackCopy.showRating,
         "hideRating": MonitorPlaybackCopy.hideRating,
+        "useAsReference": MonitorPlaybackCopy.useAsReference,
     ]
 
     static func rows(_ kind: String) -> [[String]] { rows.filter { $0.first == kind } }

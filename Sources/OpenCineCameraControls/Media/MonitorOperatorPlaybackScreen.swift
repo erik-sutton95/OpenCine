@@ -34,6 +34,7 @@ public struct MonitorOperatorPlaybackScreen<Payload: Sendable, Look: Sendable,
     private let lookMenu: () -> LookMenu
     private let onGeometry: (MonitorPlaybackPictureGeometry) -> Void
     private let onShareButtonFrame: (CGRect) -> Void
+    private let referenceAction: ((MonitorMediaPlaybackModel<Payload, Look>) -> AnyView)?
     private let initialRatingShadeOpen: Bool
     private let signalOptions: MonitorOperatorSignalOptions
     private let availableAssistTools: Set<MonitorAssistSelection>?
@@ -63,6 +64,7 @@ public struct MonitorOperatorPlaybackScreen<Payload: Sendable, Look: Sendable,
         signalOptions: MonitorOperatorSignalOptions = .init(), availableAssistTools: Set<MonitorAssistSelection>? = nil,
         initialChromeVisible: Bool = true, loopAvailable: Bool = true,
         interaction: MonitorPlaybackInteractionOptions = .init(), paradeIntensityScale: Double = 1,
+        referenceAction: ((MonitorMediaPlaybackModel<Payload, Look>) -> AnyView)? = nil,
         @ViewBuilder picture: @escaping (MonitorMediaPlaybackModel<Payload, Look>, MonitorFrameEffects) -> Picture,
         @ViewBuilder preview: @escaping (MonitorAssistSelection) -> Preview,
         @ViewBuilder lookMenu: @escaping () -> LookMenu) {
@@ -77,6 +79,7 @@ public struct MonitorOperatorPlaybackScreen<Payload: Sendable, Look: Sendable,
         self.initialChromeVisible = initialChromeVisible; self.loopAvailable = loopAvailable
         self.interaction = interaction; self.paradeIntensityScale = paradeIntensityScale
         self.picture = picture; self.preview = preview; self.lookMenu = lookMenu
+        self.referenceAction = referenceAction
     }
 
     private var player: MonitorMediaPlaybackModel<Payload, Look>? { model.playback }
@@ -153,7 +156,12 @@ public struct MonitorOperatorPlaybackScreen<Payload: Sendable, Look: Sendable,
             onBarFrame: { barFrame = $0 },
             slots: .init(headerAccessory: { AnyView(ratingDetails(player)) },
                 onShareButtonFrame: onShareButtonFrame,
-                headerActionAccessory: { AnyView(ratingAnchor(player)) }),
+                headerActionAccessory: {
+                    AnyView(HStack(spacing: 8) {
+                        referenceAction?(player)
+                        ratingAnchor(player)
+                    })
+                }),
             picture: { picture(player, effects) },
             feedAssists: { rect in feedMarks(rect) },
             canvasAssists: { size, rect in canvasAssists(size, rect, player: player) },
@@ -303,16 +311,21 @@ public struct MonitorOperatorPlaybackScreen<Payload: Sendable, Look: Sendable,
         var metadata = [MonitorMetadataRow("File", asset.filename)]
         if let date = asset.capturedAt { metadata.append(.init("Captured", date.formatted(date: .abbreviated, time: .standard))) }
         if let resolution = record.facts.resolution { metadata.append(.init("Format", resolution)) }
+        if let codec = player.metadata.codec { metadata.append(.init("Codec", codec)) }
         if let frameRate { metadata.append(.init("Frame rate", frameRate + " fps")) }
         if let color { metadata.append(.init("Colour", color)) }
         metadata.append(.init("Duration", time(duration, player: player, values: values)))
         if let byteLabel { metadata.append(.init("Size", byteLabel)) }
+        if let bytes, let rate = MonitorVideoCodec.bitRateLabel(bytes: bytes,
+            seconds: player.metadata.duration ?? asset.durationSeconds ?? 0) {
+            metadata.append(.init("Bit rate", rate))
+        }
         if let label = values.sourceLabel { metadata.append(.init("Availability", label)) }
         metadata.append(contentsOf: values.metadata.map { .init($0.title, $0.value) })
         return .init(item: player.token, title: asset.filename, subtitle: subtitle, source: values.sourceLabel,
             metadata: metadata, aspect: Double(rect.width / max(1, rect.height)),
             mirrorHorizontal: effects.mirror, mirrorVertical: effects.mirrorVertical,
-            ready: player.ready, error: player.error ?? (player.closed ? "This clip is not cached on the phone." : nil), progress: values.progress,
+            ready: player.ready, error: values.loadError(player: player.error) ?? (player.closed ? "This clip is not cached on the phone." : nil), progress: values.progress,
             position: position, duration: duration, buffered: buffered,
             positionLabel: time(position, player: player, values: values),
             durationLabel: time(duration, player: player, values: values),

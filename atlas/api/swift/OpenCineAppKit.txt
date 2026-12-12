@@ -4,6 +4,9 @@ associatedtype MonitorLookProvider.Selection
 associatedtype MonitorMediaCatalogCodec.Payload
 case BodyRecordsV0.Dates.epochMilliseconds
 case BodyRecordsV0.Dates.secondsSince2001
+case CableSight.camera
+case CableSight.nothing
+case CableSight.unknown
 case CamerasModel.Request.editRoute(OpenCineCore.SavedCamera, OpenCineCore.ConnectionRouteID)
 case CamerasModel.Request.integration(Swift.String, Swift.String)
 case CamerasModel.Request.openSettings
@@ -40,6 +43,7 @@ case MonitorDisplayChrome.Section.batteries
 case MonitorDisplayChrome.Section.cameraValues
 case MonitorDisplayChrome.Section.codec
 case MonitorDisplayChrome.Section.color
+case MonitorDisplayChrome.Section.focusAccessory
 case MonitorDisplayChrome.Section.focusBox
 case MonitorDisplayChrome.Section.format
 case MonitorDisplayChrome.Section.fps
@@ -117,6 +121,21 @@ case MonitorPlaybackCandidate.cached(OpenCineMedia.MonitorPlaybackItem)
 case MonitorPlaybackCandidate.download(Swift.String, Swift.String, Swift.String, OpenCineMedia.MediaRepresentationRole, @escaping (any OpenCineMedia.MediaByteSink) async throws -> OpenCineMedia.MediaTransferReceipt)
 case MonitorPlaybackCandidate.hostDownload(Swift.String, Swift.String, Swift.String, OpenCineMedia.MediaRepresentationRole, MonitorPlaybackAdmission, @escaping () -> Swift.Void, @escaping (any OpenCineMedia.MediaByteSink) async throws -> OpenCineMedia.MediaTransferReceipt)
 case MonitorPlaybackCandidate.representation(OpenCineMedia.MediaRepresentationID, Swift.String, Swift.String)
+case MonitorReadoutTile.aperture
+case MonitorReadoutTile.audio
+case MonitorReadoutTile.exposureCompensation
+case MonitorReadoutTile.focus
+case MonitorReadoutTile.imageArea
+case MonitorReadoutTile.iso
+case MonitorReadoutTile.metering
+case MonitorReadoutTile.mode
+case MonitorReadoutTile.photoQuality
+case MonitorReadoutTile.photoTimer
+case MonitorReadoutTile.pictureControl
+case MonitorReadoutTile.releaseMode
+case MonitorReadoutTile.shutter
+case MonitorReadoutTile.stabilization
+case MonitorReadoutTile.whiteBalance
 case MonitorRemoteShutterPolicy.Decision.atAnchor
 case MonitorRemoteShutterPolicy.Decision.debounced
 case MonitorRemoteShutterPolicy.Decision.selfInflicted
@@ -156,10 +175,21 @@ case MultiviewStageFailure.network
 case MultiviewStageFailure.unavailable
 case MultiviewStageLayout.centerStage
 case MultiviewStageLayout.grid
+case MultiviewStageLayout.grid3x2
+case MultiviewStageLayout.grid4x2
+case MultiviewStageLayout.sideBySide
+case MultiviewTool.audio
 case MultiviewTool.camera
+case MultiviewTool.falseColor
 case MultiviewTool.fit
+case MultiviewTool.guides
 case MultiviewTool.layout
 case MultiviewTool.lut
+case MultiviewTool.timecode
+case PairingNetworkStep.ask(Swift.String?)
+case PairingNetworkStep.reuse(Swift.String)
+case PhoneLinks.WiFi.joined(Swift.String?)
+case PhoneLinks.WiFi.off
 case ProblemReportImage.ImageFailure.tooLarge
 case ProblemReportImage.ImageFailure.unreadable
 case ProblemReporting.Failure.invalid
@@ -194,14 +224,12 @@ case ShellModel.Route.monitor
 case ShellModel.Route.pair
 case StationNetworkSetupContext.camera(OpenCineCore.SavedCamera)
 case StationNetworkSetupContext.multiview
-case VoiceCommand.Lens.tele
-case VoiceCommand.Lens.wide
 case VoiceCommand.nextPreset
 case VoiceCommand.preset(Swift.Int)
 case VoiceCommand.previousPreset
 case VoiceCommand.start
 case VoiceCommand.stop
-case VoiceCommand.switchLens
+class CameraNetworkPairing: Observable, Sendable
 class CameraSettingsPresetStore: Observable, Sendable
 class CameraSettingsPresetsModel: Observable, Sendable
 class CamerasModel: Observable, Sendable
@@ -222,6 +250,8 @@ class MonitorDeliveryPresentation<Progress where Progress : Swift.Sendable>: Obs
 class MonitorDisplayPreferences: Sendable
 class MonitorDisplaySession<Mode where Mode : Swift.Equatable>: Observable, Sendable
 class MonitorFalseColorReferencePositionStore: Observable, Sendable
+class MonitorInterfaceLayoutModel: Observable, Sendable
+class MonitorInterfaceLayoutStore: Sendable
 class MonitorInternetHop<Route>: Observable, Sendable
 class MonitorMediaCache<Payload where Payload : Swift.Sendable>: Sendable
 class MonitorMediaCacheDirectory: Sendable
@@ -248,6 +278,8 @@ class MonitorScopePanelStore<Options where Options : MonitorPresentation.Monitor
 class MonitorSettingsAccountModel: Observable, Sendable
 class MonitorSettingsCacheModel: Observable, Sendable
 class MonitorSettingsSupportModel: Observable, Sendable
+class MonitorSetupPresetStore: Sendable
+class MonitorSetupPresetsModel: Observable, Sendable
 class MonitorSharingPreferences: Sendable
 class MonitorToolUsagePreferences: Sendable
 class MonitorTrafficLightsPreferenceStore: Observable, Sendable
@@ -256,6 +288,7 @@ class MultiviewCoordinator<Link where Link : OpenCineCore.MultiviewMemberLink, L
 class MultiviewMember<Camera>: Observable, Sendable
 class MultiviewStagePreferencesStore
 class MultiviewStageState: Observable, Sendable
+class MultiviewTimecodeJam: Observable, Sendable
 class OperatorConsent: Observable, Sendable
 class ProblemReporting: Observable, Sendable
 class ReliabilityCameraPathLease: Sendable
@@ -269,6 +302,8 @@ class SavedCamerasStore: Sendable
 class ShellModel: Observable, Sendable
 class VoiceCommandPermit: Sendable
 enum BodyRecordsV0.Dates: Equatable, Hashable, Sendable
+enum CableSight: CaseIterable, Equatable, Hashable, Sendable
+enum CameraNetworkMemory
 enum CameraSettingsPresetCopy
 enum CameraSettingsPresetScope
 enum CamerasMapping: Sendable
@@ -294,6 +329,7 @@ enum MonitorDisplayChrome.Section: CaseIterable, Decodable, Encodable, Equatable
 enum MonitorDisplayMode: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorInputAdmission: Equatable, Sendable
 enum MonitorInputBlock: Equatable, Hashable, Sendable
+enum MonitorInterfaceLayoutCopy
 enum MonitorInternetPath
 enum MonitorMediaCacheError: Equatable, Error, Hashable, Sendable
 enum MonitorMediaCacheScanning: Equatable, Hashable, Sendable
@@ -316,11 +352,15 @@ enum MonitorOperatorCameraPanelChrome: Equatable, Hashable, Sendable
 enum MonitorOperatorLiveReadoutStyle
 enum MonitorPlaybackCandidate: Sendable
 enum MonitorPlaybackRemovalAdmission
+enum MonitorReadoutTile: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorRemoteShutterPolicy
 enum MonitorRemoteShutterPolicy.Decision: Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorReviewDuration: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorScreenWakePolicy
 enum MonitorSettingsInternetCleanup: Equatable, Hashable, Sendable
+enum MonitorSetupPartKeys
+enum MonitorSetupPresetCopy
+enum MonitorVoiceCopy: Sendable
 enum MultiviewCameraAction.Kind: Equatable, Hashable, Sendable
 enum MultiviewCopy
 enum MultiviewMemberChange: Equatable, Hashable, Sendable
@@ -334,6 +374,8 @@ enum MultiviewStageJournal
 enum MultiviewStageLayout: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MultiviewTally
 enum MultiviewTool: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum PairingNetworkStep: Equatable, Sendable
+enum PhoneLinks.WiFi: Equatable, Sendable
 enum ProblemReportImage.ImageFailure: Equatable, Error, Hashable, LocalizedError, Sendable
 enum ProblemReporting.Failure: Error, LocalizedError, Sendable
 enum ReliabilityEnvironment: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
@@ -346,6 +388,7 @@ enum ReliabilityReportingLoadDecision: Equatable, Hashable, Sendable
 enum ReliabilityReportingNetwork
 enum ReliabilityReportingReceiptState: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum ReliabilityReportingReceipts
+enum RouteBadges
 enum ShellCoverPresentation: Equatable, Hashable, Sendable
 enum ShellModel.Cover: Equatable, Hashable, Sendable
 enum ShellModel.CoverRetention: Equatable, Hashable, Sendable
@@ -353,7 +396,6 @@ enum ShellModel.Monitor.Ownership
 enum ShellModel.Route: Equatable, Hashable, Sendable
 enum StationNetworkSetupContext: Sendable
 enum StationNetworkSetupRules
-enum VoiceCommand.Lens: Equatable, Hashable, Sendable
 enum VoiceCommand: Equatable, Sendable
 extension Foundation.URLSessionTask
 extension MonitorPresentation.Center
@@ -369,6 +411,12 @@ extension SwiftUICore.View
 func AddSetupChooser.select(_: Swift.String, onSelect: (AddSetupOption) -> Swift.Void) -> Swift.Bool
 func BodyRecordsV0.cameras(in: Foundation.Data) -> [OpenCineCore.LegacyCamera]?
 func BodyRecordsV0.patched(_: Foundation.Data?, to: [OpenCineCore.SavedCamera]) -> Foundation.Data?
+func CameraNetworkPairing.cancel() -> ()
+func CameraNetworkPairing.change() -> ()
+func CameraNetworkPairing.chose(_: OpenCineCore.StationNetwork, in: CamerasModel) -> ()
+func CameraNetworkPairing.pair(_: CamerasModel.Sighting, in: CamerasModel) async -> ()
+func CameraNetworkStore.load() -> CameraNetworkChoice?
+func CameraNetworkStore.save(_: CameraNetworkChoice) -> ()
 func CameraSettingsPresetStore.delete(id: Swift.String, scope: Swift.String) -> ()
 func CameraSettingsPresetStore.presets(scope: Swift.String) -> [OpenCineCore.CameraSettingsPreset]
 func CameraSettingsPresetStore.save(_: OpenCineCore.CameraSettingsPreset, scope: Swift.String) -> ()
@@ -380,6 +428,7 @@ func CamerasModel.beginPairing() -> ()
 func CamerasModel.cancel(_: Swift.String) -> ()
 func CamerasModel.cancelAll() -> ()
 func CamerasModel.connect(_: CamerasModel.Sighting) -> ()
+func CamerasModel.connect(_: CamerasModel.Sighting, onto: OpenCineCore.RouteDraft) -> ()
 func CamerasModel.connect(_: OpenCineCore.SavedCamera, route: OpenCineCore.ConnectionRouteID?) -> ()
 func CamerasModel.defaultRoute(of: OpenCineCore.SavedCamera) -> OpenCineCore.ConnectionRouteID?
 func CamerasModel.discoveryMode(of: any OpenCineCore.CameraIntegration) -> OpenCineCore.DiscoveryMode?
@@ -416,6 +465,7 @@ func FeedIncidentRuntime.noteSocketGeneration(_: Swift.Int) -> ()
 func FeedIncidentRuntime.noteTestSource(_: OpenCineMedia.FeedIncidentTestSource) -> ()
 func FeedIncidentRuntime.noteUnexpectedDisconnect(now: Foundation.TimeInterval) -> ()
 func FeedIncidentRuntime.recordBreadcrumb(_: OpenCineMedia.FeedIncidentBreadcrumb) -> ()
+func FeedIncidentRuntime.recordConnectFailure(cameraFamily: Swift.String, cameraFirmware: Swift.String?, failure: OpenCineMedia.FeedIncidentConnectFailure) -> ()
 func FeedIncidentRuntime.recordRepair(_: OpenCineMedia.FeedRepairRecord) -> ()
 func FeedIncidentRuntime.reportExtras() -> [(name: Swift.String, body: Swift.String)]
 func FeedIncidentRuntime.seedExtrasCacheForTests(_: [(name: Swift.String, body: Swift.String)]) -> ()
@@ -456,11 +506,16 @@ func MonitorAssistState.nudgeLUTExposure(_: Swift.Double)<Looks where Looks : Mo
 func MonitorAssistState.offers(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> Swift.Bool
 func MonitorAssistState.persist()<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.refreshLUTCube()<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorAssistState.restore(_: MonitorAssistSnapshot)<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorAssistState.restoreCleanViewPins(_: Swift.Set<MonitorPresentation.MonitorAssistSelection>)<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorAssistState.setScopeOpacity(_: MonitorPresentation.MonitorScopeOpacity)<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorAssistState.setZebraMidtoneTarget(_: OpenCineMedia.MonitorZebraMidtoneTarget)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.toggle(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.toggleCleanViewPin(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.toggleGuide(_: MonitorPresentation.MonitorGuideAspect)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAssistState.togglePlayback(_: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorAudioPreferenceStore.persist() -> ()
+func MonitorAudioPreferenceStore.resetPositions() -> ()
 func MonitorAudioPreferenceStore.setCenter(_: CoreFoundation.CGPoint, in: CoreFoundation.CGRect) -> ()
 func MonitorAudioPreferenceStore.setCenter(_: MonitorPresentation.MonitorScopePoint, canvas: MonitorPresentation.MonitorRect) -> ()
 func MonitorAudioPreferenceStore.storedCenter(in: CoreFoundation.CGRect) -> MonitorPresentation.MonitorAudioStoredCenter?
@@ -483,7 +538,7 @@ func MonitorControlModel.commit(_: OpenCineCore.SettingValue, from: MonitorContr
 func MonitorControlModel.commitRecord(from: MonitorControlModel.RecordEditor) -> Swift.Bool
 func MonitorControlModel.commitRecord(from: MonitorControlModel.RecordEditor, admission: OpenCineCore.CommandDispatchAdmission) -> Swift.Bool
 func MonitorControlModel.edit(_: OpenCineCore.SettingKey) -> MonitorControlModel.Editor?
-func MonitorControlModel.executeVoiceCommand(_: VoiceCommand, target: VoiceControlTarget, presets: CameraSettingsPresetsModel, admission: OpenCineCore.CommandDispatchAdmission, switchLens: (() async -> Swift.String)?) async -> Swift.String
+func MonitorControlModel.executeVoiceCommand(_: VoiceCommand, target: VoiceControlTarget, presets: CameraSettingsPresetsModel, admission: OpenCineCore.CommandDispatchAdmission) async -> Swift.String
 func MonitorControlModel.isCurrent(_: MonitorControlModel.Editor) -> Swift.Bool
 func MonitorControlModel.liveStatusPresentation(elapsedSeconds: Swift.Int?) -> (status: MonitorPresentation.MonitorStatusPresentation, clock: () -> Swift.String?)
 func MonitorControlModel.recall(_: OpenCineCore.CameraSettingsPreset, admission: OpenCineCore.CommandDispatchAdmission?) async -> OpenCineCore.CameraSettingsPresetRecall
@@ -554,11 +609,24 @@ func MonitorDisplaySession.finishEditing(order: [Mode])<Mode where Mode : Swift.
 func MonitorDisplaySession.reconcile(order: [Mode])<Mode where Mode : Swift.Equatable> -> Swift.Bool
 func MonitorDisplaySession.retireEditor()<Mode where Mode : Swift.Equatable> -> ()
 func MonitorDisplaySession.select(_: Mode, order: [Mode])<Mode where Mode : Swift.Equatable> -> Swift.Bool
+func MonitorFalseColorReferencePositionStore.persist() -> ()
+func MonitorFalseColorReferencePositionStore.resetPositions() -> ()
 func MonitorFalseColorReferencePositionStore.setCenter(_: CoreFoundation.CGPoint, in: CoreFoundation.CGRect) -> ()
 func MonitorFalseColorReferencePositionStore.setCenter(_: MonitorPresentation.MonitorScopePoint, canvas: MonitorPresentation.MonitorRect) -> ()
 func MonitorFalseColorReferencePositions.center(in: CoreFoundation.CGRect, size: CoreFoundation.CGSize, movement: CoreFoundation.CGRect, avoiding: [CoreFoundation.CGRect]) -> CoreFoundation.CGPoint
 func MonitorInteractionLifecycle.close() -> MonitorInteractionTransition
 func MonitorInteractionLifecycle.update(_: MonitorInteractionContext) -> MonitorInteractionTransition
+func MonitorInterfaceLayout.encode(to: any Swift.Encoder) throws -> ()
+func MonitorInterfaceLayout.isShown(_: MonitorReadoutTile, photo: Swift.Bool) -> Swift.Bool
+func MonitorInterfaceLayout.setShown(_: Swift.Bool, _: MonitorReadoutTile, photo: Swift.Bool) -> ()
+func MonitorInterfaceLayout.setSize(_: Swift.Int) -> ()
+func MonitorInterfaceLayoutModel.isShown(_: MonitorReadoutTile, photo: Swift.Bool) -> Swift.Bool
+func MonitorInterfaceLayoutModel.restore(_: MonitorInterfaceLayout) -> ()
+func MonitorInterfaceLayoutModel.shown(_: [Item], photo: Swift.Bool, tile: (Item) -> MonitorReadoutTile?)<Item> -> [Item]
+func MonitorInterfaceLayoutModel.stepSize(by: Swift.Int) -> ()
+func MonitorInterfaceLayoutModel.toggle(_: MonitorReadoutTile, photo: Swift.Bool) -> ()
+func MonitorInterfaceLayoutStore.load() -> MonitorInterfaceLayout
+func MonitorInterfaceLayoutStore.save(_: MonitorInterfaceLayout) -> ()
 func MonitorInternetHop.begin(_: Route, admission: () -> Swift.Bool)<Route> -> MonitorInternetHop<Route>.Token?
 func MonitorInternetHop.deliveryService(route: () -> Route?, admission: () -> Swift.Bool)<Route> -> MonitorDeliveryInternetService<MonitorInternetHop<Route>.Token>
 func MonitorInternetHop.end(_: MonitorInternetHop<Route>.Token)<Route> -> _Concurrency.Task<Swift.Void, Swift.Never>?
@@ -729,11 +797,13 @@ func MonitorMediaPlaybackModel.updateScrub(seconds: Swift.Double, admitted: Open
 func MonitorMediaPreferences.favorites() -> Swift.Set<Swift.String>
 func MonitorMediaPreferences.saveFavorites(_: Swift.Set<Swift.String>) -> ()
 func MonitorNDPreferenceStore.persist() -> ()
+func MonitorNDPreferenceStore.resetPositions() -> ()
 func MonitorOperatorCaptureInputs.columns(portrait: Swift.Bool, tablet: Swift.Bool)<Key, Section, NativeIdentity where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable> -> Swift.Int
 func MonitorOperatorCaptureInputs.cornerReadouts(holdsSetup: Swift.Bool)<Key, Section, NativeIdentity where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable> -> [MonitorOperatorLiveReadout<Key, Section>]
 func MonitorOperatorCaptureInputs.raising(_: Swift.Set<Key>)<Key, Section, NativeIdentity where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable> -> MonitorOperatorCaptureInputs<Key, Section, NativeIdentity>
 func MonitorOperatorCaptureInputs.valueCount(excluding: Swift.Set<Key>)<Key, Section, NativeIdentity where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable> -> Swift.Int
 func MonitorOperatorCaptureState.retire()<Key, NativeIdentity where Key : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable> -> ()
+func MonitorOperatorCaptureWheel.body(content: MonitorOperatorCaptureWheel<Key, Section, NativeIdentity>.Content)<Key, Section, NativeIdentity where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable> -> some SwiftUI.View
 func MonitorOperatorMediaModel.adjacent(_: Swift.Int, admitted: OpenCineMedia.MonitorPlaybackItemToken)<Payload, Look where Payload : Swift.Sendable, Look : Swift.Sendable> -> Swift.Bool
 func MonitorOperatorMediaModel.beginShare(_: OpenCineMedia.MonitorPlaybackItemToken)<Payload, Look where Payload : Swift.Sendable, Look : Swift.Sendable> -> Swift.Bool
 func MonitorOperatorMediaModel.bind(_: OpenCineCore.ConnectedCamera?)<Payload, Look where Payload : Swift.Sendable, Look : Swift.Sendable> -> ()
@@ -765,8 +835,10 @@ func MonitorOperatorSessionModel.declare(modes: [MonitorDisplayMode])<Looks wher
 func MonitorOperatorSessionModel.finishEditing()<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorOperatorSessionModel.mounts(_: MonitorDisplayChrome.Section)<Looks where Looks : MonitorLookProvider> -> Swift.Bool
 func MonitorOperatorSessionModel.openSettings()<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorOperatorSessionModel.requestVoiceSettings()<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorOperatorSessionModel.select(_: MonitorDisplayMode)<Looks where Looks : MonitorLookProvider> -> Swift.Bool
 func MonitorOperatorSessionModel.synchronize(source: Foundation.UUID?)<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorOperatorSessionModel.takeVoiceSettingsRequest()<Looks where Looks : MonitorLookProvider> -> Swift.Bool
 func MonitorOperatorSessionModel.toggle(_: MonitorDisplayChrome.Section, in: MonitorDisplayMode)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorOperatorSupplementaryCaptureReadout.perform(admitted: Swift.Bool)<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable> -> Swift.Bool
 func MonitorPlaybackScopeSession.close()<Configuration where Configuration : Swift.Equatable, Configuration : Swift.Sendable> -> ()
@@ -794,6 +866,8 @@ func MonitorScopePanelStore.endDrag(canvas: MonitorPresentation.MonitorRect)<Opt
 func MonitorScopePanelStore.persist()<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
 func MonitorScopePanelStore.presentationScale(in: CoreFoundation.CGRect, tablet: Swift.Bool?)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> Swift.Double
 func MonitorScopePanelStore.presentationScale(width: Swift.Double, height: Swift.Double, tablet: Swift.Bool)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> Swift.Double
+func MonitorScopePanelStore.resetPositions()<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
+func MonitorScopePanelStore.resetScale()<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
 func MonitorScopePanelStore.sessionCenter(in: CoreFoundation.CGRect)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> CoreFoundation.CGPoint?
 func MonitorScopePanelStore.sessionPosition(in: MonitorPresentation.MonitorScopeCanvasSlot)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> MonitorPresentation.MonitorScopePoint?
 func MonitorScopePanelStore.setScale(_: Swift.Double)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> ()
@@ -821,7 +895,16 @@ func MonitorSettingsSupportModel.dismissReport() -> ()
 func MonitorSettingsSupportModel.prepareReport() -> ()
 func MonitorSettingsSupportModel.request(_: MonitorSettingsBrowserDestination) -> ()
 func MonitorSettingsSupportModel.retire() -> ()
+func MonitorSetupPresetStore.load() -> [MonitorSetupPreset]
+func MonitorSetupPresetStore.save(_: [MonitorSetupPreset]) -> ()
+func MonitorSetupPresetsModel.apply(_: Swift.String) -> ()
+func MonitorSetupPresetsModel.delete(_: Swift.String) -> ()
+func MonitorSetupPresetsModel.rename(_: Swift.String, to: Swift.String) -> ()
+func MonitorSetupPresetsModel.saveNew(name: Swift.String) -> MonitorSetupPreset
+func MonitorSetupPresetsModel.saveOver(_: Swift.String) -> ()
+func MonitorSetupPresetsModel.summary(_: MonitorSetupPreset) -> Swift.String
 func MonitorTrafficLightsPreferenceStore.persist() -> ()
+func MonitorTrafficLightsPreferenceStore.resetPositions() -> ()
 func MonitorTransferRates.begin(_: Key, bytes: Swift.UInt64)<Key where Key : Swift.Hashable, Key : Swift.Sendable> -> ()
 func MonitorTransferRates.end(_: Key)<Key where Key : Swift.Hashable, Key : Swift.Sendable> -> ()
 func MonitorTransferRates.rate(_: Key)<Key where Key : Swift.Hashable, Key : Swift.Sendable> -> OpenCineMedia.MediaTransferRate?
@@ -846,6 +929,7 @@ func MultiviewCoordinator.openLiveView(slot: Swift.Int)<Link where Link : OpenCi
 func MultiviewCoordinator.persistStage()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> Swift.Bool
 func MultiviewCoordinator.pickerRows()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> [MultiviewPickerRow]
 func MultiviewCoordinator.reconnect(slot: Swift.Int)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> async -> ()
+func MultiviewCoordinator.reconnectLastCameras()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> Swift.Int
 func MultiviewCoordinator.record(_: OpenCineMulticam.RecordPlan, together: Swift.Bool)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> async -> ()
 func MultiviewCoordinator.recordContext(slot: Swift.Int?)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> MultiviewRecordContext
 func MultiviewCoordinator.recordPlan(slot: Swift.Int?)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> OpenCineMulticam.RecordPlan
@@ -867,6 +951,7 @@ func MultiviewCoordinator.stageTile(_: Swift.Int)<Link where Link : OpenCineCore
 func MultiviewCoordinator.start()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.stop()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.tile(_: Swift.Int, _: MultiviewTileReadings)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> MultiviewTile?
+func MultiviewCoordinator.toggleFalseColor()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.toggleLUT()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.toggleLUT(slot: Swift.Int)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.tryExperimentalNetwork(slot: Swift.Int)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> async -> ()
@@ -875,6 +960,7 @@ func MultiviewHost.applicationActivityChanged(_: Swift.Bool) -> ()
 func MultiviewHost.cameraSettings(slot: Swift.Int) -> MultiviewCameraSettingsState?
 func MultiviewHost.closeEditors() -> ()
 func MultiviewHost.closeLiveView() -> ()
+func MultiviewHost.falseColorChanged() -> ()
 func MultiviewHost.log(_: Swift.String) -> ()
 func MultiviewHost.lutChanged(slot: Swift.Int) -> ()
 func MultiviewHost.memberChanged(slot: Swift.Int, _: MultiviewMemberChange) -> ()
@@ -886,11 +972,26 @@ func MultiviewHost.stageStopped() -> ()
 func MultiviewRecordContext.question(single: Swift.Bool) -> Swift.String
 func MultiviewSettingsCategory.locked(recording: Swift.Bool) -> Swift.Bool
 func MultiviewStageJournal.Stage.validated(tileCount: Swift.Int) -> MultiviewStageJournal.Stage?
+func MultiviewStagePreferences.encode(to: any Swift.Encoder) throws -> ()
 func MultiviewStagePreferencesStore.load() -> MultiviewStagePreferences?
 func MultiviewStagePreferencesStore.save(_: MultiviewStagePreferences) -> Swift.Bool
 func MultiviewStageState.attachPersistence(load: () -> MultiviewStagePreferences?, save: (MultiviewStagePreferences) -> Swift.Bool) -> ()
+func MultiviewStageState.choose(_: MultiviewStageLayout, occupied: Swift.Set<Swift.Int>) -> ()
+func MultiviewStageState.fits(_: MultiviewStageLayout, cameras: Swift.Int) -> Swift.Bool
 func MultiviewStageState.importLegacy(_: MultiviewStagePreferences) -> ()
+func MultiviewStageState.letter(_: Swift.Int) -> Swift.String
+func MultiviewStageState.move(_: Swift.Int, to: Swift.Int) -> ()
+func MultiviewStageState.position(of: Swift.Int) -> Swift.Int
+func MultiviewStageState.reveal(occupied: Swift.Set<Swift.Int>) -> ()
+func MultiviewStageState.toggleGuide(_: MonitorPresentation.MonitorGuideAspect) -> ()
+func MultiviewStageState.toggleGuides() -> ()
 func MultiviewTile.withPower(_: OpenCineCore.PowerStatus?) -> MultiviewTile
+func MultiviewTimecodeJam.applyManualEntry() -> Swift.Bool
+func MultiviewTimecodeJam.jam() async -> ()
+func MultiviewTimecodeJam.refresh() async -> ()
+func MultiviewTimecodeJam.select(mode: OpenCineMulticam.TimecodeJamMode) -> ()
+func MultiviewTimecodeJam.select(start: OpenCineMulticam.TimecodeJamStart) -> ()
+func MultiviewTimecodeJam.status(_: OpenCineMulticam.TimecodeJamCamera) -> Swift.String
 func MultiviewToolAvailability.cameraSettingsSlot(selected: Swift.Int, occupiedSlots: Swift.Set<Swift.Int>) -> Swift.Int?
 func MultiviewToolAvailability.offeredTools(from: [MultiviewTool], occupiedSlots: Swift.Set<Swift.Int>) -> [MultiviewTool]
 func MultiviewToolAvailability.pictureLUTSlot(selected: Swift.Int, occupiedSlots: Swift.Set<Swift.Int>) -> Swift.Int?
@@ -899,7 +1000,7 @@ func OperatorConsent.confirm(_: Swift.String) -> ()
 func OperatorConsent.present(_: OperatorConsentRequest, source: Swift.AnyHashable, isCurrent: () -> Swift.Bool) -> ()
 func OperatorConsent.present(_: any OpenCineCore.ConfirmationPrompt, source: Swift.AnyHashable, isCurrent: () -> Swift.Bool) -> ()
 func OperatorConsent.retire(source: Swift.AnyHashable?) -> ()
-func PairingWizard.flow(_: CamerasModel, onDone: () -> Swift.Void, rescan: () -> Swift.Void) -> IntegrationPairingFlow
+func PairingWizard.flow(_: CamerasModel, host: OpenCineCore.HostDevice, stationNetwork: Swift.String?, connect: ((CamerasModel.Sighting) -> Swift.Void)?, content: SwiftUI.AnyView, onDone: () -> Swift.Void, rescan: () -> Swift.Void) -> IntegrationPairingFlow
 func ProblemReporting.discard() throws -> ()
 func ProblemReporting.submit(message: Swift.String, email: Swift.String, diagnostics: Swift.String?, images: [ProblemReportImage]) throws -> ()
 func ProblemReporting.tick(now: Foundation.Date) -> ()
@@ -972,23 +1073,31 @@ func View.multiviewStageState(_: MultiviewStageState) -> some SwiftUI.View
 func View.multiviewStageVisible(_: Swift.Bool) -> some SwiftUI.View
 func View.operatorConsentPresenter(_: OperatorConsent) -> some SwiftUI.View
 func VoiceCommand.allows(_: OpenCineCore.CameraSnapshot) -> Swift.Bool
-func VoiceCommand.isConfirmation(_: Swift.String) -> Swift.Bool
 func VoiceCommandPermit.revoke() -> ()
+func VoiceListeningSession.arm(_: VoiceControlTarget) -> ()
+func VoiceListeningSession.disarm() -> ()
+func VoiceListeningSession.matches(_: VoiceControlTarget?) -> Swift.Bool
+func VoiceListeningSession.pauseForSettings() -> ()
+func VoiceListeningSession.takeResume(for: VoiceControlTarget?, eligible: Swift.Bool) -> Swift.Bool
 func VoiceUtteranceGate.accept(_: Swift.String, start: Swift.Double, end: Swift.Double, now: Swift.Double) -> VoiceCommand?
 init AddSetupChooser(title: Swift.String, detail: Swift.String, options: [AddSetupOption], footer: Swift.String?, identifierPrefix: Swift.String, notice: AddSetupNotice?)
 init AddSetupChooserView(chooser: AddSetupChooser, onSelect: (AddSetupOption) -> Swift.Void, horizontal: Swift.Bool, onNoticeAction: (Swift.String) -> Swift.Void)
 init AddSetupFlow(chooser: AddSetupChooser, onSelect: (AddSetupOption) -> Swift.Void, destination: ((AddSetupOption) -> SwiftUI.AnyView)?, initialSelection: Swift.String?, onDismiss: () -> Swift.Void, onNoticeAction: (Swift.String) -> Swift.Void, onCancel: () -> Swift.Void, cancelTitle: Swift.String?)
 init AddSetupFlowView(flow: AddSetupFlow)
 init AddSetupNotice(id: Swift.String, message: Swift.String, actionTitle: Swift.String)
-init AddSetupOption(id: Swift.String, kind: OpenCineCore.RouteKind, title: Swift.String, detail: Swift.String, actionTitle: Swift.String, enabled: Swift.Bool)
+init AddSetupOption(id: Swift.String, kind: OpenCineCore.RouteKind, title: Swift.String, detail: Swift.String, actionTitle: Swift.String, enabled: Swift.Bool, badge: Swift.String?)
 init AppIntegration(_: any OpenCineCore.CameraIntegration, slots: IntegrationSlots)
-init AppShell(model: ShellModel, brand: ShellBrand, actions: ShellActions, safeArea: ((SwiftUI.GeometryProxy) -> SwiftUI.EdgeInsets)?, extraNearby: [MonitorPresentation.CameraListItem], pairingFlow: IntegrationPairingFlow?, coverPresentation: ShellCoverPresentation, prePage: (SwiftUI.EdgeInsets) -> PrePage?, monitor: (ShellModel.Monitor) -> Monitor, page: (ShellModel.Cover) -> Page)<Monitor, Page, PrePage where Monitor : SwiftUI.View, Page : SwiftUI.View, PrePage : SwiftUI.View>
-init AppShell(model: ShellModel, brand: ShellBrand, actions: ShellActions, safeArea: ((SwiftUI.GeometryProxy) -> SwiftUI.EdgeInsets)?, pairingFlow: IntegrationPairingFlow?, coverPresentation: ShellCoverPresentation, monitor: (ShellModel.Monitor) -> Monitor, page: (ShellModel.Cover) -> Page)<Monitor, Page, PrePage where Monitor : SwiftUI.View, Page : SwiftUI.View, PrePage == SwiftUI.EmptyView>
+init AppShell(model: ShellModel, brand: ShellBrand, actions: ShellActions, safeArea: ((SwiftUI.GeometryProxy) -> SwiftUI.EdgeInsets)?, extraNearby: [MonitorPresentation.CameraListItem], phoneLinks: PhoneLinks?, pairingFlow: IntegrationPairingFlow?, coverPresentation: ShellCoverPresentation, prePage: (SwiftUI.EdgeInsets) -> PrePage?, monitor: (ShellModel.Monitor) -> Monitor, page: (ShellModel.Cover) -> Page)<Monitor, Page, PrePage where Monitor : SwiftUI.View, Page : SwiftUI.View, PrePage : SwiftUI.View>
+init AppShell(model: ShellModel, brand: ShellBrand, actions: ShellActions, safeArea: ((SwiftUI.GeometryProxy) -> SwiftUI.EdgeInsets)?, phoneLinks: PhoneLinks?, pairingFlow: IntegrationPairingFlow?, coverPresentation: ShellCoverPresentation, monitor: (ShellModel.Monitor) -> Monitor, page: (ShellModel.Cover) -> Page)<Monitor, Page, PrePage where Monitor : SwiftUI.View, Page : SwiftUI.View, PrePage == SwiftUI.EmptyView>
 init BodyRecordsV0(integration: OpenCineCore.IntegrationID, dates: BodyRecordsV0.Dates)
+init CameraNetworkChoice(network: Swift.String)
+init CameraNetworkPairing(store: CameraNetworkStore, password: (Swift.String) -> Swift.String?, savePassword: (OpenCineCore.StationNetwork) -> Swift.Void, currentNetwork: () async -> Swift.String?)
+init CameraNetworkPairing.Ask(suggested: Swift.String?)
+init CameraNetworkStore(defaults: Foundation.UserDefaults, key: Swift.String)
 init CameraSettingsPresetStore(storage: Foundation.UserDefaults, prefix: Swift.String)
 init CameraSettingsPresetsModel(store: CameraSettingsPresetStore, shell: ShellModel, admission: () -> OpenCineCore.CommandDispatchAdmission?)
 init CamerasModel(integrations: [AppIntegration], store: SavedCamerasStore, routePolicy: CamerasModel.RoutePolicy)
-init CamerasScreen(model: CamerasModel, brandName: Swift.String, nearbyNote: Swift.String, safeArea: SwiftUI.EdgeInsets, onPair: () -> Swift.Void, onMedia: () -> Swift.Void, onSettings: () -> Swift.Void, onMultiview: (() -> Swift.Void)?, onWatchFeed: (() -> Swift.Void)?, onIntegrationAction: ((Swift.String, Swift.String) -> Swift.Void)?, extraNearby: [MonitorPresentation.CameraListItem], onExtraNearby: (Swift.String) -> Swift.Void)
+init CamerasScreen(model: CamerasModel, brandName: Swift.String, nearbyNote: Swift.String, safeArea: SwiftUI.EdgeInsets, onPair: () -> Swift.Void, onMedia: () -> Swift.Void, onSettings: () -> Swift.Void, onMultiview: (() -> Swift.Void)?, onWatchFeed: (() -> Swift.Void)?, onIntegrationAction: ((Swift.String, Swift.String) -> Swift.Void)?, extraNearby: [MonitorPresentation.CameraListItem], onExtraNearby: (Swift.String) -> Swift.Void, phoneLinks: PhoneLinks?)
 init Center(_: CoreFoundation.CGPoint, in: CoreFoundation.CGRect)
 init DiagnosticJournal(subsystem: Swift.String, category: Swift.String, file: Foundation.URL?, cap: Swift.Int, redact: (Swift.String) -> Swift.String)
 init DiagnosticsDevice(hardwareClass: Swift.String, osName: Swift.String, osVersion: Swift.String)
@@ -1009,10 +1118,10 @@ init MonitorAssistState(looks: Looks, storage: Foundation.UserDefaults, keys: Mo
 init MonitorAudioPreferenceStore(storage: Foundation.UserDefaults, key: Swift.String)
 init MonitorAudioStoredCenter(_: CoreFoundation.CGPoint, in: CoreFoundation.CGRect)
 init MonitorBrowserInternetHandoff(hop: MonitorInternetHop<Route>)<Route>
-init MonitorCaptureButton(control: MonitorControlModel, diameter: CoreGraphics.CGFloat, enabled: Swift.Bool, busy: Swift.Bool, photo: Swift.Bool, confirm: Swift.Bool, haptics: Swift.Bool, takePhoto: () -> Swift.Void, openMode: (() -> Swift.Void)?)
+init MonitorCaptureButton(control: MonitorControlModel, diameter: CoreGraphics.CGFloat, enabled: Swift.Bool, busy: Swift.Bool, photo: Swift.Bool, confirm: Swift.Bool, haptics: Swift.Bool, takePhoto: () -> Swift.Void, openMode: (() -> Swift.Void)?, pressSignal: Swift.Int, blockedReason: Swift.String?)
 init MonitorCaptureChoice(value: OpenCineCore.SettingValue, label: Swift.String)
 init MonitorCaptureDrum(control: MonitorControlModel, field: MonitorCaptureField, enabled: Swift.Bool, haptics: Swift.Bool, previewPosition: Swift.Double?, previewSelection: Swift.String?, choices: [MonitorCaptureChoice]?, marked: Swift.Set<Swift.String>, onCommitted: (OpenCineCore.SettingValue) -> Swift.Void)
-init MonitorCapturePolicy(enabled: Swift.Bool, busy: Swift.Bool, pending: Swift.Bool, photo: Swift.Bool, canRecord: Swift.Bool, recording: Swift.Bool?, offersMode: Swift.Bool)
+init MonitorCapturePolicy(enabled: Swift.Bool, busy: Swift.Bool, pending: Swift.Bool, photo: Swift.Bool, canRecord: Swift.Bool, recording: Swift.Bool?, offersMode: Swift.Bool, blockedReason: Swift.String?)
 init MonitorCapturePopupContainer(layout: MonitorPresentation.FieldMonitorLayout, safeArea: MonitorPresentation.MonitorSafeArea, top: Swift.Bool, content: (MonitorPresentation.MonitorCapturePopupLayout) -> Content)<Content where Content : SwiftUI.View>
 init MonitorCaptureReadout(control: MonitorControlModel, field: MonitorCaptureField, enabled: Swift.Bool, active: Swift.Bool, ownership: SwiftUI.Binding<MonitorPresentation.MonitorReadoutOwnership>, presentationOwner: () -> Foundation.UUID?, admission: () -> Swift.Bool, onEvent: (MonitorPresentation.MonitorReadoutEvent<MonitorCaptureField>) -> Swift.Void)
 init MonitorCaptureSourceIdentity(camera: OpenCineCore.CameraSessionID?, epoch: OpenCineCore.ControlEpoch?, monitor: Foundation.UUID?, pictureOwner: Swift.ObjectIdentifier?, picture: Swift.String, phase: Swift.String?)
@@ -1057,13 +1166,17 @@ init MonitorDeliveryUploadHistory(wasUploaded: (Record) -> Swift.Bool, recordUpl
 init MonitorDeliveryUploadService(progressCaption: Swift.String, upload: (Artifact, @escaping (Swift.Double) -> Swift.Void) async throws -> Swift.Void)<Artifact where Artifact : Swift.Sendable>
 init MonitorDiagnosticsShareItem(url: Foundation.URL)
 init MonitorDisplayChrome(from: any Swift.Decoder) throws
-init MonitorDisplayChrome(statusBar: Swift.Bool, toolBar: Swift.Bool, cameraValues: Swift.Bool, lockButton: Swift.Bool, batteries: Swift.Bool, recReadout: Swift.Bool, timecode: Swift.Bool, format: Swift.Bool, codec: Swift.Bool, color: Swift.Bool, storage: Swift.Bool, fps: Swift.Bool, railRecord: Swift.Bool, railMedia: Swift.Bool, railSettings: Swift.Bool, zoomChip: Swift.Bool, gimbalStick: Swift.Bool, focusBox: Swift.Bool)
+init MonitorDisplayChrome(statusBar: Swift.Bool, toolBar: Swift.Bool, cameraValues: Swift.Bool, lockButton: Swift.Bool, batteries: Swift.Bool, recReadout: Swift.Bool, timecode: Swift.Bool, format: Swift.Bool, codec: Swift.Bool, color: Swift.Bool, storage: Swift.Bool, fps: Swift.Bool, railRecord: Swift.Bool, railMedia: Swift.Bool, railSettings: Swift.Bool, zoomChip: Swift.Bool, gimbalStick: Swift.Bool, focusBox: Swift.Bool, focusAccessory: Swift.Bool)
 init MonitorDisplayPreferences(storage: Foundation.UserDefaults, keys: MonitorDisplayPreferences.Keys)
-init MonitorDisplayPreferences.Keys(live: Swift.String, clean: Swift.String, command: Swift.String?)
+init MonitorDisplayPreferences.Keys(live: Swift.String, clean: Swift.String, command: Swift.String?, recordingBorder: Swift.String?, touchFocus: Swift.String?, deviceBattery: Swift.String?, feedRotation: Swift.String?)
 init MonitorDisplaySession(mode: Mode)<Mode where Mode : Swift.Equatable>
 init MonitorFalseColorReferencePositionStore(storage: Foundation.UserDefaults, key: Swift.String)
 init MonitorInteractionContext(locked: Swift.Bool, covered: Swift.Bool, editing: Swift.Bool, clean: Swift.Bool, toolbarMounted: Swift.Bool, transientPanelPresented: Swift.Bool, camera: OpenCineCore.CameraSessionID?, orientationRevision: Swift.Int)
 init MonitorInteractionLifecycle()
+init MonitorInterfaceLayout(from: any Swift.Decoder) throws
+init MonitorInterfaceLayout(hiddenVideo: Swift.Set<MonitorReadoutTile>, hiddenPhoto: Swift.Set<MonitorReadoutTile>, sizePercent: Swift.Int)
+init MonitorInterfaceLayoutModel(store: MonitorInterfaceLayoutStore, videoTiles: [MonitorReadoutTile], photoTiles: [MonitorReadoutTile])
+init MonitorInterfaceLayoutStore(storage: Foundation.UserDefaults, key: Swift.String)
 init MonitorInternetHop(port: MonitorInternetHop<Route>.Port, sleep: (Swift.Duration) async -> Swift.Void)<Route>
 init MonitorInternetHop.Port(onCameraNetwork: () -> Swift.Bool, leave: (Route, @escaping () -> Swift.Bool) async -> Route?, admitsReturn: (Route) -> Swift.Bool, rejoin: (Route, @escaping () -> Swift.Bool) async -> Swift.Void, online: (() async -> Swift.Bool)?)<Route>
 init MonitorMediaCache(directory: MonitorMediaCacheDirectory, codec: any MonitorMediaCatalogCodec<Payload>, eligibility: MonitorMediaOriginalEligibility, catalogAddress: Swift.String, preservedMetadata: [Swift.String], persistEmptyCatalog: Swift.Bool, catalogStore: (any MonitorMediaCatalogByteStore)?)<Payload where Payload : Swift.Sendable>
@@ -1110,6 +1223,7 @@ init MonitorOperatorCaptureInputs(readouts: [MonitorOperatorLiveReadout<Key, Sec
 init MonitorOperatorCapturePopup(inputs: MonitorOperatorCaptureInputs<Key, Section, NativeIdentity>, control: MonitorControlModel, state: MonitorOperatorCaptureState<Key, NativeIdentity>, layout: MonitorPresentation.FieldMonitorLayout, safeArea: MonitorPresentation.MonitorSafeArea, enabled: Swift.Bool, commandEnabled: Swift.Bool, currentSource: () -> Swift.Bool, passthroughFrames: [CoreFoundation.CGRect], coordinateSpace: Swift.String, content: (Key, MonitorPresentation.MonitorCapturePopupLayout) -> Content)<Key, Section, NativeIdentity, Content where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable, Content : SwiftUI.View>
 init MonitorOperatorCaptureState()<Key, NativeIdentity where Key : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable>
 init MonitorOperatorCaptureStrip(inputs: MonitorOperatorCaptureInputs<Key, Section, NativeIdentity>, control: MonitorControlModel, state: MonitorOperatorCaptureState<Key, NativeIdentity>, source: MonitorCaptureSourceIdentity, enabled: Swift.Bool, commandEnabled: Swift.Bool, currentSource: () -> Swift.Bool, coordinateSpace: Swift.String, portrait: Swift.Bool, tablet: Swift.Bool, excluded: Swift.Set<Key>)<Key, Section, NativeIdentity where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable>
+init MonitorOperatorCaptureWheel(inputs: MonitorOperatorCaptureInputs<Key, Section, NativeIdentity>, control: MonitorControlModel, state: MonitorOperatorCaptureState<Key, NativeIdentity>, enabled: Swift.Bool, commandEnabled: Swift.Bool, currentSource: () -> Swift.Bool)<Key, Section, NativeIdentity where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable>
 init MonitorOperatorLiveReadout(id: Key, title: Swift.String, value: Swift.String, section: Section?, field: MonitorCaptureField?, action: (() -> Swift.Void)?, valueIcon: MonitorUI.MonitorIcon?, badgeIcon: MonitorUI.MonitorIcon?, quickEnabled: Swift.Bool, accessibilityIdentifier: Swift.String, accessibilityLabel: Swift.String?, marked: Swift.Set<Swift.String>, dimmed: Swift.Bool, holdAction: (() -> Swift.Void)?, group: MonitorPresentation.MonitorCaptureReadoutGroup)<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable>
 init MonitorOperatorMediaModel(library: MonitorMediaLibraryModel<Payload>, recordAdmission: ((MonitorMediaRecord<Payload>) -> MonitorPlaybackAdmission)?, sleep: (Swift.Duration) async throws -> Swift.Void, makeAdmittedPlayback: (MonitorMediaLibraryModel<Payload>, MonitorPlaybackAdmission) -> MonitorMediaPlaybackModel<Payload, Look>?)<Payload, Look where Payload : Swift.Sendable, Look : Swift.Sendable>
 init MonitorOperatorMediaModel(library: MonitorMediaLibraryModel<Payload>, recordAdmission: ((MonitorMediaRecord<Payload>) -> MonitorPlaybackAdmission)?, sleep: (Swift.Duration) async throws -> Swift.Void, makePlayback: (MonitorMediaLibraryModel<Payload>) -> MonitorMediaPlaybackModel<Payload, Look>)<Payload, Look where Payload : Swift.Sendable, Look : Swift.Sendable>
@@ -1135,7 +1249,7 @@ init MonitorRotationLock(released: UIKit.UIInterfaceOrientationMask?)
 init MonitorScopePanelStore(options: Options?, storage: Foundation.UserDefaults, key: Swift.String)<Options where Options : MonitorPresentation.MonitorScopePanelOptions>
 init MonitorScopePoint(_: CoreFoundation.CGPoint)
 init MonitorScopeStoredPanel(store: MonitorScopePanelStore<Options>, baseSize: CoreFoundation.CGSize, canvas: CoreFoundation.CGRect, chromeClearance: SwiftUI.EdgeInsets, resizeLabel: Swift.String, onOpenOptions: ((CoreFoundation.CGRect) -> Swift.Void)?, onConfirm: () -> Swift.Void, content: () -> Content)<Options, Content where Options : MonitorPresentation.MonitorScopePanelOptions, Content : SwiftUI.View>
-init MonitorScreen(control: MonitorControlModel, layout: MonitorPresentation.FieldMonitorLayout, sourceAspect: Swift.Double, presentation: MonitorPresentation.MonitorScreenPresentation, picture: () -> Picture, assists: () -> Assists, signal: () -> Signal, status: () -> Status, power: () -> Power, capture: () -> Capture, system: () -> System, tools: () -> Tools, panels: () -> Panels, cover: () -> Cover, recovery: () -> Recovery)<Picture, Assists, Signal, Status, Power, Capture, System, Tools, Panels, Cover, Recovery where Picture : SwiftUI.View, Assists : SwiftUI.View, Signal : SwiftUI.View, Status : SwiftUI.View, Power : SwiftUI.View, Capture : SwiftUI.View, System : SwiftUI.View, Tools : SwiftUI.View, Panels : SwiftUI.View, Cover : SwiftUI.View, Recovery : SwiftUI.View>
+init MonitorScreen(control: MonitorControlModel, layout: MonitorPresentation.FieldMonitorLayout, sourceAspect: Swift.Double, presentation: MonitorPresentation.MonitorScreenPresentation, recording: (() -> Swift.Bool?)?, picture: () -> Picture, assists: () -> Assists, signal: () -> Signal, status: () -> Status, power: () -> Power, capture: () -> Capture, system: () -> System, tools: () -> Tools, panels: () -> Panels, cover: () -> Cover, recovery: () -> Recovery)<Picture, Assists, Signal, Status, Power, Capture, System, Tools, Panels, Cover, Recovery where Picture : SwiftUI.View, Assists : SwiftUI.View, Signal : SwiftUI.View, Status : SwiftUI.View, Power : SwiftUI.View, Capture : SwiftUI.View, System : SwiftUI.View, Tools : SwiftUI.View, Panels : SwiftUI.View, Cover : SwiftUI.View, Recovery : SwiftUI.View>
 init MonitorSettingsAccountActions(identity: Swift.AnyHashable, isCurrent: () -> Swift.Bool, requiresInternetConsent: Swift.Bool?, connect: () async throws -> Swift.Void, disconnect: () -> Swift.Void, beginInternet: ((@escaping () -> Swift.Bool) async -> MonitorSettingsInternetLease?)?, internetFailure: Swift.String?)
 init MonitorSettingsAccountModel()
 init MonitorSettingsBrowserDestination(id: Swift.String, title: Swift.String, url: Foundation.URL, confirmationMessage: Swift.String)
@@ -1147,6 +1261,10 @@ init MonitorSettingsInternetLease(isCurrent: () -> Swift.Bool, wait: () async ->
 init MonitorSettingsReportUnavailable(supportEmail: Swift.String)
 init MonitorSettingsSupportActions(identity: Swift.AnyHashable, isCurrent: () -> Swift.Bool, requiresInternetConsent: Swift.Bool?, makeReport: () async throws -> Foundation.URL, prepareBrowser: (@escaping () -> Swift.Bool) async -> MonitorSettingsBrowserHandoff?, open: (Foundation.URL) async -> Swift.Bool, preparationChanged: (Swift.String?) -> Swift.Void, internetFailure: Swift.String?)
 init MonitorSettingsSupportModel()
+init MonitorSetupPart(key: Swift.String, capture: () -> Swift.String?, apply: (Swift.String) -> Swift.Void, summary: (Swift.String) -> [Swift.String])
+init MonitorSetupPreset(id: Swift.String, name: Swift.String, parts: [Swift.String : Swift.String])
+init MonitorSetupPresetStore(storage: Foundation.UserDefaults, key: Swift.String)
+init MonitorSetupPresetsModel(store: MonitorSetupPresetStore, parts: [MonitorSetupPart], makeID: () -> Swift.String)
 init MonitorSharingPreferences(storage: Foundation.UserDefaults, keys: MonitorSharingPreferences.Keys, defaults: MonitorSharingPreferences.Defaults, priorityRange: Swift.ClosedRange<Swift.Int>)
 init MonitorSharingPreferences.Defaults(shareThisFeed: Swift.Bool, controlRequests: Swift.Bool, broadcastPriority: Swift.Int)
 init MonitorSharingPreferences.Keys(prefix: Swift.String)
@@ -1167,29 +1285,33 @@ init MultiviewPickerRow(id: Swift.String, title: Swift.String, detail: Swift.Str
 init MultiviewReadout(title: Swift.String, value: Swift.String, choices: [Swift.String])
 init MultiviewRecordAction(confirmationEnabled: Swift.Bool, single: Swift.String?, context: () -> MultiviewRecordContext, record: (OpenCineMulticam.RecordPlan) async -> Swift.Void, label: () -> Label)<Label where Label : SwiftUI.View>
 init MultiviewRecordContext(plan: OpenCineMulticam.RecordPlan, busy: Swift.Bool, closing: Swift.Bool, prompt: Swift.String?)
-init MultiviewStage(tiles: [MultiviewTile?], layout: MonitorPresentation.MultiviewPresentationLayout, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, arrangement: SwiftUI.Binding<MonitorPresentation.MultiviewPresentationLayout.Arrangement>, selected: SwiftUI.Binding<Swift.Int>, fill: SwiftUI.Binding<Swift.Bool>, tools: [MultiviewTool], readouts: [MultiviewReadout]?, lut: Swift.Bool, recording: Swift.Bool, busy: Swift.Bool, groupBusy: Swift.Bool, confirmsRecord: Swift.Bool, network: MultiviewStageButton?, geometry: MonitorUI.MultiviewStageGeometry, actions: MultiviewStageActions, picture: (Swift.Int) -> Picture)<Picture, Backdrop where Picture : SwiftUI.View, Backdrop == SwiftUI.EmptyModifier>
-init MultiviewStage(tiles: [MultiviewTile?], layout: MonitorPresentation.MultiviewPresentationLayout, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, arrangement: SwiftUI.Binding<MonitorPresentation.MultiviewPresentationLayout.Arrangement>, selected: SwiftUI.Binding<Swift.Int>, fill: SwiftUI.Binding<Swift.Bool>, tools: [MultiviewTool], readouts: [MultiviewReadout]?, lut: Swift.Bool, recording: Swift.Bool, busy: Swift.Bool, groupBusy: Swift.Bool, confirmsRecord: Swift.Bool, network: MultiviewStageButton?, geometry: MonitorUI.MultiviewStageGeometry, actions: MultiviewStageActions, picture: (Swift.Int) -> Picture, backdrop: Backdrop)<Picture, Backdrop where Picture : SwiftUI.View, Backdrop : SwiftUI.ViewModifier>
-init MultiviewStageActions(openLiveView: (Swift.Int) -> Swift.Void, add: (Swift.Int) -> Swift.Void, perform: (Swift.String, Swift.Int) -> Swift.Void, choose: (Swift.Int, Swift.Int, Swift.String) -> Swift.Void, toggleLUT: () -> Swift.Void, openSettings: (Swift.Int) -> Swift.Void, close: () -> Swift.Void, recordContext: (Swift.Int?) -> MultiviewRecordContext, record: (OpenCineMulticam.RecordPlan, Swift.Int?) async -> Swift.Void, popupsClosed: () -> Swift.Void)
+init MultiviewStage(tiles: [MultiviewTile?], layout: MonitorPresentation.MultiviewPresentationLayout, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, arrangement: SwiftUI.Binding<MonitorPresentation.MultiviewPresentationLayout.Arrangement>, selected: SwiftUI.Binding<Swift.Int>, fill: SwiftUI.Binding<Swift.Bool>, tools: [MultiviewTool], readouts: [MultiviewReadout]?, lut: Swift.Bool, recording: Swift.Bool, busy: Swift.Bool, groupBusy: Swift.Bool, confirmsRecord: Swift.Bool, network: MultiviewStageButton?, reconnectLast: MultiviewStageButton?, geometry: MonitorUI.MultiviewStageGeometry, actions: MultiviewStageActions, picture: (Swift.Int) -> Picture)<Picture, Backdrop where Picture : SwiftUI.View, Backdrop == SwiftUI.EmptyModifier>
+init MultiviewStage(tiles: [MultiviewTile?], layout: MonitorPresentation.MultiviewPresentationLayout, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, arrangement: SwiftUI.Binding<MonitorPresentation.MultiviewPresentationLayout.Arrangement>, selected: SwiftUI.Binding<Swift.Int>, fill: SwiftUI.Binding<Swift.Bool>, tools: [MultiviewTool], readouts: [MultiviewReadout]?, lut: Swift.Bool, recording: Swift.Bool, busy: Swift.Bool, groupBusy: Swift.Bool, confirmsRecord: Swift.Bool, network: MultiviewStageButton?, reconnectLast: MultiviewStageButton?, geometry: MonitorUI.MultiviewStageGeometry, actions: MultiviewStageActions, picture: (Swift.Int) -> Picture, backdrop: Backdrop)<Picture, Backdrop where Picture : SwiftUI.View, Backdrop : SwiftUI.ViewModifier>
+init MultiviewStageActions(openLiveView: (Swift.Int) -> Swift.Void, add: (Swift.Int) -> Swift.Void, perform: (Swift.String, Swift.Int) -> Swift.Void, choose: (Swift.Int, Swift.Int, Swift.String) -> Swift.Void, toggleLUT: () -> Swift.Void, openSettings: (Swift.Int) -> Swift.Void, close: () -> Swift.Void, recordContext: (Swift.Int?) -> MultiviewRecordContext, record: (OpenCineMulticam.RecordPlan, Swift.Int?) async -> Swift.Void, popupsClosed: () -> Swift.Void, toggleFalseColor: () -> Swift.Void)
 init MultiviewStageButton(title: Swift.String, value: Swift.String, icon: MonitorUI.MonitorIcon, enabled: Swift.Bool, identifier: Swift.String, action: () -> Swift.Void)
 init MultiviewStageJournal.Camera(slot: Swift.Int, id: Foundation.UUID, name: Swift.String, modelId: Swift.Int?, identity: [Swift.UInt8]?, deviceAddress: Swift.String?, address: Swift.String, experimental: Swift.Bool, lutEnabled: Swift.Bool)
-init MultiviewStageJournal.Stage(version: Swift.Int, ssid: Swift.String, hotspot: Swift.Bool, layout: Swift.String, focusedIndex: Swift.Int, cameras: [MultiviewStageJournal.Camera], pendingReset: [MultiviewStageJournal.Camera]?, returnedToCameraWiFi: Swift.Bool?, fill: Swift.Bool?)
+init MultiviewStageJournal.Stage(version: Swift.Int, ssid: Swift.String, hotspot: Swift.Bool, layout: Swift.String, focusedIndex: Swift.Int, cameras: [MultiviewStageJournal.Camera], pendingReset: [MultiviewStageJournal.Camera]?, returnedToCameraWiFi: Swift.Bool?, fill: Swift.Bool?, remembered: [MultiviewStageJournal.Camera]?)
+init MultiviewStageLayout(arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement)
 init MultiviewStagePreferences(from: any Swift.Decoder) throws
-init MultiviewStagePreferences(layout: MultiviewStageLayout, selected: Swift.Int, fill: Swift.Bool, clean: Swift.Bool, toolsExpanded: Swift.Bool, toolUsage: MonitorPresentation.MonitorToolUsage)
+init MultiviewStagePreferences(layout: MultiviewStageLayout, selected: Swift.Int, fill: Swift.Bool, clean: Swift.Bool, toolsExpanded: Swift.Bool, toolUsage: MonitorPresentation.MonitorToolUsage, order: [Swift.Int], guides: Swift.Bool, guideRatios: Swift.Set<MonitorPresentation.MonitorGuideAspect>, guideFamily: MonitorPresentation.MonitorGuideFamily, guideMask: Swift.Bool, falseColor: Swift.Bool, audioMeters: Swift.Bool)
 init MultiviewStagePreferencesStore(storage: Foundation.UserDefaults, key: Swift.String)
-init MultiviewStageServices(availability: MultiviewToolAvailability, configureLUT: ((Swift.Int) -> Swift.Void)?, automaticLUT: Swift.Bool)
+init MultiviewStageServices(availability: MultiviewToolAvailability, configureLUT: ((Swift.Int) -> Swift.Void)?, automaticLUT: Swift.Bool, openTimecodeJam: (() -> Swift.Void)?)
 init MultiviewStageState(slotCount: Swift.Int)
-init MultiviewStageSurface(arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement, selected: Swift.Int, content: (MultiviewStageViewport) -> Content)<Content where Content : SwiftUI.View>
-init MultiviewStageViewport(size: CoreFoundation.CGSize, reportedSafeArea: SwiftUI.EdgeInsets, window: MonitorUI.MonitorWindowGeometry, orientation: MonitorPresentation.MonitorDeviceOrientation, arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement, selected: Swift.Int)
+init MultiviewStageSurface(arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement, selected: Swift.Int, slots: Swift.Int, order: [Swift.Int], content: (MultiviewStageViewport) -> Content)<Content where Content : SwiftUI.View>
+init MultiviewStageViewport(size: CoreFoundation.CGSize, reportedSafeArea: SwiftUI.EdgeInsets, window: MonitorUI.MonitorWindowGeometry, orientation: MonitorPresentation.MonitorDeviceOrientation, arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement, selected: Swift.Int, slots: Swift.Int, order: [Swift.Int])
 init MultiviewTile(_: OpenCineCore.MonitorEntryDescriptor, summary: OpenCineMulticam.EntrySummary, snapshot: OpenCineCore.CameraSnapshot?, waiting: Swift.Bool)
-init MultiviewTile(name: Swift.String, model: Swift.String, format: Swift.String, battery: Swift.Int?, charging: Swift.Bool, batteryBars: Swift.Int?, batteryBarCount: Swift.Int, storage: Swift.String, timecode: Swift.String?, tally: Swift.String, recordingSince: Foundation.Date?, recording: Swift.Bool, lut: Swift.Bool, note: Swift.String?, tileNote: Swift.String?, readouts: [MultiviewReadout], status: MultiviewTileStatus?, detail: Swift.String, failure: Swift.String?, footnote: Swift.String?, actions: [MultiviewCameraAction], accessibilityValue: Swift.String)
-init MultiviewTileReadings(name: Swift.String, model: Swift.String, format: Swift.String, storage: Swift.String, timecode: Swift.String?, readouts: [MultiviewReadout], recordingSeconds: Swift.Int?, power: OpenCineCore.PowerStatus?, hasPicture: Swift.Bool, accessibilityValue: Swift.String)
+init MultiviewTile(name: Swift.String, model: Swift.String, format: Swift.String, battery: Swift.Int?, charging: Swift.Bool, batteryBars: Swift.Int?, batteryBarCount: Swift.Int, storage: Swift.String, timecode: Swift.String?, tally: Swift.String, recordingSince: Foundation.Date?, recording: Swift.Bool, lut: Swift.Bool, note: Swift.String?, tileNote: Swift.String?, readouts: [MultiviewReadout], status: MultiviewTileStatus?, detail: Swift.String, failure: Swift.String?, footnote: Swift.String?, actions: [MultiviewCameraAction], accessibilityValue: Swift.String, tone: Swift.String?, audio: OpenCineCore.AudioLevels?)
+init MultiviewTileReadings(name: Swift.String, model: Swift.String, format: Swift.String, storage: Swift.String, timecode: Swift.String?, readouts: [MultiviewReadout], recordingSeconds: Swift.Int?, power: OpenCineCore.PowerStatus?, hasPicture: Swift.Bool, accessibilityValue: Swift.String, tone: Swift.String?, audio: OpenCineCore.AudioLevels?)
 init MultiviewTileStatus(text: Swift.String, detail: Swift.String?, inProgress: Swift.Bool, actions: [MultiviewCameraAction])
-init MultiviewToolAvailability(cameraSettingsSlots: Swift.Set<Swift.Int>, pictureLUTSlots: Swift.Set<Swift.Int>)
+init MultiviewTimecodeJam(clock: OpenCineCore.HostClock, phoneSecondsOfDay: () -> Swift.Double, targets: () -> [any OpenCineMulticam.TimecodeJamTarget])
+init MultiviewTimecodeJamPanel(jam: MultiviewTimecodeJam, close: () -> Swift.Void)
+init MultiviewToolAvailability(cameraSettingsSlots: Swift.Set<Swift.Int>, pictureLUTSlots: Swift.Set<Swift.Int>, falseColorSlots: Swift.Set<Swift.Int>, audioSlots: Swift.Set<Swift.Int>, timecodeSlots: Swift.Set<Swift.Int>)
 init NearbyCardCopy(name: Swift.String, subtitle: Swift.String, status: Swift.String)
 init OperatorConsent()
 init OperatorConsentRequest(title: Swift.String, message: Swift.String, confirmTitle: Swift.String, cancelTitle: Swift.String, id: Swift.String, onConfirm: () -> Swift.Void, onCancel: () -> Swift.Void)
 init PairScreen(model: CamerasModel, safeArea: SwiftUI.EdgeInsets, onDone: () -> Swift.Void, onDiagnostics: () -> Swift.Void, onReportProblem: () -> Swift.Void, onWatchFeed: (() -> Swift.Void)?, pairingFlow: IntegrationPairingFlow?)
 init PairingWizard(bodies: [Swift.String], approveLines: [Swift.String], joinLines: [Swift.String], choosing: MonitorPresentation.CameraPairingInstruction?, label: Swift.String?, discoveryFailure: OpenCineCore.ConnectionFailure?, joinedNetwork: Swift.String?, vpnActive: Swift.Bool)
+init PhoneLinks(usbCameras: Swift.Int, wiFi: PhoneLinks.WiFi, hotspotOn: Swift.Bool, cellular: Swift.Bool, localNetworkOff: Swift.Bool)
 init ProblemReportSheet(reporting: ProblemReporting, isAvailable: Swift.Bool, supportEmail: Swift.String, accent: SwiftUI.Color, technicalDetails: () -> Swift.String, privacy: (@escaping () -> Swift.Void) -> Privacy)<Privacy where Privacy : SwiftUI.View>
 init ProblemReporting(host: DiagnosticsHost, gate: ReliabilityReportingGate, directory: Foundation.URL?, dsnProvider: () -> Swift.String?, sessionConfiguration: Foundation.URLSessionConfiguration?, isForeground: () -> Swift.Bool)
 init ReliabilityConsentSheet(productName: Swift.String, accent: SwiftUI.Color, onAccent: SwiftUI.Color?, onChoice: (Swift.Bool) -> Swift.Void, privacy: (@escaping () -> Swift.Void) -> Privacy)<Privacy where Privacy : SwiftUI.View>
@@ -1210,10 +1332,12 @@ init ShellActions(diagnostics: () -> Swift.Void, reportProblem: () -> Swift.Void
 init ShellBrand(name: Swift.String, nearbyNote: Swift.String)
 init ShellModel(cameras: CamerasModel, control: MonitorControlModel)
 init StationNetworkBrand(appName: Swift.String, cameraFamily: Swift.String, cameraNetworkPrefix: Swift.String)
+init StationNetworkRows(current: Swift.String?, saved: [Swift.String], nearby: [Swift.String], isCameraNetwork: (Swift.String) -> Swift.Bool)
 init StationSetupRoute(_: OpenCineCore.RouteKind, actionTitle: Swift.String?, enabled: Swift.Bool)
 init StoredData(read: () -> Foundation.Data?, write: (Foundation.Data) -> Swift.Void)
 init VoiceCommandPermit(while: () -> Swift.Bool)
 init VoiceControlTarget(_: OpenCineCore.CameraSnapshot)
+init VoiceListeningSession()
 init VoiceUtteranceGate()
 let AddSetupFlow.initialSelection: Swift.String?
 let CameraSettingsPresetsModel.store: CameraSettingsPresetStore
@@ -1233,6 +1357,7 @@ let MonitorCaptureField.editor: MonitorControlModel.Editor?
 let MonitorCaptureField.key: OpenCineCore.SettingKey
 let MonitorCaptureField.selection: OpenCineCore.SettingValue?
 let MonitorCaptureField.title: Swift.String
+let MonitorCapturePolicy.blockedReason: Swift.String?
 let MonitorCapturePolicy.busy: Swift.Bool
 let MonitorCapturePolicy.canRecord: Swift.Bool
 let MonitorCapturePolicy.enabled: Swift.Bool
@@ -1351,11 +1476,17 @@ let MonitorDiagnosticsShareItem.id: Foundation.UUID
 let MonitorDiagnosticsShareItem.url: Foundation.URL
 let MonitorDisplayPreferences.Keys.clean: Swift.String
 let MonitorDisplayPreferences.Keys.command: Swift.String?
+let MonitorDisplayPreferences.Keys.deviceBattery: Swift.String?
+let MonitorDisplayPreferences.Keys.feedRotation: Swift.String?
 let MonitorDisplayPreferences.Keys.live: Swift.String
+let MonitorDisplayPreferences.Keys.recordingBorder: Swift.String?
+let MonitorDisplayPreferences.Keys.touchFocus: Swift.String?
 let MonitorInteractionTransition.collapseAssists: Swift.Bool
 let MonitorInteractionTransition.dismissTransients: Swift.Bool
 let MonitorInteractionTransition.inputAdmission: MonitorInputAdmission?
 let MonitorInteractionTransition.retireReadout: Swift.Bool
+let MonitorInterfaceLayoutModel.photoTiles: [MonitorReadoutTile]
+let MonitorInterfaceLayoutModel.videoTiles: [MonitorReadoutTile]
 let MonitorInternetHop.Port.admitsReturn: (Route) -> Swift.Bool
 let MonitorInternetHop.Port.leave: (Route, @escaping () -> Swift.Bool) async -> Route?
 let MonitorInternetHop.Port.onCameraNetwork: () -> Swift.Bool
@@ -1590,6 +1721,11 @@ let MonitorSettingsCacheSource.revision: Swift.UInt64
 let MonitorSettingsReportUnavailable.supportEmail: Swift.String
 let MonitorSettingsSupportActions.identity: Swift.AnyHashable
 let MonitorSettingsSupportActions.requiresInternetConsent: Swift.Bool?
+let MonitorSetupPart.apply: (Swift.String) -> Swift.Void
+let MonitorSetupPart.capture: () -> Swift.String?
+let MonitorSetupPart.key: Swift.String
+let MonitorSetupPart.summary: (Swift.String) -> [Swift.String]
+let MonitorSetupPreset.id: Swift.String
 let MonitorSharingPreferences.Keys.broadcastPriority: Swift.String
 let MonitorSharingPreferences.Keys.controlRequests: Swift.String
 let MonitorSharingPreferences.Keys.shareThisFeed: Swift.String
@@ -1613,6 +1749,7 @@ let MultiviewRecordContext.prompt: Swift.String?
 let MultiviewStageServices.automaticLUT: Swift.Bool
 let MultiviewStageServices.availability: MultiviewToolAvailability
 let MultiviewStageServices.configureLUT: ((Swift.Int) -> Swift.Void)?
+let MultiviewStageServices.openTimecodeJam: (() -> Swift.Void)?
 let MultiviewStageViewport.layout: MonitorPresentation.MultiviewPresentationLayout
 let MultiviewStageViewport.safeArea: SwiftUI.EdgeInsets
 let MultiviewStageViewport.size: CoreFoundation.CGSize
@@ -1642,6 +1779,9 @@ let ShellModel.Monitor.id: Foundation.UUID
 let ShellModel.Monitor.ownership: ShellModel.Monitor.Ownership
 let ShellModel.cameras: CamerasModel
 let ShellModel.control: MonitorControlModel
+let StationNetworkRows.current: Swift.String?
+let StationNetworkRows.nearby: [Swift.String]
+let StationNetworkRows.saved: [Swift.String]
 let VoiceControlTarget.epoch: OpenCineCore.ControlEpoch
 let VoiceControlTarget.mode: OpenCineCore.CaptureMode
 let VoiceControlTarget.recording: OpenCineCore.RecordingState?
@@ -1653,6 +1793,7 @@ protocol MonitorMediaFavoritesStore<Self : AnyObject, Self : Swift.Sendable>: Se
 protocol MultiviewHost<Self : AnyObject>
 protocol ReliabilityReportingCancellable<Self : AnyObject>
 protocol ReliabilityReportingSink<Self : AnyObject, Self : Swift.Sendable>: Sendable
+static func CameraNetworkMemory.step(saved: CameraNetworkChoice?, hasPassword: (Swift.String) -> Swift.Bool, currentNetwork: Swift.String?) -> PairingNetworkStep
 static func CameraSettingsPresetCopy.failure(_: OpenCineCore.CommandStage) -> Swift.String
 static func CameraSettingsPresetCopy.result(_: OpenCineCore.CameraSettingsPresetRecall) -> Swift.String
 static func CameraSettingsPresetCopy.skip(_: OpenCineCore.CameraSettingsPresetSkip) -> Swift.String
@@ -1669,7 +1810,7 @@ static func CamerasMapping.paired(_: CamerasModel) -> [MonitorPresentation.Camer
 static func CamerasMapping.pairing(_: CamerasModel) -> MonitorPresentation.CameraPairingPresentation
 static func CamerasMapping.steps(_: CamerasModel.Attempt) -> [MonitorPresentation.CameraConnectStep]
 static func CamerasMapping.title(of: OpenCineCore.SavedRoute) -> Swift.String
-static func CamerasMapping.wizard(_: CamerasModel, _: PairingWizard) -> MonitorPresentation.CameraPairingPresentation
+static func CamerasMapping.wizard(_: CamerasModel, _: PairingWizard, host: OpenCineCore.HostDevice, stationNetwork: Swift.String?) -> MonitorPresentation.CameraPairingPresentation
 static func DiagnosticsDevice.machineIdentifier(environment: [Swift.String : Swift.String]) -> Swift.String
 static func DiagnosticsDevice.version(_: Foundation.OperatingSystemVersion) -> Swift.String
 static func FeedIncidentOrigin.isAutomationLaunch(_: [Swift.String : Swift.String]) -> Swift.Bool
@@ -1678,6 +1819,7 @@ static func FeedSessionSummaryStore.deleteAll(root: Foundation.URL) -> ()
 static func FeedSessionSummaryStore.load(root: Foundation.URL) -> [OpenCineMedia.FeedIncidentSessionSummary]
 static func FeedSessionSummaryStore.markInterrupted(root: Foundation.URL) -> ()
 static func FeedSessionSummaryStore.persist(_: OpenCineMedia.FeedIncidentSessionSummary, root: Foundation.URL, now: Foundation.Date) -> ()
+static func MonitorAssistState.exclusiveRival(of: MonitorPresentation.MonitorAssistSelection)<Looks where Looks : MonitorLookProvider> -> MonitorPresentation.MonitorAssistSelection?
 static func MonitorCapturePresentation.choices(_: OpenCineCore.SettingKey, domain: OpenCineCore.SettingDomain?) -> [MonitorCaptureChoice]
 static func MonitorCapturePresentation.exposureProgram(_: OpenCineCore.CameraExposureProgram) -> Swift.String
 static func MonitorCapturePresentation.frameRate(_: OpenCineCore.Rational) -> Swift.String
@@ -1706,6 +1848,8 @@ static func MonitorDisplayChrome.configurableSections(in: MonitorDisplayMode) ->
 static func MonitorDisplayChrome.defaults(for: MonitorDisplayMode) -> MonitorDisplayChrome
 static func MonitorDisplayChrome.isConfigurable(_: MonitorDisplayChrome.Section, in: MonitorDisplayMode) -> Swift.Bool
 static func MonitorDisplaySession.next(in: [Mode], after: Mode)<Mode where Mode : Swift.Equatable> -> Mode?
+static func MonitorInterfaceLayout.steppedSize(_: Swift.Int) -> Swift.Int
+static func MonitorInterfaceLayoutCopy.sizeLabel(_: Swift.Int) -> Swift.String
 static func MonitorInternetPath.satisfied() -> Swift.Bool
 static func MonitorMediaOrderedDeletion.run(_: [MonitorMediaDeletionTarget<Value, Location>], selectedCount: Swift.Int, ifCurrent: () -> Swift.Bool, port: MonitorMediaDeletionPort<Value, Location>, progress: (MonitorMediaDeletionProgress) -> Swift.Void)<Value, Location where Value : Swift.Sendable, Location : Swift.Sendable> -> Swift.Int
 static func MonitorPlaybackRemovalAdmission.accepts(removed: OpenCineMedia.MediaAssetID?, captured: OpenCineMedia.MediaAssetID, token: OpenCineMedia.MonitorPlaybackItemToken, current: OpenCineMedia.MonitorPlaybackItemToken, active: OpenCineMedia.MediaAssetID?, closed: Swift.Bool, sameComposition: Swift.Bool, sameGallery: Swift.Bool, sameContent: Swift.Bool) -> Swift.Bool
@@ -1718,22 +1862,34 @@ static func MonitorRotationLock.mask(for: UIKit.UIInterfaceOrientation) -> UIKit
 static func MonitorScopePanelStore.load(storage: Foundation.UserDefaults, key: Swift.String)<Options where Options : MonitorPresentation.MonitorScopePanelOptions> -> Options
 static func MonitorScreenWakePolicy.keepAwake(enabled: Swift.Bool, sceneActive: Swift.Bool) -> Swift.Bool
 static func MonitorSettingsAccountActions.overInternetHop(identity: Swift.AnyHashable, isCurrent: () -> Swift.Bool, connect: () async throws -> Swift.Void, disconnect: () -> Swift.Void, hop: MonitorInternetHop<Route>, route: () -> Route?, internetFailure: Swift.String)<Route> -> MonitorSettingsAccountActions
+static func MonitorSetupPart.codable(_: Swift.String, capture: () -> Value?, apply: (Value) -> Swift.Void, summary: (Value) -> [Swift.String])<Value where Value : Swift.Decodable, Value : Swift.Encodable> -> MonitorSetupPart
+static func MonitorSetupPartKeys.display(_: MonitorDisplayMode) -> Swift.String
+static func MonitorSetupPresetCopy.applied(_: Swift.String) -> Swift.String
+static func MonitorSetupPresetCopy.deleteMessage(_: Swift.String) -> Swift.String
+static func MonitorSetupPresetCopy.normalizedName(_: Swift.String) -> Swift.String?
+static func MonitorSetupPresetCopy.saved(_: Swift.String) -> Swift.String
+static func MonitorSetupPresetCopy.suggestedName(_: Swift.Int) -> Swift.String
+static func MonitorSetupPresetCopy.summary(_: [Swift.String]) -> Swift.String
 static func MonitorTimecodeFormat.label(_: OpenCineCore.CameraSnapshot?) -> Swift.String?
 static func MonitorTimecodeFormat.label(_: OpenCineCore.CameraTimecode, precision: OpenCineCore.TimecodePrecision?) -> Swift.String?
 static func MonitorTimecodeFormat.label(_: OpenCineCore.CameraTimecodeReading, precision: OpenCineCore.TimecodePrecision?) -> Swift.String?
 static func MonitorTimecodeFormat.placeholder(_: OpenCineCore.TimecodePrecision?) -> Swift.String
 static func MonitorTimecodeFormat.widthTemplate(_: Swift.String) -> Swift.String
+static func MonitorVoiceCopy.unavailable(_: Swift.String) -> Swift.String
 static func MultiviewCoordinator.needsDiscovery(running: Swift.Bool, applicationActive: Swift.Bool, hasEmptySlot: Swift.Bool, connecting: Swift.Bool)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> Swift.Bool
 static func MultiviewCopy.finding(attempt: Swift.Int, of: Swift.Int) -> Swift.String
+static func MultiviewCopy.lastCamerasFound(_: Swift.Int) -> Swift.String
 static func MultiviewCopy.pickerFooter(network: Swift.String, commissioned: Swift.Bool, asksApproval: Swift.Bool) -> Swift.String
 static func MultiviewRecordConfirmation.wait(start: Swift.Bool, sentAt: Foundation.Date, window: Swift.Duration, clock: OpenCineCore.HostClock, current: () -> Swift.Bool, reply: () -> Swift.Bool?, report: () -> OpenCineCore.MultiviewRecordReport?, acknowledged: () -> Swift.Void) -> MultiviewRecordConfirmation.Outcome
 static func MultiviewRepairResult.race(deadline: Swift.Duration, sleep: (Swift.Duration) async throws -> Swift.Void, _: () async -> OpenCineCore.MultiviewRepairResult) -> OpenCineCore.MultiviewRepairResult
 static func MultiviewSettingsCategory.offered(focus: Swift.Bool, aperture: Swift.Bool, photo: Swift.Bool, audio: Swift.Bool) -> [MultiviewSettingsCategory]
 static func MultiviewStageJournal.cleanupTargets(_: [MultiviewStageJournal.Camera], including: [MultiviewStageJournal.Camera]) -> [MultiviewStageJournal.Camera]
+static func MultiviewStageLayout.offered(slots: Swift.Int) -> [MultiviewStageLayout]
 static func MultiviewTally.running(_: Swift.Int) -> Swift.String
 static func MultiviewTally.text(recording: Swift.Bool?, seconds: Swift.Int?, waiting: Swift.Bool, holding: Swift.Bool, failed: Swift.Bool) -> Swift.String
 static func MultiviewTile.letter(_: Swift.Int) -> Swift.String
 static func MultiviewTile.tileNote(_: Swift.String?) -> Swift.String?
+static func MultiviewTimecodeJam.secondsOfDay(_: Foundation.Date, calendar: Foundation.Calendar) -> Swift.Double
 static func ProblemReportImage.prepare(_: Foundation.Data) throws -> ProblemReportImage
 static func ProblemReporting.endpoint(dsn: Swift.String) -> Foundation.URL?
 static func ProblemReporting.envelope(host: DiagnosticsHost, id: Swift.String, message: Swift.String, email: Swift.String, diagnostics: Swift.String?, date: Foundation.Date, images: [ProblemReportImage]) throws -> Foundation.Data
@@ -1779,14 +1935,19 @@ static func ReliabilityReportingRedirectGuard.shouldFollow(url: Foundation.URL?,
 static func ReliabilityReportingURLProtocol.canInit(with: Foundation.URLRequest) -> Swift.Bool
 static func ReliabilityReportingURLProtocol.canonicalRequest(for: Foundation.URLRequest) -> Foundation.URLRequest
 static func ReliabilityReportingURLProtocol.makeSDKSession() -> Foundation.URLSession
+static func RouteBadges.badge(_: OpenCineCore.RouteKind, cable: CableSight) -> Swift.String?
+static func RouteBadges.preselected(_: [OpenCineCore.RouteKind], cable: CableSight) -> OpenCineCore.RouteKind?
 static func ShellModel.applyThroughLaunch(_: () -> Swift.Void) -> ()
+static func StationNetworkRows.emptyNote(host: OpenCineCore.HostDevice, locationDenied: Swift.Bool) -> Swift.String
 static func StationNetworkSetupRules.acceptsPassword(_: Swift.String, secured: Swift.Bool?) -> Swift.Bool
 static func StationNetworkSetupRules.isCameraNetwork(_: Swift.String, brand: StationNetworkBrand, camera: OpenCineCore.SavedCamera?, cameraSSIDs: Swift.Set<Swift.String>) -> Swift.Bool
 static func StationNetworkSetupRules.network(_: OpenCineCore.SavedCamera, _: OpenCineCore.RouteKind) -> Swift.String?
 static func StationNetworkSetupRules.passwordNote(_: Swift.String, secured: Swift.Bool?) -> Swift.String?
 static func StationNetworkSetupRules.phoneNetworks(_: [Swift.String]) -> [Swift.String]
 static func StationNetworkSetupRules.security(of: Swift.String, saved: [OpenCineCore.StationNetwork], current: Swift.Bool?) -> Swift.Bool?
-static func StationNetworkSetupRules.setupChooser(context: StationNetworkSetupContext, routes: [StationSetupRoute], notice: AddSetupNotice?) -> AddSetupChooser
+static func StationNetworkSetupRules.setupChooser(context: StationNetworkSetupContext, routes: [StationSetupRoute], notice: AddSetupNotice?, cable: CableSight) -> AddSetupChooser
+static func StationSetupRoute.newCameraRoute(on: OpenCineCore.HostDevice) -> OpenCineCore.RouteKind
+static func StationSetupRoute.offered(on: OpenCineCore.HostDevice, hostRoutes: [StationSetupRoute]) -> [StationSetupRoute]
 static func StoredData.userDefaults(_: Foundation.UserDefaults, key: Swift.String) -> StoredData
 static func VoiceCommand.isWakeWord(_: Swift.String) -> Swift.Bool
 static func VoiceCommand.parse(_: Swift.String) -> VoiceCommand?
@@ -1797,6 +1958,7 @@ static let CameraSettingsPresetCopy.help: Swift.String
 static let CameraSettingsPresetCopy.nothingToSave: Swift.String
 static let CameraSettingsPresetCopy.title: Swift.String
 static let DiagnosticsDevice.current: DiagnosticsDevice
+static let FeedIncidentRuntime.connectFailureInterval: Foundation.TimeInterval
 static let MonitorAssistDefaults.standard: MonitorAssistDefaults
 static let MonitorAssistSelection.readsSourceCurve: Swift.Set<MonitorPresentation.MonitorAssistSelection>
 static let MonitorCapturePresentation.unreportedMarks: Swift.Set<Swift.String>
@@ -1812,12 +1974,74 @@ static let MonitorDeliveryBatchPolicy.emptySelection: Swift.String
 static let MonitorDeliveryBatchPolicy.internetFailure: Swift.String
 static let MonitorDisplayChrome.cleanDefaults: MonitorDisplayChrome
 static let MonitorDisplayChrome.liveDefaults: MonitorDisplayChrome
+static let MonitorInterfaceLayout.defaultSize: Swift.Int
+static let MonitorInterfaceLayout.sizeRange: Swift.ClosedRange<Swift.Int>
+static let MonitorInterfaceLayout.sizeStep: Swift.Int
+static let MonitorInterfaceLayoutCopy.larger: Swift.String
+static let MonitorInterfaceLayoutCopy.photoTiles: Swift.String
+static let MonitorInterfaceLayoutCopy.positionsReset: Swift.String
+static let MonitorInterfaceLayoutCopy.resetPositions: Swift.String
+static let MonitorInterfaceLayoutCopy.resetPositionsHelp: Swift.String
+static let MonitorInterfaceLayoutCopy.size: Swift.String
+static let MonitorInterfaceLayoutCopy.sizeHelp: Swift.String
+static let MonitorInterfaceLayoutCopy.smaller: Swift.String
+static let MonitorInterfaceLayoutCopy.tilesHelp: Swift.String
+static let MonitorInterfaceLayoutCopy.title: Swift.String
+static let MonitorInterfaceLayoutCopy.videoTiles: Swift.String
 static let MonitorMediaCatalogPersistence.standard: MonitorMediaCatalogPersistence
 static let MonitorOperatorLiveReadoutStyle.dimmedOpacity: Swift.Double
 static let MonitorRemoteShutterPolicy.debounceInterval: Foundation.TimeInterval
 static let MonitorRemoteShutterPolicy.railHeadroom: Swift.Float
 static let MonitorRemoteShutterPolicy.selfInflictedWindow: Foundation.TimeInterval
 static let MonitorRemoteShutterVolumeLease.hold: Foundation.TimeInterval
+static let MonitorSetupPartKeys.assist: Swift.String
+static let MonitorSetupPartKeys.cleanPins: Swift.String
+static let MonitorSetupPartKeys.interface: Swift.String
+static let MonitorSetupPartKeys.look: Swift.String
+static let MonitorSetupPartKeys.panels: Swift.String
+static let MonitorSetupPartKeys.toolBar: Swift.String
+static let MonitorSetupPresetCopy.apply: Swift.String
+static let MonitorSetupPresetCopy.delete: Swift.String
+static let MonitorSetupPresetCopy.empty: Swift.String
+static let MonitorSetupPresetCopy.help: Swift.String
+static let MonitorSetupPresetCopy.nameLimit: Swift.Int
+static let MonitorSetupPresetCopy.rename: Swift.String
+static let MonitorSetupPresetCopy.rowHelp: Swift.String
+static let MonitorSetupPresetCopy.saveNew: Swift.String
+static let MonitorSetupPresetCopy.saveOver: Swift.String
+static let MonitorSetupPresetCopy.title: Swift.String
+static let MonitorVoiceCopy.commandUnavailable: Swift.String
+static let MonitorVoiceCopy.disabled: Swift.String
+static let MonitorVoiceCopy.downloading: Swift.String
+static let MonitorVoiceCopy.ended: Swift.String
+static let MonitorVoiceCopy.firstPreset: Swift.String
+static let MonitorVoiceCopy.inputChanged: Swift.String
+static let MonitorVoiceCopy.interrupted: Swift.String
+static let MonitorVoiceCopy.intro: Swift.String
+static let MonitorVoiceCopy.languageUnavailable: Swift.String
+static let MonitorVoiceCopy.lastPreset: Swift.String
+static let MonitorVoiceCopy.listening: Swift.String
+static let MonitorVoiceCopy.listeningMessage: Swift.String
+static let MonitorVoiceCopy.microphoneFailure: Swift.String
+static let MonitorVoiceCopy.modelFailure: Swift.String
+static let MonitorVoiceCopy.noInput: Swift.String
+static let MonitorVoiceCopy.notConfirmed: Swift.String
+static let MonitorVoiceCopy.notSent: Swift.String
+static let MonitorVoiceCopy.off: Swift.String
+static let MonitorVoiceCopy.permissionDenied: Swift.String
+static let MonitorVoiceCopy.preparing: Swift.String
+static let MonitorVoiceCopy.preparingMessage: Swift.String
+static let MonitorVoiceCopy.presetHelp: Swift.String
+static let MonitorVoiceCopy.presetTitle: Swift.String
+static let MonitorVoiceCopy.recallUnavailable: Swift.String
+static let MonitorVoiceCopy.recognizerFailure: Swift.String
+static let MonitorVoiceCopy.recordingStarted: Swift.String
+static let MonitorVoiceCopy.recordingStopped: Swift.String
+static let MonitorVoiceCopy.startHelp: Swift.String
+static let MonitorVoiceCopy.startTitle: Swift.String
+static let MonitorVoiceCopy.stopHelp: Swift.String
+static let MonitorVoiceCopy.stopTitle: Swift.String
+static let MonitorVoiceCopy.title: Swift.String
 static let MultiviewCameraAction.experimental: Swift.String
 static let MultiviewCameraAction.liveView: Swift.String
 static let MultiviewCameraAction.lut: Swift.String
@@ -1844,6 +2068,7 @@ static let MultiviewCopy.notNearby: Swift.String
 static let MultiviewCopy.notQualified: Swift.String
 static let MultiviewCopy.previewUnavailable: Swift.String
 static let MultiviewCopy.reconnectBeforeSettings: Swift.String
+static let MultiviewCopy.reconnectLast: Swift.String
 static let MultiviewCopy.reconnecting: Swift.String
 static let MultiviewCopy.scanCleanupFailed: Swift.String
 static let MultiviewCopy.sharedNetworkLost: Swift.String
@@ -1856,6 +2081,7 @@ static let MultiviewNetworkRestore.closeAction: Swift.String
 static let MultiviewRecordConfirmation.window: Swift.Duration
 static let MultiviewRecordContext.groupNote: Swift.String
 static let MultiviewTally.unavailable: Swift.String
+static let MultiviewTimecodeJam.presets: [OpenCineMulticam.TimecodeJamStart]
 static let MultiviewTool.screen: [MultiviewTool]
 static let ProblemReportImage.maximumBytes: Swift.Int
 static let ProblemReportImage.maximumCount: Swift.Int
@@ -1887,6 +2113,9 @@ struct AddSetupOption: Equatable, Identifiable, Sendable
 struct AppIntegration
 struct AppShell<Monitor, Page, PrePage where Monitor : SwiftUI.View, Page : SwiftUI.View, PrePage : SwiftUI.View>: Sendable, View
 struct BodyRecordsV0: LegacySavedCameraCodec, Sendable
+struct CameraNetworkChoice: Decodable, Encodable, Equatable, Sendable
+struct CameraNetworkPairing.Ask: Equatable, Identifiable, Sendable
+struct CameraNetworkStore
 struct CamerasModel.Attempt
 struct CamerasModel.Failure
 struct CamerasModel.Sighting: Equatable, Hashable, Identifiable
@@ -1950,6 +2179,7 @@ struct MonitorDisplayPreferences.Keys: Sendable
 struct MonitorInteractionContext: Equatable, Sendable
 struct MonitorInteractionLifecycle: Sendable
 struct MonitorInteractionTransition: Equatable, Sendable
+struct MonitorInterfaceLayout: Decodable, Encodable, Equatable, Sendable
 struct MonitorInternetHop.Port<Route>: Sendable
 struct MonitorInternetHop.Token<Route>: Equatable, Hashable, Sendable
 struct MonitorMediaCacheAddress: Equatable, Sendable
@@ -1992,6 +2222,7 @@ struct MonitorOperatorCaptureInputs<Key, Section, NativeIdentity where Key : Swi
 struct MonitorOperatorCapturePopup<Key, Section, NativeIdentity, Content where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable, Content : SwiftUI.View>: Sendable, View
 struct MonitorOperatorCapturePreview<Key, NativeIdentity where Key : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable>
 struct MonitorOperatorCaptureStrip<Key, Section, NativeIdentity where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable>: Sendable, View
+struct MonitorOperatorCaptureWheel<Key, Section, NativeIdentity where Key : Swift.Hashable, Section : Swift.Hashable, NativeIdentity : Swift.Hashable, NativeIdentity : Swift.Sendable>: Sendable, ViewModifier
 struct MonitorOperatorLiveReadout<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable>: Identifiable
 struct MonitorOperatorNativeCaptureQuick<Identity where Identity : Swift.Hashable, Identity : Swift.Sendable>: Equatable, Hashable, Sendable
 struct MonitorOperatorPlaybackDeletionRequest: Sendable
@@ -2016,6 +2247,8 @@ struct MonitorSettingsCacheSource: Sendable
 struct MonitorSettingsInternetLease: Sendable
 struct MonitorSettingsReportUnavailable: Equatable, Error, LocalizedError, Sendable
 struct MonitorSettingsSupportActions: Sendable
+struct MonitorSetupPart: Sendable
+struct MonitorSetupPreset: Decodable, Encodable, Equatable, Identifiable, Sendable
 struct MonitorSharingPreferences.Defaults: Sendable
 struct MonitorSharingPreferences.Keys: Sendable
 struct MonitorStartupConsent: Identifiable, Sendable
@@ -2041,11 +2274,13 @@ struct MultiviewStageViewport
 struct MultiviewTile: Equatable, Hashable, Sendable
 struct MultiviewTileReadings
 struct MultiviewTileStatus: Equatable, Hashable, Sendable
+struct MultiviewTimecodeJamPanel: Sendable, View
 struct MultiviewToolAvailability: Equatable, Hashable, Sendable
 struct NearbyCardCopy: Equatable, Sendable
 struct OperatorConsentRequest: Identifiable, Sendable
 struct PairScreen: Sendable, View
 struct PairingWizard
+struct PhoneLinks: Equatable, Sendable
 struct ProblemReportImage: Identifiable, Sendable, Transferable
 struct ProblemReportSheet<Privacy where Privacy : SwiftUI.View>: Sendable, View
 struct ProblemReporting.Pending: Decodable, Encodable, Sendable
@@ -2061,9 +2296,11 @@ struct ShellActions
 struct ShellBrand: Sendable
 struct ShellModel.Monitor: Identifiable
 struct StationNetworkBrand: Equatable, Sendable
+struct StationNetworkRows: Equatable, Sendable
 struct StationSetupRoute: Equatable, Sendable
 struct StoredData
 struct VoiceControlTarget: Equatable, Sendable
+struct VoiceListeningSession: Sendable
 struct VoiceUtteranceGate: Sendable
 typealias MonitorDeliveryPreparationModel.Request = MonitorDeliveryPreparedRequest<Curve, Format, Project, Context, Lease>
 typealias MonitorMediaPictureLoaders.Load = (MonitorMediaPictureRequest<Payload>) async -> Picture?
@@ -2092,6 +2329,7 @@ var AddSetupNotice.actionTitle: Swift.String
 var AddSetupNotice.id: Swift.String
 var AddSetupNotice.message: Swift.String
 var AddSetupOption.actionTitle: Swift.String
+var AddSetupOption.badge: Swift.String?
 var AddSetupOption.detail: Swift.String
 var AddSetupOption.enabled: Swift.Bool
 var AddSetupOption.id: Swift.String
@@ -2103,6 +2341,11 @@ var AppShell.body: some SwiftUI.View
 var BodyRecordsV0.dates: BodyRecordsV0.Dates
 var BodyRecordsV0.heldExtras: Swift.Set<Swift.String>
 var BodyRecordsV0.integration: OpenCineCore.IntegrationID
+var CameraNetworkChoice.network: Swift.String
+var CameraNetworkPairing.Ask.id: Swift.String
+var CameraNetworkPairing.Ask.suggested: Swift.String?
+var CameraNetworkPairing.asking: CameraNetworkPairing.Ask?
+var CameraNetworkPairing.network: Swift.String?
 var CameraSettingsPresetStore.revision: Swift.Int
 var CameraSettingsPresetsModel.canRecall: Swift.Bool
 var CameraSettingsPresetsModel.canSave: Swift.Bool
@@ -2143,6 +2386,7 @@ var CamerasScreen.onMultiview: (() -> Swift.Void)?
 var CamerasScreen.onPair: () -> Swift.Void
 var CamerasScreen.onSettings: () -> Swift.Void
 var CamerasScreen.onWatchFeed: (() -> Swift.Void)?
+var CamerasScreen.phoneLinks: PhoneLinks?
 var CamerasScreen.safeArea: SwiftUI.EdgeInsets
 var DiagnosticsDevice.hardwareClass: Swift.String
 var DiagnosticsDevice.osName: Swift.String
@@ -2187,19 +2431,25 @@ var MonitorAssistSnapshot.falseColorRec709: Swift.Bool?
 var MonitorAssistSnapshot.falseColorReference: Swift.Bool
 var MonitorAssistSnapshot.falseColorScale: Swift.String
 var MonitorAssistSnapshot.gridDiagonal: Swift.Bool
+var MonitorAssistSnapshot.gridFourByFour: Swift.Bool?
 var MonitorAssistSnapshot.gridPhi: Swift.Bool
 var MonitorAssistSnapshot.gridThirds: Swift.Bool
 var MonitorAssistSnapshot.guideAspect: Swift.String
 var MonitorAssistSnapshot.guideFamily: Swift.String
 var MonitorAssistSnapshot.guideMask: Swift.Bool
 var MonitorAssistSnapshot.guideSafeAreas: MonitorPresentation.MonitorGuideSafeAreas?
+var MonitorAssistSnapshot.guideStyle: MonitorPresentation.MonitorGuideStyle?
 var MonitorAssistSnapshot.lutArmed: Swift.Bool
 var MonitorAssistSnapshot.lutExposureStops: Swift.Double?
 var MonitorAssistSnapshot.mirrorHorizontal: Swift.Bool?
 var MonitorAssistSnapshot.mirrorVertical: Swift.Bool?
 var MonitorAssistSnapshot.peakingColor: Swift.String
+var MonitorAssistSnapshot.peakingMonoBackground: Swift.Bool?
 var MonitorAssistSnapshot.peakingSensitivity: Swift.String
+var MonitorAssistSnapshot.peakingSensitivityPercent: Swift.Int?
+var MonitorAssistSnapshot.scopeOpacity: Swift.Int?
 var MonitorAssistSnapshot.selectedGuides: [Swift.String]
+var MonitorAssistSnapshot.splitBoundary: Swift.Double?
 var MonitorAssistSnapshot.splitComparison: Swift.Bool
 var MonitorAssistSnapshot.splitVertical: Swift.Bool
 var MonitorAssistSnapshot.tools: [Swift.String]
@@ -2209,6 +2459,7 @@ var MonitorAssistSnapshot.zebraHighlightIRE: Swift.Double
 var MonitorAssistSnapshot.zebraMidtone: Swift.Bool
 var MonitorAssistSnapshot.zebraMidtoneColor: Swift.String
 var MonitorAssistSnapshot.zebraMidtoneIRE: Swift.Double
+var MonitorAssistSnapshot.zebraMidtoneTarget: Swift.String?
 var MonitorAssistState.allowsTransferInference: Swift.Bool
 var MonitorAssistState.audioMeters: Swift.Bool
 var MonitorAssistState.cameraHasAudio: Swift.Bool
@@ -2233,12 +2484,14 @@ var MonitorAssistState.flipsVertically: Swift.Bool
 var MonitorAssistState.gradesClip: Swift.Bool
 var MonitorAssistState.grid: Swift.Bool
 var MonitorAssistState.gridDiagonal: Swift.Bool
+var MonitorAssistState.gridFourByFour: Swift.Bool
 var MonitorAssistState.gridPhi: Swift.Bool
 var MonitorAssistState.gridThirds: Swift.Bool
 var MonitorAssistState.guideAspect: MonitorPresentation.MonitorGuideAspect
 var MonitorAssistState.guideFamily: MonitorPresentation.MonitorGuideFamily
 var MonitorAssistState.guideMask: Swift.Bool
 var MonitorAssistState.guideSafeAreas: MonitorPresentation.MonitorGuideSafeAreas
+var MonitorAssistState.guideStyle: MonitorPresentation.MonitorGuideStyle
 var MonitorAssistState.guides: Swift.Bool
 var MonitorAssistState.hasPreparedLUT: Swift.Bool
 var MonitorAssistState.histogram: Swift.Bool
@@ -2258,12 +2511,16 @@ var MonitorAssistState.ndMeter: Swift.Bool
 var MonitorAssistState.parade: Swift.Bool
 var MonitorAssistState.peaking: Swift.Bool
 var MonitorAssistState.peakingColor: OpenCineMedia.MonitorPeakingColor
+var MonitorAssistState.peakingMonoBackground: Swift.Bool
 var MonitorAssistState.peakingSensitivity: OpenCineMedia.MonitorPeakingSense
+var MonitorAssistState.peakingSensitivityPercent: Swift.Int
 var MonitorAssistState.playbackEffects: OpenCineMedia.MonitorFrameEffects
 var MonitorAssistState.playbackVisibleTools: Swift.Set<MonitorPresentation.MonitorAssistSelection>
+var MonitorAssistState.scopeOpacity: MonitorPresentation.MonitorScopeOpacity
 var MonitorAssistState.selectedGuides: Swift.Set<MonitorPresentation.MonitorGuideAspect>
 var MonitorAssistState.showLUTPicker: Swift.Bool
 var MonitorAssistState.sourceCurveKnown: Swift.Bool
+var MonitorAssistState.splitBoundary: Swift.Double
 var MonitorAssistState.splitComparison: Swift.Bool
 var MonitorAssistState.splitVertical: Swift.Bool
 var MonitorAssistState.trafficLights: Swift.Bool
@@ -2278,6 +2535,7 @@ var MonitorAssistState.zebraHighlightIRE: Swift.Double
 var MonitorAssistState.zebraMidtone: Swift.Bool
 var MonitorAssistState.zebraMidtoneColor: OpenCineMedia.MonitorZebraPaint
 var MonitorAssistState.zebraMidtoneIRE: Swift.Double
+var MonitorAssistState.zebraMidtoneTarget: OpenCineMedia.MonitorZebraMidtoneTarget
 var MonitorAudioPreferenceStore.options: MonitorPresentation.MonitorAudioOptions
 var MonitorBrowserInternetHandoff.isHolding: Swift.Bool
 var MonitorCaptureButton.body: some SwiftUI.View
@@ -2303,6 +2561,8 @@ var MonitorControlModel.noteFor: (OpenCineCore.CommandStage, Swift.String) -> Sw
 var MonitorControlModel.onChange: () -> Swift.Void
 var MonitorControlModel.onNote: (Swift.String) -> Swift.Void
 var MonitorControlModel.onRecordFinished: (OpenCineCore.CommandReceipt) -> Swift.Void
+var MonitorControlModel.onRecordingStopRequested: () -> Swift.Void
+var MonitorControlModel.onSettingQueued: (OpenCineCore.SettingKey) -> Swift.Void
 var MonitorControlModel.onWriteFinished: (Swift.String, OpenCineCore.CommandReceipt) -> Swift.Void
 var MonitorControlModel.pending: [OpenCineCore.SettingKey : OpenCineCore.SettingValue]
 var MonitorControlModel.recordPending: Swift.Bool
@@ -2382,6 +2642,7 @@ var MonitorDisplayChrome.batteries: Swift.Bool
 var MonitorDisplayChrome.cameraValues: Swift.Bool
 var MonitorDisplayChrome.codec: Swift.Bool
 var MonitorDisplayChrome.color: Swift.Bool
+var MonitorDisplayChrome.focusAccessory: Swift.Bool
 var MonitorDisplayChrome.focusBox: Swift.Bool
 var MonitorDisplayChrome.format: Swift.Bool
 var MonitorDisplayChrome.fps: Swift.Bool
@@ -2402,7 +2663,15 @@ var MonitorDisplayMode.settingsTitle: Swift.String
 var MonitorDisplayMode.title: Swift.String
 var MonitorDisplayPreferences.clean: MonitorDisplayChrome
 var MonitorDisplayPreferences.command: MonitorDisplayChrome
+var MonitorDisplayPreferences.deviceBattery: Swift.Bool
+var MonitorDisplayPreferences.feedRotation: OpenCineMedia.MonitorRotationOverride
 var MonitorDisplayPreferences.live: MonitorDisplayChrome
+var MonitorDisplayPreferences.offersDeviceBattery: Swift.Bool
+var MonitorDisplayPreferences.offersFeedRotation: Swift.Bool
+var MonitorDisplayPreferences.offersRecordingBorder: Swift.Bool
+var MonitorDisplayPreferences.offersTouchFocus: Swift.Bool
+var MonitorDisplayPreferences.recordingBorder: Swift.Bool
+var MonitorDisplayPreferences.touchFocus: Swift.Bool
 var MonitorDisplaySession.editingMode: Mode?
 var MonitorDisplaySession.isEditing: Swift.Bool
 var MonitorDisplaySession.locked: Swift.Bool
@@ -2420,6 +2689,16 @@ var MonitorInteractionContext.toolbarMounted: Swift.Bool
 var MonitorInteractionContext.transientPanelPresented: Swift.Bool
 var MonitorInteractionLifecycle.context: MonitorInteractionContext?
 var MonitorInteractionTransition.cameraReplaced: Swift.Bool
+var MonitorInterfaceLayout.hiddenPhoto: Swift.Set<MonitorReadoutTile>
+var MonitorInterfaceLayout.hiddenVideo: Swift.Set<MonitorReadoutTile>
+var MonitorInterfaceLayout.scale: Swift.Double
+var MonitorInterfaceLayout.sizePercent: Swift.Int
+var MonitorInterfaceLayoutModel.canGrow: Swift.Bool
+var MonitorInterfaceLayoutModel.canShrink: Swift.Bool
+var MonitorInterfaceLayoutModel.layout: MonitorInterfaceLayout
+var MonitorInterfaceLayoutModel.scale: Swift.Double
+var MonitorInterfaceLayoutModel.setupPart: MonitorSetupPart
+var MonitorInterfaceLayoutModel.sizePercent: Swift.Int
 var MonitorInternetHop.isActive: Swift.Bool
 var MonitorInternetHop.onCameraNetwork: Swift.Bool
 var MonitorInternetHop.token: MonitorInternetHop<Route>.Token?
@@ -2565,6 +2844,7 @@ var MonitorMediaPlaybackModel.position: Swift.Double
 var MonitorMediaPlaybackModel.rate: Swift.Double
 var MonitorMediaPlaybackModel.reachedEnd: Swift.Bool
 var MonitorMediaPlaybackModel.ready: Swift.Bool
+var MonitorMediaPlaybackModel.referenceFrameReady: Swift.Bool
 var MonitorMediaPlaybackModel.reportedPlaying: Swift.Bool?
 var MonitorMediaPlaybackModel.reportedTransport: OpenCineMedia.MonitorPlaybackTransportState?
 var MonitorMediaPlaybackModel.scrubPosition: Swift.Double
@@ -2629,17 +2909,34 @@ var MonitorOperatorPreferences.remoteShutter: Swift.Bool
 var MonitorOperatorSessionModel.chrome: MonitorDisplayChrome
 var MonitorOperatorSessionModel.clean: MonitorDisplayChrome
 var MonitorOperatorSessionModel.command: MonitorDisplayChrome
+var MonitorOperatorSessionModel.deviceBattery: Swift.Bool
 var MonitorOperatorSessionModel.editingMode: MonitorDisplayMode?
+var MonitorOperatorSessionModel.feedRotation: OpenCineMedia.MonitorRotationOverride
+var MonitorOperatorSessionModel.holdsRotation: Swift.Bool
 var MonitorOperatorSessionModel.interactive: Swift.Bool
 var MonitorOperatorSessionModel.isEditing: Swift.Bool
 var MonitorOperatorSessionModel.live: MonitorDisplayChrome
 var MonitorOperatorSessionModel.locked: Swift.Bool
 var MonitorOperatorSessionModel.mode: MonitorDisplayMode
 var MonitorOperatorSessionModel.modes: [MonitorDisplayMode]
+var MonitorOperatorSessionModel.offersDeviceBatterySwitch: Swift.Bool
+var MonitorOperatorSessionModel.offersFeedRotationSwitch: Swift.Bool
+var MonitorOperatorSessionModel.offersRecordingBorderSwitch: Swift.Bool
+var MonitorOperatorSessionModel.offersTouchFocusSwitch: Swift.Bool
+var MonitorOperatorSessionModel.onEditingWillBegin: () -> Swift.Void
+var MonitorOperatorSessionModel.onLockWillChange: (Swift.Bool) -> Swift.Void
+var MonitorOperatorSessionModel.onModeWillChange: (MonitorDisplayMode) -> Swift.Void
+var MonitorOperatorSessionModel.recordingBorder: Swift.Bool
 var MonitorOperatorSessionModel.returnedMode: MonitorDisplayMode?
+var MonitorOperatorSessionModel.rotationLocked: Swift.Bool
 var MonitorOperatorSessionModel.settingsScrollOffsets: [MonitorPresentation.MonitorSettingsTab : Swift.Double]
 var MonitorOperatorSessionModel.settingsTab: MonitorPresentation.MonitorSettingsTab
+var MonitorOperatorSessionModel.setupParts: [MonitorSetupPart]
+var MonitorOperatorSessionModel.touchFocus: Swift.Bool
 var MonitorPlaybackScopeSession.bundle: OpenCineMedia.ScopeAssistBundle
+var MonitorReadoutTile.help: Swift.String?
+var MonitorReadoutTile.id: Swift.String
+var MonitorReadoutTile.title: Swift.String
 var MonitorRemoteShutterPresses.anchor: Swift.Float
 var MonitorRemoteShutterPresses.lastAnchorAt: Foundation.TimeInterval
 var MonitorRemoteShutterPresses.lastTriggerAt: Foundation.TimeInterval
@@ -2684,14 +2981,22 @@ var MonitorSettingsSupportModel.reportFailed: Swift.Bool
 var MonitorSettingsSupportModel.reportFailure: Swift.String?
 var MonitorSettingsSupportModel.reportURL: Foundation.URL?
 var MonitorSettingsSupportModel.snapshotRevision: Swift.UInt64
+var MonitorSetupPreset.name: Swift.String
+var MonitorSetupPreset.parts: [Swift.String : Swift.String]
+var MonitorSetupPresetsModel.appliedCount: Swift.Int
+var MonitorSetupPresetsModel.message: Swift.String?
+var MonitorSetupPresetsModel.presets: [MonitorSetupPreset]
+var MonitorSetupPresetsModel.suggestedName: Swift.String
 var MonitorSharingPreferences.Defaults.broadcastPriority: Swift.Int
 var MonitorSharingPreferences.Defaults.controlRequests: Swift.Bool
 var MonitorSharingPreferences.Defaults.shareThisFeed: Swift.Bool
 var MonitorSharingPreferences.broadcastPriority: Swift.Int
 var MonitorSharingPreferences.controlRequests: Swift.Bool
 var MonitorSharingPreferences.shareThisFeed: Swift.Bool
+var MonitorToolUsagePreferences.setupPart: MonitorSetupPart
 var MonitorToolUsagePreferences.value: MonitorPresentation.MonitorToolUsage
 var MonitorTrafficLightsPreferenceStore.compensation: OpenCineMedia.MonitorCrushClipCompensation
+var MonitorTrafficLightsPreferenceStore.display: OpenCineMedia.MonitorTrafficLightsDisplay
 var MonitorTrafficLightsPreferenceStore.position: MonitorPresentation.MonitorScopeStoredCenter?
 var MonitorTrafficLightsPreferenceStore.positionPortrait: MonitorPresentation.MonitorScopeStoredCenter?
 var MonitorTrafficLightsPreferenceStore.scale: Swift.Double
@@ -2722,6 +3027,7 @@ var MultiviewCoordinator.groupRecordingNote: Swift.String?
 var MultiviewCoordinator.hasPendingCleanup: Swift.Bool
 var MultiviewCoordinator.host: (any MultiviewHost)?
 var MultiviewCoordinator.hostAddress: Swift.String
+var MultiviewCoordinator.lastCamerasFound: Swift.Int
 var MultiviewCoordinator.lutOn: Swift.Bool
 var MultiviewCoordinator.memberSlots: [Swift.Int]
 var MultiviewCoordinator.networkConfigured: Swift.Bool
@@ -2732,6 +3038,7 @@ var MultiviewCoordinator.password: Swift.String
 var MultiviewCoordinator.pickerFooter: Swift.String
 var MultiviewCoordinator.programReadouts: [MultiviewReadout]?
 var MultiviewCoordinator.ready: Swift.Bool
+var MultiviewCoordinator.rememberedCameras: [MultiviewStageJournal.Camera]
 var MultiviewCoordinator.running: Swift.Bool
 var MultiviewCoordinator.scansNetworks: Swift.Bool
 var MultiviewCoordinator.ssid: Swift.String
@@ -2742,6 +3049,9 @@ var MultiviewHost.appliesAutoLUT: Swift.Bool
 var MultiviewHost.confirmsRecord: Swift.Bool
 var MultiviewHost.editsCameraSettings: Swift.Bool
 var MultiviewHost.pickerGuidance: Swift.String?
+var MultiviewHost.rendersFalseColor: Swift.Bool
+var MultiviewHost.reportsAudioLevels: Swift.Bool
+var MultiviewHost.timecodeJam: MultiviewTimecodeJam?
 var MultiviewJournalStorage.load: () -> MultiviewStageJournal.Stage?
 var MultiviewJournalStorage.save: (MultiviewStageJournal.Stage?) -> Swift.Bool
 var MultiviewMember.address: Swift.String
@@ -2790,6 +3100,7 @@ var MultiviewStageActions.perform: (Swift.String, Swift.Int) -> Swift.Void
 var MultiviewStageActions.popupsClosed: () -> Swift.Void
 var MultiviewStageActions.record: (OpenCineMulticam.RecordPlan, Swift.Int?) async -> Swift.Void
 var MultiviewStageActions.recordContext: (Swift.Int?) -> MultiviewRecordContext
+var MultiviewStageActions.toggleFalseColor: () -> Swift.Void
 var MultiviewStageActions.toggleLUT: () -> Swift.Void
 var MultiviewStageButton.action: () -> Swift.Void
 var MultiviewStageButton.enabled: Swift.Bool
@@ -2813,26 +3124,46 @@ var MultiviewStageJournal.Stage.focusedIndex: Swift.Int
 var MultiviewStageJournal.Stage.hotspot: Swift.Bool
 var MultiviewStageJournal.Stage.layout: Swift.String
 var MultiviewStageJournal.Stage.pendingReset: [MultiviewStageJournal.Camera]?
+var MultiviewStageJournal.Stage.remembered: [MultiviewStageJournal.Camera]?
 var MultiviewStageJournal.Stage.returnedToCameraWiFi: Swift.Bool?
 var MultiviewStageJournal.Stage.ssid: Swift.String
 var MultiviewStageJournal.Stage.version: Swift.Int
 var MultiviewStageLayout.arrangement: MonitorPresentation.MultiviewPresentationLayout.Arrangement
+var MultiviewStageLayout.key: Swift.String
+var MultiviewStageLayout.title: Swift.String
+var MultiviewStagePreferences.audioMeters: Swift.Bool
 var MultiviewStagePreferences.clean: Swift.Bool
+var MultiviewStagePreferences.falseColor: Swift.Bool
 var MultiviewStagePreferences.fill: Swift.Bool
+var MultiviewStagePreferences.guideFamily: MonitorPresentation.MonitorGuideFamily
+var MultiviewStagePreferences.guideMask: Swift.Bool
+var MultiviewStagePreferences.guideRatios: Swift.Set<MonitorPresentation.MonitorGuideAspect>
+var MultiviewStagePreferences.guides: Swift.Bool
 var MultiviewStagePreferences.layout: MultiviewStageLayout
+var MultiviewStagePreferences.order: [Swift.Int]
 var MultiviewStagePreferences.selected: Swift.Int
 var MultiviewStagePreferences.toolUsage: MonitorPresentation.MonitorToolUsage
 var MultiviewStagePreferences.toolsExpanded: Swift.Bool
+var MultiviewStageState.audioMeters: Swift.Bool
 var MultiviewStageState.clean: Swift.Bool
+var MultiviewStageState.falseColor: Swift.Bool
 var MultiviewStageState.fill: Swift.Bool
+var MultiviewStageState.guideFamily: MonitorPresentation.MonitorGuideFamily
+var MultiviewStageState.guideMask: Swift.Bool
+var MultiviewStageState.guideRatios: Swift.Set<MonitorPresentation.MonitorGuideAspect>
+var MultiviewStageState.guides: Swift.Bool
 var MultiviewStageState.layout: MultiviewStageLayout
+var MultiviewStageState.layouts: [MultiviewStageLayout]
+var MultiviewStageState.order: [Swift.Int]
 var MultiviewStageState.preferences: MultiviewStagePreferences
 var MultiviewStageState.selected: Swift.Int
+var MultiviewStageState.shownSlots: [Swift.Int]
 var MultiviewStageState.toolUsage: MonitorPresentation.MonitorToolUsage
 var MultiviewStageState.toolsExpanded: Swift.Bool
 var MultiviewStageSurface.body: some SwiftUI.View
 var MultiviewTile.accessibilityValue: Swift.String
 var MultiviewTile.actions: [MultiviewCameraAction]
+var MultiviewTile.audio: OpenCineCore.AudioLevels?
 var MultiviewTile.battery: Swift.Int?
 var MultiviewTile.batteryBarCount: Swift.Int
 var MultiviewTile.batteryBars: Swift.Int?
@@ -2841,6 +3172,7 @@ var MultiviewTile.detail: Swift.String
 var MultiviewTile.failure: Swift.String?
 var MultiviewTile.footnote: Swift.String?
 var MultiviewTile.format: Swift.String
+var MultiviewTile.formatLine: Swift.String
 var MultiviewTile.lut: Swift.Bool
 var MultiviewTile.model: Swift.String
 var MultiviewTile.name: Swift.String
@@ -2853,7 +3185,9 @@ var MultiviewTile.storage: Swift.String
 var MultiviewTile.tally: Swift.String
 var MultiviewTile.tileNote: Swift.String?
 var MultiviewTile.timecode: Swift.String?
+var MultiviewTile.tone: Swift.String?
 var MultiviewTileReadings.accessibilityValue: Swift.String
+var MultiviewTileReadings.audio: OpenCineCore.AudioLevels?
 var MultiviewTileReadings.format: Swift.String
 var MultiviewTileReadings.hasPicture: Swift.Bool
 var MultiviewTileReadings.model: Swift.String
@@ -2863,12 +3197,27 @@ var MultiviewTileReadings.readouts: [MultiviewReadout]
 var MultiviewTileReadings.recordingSeconds: Swift.Int?
 var MultiviewTileReadings.storage: Swift.String
 var MultiviewTileReadings.timecode: Swift.String?
+var MultiviewTileReadings.tone: Swift.String?
 var MultiviewTileStatus.actions: [MultiviewCameraAction]
 var MultiviewTileStatus.detail: Swift.String
 var MultiviewTileStatus.inProgress: Swift.Bool
 var MultiviewTileStatus.text: Swift.String
+var MultiviewTimecodeJam.cameras: [OpenCineMulticam.TimecodeJamCamera]
+var MultiviewTimecodeJam.canJam: Swift.Bool
+var MultiviewTimecodeJam.jamTitle: Swift.String
+var MultiviewTimecodeJam.jamming: Swift.Bool
+var MultiviewTimecodeJam.manualEntry: Swift.String
+var MultiviewTimecodeJam.manualEntryValid: Swift.Bool
+var MultiviewTimecodeJam.mode: OpenCineMulticam.TimecodeJamMode
+var MultiviewTimecodeJam.readyCount: Swift.Int
+var MultiviewTimecodeJam.report: OpenCineMulticam.TimecodeJamReport?
+var MultiviewTimecodeJam.start: OpenCineMulticam.TimecodeJamStart
+var MultiviewTimecodeJamPanel.body: some SwiftUI.View
+var MultiviewToolAvailability.audioSlots: Swift.Set<Swift.Int>
 var MultiviewToolAvailability.cameraSettingsSlots: Swift.Set<Swift.Int>
+var MultiviewToolAvailability.falseColorSlots: Swift.Set<Swift.Int>
 var MultiviewToolAvailability.pictureLUTSlots: Swift.Set<Swift.Int>
+var MultiviewToolAvailability.timecodeSlots: Swift.Set<Swift.Int>
 var NearbyCardCopy.name: Swift.String
 var NearbyCardCopy.status: Swift.String
 var NearbyCardCopy.subtitle: Swift.String
@@ -2893,6 +3242,12 @@ var PairingWizard.joinLines: [Swift.String]
 var PairingWizard.joinedNetwork: Swift.String?
 var PairingWizard.label: Swift.String?
 var PairingWizard.vpnActive: Swift.Bool
+var PhoneLinks.cellular: Swift.Bool
+var PhoneLinks.hotspotOn: Swift.Bool
+var PhoneLinks.localNetworkOff: Swift.Bool
+var PhoneLinks.status: MonitorPresentation.CamerasPageStatus
+var PhoneLinks.usbCameras: Swift.Int
+var PhoneLinks.wiFi: PhoneLinks.WiFi
 var ProblemReportImage.ImageFailure.errorDescription: Swift.String?
 var ProblemReportSheet.body: some SwiftUI.View
 var ProblemReporting.Failure.errorDescription: Swift.String?
@@ -2904,6 +3259,7 @@ var ProblemReporting.pending: ProblemReporting.Pending?
 var ProblemReporting.status: Swift.String
 var ReliabilityCameraPathLease.isEnded: Swift.Bool
 var ReliabilityConsentSheet.body: some SwiftUI.View
+var ReliabilityEnvironment.copiesDiagnosticsOnScreenshot: Swift.Bool
 var ReliabilityEnvironment.tracksWatchdogTerminations: Swift.Bool
 var ReliabilityEvent.attachesRecentBreadcrumbs: Swift.Bool
 var ReliabilityEvent.context: [Swift.String : [Swift.String : Any]]?
@@ -2970,6 +3326,7 @@ var ShellModel.sceneActive: Swift.Bool
 var StationNetworkBrand.appName: Swift.String
 var StationNetworkBrand.cameraFamily: Swift.String
 var StationNetworkBrand.cameraNetworkPrefix: Swift.String
+var StationNetworkRows.isEmpty: Swift.Bool
 var StationNetworkSetupContext.camera: OpenCineCore.SavedCamera?
 var StationNetworkSetupContext.identifier: Swift.String
 var StationNetworkSetupContext.networkHint: Swift.String
@@ -2980,8 +3337,8 @@ var StationSetupRoute.enabled: Swift.Bool
 var StationSetupRoute.kind: OpenCineCore.RouteKind
 var StoredData.read: () -> Foundation.Data?
 var StoredData.write: (Foundation.Data) -> Swift.Void
-var VoiceCommand.Lens.confirmation: Swift.String
-var VoiceCommand.Lens.label: Swift.String
 var VoiceCommand.changesSettings: Swift.Bool
 var VoiceCommand.recordingConfirmation: Swift.String?
 var VoiceCommandPermit.isCurrent: Swift.Bool
+var VoiceListeningSession.armed: Swift.Bool
+var VoiceListeningSession.paused: Swift.Bool

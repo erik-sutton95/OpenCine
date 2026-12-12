@@ -1,6 +1,7 @@
 package com.opencapture.opencine.appkit
 
 import android.content.SharedPreferences
+import com.opencapture.opencine.media.MonitorRotationOverride
 import org.json.JSONObject
 
 /** DISP 1 Live, DISP 2 Clean and DISP 3 Command. A source declares which it offers
@@ -43,6 +44,9 @@ public enum class MonitorDisplaySection(public val key: String, public val title
     COLOR("color", "Color"),
     STORAGE("storage", "Storage"),
     FPS("fps", "FPS"),
+    /** An app's on-picture focus accessory (camera-controls `MonitorOperatorFocusAccessoryViews`). Offered only
+     * by a host that composes one; a running move shows its transport regardless. */
+    FOCUS_ACCESSORY("focusAccessory", "Focus Panel"),
 }
 
 public data class MonitorDisplayChrome(
@@ -65,6 +69,8 @@ public data class MonitorDisplayChrome(
     public val zoomChip: Boolean = true,
     public val gimbalStick: Boolean = true,
     public val focusBox: Boolean = true,
+    /** Arrived after the other sections: a layout saved before it takes its mode's default. */
+    public val focusAccessory: Boolean = true,
 ) {
     public fun isVisible(section: MonitorDisplaySection): Boolean =
         when (section) {
@@ -79,6 +85,7 @@ public data class MonitorDisplayChrome(
             MonitorDisplaySection.ZOOM_CHIP -> zoomChip
             MonitorDisplaySection.GIMBAL_STICK -> gimbalStick
             MonitorDisplaySection.FOCUS_BOX -> focusBox
+            MonitorDisplaySection.FOCUS_ACCESSORY -> focusAccessory
             MonitorDisplaySection.REC_READOUT -> recReadout
             MonitorDisplaySection.TIMECODE -> timecode
             MonitorDisplaySection.FORMAT -> format
@@ -101,6 +108,7 @@ public data class MonitorDisplayChrome(
             MonitorDisplaySection.ZOOM_CHIP -> copy(zoomChip = !zoomChip)
             MonitorDisplaySection.GIMBAL_STICK -> copy(gimbalStick = !gimbalStick)
             MonitorDisplaySection.FOCUS_BOX -> copy(focusBox = !focusBox)
+            MonitorDisplaySection.FOCUS_ACCESSORY -> copy(focusAccessory = !focusAccessory)
             MonitorDisplaySection.REC_READOUT -> copy(recReadout = !recReadout)
             MonitorDisplaySection.TIMECODE -> copy(timecode = !timecode)
             MonitorDisplaySection.FORMAT -> copy(format = !format)
@@ -130,6 +138,7 @@ public data class MonitorDisplayChrome(
             .put("zoomChip", zoomChip)
             .put("gimbalStick", gimbalStick)
             .put("focusBox", focusBox)
+            .put("focusAccessory", focusAccessory)
             .toString()
 
     public companion object {
@@ -153,6 +162,7 @@ public data class MonitorDisplayChrome(
                 zoomChip = true,
                 gimbalStick = true,
                 focusBox = true,
+                focusAccessory = false,
             )
 
         /** Live and clean offer the same list with different defaults. Command has no picture, so only
@@ -196,6 +206,7 @@ public data class MonitorDisplayChrome(
                     zoomChip = obj.optBoolean("zoomChip", fallback.zoomChip),
                     gimbalStick = obj.optBoolean("gimbalStick", fallback.gimbalStick),
                     focusBox = obj.optBoolean("focusBox", fallback.focusBox),
+                    focusAccessory = obj.optBoolean("focusAccessory", fallback.focusAccessory),
                 )
             }.getOrElse { fallback }
         }
@@ -209,11 +220,22 @@ public class MonitorDisplayPreferences(
     private val storage: SharedPreferences,
     private val keys: Keys,
 ) {
-    /** [command] is present only for an app whose sources offer DISP 3. */
-    public data class Keys(public val live: String, public val clean: String, public val command: String? = null) {
+    /**
+     * [command] is present only for an app whose sources offer DISP 3. [recordingBorder] stores the REC
+     * border switch; without it the border stays on and Settings offers no switch. [touchFocus] stores
+     * the Touch AF switch (the tray's AF chip) and [deviceBattery] the device battery chip's switch; each
+     * stays on without its key. [feedRotation] stores the live picture's rotation override (the tray's
+     * TURN chip); without it the picture always follows the camera.
+     */
+    public data class Keys(public val live: String, public val clean: String, public val command: String? = null,
+        public val recordingBorder: String? = null, public val touchFocus: String? = null,
+        public val deviceBattery: String? = null, public val feedRotation: String? = null) {
         init {
             require(live.isNotEmpty() && clean.isNotEmpty() && live != clean)
             require(command == null || command.isNotEmpty() && command != live && command != clean)
+            val switches = listOfNotNull(recordingBorder, touchFocus, deviceBattery, feedRotation)
+            require(switches.all { it.isNotEmpty() && it !in listOf(live, clean, command) } &&
+                switches.toSet().size == switches.size)
         }
     }
 
@@ -227,6 +249,54 @@ public class MonitorDisplayPreferences(
     public var command: MonitorDisplayChrome
         get() = MonitorDisplayChrome.fromJson(keys.command?.let { storage.getString(it, null) }, MonitorDisplayChrome.liveDefaults)
         set(value) { keys.command?.let { storage.edit().putString(it, value.toJson()).apply() } }
+
+    /** Whether the app stores the REC border switch, so Settings can offer it. */
+    public val offersRecordingBorder: Boolean get() = keys.recordingBorder != null
+
+    /**
+     * The red frame around the screen while the camera records. On unless the operator turned it off;
+     * an app without a key always shows it and stores nothing.
+     */
+    public var recordingBorder: Boolean
+        get() = flag(keys.recordingBorder)
+        set(value) { setFlag(value, keys.recordingBorder) }
+
+    /** Whether the app stores the Touch AF switch, so the live tray can offer its AF chip. */
+    public val offersTouchFocus: Boolean get() = keys.touchFocus != null
+
+    /** Tap-to-focus on the picture. On unless the operator turned it off; without a key it stays on. */
+    public var touchFocus: Boolean
+        get() = flag(keys.touchFocus)
+        set(value) { setFlag(value, keys.touchFocus) }
+
+    /** Whether the app stores the device battery switch, so Settings can offer it. */
+    public val offersDeviceBattery: Boolean get() = keys.deviceBattery != null
+
+    /**
+     * This phone's or tablet's own battery chip beside the camera's. On unless the operator turned it off
+     * (the system status bar is hidden on the monitor); without a key it always shows.
+     */
+    public var deviceBattery: Boolean
+        get() = flag(keys.deviceBattery)
+        set(value) { setFlag(value, keys.deviceBattery) }
+
+    /** Whether the app stores the picture's rotation override, so the live tray can offer TURN. */
+    public val offersFeedRotation: Boolean get() = keys.feedRotation != null
+
+    /**
+     * The live picture's rotation override. Auto unless the operator held a turn (an unknown stored value
+     * reads as Auto); without a key it always follows the camera and stores nothing.
+     */
+    public var feedRotation: MonitorRotationOverride
+        get() = keys.feedRotation?.let { MonitorRotationOverride.fromStored(storage.getString(it, null)) }
+            ?: MonitorRotationOverride.AUTO
+        set(value) { keys.feedRotation?.let { storage.edit().putString(it, value.storedValue).apply() } }
+
+    private fun flag(key: String?): Boolean = key?.let { storage.getBoolean(it, true) } ?: true
+
+    private fun setFlag(value: Boolean, key: String?) {
+        key?.let { storage.edit().putBoolean(it, value).apply() }
+    }
 
     /** Whether [mode] has a stored layout, for an app that seeds one from an older store once. */
     public fun hasStoredLayout(mode: MonitorDisplayMode): Boolean {

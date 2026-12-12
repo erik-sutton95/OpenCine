@@ -47,6 +47,9 @@ public enum MonitorPlaybackCopy {
     public static let mute = "Mute"
     public static let unmute = "Unmute"
     public static let loop = "Loop playback"
+    /// The ROT chip: turns the picture 90 degrees clockwise per tap, for a clip with no rotation
+    /// flag. Its value reads the turn (`MonitorQuarterTurn.spokenValue`).
+    public static let rotatePicture = "Rotate picture"
     public static let on = "On"
     public static let off = "Off"
     public static let hideControls = "Hide playback controls"
@@ -66,6 +69,10 @@ public enum MonitorPlaybackCopy {
     // Rating shade.
     public static let showRating = "Show star rating"
     public static let hideRating = "Hide star rating"
+
+    // Reference: the paused frame becomes the live continuity reference. Its replace prompt and
+    // failure alert use the live tool's wording (`MonitorReferenceCopy`).
+    public static let useAsReference = "Use as reference"
 
     /// The one transport button: restart after the end, else pause while playing, else play.
     public static func transport(reachedEnd: Bool, playing: Bool) -> String {

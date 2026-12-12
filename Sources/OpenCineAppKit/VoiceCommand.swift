@@ -3,25 +3,15 @@ import Observation
 import OpenCineCore
 
 public enum VoiceCommand: Equatable, Sendable {
-    public enum Lens: Sendable {
-        case wide, tele
-
-        public var label: String { self == .wide ? "1× wide lens" : "3× tele lens" }
-
-        public var confirmation: String { "Selected the \(label)." }
-    }
-
     case start
     case stop
     case preset(Int)
     case nextPreset
     case previousPreset
-    case switchLens
 
     private static let phrases: [String: Self] = [
         "start": .start, "record": .start, "stop": .stop,
         "load next": .nextPreset, "load previous": .previousPreset,
-        "switch lens": .switchLens, "change lens": .switchLens,
     ]
 
     private static let spokenPresetNumbers = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
@@ -49,24 +39,17 @@ public enum VoiceCommand: Equatable, Sendable {
 
     public var changesSettings: Bool {
         switch self {
-        case .preset, .nextPreset, .previousPreset, .switchLens: true
+        case .preset, .nextPreset, .previousPreset: true
         case .start, .stop: false
         }
     }
 
     package var recordingConfirmation: String? {
         switch self {
-        case .start: "Recording started."
-        case .stop: "Recording stopped."
-        case .preset, .nextPreset, .previousPreset, .switchLens: nil
+        case .start: MonitorVoiceCopy.recordingStarted
+        case .stop: MonitorVoiceCopy.recordingStopped
+        case .preset, .nextPreset, .previousPreset: nil
         }
-    }
-
-    package func isConfirmation(_ message: String) -> Bool {
-        if self == .switchLens {
-            return message == Lens.wide.confirmation || message == Lens.tele.confirmation
-        }
-        return message == recordingConfirmation
     }
 
     public func allows(_ snapshot: CameraSnapshot) -> Bool {
@@ -76,7 +59,7 @@ public enum VoiceCommand: Equatable, Sendable {
         case .start, .stop:
             let intent: CameraCommandIntent = self == .start ? .startRecording : .stopRecording
             return snapshot.rejection(of: CameraCommand(intent, preconditions: .init(snapshot)), at: .now()) == nil
-        case .preset, .nextPreset, .previousPreset, .switchLens:
+        case .preset, .nextPreset, .previousPreset:
             return true
         }
     }
@@ -88,33 +71,31 @@ extension MonitorControlModel {
     /// per-setting recall paths as manual control, with the caller's native queue admission.
     public func executeVoiceCommand(
         _ command: VoiceCommand, target: VoiceControlTarget, presets: CameraSettingsPresetsModel,
-        admission: CommandDispatchAdmission, switchLens: (() async -> String)? = nil
+        admission: CommandDispatchAdmission
     ) async -> String {
         guard !recordPending, voiceTarget == target, let session,
             let fresh = await session.currentSnapshot(), voiceTarget == target,
             VoiceControlTarget(fresh) == target, command.allows(fresh), !recordPending
-        else { return "Command unavailable in the current camera state." }
+        else { return MonitorVoiceCopy.commandUnavailable }
 
         switch command {
         case .start, .stop:
             guard let editor = recordEditor(), editor.recording == (command == .stop),
                 let receipt = await commitRecordAndWait(from: editor, admission: admission)
-            else { return "The recording command was not sent." }
+            else { return MonitorVoiceCopy.notSent }
             if receipt.stage == .confirmed, let confirmation = command.recordingConfirmation {
                 return confirmation
             }
             return Self.note(for: receipt.stage, command == .stop ? "Stop" : "Record")
-                ?? "The recording command was not confirmed."
+                ?? MonitorVoiceCopy.notConfirmed
         case .preset(let number):
             let name = "Preset \(number)"
             guard let preset = presets.presets.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }),
                 let recall = await presets.recall(preset, admission: admission)
-            else { return "\(name) is unavailable." }
+            else { return MonitorVoiceCopy.unavailable(name) }
             return CameraSettingsPresetCopy.result(recall)
         case .nextPreset, .previousPreset:
             return await presets.recallAdjacent(next: command == .nextPreset, admission: admission)
-        case .switchLens:
-            return await switchLens?() ?? "Lens switching is unavailable for this camera."
         }
     }
 }
@@ -136,6 +117,38 @@ public struct VoiceControlTarget: Equatable, Sendable {
         self.mode = mode
         recording = snapshot.recording.origin == .cameraReported && snapshot.recording.validity == .valid
             ? snapshot.recording.value : nil
+    }
+}
+
+/// Settings can suspend an armed microphone once. Recording updates do not change the
+/// camera source, but switching session, authority epoch or capture mode retires it.
+package struct VoiceListeningSession {
+    private var source: VoiceControlTarget?
+    package private(set) var paused = false
+    package var armed: Bool { source != nil && !paused }
+
+    package init() {}
+
+    package mutating func arm(_ target: VoiceControlTarget) {
+        source = target
+        paused = false
+    }
+
+    package mutating func disarm() { self = .init() }
+
+    package mutating func pauseForSettings() {
+        if armed { paused = true }
+    }
+
+    package func matches(_ target: VoiceControlTarget?) -> Bool {
+        guard let source, let target else { return false }
+        return source.session == target.session && source.epoch == target.epoch && source.mode == target.mode
+    }
+
+    package mutating func takeResume(for target: VoiceControlTarget?, eligible: Bool) -> Bool {
+        guard paused else { return false }
+        defer { disarm() }
+        return eligible && matches(target)
     }
 }
 

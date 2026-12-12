@@ -17,14 +17,18 @@ module `com.opencapture.opencine:appkit`.
 
 An operator can start a take while standing in frame, or stop it while both hands are on the rig.
 An app can compose Voice as the last item in expanded View Assist and expose command switches
-under Settings, then Controls. The operator taps Voice to arm it and starts each command with
-“Camera.” The microphone uses the phone's on-device English speech service. Once its model is
-downloaded, listening works on a camera Wi-Fi link without internet access.
+under Settings, then Controls. A long press on Voice opens Controls at the Voice control card
+even when all commands are off. With at least one command enabled, the operator taps Voice to
+arm it and starts each command with “Camera.” The microphone uses the phone's on-device
+English speech service. Once its model is downloaded, listening works on a camera Wi-Fi link
+without internet access.
 
-Start and Stop have separate switches. Preset recall is available while the camera is idle.
-Each app provides the active camera identity, recording state and command admission. iOS can
-also expose an optional lens switch when the app supplies an admitted optical control. Android
-offers Start, Stop and preset recall.
+Start, Stop and Recall preset have separate switches. Presets can be recalled only while
+the camera is idle. Each app supplies its preferences, active camera identity, recording
+state and command admission. Opening Settings pauses listening. The shared controller
+resumes only if Voice was armed, at least one command is enabled and the same camera
+session, connection epoch and mode are still eligible. Commands remain blocked while
+Settings is open.
 
 The iOS adapter uses Speech on supported iOS 26 devices. Android starts one on-device
 recognition request per arm, with segmented audio on supported Android 13 and later speech
@@ -102,6 +106,14 @@ optional `onPrivacy` and `onTerms` actions; `ShellActions.privacy` and `.terms` 
 `AppShell`. Apps keep their existing URLs or in-app legal documents. These actions do not alter
 connection state or own discovery.
 
+The cameras page can show one line under its title naming what the phone itself sees of its
+links: a camera on the cable, its Wi-Fi (by name only where the OS gives it to the app) or
+hotspot, cellular only, Local Network off. The app builds a `PhoneLinks` value from what its
+platform shows without asking for a permission and passes it as `AppShell(phoneLinks:)` (or
+`CamerasScreen(phoneLinks:)`); `PhoneLinks.status` words it as a `CamerasPageStatus` (Kotlin, in
+`monitorui`), which `CamerasPage` / `MonitorCameraPage` render with an amber dot when it needs
+attention. `nil` (Kotlin `null`) hides the line, so apps that pass nothing are unchanged.
+
 Review fixtures: `ReviewScreens` (iOS simulator only) renders camera, pairing and shell states,
 including legal links and a named single setup in phone and tablet orientations. It writes PNGs when
 `OPENCINE_SCREENSHOTS` is set (`TEST_RUNNER_OPENCINE_SCREENSHOTS=<dir> xcodebuild test -scheme
@@ -118,6 +130,14 @@ unchanged. Shared screens prefer `addSetup` and otherwise call the legacy callba
 entry does not synthesize legacy access. This preserves the erased callback's actor contract
 without sending its non-Sendable reply or view across actors. `CamerasMapping.addSetupSelection`
 reopens a failed route only while the saved route and an enabled matching option still exist.
+
+An option can carry a `badge` the chooser shows beside its title. `StationNetworkSetupRules.setupChooser`
+(Kotlin `stationSetupChooser`) sets it from `RouteBadges` and the host's `CableSight`, what the
+phone sees on its cable before any prompt: USB-C is "Best"; the hotspot is "Suggested" only when the
+phone sees no cable. `RouteBadges.preselected` names the route a host's own setup guide opens on:
+USB-C when a camera is on the cable. Android lists an attached USB device without asking; iOS
+cannot (ImageCaptureCore shows a camera only after its access prompt), so an iOS host passes
+`.unknown` and keeps its own default.
 
 Core's neutral `ConfirmationPrompt` supplies an explicit decision's copy and callbacks.
 `CamerasModel.consent` binds it to the attempt token. One shared presenter renders it
@@ -383,11 +403,37 @@ carry over.
 
 One stage for every app's multicam (feature name Multiview): `MultiviewStage` (SwiftUI,
 `MultiviewStageView.swift`; Compose, `MultiviewStageView.kt`) lays the slots out with
-`MultiviewPresentationLayout` (Grid or Center stage) and draws each slot's picture (an app slot),
+`MultiviewPresentationLayout` and draws each slot's picture (an app slot),
 identity chrome, tally, battery, readouts and options, plus close, the app's network button, the
-assist tools (`MultiviewTool`: LAYOUT, CAMERA, FIT, LUT), the program readouts, DISP and record on
+assist tools (`MultiviewTool`: LAYOUT, CAMERA, FIT, LUT, GUIDES, FALSE, AUDIO, TC), the program readouts, DISP and record on
 all cameras. The native canvases that keep each slot's picture host mounted live in the shared UI
 (`MultiviewStageCanvas` in MonitorUI, `MultiviewTileCanvas` in monitor-ui).
+
+Layouts (`MultiviewStageLayout`): Center stage, Side by side (two 16:9 feeds; stacked in
+portrait), 2 × 2 (one column of four in portrait), 3 × 2 and 4 × 2 (turned in portrait; 4 × 2 adds
+rows past eight slots). LAYOUT opens a picker of `MultiviewStageState.layouts`: 3 × 2 needs a stage
+of more than four slots and 4 × 2 more than six, so an app offers them only by raising its slot
+count once that many bodies are qualified. A layout with fewer tiles than cameras on the stage is
+listed but disabled, and `choose(_:occupied:)` moves a camera that would be hidden onto a shown
+tile. A long press and drag (or the Move earlier and Move later accessibility actions) trades a
+camera's tile with another's; the order is `MultiviewStagePreferences.order`, saved with the other
+presentation values, and a tile's letter follows its position (`MultiviewStageState.letter`).
+Under Center stage, trading with the main picture makes the dragged camera the main one. The
+coordinator calls `reveal(occupied:)` whenever a camera joins: a layout too small grows to the
+smallest grid that fits, and a camera past the shown tiles (Reconnect into a remembered slot)
+trades places with the first empty one. Add camera and Reconnect's first free slot follow the
+same order.
+
+Tile tools act on every tile at once and are kept with the other presentation values. GUIDES
+draws Live View's frame lines (`MonitorAspectGuideFrames`: several ratios, 2.39:1 first, and the
+mask; no safe areas) on each tile's picture rect, `MultiviewPresentationLayout.picture(in:fill:)`
+(16:9, inside the tile in Fit, covering it in Fill), clipped to the tile; its options are Live
+View's ratio menu, and turning the last ratio off turns guides off. FALSE is one switch
+(`presentation.falseColor`, `toggleFalseColor()`): the host repaints each member in false color
+calibrated to that member's recording tone. AUDIO (on by default) shows a compact two-bar meter
+on every tile whose `MultiviewTileReadings.audio` carries levels (`AudioLevels`, dBFS, with the
+camera's held peaks), on Live View's scale. A tile's `tone` (N-Log, SDR, HLG, R3D NE) ends its
+format line (`MultiviewTile.formatLine`).
 
 Values and actions only. The app maps its cameras to `MultiviewTile` values (or uses
 `MultiviewTile(entry, summary:, snapshot:)` when its cameras report only through their
@@ -404,8 +450,10 @@ and Grid's inline values); `choose` gets the choice as shown, so the app writes 
 camera still advertises. Qualified camera counts, routes and limits stay app parameters.
 
 `MultiviewStageJournal` is the saved stage: `Stage` (network name, layout, focus, assigned cameras,
-the camera-network cleanup ledger `pendingReset`, fit or fill) and `Camera`, with `validated(tileCount:)`
-(the app passes its own tile count; a stage with no network is valid only as a cleanup ledger),
+the camera-network cleanup ledger `pendingReset`, fit or fill, and `remembered`: the last stage's
+cameras for Reconnect last cameras) and `Camera`, with `validated(tileCount:)` (the app passes its
+own tile count; a stage with no network is valid only as a cleanup ledger or with remembered
+cameras; remembered cameras that do not fit are dropped, not the stage),
 `cleanupTargets` (replace by id, append new) and, on Android, `encode`/`decode` (org.json). The JSON
 keys are the ones the apps already store (`deviceAddress` is written as `bleAddress`, Android's
 identity is hex, iOS's an array of bytes), so earlier saved stages decode unchanged. Storage (Keychain,
@@ -425,8 +473,9 @@ session, the reference): it drives cameras only through Core's Multiview seams a
 for what only the app has through a small `MultiviewHost` (every requirement has a default, so
 Plan 4's screen and tile picture can grow it without breaking an adopter).
 
-- Lifecycle: `start` always asks for a network and starts with empty slots, takes presentation and
-  cleanup from the journal and runs the 1 s monitor (keepalive, record freshness, repair);
+- Lifecycle: `start` always asks for a network and starts with empty slots, takes presentation,
+  cleanup and the remembered cameras from the journal and runs the 1 s monitor (keepalive, record
+  freshness, sighting age, repair);
   `stop` closes every link, task and scan; `closeStage` closes the links first, then returns each
   camera to its own access point in parallel, also for a cancelled caller. Unfinished returns
   (failed, deferred, cancelled or thrown) stay in the journal for the next close; nothing gives
@@ -445,6 +494,19 @@ Plan 4's screen and tile picture can grow it without breaking an adopter).
   also when the commissioner's join found it (`StationVerifyFinal`). `reconnect` tries the known
   camera, then sets it up again; `remove` sends no camera command and forgets the member's address
   except for the same camera added again.
+- Discovery: nearby discovery runs while a slot is empty (or a camera connects) and the app is
+  active, and stops while every slot is full. A scanner that reports its cameras again every pass
+  names a `sightingLifetime` (Nikon: 20 s, about three passes); a found camera it has not reported
+  for that long leaves the Add list, and its latest report replaces the earlier one. A scanner
+  without one keeps its cameras until the scan restarts.
+- Reconnect last cameras: the cameras on the stage when it last closed (or, after a crash, the
+  journal's members) are `rememberedCameras`. The stage still opens empty; `lastCamerasFound`
+  counts remembered cameras that discovery offers now, the policy has seen nearby (`seenNearby`:
+  not only a saved setup that may be off) and that have a free slot, and `reconnectLastCameras`
+  adds each through the same `add` as the Add list, into its remembered slot when free, with its
+  last address first and its Auto LUT choice. Without a commissioner its proven identity is
+  expected again (a different body at the address is refused, and a later Reconnect checks it).
+  A camera discovery does not offer (one another device holds) is never opened.
 - Recovery: each member's link judges its picture once a second; the coordinator owns when it may
   (foreground, 3 s after a return, no network scan, the app shows the picture), the 45 s
   path-loss rule, the race against the link's deadline, and a bounded rejoin (`RecoveryBudget`:
@@ -515,6 +577,9 @@ Every part of the screen follows the camera and the app, never a brand:
 | Coordinator `networkPath` (`MultiviewNetworkPath`, default `.chosen`) | Which of the phone's networks the stage watches for readiness, the 45 s path-loss rule and the probe subnet: the chosen source (Wi-Fi without a commissioner), or under `.either` the phone's Wi-Fi when it has an address there, else the hotspot it hosts (a stage without a commissioner whose cameras share the phone's hotspot; an Android phone on Wi-Fi and hosting a hotspot at once watches Wi-Fi, so a lost hotspot is not reported as path loss). A stage saves only a named network, so a stage on this phone's own network saves none |
 | Host `editsCameraSettings` | The CAMERA tool for every slot with a camera |
 | Host `appliesAutoLUT` | The LUT tool and each tile's Auto LUT option |
+| Host `rendersFalseColor` (default false) | The FALSE tool; `falseColorChanged()` asks the host to repaint every member |
+| Host `reportsAudioLevels` (default false) | The AUDIO tool; a tile shows a meter only while its readings carry levels |
+| Host `timecodeJam` (`MultiviewTimecodeJam`, default nil) | The TC tool for every slot with a camera, and its Timecode Jam panel: Rec Run or Free Run, a start preset (00:00:00:00, 01:00:00:00, 10:00:00:00, Current Time) or a manual `HH:MM:SS:FF`, each camera's readiness and outcome, and the jam (`TimecodeJam.run` over the app's targets) |
 | Host `cameraSettings(slot)` categories | The popup's rail (`MultiviewSettingsCategory.offered`: focus mode and aperture where the camera has them; format, color and audio only in a video mode); recording locks mode, format and color |
 | Host `admitsControls(slot)` | Whether a settings change may reach the camera now (the popup says "Controls unavailable") |
 | Host `confirmsRecord` | The record confirmation |

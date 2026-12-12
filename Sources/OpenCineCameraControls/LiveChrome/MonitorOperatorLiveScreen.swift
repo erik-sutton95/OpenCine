@@ -42,6 +42,9 @@
         var sessionRecovery: SessionRecoveryState { get }
         var zoomMax: Double { get }
         var zoomStops: [Double] { get }
+        /// The factors a lens gives without a crop (the zoom dial's optical marks and the tele
+        /// caption). A camera without a telephoto lists only 1x.
+        var opticalZoomStops: [Double] { get }
         var zoomDialReadout: Double { get }
         var zoomOptimistic: Double? { get }
         var zoomStop: Double { get }
@@ -62,6 +65,11 @@
         func cancelProgrammedGimbalMove()
         /// The photo shutter.
         func takeLivePhoto()
+    }
+
+    extension MonitorLiveScreenSession {
+        /// Without a declared lens set: 1x, and 3x when it is one of the zoom stops.
+        public var opticalZoomStops: [Double] { zoomStops.contains(3) ? [1, 3] : [1] }
     }
 
     /// The app model behind the live screen, with the values that stay the app's.
@@ -91,22 +99,45 @@
         /// Live streaming, when the app composes it: the Go live control over the picture.
         var liveStream: LiveStreamCoordinator? { get }
         var liveVoiceControl: MonitorVoiceTool? { get }
+        /// Opt-in continuity capture for the primary monitor.
+        var liveReference: MonitorLiveReferenceSource? { get }
+    }
+
+    /// Host-owned storage and capture, with the mirror state of the actual presented picture.
+    @MainActor public struct MonitorLiveReferenceSource {
+        let store: MonitorReferenceStore
+        let capture: () async -> CGImage?
+        let mirrored: () -> Bool
+
+        public init(store: MonitorReferenceStore, capture: @escaping () async -> CGImage?,
+            mirrored: @escaping () -> Bool) {
+            self.store = store; self.capture = capture; self.mirrored = mirrored
+        }
     }
 
     extension MonitorLiveScreenHost {
+        public var liveReference: MonitorLiveReferenceSource? { nil }
         public var liveStream: LiveStreamCoordinator? { nil }
         public var liveVoiceControl: MonitorVoiceTool? { nil }
+    }
+
+    /// Identifies the decoder whose reference capture the live screen switched on.
+    private struct ReferenceCaptureKey: Hashable {
+        let session: ObjectIdentifier
+        let enabled: Bool
     }
 
     /// The complete live operator screen over the app's camera session and native picture.
     public struct MonitorOperatorLiveScreen<Host: MonitorLiveScreenHost>: View {
         @Environment(Host.self) private var model
         @Environment(\.monitorWindowGeometry) private var windowGeometry
+        @Environment(\.monitorChromeStyle) private var chromeStyle
         @State private var interaction = MonitorOperatorInteraction()
         @State private var gamepad = GimbalGamepadBridge<Host>()
         @State private var headphones = Host.headphoneBridge()
         @State private var orientationObserver = InterfaceOrientationObserver()
-        private var interfaceLocked: Bool { model.operatorSession.locked }
+        /// A desktop window has no interface lock.
+        private var interfaceLocked: Bool { model.operatorSession.locked && chromeStyle != .desktop }
         private var showsBottomBars: Bool {
             model.chromeSectionMounts(.toolBar) || model.chromeSectionMounts(.cameraValues)
         }
@@ -161,7 +192,8 @@
                     showsValues: model.chromeSectionMounts(.cameraValues), showsBottomBars: showsBottomBars,
                     topControlInset: windowGeometry.topControlInset, joystick: model.virtualJoystickSize,
                     valueCount: MonitorOperatorCaptureInputs<CaptureSheet, MonitorDisplayChrome.Section,
-                        MonitorOperatorLegacyCaptureIdentity>.captureSheetHost(model).valueCount)
+                        MonitorOperatorLegacyCaptureIdentity>.captureSheetHost(model).valueCount,
+                    chrome: chromeStyle)
                 Color.clear.ignoresSafeArea().overlay(alignment: .topLeading) {
                     canvas(layout).frame(width: layout.viewport.width, height: layout.viewport.height, alignment: .topLeading)
                 }
@@ -224,16 +256,16 @@
                 readLevel: { now, viewFlip in
                     model.liveLevelDisplay(model.session.liveLevelReading.mode(now: now, viewFlip: viewFlip))
                 },
-                pictureEV: model.livePictureEV
-            ) { MonitorOperatorLiveFeedPane<Host>()
+                pictureEV: model.livePictureEV, reference: referenceControl
+            ) { MonitorOperatorLiveFeedPane<Host>(viewportWidth: layout.onFeed.width)
             } preview: { model.inspectorPreview(tool: $0)
             } lookMenu: { model.lookMenu() }
             .environment(\.monitorZoomRulerOpen, interaction.zoomVisible)
             .overlay(alignment: .topLeading) {
                 if let stream = model.liveStream {
                     let anchor = LiveStreamOverlayPlacement.anchor(
-                        status: MonitorRect(x: layout.topDeck.minX, y: layout.topDeck.minY,
-                            width: layout.topDeck.width, height: layout.topDeck.height),
+                        status: MonitorRect(x: layout.liveStreamDeck.minX, y: layout.liveStreamDeck.minY,
+                            width: layout.liveStreamDeck.width, height: layout.liveStreamDeck.height),
                         viewportWidth: layout.viewport.width, safeTop: layout.safeArea.top,
                         safeTrailing: layout.safeArea.trailing)
                     LiveStreamMonitorOverlay(coordinator: stream, hidden: interaction.zoomVisible)
@@ -286,9 +318,22 @@
             }
         }
 
+        private var referenceControl: MonitorReferenceControls? {
+            guard let source = model.liveReference else { return nil }
+            let effects = model.assist.effects
+            return MonitorReferenceControls(store: source.store,
+                canCapture: !model.session.isFeedWarming && !model.session.feedRecovering,
+                displayAspect: referenceAspect(Double(model.session.pictureAspect), effects: effects)) {
+                    guard !model.session.isFeedWarming, !model.session.feedRecovering,
+                        model.shell.cover == nil, let image = await source.capture() else { return nil }
+                    return .init(image: image, displayAspect: referenceAspect(
+                        Double(image.width) / Double(image.height), effects: effects))
+                }
+        }
+
         private var zoomSource: MonitorOperatorZoomPresentation {
             MonitorOperatorZoomPresentation(maximum: model.session.zoomMax,
-                opticalStops: model.session.zoomStops.contains(3) ? [1, 3] : [1],
+                opticalStops: model.session.opticalZoomStops,
                 caption: model.liveZoomCaption,
                 readValue: { model.session.zoomDialReadout },
                 readOrigin: { model.session.status.zoomFactor ?? model.session.zoomOptimistic ?? model.session.zoomStop },
@@ -309,6 +354,8 @@
     /// HEVC + LUT/PEAK present. Isolated so 25 Hz decode / 5 Hz status cannot rebuild chrome.
     struct MonitorOperatorLiveFeedPane<Host: MonitorLiveScreenHost>: View {
         @Environment(Host.self) private var model
+        let viewportWidth: CGFloat
+        @State private var referenceMirror: Bool?
 
         private var liveEffects: MonitorFrameEffects {
             var fx = model.assist.effects.withFaceAF(model.session.wantsFaceAF)
@@ -326,8 +373,32 @@
                     colorMode: model.session.status.colorMode),
                 pictureFlip: model.livePictureViewFlip,
                 hdrDisplay: model.hdrDisplayActive,
-                qualification: { [weak session = model.session] in session?.nativeQualificationSnapshot }
+                qualification: { [weak session = model.session] in session?.nativeQualificationSnapshot },
+                onPictureMirror: model.liveReference == nil ? nil : { referenceMirror = $0 }
             )
+            .overlay {
+                if let reference = model.liveReference,
+                    !model.session.isFeedWarming, !model.session.feedRecovering {
+                    GeometryReader { geometry in
+                        let source = CGSize(width: model.session.pictureAspect, height: 1)
+                        let bounds = CGRect(origin: .zero, size: geometry.size)
+                        let visibleWidth = min(viewportWidth, bounds.width)
+                        let viewport = CGRect(x: (bounds.width - visibleWidth) / 2, y: 0,
+                            width: visibleWidth, height: bounds.height)
+                        MonitorReferenceOverlay(store: reference.store, imageRect: DesqueezeAssist.presentationRect(
+                            sourceSize: source, in: bounds, effects: liveEffects), viewport: viewport,
+                            displayAspect: referenceAspect(Double(source.width), effects: liveEffects),
+                            mirrorHorizontal: referenceMirror ?? reference.mirrored(), mirrorVertical: liveEffects.mirrorVertical,
+                            interactive: !model.operatorSession.locked && model.shell.cover == nil)
+                    }
+                }
+            }
+            // Only a host with a reference keeps the last clean decoded picture for capture.
+            // Keyed on the session too, so a reconnect's new decoder opts in as well.
+            .task(id: ReferenceCaptureKey(session: ObjectIdentifier(model.session),
+                enabled: model.liveReference != nil)) {
+                model.session.decoder.referenceCaptureEnabled = model.liveReference != nil
+            }
             .onChange(of: model.assist.effects) { _, fx in
                 model.session.decoder.effects = fx.withFaceAF(model.session.wantsFaceAF)
             }

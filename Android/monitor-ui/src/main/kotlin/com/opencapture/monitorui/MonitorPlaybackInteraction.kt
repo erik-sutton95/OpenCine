@@ -133,6 +133,8 @@ data class MonitorPlaybackZoom(val scale: Float = 1f, val offsetX: Float = 0f, v
     fun reset() = MonitorPlaybackZoom(maximumScale = maximumScale)
     companion object {
         const val MAX_SCALE = 4f
+        /** A still zooms twice as far as a moving picture, so a 45 MP frame reaches its own pixels. */
+        const val STILL_MAX_SCALE = 8f
         fun boundPan(offsetX: Float, offsetY: Float, frameWidth: Float, frameHeight: Float,
             scale: Float, pictureWidth: Float = frameWidth, pictureHeight: Float = frameHeight): Pair<Float, Float> {
             val safeScale = maxOf(scale, 1f)
@@ -148,6 +150,29 @@ enum class MonitorPlaybackChromeSwipe { SHOW, HIDE, NONE;
         fun classify(dx: Float, dy: Float): MonitorPlaybackChromeSwipe =
             if (hypot(dx, dy) < 28f || abs(dy) <= abs(dx) + 8f || abs(dy) <= 44f) NONE
             else if (dy < 0f) SHOW else HIDE
+    }
+}
+
+/**
+ * A sideways swipe across an unzoomed still: right to left shows the next photo, left to right the
+ * previous one. A swipe that is mostly vertical, or short, pages nowhere.
+ */
+enum class MonitorPhotoPageSwipe { NEXT, PREVIOUS, NONE;
+    /**
+     * The photo this swipe shows from [list], the gallery's order: the neighbour of the first of
+     * [current] (the shown shot, then the other members of its burst) that the list holds. Null past
+     * either end, so paging stops at the first and last photo.
+     */
+    fun <T> neighbour(list: List<T>, current: List<T>): T? {
+        val step = when (this) { NEXT -> 1; PREVIOUS -> -1; NONE -> return null }
+        val index = current.asSequence().map { list.indexOf(it) }.firstOrNull { it >= 0 } ?: return null
+        return list.getOrNull(index + step)
+    }
+    companion object {
+        const val MINIMUM_DISTANCE = 60f
+        fun classify(dx: Float, dy: Float): MonitorPhotoPageSwipe =
+            if (abs(dx) < MINIMUM_DISTANCE || abs(dx) <= abs(dy) * 1.5f) NONE
+            else if (dx < 0f) NEXT else PREVIOUS
     }
 }
 

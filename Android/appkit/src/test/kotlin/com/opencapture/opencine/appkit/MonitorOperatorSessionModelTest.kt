@@ -4,6 +4,7 @@ import com.opencapture.monitorui.settings.MonitorSettingsTab
 import com.opencapture.opencine.core.ConnectedCamera
 import com.opencapture.opencine.core.testing.FakeCameraSession
 import com.opencapture.opencine.core.testing.lunaLike
+import com.opencapture.opencine.media.MonitorRotationOverride
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -11,6 +12,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -28,6 +30,65 @@ class MonitorOperatorSessionModelTest {
         val assist = MonitorAssistState()
         val shell = ShellModel(Values.model(emptyList(), backgroundScope), MonitorControlModel(backgroundScope))
         return Fixture(MonitorOperatorSessionModel(shell, assist, display, backgroundScope), shell, assist, display)
+    }
+
+    @Test fun lockingHookPrecedesAcceptedLockChanges() = runTest {
+        val (model) = fixture()
+        val nextValues = mutableListOf<Boolean>()
+        val previousValues = mutableListOf<Boolean>()
+        model.onLockWillChange = { next ->
+            nextValues += next
+            previousValues += model.locked
+        }
+        model.locked = false
+        assertTrue(nextValues.isEmpty())
+        model.locked = true
+        assertEquals(listOf(true), nextValues)
+        assertEquals(listOf(false), previousValues)
+        model.locked = true
+        assertEquals(listOf(true), nextValues)
+        model.locked = false
+        assertEquals(listOf(true, false), nextValues)
+        assertEquals(listOf(false, true), previousValues)
+        // One owner: a second subscriber cannot silently replace the first.
+        assertFailsWith<IllegalStateException> { model.onLockWillChange = {} }
+        model.locked = true
+        assertEquals(listOf(true, false, true), nextValues)
+    }
+
+    @Test fun interactionHooksPrecedeAcceptedModeAndEditorChanges() = runTest {
+        val (model, shell) = fixture()
+        val modeChanges = mutableListOf<MonitorDisplayMode>()
+        val previousModes = mutableListOf<MonitorDisplayMode>()
+        model.onModeWillChange = { next ->
+            modeChanges += next
+            previousModes += model.mode
+        }
+        assertFalse(model.select(MonitorDisplayMode.COMMAND))
+        model.declare(listOf(MonitorDisplayMode.LIVE, MonitorDisplayMode.CLEAN, MonitorDisplayMode.COMMAND))
+        assertFalse(model.select(MonitorDisplayMode.LIVE))
+        assertTrue(model.select(MonitorDisplayMode.CLEAN))
+        model.locked = true
+        assertFalse(model.select(MonitorDisplayMode.COMMAND))
+        model.locked = false
+        assertTrue(model.select(MonitorDisplayMode.COMMAND))
+        assertEquals(listOf(MonitorDisplayMode.CLEAN, MonitorDisplayMode.COMMAND), modeChanges)
+        assertEquals(listOf(MonitorDisplayMode.LIVE, MonitorDisplayMode.CLEAN), previousModes)
+
+        val editorsBeforeChange = mutableListOf<MonitorDisplayMode?>()
+        val coveredBeforeChange = mutableListOf<Boolean>()
+        model.onEditingWillBegin = {
+            editorsBeforeChange += model.editingMode
+            coveredBeforeChange += shell.state.value.cover == ShellModel.Cover.SETTINGS
+        }
+        shell.open(ShellModel.Cover.SETTINGS)
+        model.beginEditing(MonitorDisplayMode.LIVE)
+        model.beginEditing(MonitorDisplayMode.LIVE)
+        model.editingMode = null
+        model.editingMode = MonitorDisplayMode.COMMAND
+        model.editingMode = MonitorDisplayMode.COMMAND
+        assertEquals(listOf<MonitorDisplayMode?>(null, null), editorsBeforeChange)
+        assertEquals(listOf(true, false), coveredBeforeChange)
     }
 
     @Test fun editedModePersistsWithoutChangingOtherMode() = runTest {
@@ -119,6 +180,23 @@ class MonitorOperatorSessionModelTest {
         assertEquals(240, model.settingsScrollOffsets[MonitorSettingsTab.DISPLAY])
     }
 
+    @Test fun voiceShortcutTargetsControlsOnceAndLeavesNormalScrollRestorationIntact() = runTest {
+        val (model, shell) = fixture()
+        model.settingsTab = MonitorSettingsTab.DISPLAY
+        model.noteSettingsScroll(MonitorSettingsTab.DISPLAY, 240)
+        model.requestVoiceSettings()
+        model.openSettings()
+        assertEquals(ShellModel.Cover.SETTINGS, shell.state.value.cover)
+        assertEquals(MonitorSettingsTab.CONTROLS, model.settingsTab)
+        assertTrue(model.consumeVoiceSettingsRequest())
+        model.noteSettingsScroll(MonitorSettingsTab.CONTROLS, 80)
+        shell.dismissCover()
+        model.openSettings()
+        assertFalse(model.consumeVoiceSettingsRequest())
+        assertEquals(80, model.settingsScrollOffsets[MonitorSettingsTab.CONTROLS])
+        assertEquals(240, model.settingsScrollOffsets[MonitorSettingsTab.DISPLAY])
+    }
+
     @Test fun editorForceMountAndSettingsEscapePreserveSavedVisibility() = runTest {
         val (model) = fixture()
         model.live = model.live.copy(railSettings = false, cameraValues = false)
@@ -200,6 +278,71 @@ class MonitorOperatorSessionModelTest {
         assertFalse(model.mounts(MonitorDisplaySection.RAIL_MEDIA))
         model.beginEditing(MonitorDisplayMode.COMMAND)
         assertTrue(model.mounts(MonitorDisplaySection.RAIL_MEDIA) && model.mounts(MonitorDisplaySection.STATUS_BAR))
+    }
+
+    /**
+     * The REC border switch lives with the display owner: Settings and the live surface read the same
+     * value, and the operator's choice survives the next monitor (Swift twin).
+     */
+    @Test fun recordingBorderSwitchPersistsThroughTheDisplayOwner() = runTest {
+        val memory = DisplayPreferencesMemory()
+        val keys = MonitorDisplayPreferences.Keys("z.live", "z.clean", recordingBorder = "z.recBorder")
+        val (model) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertTrue(model.offersRecordingBorderSwitch && model.recordingBorder)
+        model.recordingBorder = false
+        val (next) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertFalse(next.recordingBorder)
+    }
+
+    /** #474: Touch AF and the device battery switch live with the display owner (Swift twin). */
+    @Test fun touchFocusAndDeviceBatteryPersistThroughTheDisplayOwner() = runTest {
+        val memory = DisplayPreferencesMemory()
+        val keys = MonitorDisplayPreferences.Keys("z.live", "z.clean", touchFocus = "z.touchFocus",
+            deviceBattery = "z.deviceBattery")
+        val (model) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertTrue(model.offersTouchFocusSwitch && model.touchFocus)
+        assertTrue(model.offersDeviceBatterySwitch && model.deviceBattery)
+        model.touchFocus = false
+        model.deviceBattery = false
+        val (next) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertFalse(next.touchFocus || next.deviceBattery)
+    }
+
+    /** #468: the picture's rotation override persists through the display owner (Swift twin). */
+    @Test fun feedRotationPersistsThroughTheDisplayOwner() = runTest {
+        val memory = DisplayPreferencesMemory()
+        val keys = MonitorDisplayPreferences.Keys("z.live", "z.clean", feedRotation = "z.feedRotation")
+        val (model) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertTrue(model.offersFeedRotationSwitch)
+        assertEquals(MonitorRotationOverride.AUTO, model.feedRotation)
+        model.feedRotation = model.feedRotation.next.next
+        val (next) = fixture(MonitorDisplayPreferences(memory.storage, keys))
+        assertEquals(MonitorRotationOverride.CLOCKWISE, next.feedRotation)
+        val (keyless) = fixture(MonitorDisplayPreferences(memory.storage, MonitorDisplayPreferences.Keys("k.live", "k.clean")))
+        assertFalse(keyless.offersFeedRotationSwitch)
+        assertEquals(MonitorRotationOverride.AUTO, keyless.feedRotation)
+    }
+
+    /**
+     * #474: the rotation lock holds the screen's turn on its own, with every control still live; the
+     * interface lock holds it too. It lasts the app run and is never stored (Swift twin).
+     */
+    @Test fun rotationLockHoldsWithoutTheInterfaceLock() = runTest {
+        val (model) = fixture()
+        assertFalse(model.holdsRotation)
+        model.synchronize("a")
+        model.rotationLocked = true
+        assertTrue(model.holdsRotation && !model.locked)
+        assertTrue(model.select(MonitorDisplayMode.CLEAN), "the rotation lock leaves DISP usable")
+        model.rotationLocked = false
+        model.locked = true
+        assertTrue(model.holdsRotation, "the interface lock still holds the rotation")
+        model.locked = false
+        model.rotationLocked = true
+        model.synchronize("b")
+        assertTrue(model.holdsRotation, "a new monitor keeps the operator's rotation lock")
+        model.close()
+        assertTrue(model.holdsRotation)
     }
 
     /** A1-50: the lock lives with the monitor lifetime in the one owner, not in a view. */

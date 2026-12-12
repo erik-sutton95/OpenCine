@@ -56,6 +56,7 @@ public fun <P, L> MonitorOperatorPlaybackScreen(
     initialChromeVisible: Boolean = true,
     loopAvailable: Boolean = true,
     interaction: MonitorPlaybackInteractionOptions = MonitorPlaybackInteractionOptions(),
+    referenceAction: @Composable () -> Unit = {},
     picture: @Composable (MonitorMediaPlaybackModel<P, L>, FeedEffectsRenderPlan, MonitorPlaybackPictureGeometry) -> Unit,
 ): Unit {
     val context = LocalContext.current
@@ -63,7 +64,7 @@ public fun <P, L> MonitorOperatorPlaybackScreen(
     MonitorOperatorPlaybackScreen(model, initial, assist, assists, usageStore, effects,
         cacheOriginal, deliveryPresented, operations, source, nativeAudio, close, share,
         modifier, initialRatingShadeOpen, signalOptions, availableAssistTools,
-        initialChromeVisible, loopAvailable, interaction, picture)
+        initialChromeVisible, loopAvailable, interaction, referenceAction, picture)
 }
 
 /** Same complete player, borrowing the application's already-deployed assist usage store. */
@@ -83,12 +84,13 @@ public fun <P, L> MonitorOperatorPlaybackScreen(
     initialChromeVisible: Boolean = true,
     loopAvailable: Boolean = true,
     interaction: MonitorPlaybackInteractionOptions = MonitorPlaybackInteractionOptions(),
+    referenceAction: @Composable () -> Unit = {},
     picture: @Composable (MonitorMediaPlaybackModel<P, L>, FeedEffectsRenderPlan, MonitorPlaybackPictureGeometry) -> Unit,
 ): Unit {
     MonitorOperatorPlaybackScreen(model, initial, assist, assists, usageStore, effects,
         cacheOriginal, deliveryPresented, operations, source, nativeAudio, close, share,
         modifier, initialRatingShadeOpen, signalOptions, availableAssistTools,
-        initialChromeVisible, loopAvailable, interaction,
+        initialChromeVisible, loopAvailable, interaction, referenceAction,
         picture = { owner, geometry -> picture(owner, effects, geometry) })
 }
 
@@ -109,6 +111,7 @@ public fun <P, L> MonitorOperatorPlaybackScreen(
     initialChromeVisible: Boolean = true,
     loopAvailable: Boolean = true,
     interaction: MonitorPlaybackInteractionOptions = MonitorPlaybackInteractionOptions(),
+    referenceAction: @Composable () -> Unit = {},
     picture: @Composable (MonitorMediaPlaybackModel<P, L>, MonitorPlaybackPictureGeometry) -> Unit,
 ): Unit {
     val owner by model.state.collectAsState()
@@ -197,11 +200,14 @@ public fun <P, L> MonitorOperatorPlaybackScreen(
     val favorite = library.records.firstOrNull { it.asset.id == asset.id }?.favorite ?: record.favorite
     val metadata = buildList {
         fun row(label: String, text: String?) { if (!text.isNullOrBlank()) add(MonitorMetadataRow(label, text)) }
+        val bytes = asset.representations.firstOrNull { it.role == MediaRepresentationRole.ORIGINAL }
+            ?.byteCount?.takeIf { it > 0 }
         row("File", asset.filename); row("Format", record.facts.format); row("Resolution", record.facts.resolution)
+        row("Codec", value.metadata.codec)
         row("Frame rate", asset.frameRate?.let { number(it) + " fps" }); row("Duration", clock(duration))
         row("Playback source", sourceLabel)
-        row("Size", asset.representations.firstOrNull { it.role == MediaRepresentationRole.ORIGINAL }
-            ?.byteCount?.takeIf { it > 0 }?.let(MediaClipFormatting::byteLabel))
+        row("Size", bytes?.let(MediaClipFormatting::byteLabel))
+        row("Bit rate", bytes?.let { MonitorVideoCodec.bitRateLabel(it, value.metadata.duration ?: asset.durationSeconds ?: 0.0) })
         row("Created", MonitorPlaybackCapturedAt.label(asset.capturedAt, record.facts.orderKey))
         row("Favorite", if (favorite) "Yes" else "No")
         facts.metadata.forEach { row(it.title, it.value) }
@@ -212,7 +218,7 @@ public fun <P, L> MonitorOperatorPlaybackScreen(
     val presentation = MonitorPlaybackPresentation(value.token, asset.filename,
         facts.headerSubtitle(listOfNotNull(record.facts.resolution, asset.frameRate?.let { number(it) + "p" }, record.facts.format).joinToString(" · ")),
         sourceLabel, metadata, assist?.presentedAspect((width / height).toFloat(), playback = true) ?: (width / height).toFloat(),
-        value.ready, value.error ?: if (value.closed) MediaOperatorCopy.CLIP_NOT_CACHED else null,
+        value.ready, facts.loadError(value.error) ?: if (value.closed) MediaOperatorCopy.CLIP_NOT_CACHED else null,
         facts.progress, position.toFloat(), duration.toFloat(), clock(position), clock(duration),
         value.canPause && !value.scrubbing, value.reachedEnd,
         value.scrubbing, value.muted, value.looping, player.canGoPrevious, player.canGoNext, favorite,
@@ -273,6 +279,7 @@ public fun <P, L> MonitorOperatorPlaybackScreen(
             OperatorPlaybackAssistOverlays(assist, assists, context.geometry, scopes, levels,
                 transfer, signalOptions, ::options, context.analysis, supportedTools)
     }, onChromeVisibilityChanged = {}, onAssistExpansionChanged = {}, headerActionAccessory = {
+        referenceAction()
         if (operations.rating != null)
             MonitorPlaybackRatingAnchor(owner.ratingStars, owner.ratingShadeOpen, model::ratingShadeOpen)
     })

@@ -1,18 +1,28 @@
-#if os(iOS)
-import MonitorPresentation
-import SwiftUI
+import CoreGraphics
 
 /// Optional camera-coordinate focus operations, admitted by the captured native source adapter.
 @MainActor public struct MonitorPictureFocusInteraction {
     public let locked: Bool
+    /// The operator's Touch AF switch (#474). Off, a tap, the hold and a Mac's right-click on the
+    /// picture never move or lock the AF point; pinch, pan and swipes still work.
+    public let touch: Bool
     public let current: () -> Bool
     public let tap: (CGPoint) -> Void
     public let toggleLock: () -> Void
-    public init(locked: Bool, current: @escaping () -> Bool,
+    public init(locked: Bool, touch: Bool = true, current: @escaping () -> Bool,
         tap: @escaping (CGPoint) -> Void, toggleLock: @escaping () -> Void) {
-        self.locked = locked; self.current = current; self.tap = tap; self.toggleLock = toggleLock
+        self.locked = locked; self.touch = touch; self.current = current; self.tap = tap
+        self.toggleLock = toggleLock
     }
+
+    /// Whether a touch on the picture may move or lock focus now: Touch AF is on and the captured
+    /// source is still the one shown.
+    public var acceptsTouches: Bool { touch && current() }
 }
+
+#if os(iOS)
+import MonitorPresentation
+import SwiftUI
 
 /// Picture manipulation and focus-hold presentation over one retained bounded native child.
 /// The child receives draw progress; source retirement never starts or stops a camera.
@@ -23,7 +33,9 @@ public struct MonitorInteractivePicture<Source: Hashable, Picture: View>: View {
     private let enabled: Bool
     private let focus: MonitorPictureFocusInteraction?
     private let swipe: ((MonitorPlaybackChromeSwipe) -> Void)?
+    private let pageSwipe: ((MonitorPhotoPageSwipe) -> Void)?
     private let picture: (CGFloat) -> Picture
+    private let pictureOverlay: ((MonitorPlaybackZoom) -> AnyView)?
     /// The canvas the picture may cover once zoomed, and the picture's unzoomed frame in it.
     private let stage: (canvas: CGSize, feed: CGRect)?
     /// The picture's spoken name; a named staged picture offers Zoom in, Zoom out and Reset zoom.
@@ -55,10 +67,13 @@ public struct MonitorInteractivePicture<Source: Hashable, Picture: View>: View {
         enabled: Bool = true, focus: MonitorPictureFocusInteraction? = nil,
         swipe: ((MonitorPlaybackChromeSwipe) -> Void)? = nil,
         presentationScale: CGSize,
+        pictureOverlay: ((MonitorPlaybackZoom) -> AnyView)? = nil,
         @ViewBuilder picture: @escaping (CGFloat) -> Picture) {
         self.source = source; self.size = size; self.enabled = enabled
         self.focus = focus; self.swipe = swipe; self.picture = picture
+        pageSwipe = nil
         self.presentationScale = presentationScale
+        self.pictureOverlay = pictureOverlay
         stage = nil; pictureLabel = nil
         _zoom = State(initialValue: MonitorPlaybackZoom(maximumScale: maximumZoom))
     }
@@ -68,14 +83,17 @@ public struct MonitorInteractivePicture<Source: Hashable, Picture: View>: View {
     /// canvas edge (never beyond), pinch and pan answer anywhere on the canvas, and the picture's
     /// edge pans to the canvas edge. The view fills `canvas`; `picture` is laid out at `feed` size.
     /// With an `accessibilityLabel` the picture is one element that zooms by its actions too.
+    /// `pageSwipe` hears a sideways swipe made at 1x (``MonitorPhotoPageSwipe``).
     public init(source: Source, canvas: CGSize, feed: CGRect,
         maximumZoom: CGFloat = MonitorPlaybackZoom.maxScale, enabled: Bool = true,
         swipe: ((MonitorPlaybackChromeSwipe) -> Void)? = nil, accessibilityLabel: String? = nil,
+        pageSwipe: ((MonitorPhotoPageSwipe) -> Void)? = nil,
         @ViewBuilder picture: @escaping (CGFloat) -> Picture) {
         self.source = source; self.size = canvas; self.enabled = enabled
-        self.focus = nil; self.swipe = swipe; self.picture = picture
+        self.focus = nil; self.swipe = swipe; self.picture = picture; self.pageSwipe = pageSwipe
         presentationScale = CGSize(width: 1, height: 1)
         stage = (canvas, feed); pictureLabel = accessibilityLabel
+        pictureOverlay = nil
         _zoom = State(initialValue: MonitorPlaybackZoom(maximumScale: maximumZoom))
     }
     /// The unzoomed picture the zoom bounds against: its feed frame on a stage, else the view.
@@ -120,24 +138,30 @@ public struct MonitorInteractivePicture<Source: Hashable, Picture: View>: View {
             .frame(width: size.width, height: size.height).clipped().contentShape(Rectangle())
             .simultaneousGesture(zoomGestures)
             .gesture(SpatialTapGesture().onEnded { value in
-                guard enabled, let focus, focus.current() else { return }
+                guard enabled, let focus, focus.acceptsTouches else { return }
                 focus.tap(transform.sourcePoint(value.location, size: size))
             })
             .simultaneousGesture(LongPressGesture(minimumDuration: 10)
                 .updating($holding) { pressed, state, _ in state = pressed })
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.3).onEnded { _ in
-                guard enabled, focusHold.isEditing, let focus, focus.current() else { return }
+                guard enabled, focusHold.isEditing, let focus, focus.acceptsTouches else { return }
                 focus.toggleLock()
             })
+            // A Mac's right-click locks or unlocks focus, as the hold does.
+            .monitorSecondaryClick(enabled: enabled) {
+                guard let focus, focus.acceptsTouches else { return }
+                focus.toggleLock()
+            }
             .onChange(of: holding) { _, pressed in
                 if pressed {
-                    guard enabled, focus != nil, focusHold.begin() else { return }
+                    guard enabled, focus?.touch == true, focusHold.begin() else { return }
                     withAnimation(.linear(duration: 0.2).delay(0.1)) { lockProgress = 1 }
                 } else {
                     _ = focusHold.end()
                     withAnimation(.easeOut(duration: 0.16)) { lockProgress = 0 }
                 }
             }
+            .overlay { pictureOverlay?(transform) }
             .onChange(of: focus?.locked) { _, _ in lockProgress = 0 }
             .onChange(of: source) { _, _ in retire(reset: true) }
             .onChange(of: enabled) { _, active in if !active { retire(reset: false) } }
@@ -172,7 +196,10 @@ public struct MonitorInteractivePicture<Source: Hashable, Picture: View>: View {
                         size: size, picture: bounded)
                     zoom.endPan(size: size, picture: bounded)
                 } else {
-                    swipe?(MonitorPlaybackChromeSwipe.classify(dx: Double(value.translation.width), dy: Double(value.translation.height)))
+                    let dx = Double(value.translation.width), dy = Double(value.translation.height)
+                    swipe?(MonitorPlaybackChromeSwipe.classify(dx: dx, dy: dy))
+                    let page = MonitorPhotoPageSwipe.classify(dx: dx, dy: dy)
+                    if page != .none { pageSwipe?(page) }
                 }
             }
         return magnify.simultaneously(with: drag)

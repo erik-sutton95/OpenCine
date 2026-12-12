@@ -125,7 +125,7 @@ does not qualify behavior or prove that an interface became simpler.
 | Xcode | 26 (26.2 used by the automated checks) | iOS and watchOS builds |
 | `xcodegen`, `just` | Homebrew | iOS project generation, app recipes |
 | JDK | 17 or newer, in `JAVA_HOME` | Android Gradle |
-| Android SDK | platform `android-37.0`, NDK `28.2.13676358`, CMake `3.22.1` | APK, Vulkan renderer |
+| Android SDK | platform `android-37.1`, NDK `28.2.13676358`, CMake `3.22.1` | APK, Vulkan renderer |
 | Swift toolchain | swift.org 6.3.3 in `~/Library/Developer/Toolchains/` (or set `SWIFT_EXECUTABLE`) | Swift core in the Android APK |
 | Swift Android SDK | `swift-6.3.3-RELEASE_android`, then its `scripts/setup-android-sdk.sh` with `ANDROID_NDK_HOME` at NDK 27 | same |
 
@@ -508,6 +508,7 @@ intended changes below before you report a difference.
 | N2 | Passive discovery | both | Keep the cameras page open for 2 minutes while another phone has a live session on the same body. | The other session survives; while browsing the app never opens the PTP/IP control port or sends a PTP byte (only mDNS and the app's relay presence port 15741) | `NikonDiscovery` (`OpenCineNikon`, `nikon`) |
 | N3 | Reconnect | both | Pull USB-C or power-cycle the body during live view; a failed first connect. | Last frame stays, marked as held, during a bounded reconnect; then Retry connection or Operator menu; first-connect failure offers Try again | Typed Nikon reconnect decision; shared frame runtime holds the frame |
 | N4 | HDMI capture | iPad, Android | Plug a UVC capture device, then unplug it. | HDMI picture shows; unplug recovers cleanly | `OpenCineApple` UVC source (iOS) |
+| N4b | HDMI signal loss and cadence | iPad | With HDMI showing, open the camera menu or change its movie frame rate, then close it. Repeat at 24, 25 and 30p. | The picture returns by itself within a few seconds, no replug; the HDMI readout shows the camera rate and the measured rate matches it | `UVCCaptureWatchdog`, `UVCCaptureFormatPolicy` (iOS) |
 | N5 | DISP and framing | both | DISP 1, 2 (clean, per-tool pins), 3 (command dashboard, timecode keeps running); per-element display switches; shared FPS/link telemetry in landscape; pinch zoom with tap focus following it; vertical camera with Auto-Rotate Feed. iOS: Feed Upscaler, Feed Noise Reduction. | Same tools as `main`, in the shared chrome; FPS/link values use the shared telemetry presentation in landscape | Shared `MonitorScreen` with Nikon slots (`NikonCommandControls`, `CommandGrid`); `MonitorUpscaler` |
 | N6 | Focus dial (MF strip) | both | Turn the Focus dial on in the FOCUS popup; drive focus in video and photo; release; tap to focus; focus reset. | Focus moves by wire; release does not re-AF | `MFDriveVerticalScrub` / `MFDriveStrip` in the tools slot |
 | N7 | e-VR | both | iOS: VR / e-VR panel. Android: DISP 3 tile. Try with a RAW codec. | Toggles on the body; disabled for RAW codecs | Nikon panels slot |

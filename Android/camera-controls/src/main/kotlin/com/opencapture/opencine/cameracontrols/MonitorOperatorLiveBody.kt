@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
@@ -130,6 +131,23 @@ public class MonitorOperatorPaletteItem(
     public val glyph: (@Composable (Color, Modifier) -> Unit)? = null,
     public val accessibilityIdentifier: String? = null,
 )
+
+/**
+ * The live continuity Reference, when the app composes it: its tray chip ([item], `REF`), its
+ * inspector contents ([options]) and, in Split, the divider's drag target ([handle]). The surface
+ * places the handle above the picture gestures, or above an open inspector's dismiss layer, so
+ * only the divider band takes the touch. Reference is a host-owned comparison, not a
+ * `MonitorAssistTool` (docs/ui/README.md, Reference). Swift twin: the `reference` slot of
+ * `MonitorOperatorBodyViews`.
+ */
+public class MonitorOperatorReference(
+    public val item: MonitorOperatorPaletteItem,
+    /** A missing, mismatched or not yet capturable reference opens its options on a tap. */
+    public val opensOptionsOnTap: Boolean,
+    public val options: @Composable () -> Unit,
+    public val handle: (@Composable BoxScope.() -> Unit)? = null,
+)
+
 /** The portrait fit/fill key, placed and admitted by the surface. */
 internal class MonitorOperatorAspectControl(val frame: MonitorRect, val fills: Boolean, val change: () -> Unit)
 /** The source's focus recenter. The surface places it and admits the action. */
@@ -156,12 +174,39 @@ public class MonitorOperatorBodyViews(
     public val feedback: (@Composable BoxScope.() -> Unit)? = null,
     public val resetFocus: MonitorOperatorFocusReset? = null,
     public val comparison: MonitorOperatorLookComparison? = null,
+    /** The live continuity reference, when the app composes one. */
+    public val reference: MonitorOperatorReference? = null,
     /**
      * Whether the camera has a motion cluster (gimbal stick) to keep the recenter key beside.
      * Without one the key takes the feed's trailing bottom corner. A source that passes no
      * [motion] has none; a source whose motion controls hold only a zoom says so here.
      */
     public val motionCluster: Boolean = motion != null,
+    public val focusAccessory: MonitorOperatorFocusAccessoryViews? = null,
+)
+/**
+ * An app's on-picture focus setup and transport. The common surface places it clear of the chrome, moves
+ * it like the gimbal window and hides it with the rest of the chrome: the Focus Panel display section
+ * decides whether it shows in Live and Clean, it steps aside while the zoom ruler is open, and the chrome
+ * editor and Command hide it. A running move is the exception: its transport stays on screen and takes
+ * touches in every view until the move ends. Swift twin: `MonitorOperatorFocusAccessoryViews`.
+ */
+public class MonitorOperatorFocusAccessoryViews(
+    /** The operator opened setup. It shows expanded only in Live, unlocked and with room for it. */
+    public val isExpanded: Boolean,
+    /** A move is running: the compact transport stays reachable in every view (Clean without the Focus
+     * Panel, Command, the zoom ruler, the chrome editor, connect-tap arming). */
+    public val active: Boolean,
+    /** Setup content; it receives the height it may fill. */
+    public val expanded: @Composable (Float) -> Unit,
+    /** The transport strip; it keeps Pause and Stop reachable. */
+    public val compact: @Composable () -> Unit,
+    /** A finished drag's centre, normalized on the full canvas, and whether it was made in portrait. */
+    public val storePosition: (com.opencapture.monitorui.MonitorScopeStoredCenter, Boolean) -> Unit,
+    /** The saved landscape centre; null rests the panel in the top trailing corner of the free picture. */
+    public val position: com.opencapture.monitorui.MonitorScopeStoredCenter? = null,
+    /** The saved portrait centre; null rests the panel in the top trailing corner of the free picture. */
+    public val positionPortrait: com.opencapture.monitorui.MonitorScopeStoredCenter? = null,
 )
 public class MonitorOperatorMotionViews(
     public val controls: @Composable BoxScope.(Boolean) -> Unit,
@@ -181,7 +226,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     readOnly: Boolean, recovering: Boolean,
     status: MonitorOperatorLiveStatus<K, S>, power: List<MonitorOperatorPowerReading>,
     reportedCaptureInputs: MonitorOperatorCaptureInputs<K, S, N>, retireReadout: () -> Unit,
-    settings: () -> Unit, media: () -> Unit, cycleDisplay: () -> Unit, displayIndex: Int?, displayCount: Int,
+    settings: (voiceShortcut: Boolean) -> Unit, media: () -> Unit, cycleDisplay: () -> Unit, displayIndex: Int?, displayCount: Int,
     photo: Boolean, confirmRecord: Boolean, recordEnabled: Boolean,
     onRecordConfirming: (Boolean) -> Unit = {},
     assist: MonitorAssistState, assists: MonitorOperatorAssistSource?,
@@ -190,7 +235,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     renderedTools: Set<MonitorAssistTool>,
     signalOptions: MonitorOperatorSignalOptions = MonitorOperatorSignalOptions(),
     audioChannels: Pair<AudioMeterReading, AudioMeterReading>? = null,
-    trailingTool: MonitorOperatorPaletteItem? = null,
+    voice: MonitorVoiceTool? = null,
     aspect: MonitorOperatorAspectControl? = null, focusResetFrame: MonitorRect = layout.focusReset,
     cameraViews: MonitorOperatorBodyViews = MonitorOperatorBodyViews(),
     modifier: Modifier = Modifier, onCaptureFrame: (MonitorRect) -> Unit = {},
@@ -211,6 +256,16 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     captureState: MonitorOperatorCaptureState<K, N>? = null,
     /** The open zoom ruler replaces the status block; it fades out and comes back unchanged. */
     statusHidden: Boolean = false,
+    /** The zoom ruler is open: the focus accessory steps aside unless a move is running. */
+    zoomRulerOpen: Boolean = statusHidden,
+    /** The Focus Panel display section shows in the current mode (the session's `mounts`). */
+    focusAccessoryMounted: Boolean = true,
+    /** The camera's reason a start would fail now; dims the record control (see [MonitorCapturePolicy]). */
+    recordBlockedReason: String? = null,
+    /** The operator's REC border switch (the session's `recordingBorder`). */
+    recordingBorder: Boolean = true,
+    /** Hold the screen's rotation: the rotation lock or the interface lock (the session's `holdsRotation`). */
+    holdsRotation: Boolean = locked,
     picture: @Composable BoxScope.() -> Unit,
     cameraPanel: @Composable (K, MonitorRect, Boolean, MonitorOperatorCaptureState<K, N>) -> Unit,
     photoRelease: (@Composable (Boolean, Modifier) -> Unit)? = null,
@@ -247,21 +302,56 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     val exposed = !covered && current(identity)
     val interactive = exposed && !locked && editing == null && interactionEnabled
     val admitted = interactive && !readOnly
+    // The Focus Panel as the operator arranged it: Live or Clean per its display section, with no chrome
+    // editor open. A running move shows its transport outside these rules too (Swift `focusAccessoryArranged`).
+    val focusAccessoryArranged = !command && editing == null && focusAccessoryMounted
+    val focusAccessoryLayout = cameraViews.focusAccessory?.takeIf {
+        exposed && (it.active || focusAccessoryArranged)
+    }?.let {
+        MonitorFocusAccessoryLayout.resolve(layout, safeLeading, safeTrailing, safeBottom,
+            it.isExpanded && focusAccessoryArranged && !clean && !locked,
+            if (layout.viewport.height > layout.viewport.width) it.positionPortrait else it.position)
+    }
     val linkMounted = status.fpsSection == null || status.fpsSection in mounted
-    val hasOptions = { item: MonitorOperatorPaletteItem -> item.hasOptions || signalOptions.offers(item.tool) }
+    val action = cameraViews.reference
+    val referenceHandle = action?.handle
+    val tools = if (action == null) palette else palette + action.item
+    val trailingTool = voice?.let { tool ->
+        // Long press can re-enable commands in Settings even when a tap cannot arm the mic.
+        MonitorOperatorPaletteItem("voiceControl", MonitorVoiceCopy.TITLE, "VOICE", tool = null, isOn = tool.armed,
+            toggle = { if (tool.canToggle) tool.toggle() }, hasOptions = true,
+            glyph = { tint, decoration -> MonitorIcon(MonitorIcon.MIC, null, decoration, tint) },
+            accessibilityIdentifier = "monitor.voiceControl")
+    }
+    fun available(item: MonitorOperatorPaletteItem) = item !== trailingTool || admitted
+    val hasOptions = { item: MonitorOperatorPaletteItem ->
+        item === action?.item || item.hasOptions || signalOptions.offers(item.tool)
+    }
     val inspectorTools = palette.filter(hasOptions).mapNotNull { it.tool }
     // The source's toolless item (PLAY) opens its instant review menu as one more inspector tab.
     val reviewItem = signalOptions.reviewItem(palette)
     var reviewing by remember { mutableStateOf(false) }
-    val inspecting = assist.configureTool != null || reviewing
-    val closeInspector = { assist.configureTool = null; reviewing = false }
-    val assistInspectorPresented = interactive && (assist.configureTool?.let { it in inspectorTools } ?: (reviewing && reviewItem != null))
-    LaunchedEffect(assist.configureTool, reviewing, clean, command, locked, inspectorTools, reviewItem != null, mounted) {
+    var inspectingAction by remember { mutableStateOf(false) }
+    val inspecting = assist.configureTool != null || reviewing || inspectingAction
+    if (voice?.armed == true && (inspecting || command || editing != null || sections.assists !in mounted)) {
+        LaunchedEffect(Unit) { voice.disarm() }
+    }
+    val closeInspector = { assist.configureTool = null; reviewing = false; inspectingAction = false }
+    fun openAction() {
+        closeInspector()
+        paletteExpansion.value = false
+        inspectingAction = true
+    }
+    val assistInspectorPresented = interactive && ((inspectingAction && action != null) ||
+        (assist.configureTool?.let { it in inspectorTools } ?: (reviewing && reviewItem != null)))
+    LaunchedEffect(assist.configureTool, reviewing, clean, command, locked, inspectorTools, reviewItem != null, mounted,
+        action?.item?.id, interactive) {
         val closes = clean || command || locked || sections.assists !in mounted
         if (closes || assist.configureTool !in inspectorTools) assist.configureTool = null
         if (closes || reviewItem == null || assist.configureTool != null) reviewing = false
+        if (closes || !interactive || action == null || assist.configureTool != null) inspectingAction = false
     }
-    LaunchedEffect(assist.configureTool, reviewing) { if (inspecting) dismiss() }
+    LaunchedEffect(assist.configureTool, reviewing, inspectingAction) { if (inspecting) dismiss() }
     BackHandler(enabled = interactive && panel != null && !inspecting, onBack = dismiss)
     BackHandler(enabled = interactive && inspecting, onBack = closeInspector)
     BackHandler(enabled = paletteExpansion.value && !inspecting && panel == null) { paletteExpansion.value = false }
@@ -335,8 +425,9 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
         if (value.collapseAssists) paletteRevision++
         transitionChanged(value)
     }
-    // The interface lock also holds the screen's rotation (an inverted rig stays put).
-    MonitorRotationLockEffect(locked)
+    // The rotation lock holds the screen's turn on its own (#474); the interface lock holds it too
+    // (an inverted rig stays put).
+    MonitorRotationLockEffect(holdsRotation)
     // A quick preview hides its readouts in place inside the strip, preserving the held pointer.
     // A full bottom sheet still removes the capture slot from input and accessibility. The open
     // assist palette draws over the values it reaches and leaves them in place (owner 2026-10-30).
@@ -355,8 +446,10 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
         captureHidden = captureHidden, captureInteractive = panel == null || panel.top, locked = locked,
         popupInteractive = editing == null && interactionEnabled,
         capturePresented = panel != null || state.preview != null || inspecting, recovering = recovering,
-        statusInteractive = !assistInspectorPresented, statusHidden = statusHidden),
+        statusInteractive = !assistInspectorPresented, statusHidden = statusHidden, recordingBorder = recordingBorder),
         modifier, picture = picture,
+        // The border follows the header's record state: a relay viewer or demo forwards it.
+        recording = { status.recording().recording },
         status = {
             val recording = status.recording()
             // Portrait never draws the mode slot, so a shooting-mode accent shows nothing there.
@@ -461,7 +554,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                         if (enabled && exposed) returnToStage()
                     }
                 }, settings = { enabled -> MonitorChromeButton(MonitorIcon.SETTINGS, "Operator Setup", edit(sections.settings)
-                    .testTag("monitor.system.settings")) { if (enabled && interactive) { dismiss(); settings() } }
+                    .testTag("monitor.system.settings")) { if (enabled && interactive) { dismiss(); settings(false) } }
                 }, media = { enabled -> MonitorChromeButton(if (photo) MonitorIcon.IMAGE else MonitorIcon.FILM,
                     "Media", edit(sections.media).testTag("monitor.system.media")) { if (enabled && interactive) { dismiss(); media() } } },
                 record = { enabled ->
@@ -469,13 +562,17 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                     if (photo) photoRelease?.invoke(enabled && admitted && recordEnabled, decoration)
                     else MonitorCaptureButton(control, layout.record.width, enabled && admitted, decoration,
                         busy = !recordEnabled, confirm = confirmRecord,
-                        openMode = openMode?.let { action -> { if (admits() && recordEnabled) action() } }, onConfirmingChange = onRecordConfirming)
+                        openMode = openMode?.let { action -> { if (admits() && recordEnabled) action() } }, onConfirmingChange = onRecordConfirming,
+                        blockedReason = recordBlockedReason)
                 }, display = { enabled -> MonitorDisplayButton(displayIndex, displayCount,
                     displayTitle ?: displayIndex?.let { "DISP ${it + 1}" } ?: "Display mode unavailable",
                     layout.display.width, layout.display.height, (sections.display?.let { edit(it) } ?: Modifier).testTag("monitor.system.display"), enabled = enabled && interactive,
                     onClick = cycleDisplay, onLongClick = null, onClickFeedback = { displayHaptics.selection() }) })
         }, tools = { accepts ->
             cameraViews.feedGestures?.invoke(this, accepts && interactive)
+            if (accepts && interactive && !command && !assistInspectorPresented && panel == null) {
+                referenceHandle?.invoke(this)
+            }
             if (command) cameraViews.dashboard?.let { dashboard ->
                 // A hardware slot cannot outlive its admission: input is refused here, whatever the slot does.
                 Box(Modifier.descriptorFrame(com.opencapture.monitorui.MonitorCommandDashboardLayout.frame(layout,
@@ -500,7 +597,9 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                     if (!locked && editing == null && cameraViews.resetFocus != null) add(MonitorScopeChrome.FOCUS_RESET)
                     if (aspect != null) add(MonitorScopeChrome.ASPECT_TOGGLE)
                 }
-                CompositionLocalProvider(LocalScopeObstacles provides layout.scopeObstacles(scopeChrome, cameraViews.motionCluster)) {
+                val scopeObstacles = layout.scopeObstacles(scopeChrome, cameraViews.motionCluster) +
+                    listOfNotNull(focusAccessoryLayout?.frame)
+                CompositionLocalProvider(LocalScopeObstacles provides scopeObstacles) {
                     AssistOverlayLayer(assist, bundle, assistHost, locked = !interactive,
                         feedFrame = scopeFeed, framingFrame = framingFrame, placementFrame = scopePlacement ?: viewport,
                         audioPlacementFrame = (scopePlacement ?: viewport).copy(x = safeLeading,
@@ -528,11 +627,17 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                     }
                 }
                 if (sections.assists in mounted && !inspecting) CompositionLocalProvider(
-                    LocalMonitorAssistExpansion provides paletteExpansion) { MonitorAssistPalette(palette,
+                    LocalMonitorAssistExpansion provides paletteExpansion) { MonitorAssistPalette(tools,
                     layout.portrait, !interactive, { it.isOn }, { it.tool?.title ?: it.title },
                     { it.tool?.chipLabel ?: it.label }, hasOptions,
-                    onToggle = { if (interactive && currentSource() && (it !== trailingTool || admitted)) it.toggle() },
-                    onOptions = { if (interactive && currentSource()) { assist.configureTool = it.tool; reviewing = it.tool == null } },
+                    onToggle = { if (interactive && currentSource() && available(it)) {
+                        if (action != null && it === action.item && action.opensOptionsOnTap) openAction() else it.toggle()
+                    } },
+                    onOptions = { if (interactive && currentSource() && available(it)) {
+                        if (it === trailingTool) { dismiss(); settings(true) }
+                        else if (it === action?.item) openAction()
+                        else { assist.configureTool = it.tool; reviewing = it.tool == null }
+                    } },
                     glyph = { item, tint, decoration ->
                         val custom = item.glyph
                         if (custom != null) custom(tint, decoration)
@@ -543,8 +648,11 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                         null, Modifier.size(14.dp), MonitorPalette.muted) },
                     modifier = Modifier.descriptorFrame(layout.assists).then(edit(sections.assists)),
                     usageSeed = usageSeed, idOf = { it.id }, usage = usage, onUsageChange = setUsage,
-                    isAvailable = { it !== trailingTool || admitted },
+                    isAvailable = ::available,
+                    accessibilityLabel = { if (it === trailingTool) it.title else null },
+                    accessibilityValue = { if (it === trailingTool) voice?.state?.value else null },
                     collapseRevision = paletteRevision, accessibilityIdentifier = { it.accessibilityIdentifier },
+                    badge = { if (it.tool == MonitorAssistTool.GUIDES) assist.guideChipLabel else null },
                     // A value the open plate does not cover takes a touch, as on iOS; Back closes the plate.
                     passesOutsideTouches = true,
                     trailingTool = trailingTool,
@@ -554,7 +662,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                             it.width.toDp().value, it.height.toDp().value) } })
                     }) }
                 // Hidden under the lock like focus reset (pre-shared Z Android hid the MF strip there).
-                if (!locked) cameraViews.focusDrive?.let { drive ->
+                if (!locked && cameraViews.focusAccessory == null) cameraViews.focusDrive?.let { drive ->
                     val height = minOf(280f, layout.viewport.height * .55f)
                     val center = max(layout.picture.x + 30f, layout.record.x - 34f)
                     Box(Modifier.descriptorFrame(MonitorRect(center - FOCUS_DRIVE_WIDTH / 2f, layout.picture.midY - height / 2f,
@@ -619,7 +727,25 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                 safeLeading = safeLeading, safeTrailing = safeTrailing, safeTop = safeTop, safeBottom = safeBottom) { key, frame, top ->
                 cameraPanel(key, frame, top, state)
             }
-            if (assistInspectorPresented) {
+            if (assistInspectorPresented && inspectingAction && action != null) {
+                val frame = MonitorInspectorPolicy.frame(layout.viewport.width, layout.viewport.height, trailing = true)
+                val top = if (frame.portrait) (layout.viewport.height - frame.height) / 2f else 0f
+                val overlapsRecordRow = layout.record.maxY > top && layout.record.y < top + frame.height
+                val inset = MonitorInspectorPolicy.edgeInset(frame.portrait, true, safeLeading, safeTrailing)
+                // System controls stay above the inspector. Keep its header and options out of their rail.
+                val railPadding = if (overlapsRecordRow) {
+                    (layout.viewport.width - layout.record.x - inset).coerceAtLeast(0f)
+                } else 0f
+                // A tap on the picture closes the inspector; only the divider stays draggable.
+                MonitorInspector(action.item.title, layout.viewport.width, layout.viewport.height, closeInspector,
+                    trailing = true, safeLeading = safeLeading, safeTrailing = safeTrailing + railPadding,
+                    safeTop = safeTop, safeBottom = safeBottom, hasNavigation = false,
+                    backgroundControls = { referenceHandle?.invoke(this) }) {
+                    Box(Modifier.fillMaxWidth().padding(end = if (frame.portrait) railPadding.dp else 0.dp)) {
+                        action.options()
+                    }
+                }
+            } else if (assistInspectorPresented) {
                 val configured = assist.configureTool
                 val preview: (@Composable () -> Unit)? =
                     if (configured == null) null else assists?.preview?.let { render -> { render(configured) } }
@@ -651,6 +777,14 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
             } else Modifier.align(Alignment.TopCenter).offset(y = (layout.assists.y - 18f).dp))
         }
     }
+    // Above the editor's input shield, so a running move's transport stays reachable there too.
+    cameraViews.focusAccessory?.let { accessory -> focusAccessoryLayout?.let { placement ->
+        if (placement.frame.width > 0f && placement.frame.height > 0f) {
+            MonitorFocusAccessoryFrame(accessory, placement, movable = !locked,
+                acceptsTouches = interactionEnabled || accessory.active,
+                hidden = zoomRulerOpen && !accessory.active)
+        }
+    } }
 }
 
 /** Lets picture content that stands for a display section (a source's focus box) join the chrome editor. */
@@ -671,10 +805,10 @@ public fun Modifier.monitorOperatorChromeEditable(section: MonitorDisplaySection
 }
 
 /** Hardware slots keep their look but take no touch while commands are not admitted. */
-private fun Modifier.refusingInput(refused: Boolean): Modifier = if (!refused) this else pointerInput(Unit) {
+internal fun Modifier.refusingInput(refused: Boolean): Modifier = if (!refused) this else pointerInput(Unit) {
     awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
 }
 
 private const val FOCUS_DRIVE_WIDTH = 44f
 
-private fun Modifier.descriptorFrame(frame: MonitorRect): Modifier = offset(frame.x.dp, frame.y.dp).size(frame.width.dp, frame.height.dp)
+internal fun Modifier.descriptorFrame(frame: MonitorRect): Modifier = offset(frame.x.dp, frame.y.dp).size(frame.width.dp, frame.height.dp)

@@ -5,6 +5,8 @@ import com.opencapture.opencine.core.ISOValue
 import com.opencapture.opencine.core.SessionCloseReason
 import com.opencapture.opencine.core.SettingKey
 import com.opencapture.opencine.core.SettingValue
+import com.opencapture.opencine.vocabulary.ControlRefusal
+import com.opencapture.opencine.vocabulary.RecordBlock
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -38,6 +40,37 @@ import kotlinx.coroutines.test.advanceTimeBy
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SwiftCoreCameraSessionTest {
+    @Test
+    fun `record stop publishes native current stop before waiting for command mutex`() = runTest {
+        val bridge = FakeBridge()
+        val session = quietSession(bridge)
+        assertNull(session.focusRackConnectionOwner)
+        val connecting = async { session.connect() }
+        runCurrent()
+        assertNull(session.focusRackConnectionOwner)
+        bridge.listeners.single().onConnected("ZR", "NIKON ZR", "fixture")
+        connecting.await()
+        assertEquals(session.connectionOwner, session.focusRackConnectionOwner)
+        session.setRecording(true)
+        val entered = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        bridge.controlHandler = { _, _ ->
+            entered.countDown()
+            check(stopped.await(5, TimeUnit.SECONDS))
+            NikonNative.CONTROL_COMMAND_ACCEPTED
+        }
+        bridge.activeRackStopHandler = { stopped.countDown() }
+        val writing = async(Dispatchers.Default) { session.applyControl(CameraControl.ISO, "1600") }
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            session.setRecording(false)
+            writing.await()
+            assertTrue(bridge.activeRackStops > 0)
+        } finally { stopped.countDown() }
+        session.disconnect()
+        assertNull(session.focusRackConnectionOwner)
+    }
+
     @Test
     fun `wire separates legacy aperture ladder from actual descriptor choices`() {
         val base = listOf("result\taccepted", "captureSelector\tvideo", "iris\tf/2.8",
@@ -408,6 +441,63 @@ class SwiftCoreCameraSessionTest {
     }
 
     @Test
+    fun `a refused start says why and the next accepted start clears it`() = runTest {
+        val bridge = FakeBridge()
+        val session = SwiftCoreCameraSession("192.168.1.1", { _, _ -> }, bridge)
+        val connecting = async { session.connect() }
+        runCurrent()
+        bridge.listeners.single().onConnected("ZR", "NIKON ZR", "6001234")
+        connecting.await()
+        bridge.recordingResult = NikonNative.RECORDING_COMMAND_REJECTED
+        bridge.refusalWire = "stillWriting,cardFull"
+
+        val refused = assertFailsWith<CameraRecordingException.Refused> { session.setRecording(true) }
+
+        assertEquals(listOf(RecordBlock.STILL_WRITING, RecordBlock.CARD_FULL), refused.blocks)
+        assertEquals("Not recording: The card is full.", refused.message)
+        assertEquals(refused.blocks, session.recordRefusal)
+        assertEquals(CameraRecordingState.STANDBY, session.recordingState.value)
+
+        bridge.recordingResult = NikonNative.RECORDING_COMMAND_ACCEPTED
+        session.setRecording(true)
+        assertEquals(emptyList(), session.recordRefusal)
+    }
+
+    @Test
+    fun `a refused start without a reason stays a plain rejection`() = runTest {
+        val bridge = FakeBridge()
+        val session = SwiftCoreCameraSession("192.168.1.1", { _, _ -> }, bridge)
+        val connecting = async { session.connect() }
+        runCurrent()
+        bridge.listeners.single().onConnected("ZR", "NIKON ZR", "6001234")
+        connecting.await()
+        bridge.recordingResult = NikonNative.RECORDING_COMMAND_REJECTED
+        bridge.refusalWire = "none"
+
+        assertFailsWith<CameraRecordingException.CommandRejected> { session.setRecording(true) }
+        assertEquals(emptyList(), session.recordRefusal)
+    }
+
+    @Test
+    fun `capability scan is null while disconnected`() = runTest {
+        assertNull(SwiftCoreCameraSession("192.168.1.1").capabilityScan(recording = false))
+    }
+
+    @Test
+    fun `capability scan reaches this session's owner with the recording state`() = runTest {
+        val bridge = FakeBridge()
+        val session = quietSession(bridge)
+        val connecting = async { session.connect() }
+        runCurrent()
+        val owner = bridge.ptpIpConnects.single().connectionOwner
+        bridge.listeners.single().onConnected("ZR", "NIKON ZR", "6001234")
+        connecting.await()
+
+        assertEquals("OpenCine Nikon capability scan v1", session.capabilityScan(recording = true))
+        assertEquals(listOf(owner to true), bridge.capabilityScans)
+    }
+
+    @Test
     fun `every session-scoped facade call is addressed to this session's own owner`() = runTest {
         val bridge = FakeBridge()
         val session = quietSession(bridge)
@@ -450,6 +540,50 @@ class SwiftCoreCameraSessionTest {
             ),
             bridge.ownedCalls().map { it.first }.toSet(),
         )
+        assertEquals(setOf(owner), bridge.ownedCalls().map { it.second }.toSet())
+    }
+
+    @Test
+    fun `open capture answers decode into starts, refusals and the body's run state`() = runTest {
+        val bridge = FakeBridge()
+        val session = quietSession(bridge)
+        val connecting = async { session.connect() }
+        runCurrent()
+        val owner = bridge.ptpIpConnects.single().connectionOwner
+        bridge.listeners.single().onConnected("ZR", "NIKON ZR", "6001234")
+        connecting.await()
+
+        bridge.openCaptureStartAnswer = (90L shl 32) or 9L
+        assertEquals(
+            NikonOpenCaptureStart(NikonOpenCaptureSort.INTERVAL_TIMER, 9, 90),
+            session.startOpenCapture(NikonOpenCaptureSort.INTERVAL_TIMER),
+        )
+        bridge.openCaptureStartAnswer = -(0x10000L + 0x200F)
+        val refused =
+            assertFailsWith<NikonOpenCaptureRefusal> {
+                session.startOpenCapture(NikonOpenCaptureSort.FOCUS_SHIFT)
+            }
+        assertEquals(0x200F, refused.rawResponseCode)
+        bridge.openCaptureStartAnswer = -3L
+        assertNull(
+            assertFailsWith<NikonOpenCaptureRefusal> {
+                session.startOpenCapture(NikonOpenCaptureSort.FOCUS_SHIFT)
+            }.rawResponseCode,
+        )
+
+        session.stopOpenCapture()
+        bridge.openCaptureStopAnswer = 0x200F
+        assertEquals(
+            0x200F,
+            assertFailsWith<NikonOpenCaptureRefusal> { session.stopOpenCapture() }.rawResponseCode,
+        )
+
+        val info = session.openCaptureInfo(NikonOpenCaptureSort.FOCUS_SHIFT)
+        assertEquals(NikonOpenCaptureInfo(NikonSpecialShootingMode.FocusShift, 20, 0), info)
+        bridge.openCaptureInfoAnswer = null
+        assertNull(session.openCaptureInfo(NikonOpenCaptureSort.FOCUS_SHIFT))
+
+        assertEquals(listOf(1, 2, 2, 2, 2), bridge.openCaptureSorts)
         assertEquals(setOf(owner), bridge.ownedCalls().map { it.second }.toSet())
     }
 
@@ -539,6 +673,40 @@ class SwiftCoreCameraSessionTest {
 
         bridge.controlResult = NikonNative.CONTROL_COMMAND_TRANSPORT_FAILED
         assertControlFailure(session, CameraControlException.TransportFailed)
+
+        // The camera's own refusals carry the shared reason, so busy never reads as locked.
+        for ((result, refusal) in listOf(
+            NikonNative.CONTROL_COMMAND_REFUSED_BUSY to ControlRefusal.CAMERA_BUSY,
+            NikonNative.CONTROL_COMMAND_REFUSED_NOT_ALLOWED to ControlRefusal.NOT_ALLOWED_NOW,
+            NikonNative.CONTROL_COMMAND_REFUSED_CONTROL_LOCKED to ControlRefusal.CONTROL_LOCKED,
+            NikonNative.CONTROL_COMMAND_REFUSED_VALUE to ControlRefusal.VALUE_NOT_ACCEPTED,
+            NikonNative.CONTROL_COMMAND_REFUSED_UNSUPPORTED to ControlRefusal.NOT_SUPPORTED,
+            NikonNative.CONTROL_COMMAND_REFUSED_DIAL_OWNED to ControlRefusal.SET_ON_CAMERA_DIAL,
+        )) {
+            bridge.controlResult = result
+            assertControlFailure(session, CameraControlException.Refused(refusal))
+        }
+        assertEquals(ControlRefusal.NOT_APPLIED.detail, CameraControlException.ReadbackMismatch.message)
+    }
+
+    @Test
+    fun `remote mode hold reports the camera's refusal and its acceptance`() = runTest {
+        val bridge = FakeBridge()
+        val session = SwiftCoreCameraSession("192.168.1.1", { _, _ -> }, bridge)
+        assertFailsWith<CameraControlException.NotConnected> { session.holdRemoteMode() }
+        val connecting = async { session.connect() }
+        runCurrent()
+        bridge.listeners.single().onConnected("Z f", "NIKON Z f", "6001234")
+        connecting.await()
+
+        bridge.remoteModeResult = NikonNative.CONTROL_COMMAND_REFUSED_BUSY
+        assertEquals(
+            CameraControlException.Refused(ControlRefusal.CAMERA_BUSY),
+            assertFailsWith<CameraControlException.Refused> { session.holdRemoteMode() },
+        )
+        bridge.remoteModeResult = NikonNative.CONTROL_COMMAND_ACCEPTED
+        session.holdRemoteMode()
+        assertEquals(2, bridge.remoteModeHolds)
     }
 
     @Test
@@ -679,6 +847,35 @@ class SwiftCoreCameraSessionTest {
 
         assertEquals(listOf(CameraFocusPoint(3_024, 1_700)), bridge.focusRequests)
         assertEquals(1, bridge.focusResetRequests)
+    }
+
+    @Test
+    fun `every tap carries the operator's touch focus style, Auto until one is set`() = runTest {
+        val bridge = FakeBridge()
+        val session = connectedSession(bridge)
+
+        session.changeAfArea(CameraFocusPoint(10, 20))
+        session.setTouchFocusStyle(TouchFocusStyle.CINEMATIC)
+        session.changeAfArea(CameraFocusPoint(30, 40))
+        session.setTouchFocusStyle(TouchFocusStyle.INSTANT)
+        session.changeAfArea(CameraFocusPoint(50, 60))
+
+        assertEquals(
+            listOf(TouchFocusStyle.AUTO, TouchFocusStyle.CINEMATIC, TouchFocusStyle.INSTANT),
+            bridge.focusStyles,
+        )
+    }
+
+    @Test
+    fun `a focus pull names its own style without changing the operator's`() = runTest {
+        val bridge = FakeBridge()
+        val session = connectedSession(bridge)
+        session.setTouchFocusStyle(TouchFocusStyle.INSTANT)
+
+        session.changeAfArea(CameraFocusPoint(10, 20), TouchFocusStyle.CINEMATIC)
+        session.changeAfArea(CameraFocusPoint(30, 40))
+
+        assertEquals(listOf(TouchFocusStyle.CINEMATIC, TouchFocusStyle.INSTANT), bridge.focusStyles)
     }
 
     @Test
@@ -1155,6 +1352,10 @@ class SwiftCoreCameraSessionTest {
         assertEquals(
             listOf("1600", "3200"),
             session.cameraProperties.value.controlCapabilities.isoValues,
+        )
+        assertEquals(
+            listOf("50", "204800"),
+            session.cameraProperties.value.controlCapabilities.options(CameraControl.STILL_ISO),
         )
         assertEquals(
             listOf("f/2.8", "f/4"),
@@ -1808,6 +2009,7 @@ class SwiftCoreCameraSessionTest {
         val recordingRequests = mutableListOf<Pair<Long, Boolean>>()
         val controlRequests = mutableListOf<Pair<CameraControl, String>>()
         val focusRequests = mutableListOf<CameraFocusPoint>()
+        val focusStyles = mutableListOf<TouchFocusStyle>()
         var focusResetRequests = 0
         val disconnectOwners = mutableListOf<Long>()
         private val refreshLock = Any()
@@ -1824,7 +2026,14 @@ class SwiftCoreCameraSessionTest {
         var focusHandler: ((CameraFocusPoint) -> Int)? = null
         var roundTripMilliseconds: Double? = null
         var disconnects = 0
+        @Volatile var activeRackStopHandler: (() -> Unit)? = null
+        var activeRackStops = 0
 
+        override fun requestActiveFocusRackStop(connectionOwner: Long) {
+            owned("requestActiveFocusRackStop", connectionOwner)
+            activeRackStops += 1
+            activeRackStopHandler?.invoke()
+        }
         override fun connect(
             host: String,
             connectionOwner: Long,
@@ -1892,6 +2101,14 @@ class SwiftCoreCameraSessionTest {
             return null
         }
 
+        val capabilityScans = mutableListOf<Pair<Long, Boolean>>()
+
+        override fun capabilityScan(connectionOwner: Long, recording: Boolean): String {
+            owned("capabilityScan", connectionOwner)
+            capabilityScans += connectionOwner to recording
+            return "OpenCine Nikon capability scan v1"
+        }
+
         override fun refreshPropertySnapshot(
             connectionOwner: Long,
             request: Int,
@@ -1923,10 +2140,18 @@ class SwiftCoreCameraSessionTest {
 
         fun maximumRefreshConcurrency(): Int = synchronized(refreshLock) { maximumRefreshes }
 
+        @Volatile var recordingResult: Int = NikonNative.RECORDING_COMMAND_ACCEPTED
+        @Volatile var refusalWire: String? = null
+
         override fun setRecording(connectionOwner: Long, recording: Boolean): Int {
             owned("setRecording", connectionOwner)
             recordingRequests += connectionOwner to recording
-            return NikonNative.RECORDING_COMMAND_ACCEPTED
+            return recordingResult
+        }
+
+        override fun recordRefusal(connectionOwner: Long): String? {
+            owned("recordRefusal", connectionOwner)
+            return refusalWire
         }
 
         override fun latestRoundTripMilliseconds(connectionOwner: Long): Double? {
@@ -1964,14 +2189,50 @@ class SwiftCoreCameraSessionTest {
             return NikonNative.RECORDING_COMMAND_ACCEPTED
         }
 
+        var remoteModeResult = NikonNative.CONTROL_COMMAND_ACCEPTED
+        var remoteModeHolds = 0
+
+        override fun holdRemoteMode(connectionOwner: Long): Int {
+            owned("holdRemoteMode", connectionOwner)
+            remoteModeHolds += 1
+            return remoteModeResult
+        }
+
         override fun mfDrive(connectionOwner: Long, towardNear: Boolean, pulses: Int): Int {
             owned("mfDrive", connectionOwner)
             return 0
         }
 
-        override fun changeAfArea(connectionOwner: Long, point: CameraFocusPoint): Int {
+        var openCaptureStartAnswer: Long = 20L
+        var openCaptureStopAnswer: Int = 0
+        var openCaptureInfoAnswer: String? = "2 20 0"
+        val openCaptureSorts = mutableListOf<Int>()
+
+        override fun startOpenCapture(connectionOwner: Long, sort: Int): Long {
+            owned("startOpenCapture", connectionOwner)
+            synchronized(openCaptureSorts) { openCaptureSorts += sort }
+            return openCaptureStartAnswer
+        }
+
+        override fun stopOpenCapture(connectionOwner: Long): Int {
+            owned("stopOpenCapture", connectionOwner)
+            return openCaptureStopAnswer
+        }
+
+        override fun openCaptureInfo(connectionOwner: Long, sort: Int): String? {
+            owned("openCaptureInfo", connectionOwner)
+            synchronized(openCaptureSorts) { openCaptureSorts += sort }
+            return openCaptureInfoAnswer
+        }
+
+        override fun changeAfArea(
+            connectionOwner: Long, point: CameraFocusPoint, style: TouchFocusStyle,
+        ): Int {
             owned("changeAfArea", connectionOwner)
-            synchronized(focusRequests) { focusRequests += point }
+            synchronized(focusRequests) {
+                focusRequests += point
+                focusStyles += style
+            }
             return focusHandler?.invoke(point) ?: focusResult
         }
 
@@ -2123,6 +2384,7 @@ class SwiftCoreCameraSessionTest {
                 "codecSelection\tR3D NE",
                 "whiteBalanceTint\tNeutral",
                 "options.iso\t1600\u001F3200",
+                "options.stillIso\t50\u001F204800",
                 "options.shutter\t90°\u001F180°\u001F360°",
                 "options.iris\tf/2.8\u001Ff/4",
                 "options.whiteBalance\tSunny\u001F5600K",

@@ -218,10 +218,10 @@ public final class CameraSettingsPresetsModel {
             index = next ? list.startIndex : list.count - 1
         }
         guard list.indices.contains(index) else {
-            return next ? "Already at the last preset." : "Already at the first preset."
+            return next ? MonitorVoiceCopy.lastPreset : MonitorVoiceCopy.firstPreset
         }
         guard let result = await recall(list[index], admission: admission) else {
-            return "Preset recall is unavailable."
+            return MonitorVoiceCopy.recallUnavailable
         }
         return CameraSettingsPresetCopy.result(result)
     }

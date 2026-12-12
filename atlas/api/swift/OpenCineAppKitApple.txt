@@ -19,7 +19,9 @@ case LiveStreamCameraRelayEvent.listenFailed
 case LiveStreamCameraRelayEvent.lost
 case MonitorDeliveryPhotosSaver.SaveError.permissionDenied
 case MonitorDeliveryPhotosSaver.SaveError.saveFailed(Swift.String)
-case MonitorVoiceAction.lens
+case MonitorReferenceStore.Mode.blend
+case MonitorReferenceStore.Mode.blink
+case MonitorReferenceStore.Mode.split
 case MonitorVoiceAction.preset
 case MonitorVoiceAction.start
 case MonitorVoiceAction.stop
@@ -48,6 +50,7 @@ class MonitorLiveDisplayLayerView<App where App : MonitorLivePictureApp>: OpenCi
 class MonitorLiveFeedView<App where App : MonitorLivePictureApp>: OpenCineApple.MonitorPictureHost, CVarArg, CustomDebugStringConvertible, CustomStringConvertible, Equatable, Hashable
 class MonitorPlaybackAssistSession: MonitorPlaybackAssistService, Observable, Sendable
 class MonitorPlaybackLayerView.Coordinator: Sendable
+class MonitorReferenceStore: Observable, Sendable
 class MonitorRemoteShutter: Sendable
 class MonitorScreenWakeOwner: Sendable
 class MonitorVideoBackdropRenderer: Sendable
@@ -60,6 +63,7 @@ enum LiveStreamCameraError: Equatable, Error, Sendable
 enum LiveStreamCameraRelayEvent: Equatable, Hashable, Sendable
 enum MonitorDeliveryPhotosSaver.SaveError: Error, LocalizedError, Sendable
 enum MonitorDeliveryPhotosSaver: Sendable
+enum MonitorReferenceStore.Mode: CaseIterable, Equatable, Hashable, RawRepresentable
 enum MonitorVoiceAction: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable
 enum StationNetworkSetupView.Page: Equatable, Hashable
 enum WatcherJoinStatus: Equatable, Sendable
@@ -159,6 +163,8 @@ func MonitorPlaybackAssistSession.synchronize(item: OpenCineMedia.MonitorPlaybac
 func MonitorPlaybackLayerView.makeCoordinator() -> MonitorPlaybackLayerView.Coordinator
 func MonitorPlaybackLayerView.makeUIView(context: MonitorPlaybackLayerView.Context) -> OpenCineApple.MonitorPlaybackFeedHost
 func MonitorPlaybackLayerView.updateUIView(_: OpenCineApple.MonitorPlaybackFeedHost, context: MonitorPlaybackLayerView.Context) -> ()
+func MonitorReferenceStore.dismissFailure() -> ()
+func MonitorReferenceStore.save(arming: Swift.Bool, _: () async -> MonitorReferenceStill?) async -> ()
 func MonitorRemoteShutter.stop() -> ()
 func MonitorRemoteShutter.update(enabled: Swift.Bool, monitorPresented: Swift.Bool, liveViewFront: Swift.Bool, audioSessionAvailable: Swift.Bool) -> Swift.Bool
 func MonitorScreenWakeOwner.retire() -> ()
@@ -169,11 +175,11 @@ func MonitorVideoBackdropRenderer.isCurrent(_: MonitorVideoBackdropRenderer.Resu
 func MonitorVideoBackdropRenderer.render(owner: Foundation.UUID, canvasSize: CoreFoundation.CGSize, surroundRGB: Swift.UInt32, prepare: () -> [MonitorVideoBackdropSource]) async -> MonitorVideoBackdropRenderer.Result?
 func MonitorVoiceControl.disarm() -> ()
 func MonitorVoiceControl.toggle(target: OpenCineAppKit.VoiceControlTarget, execute: MonitorVoiceControl.Execute) -> ()
-func MonitorVoiceControl.toggle(target: OpenCineAppKit.VoiceControlTarget, supportsLens: Swift.Bool, execute: MonitorVoiceControl.Execute) -> ()
-func MonitorVoicePreferences.allows(_: OpenCineAppKit.VoiceCommand, supportsLens: Swift.Bool) -> Swift.Bool
-func MonitorVoicePreferences.availableActions(supportsLens: Swift.Bool) -> [MonitorVoiceAction]
+func MonitorVoiceLifecycle.body(content: MonitorVoiceLifecycle.Content) -> some SwiftUI.View
+func MonitorVoicePreferences.allows(_: OpenCineAppKit.VoiceCommand) -> Swift.Bool
 func MonitorVoicePreferences.isEnabled(_: MonitorVoiceAction) -> Swift.Bool
 func MonitorVoicePreferences.setEnabled(_: Swift.Bool, for: MonitorVoiceAction) -> ()
+func MonitorVoiceTool.pauseForSettings() -> ()
 func MonitorVoiceTool.toggle() -> ()
 func MonitorWatcherSource.join(endpoint: Network.NWEndpoint, hostName: Swift.String, passcode: Swift.String, watcherID: Swift.String, deviceName: Swift.String)<Decoder where Decoder : OpenCineApple.MonitorLiveVideoRuntime> -> ()
 func MonitorWatcherSource.leave()<Decoder where Decoder : OpenCineApple.MonitorLiveVideoRuntime> -> ()
@@ -208,6 +214,7 @@ func WatcherRelayViewer.openWatcherBrowse() -> ()
 func WatcherRelayViewer.retryWatcherPasscode(_: Swift.String) -> ()
 func WatcherRelayViewer.startWatcherBrowse() -> ()
 func WatcherRelayViewer.stopWatching() -> ()
+init CameraNetworkPairingView(pairing: OpenCineAppKit.CameraNetworkPairing, model: OpenCineAppKit.CamerasModel, brand: OpenCineAppKit.StationNetworkBrand, services: StationNetworkServices)
 init DiagnosticCamera(family: Swift.String, model: Swift.String, phase: Swift.String)
 init DiagnosticCenterRuntime(host: DiagnosticCenterRuntime.Host)
 init DiagnosticCenterRuntime.Host(product: Swift.String, subsystem: Swift.String, journal: OpenCineAppKit.DiagnosticJournal, redact: (Swift.String) -> Swift.String, isSafeNetwork: (Swift.String) -> Swift.Bool, incidents: () -> OpenCineAppKit.FeedIncidentRuntime, localNetwork: () -> Swift.String, currentCamera: () -> DiagnosticCamera?)
@@ -233,20 +240,21 @@ init MonitorLiveDisplayLayerView(_: AVFoundation.AVSampleBufferDisplayLayer)<App
 init MonitorLiveDisplayLayerView(coder: Foundation.NSCoder)<App where App : MonitorLivePictureApp>
 init MonitorLiveFeedView(coder: Foundation.NSCoder)<App where App : MonitorLivePictureApp>
 init MonitorLiveFeedView(frame: CoreFoundation.CGRect)<App where App : MonitorLivePictureApp>
-init MonitorLiveVideoRepresentable(decoder: App.Decoder, effects: OpenCineMedia.MonitorFrameEffects, assistMirror: Swift.Bool, flipVertical: Swift.Bool, pictureFlip: Swift.Bool, sampleBus: OpenCineApple.LiveFrameSampleBus, transfer: OpenCineMedia.MonitorTransfer?, feedUpscaler: OpenCineApple.MonitorUpscaler, hdrDisplay: Swift.Bool, qualification: (() -> OpenCineApple.MonitorNativeQualificationSnapshot?)?)<App where App : MonitorLivePictureApp>
-init MonitorLiveVideoView(decoder: App.Decoder, effects: OpenCineMedia.MonitorFrameEffects, sampleBus: OpenCineApple.LiveFrameSampleBus, transfer: OpenCineMedia.MonitorTransfer?, pictureFlip: Swift.Bool, hdrDisplay: Swift.Bool, qualification: (() -> OpenCineApple.MonitorNativeQualificationSnapshot?)?)<App where App : MonitorLivePictureApp>
+init MonitorLiveVideoRepresentable(decoder: App.Decoder, effects: OpenCineMedia.MonitorFrameEffects, assistMirror: Swift.Bool, flipVertical: Swift.Bool, pictureFlip: Swift.Bool, sampleBus: OpenCineApple.LiveFrameSampleBus, transfer: OpenCineMedia.MonitorTransfer?, feedUpscaler: OpenCineApple.MonitorUpscaler, hdrDisplay: Swift.Bool, qualification: (() -> OpenCineApple.MonitorNativeQualificationSnapshot?)?, onPictureMirror: ((Swift.Bool) -> Swift.Void)?)<App where App : MonitorLivePictureApp>
+init MonitorLiveVideoView(decoder: App.Decoder, effects: OpenCineMedia.MonitorFrameEffects, sampleBus: OpenCineApple.LiveFrameSampleBus, transfer: OpenCineMedia.MonitorTransfer?, pictureFlip: Swift.Bool, hdrDisplay: Swift.Bool, qualification: (() -> OpenCineApple.MonitorNativeQualificationSnapshot?)?, onPictureMirror: ((Swift.Bool) -> Swift.Void)?)<App where App : MonitorLivePictureApp>
 init MonitorPlaybackAssistSession(audioSession: OpenCineApple.MonitorPlaybackAudioSession, native: any OpenCineApple.MonitorPlaybackFrameSource, samples: OpenCineApple.LiveFrameSampleBus, projectEffects: (OpenCineMedia.MonitorFrameEffects) -> OpenCineMedia.MonitorFrameEffects, onTapFailure: (Swift.Int32) -> Swift.Void, onAudioFailure: (Swift.String) -> Swift.Void, audioOwnership: ((Swift.Bool) -> Swift.Void)?)
 init MonitorPlaybackAssistSession(native: any OpenCineApple.MonitorPlaybackFrameSource, samples: OpenCineApple.LiveFrameSampleBus, projectEffects: (OpenCineMedia.MonitorFrameEffects) -> OpenCineMedia.MonitorFrameEffects, onTapFailure: (Swift.Int32) -> Swift.Void, onAudioFailure: (Swift.String) -> Swift.Void)
 init MonitorPlaybackLayerView(player: AVFoundation.AVPlayer, session: OpenCineApple.MonitorPlaybackFeedSession, makeHost: () -> OpenCineApple.MonitorPlaybackFeedHost, qualificationItemToken: (() -> OpenCineMedia.MonitorPlaybackItemToken?)?, effects: OpenCineMedia.MonitorFrameEffects, transfer: OpenCineMedia.MonitorTransfer, sampleBus: OpenCineApple.LiveFrameSampleBus)
+init MonitorReferenceStill(image: CoreGraphics.CGImage, displayAspect: Swift.Double, orientation: UIKit.UIImage.Orientation)
+init MonitorReferenceStore(directory: Foundation.URL)
 init MonitorRemoteShutter(subsystem: Swift.String, category: Swift.String)
 init MonitorScreenWakeOwner(apply: (Swift.Bool) -> Swift.Void)
 init MonitorVideoBackdropConfiguration(source: Swift.ObjectIdentifier, generation: Swift.Int, effects: OpenCineMedia.MonitorFrameEffects, geometry: [CoreGraphics.CGFloat])
 init MonitorVideoBackdropRenderer(lookCurves: [OpenCineMedia.MonitorTransfer : [Swift.Double]], cacheEligibility: OpenCineApple.MonitorVideoBackdropRenderer.CacheEligibility, externalLookState: OpenCineApple.MonitorVideoBackdropRenderer.LookState?, clock: () -> Swift.UInt64, minimumInterval: () -> Swift.Double, operation: MonitorVideoBackdropRenderer.Operation?)
-init MonitorVoiceButton(control: MonitorVoiceControl, target: OpenCineAppKit.VoiceControlTarget?, execute: MonitorVoiceControl.Execute)
-init MonitorVoiceButton(control: MonitorVoiceControl, target: OpenCineAppKit.VoiceControlTarget?, supportsLens: Swift.Bool, execute: MonitorVoiceControl.Execute)
-init MonitorVoiceControl()
-init MonitorVoicePreferences(storage: Foundation.UserDefaults)
-init MonitorVoiceTool(control: MonitorVoiceControl, target: OpenCineAppKit.VoiceControlTarget?, supportsLens: Swift.Bool, execute: MonitorVoiceControl.Execute)
+init MonitorVoiceControl(preferences: MonitorVoicePreferences)
+init MonitorVoiceLifecycle(_: MonitorVoiceTool?, visible: Swift.Bool)
+init MonitorVoicePreferences(storage: Foundation.UserDefaults, key: Swift.String)
+init MonitorVoiceTool(control: MonitorVoiceControl, target: OpenCineAppKit.VoiceControlTarget?, settingsOpen: Swift.Bool, execute: MonitorVoiceControl.Execute)
 init MonitorWatcherSource(decoder: Decoder, samples: OpenCineApple.LiveFrameSampleBus, versionMismatchReason: Swift.String, journal: (Swift.String) -> Swift.Void, commandWire: ((Foundation.Data) -> Swift.Void)?, clock: OpenCineApple.MonitorHostClock?)<Decoder where Decoder : OpenCineApple.MonitorLiveVideoRuntime>
 init MultiviewCameraSettingsPanel(coordinator: OpenCineAppKit.MultiviewCoordinator<Link>, host: Host, initialSlot: Swift.Int, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, close: () -> Swift.Void)<Link, Host where Link : OpenCineCore.MultiviewMemberLink, Host : MultiviewScreenHost, Link.Camera : Swift.Sendable>
 init MultiviewScreen(coordinator: OpenCineAppKit.MultiviewCoordinator<Link>, host: Host, startsSession: Swift.Bool)<Link, Host where Link : OpenCineCore.MultiviewMemberLink, Host : MultiviewScreenHost, Link.Camera : Swift.Sendable>
@@ -277,6 +285,9 @@ let MonitorInspectorImageSource.Snapshot.transfer: OpenCineMedia.MonitorTransfer
 let MonitorLiveDisplayLayerView.ciFeed: MonitorLiveFeedView<App>
 let MonitorLiveVideoRepresentable.decoder: App.Decoder
 let MonitorLiveVideoView.decoder: App.Decoder
+let MonitorReferenceStill.displayAspect: Swift.Double
+let MonitorReferenceStill.image: CoreGraphics.CGImage
+let MonitorReferenceStill.orientation: UIKit.UIImage.Orientation
 let MonitorRemoteShutter.log: os.Logger
 let MonitorVideoBackdropRenderer.Result.isUnchanged: Swift.Bool
 let MonitorVideoBackdropRenderer.Result.snapshot: MonitorUI.MonitorBackdropSnapshot?
@@ -323,6 +334,7 @@ static var MonitorLivePictureApp.hdrDisplay: LiveHDRDisplay
 static var MonitorLivePictureApp.logSubsystem: Swift.String
 static var MonitorLivePictureApp.presentObserver: (() -> Swift.Void)?
 static var MonitorVoiceControl.supported: Swift.Bool
+struct CameraNetworkPairingView: Sendable, View
 struct DiagnosticCamera: Equatable, Sendable
 struct DiagnosticCenterRuntime.Host
 struct HDRChromeHost: Sendable, UIViewRepresentable, View
@@ -341,9 +353,10 @@ struct MonitorInspectorImageSource: Sendable
 struct MonitorLiveVideoRepresentable<App where App : MonitorLivePictureApp>: Sendable, UIViewRepresentable, View
 struct MonitorLiveVideoView<App where App : MonitorLivePictureApp>: Sendable, View
 struct MonitorPlaybackLayerView: Sendable, UIViewRepresentable, View
+struct MonitorReferenceStill: Sendable
 struct MonitorVideoBackdropConfiguration: Equatable
 struct MonitorVideoBackdropRenderer.Result
-struct MonitorVoiceButton: Sendable, View
+struct MonitorVoiceLifecycle: Sendable, ViewModifier
 struct MonitorVoiceTool: Sendable
 struct MultiviewCameraSettingsPanel<Link, Host where Link : OpenCineCore.MultiviewMemberLink, Host : MultiviewScreenHost, Link.Camera : Swift.Sendable>: Sendable, View
 struct MultiviewScreen<Link, Host where Link : OpenCineCore.MultiviewMemberLink, Host : MultiviewScreenHost, Link.Camera : Swift.Sendable>: Sendable, View
@@ -357,6 +370,7 @@ typealias MonitorVideoBackdropRenderer.Operation = (CoreFoundation.CGSize, [Moni
 typealias MonitorVideoBackdropSource = OpenCineApple.MonitorVideoBackdropSource
 typealias MonitorVoiceControl.Execute = (OpenCineAppKit.VoiceCommand, OpenCineAppKit.VoiceCommandPermit, OpenCineAppKit.VoiceControlTarget) async -> Swift.String
 typealias StationNetworkSetupView.Context = OpenCineAppKit.StationNetworkSetupContext
+var CameraNetworkPairingView.body: some SwiftUI.View
 var DiagnosticCamera.family: Swift.String
 var DiagnosticCamera.model: Swift.String
 var DiagnosticCamera.phase: Swift.String
@@ -440,6 +454,7 @@ var MonitorLiveVideoRepresentable.effects: OpenCineMedia.MonitorFrameEffects
 var MonitorLiveVideoRepresentable.feedUpscaler: OpenCineApple.MonitorUpscaler
 var MonitorLiveVideoRepresentable.flipVertical: Swift.Bool
 var MonitorLiveVideoRepresentable.hdrDisplay: Swift.Bool
+var MonitorLiveVideoRepresentable.onPictureMirror: ((Swift.Bool) -> Swift.Void)?
 var MonitorLiveVideoRepresentable.pictureFlip: Swift.Bool
 var MonitorLiveVideoRepresentable.qualification: (() -> OpenCineApple.MonitorNativeQualificationSnapshot?)?
 var MonitorLiveVideoRepresentable.sampleBus: OpenCineApple.LiveFrameSampleBus
@@ -448,11 +463,22 @@ var MonitorLiveVideoSource.effects: OpenCineMedia.MonitorFrameEffects
 var MonitorLiveVideoView.body: some SwiftUI.View
 var MonitorLiveVideoView.effects: OpenCineMedia.MonitorFrameEffects
 var MonitorLiveVideoView.hdrDisplay: Swift.Bool
+var MonitorLiveVideoView.onPictureMirror: ((Swift.Bool) -> Swift.Void)?
 var MonitorLiveVideoView.pictureFlip: Swift.Bool
 var MonitorLiveVideoView.qualification: (() -> OpenCineApple.MonitorNativeQualificationSnapshot?)?
 var MonitorLiveVideoView.sampleBus: OpenCineApple.LiveFrameSampleBus
 var MonitorLiveVideoView.transfer: OpenCineMedia.MonitorTransfer?
 var MonitorPlaybackAssistSession.audioLevels: OpenCineMedia.MonitorAudioMeterLevels?
+var MonitorReferenceStore.blend: Swift.Double
+var MonitorReferenceStore.blinkInterval: Swift.Double
+var MonitorReferenceStore.divider: Swift.Double
+var MonitorReferenceStore.failed: Swift.Bool
+var MonitorReferenceStore.mode: MonitorReferenceStore.Mode
+var MonitorReferenceStore.referenceOnRight: Swift.Bool
+var MonitorReferenceStore.saved: MonitorReferenceStill?
+var MonitorReferenceStore.saving: Swift.Bool
+var MonitorReferenceStore.splitOpacity: Swift.Double
+var MonitorReferenceStore.visible: Swift.Bool
 var MonitorRemoteShutter.isActive: Swift.Bool
 var MonitorRemoteShutter.onTrigger: (() -> Swift.Void)?
 var MonitorVideoBackdropConfiguration.effects: OpenCineMedia.MonitorFrameEffects
@@ -460,13 +486,11 @@ var MonitorVideoBackdropConfiguration.generation: Swift.Int
 var MonitorVideoBackdropConfiguration.geometry: [CoreGraphics.CGFloat]
 var MonitorVideoBackdropConfiguration.source: Swift.ObjectIdentifier
 var MonitorVoiceAction.id: Swift.String
-var MonitorVoiceButton.body: some SwiftUI.View
 var MonitorVoiceControl.armed: Swift.Bool
 var MonitorVoiceControl.listening: Swift.Bool
 var MonitorVoiceControl.message: Swift.String?
 var MonitorVoiceControl.recognizedPhrase: Swift.String?
 var MonitorVoiceTool.canToggle: Swift.Bool
-var MonitorVoiceTool.feedback: some SwiftUI.View
 var MonitorVoiceTool.isAvailable: Swift.Bool
 var MonitorWatcherSource.actionRevision: Swift.UInt64
 var MonitorWatcherSource.canControl: Swift.Bool

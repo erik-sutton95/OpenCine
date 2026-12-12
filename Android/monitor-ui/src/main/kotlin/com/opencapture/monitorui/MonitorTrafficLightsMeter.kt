@@ -18,6 +18,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.opencapture.opencine.media.ScopeChannelLight
+import com.opencapture.opencine.media.MonitorTrafficLightsDisplay
 import com.opencapture.opencine.media.ScopeTrafficLightsReading
 import kotlin.math.abs
 
@@ -74,7 +75,12 @@ object MonitorTrafficLightsGeometry {
 }
 
 @Composable
-fun MonitorTrafficLightsMeter(reading: ScopeTrafficLightsReading, modifier: Modifier = Modifier) {
+fun MonitorTrafficLightsMeter(
+    reading: ScopeTrafficLightsReading,
+    modifier: Modifier = Modifier,
+    /** Lamps, posts or both (the EXPO choice, #470). */
+    display: MonitorTrafficLightsDisplay = MonitorTrafficLightsDisplay.BOTH,
+) {
     val measurer = rememberTextMeasurer()
     Canvas(modifier.fillMaxSize()) {
         val ui = minOf(this.size.width / MonitorScopePanelSize.trafficLights.width, this.size.height / MonitorScopePanelSize.trafficLights.height)
@@ -98,7 +104,7 @@ fun MonitorTrafficLightsMeter(reading: ScopeTrafficLightsReading, modifier: Modi
         val channels = listOf(MeterRed to reading.red, MeterGreen to reading.green, MeterBlue to reading.blue)
         channels.forEachIndexed { i, pair ->
             val x = startX + i * (colW + gap)
-            drawGoalPost(x, top, colW, colH, pair.first, ui, pair.second)
+            drawGoalPost(x, top, colW, colH, pair.first, ui, pair.second, display)
         }
     }
 }
@@ -111,11 +117,17 @@ private fun DrawScope.drawGoalPost(
     color: Color,
     ui: Float,
     channel: ScopeChannelLight,
+    display: MonitorTrafficLightsDisplay,
 ) {
     val indicator = MonitorTrafficLightsGeometry.INDICATOR_SIZE * ui
     val postGap = MonitorTrafficLightsGeometry.POST_SPACING * ui
-    drawIndicator(x + colW / 2f, top + indicator / 2f, indicator, color, channel.clip, ui)
     val trackTop = top + indicator + postGap
+    if (display.showsLights) {
+        drawIndicator(x + colW / 2f, top + indicator / 2f, indicator, color, channel.clip, ui)
+        val crushY = trackTop + colH + postGap + indicator / 2f
+        drawIndicator(x + colW / 2f, crushY, indicator, color, channel.crush, ui)
+    }
+    if (!display.showsPosts) return
     val trackH = colH
     val centerH = maxOf(1f, ui * MonitorTrafficLightsGeometry.CENTER_LINE_FACTOR)
     val half = (trackH - centerH) / 2f
@@ -149,8 +161,6 @@ private fun DrawScope.drawGoalPost(
             Size(colW, barH),
         )
     }
-    val crushY = trackTop + trackH + postGap + indicator / 2f
-    drawIndicator(x + colW / 2f, crushY, indicator, color, channel.crush, ui)
 }
 
 private fun DrawScope.drawIndicator(cx: Float, cy: Float, size: Float, color: Color, hot: Boolean, ui: Float) {

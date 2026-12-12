@@ -16,6 +16,8 @@
         private let haptics: Bool
         private let takePhoto: () -> Void
         private let openMode: (() -> Void)?
+        private let pressSignal: Int
+        private let blockedReason: String?
         @State private var confirmOpen = false
         @State private var approved: MonitorControlModel.RecordEditor?
 
@@ -24,7 +26,9 @@
             photo: Bool = false,
             confirm: Bool = false, haptics: Bool = true,
             takePhoto: @escaping () -> Void = {},
-            openMode: (() -> Void)? = nil
+            openMode: (() -> Void)? = nil,
+            pressSignal: Int = 0,
+            blockedReason: String? = nil
         ) {
             self.control = control
             self.diameter = diameter
@@ -35,6 +39,8 @@
             self.haptics = haptics
             self.takePhoto = takePhoto
             self.openMode = openMode
+            self.pressSignal = pressSignal
+            self.blockedReason = blockedReason
         }
 
         private var editor: MonitorControlModel.RecordEditor? {
@@ -43,7 +49,8 @@
         private var policy: MonitorCapturePolicy {
             MonitorCapturePolicy(
                 enabled: enabled, busy: busy, pending: control.recordPending, photo: photo,
-                canRecord: editor != nil, recording: control.isRecording, offersMode: openMode != nil)
+                canRecord: editor != nil, recording: control.isRecording, offersMode: openMode != nil,
+                blockedReason: blockedReason)
         }
         private var interactive: Bool { policy.pressAdmitted }
         private var recording: Bool { control.isRecording == true }
@@ -60,6 +67,8 @@
                             }
                         }
                 )
+                // A Mac's right-click runs the hold action (the capture mode, where offered).
+                .monitorSecondaryClick { perform(policy.holdAction) }
                 .opacity(policy.opacity)
                 .sensoryFeedback(
                     haptics ? .impact(weight: .heavy) : .impact(flexibility: .solid, intensity: 0),
@@ -83,6 +92,9 @@
                     if let approved, !control.canCommitRecord(from: approved) { retireApproval() }
                 }
                 .onChange(of: enabled) { _, _ in retireApproval() }
+                // A press from elsewhere (a desktop window's record key) presses this button,
+                // with its admission and its confirmation.
+                .onChange(of: pressSignal) { _, _ in press() }
                 .onChange(of: photo) { _, _ in retireApproval() }
                 .accessibilityHidden(false)
                 .accessibilityLabel(policy.accessibilityLabel)

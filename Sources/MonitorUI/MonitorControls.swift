@@ -42,6 +42,7 @@
         private let wholeCaption: Bool
         private let value: Value
         @Environment(\.monitorHDRChromeGain) private var hdrGain
+        @Environment(\.monitorLargeScreen) private var largeScreen
         /// `wholeCaption` keeps the caption at its full width when the tile is offered less, so
         /// only the value scales (the status corner's tiles, `MonitorStatusCornerLayout`).
         public init(
@@ -54,7 +55,7 @@
             self.value = value()
         }
         public var body: some View {
-            let tablet = UIDevice.current.userInterfaceIdiom == .pad
+            let tablet = MonitorHostDevice.isLargeScreen(window: largeScreen)
             let valueSize = CGFloat(MonitorReadoutTypography.valueSize(tablet: tablet))
             let ink = active ? MonitorTheme.edrAccent(gain: hdrGain) : MonitorTheme.edrText(gain: hdrGain)
             let caption = active ? MonitorTheme.edrAccent(gain: hdrGain) : MonitorTheme.edrMuted(gain: hdrGain)

@@ -3,6 +3,7 @@ package com.opencapture.opencine.cameracontrols
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -39,7 +40,9 @@ import androidx.compose.ui.zIndex
 import com.opencapture.monitorui.LiveMonitorLayout
 import com.opencapture.monitorui.MonitorAssistTool
 import com.opencapture.monitorui.MonitorIcon
+import com.opencapture.monitorui.MonitorLiveSwitchTool
 import com.opencapture.monitorui.MonitorMaterial
+import com.opencapture.monitorui.MonitorPalette
 import com.opencapture.monitorui.MonitorRect
 import com.opencapture.monitorui.MonitorToolUsageState
 import com.opencapture.monitorui.PortraitZones
@@ -58,10 +61,12 @@ import com.opencapture.opencine.appkit.MonitorOperatorSessionModel
 import com.opencapture.opencine.appkit.MonitorVoiceTool
 import com.opencapture.opencine.appkit.rememberPhoneBatteryReadout
 import com.opencapture.opencine.core.LocalVPNFilter
+import com.opencapture.opencine.media.MonitorRotationOverride
 import com.opencapture.opencine.media.MonitorTransfer
 import com.opencapture.opencine.media.ScopeAssistBundle
 import com.opencapture.opencine.motion.LevelReading
 import com.opencapture.opencine.vocabulary.ControlHud
+import com.opencapture.opencine.vocabulary.NoticeSeverity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
@@ -108,10 +113,11 @@ public data class MonitorOperatorPictureNotice(public val title: String, public 
 
 /** How this source records. Photo mode releases through the native shutter slot. [confirmingChanged]
  * reports the record confirmation opening and closing, for record paths outside the monitor (a watch, a
- * hardware shutter) that stand down while it is up. */
+ * hardware shutter) that stand down while it is up. [blockedReason] is the camera's reason a start would
+ * fail now (a `RecordBlock` notice): it dims the record control without refusing the press. */
 public class MonitorOperatorRecordSource(public val photo: Boolean, public val confirm: Boolean,
     public val busy: Boolean, public val openMode: (() -> Unit)?,
-    public val confirmingChanged: (Boolean) -> Unit = {})
+    public val confirmingChanged: (Boolean) -> Unit = {}, public val blockedReason: String? = null)
 
 /**
  * Everything a source knows about its live monitor, read at the call site. Unknown values stay absent:
@@ -212,7 +218,8 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
     val boxes = remember { mutableStateMapOf<MonitorDisplaySection, MonitorRect>() }
     val chromeEdit = MonitorOperatorChromeEdit(host, session.editingMode, boxes)
     val bodyViews = MonitorOperatorBodyViews(focusDrive = views.focusDrive, dashboard = views.dashboard,
-        resetFocus = views.resetFocus, comparison = views.comparison, motionCluster = views.motionCluster,
+        resetFocus = views.resetFocus, comparison = views.comparison, reference = views.reference,
+        motionCluster = views.motionCluster, focusAccessory = views.focusAccessory,
         focusMarks = views.focusMarks, feedGestures = views.feedGestures, motion = views.motion, focusControls = { enabled ->
             source.exposure?.let { read ->
                 if (assist.evMeter && mode == MonitorDisplayMode.LIVE) {
@@ -246,21 +253,18 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
             MonitorDisplaySection.RAIL_SETTINGS, MonitorDisplaySection.RAIL_MEDIA, MonitorDisplaySection.RAIL_RECORD, null),
         mounted, host, session.editingMode, session.locked, { session.locked = it }, source.coverOpen,
         mode == MonitorDisplayMode.CLEAN, command, source.readOnly, source.picture.recovering, source.status,
-        listOfNotNull(MonitorOperatorPowerReading(false, phone.percent, phone.externalPower), source.cameraBattery),
-        source.capture, {}, {
+        listOfNotNull(MonitorOperatorPowerReading(false, phone.percent, phone.externalPower).takeIf { session.deviceBattery },
+            source.cameraBattery),
+        source.capture, {}, { voiceShortcut ->
             assists.voice?.pauseForSettings?.invoke()
+            if (voiceShortcut) session.requestVoiceSettings()
             source.settings()
         }, source.media,
         { session.cycle() }, index, session.modes.size,
         source.record.photo, source.record.confirm, !source.record.busy, onRecordConfirming = source.record.confirmingChanged,
         assist = assist, assists = assists.scopes,
-        palette = assists.palette, usage = assists.usage, setUsage = assists.setUsage, usageSeed = assists.usageSeed,
-        trailingTool = assists.voice?.let { voice ->
-            MonitorOperatorPaletteItem("voiceControl", "Voice control", "VOICE", tool = null, isOn = voice.armed,
-                toggle = voice.toggle, hasOptions = false,
-                glyph = { tint, decoration -> MonitorIcon(MonitorIcon.MIC, null, decoration, tint) },
-                accessibilityIdentifier = "monitor.voiceControl")
-        },
+        palette = assists.palette + operatorSwitchItems(session), usage = assists.usage, setUsage = assists.setUsage, usageSeed = assists.usageSeed,
+        voice = assists.voice,
         renderedTools = assists.rendered,
         signalOptions = assists.signalOptions, audioChannels = source.audio, aspect = aspect, focusResetFrame = layout.focusReset(views.motionCluster),
         cameraViews = bodyViews, chromeBoxes = boxes, audio = source.audioLevels,
@@ -272,6 +276,10 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
         scopePlacement = geometry.scopePlacement, scopeTransfer = assists.transfer,
         paletteFrameChanged = { paletteBounds = it }, transitionChanged = transitionChanged,
         statusHidden = session.zoomDialOpen,
+        focusAccessoryMounted = session.mounts(MonitorDisplaySection.FOCUS_ACCESSORY),
+        recordBlockedReason = source.record.blockedReason,
+        recordingBorder = session.recordingBorder,
+        holdsRotation = session.holdsRotation,
         picture = {
             CompositionLocalProvider(LocalMonitorOperatorChromeEdit provides chromeEdit) {
                 Box(Modifier.matchParentSize().then(if (command) Modifier.alpha(0f) else Modifier)) { picture() }
@@ -279,6 +287,33 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
         },
         cameraPanel = cameraPanel, photoRelease = photoRelease)
 }
+
+/**
+ * Touch AF and the rotation lock in the tray (#474), and the picture turn (#468): operator switches beside the
+ * view assists, lit while on, with no options. AF only where the app stores the Touch AF switch; ROT always,
+ * since an activity can hold its turn; TURN only where the app stores the rotation override, reading the held
+ * angle and stepping it on each tap. Swift twin: the switch items of `MonitorOperatorLiveBody.trayTools`.
+ */
+internal fun operatorSwitchItems(session: MonitorOperatorSessionModel): List<MonitorOperatorPaletteItem> =
+    MonitorLiveSwitchTool.offered(touchFocus = session.offersTouchFocusSwitch, rotationLock = true,
+        pictureTurn = session.offersFeedRotationSwitch).map { tool ->
+        when (tool) {
+            MonitorLiveSwitchTool.TOUCH_FOCUS -> MonitorOperatorPaletteItem(tool.id, tool.title, tool.chipLabel,
+                null, isOn = session.touchFocus, toggle = { session.touchFocus = !session.touchFocus },
+                hasOptions = false, glyph = { tint, modifier -> MonitorIcon(MonitorIcon.FOCUS, null, modifier, tint) },
+                accessibilityIdentifier = tool.accessibilityIdentifier)
+            MonitorLiveSwitchTool.ROTATION_LOCK -> MonitorOperatorPaletteItem(tool.id, tool.title, tool.chipLabel,
+                null, isOn = session.rotationLocked, toggle = { session.rotationLocked = !session.rotationLocked },
+                hasOptions = false, glyph = { tint, modifier -> MonitorIcon(MonitorIcon.SMARTPHONE, null, modifier, tint) },
+                accessibilityIdentifier = tool.accessibilityIdentifier)
+            MonitorLiveSwitchTool.PICTURE_TURN -> MonitorOperatorPaletteItem(tool.id, tool.title,
+                MonitorLiveSwitchTool.turnLabel(session.feedRotation), null,
+                isOn = session.feedRotation != MonitorRotationOverride.AUTO,
+                toggle = { session.feedRotation = session.feedRotation.next },
+                hasOptions = false, glyph = { tint, modifier -> MonitorIcon(MonitorIcon.ROTATE_CW, null, modifier, tint) },
+                accessibilityIdentifier = tool.accessibilityIdentifier)
+        }
+    }
 
 @Composable
 private fun OperatorWaitingPicture(frame: MonitorRect, control: MonitorControlModel, vpnActive: () -> Boolean): Unit {
@@ -324,12 +359,27 @@ private fun BoxScope.OperatorToast(note: String?, layout: LiveMonitorLayout, sta
     val parked by animateFloatAsState(y, tween(180), label = "toastY")
     var height by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    val tint = noteTint(NoticeSeverity.of(note))
+    val shape = RoundedCornerShape(50)
     Text(note, color = LiveDesign.text.copy(alpha = .92f), style = LiveType.ui(12f, FontWeight.SemiBold),
         modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { height = it.height }
             .offset { IntOffset(0, with(density) { parked.dp.roundToPx() } - height / 2) }
-            .clip(RoundedCornerShape(50)).monitorMaterial(MonitorMaterial.Compact, RoundedCornerShape(50))
+            .clip(shape).monitorMaterial(MonitorMaterial.Compact, shape)
+            .then(if (tint == null) Modifier else Modifier.background(tint.copy(alpha = .32f), shape)
+                .border(1.dp, tint.copy(alpha = .9f), shape))
             .padding(horizontal = 12.dp, vertical = 6.dp))
 }
+
+/**
+ * A refused setting reads amber and a start that failed or a take that stopped red, so the operator
+ * tells them apart without reading (Swift `MonitorOperatorLiveBanners.tint`).
+ */
+internal fun noteTint(severity: NoticeSeverity): Color? =
+    when (severity) {
+        NoticeSeverity.NEUTRAL -> null
+        NoticeSeverity.WARNING -> MonitorPalette.digitalCrop
+        NoticeSeverity.FAILURE -> MonitorPalette.recording
+    }
 
 private fun Modifier.frame(rect: MonitorRect): Modifier = offset(rect.x.dp, rect.y.dp).size(rect.width.dp, rect.height.dp)
 

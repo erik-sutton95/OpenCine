@@ -44,7 +44,7 @@ public class JdkRelaySocketFactory(
                 socket.tcpNoDelay = acceptedTcpNoDelay
                 Duplex(socket)
             }
-            override fun close(): Unit { runCatching { server.close() } }
+            override fun close(): Unit { val _ = runCatching { server.close() } }
         }
     }
     override suspend fun connect(host: String, port: Int, timeoutMillis: Int): RelayDuplex = withContext(dispatcher) {
@@ -65,6 +65,6 @@ public class JdkRelaySocketFactory(
         override suspend fun write(bytes: ByteArray): Unit = withContext(dispatcher) {
             socket.getOutputStream().apply { write(bytes); flush() }
         }
-        override fun close(): Unit { runCatching { socket.close() } }
+        override fun close(): Unit { val _ = runCatching { socket.close() } }
     }
 }

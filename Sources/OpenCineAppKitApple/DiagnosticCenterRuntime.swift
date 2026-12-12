@@ -98,6 +98,16 @@ public struct DiagnosticCamera: Equatable, Sendable {
             diagnosticsDirectory?.appendingPathComponent("exceptions.log")
         }
 
+        /// This build as the package is compiled: Debug, TestFlight or a store build. Only Debug and
+        /// TestFlight builds copy diagnostics on a screenshot.
+        static var buildEnvironment: ReliabilityEnvironment {
+            #if DEBUG
+                .apple(debug: true, verification: false)
+            #else
+                .apple(debug: false, verification: false)
+            #endif
+        }
+
         @MainActor
         public func install() {
             guard !installed else { return }
@@ -106,13 +116,15 @@ public struct DiagnosticCamera: Equatable, Sendable {
             DiagnosticExceptionHandler.install { [self] exception in
                 recordUncaught(exception)
             }
-            screenshotObserver = NotificationCenter.default.addObserver(
-                forName: UIApplication.userDidTakeScreenshotNotification,
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                DispatchQueue.main.async {
-                    self?.copyCompactSummaryForTestFlight()
+            if Self.buildEnvironment.copiesDiagnosticsOnScreenshot {
+                screenshotObserver = NotificationCenter.default.addObserver(
+                    forName: UIApplication.userDidTakeScreenshotNotification,
+                    object: nil,
+                    queue: .main
+                ) { [weak self] _ in
+                    DispatchQueue.main.async {
+                        self?.copyCompactSummaryForTestFlight()
+                    }
                 }
             }
             memoryObserver = NotificationCenter.default.addObserver(

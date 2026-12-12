@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 private class LiveViewEndedException(val generation: Long) :
     IllegalStateException("The native live-view pump ended.")
@@ -165,6 +167,8 @@ class SwiftCoreLiveFrameSource(
     private val onRecordingState: (Boolean?) -> Unit = {},
     /** Each accepted frame's header timecode, observed on the existing pump (no added demand). */
     private val onTimecode: (LiveFrameTimecode?) -> Unit = {},
+    /** Each accepted frame's remaining record time; `null` when the header does not carry it. */
+    private val onRemainingRecordTime: (Duration?) -> Unit = {},
     private val onCommandRoundTrip: () -> Unit = {},
     private val onStreamExhausted: () -> Unit = {},
     private val onFailurePhase: (String) -> Unit = {},
@@ -250,6 +254,11 @@ class SwiftCoreLiveFrameSource(
                         private var hasMeasuredYaw = false
                         private var headerHasRecordState = true
                         private var headerHasTimecode = true
+                        private var recordRemaining: Duration? = null
+
+                        override fun onRecordRemaining(milliseconds: Long) {
+                            recordRemaining = milliseconds.takeIf { it >= 0 }?.milliseconds
+                        }
 
                         override fun onLevelValidity(hasPitch: Boolean, hasYaw: Boolean) {
                             hasMeasuredPitch = hasPitch
@@ -498,6 +507,7 @@ class SwiftCoreLiveFrameSource(
                             val reportedTimecode = timecode?.takeIf { headerHasTimecode }
                             onRecordingState(recording)
                             onTimecode(reportedTimecode)
+                            onRemainingRecordTime(recordRemaining)
                             val audioLevels =
                                 if (hasAudioLevels) {
                                     LiveAudioMeterLevels(
@@ -544,6 +554,7 @@ class SwiftCoreLiveFrameSource(
                     releasePumpFromFlow(generation)
                     // No header is being read: a stopped pump never leaves a frozen counter.
                     onTimecode(null)
+                    onRemainingRecordTime(null)
                 }
             }
             .buffer(Channel.CONFLATED)
@@ -564,7 +575,7 @@ class SwiftCoreLiveFrameSource(
                     if (ends > maxConsecutiveRestarts) {
                         // Match iOS: after a few rapid LV deaths, escalate;
                         // leave the flow ended so the session can reconnect.
-                        runCatching { onStreamExhausted() }
+                        val _ = runCatching { onStreamExhausted() }
                         return@retryWhen false
                     }
                 }
@@ -607,7 +618,7 @@ class SwiftCoreLiveFrameSource(
                 // Last resort only: a failure the loop below does not catch is logged, never
                 // allowed to reach the default handler, which ends the process on Android.
                 val reportInsteadOfCrashing =
-                    CoroutineExceptionHandler { _, _ -> runCatching { onFailurePhase("liveViewFailed") } }
+                    CoroutineExceptionHandler { _, _ -> val _ = runCatching { onFailurePhase("liveViewFailed") } }
                 sharingScope.launch(reportInsteadOfCrashing) {
                     // The upstream is only collected while something downstream wants it, which is
                     // what `WhileSubscribed` bought before. `subscriptionCount` reproduces it
@@ -624,7 +635,7 @@ class SwiftCoreLiveFrameSource(
                             } catch (_: Throwable) {
                                 // A failed start (or any other pump failure) ends this stream only.
                                 // The loop stays alive so the next subscriber starts live view again.
-                                runCatching { onFailurePhase("liveViewFailed") }
+                                val _ = runCatching { onFailurePhase("liveViewFailed") }
                             }
                         }
                 }

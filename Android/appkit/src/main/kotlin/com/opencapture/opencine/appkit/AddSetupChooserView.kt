@@ -18,8 +18,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,7 +43,15 @@ public fun AddSetupChooserView(
 ) {
     @Composable fun option(value: AddSetupOption, modifier: Modifier) {
         Column(modifier.background(MonitorPalette.tile, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(value.title, color = MonitorPalette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(value.title, color = MonitorPalette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                value.badge?.let { badge ->
+                    Text(
+                        badge.uppercase(), color = MonitorPalette.accent, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp, modifier = Modifier.semantics { contentDescription = badge },
+                    )
+                }
+            }
             Text(value.detail, color = MonitorPalette.muted, fontSize = 12.5.sp, lineHeight = 17.sp)
             TextButton(onClick = { chooser.select(value.id, onSelect) }, enabled = value.enabled, colors = chooserButtonColors(),
                 modifier = Modifier.testTag("${chooser.identifierPrefix}.${value.id}")) {

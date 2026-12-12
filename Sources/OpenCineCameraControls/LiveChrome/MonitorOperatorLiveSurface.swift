@@ -153,17 +153,20 @@ public struct MonitorOperatorLiveStatus<Key: Hashable, Section: Hashable> {
 }
 
 /// How this source records. Photo mode releases through the native shutter view; a source
-/// without a local control binding forwards record to `external`.
+/// without a local control binding forwards record to `external`. `blockedReason` is the camera's
+/// reason a start would fail now (a `RecordBlock` notice): it dims the record control without
+/// refusing the press.
 @MainActor public struct MonitorOperatorRecordSource {
     public let photo: Bool
     public let confirm: Bool
     public let busy: Bool
     public let openMode: (() -> Void)?
     public let external: MonitorOperatorExternalRecordSource?
+    public let blockedReason: String?
     public init(photo: Bool, confirm: Bool, busy: Bool, openMode: (() -> Void)?,
-        external: MonitorOperatorExternalRecordSource?) {
+        external: MonitorOperatorExternalRecordSource?, blockedReason: String? = nil) {
         self.photo = photo; self.confirm = confirm; self.busy = busy
-        self.openMode = openMode; self.external = external
+        self.openMode = openMode; self.external = external; self.blockedReason = blockedReason
     }
 }
 
@@ -280,22 +283,58 @@ public struct MonitorOperatorLiveAudio {
     public let dashboard: AnyView?
     public let connection: AnyView?
     public let comparison: AnyView?
+    public let reference: MonitorReferenceControls?
     public let resetFocus: (() -> Void)?
     public let feedMarks: AnyView?
     public let feedGestures: AnyView?
     public let focusControls: AnyView?
     public let motion: MonitorOperatorMotionViews?
+    public let focusAccessory: MonitorOperatorFocusAccessoryViews?
     /// Why the picture is missing and how to recover it (a relay's refusal and retry), under
     /// the shared waiting plate while the first frame is awaited.
     public let waiting: AnyView?
     public init(focusDrive: AnyView? = nil, dashboard: AnyView? = nil, connection: AnyView? = nil,
-        comparison: AnyView? = nil, resetFocus: (() -> Void)? = nil,
+        comparison: AnyView? = nil, reference: MonitorReferenceControls? = nil, resetFocus: (() -> Void)? = nil,
         feedMarks: AnyView? = nil, feedGestures: AnyView? = nil, focusControls: AnyView? = nil,
-        motion: MonitorOperatorMotionViews? = nil, waiting: AnyView? = nil) {
+        motion: MonitorOperatorMotionViews? = nil, waiting: AnyView? = nil,
+        focusAccessory: MonitorOperatorFocusAccessoryViews? = nil) {
         self.focusDrive = focusDrive; self.dashboard = dashboard; self.connection = connection
-        self.comparison = comparison; self.resetFocus = resetFocus
+        self.comparison = comparison; self.reference = reference; self.resetFocus = resetFocus
         self.feedMarks = feedMarks; self.feedGestures = feedGestures; self.focusControls = focusControls
         self.motion = motion; self.waiting = waiting
+        self.focusAccessory = focusAccessory
+    }
+}
+
+/// An app's on-picture focus setup and transport. The common surface places it clear of the
+/// chrome, moves it like the gimbal window and hides it with the rest of the chrome: the Focus
+/// Panel display section decides whether it shows in Live and Clean, it steps aside while the zoom
+/// ruler is open, and the chrome editor and Command hide it. A running move is the exception: its
+/// transport stays on screen and takes touches in every view until the move ends.
+/// Kotlin twin: `MonitorOperatorFocusAccessoryViews`.
+@MainActor public struct MonitorOperatorFocusAccessoryViews {
+    /// The operator opened setup. It shows expanded only in Live, unlocked and with room for it.
+    public let isExpanded: Bool
+    /// A move is running: the compact transport stays reachable in every view (Clean without the
+    /// Focus Panel, Command, the zoom ruler, the chrome editor, connect-tap arming).
+    public let active: Bool
+    /// Setup content; it receives the height it may fill.
+    public let expanded: (CGFloat) -> AnyView
+    /// The transport strip; it keeps Pause and Stop reachable.
+    public let compact: AnyView
+    /// A finished drag's centre, normalized on the full canvas, for the orientation it was made in.
+    public let storePosition: (MonitorScopeStoredCenter, MonitorScopeCanvasSlot) -> Void
+    /// The saved landscape centre; nil rests the panel in the top trailing corner of the free picture.
+    public let position: MonitorScopeStoredCenter?
+    /// The saved portrait centre; nil rests the panel in the top trailing corner of the free picture.
+    public let positionPortrait: MonitorScopeStoredCenter?
+
+    public init(isExpanded: Bool, active: Bool, expanded: @escaping (CGFloat) -> AnyView, compact: AnyView,
+        storePosition: @escaping (MonitorScopeStoredCenter, MonitorScopeCanvasSlot) -> Void,
+        position: MonitorScopeStoredCenter? = nil, positionPortrait: MonitorScopeStoredCenter? = nil) {
+        self.isExpanded = isExpanded; self.active = active
+        self.expanded = expanded; self.compact = compact; self.storePosition = storePosition
+        self.position = position; self.positionPortrait = positionPortrait
     }
 }
 
@@ -415,9 +454,18 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     @State private var primarySizer = MonitorPortraitPrimarySizer()
     @State private var storageForm = 0
     @State private var expanded = false
+    @State private var referenceOptions = false
+    @State private var referenceDivider: MonitorReferenceDividerGeometry?
     @State private var lifecycle = MonitorInteractionLifecycle()
     @State private var captureState = MonitorOperatorCaptureState<Key, NativeIdentity>()
     @State private var compactTelemetryMinimumStatusTop: CGFloat = 0
+    @Environment(\.monitorDesktopCommands) private var desktopCommands
+    @Environment(\.monitorRotationLock) private var rotationLockHost
+    /// This monitor, as the desktop window knows it: a monitor leaving clears only its own actions.
+    @State private var desktopOwner = UUID()
+    /// Presses from a desktop window's record and display keys.
+    @State private var recordPress = 0
+    @State private var displayPress = 0
 
     init(host: Host, control: MonitorControlModel, session: MonitorOperatorSessionModel<Looks>,
         live: LiveMonitorLayout, source: MonitorOperatorLiveSource<Key, NativeIdentity>,
@@ -443,7 +491,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     }
     private var usesCompactTelemetry: Bool { layout.portrait && !layout.tablet }
     private var resolvedTelemetryMetrics: MonitorTelemetryMetrics {
-        telemetryMetrics ?? MonitorOperatorTelemetry<Host.Palette>.nativeMetrics
+        telemetryMetrics ?? (layout.tablet ? .tablet : .phone)
     }
     private var identity: MonitorOperatorLiveIdentity { facts.identity }
     private func current(_ value: MonitorOperatorLiveIdentity) -> Bool { source.identity() == value }
@@ -451,7 +499,10 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     private var assistSource: MonitorOperatorLiveAssistSource? { assists.scopes }
     private var stores: AssistPanelStores? { assists.scopes?.stores }
     private var editing: MonitorDisplayMode? { session.editingMode }
-    private var locked: Bool { session.locked }
+    /// A desktop window: the toolbar holds Settings and Media, a status row replaces the top strip.
+    private var desktop: Bool { layout.chrome == .desktop }
+    /// A desktop window has no interface lock.
+    private var locked: Bool { session.locked && !desktop }
     private var command: Bool { session.mode == .command }
     /// Command mode keeps no header, or storage and the link alone (`MonitorCommandHeader`): the
     /// dashboard's hero and tiles carry the record state, timecode and format (hardware pass 1.3).
@@ -465,7 +516,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     /// their drawers open from the top, beside them.
     private var cornerHoldsSetup: Bool {
         MonitorStatusCorner.holdsSetup(photo: photo, portrait: layout.portrait,
-            statusShown: mounts(.statusBar) && !command, valuesShown: mounts(.cameraValues))
+            statusShown: mounts(.statusBar) && !command && !desktop, valuesShown: mounts(.cameraValues))
     }
     private var cornerReadouts: [MonitorOperatorLiveReadout<Key, Section>] {
         facts.capture.cornerReadouts(holdsSetup: cornerHoldsSetup)
@@ -485,13 +536,49 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     private var voiceTool: MonitorToolItem? {
         guard let voice = assists.voice, voice.isAvailable else { return nil }
         let armed = voice.control.armed
-        return .init(id: "voiceControl", title: "VOICE", enabled: armed, hasOptions: false,
-            available: scenePhase == .active && voice.canToggle,
-            accessibilityLabel: armed ? "Disarm voice control" : "Arm voice control",
-            accessibilityValue: voice.control.listening ? "Listening" : armed ? "Preparing" : "Off",
+        let status = voice.control.listening ? MonitorVoiceCopy.listening : armed ? MonitorVoiceCopy.preparing : MonitorVoiceCopy.off
+        return .init(id: "voiceControl", title: "VOICE", enabled: armed, hasOptions: true,
+            available: scenePhase == .active && admitted,
+            accessibilityLabel: MonitorVoiceCopy.title, accessibilityValue: status,
             accessibilityIdentifier: "monitor.voiceControl")
     }
-    private var toolCount: Int { tools.count + (voiceTool == nil ? 0 : 1) }
+    private var trayTools: [MonitorToolItem] {
+        var items = tools.map { MonitorToolItem(id: $0.rawValue, title: $0.rawValue,
+            enabled: assist.isOn($0), hasOptions: $0.hasConfiguration || assists.signalOptions.offers($0),
+            accessibilityLabel: $0.title, badge: $0 == .guides ? GuidesAssist.chipBadge(assist) : nil) }
+        // Reference is a host-owned comparison, not a `MonitorAssistTool`: it joins the tray
+        // only when the app supplies it (docs/ui/README.md, Reference).
+        if let reference = cameraViews.reference {
+            items.append(.init(id: MonitorReferenceControls.toolID, title: MonitorReferenceCopy.chipLabel,
+                enabled: reference.isActive, hasOptions: true,
+                accessibilityLabel: MonitorReferenceCopy.title))
+        }
+        // Touch AF and the rotation lock (#474), the picture turn (#468): operator switches, lit
+        // while on, no options. TURN reads the held angle and steps it on each tap.
+        for tool in switchTools {
+            let on = switchIsOn(tool)
+            let turn = tool == .pictureTurn
+            items.append(.init(id: tool.id,
+                title: turn ? MonitorLiveSwitchTool.turnLabel(session.feedRotation) : tool.chipLabel,
+                enabled: on, hasOptions: false, accessibilityLabel: tool.title,
+                accessibilityValue: turn ? session.feedRotation.spokenValue : tool.spokenValue(on: on),
+                accessibilityIdentifier: tool.accessibilityIdentifier))
+        }
+        return items
+    }
+    /// AF where the app stores the Touch AF switch; ROT where the app holds the screen's rotation,
+    /// never in a desktop window; TURN where the app stores the picture's rotation override.
+    private var switchTools: [MonitorLiveSwitchTool] {
+        MonitorLiveSwitchTool.offered(touchFocus: session.offersTouchFocusSwitch,
+            rotationLock: rotationLockHost != nil && !desktop, pictureTurn: session.offersFeedRotationSwitch)
+    }
+    private func switchIsOn(_ tool: MonitorLiveSwitchTool) -> Bool {
+        switch tool {
+        case .touchFocus: session.touchFocus
+        case .rotationLock: session.rotationLocked
+        case .pictureTurn: session.feedRotation != .auto
+        }
+    }
     private var motionCovering: Bool { cameraViews.motion?.covering == true }
     private var captureSource: MonitorCaptureSourceIdentity {
         .init(camera: identity.camera, epoch: identity.epoch, monitor: identity.monitor,
@@ -502,7 +589,12 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     private var exposed: Bool { !covered && current(identity) }
     private var presentationAdmitted: Bool { exposed && !locked && editing == nil && session.interactive }
     private var admitted: Bool { presentationAdmitted && !readOnly }
-    private var transient: Bool { panel != nil || captureState.preview != nil || assist.configureTool != nil }
+    private var transient: Bool {
+        panel != nil || captureState.preview != nil || assist.configureTool != nil || referenceOptions
+    }
+    private var referenceOptionsPresented: Bool {
+        referenceOptions && presentationAdmitted && mounts(.toolBar) && cameraViews.reference != nil
+    }
     private var assistInspectorPresented: Bool {
         assist.configureTool != nil && presentationAdmitted && assistSource != nil && stores != nil
     }
@@ -525,10 +617,14 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             presentation: .init(visible: !covered || editing != nil, interactive: editing == nil && session.interactive,
                 dimmed: cameraViews.motion?.dimmed == true, transientControlsHidden: motionCovering,
                 pictureWaiting: facts.picture.waiting && !command,
-                statusMounted: mounts(.statusBar) && commandHeader != .hidden, powerMounted: mounts(.batteries) && !usesCompactTelemetry,
+                statusMounted: desktop || (mounts(.statusBar) && commandHeader != .hidden),
+                powerMounted: !desktop && mounts(.batteries) && !usesCompactTelemetry,
                 captureMounted: mounts(.cameraValues) && !command, captureHidden: captureHidden, captureInteractive: panel == nil || panel?.top == true,
                 locked: locked, popupInteractive: editing == nil && session.interactive, capturePresented: transient,
-                panelsRaised: motionCovering, recovering: facts.picture.recovering, statusInteractive: !assistInspectorPresented),
+                panelsRaised: motionCovering, recovering: facts.picture.recovering, statusInteractive: !assistInspectorPresented && !referenceOptionsPresented,
+                recordingBorder: session.recordingBorder),
+            // The border follows the header's record state: a relay viewer or demo forwards it.
+            recording: { source.status().recording.recording },
             picture: { picture().opacity(facts.picture.waiting || command ? 0 : 1).transaction { $0.animation = nil } },
             assists: { feedMarks.opacity(facts.picture.waiting ? 0 : 1) },
             signal: {
@@ -543,7 +639,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                     }
                 }
             },
-            status: { statusChrome.monitorHiddenWhileZoom(zoomRulerOpen) }, power: { powerChrome }, capture: { captureChrome },
+            status: { statusSlot }, power: { powerChrome }, capture: { captureChrome },
             system: { systemChrome }, tools: {
                 // Keep the palette's zIndex in the screen's chrome stack, above capture values.
                 // A layout container here would trap it below the later capture slot.
@@ -553,15 +649,16 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             cover: { EmptyView() }, recovery: { EmptyView() })
             .environment(host).environment(\.interfaceLocked, locked)
             .coordinateSpace(name: ChromeEditSpace.name).coordinateSpace(name: LiveCanvasSpace.name)
-            .overlay {
-                if mounts(.toolBar), !command, let voice = assists.voice, voice.isAvailable {
-                    voice.feedback
-                        .padding(.top, 52).padding(.trailing, 8)
-                        .frame(width: layout.picture.width, height: layout.picture.height, alignment: .topTrailing)
-                        .position(x: layout.picture.midX, y: layout.picture.midY)
-                        .allowsHitTesting(false)
-                }
-            }
+            .modifier(MonitorVoiceLifecycle(assists.voice, visible: mounts(.toolBar) && !command && editing == nil
+                && !assistInspectorPresented && !referenceOptionsPresented && !motionCovering))
+            .onPreferenceChange(MonitorReferenceDividerGeometryKey.self) { referenceDivider = $0 }
+            // The scroll wheel on the camera values in a Mac window; nothing on a phone or tablet.
+            // Not while the motion panel covers or dims the chrome, where clicks are blocked too.
+            .modifier(MonitorOperatorCaptureWheel(inputs: captureInputs, control: control, state: captureState,
+                enabled: presentationAdmitted && mounts(.cameraValues) && !command && !motionCovering
+                    && cameraViews.motion?.dimmed != true,
+                commandEnabled: !readOnly,
+                currentSource: { current(identity) }))
             .overlayPreferenceValue(ChromeEditSectionBoundsKey<Section>.self) { boxes in
                 if let editing {
                     ChromeEditBadges<Host>(mode: editing, boxes: boxes, viewport: CGSize(width: layout.viewport.width, height: layout.viewport.height))
@@ -578,28 +675,86 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                         .offset(y: layout.portrait ? 0 : layout.assists.y - 18)
                 }
             }
+            .overlay(alignment: .topLeading) { focusAccessoryChrome }
             .onChange(of: context, initial: true) { _, value in apply(lifecycle.update(value)) }
-            // The interface lock also holds the screen's rotation (an inverted rig stays put).
-            .monitorHoldsRotation(locked: locked)
+            // No lock button in a desktop window, so nothing may stay locked there.
+            .onChange(of: session.locked, initial: true) { _, isLocked in
+                if desktop, isLocked { session.locked = false }
+            }
+            // The rotation lock holds the screen's turn on its own (#474); the interface lock holds
+            // it too (an inverted rig stays put). A desktop window never holds.
+            .monitorHoldsRotation(locked: !desktop && session.holdsRotation)
             .onChange(of: identity) { _, _ in
                 captureState.retire(); captureState.frames = [:]; dismiss(); session.finishEditing()
+                referenceOptions = false
             }
             .onChange(of: motionCovering) { _, covering in if covering { expanded = false } }
             // The dashboard replaces the picture: no popup or inspector survives entering it.
-            .onChange(of: command) { _, command in if command { dismiss(); assist.configureTool = nil } }
+            .onChange(of: command) { _, command in
+                if command { dismiss(); assist.configureTool = nil; referenceOptions = false }
+            }
+            .onChange(of: cameraViews.reference != nil) { _, available in
+                if !available { referenceOptions = false }
+            }
             .onChange(of: photo) { _, photo in if photo, assist.configureTool == .audioMeters { assist.configureTool = nil } }
             // A curve tool's inspector closes when the source curve becomes unknown.
             .onChange(of: assist.sourceCurveKnown) { _, _ in
                 if let tool = assist.configureTool, !assist.offers(tool) { assist.configureTool = nil }
             }
-            .onDisappear { apply(lifecycle.close()); assist.liveCovered = false }
+            .onDisappear { apply(lifecycle.close()); assist.liveCovered = false; unregisterDesktopCommands() }
+            // Again on every appearance (a cover over the monitor took it off screen) and change.
+            .onAppear { registerDesktopCommands() }
+            .onChange(of: desktopRegistration) { _, _ in registerDesktopCommands() }
+            .onChange(of: recordPress) { _, _ in
+                // The capture button presses itself (`pressSignal`); an external recorder is asked here.
+                if !photo, let external = facts.record.external, admitted, recordEnabled { external.request() }
+            }
+            .onChange(of: displayPress) { _, _ in if exposed && !locked { session.cycle() } }
+    }
+
+    /// What the desktop window's toolbar and keys run changes with these.
+    private struct DesktopRegistration: Equatable {
+        let desktop: Bool
+        let identity: MonitorOperatorLiveIdentity
+        let borrowed: Bool
+        let photo: Bool
+        let showsTimecode: Bool
+    }
+    private var desktopRegistration: DesktopRegistration {
+        .init(desktop: desktop && desktopCommands != nil, identity: identity, borrowed: facts.borrowed,
+            photo: photo, showsTimecode: status.showsTimecode)
+    }
+    private var openSettings: () -> Void {
+        let voice = assists.voice, settings = source.settings
+        return {
+            voice?.pauseForSettings()
+            settings()
+        }
+    }
+    /// Registers Settings, Media, record, the display overlays and the take with a desktop window.
+    private func registerDesktopCommands() {
+        guard desktop, let sink = desktopCommands else { return }
+        let source = source, control = control
+        let recordPress = $recordPress, displayPress = $displayPress
+        let liveClock = status.liveClock, showsTimecode = status.showsTimecode
+        sink.register(desktopOwner, openSettings, facts.borrowed ? nil : { source.media() },
+            photo ? nil : { recordPress.wrappedValue += 1 }, { displayPress.wrappedValue += 1 },
+            {
+                // Recording nil while the body's state is unknown: the toolbar then claims nothing.
+                let timecode = showsTimecode ? (liveClock?() ?? source.status().recording.timecode) : nil
+                return (control.isRecording, timecode)
+            })
+        sink.applyMonitorLook(media: photo ? .image : .film)
+    }
+    private func unregisterDesktopCommands() {
+        desktopCommands?.unregister(desktopOwner)
     }
 
     private func apply(_ transition: MonitorInteractionTransition) {
         if transition.retireReadout { captureState.retire() }
         if transition.cameraReplaced { storageForm = 0 }
         if transition.collapseAssists { expanded = false }
-        if transition.dismissTransients { dismiss(); assist.configureTool = nil }
+        if transition.dismissTransients { dismiss(); assist.configureTool = nil; referenceOptions = false }
         assist.liveCovered = covered && editing == nil
     }
 
@@ -612,6 +767,68 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         }
     }
 
+    @ViewBuilder private var statusSlot: some View {
+        if desktop { desktopStatusRow } else { statusChrome.monitorHiddenWhileZoom(zoomRulerOpen) }
+    }
+    /// The desktop status row: the same values as the top strip and the gauges, in one row under
+    /// the title bar. Format, colour and mode chips open what their header readouts open.
+    private var desktopStatus: MonitorDesktopStatus {
+        let battery = facts.cameraBattery.map {
+            MonitorDesktopStatus.Battery(percent: $0.percent, bars: $0.bars, barCount: $0.barCount,
+                warning: $0.warning, exhausted: $0.exhausted, charging: $0.charging, externalPower: $0.externalPower)
+        }
+        return .from(fps: status.fps, signalBars: status.signalBars, battery: battery,
+            storage: status.storage?.value, format: status.format.map(\.value),
+            logProfile: status.color?.value, mode: status.mode?.value)
+    }
+    private func desktopReadout(_ kind: MonitorDesktopStatus.Chip.Kind) -> MonitorOperatorLiveReadout<Key, Section>? {
+        switch kind {
+        case .format: status.format.first
+        case .logProfile: status.color
+        case .mode: status.mode
+        case .link, .battery, .card: nil
+        }
+    }
+    private var desktopStatusRow: some View {
+        MonitorDesktopStatusRow(status: desktopStatus, audio: facts.audio?.levels) { chip in
+            if let readout = desktopReadout(chip.kind) {
+                MonitorOperatorCaptureHeaderReadout(inputs: captureInputs, control: control, state: captureState,
+                    source: captureSource, readout: readout, enabled: presentationAdmitted, commandEnabled: !readOnly,
+                    currentSource: { current(identity) }, coordinateSpace: ChromeEditSpace.name,
+                    expandsHeight: false) { MonitorDesktopStatusChip(chip: chip) }
+                    .background(frameReader(readout.id))
+            } else {
+                MonitorDesktopStatusChip(chip: chip)
+            }
+        } leading: {
+            // A camera lent from Multiview returns there from the row's leading end.
+            if let returnToStage = source.returnToStage {
+                Button { if exposed { returnToStage() } } label: {
+                    MonitorIcon.layoutGrid.frame(width: 14, height: 14).foregroundStyle(MonitorTheme.text)
+                        .frame(width: 28, height: 22)
+                        .background(MonitorTheme.raised, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .buttonStyle(.plain).accessibilityLabel("Return to Multiview")
+                .accessibilityIdentifier("monitor.system.multicamReturn")
+            }
+        }
+        .frame(width: CGFloat(layout.status.width))
+    }
+    /// A desktop window's take: STBY or REC and the timecode at the picture's top trailing corner,
+    /// the phone's landscape readout. What the camera does not report is left out; command mode's
+    /// dashboard carries the take itself.
+    @ViewBuilder private var desktopTake: some View {
+        let take = layout.take
+        if mounts(.statusBar), !command, status.showsRecording || status.showsTimecode, take.width > 1 {
+            MonitorTakeReadout(layout: layout, status: status.recording, showsRecording: status.showsRecording,
+                showsTimecode: status.showsTimecode, clock: status.liveClock, omitsUnknown: true)
+                .padding(.trailing, FieldMonitorLayout.takeTrailingInset)
+                .frame(width: take.width, height: take.height, alignment: .trailing)
+                .position(x: take.midX, y: take.midY)
+                .allowsHitTesting(false)
+                .monitorHiddenWhileZoom(zoomRulerOpen)
+        }
+    }
     private var statusChrome: some View {
             let modeShown = !layout.portrait && layout.viewport.width >= 800 && !command ? status.mode : nil
             let plan = MonitorHeaderReadoutPolicy.plan(
@@ -782,7 +999,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     private func telemetry(horizontal: Bool, showsLink: Bool, showsPower: Bool) -> some View {
         MonitorOperatorTelemetry<Host.Palette>(fps: status.fps, signalBars: status.signalBars,
             camera: facts.cameraBattery, horizontal: horizontal, showsLink: showsLink, showsPower: showsPower,
-            metrics: resolvedTelemetryMetrics)
+            showsDevice: session.deviceBattery, metrics: resolvedTelemetryMetrics)
             .modifier(DescriptorEditable<Host>(section: status.fpsSection, mode: editing))
     }
     private var compactTelemetry: some View {
@@ -840,7 +1057,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         let index = modes.firstIndex(of: session.mode)
         return MonitorSystemControls(layout: layout, visibility: .init(lock: source.returnToStage != nil || mounts(.lockButton),
             settings: mounts(.railSettings), media: mounts(.railMedia), record: mounts(.railRecord), display: true)
-            .resolved(locked: locked, recording: control.isRecording, borrowed: facts.borrowed),
+            .resolved(locked: locked, recording: control.isRecording, borrowed: facts.borrowed, chrome: layout.chrome),
             capturePresented: transient, visible: !motionCovering, interactive: editing == nil,
             navigationHidden: captureState.preview != nil || (panel != nil && !layout.portrait)) {
             if let returnToStage = source.returnToStage {
@@ -853,7 +1070,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             } else {
                 MonitorLockButton(locked: lockBinding, side: layout.lock.width)
             }
-        } settings: { systemButton(.settings, "Open Operator Setup", "monitor.system.settings", .railSettings, layout.settings, source.settings)
+        } settings: { systemButton(.settings, "Open Operator Setup", "monitor.system.settings", .railSettings, layout.settings, openSettings)
         } media: { systemButton(photo ? .image : .film, "Open Media", "monitor.system.media", .railMedia, layout.media, source.media)
         } record: {
             Group {
@@ -861,7 +1078,8 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 else if let external = facts.record.external { externalRecordButton(external) }
                 else { MonitorCaptureButton(control: control, diameter: layout.record.width, enabled: admitted, busy: !recordEnabled,
                     confirm: facts.record.confirm, haptics: host.hapticsEnabled,
-                    openMode: facts.record.openMode.map { action in { if admitted && recordEnabled { action() } } }) }
+                    openMode: facts.record.openMode.map { action in { if admitted && recordEnabled { action() } } },
+                    pressSignal: recordPress, blockedReason: facts.record.blockedReason) }
             }.modifier(ChromeEditableModifier<Host>(section: .railRecord, mode: editing))
         } display: {
             MonitorDisplayButton(selectedIndex: index, modeCount: modes.count,
@@ -890,11 +1108,21 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     @ViewBuilder private var toolsChrome: some View {
         ZStack(alignment: .topLeading) {
             if let gestures = cameraViews.feedGestures { gestures.allowsHitTesting(presentationAdmitted) }
+            // Above the picture gestures: only the divider's band takes the touch.
+            if presentationAdmitted, !command, panel == nil, !assistInspectorPresented,
+                !referenceOptionsPresented, let handle = referenceDividerHandle
+            {
+                handle.zIndex(1)
+            }
             if !command { scopes }
             if let focus = cameraViews.focusControls { focus.allowsHitTesting(admitted).zIndex(4) }
             if !command { instruments }
             MonitorOperatorLiveBanners<Host.Palette>(layout: live, camera: identity.camera,
-                recovering: facts.picture.reconnecting, note: source.note, showsStatus: mounts(.statusBar))
+                recovering: facts.picture.reconnecting, note: source.note,
+                voiceNote: assists.voice?.control.message ?? assists.voice?.control.recognizedPhrase,
+                showsStatus: mounts(.statusBar))
+            // A desktop window: the take across the picture's top, where a phone shows it.
+            if desktop { desktopTake }
             if let motion = cameraViews.motion { motion.controls.allowsHitTesting(admitted && !transient) }
             if command, let dashboard = cameraViews.dashboard {
                 let frame = MonitorCommandDashboardLayout.frame(layout: layout,
@@ -903,7 +1131,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                     .position(x: frame.midX, y: frame.midY).allowsHitTesting(admitted)
             }
             // Hidden under the lock like focus reset (pre-shared Z Android hid the MF strip there).
-            if !command, !locked, let drive = cameraViews.focusDrive {
+            if !command, !locked, cameraViews.focusAccessory == nil, let drive = cameraViews.focusDrive {
                 drive.frame(height: min(280, layout.viewport.height * 0.55))
                     .position(x: max(layout.picture.x + 30, layout.record.x - 34), y: layout.picture.midY).allowsHitTesting(admitted)
             }
@@ -925,31 +1153,87 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             }
         }
         if mounts(.toolBar), !command {
-            let voice = voiceTool
-            let (metrics, frame) = MonitorAssistPaletteLayout.fieldMonitor(layout, toolCount: toolCount, safeTop: safeArea.top)
-            MonitorAssistPalette(tools: tools.map { .init(id: $0.rawValue, title: $0.rawValue,
-                enabled: assist.isOn($0), hasOptions: $0.hasConfiguration || assists.signalOptions.offers($0),
-                accessibilityLabel: $0.title) }, layout: metrics, trailingTool: voice,
+            let items = trayTools, voice = voiceTool
+            let (metrics, frame) = MonitorAssistPaletteLayout.fieldMonitor(
+                layout, toolCount: items.count + (voice == nil ? 0 : 1), safeTop: safeArea.top)
+            MonitorAssistPalette(tools: items, layout: metrics, trailingTool: voice,
                 usageSeed: assists.usageSeed, usage: assists.usage, expanded: $expanded,
-                onToggle: { id in
-                    if id == voice?.id {
-                        if admitted, scenePhase == .active { assists.voice?.toggle() }
-                        return
-                    }
-                    if presentationAdmitted, let tool = tools.first(where: { $0.rawValue == id }) {
-                        assistSource?.haptics.selection()
-                        if presentationAdmitted { assists.toggle(tool) }
-                    }
-                }, onOptions: openOptions) { id in
-                    if id == voice?.id { Image(systemName: voice?.enabled == true ? "mic.fill" : "mic") }
-                    else if let tool = tools.first(where: { $0.rawValue == id })?.sharedTool { MonitorAssistToolGlyph(tool: tool, size: nil) }
+                onToggle: toggleTrayTool, onOptions: openOptions) { id in
+                    if let tool = tools.first(where: { $0.rawValue == id })?.sharedTool { MonitorAssistToolGlyph(tool: tool, size: nil) }
+                    else if id == voice?.id { MonitorIcon.mic }
+                    else if id == MonitorReferenceControls.toolID { MonitorIcon.layers }
+                    else if id == MonitorLiveSwitchTool.touchFocus.id { MonitorIcon.focus }
+                    else if id == MonitorLiveSwitchTool.rotationLock.id { MonitorIcon.smartphone }
+                    else if id == MonitorLiveSwitchTool.pictureTurn.id { MonitorIcon.rotateCw }
                     else { MonitorIcon.image }
                 }.modifier(ChromeEditableModifier<Host>(section: .toolBar, mode: editing))
                 .opacity(locked ? 0.4 : 1).allowsHitTesting(!locked).position(x: frame.midX, y: frame.midY).zIndex(6)
         }
     }
+    /// The split divider's drag target, while the comparison is shown in Split and drawn.
+    private var referenceDividerHandle: AnyView? {
+        guard let geometry = referenceDivider, let reference = cameraViews.reference,
+            reference.allowsDividerInteraction
+        else { return nil }
+        return AnyView(MonitorReferenceDividerHandle(store: reference.store, geometry: geometry))
+    }
+    private func toggleTrayTool(_ id: String) {
+        guard presentationAdmitted else { return }
+        if id == voiceTool?.id {
+            if admitted, scenePhase == .active { assists.voice?.toggle() }
+        } else if id == MonitorReferenceControls.toolID, let reference = cameraViews.reference {
+            assistSource?.haptics.selection()
+            reference.tap { openOptions(id) }
+        } else if let tool = MonitorLiveSwitchTool(id: id), switchTools.contains(tool) {
+            assistSource?.haptics.selection()
+            switch tool {
+            case .touchFocus: session.touchFocus.toggle()
+            case .rotationLock: session.rotationLocked.toggle()
+            case .pictureTurn: session.feedRotation = session.feedRotation.next
+            }
+        } else if let tool = tools.first(where: { $0.rawValue == id }) {
+            assistSource?.haptics.selection()
+            if presentationAdmitted { assists.toggle(tool) }
+        }
+    }
+
+    /// The Focus Panel as the operator arranged it: Live or Clean per its display section, with
+    /// no chrome editor open. A running move shows its transport outside these rules too.
+    private var focusAccessoryArranged: Bool {
+        !command && editing == nil && session.mounts(.focusAccessory)
+    }
+    private var focusAccessoryLayout: MonitorFocusAccessoryLayout? {
+        guard exposed, let accessory = cameraViews.focusAccessory,
+            accessory.active || focusAccessoryArranged else { return nil }
+        let slot = MonitorScopeCanvasSlot.forSize(width: layout.viewport.width, height: layout.viewport.height)
+        return .init(layout: layout, safeArea: safeArea,
+            expanded: accessory.isExpanded && focusAccessoryArranged && session.mode == .live && !locked,
+            metrics: LiveChromeMetrics.focusAccessory,
+            stored: slot == .portrait ? accessory.positionPortrait : accessory.position)
+    }
+    @ViewBuilder private var focusAccessoryChrome: some View {
+        if let accessory = cameraViews.focusAccessory, let placement = focusAccessoryLayout,
+            placement.frame.width > 0, placement.frame.height > 0 {
+            MonitorFocusAccessoryFrame(accessory: accessory, placement: placement, movable: !locked,
+                acceptsTouches: session.interactive || accessory.active)
+                .monitorHiddenWhileZoom(zoomRulerOpen && !accessory.active)
+        }
+    }
     private func openOptions(_ id: String) {
-        guard presentationAdmitted, let tool = tools.first(where: { $0.rawValue == id }) else { return }
+        guard presentationAdmitted else { return }
+        if id == voiceTool?.id {
+            guard admitted, scenePhase == .active else { return }
+            session.requestVoiceSettings()
+            openSettings()
+            return
+        }
+        if id == MonitorReferenceControls.toolID, cameraViews.reference != nil {
+            dismiss()
+            assist.configureTool = nil
+            referenceOptions = true
+            return
+        }
+        guard let tool = tools.first(where: { $0.rawValue == id }) else { return }
         if let permitted = assistSource?.configurableTools, !permitted.contains(tool) {
             if let note = assistSource?.optionsUnavailableNotice { control.onNote(note) }
             return
@@ -968,7 +1252,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     @ViewBuilder private var instruments: some View {
         if assist.isVisible(.evMeter), let exposure = source.exposure {
             let footprint = MonitorAssistPaletteLayout.fieldMonitorFootprint(
-                layout, toolCount: toolCount, safeTop: safeArea.top, expanded: expanded)
+                layout, toolCount: trayTools.count + (voiceTool == nil ? 0 : 1), safeTop: safeArea.top, expanded: expanded)
             let frame = MonitorOperatorExposureGeometry.frame(in: meterFeed,
                 avoiding: mounts(.toolBar) ? footprint.cgRect : nil)
             let reading = facts.picture.recovering ? ExposureMeterReading(cameraValue: nil) : exposure()
@@ -1013,6 +1297,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     @ViewBuilder private var scopes: some View {
         if let assistSource, let stores {
         let obstacles = layout.scopeObstacles(scopeChrome, motionCluster: cameraViews.motion != nil).map(\.cgRect)
+            + (focusAccessoryLayout.map { [$0.frame.cgRect] } ?? [])
         Group { scopePanels(assistSource, stores) }.environment(\.monitorScopeObstacles, obstacles)
         }
     }
@@ -1040,7 +1325,18 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         }
     }
     @ViewBuilder private var panelsChrome: some View {
-        if let tool = assist.configureTool, assistInspectorPresented, let assistSource, let stores {
+        if referenceOptionsPresented, let reference = cameraViews.reference {
+            MonitorInspector(title: MonitorReferenceCopy.title,
+                viewport: CGSize(width: layout.viewport.width, height: layout.viewport.height),
+                safeArea: .init(top: safeArea.top, leading: safeArea.leading, bottom: safeArea.bottom, trailing: safeArea.trailing),
+                hasNavigation: false,
+                preferredWidth: layout.portrait ? .assist : .init(preferred: 420, fraction: 0.46),
+                closeIdentifier: "monitor.reference.close",
+                // A tap on the picture closes the inspector; only the divider stays draggable.
+                backgroundControls: referenceDividerHandle,
+                onClose: { referenceOptions = false },
+                navigation: { EmptyView() }, content: { reference }, footer: { EmptyView() })
+        } else if let tool = assist.configureTool, assistInspectorPresented, let assistSource, let stores {
             let transfer = assistSource.readTransfer()
             MonitorOperatorAssistInspector(tool: tool, assist: assist, stores: stores, looks: assistSource.looks,
                 palette: Host.Palette.self, haptics: assistSource.haptics,
@@ -1081,6 +1377,7 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
     let camera: CameraSessionID?
     let recovering: Bool
     @Binding var note: String?
+    let voiceNote: String?
     let showsStatus: Bool
     private struct Context: Equatable {
         let camera: CameraSessionID?
@@ -1088,15 +1385,17 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
         let recovering: Bool
     }
     var body: some View {
+        let displayedNote = note ?? voiceNote
         let chromeBottom = showsStatus && layout.topDeck.height > 1 ? Double(layout.topDeck.maxY) : nil
         let y = CGFloat(ControlHud.toastCenterY(feedMinY: Double(layout.onFeed.minY), chromeBottomY: chromeBottom))
         Group {
             if recovering { capsule("Reconnecting", size: 11).position(x: layout.onFeed.midX, y: y) }
-            if let note, !note.isEmpty, !recovering {
-                capsule(note, size: 12).opacity(ControlHud.toastOpacity).position(x: layout.onFeed.midX, y: y)
+            if let note = displayedNote, !note.isEmpty, !recovering {
+                capsule(note, size: 12, tint: Self.tint(NoticeSeverity(notice: note)))
+                    .opacity(ControlHud.toastOpacity).position(x: layout.onFeed.midX, y: y)
                     .transition(.opacity).accessibilityIdentifier("monitor.note")
             }
-        }.animation(.easeOut(duration: 0.18), value: note).animation(.easeOut(duration: 0.18), value: y)
+        }.animation(.easeOut(duration: 0.18), value: displayedNote).animation(.easeOut(duration: 0.18), value: y)
             .task(id: Context(camera: camera, note: note, recovering: recovering)) {
                 let captured = note
                 guard captured?.isEmpty == false, !recovering else { return }
@@ -1105,10 +1404,22 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
                 note = nil
             }
     }
-    private func capsule(_ text: String, size: CGFloat) -> some View {
+    /// A refused setting reads amber and a start that failed or a take that stopped red, so the
+    /// operator tells them apart without reading (Kotlin `OperatorToast`).
+    private static func tint(_ severity: NoticeSeverity) -> Color? {
+        switch severity {
+        case .neutral: nil
+        case .warning: Palette.amber
+        case .failure: Palette.rec
+        }
+    }
+    private func capsule(_ text: String, size: CGFloat, tint: Color? = nil) -> some View {
         Text(text).font(MonitorTheme.font(size, weight: .semibold)).foregroundStyle(Palette.text.opacity(0.92))
             .padding(.horizontal, size == 11 ? 10 : 12).padding(.vertical, size == 11 ? 4 : 6)
-            .liveChromeGlass(in: Capsule()).zIndex(3).allowsHitTesting(false)
+            .background { if let tint { Capsule().fill(tint.opacity(0.32)) } }
+            .liveChromeGlass(in: Capsule())
+            .overlay { if let tint { Capsule().strokeBorder(tint.opacity(0.9), lineWidth: 1) } }
+            .zIndex(3).allowsHitTesting(false)
     }
 }
 

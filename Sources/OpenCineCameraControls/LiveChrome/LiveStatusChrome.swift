@@ -3,6 +3,7 @@
     import MonitorUI
     import OpenCineAppKit
     import OpenCineCameraVocabulary
+    import OpenCineCore
     import OpenCineMedia
     import SwiftUI
     import UIKit
@@ -325,7 +326,8 @@
                 return MonitorAssistPaletteLayout.fieldMonitor(
                     presentation, toolCount: toolCount, safeTop: layout.safeArea.top)
             }
-            let tablet = UIDevice.current.userInterfaceIdiom == .pad
+            let tablet = FieldMonitorLayout.isLargeScreen(
+                width: layout.viewport.width, height: layout.viewport.height)
             let portrait = layout.viewport.height > layout.viewport.width
             let maximumWidth =
                 portrait
@@ -354,7 +356,8 @@
                     MonitorToolItem(
                         id: $0.rawValue, title: $0.rawValue,
                         enabled: host.assist.isOn($0), hasOptions: $0.hasConfiguration,
-                        accessibilityLabel: $0.title)
+                        accessibilityLabel: $0.title,
+                        badge: $0 == .guides ? GuidesAssist.chipBadge(host.assist) : nil)
                 },
                 layout: metrics, usageSeed: MonitorToolUsage.fieldMonitorSeed,
                 usage: $host.assistToolUsage, expanded: $expanded,

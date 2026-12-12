@@ -114,7 +114,7 @@ class MonitorLiveFeedHostTest {
 
     /** One picture into what the decoder would write; a dead surface draws nothing. */
     private fun draw(surface: Surface, color: Int) {
-        runCatching {
+        val _ = runCatching {
             val canvas = surface.lockHardwareCanvas()
             canvas.drawColor(color)
             surface.unlockCanvasAndPost(canvas)

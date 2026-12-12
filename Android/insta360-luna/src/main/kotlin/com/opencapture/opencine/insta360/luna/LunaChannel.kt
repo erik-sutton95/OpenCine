@@ -61,7 +61,7 @@ internal class LunaChannel(
                         } else if (message.code >= 8192) {
                             if (message.code == LunaStationWire.WIFI_STARTED) stationEvents.trySend(LunaStationEvent.WiFiStarted)
                             // A notification the backend cannot decode is dropped, not a link failure.
-                            runCatching { notify(message) }
+                            val _ = runCatching { notify(message) }
                         }
                     }
                 }

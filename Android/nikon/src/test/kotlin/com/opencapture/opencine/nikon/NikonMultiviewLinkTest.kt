@@ -72,6 +72,8 @@ class NikonMultiviewLinkTest {
         assertEquals(listOf("ZR studio", "Camera 192.168.1.22", "Z f"), list.map { it.name }, "a saved setup names its host's row")
         assertTrue(list[1].heldByAnotherDevice && list[1].holder == "iPad")
         val policy = NikonMultiview.policy
+        assertTrue(policy.seenNearby(list[0]), "a pass saw it")
+        assertFalse(policy.seenNearby(list[2]), "a saved setup no pass saw may be off")
         assertFalse(policy.discoversByProbe, "bodies are never probed")
         assertEquals(MulticamQualification.Qualified, policy.qualification(list[0], experimental = false))
         assertEquals(
@@ -531,7 +533,7 @@ class NikonMultiviewLinkTest {
         val gate = CompletableDeferred<Unit>()
         rig.connectGate = gate
         val work = assertIs<MultiviewRepairStep.Repair>(link.repair(Budget(2).context), "a lost link reopens")
-        val repair = launch { work.run() }
+        val repair = launch { val _ = work.run() }
         rig.until { rig.gateWaiting == 1 }
         repair.cancel() // the coordinator's repair deadline gave up on it
         gate.complete(Unit)

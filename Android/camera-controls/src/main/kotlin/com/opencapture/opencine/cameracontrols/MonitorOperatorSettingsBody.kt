@@ -3,13 +3,17 @@ package com.opencapture.opencine.cameracontrols
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import android.widget.Toast
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.opencapture.monitorui.settings.LocalMonitorSettingsScrollContext
@@ -22,11 +26,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.opencapture.monitorui.MonitorAssistTool
 import com.opencapture.monitorui.MonitorPalette
+import com.opencapture.monitorui.MonitorTypography
 import com.opencapture.monitorui.settings.MonitorPanelSettings
 import com.opencapture.monitorui.settings.MonitorSettingsPage
 import com.opencapture.monitorui.settings.MonitorSettingsRowCard
@@ -41,6 +47,7 @@ import com.opencapture.opencine.appkit.MonitorOperatorDisplaySections
 import com.opencapture.opencine.appkit.MonitorOperatorPreferences
 import com.opencapture.opencine.appkit.MonitorOperatorSessionModel
 import com.opencapture.opencine.appkit.MonitorVoiceAction
+import com.opencapture.opencine.appkit.MonitorVoiceCopy
 import com.opencapture.opencine.appkit.MonitorVoicePreferences
 
 /**
@@ -82,6 +89,7 @@ internal class MonitorOperatorSettingsInputs(
     /** Each tab's scroll offset and where the open tab is scrolled to (A2-84). */
     val scrollOffsets: Map<MonitorSettingsTab, Int> = emptyMap(),
     val onScroll: (MonitorSettingsTab, Int) -> Unit = { _, _ -> },
+    val consumeVoiceSettingsRequest: () -> Boolean = { false },
 )
 
 /** One full-cover settings recipe for every app; [MonitorOperatorPictureSettings] supplies the picture tabs. */
@@ -143,8 +151,10 @@ private fun MonitorOperatorSettingsRows(
     @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
     val configuration = inputs.configuration
     val picture = inputs.picture
+    if (tab == MonitorSettingsTab.DISPLAY) SettingsMonitorPresets(configuration.monitorPresets, configuration.feedback)
+    if (tab == MonitorSettingsTab.DISPLAY) SettingsInterfaceLayout(configuration.interfaceLayout, configuration.resetPositions, configuration.feedback)
     when (tab) {
-        MonitorSettingsTab.LINK -> SettingsLink(configuration.link)
+        MonitorSettingsTab.LINK -> SettingsLink(configuration.link, configuration.feedback)
         MonitorSettingsTab.SHARING -> SettingsSharing(configuration.sharing, configuration.feedback, configuration.liveStream)
         MonitorSettingsTab.ASSIST -> when (picture) {
             is MonitorOperatorPictureSettings.Deployed -> AssistRows(picture.model, picture.state, picture.app, onOpenLut)
@@ -157,7 +167,17 @@ private fun MonitorOperatorSettingsRows(
         }
         MonitorSettingsTab.CONTROLS -> {
             SettingsCameraPresets(configuration.cameraPresets, configuration.feedback)
-            configuration.voicePreferences?.let { VoiceSettings(it, configuration.feedback) }
+            configuration.voicePreferences?.let { preferences ->
+                val voiceCard = remember { BringIntoViewRequester() }
+                val viewport = LocalMonitorSettingsScrollContext.current?.scrollState?.viewportSize ?: 0
+                LaunchedEffect(viewport) {
+                    if (viewport > 0 && inputs.consumeVoiceSettingsRequest()) {
+                        // Align the card's heading even if the whole card is taller than the viewport.
+                        voiceCard.bringIntoView(Rect(0f, 0f, 1f, viewport.toFloat()))
+                    }
+                }
+                Box(Modifier.bringIntoViewRequester(voiceCard)) { VoiceSettings(preferences, configuration.feedback) }
+            }
             SettingsGyro(configuration.gyro, configuration.feedback)
             SettingsControls(configuration.controls, configuration.feedback)
         }
@@ -165,8 +185,12 @@ private fun MonitorOperatorSettingsRows(
             is MonitorOperatorPictureSettings.Deployed -> OperatorDisplayRows(picture.model, picture.state, picture.app)
             is MonitorOperatorPictureSettings.Configured -> {
                 val display = picture.display
-                if (display != null) OperatorDisplaySections(display.session,
-                    display.available, display.edit, revision, onPreferenceChanged, configuration.feedback)
+                if (display != null) {
+                    RecordingBorderPanel(display.session, revision, onPreferenceChanged, configuration.feedback)
+                    OperatorDisplaySections(display.session,
+                        display.available, display.edit, revision, onPreferenceChanged, configuration.feedback,
+                        display.focusAccessory)
+                }
                 else {
                     val borrowed = requireNotNull(picture.borrowedDisplay)
                     MonitorDisplaySettings(borrowed.layoutTitle, borrowed.layoutHelp, borrowed.choices,
@@ -185,13 +209,13 @@ private fun MonitorOperatorSettingsRows(
 
 @Composable
 private fun VoiceSettings(preferences: MonitorVoicePreferences, feedback: () -> Unit) {
-    MonitorSettingsRowCard("Voice Control") {
+    MonitorSettingsRowCard(MonitorVoiceCopy.TITLE) {
+        Text(MonitorVoiceCopy.INTRO, style = MonitorTypography.text(12f), color = MonitorPalette.muted)
         MonitorVoiceAction.entries.forEach { action ->
             val (title, help) = when (action) {
-                MonitorVoiceAction.START -> "Start recording" to "“Camera, start” or “Camera, record”"
-                MonitorVoiceAction.STOP -> "Stop recording" to "“Camera, stop”"
-                MonitorVoiceAction.PRESET -> "Recall preset" to
-                    "“Camera, load next” or “Camera, load previous” follows the preset list. “Camera, load three” loads Preset 3."
+                MonitorVoiceAction.START -> MonitorVoiceCopy.START_TITLE to MonitorVoiceCopy.START_HELP
+                MonitorVoiceAction.STOP -> MonitorVoiceCopy.STOP_TITLE to MonitorVoiceCopy.STOP_HELP
+                MonitorVoiceAction.PRESET -> MonitorVoiceCopy.PRESET_TITLE to MonitorVoiceCopy.PRESET_HELP
             }
             MonitorSettingsSwitchInlineRow(
                 title, preferences.isEnabled(action), help,
@@ -230,7 +254,12 @@ private fun SessionDisplaySettings(source: MonitorOperatorPictureSettings.Sessio
     val preferences = source.preferences
     val session = source.session
     MonitorPanelSettings(preferences.hdrDisplay, "Show the native monitor in HDR when the display supports it.",
-        { preferences.hdrDisplay = it; onPreferenceChanged() })
+        { preferences.hdrDisplay = it; onPreferenceChanged() },
+        session.recordingBorder.takeIf { session.offersRecordingBorderSwitch },
+        MonitorSettingsCopy.recordingBorder, { session.recordingBorder = it; onPreferenceChanged() },
+        deviceBattery = session.deviceBattery.takeIf { session.offersDeviceBatterySwitch },
+        deviceBatteryHelp = MonitorSettingsCopy.deviceBattery,
+        onDeviceBattery = { session.deviceBattery = it; onPreferenceChanged() })
     OperatorDisplaySections(session, setOf(MonitorDisplaySection.STATUS_BAR, MonitorDisplaySection.CAMERA_VALUES,
         MonitorDisplaySection.LOCK_BUTTON, MonitorDisplaySection.REC_READOUT, MonitorDisplaySection.TIMECODE,
         MonitorDisplaySection.TOOL_BAR,
@@ -238,11 +267,27 @@ private fun SessionDisplaySettings(source: MonitorOperatorPictureSettings.Sessio
         if (live) session::beginEditing else null, revision, onPreferenceChanged)
 }
 
+/**
+ * The display owner's REC border and device battery switches on the Panel card, each when the app stores it
+ * (Swift `MonitorPanelSettings`).
+ */
+@Composable
+private fun RecordingBorderPanel(session: MonitorOperatorSessionModel, revision: MutableIntState,
+    onPreferenceChanged: () -> Unit, feedback: () -> Unit) {
+    @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
+    if (!session.offersRecordingBorderSwitch && !session.offersDeviceBatterySwitch) return
+    MonitorPanelSettings(null, "", {}, session.recordingBorder.takeIf { session.offersRecordingBorderSwitch },
+        MonitorSettingsCopy.recordingBorder, { session.recordingBorder = it; onPreferenceChanged() }, feedback,
+        deviceBattery = session.deviceBattery.takeIf { session.offersDeviceBatterySwitch },
+        deviceBatteryHelp = MonitorSettingsCopy.deviceBattery,
+        onDeviceBattery = { session.deviceBattery = it; onPreferenceChanged() })
+}
+
 /** The one Display form over the session: each declared mode's chrome, its pins and its Edit view. */
 @Composable
 private fun OperatorDisplaySections(session: MonitorOperatorSessionModel, available: Set<MonitorDisplaySection>,
     edit: ((MonitorDisplayMode) -> Unit)?, revision: MutableIntState, onPreferenceChanged: () -> Unit,
-    feedback: () -> Unit = {}) {
+    feedback: () -> Unit = {}, focusAccessory: Boolean = false) {
     @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
     MonitorOperatorDisplaySections(session.modes, session::chrome, session.assist,
         onChange = { mode, value ->
@@ -252,5 +297,5 @@ private fun OperatorDisplaySections(session: MonitorOperatorSessionModel, availa
                 MonitorDisplayMode.COMMAND -> session.command = value
             }
             onPreferenceChanged()
-        }, available = available, edit = edit, feedback = feedback)
+        }, available = available, edit = edit, feedback = feedback, focusAccessory = focusAccessory)
 }

@@ -8,7 +8,7 @@ import Testing
 
 @Suite struct MonitorVoicePhraseTests {
     @MainActor @Test func feedbackShowsTheMatchedPhraseAndClearsOnDisarm() {
-        let control = MonitorVoiceControl()
+        let control = MonitorVoiceControl(preferences: .init(storage: .standard))
         control.showRecognizedPhrase(" Camera, record. ")
         #expect(control.recognizedPhrase == "Camera, record.")
         control.showRecognizedPhrase("Camera stop")
@@ -17,26 +17,12 @@ import Testing
         #expect(control.recognizedPhrase == nil)
     }
 
-    @MainActor @Test(arguments: [
-        "Selected the 1× wide lens.", "Selected the 3× tele lens.",
-    ])
-    func lensConfirmationExpiresAfterTwoSeconds(confirmation: String) async throws {
-        let clock = ManualHostClock()
-        let control = MonitorVoiceControl(feedbackClock: clock.clock)
-        control.showCommandResult(confirmation, for: .switchLens)
-        try await clock.waitForSleeps(1)
-        clock.advance(by: .milliseconds(1_999))
-        #expect(control.message == confirmation)
-        await finishConfirmation(on: control, clock: clock)
-        #expect(control.message == nil)
-    }
-
     @MainActor @Test(arguments: [VoiceCommand.start, .stop])
     func recordingConfirmationExpiresAfterTwoSeconds(command: VoiceCommand) async throws {
         let clock = ManualHostClock()
-        let control = MonitorVoiceControl(feedbackClock: clock.clock)
+        let control = MonitorVoiceControl(preferences: .init(storage: .standard), feedbackClock: clock.clock)
         let confirmation = try #require(command.recordingConfirmation)
-        control.showCommandResult(confirmation, for: command)
+        control.showMessage(confirmation)
         try await clock.waitForSleeps(1)
 
         clock.advance(by: .milliseconds(1_999))
@@ -57,14 +43,17 @@ import Testing
 
     @MainActor @Test func replacementFailureCancelsThePreviousConfirmationTimer() async throws {
         let clock = ManualHostClock()
-        let control = MonitorVoiceControl(feedbackClock: clock.clock)
-        control.showCommandResult("Selected the 1× wide lens.", for: .switchLens)
+        let control = MonitorVoiceControl(preferences: .init(storage: .standard), feedbackClock: clock.clock)
+        control.showMessage("Recording started.")
         try await clock.waitForSleeps(1)
-        let failure = "The camera did not confirm the 3× tele lens."
-        control.showCommandResult(failure, for: .switchLens)
-        #expect(clock.pendingSleeps == 0)
-        clock.advance(by: .seconds(3))
+        clock.advance(by: .seconds(1))
+        let failure = "The recording command was not confirmed."
+        control.showMessage(failure)
+        try await clock.waitForSleeps(1)
+        clock.advance(by: .milliseconds(1_999))
         #expect(control.message == failure)
+        await finishConfirmation(on: control, clock: clock)
+        #expect(control.message == nil)
     }
 
     @Test(arguments: ["Camera start", "Camera stop"])
@@ -84,7 +73,7 @@ import Testing
             after: .init(text: "Camera stop recording after this", start: 1, end: 2.6)) == 0.45)
     }
 
-    @Test(arguments: ["Camera stop focusing", "Camera switch lens", "Camera preset 1"])
+    @Test(arguments: ["Camera stop focusing", "Camera preset 1"])
     func otherFinalizedPhrasesKeepTheWait(text: String) {
         let finalized = MonitorVoicePhrase(text: text, start: 1, end: 2)
         let tentative = MonitorVoicePhrase(text: text, start: 1, end: 2.6)
@@ -101,11 +90,11 @@ import Testing
 
     @Test func splitWakeWordCanJoinAdjacentAudioAfterTheDispatchWindow() throws {
         let wake = MonitorVoicePhrase(text: "Camera.", start: 1, end: 1.5)
-        let request = MonitorVoicePhrase(text: "Switch lens.", start: 1.7, end: 2)
-        let distant = MonitorVoicePhrase(text: "Switch lens.", start: 2.1, end: 2.4)
+        let request = MonitorVoicePhrase(text: "Load next.", start: 1.7, end: 2)
+        let distant = MonitorVoicePhrase(text: "Load next.", start: 2.1, end: 2.4)
         #expect(wake.isWakeWord)
         let joined = try #require(wake.joining(request, dispatchPending: false))
-        #expect(VoiceCommand.parse(joined.text) == .switchLens)
+        #expect(VoiceCommand.parse(joined.text) == .nextPreset)
         #expect(wake.joining(distant, dispatchPending: false) == nil)
         let trailing = MonitorVoicePhrase(text: "later.", start: 2.1, end: 2.4)
         let continued = try #require(joined.joining(trailing, dispatchPending: true))

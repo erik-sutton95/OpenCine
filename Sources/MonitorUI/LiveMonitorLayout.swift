@@ -8,7 +8,7 @@
     // Kotlin twin: monitor-ui MonitorLiveLayout.kt.
 
     /// Live chrome frames in CGRect space, built from the core `FieldMonitorLayout`
-    /// by ``fieldMonitor(size:safeArea:sourceAspect:fill:showsValues:showsBottomBars:topControlInset:)``.
+    /// by ``fieldMonitor(size:safeArea:sourceAspect:fill:showsValues:showsBottomBars:topControlInset:joystick:valueCount:chrome:)``.
     public struct LiveMonitorLayout: Equatable {
         public var presentation: FieldMonitorLayout? = nil
         public var viewport: CGSize
@@ -414,15 +414,22 @@
         public static func fieldMonitor(
             size: CGSize, safeArea: EdgeInsets, sourceAspect: CGFloat,
             fill: Bool, showsValues: Bool, showsBottomBars: Bool,
-            topControlInset: CGFloat = 0, joystick: MonitorJoystickSize = .medium, valueCount: Int? = nil
+            topControlInset: CGFloat = 0, joystick: MonitorJoystickSize = .medium, valueCount: Int? = nil,
+            chrome: MonitorChromeStyle = .device, interfaceScale: CGFloat = 1
         ) -> Self {
+            let window = MonitorSafeArea(
+                top: safeArea.top, leading: safeArea.leading,
+                bottom: safeArea.bottom, trailing: safeArea.trailing)
             let p = FieldMonitorLayout(
-                width: size.width, height: size.height,
-                safeArea: MonitorSafeArea(
-                    top: safeArea.top, leading: safeArea.leading,
-                    bottom: safeArea.bottom, trailing: safeArea.trailing),
+                width: size.width, height: size.height, safeArea: window,
                 sourceAspect: sourceAspect, fill: fill, showsValues: showsValues,
-                topControlInset: topControlInset, joystick: joystick, valueCount: valueCount)
+                topControlInset: topControlInset, joystick: joystick, valueCount: valueCount,
+                chrome: chrome, interfaceScale: interfaceScale)
+            // Popups, sheets and scopes clamp to this: below the status row in a desktop window.
+            let content = p.contentSafeArea(window)
+            let safeArea = EdgeInsets(
+                top: content.top, leading: content.leading, bottom: content.bottom,
+                trailing: content.trailing)
             return Self(
                 presentation: p, viewport: size, feed: p.picture.cgRect, picture: p.picture.cgRect,
                 lock: p.lock.cgRect, battery: p.telemetry.cgRect, topDeck: p.status.cgRect,
@@ -432,6 +439,12 @@
                 isWidthConstrained: !p.tablet && size.width < 740,
                 showsBottomBars: showsBottomBars, safeArea: safeArea)
         }
+    }
+
+    extension LiveMonitorLayout {
+        /// The rect the live stream control hangs under: the status row on a device, the take band
+        /// across the picture's top in a desktop window (`FieldMonitorLayout.liveStreamDeck`).
+        public var liveStreamDeck: CGRect { presentation?.liveStreamDeck.cgRect ?? topDeck }
     }
 
     extension MonitorRect {
@@ -461,6 +474,12 @@
         public static let gimbalStickOpacity: CGFloat = 0.9
         public static var focusResetSize: CGFloat { 40 * scale }
         public static var focusResetGap: CGFloat { 24 * scale }
+        /// The on-picture focus accessory (`MonitorFocusAccessoryLayout`). Kotlin:
+        /// `LiveChromeMetrics.FOCUS_ACCESSORY`.
+        public static var focusAccessory: MonitorFocusAccessoryMetrics {
+            .init(inset: 12 * scale, topGap: 8 * scale, width: 300 * scale, compactHeight: 112 * scale,
+                expandedHeight: 420 * scale, minimumExpandedHeight: 232 * scale)
+        }
         public static var popupGap: CGFloat { 10 * scale }
         public static var topPickerGap: CGFloat { 8 * scale }
         /// Shortest side of the Pro Max / 6.8" board the HUD is authored against.

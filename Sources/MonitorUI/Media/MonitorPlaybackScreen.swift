@@ -38,6 +38,9 @@
         @State private var capturedDeletion: MonitorPlaybackDeletionConfirmation?
         @State private var capturedDeletionActions: MonitorPlaybackDeletionActions?
         @State private var zoom = MonitorPlaybackZoom()
+        /// The ROT chip's turn (#468). It holds across clips while playback stays open, since a
+        /// vertical rig records a run of clips with no rotation flag, and resets when it closes.
+        @State private var turn = MonitorQuarterTurn.upright
         @State private var zoomContainerSize: CGSize = .zero
         @State private var zoomPictureSize: CGSize = .zero
         @State private var suppressNextPlaybackTap = false
@@ -87,6 +90,13 @@
         private var conformTarget: Double? { value.conformTarget }
         private var canGoPrevious: Bool { value.previous }
         private var canGoNext: Bool { value.next }
+        /// The host's presentation scales in screen axes: a sideways turn swaps them.
+        private var screenHorizontalScale: CGFloat {
+            turn.isSideways ? value.verticalPresentationScale : value.horizontalPresentationScale
+        }
+        private var screenVerticalScale: CGFloat {
+            turn.isSideways ? value.horizontalPresentationScale : value.verticalPresentationScale
+        }
 
         public var body: some View {
             playerContent
@@ -129,12 +139,12 @@
 
                 GeometryReader { geo in
                     let container = CGRect(origin: .zero, size: geo.size)
-                    let videoRect = Self.fit(aspect: value.aspect, in: container)
+                    let videoRect = Self.fit(aspect: turn.displayAspect(value.aspect), in: container)
 
                     MonitorPlaybackPictureCanvas(
                         canvas: geo.size, feed: videoRect, zoom: zoom,
                         mirrorHorizontal: value.mirrorHorizontal,
-                        mirrorVertical: value.mirrorVertical, picture: picture)
+                        mirrorVertical: value.mirrorVertical, turn: turn, picture: picture)
                     .allowsHitTesting(false)
 
                     feedAssists(videoRect)
@@ -154,8 +164,8 @@
                             cancelEditing(.interrupted)
                             zoom.endGesture(
                                 size: geo.size,
-                                horizontalPresentationScale: value.horizontalPresentationScale,
-                                verticalPresentationScale: value.verticalPresentationScale,
+                                horizontalPresentationScale: screenHorizontalScale,
+                                verticalPresentationScale: screenVerticalScale,
                                 picture: size)
                             updateGeometry(canvas: geo.size, feed: videoRect)
                         }
@@ -190,9 +200,10 @@
                 }
 
                 GeometryReader { geometry in
+                    let tablet = FieldMonitorLayout.isLargeScreen(
+                        width: geometry.size.width, height: geometry.size.height)
                     let layout = MonitorPlaybackLayout(
-                        width: geometry.size.width, height: geometry.size.height,
-                        tablet: UIDevice.current.userInterfaceIdiom == .pad)
+                        width: geometry.size.width, height: geometry.size.height, tablet: tablet)
                     let portrait = layout.portrait
                     let safe = Self.safeArea(
                         geometry.safeAreaInsets, scene: windowGeometry.safeArea)
@@ -230,7 +241,7 @@
                             Spacer(minLength: 0)
                             if chromeVisible, let toast = value.toast { toastView(toast) }
                             if chromeVisible {
-                                bottomBar(portrait: portrait)
+                                bottomBar(portrait: portrait, tablet: tablet)
                                     .padding(.horizontal, sideInset)
                                     .padding(.bottom, safe.bottom)
                             }
@@ -347,9 +358,9 @@
             }
         }
 
-        private func bottomBar(portrait: Bool) -> some View {
+        private func bottomBar(portrait: Bool, tablet: Bool) -> some View {
             playbackTransportBar(portrait: portrait)
-                .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 860 : 630)
+                .frame(maxWidth: tablet ? 860 : 630)
                 .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 5)
                 .frame(maxWidth: .infinity)
                 .background(
@@ -417,6 +428,7 @@
                             )
                             .accessibilityValue(MonitorPlaybackCopy.toggleValue(isLooping))
                         }
+                        rotateButton
                         cleanViewButton
                     }
                     .frame(maxWidth: .infinity, alignment: portrait ? .center : .trailing)
@@ -611,6 +623,21 @@
             .padding(14).monitorGlass(in: RoundedRectangle(cornerRadius: 14), density: .expanded)
         }
 
+        /// ROT: turns the picture 90 degrees clockwise per tap, for a clip recorded on a vertical
+        /// rig with no rotation flag. Lit while turned.
+        private var rotateButton: some View {
+            Button {
+                cancelEditing(.interrupted)
+                zoom.reset()
+                turn = turn.next
+            } label: {
+                MonitorPlaybackChip(active: turn != .upright) { MonitorIcon.rotateCw }
+            }
+            .buttonStyle(MonitorButtonStyle()).accessibilityLabel(MonitorPlaybackCopy.rotatePicture)
+            .accessibilityValue(turn.spokenValue)
+            .accessibilityIdentifier("monitor.playback.rotate")
+        }
+
         private var cleanViewButton: some View {
             Button {
                 withAnimation(.easeInOut(duration: 0.22)) { chromeVisible = false }
@@ -759,8 +786,8 @@
                             magnification: value.magnification,
                             startAnchorX: value.startAnchor.x, startAnchorY: value.startAnchor.y,
                             size: zoomContainerSize, boundsSize: zoomContainerSize,
-                            horizontalPresentationScale: self.value.horizontalPresentationScale,
-                            verticalPresentationScale: self.value.verticalPresentationScale,
+                            horizontalPresentationScale: self.screenHorizontalScale,
+                            verticalPresentationScale: self.screenVerticalScale,
                             picture: zoomPictureSize)
                     } else {
                         zoom.pinchChanged(
@@ -776,8 +803,8 @@
                     withAnimation(.easeOut(duration: 0.2)) {
                         zoom.endPinch(
                             size: zoomContainerSize,
-                            horizontalPresentationScale: value.horizontalPresentationScale,
-                            verticalPresentationScale: value.verticalPresentationScale,
+                            horizontalPresentationScale: screenHorizontalScale,
+                            verticalPresentationScale: screenVerticalScale,
                             picture: zoomPictureSize)
                     }
                 }
@@ -795,8 +822,8 @@
                     if self.value.continuousPanBounds {
                         zoom.panChangedBounded(
                             translation: value.translation, size: zoomContainerSize,
-                            horizontalPresentationScale: self.value.horizontalPresentationScale,
-                            verticalPresentationScale: self.value.verticalPresentationScale,
+                            horizontalPresentationScale: self.screenHorizontalScale,
+                            verticalPresentationScale: self.screenVerticalScale,
                             picture: zoomPictureSize)
                     } else {
                         zoom.panChanged(translation: value.translation)
@@ -809,8 +836,8 @@
                     withAnimation(.easeOut(duration: 0.2)) {
                         zoom.endPan(
                             size: zoomContainerSize,
-                            horizontalPresentationScale: value.horizontalPresentationScale,
-                            verticalPresentationScale: value.verticalPresentationScale,
+                            horizontalPresentationScale: screenHorizontalScale,
+                            verticalPresentationScale: screenVerticalScale,
                             picture: zoomPictureSize)
                     }
                 }
@@ -1033,6 +1060,10 @@
         let zoom: MonitorPlaybackZoom
         let mirrorHorizontal: Bool
         let mirrorVertical: Bool
+        /// A quarter turn of the picture inside `feed` (playback's ROT). `feed` is the turned
+        /// frame; the picture lays out in its own axes and turns into it, and zoom and pan stay in
+        /// screen axes.
+        var turn: MonitorQuarterTurn = .upright
         let picture: () -> Picture
 
         var body: some View {
@@ -1041,6 +1072,11 @@
                 picture()
                     .scaleEffect(
                         x: mirrorHorizontal ? -1 : 1, y: mirrorVertical ? -1 : 1, anchor: .center)
+                    .frame(
+                        width: turn.isSideways ? feed.height : feed.width,
+                        height: turn.isSideways ? feed.width : feed.height)
+                    .rotationEffect(.degrees(turn.degreesClockwise))
+                    .frame(width: feed.width, height: feed.height)
                     .scaleEffect(zoom.scale)
                     .offset(zoom.offset)
             }

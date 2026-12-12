@@ -63,6 +63,8 @@ class LunaBackend(
      * backend and let go when the last one releases.
      */
     stationPath: SharedWiFiPath? = null,
+    /** The app's name in operator-facing messages ("<name> currently supports ..."). */
+    private val appName: String = "This app",
 ) : CameraBackend, CameraControls, CameraMediaStore, CoreSessionSource, LunaConnectPort, LunaMediaCatalogRecordSource,
     LunaStationPort {
     companion object {
@@ -106,6 +108,9 @@ class LunaBackend(
     override val found = _found.asStateFlow()
     private val _connected = MutableStateFlow<CameraIdentity?>(null)
     override val connected = _connected.asStateFlow()
+    /** The body this connection identified (Bluetooth or the control link); null before. */
+    @Volatile override var connectedModel: LunaModel? = null
+        private set
     private val _snapshot = MutableStateFlow(CameraSnapshot())
     override val snapshot = _snapshot.asStateFlow()
     private val _failure = MutableStateFlow<String?>(null)
@@ -217,8 +222,9 @@ class LunaBackend(
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             val record = result.scanRecord ?: return
             if (record.serviceUuids?.contains(ParcelUuid(LunaGatt.SERVICE)) != true) return
-            val name = record.deviceName ?: result.device.name ?: "Luna Ultra"
-            val identity = CameraIdentity(result.device.address, name, "Insta360 Luna Ultra")
+            // A Luna advertises no model; the body is known once Bluetooth reads its identity.
+            val name = record.deviceName ?: result.device.name ?: LunaModel.FAMILY_NAME
+            val identity = CameraIdentity(result.device.address, name, LunaModel.FAMILY_REPORTED_NAME)
             _found.update { cameras -> (cameras.filterNot { it.id == identity.id } + identity).sortedBy { it.advertisedName } }
         }
         override fun onScanFailed(code: Int) { scanActive = false; _scanBlocked.value = true; fail(LunaFailures.scanFailed(code)); setPhase(ConnectionPhase.FAILED) }
@@ -238,7 +244,7 @@ class LunaBackend(
         } catch (_: SecurityException) { _scanBlocked.value = true; fail(LunaFailures.discoveryDenied); setPhase(ConnectionPhase.FAILED) }
     }
     private fun fail(failure: ConnectionFailure) { _failure.value = failure.message; _failureDetail.value = failure }
-    override fun stopScan() { if (scanActive) runCatching { bluetooth?.adapter?.bluetoothLeScanner?.stopScan(scanner) }; scanActive = false }
+    override fun stopScan() { if (scanActive) { val _ = runCatching { bluetooth?.adapter?.bluetoothLeScanner?.stopScan(scanner) } }; scanActive = false }
     override fun hasSeen(id: String): Boolean = _found.value.any { it.id == id }
     override suspend fun hasSavedWiFi(id: String): Boolean =
         withCredentialIO({ true }, transaction = credentialTransaction) { savedWifi(id) != null }
@@ -283,12 +289,14 @@ class LunaBackend(
             previous?.join()
             _failure.value = null; _failureDetail.value = null; _stationNote.value = null
             cameraHost = CAMERA_HOST
-            _connected.value = _found.value.firstOrNull { it.id == id } ?: CameraIdentity(id, "Luna Ultra", "Insta360 Luna Ultra")
+            connectedModel = null
+            _connected.value = _found.value.firstOrNull { it.id == id } ?: CameraIdentity(id, LunaModel.FAMILY_NAME, LunaModel.FAMILY_REPORTED_NAME)
             try { runCamera(id, frameGeneration, route, lanOnly) }
             catch (error: Exception) {
                 // A withTimeout inside (GATT, greeting) is a CancellationException too; only a real cancel propagates.
                 if (error is CancellationException && !isActive) throw error
-                fail((error as? LunaStationFailure)?.failure ?: LunaFailures.connect(_phase.value, advertising = _found.value.any { it.id == id }))
+                fail((error as? LunaStationFailure)?.failure ?: (error as? LunaUnsupportedCamera)?.failure
+                    ?: LunaFailures.connect(_phase.value, advertising = _found.value.any { it.id == id }))
                 setPhase(ConnectionPhase.FAILED)
             } finally { cleanup() }
         }
@@ -576,7 +584,7 @@ class LunaBackend(
 
     /** A station step's failure with the copy the backend shows for its phase. */
     private fun stationStepFailure(error: Exception, advertising: Boolean): ConnectionFailure =
-        (error as? LunaStationFailure)?.failure ?: LunaFailures.connect(_phase.value, advertising)
+        (error as? LunaStationFailure)?.failure ?: (error as? LunaUnsupportedCamera)?.failure ?: LunaFailures.connect(_phase.value, advertising)
 
     /**
      * Whether a Luna answers its control port at [host] on [network] (the greeting probe the station
@@ -697,8 +705,15 @@ class LunaBackend(
         agreed = { link.key = it },
         approvals = { link.approvals.receive() },
         phase = { if (reports) setPhase(it) },
-        identified = { if (reports) _snapshot.value = CameraSnapshot(firmware = it) },
+        identified = { model, firmware -> if (reports) { identified(model); _snapshot.value = CameraSnapshot(firmware = firmware) } },
+        appName = appName,
     )
+
+    /** The connection reached [model]: the connected camera carries its name and lens range from now on. */
+    private fun identified(model: LunaModel) {
+        connectedModel = model
+        _connected.update { camera -> camera?.copy(modelName = model.reportedName) }
+    }
 
     /**
      * The control link and live session on [cameraSocket]. A camera whose serial is not
@@ -744,8 +759,9 @@ class LunaBackend(
             withTimeout(8_000) { channel.greeting.await() }
             heartbeat = launch { try { while (isActive) { channel.heartbeat(); delay(2_000) } } catch (error: Exception) { channel.fail(error) } }
             val tcpInfo = LunaWire.bytes(channel.request(8, LunaDeviceIdentity.request), 2)
-            check(LunaWire.text(tcpInfo, 48) == "Insta360 Luna Ultra")
+            val tcpModel = checkNotNull(LunaModel.identify(LunaWire.text(tcpInfo, 48))) { "The Wi-Fi device is not a supported Luna camera" }
             LunaDeviceIdentity.mismatch(tcpInfo, expectedSerial)?.let { anotherCamera = true; throw LunaStationFailure(it) }
+            identified(tcpModel)
             check(LunaWire.number(channel.request(39, authBody), 1) == 0L) { "TCP identity was not authorized" }
             if (station != null) keepAlive = launch {
                 LunaStationKeepAlive.run(station, send = { code, body -> channel.request(code, body) }, log = { android.util.Log.i("LunaBackend", it) })
@@ -757,7 +773,7 @@ class LunaBackend(
             delay(350)
             // Shooting view first: without it the gimbal stays asleep pointing down.
             val wake = LunaControl.accessCameraFileState(LunaControl.SHOOTING_VIEW_ACCESS_STATE)
-            runCatching { channel.request(wake.code, wake.body) }
+            val _ = runCatching { channel.request(wake.code, wake.body) }
             channel.request(1, LunaWire.liveBody)
             lastVideoAt.set(android.os.SystemClock.elapsedRealtime())
             launch { syncClock() }
@@ -773,11 +789,11 @@ class LunaBackend(
                     when (stall.tick(silence, now / 1_000.0, recording = capture?.isRecording == true)) {
                         LunaFeedStall.Action.NONE -> {}
                         LunaFeedStall.Action.REQUEST_KEYFRAME ->
-                            launch { runCatching { channel.request(LunaControl.keyframe.code, LunaControl.keyframe.body) } }
+                            launch { val _ = runCatching { channel.request(LunaControl.keyframe.code, LunaControl.keyframe.body) } }
                         LunaFeedStall.Action.RESTART_LIVE -> launch {
-                            runCatching { channel.request(LunaControl.stopLive.code, LunaControl.stopLive.body) }
-                            runCatching { channel.request(wake.code, wake.body) }
-                            runCatching { channel.request(LunaControl.startLive.code, LunaControl.startLive.body) }
+                            val _ = runCatching { channel.request(LunaControl.stopLive.code, LunaControl.stopLive.body) }
+                            val _ = runCatching { channel.request(wake.code, wake.body) }
+                            val _ = runCatching { channel.request(LunaControl.startLive.code, LunaControl.startLive.body) }
                             stall.restartFinished()
                         }
                         LunaFeedStall.Action.ESCALATE -> {
@@ -835,7 +851,7 @@ class LunaBackend(
         } == true
     private fun cleanup() {
         gatt?.close(); gatt = null
-        runCatching { socket?.close() }; socket = null
+        val _ = runCatching { socket?.close() }; socket = null
         // A setup's connect never joined the camera access point; releasing the joiner would
         // unbind the process from the network other cameras still use.
         if (!stationConnect) joiner.release()
@@ -849,7 +865,7 @@ class LunaBackend(
         // A station step's Bluetooth link is no connection job's: it closes here.
         if (stationAuthorization != null) { stationAuthorization = null; gatt?.close(); gatt = null }
         connectedMedia?.retire(); mediaConnectionGeneration += 1
-        stopScan(); connectJob?.cancel(); runCatching { socket?.close() }
+        stopScan(); connectJob?.cancel(); val _ = runCatching { socket?.close() }
         setPhase(ConnectionPhase.IDLE); _failure.value = null; _failureDetail.value = null
     }
     /** Wi-Fi and hotspot setups this phone keeps (the setup wizard's saved networks), oldest first. */
@@ -1031,7 +1047,9 @@ class LunaBackend(
     }
 
     // Controls. Same requests as the iOS session; each needs the live TCP control channel.
-    override val zoomRange: ClosedFloatingPointRange<Double> = 1.0..LunaControl.MAXIMUM_ZOOM
+    /** 1x to the identified body's maximum; the protocol's 1...15 before a body is known. */
+    override val zoomRange: ClosedFloatingPointRange<Double>
+        get() = 1.0..(connectedModel?.maximumZoom ?: LunaControl.MAXIMUM_ZOOM)
     private suspend fun send(build: () -> LunaControl.Request): Boolean {
         val channel = tcp ?: return false
         if (_phase.value != ConnectionPhase.LIVE) return false
@@ -1115,7 +1133,7 @@ class LunaBackend(
         return channel.request(request.code, request.body)
     }
     override suspend fun listMedia(): List<CameraMediaItem> {
-        runCatching { media(LunaControl.accessCameraFileState(LunaControl.ALBUM_ACCESS_STATE)) }
+        val _ = runCatching { media(LunaControl.accessCameraFileState(LunaControl.ALBUM_ACCESS_STATE)) }
         val uris = LunaMediaFile.list(media(LunaControl.fileList())).first
         val infos = runCatching { LunaMediaFile.infoList(media(LunaControl.fileInfoList())) }.getOrDefault(emptyList()).associateBy { it.uri }
         return uris.map { infos[it] ?: LunaMediaFile(it) }.filterNot { it.isProxy }.map(LunaReadout::mediaItem)
@@ -1131,13 +1149,13 @@ class LunaBackend(
         }
     }
     override suspend fun deleteMedia(path: String) { media(LunaControl.deleteFiles(path)) }
-    override suspend fun pauseLive() { livePaused = true; runCatching { media(LunaControl.stopLive) } }
+    override suspend fun pauseLive() { livePaused = true; val _ = runCatching { media(LunaControl.stopLive) } }
     override suspend fun resumeLive() {
-        runCatching { media(LunaControl.stopLive) }
+        val _ = runCatching { media(LunaControl.stopLive) }
         lastVideoAt.set(android.os.SystemClock.elapsedRealtime())
         livePaused = false
-        runCatching { media(LunaControl.accessCameraFileState(LunaControl.SHOOTING_VIEW_ACCESS_STATE)) }
-        runCatching { media(LunaControl.startLive) }
+        val _ = runCatching { media(LunaControl.accessCameraFileState(LunaControl.SHOOTING_VIEW_ACCESS_STATE)) }
+        val _ = runCatching { media(LunaControl.startLive) }
     }
 }
 

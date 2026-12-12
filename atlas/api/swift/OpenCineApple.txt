@@ -39,6 +39,8 @@ case MonitorPlaybackAudioSession.Failure.activation(Swift.String)
 case MonitorPlaybackAudioSession.Failure.deactivation(Swift.String)
 case MonitorPresentationResampling.bilinear
 case MonitorPresentationResampling.selectedUpscaler
+case MonitorTimelapseAssembler.Failure.noFrames
+case MonitorTimelapseAssembler.Failure.writer(Swift.String)
 case MonitorUIImageLook.grade(MonitorNativeCubeRequest, Swift.Bool?)
 case MonitorUIImageLook.limits(MonitorNativeCubeRequest?, Swift.Bool?, MonitorNativeCubeRequest, MonitorNativeCubeRequest)
 case MonitorUIImageLook.plain
@@ -55,6 +57,11 @@ case MonitorWebDownloadView.Failure.pageKeptClosing
 case MonitorWebDownloadView.Failure.transport(Swift.String)
 case MonitorWebDownloadView.Failure.unexpectedSite
 case MonitorWebDownloadView.Failure.unreadableLink
+case UVCCaptureWatchdog.Action.none
+case UVCCaptureWatchdog.Action.restart(UVCCaptureWatchdog.Reason)
+case UVCCaptureWatchdog.Reason.framesStopped
+case UVCCaptureWatchdog.Reason.noFirstFrame
+case UVCCaptureWatchdog.Reason.runtimeError
 case UVCVideoSourceState.failed(Swift.String)
 case UVCVideoSourceState.permissionDenied
 case UVCVideoSourceState.starting
@@ -116,6 +123,8 @@ class StationWiFiNameAccess: ObjectiveC.NSObject, CVarArg, CustomDebugStringConv
 class UVCVideoSource: ObjectiveC.NSObject, CVarArg, CustomDebugStringConvertible, CustomStringConvertible, Equatable, Hashable, Sendable
 class VideoToolboxDecoder: Sendable
 enum CameraHotspotSystem.Cancellation: Equatable, Hashable, Sendable
+enum CaptureFrameFingerprint
+enum ComputerWiFi
 enum DiagnosticExceptionHandler
 enum DiagnosticNetworkFacts
 enum LiveFrameDecoding
@@ -148,6 +157,9 @@ enum MonitorPlaybackPixelCopy
 enum MonitorPlaybackVideoOutput
 enum MonitorPresentationResampling: Equatable, Hashable, Sendable
 enum MonitorReaderWriterMediaExporter
+enum MonitorStillExifReader
+enum MonitorTimelapseAssembler
+enum MonitorTimelapseAssembler.Failure: Equatable, Error, Sendable
 enum MonitorUIImageLook
 enum MonitorUpscaler: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorWebDownloadView.Failure
@@ -155,11 +167,17 @@ enum MonitorWorkingSpace
 enum ReviewClip
 enum StationConfiguredNetworks
 enum StationNetworkSecurity
+enum UVCCaptureFormatPolicy
+enum UVCCaptureSelection
+enum UVCCaptureWatchdog.Action: Equatable, Sendable
+enum UVCCaptureWatchdog.Reason: Equatable, Hashable, Sendable
 enum UVCVideoSourceState: Equatable, Sendable
 enum VideoToolboxDecoder.Output: Sendable
 extension OpenCineMedia.MonitorFrameEffects
 func CaptureCalibration.applied(to: CoreImage.CIImage, codeValueSpace: CoreGraphics.CGColorSpace) -> CoreImage.CIImage
 func CaptureChannelCurve.callAsFunction(_: Swift.Double) -> Swift.Double
+func CaptureFrameRepeatFilter.admits(fingerprint: Swift.UInt64?, at: Swift.Double) -> Swift.Bool
+func CaptureFrameRepeatFilter.reset() -> ()
 func DecodedFrameFence.advance() -> OpenCineCore.StreamGeneration
 func DecodedFrameFence.isCurrent(_: OpenCineCore.StreamGeneration) -> Swift.Bool
 func DecodedFrameFence.lease(_: CoreVideo.CVPixelBuffer, generation: OpenCineCore.StreamGeneration?, timeNs: Swift.Int64) -> DecodedFrameLease
@@ -290,6 +308,7 @@ func MonitorLiveVideoRuntime.prepareAfterForeground() -> ()
 func MonitorLiveVideoRuntime.preparePixelBufferSource(transfer: OpenCineMedia.MonitorTransfer) -> ()
 func MonitorLiveVideoRuntime.rebuildPresentation() -> Swift.Bool
 func MonitorLiveVideoRuntime.rebuildPresentationIfNeeded(referenceLossOnly: Swift.Bool) -> Swift.Bool
+func MonitorLiveVideoRuntime.referenceFrame() async -> CoreGraphics.CGImage?
 func MonitorLiveVideoRuntime.reset() -> ()
 func MonitorLiveVideoRuntime.setCleanPictureTap(_: MonitorCleanPictureTap?) -> ()
 func MonitorLiveVideoRuntime.submitDecodedFrame(_: CoreVideo.CVPixelBuffer, policy: MonitorAssistPolicy?, transfer: OpenCineMedia.MonitorTransfer?, isNewSourceFrame: Swift.Bool, generation: Swift.Int?, timeNs: Swift.Int64, source: MonitorVideoSourceToken?) -> ()
@@ -330,12 +349,15 @@ func MonitorPlaybackFeedHost.didMoveToWindow() -> ()
 func MonitorPlaybackFeedHost.layoutSubviews() -> ()
 func MonitorPlaybackFeedSession.attach(host: MonitorPlaybackFeedHost, player: AVFoundation.AVPlayer) -> ()
 func MonitorPlaybackFeedSession.backdropSource() -> CoreVideo.CVPixelBuffer?
+func MonitorPlaybackFeedSession.beginReferenceSeek() -> Swift.UInt64
 func MonitorPlaybackFeedSession.beginSourceChange() -> ()
 func MonitorPlaybackFeedSession.debugOnPullQueue(_: () -> Swift.Void) -> ()
 func MonitorPlaybackFeedSession.detach(host: MonitorPlaybackFeedHost) -> ()
+func MonitorPlaybackFeedSession.finishReferenceSeek(_: Swift.UInt64, completed: Swift.Bool) -> ()
 func MonitorPlaybackFeedSession.noteItemReady() -> ()
 func MonitorPlaybackFeedSession.outputMediaDataWillChange(_: AVFoundation.AVPlayerItemOutput) -> ()
 func MonitorPlaybackFeedSession.prepare(_: AVFoundation.AVPlayerItem) -> ()
+func MonitorPlaybackFeedSession.referenceFrame() async -> CoreGraphics.CGImage?
 func MonitorPlaybackFeedSession.reserveHostGeneration() -> Swift.Int
 func MonitorPlaybackFeedSession.setEffects(_: OpenCineMedia.MonitorFrameEffects, transfer: OpenCineMedia.MonitorTransfer, sampleBus: LiveFrameSampleBus) -> ()
 func MonitorPlaybackFeedSession.shutdown() -> ()
@@ -381,7 +403,18 @@ func SharedWiFiPath.join(_: OpenCineCore.StationNetwork) async throws -> Swift.S
 func SharedWiFiPath.netmask(hotspot: Swift.Bool) -> Swift.String?
 func StationWiFiNameAccess.locationManagerDidChangeAuthorization(_: CoreLocation.CLLocationManager) -> ()
 func StationWiFiNameAccess.request() async -> ()
+func UVCCaptureMode.isSameMode(as: UVCCaptureMode) -> Swift.Bool
+func UVCCaptureMode.matches(width: Swift.Int, height: Swift.Int, minimumRate: Swift.Double, maximumRate: Swift.Double) -> Swift.Bool
+func UVCCaptureWatchdog.frameArrived(at: Swift.Double) -> Swift.Bool
+func UVCCaptureWatchdog.interrupted() -> ()
+func UVCCaptureWatchdog.interruptionEnded(at: Swift.Double) -> ()
+func UVCCaptureWatchdog.poll(at: Swift.Double) -> UVCCaptureWatchdog.Action
+func UVCCaptureWatchdog.runtimeError(at: Swift.Double) -> ()
+func UVCCaptureWatchdog.sessionStarted(at: Swift.Double) -> ()
+func UVCCaptureWatchdog.stopped() -> ()
+func UVCVideoSource.captureOutput(_: AVFoundation.AVCaptureOutput, didDrop: CoreMedia.CMSampleBuffer, from: AVFoundation.AVCaptureConnection) -> ()
 func UVCVideoSource.captureOutput(_: AVFoundation.AVCaptureOutput, didOutput: CoreMedia.CMSampleBuffer, from: AVFoundation.AVCaptureConnection) -> ()
+func UVCVideoSource.setSourceFrameRate(_: Swift.Double?) -> ()
 func UVCVideoSource.start() async -> ()
 func UVCVideoSource.stop() -> ()
 func VideoToolboxDecoder.adoptFormat(_: CoreMedia.CMVideoFormatDescription, vps: [Swift.UInt8]?, sps: [Swift.UInt8], pps: [Swift.UInt8]) -> ()
@@ -402,6 +435,7 @@ init CaptureCalibration(luma: CaptureChannelCurve, blueDifference: CaptureChanne
 init CaptureChannelCurve(gain: Swift.Double, offset: Swift.Double, amplitude: Swift.Double, centre: Swift.Double, width: Swift.Double)
 init CaptureDeviceIdentity(deviceIdentifier: Swift.String)
 init CaptureDeviceIdentity(vendorID: Swift.UInt16, productID: Swift.UInt16)
+init CaptureFrameRepeatFilter()
 init DarwinNotificationObserver(names: [Swift.String], handler: (Swift.String) -> Swift.Void)
 init DecodedFrameFence(stream: OpenCineCore.StreamID, generation: OpenCineCore.StreamGeneration)
 init DecodedFrameFormat(_: CoreVideo.CVPixelBuffer)
@@ -448,7 +482,7 @@ init MonitorNativeCubeRequest(key: Swift.String, resolve: () -> (dimension: Swif
 init MonitorNativeQualificationProbe(coder: Foundation.NSCoder)
 init MonitorNativeQualificationSnapshot(simulated: Swift.Bool, role: MonitorNativeQualificationSnapshot.Role, sourceIdentity: Swift.String?, sourceActive: Swift.Bool?, sourceFrameAt: Foundation.TimeInterval?, sourcePresentations: Swift.Int?, nativeDecodeOutputs: Swift.Int?, cameraRecording: Swift.Bool?, cameraISO: Swift.Int?, cameraISOIsAuto: Swift.Bool?)
 init MonitorOverlayMaps(dimension: Swift.Int, paint: Foundation.Data, weight: Foundation.Data)
-init MonitorPeakingOverlay(color: MonitorRGB, sensitivity: MonitorPeakingSensitivity, gateScale: Swift.Double, fusedWindowPolicy: MonitorPeakingFusedWindowPolicy)
+init MonitorPeakingOverlay(color: MonitorRGB, sensitivity: MonitorPeakingSensitivity, gateScale: Swift.Double, fusedWindowPolicy: MonitorPeakingFusedWindowPolicy, monoBackground: Swift.Bool)
 init MonitorPeakingSensitivity(ratioThreshold: Swift.Double, noiseGate: Swift.Double)
 init MonitorPictureHost(coder: Foundation.NSCoder)
 init MonitorPictureHost(frame: CoreFoundation.CGRect)
@@ -483,7 +517,12 @@ init SharedNetworkStore(storage: any SharedNetworkStorage)
 init SharedNetworkStore.Network(from: any Swift.Decoder) throws
 init SharedNetworkStore.Network(ssid: Swift.String, password: Swift.String, hotspot: Swift.Bool)
 init SharedWiFiPath()
-init UVCVideoSource(stream: OpenCineCore.StreamID, queueLabel: Swift.String, logSubsystem: Swift.String, onStateChange: (UVCVideoSourceState) -> Swift.Void)
+init UVCCaptureFormatChoice(formatIndex: Swift.Int, mode: UVCCaptureMode, framesPerSecond: Swift.Double?, matchesSourceRate: Swift.Bool)
+init UVCCaptureFormatOption(width: Swift.Int, height: Swift.Int, frameRateRanges: [Swift.ClosedRange<Swift.Double>])
+init UVCCaptureMode(storageValue: Swift.String)
+init UVCCaptureMode(width: Swift.Int, height: Swift.Int, framesPerSecond: Swift.Double)
+init UVCCaptureWatchdog()
+init UVCVideoSource(stream: OpenCineCore.StreamID, queueLabel: Swift.String, logSubsystem: Swift.String, selectedDeviceID: Swift.String?, requestedMode: UVCCaptureMode?, sourceFrameRate: Swift.Double?, onStateChange: (UVCVideoSourceState) -> Swift.Void)
 init VideoToolboxDecoder(stream: OpenCineCore.StreamID, hooks: VideoToolboxDecoder.Hooks)
 init VideoToolboxDecoder.Hooks(shouldRebuildSession: (Darwin.OSStatus) -> Swift.Bool, journal: (Swift.String) -> Swift.Void, logSubsystem: Swift.String)
 let CaptureCalibration.blueDifference: CaptureChannelCurve
@@ -581,6 +620,16 @@ let MonitorVideoPictureContainer.displayLayer: AVFoundation.AVSampleBufferDispla
 let MonitorVideoPictureContainer.processedPicture: MonitorPictureHost
 let MonitorVideoSourceToken.generation: OpenCineCore.StreamGeneration
 let MonitorVideoSourceToken.stream: OpenCineCore.StreamID
+let UVCCaptureFormatChoice.formatIndex: Swift.Int
+let UVCCaptureFormatChoice.framesPerSecond: Swift.Double?
+let UVCCaptureFormatChoice.matchesSourceRate: Swift.Bool
+let UVCCaptureFormatChoice.mode: UVCCaptureMode
+let UVCCaptureFormatOption.frameRateRanges: [Swift.ClosedRange<Swift.Double>]
+let UVCCaptureFormatOption.height: Swift.Int
+let UVCCaptureFormatOption.width: Swift.Int
+let UVCCaptureMode.framesPerSecond: Swift.Double
+let UVCCaptureMode.height: Swift.Int
+let UVCCaptureMode.width: Swift.Int
 let UVCVideoSource.fence: DecodedFrameFence
 let UVCVideoSource.frames: _Concurrency.AsyncStream<DecodedFrameLease>
 let VideoToolboxDecoder.displayLayer: AVFoundation.AVSampleBufferDisplayLayer
@@ -590,6 +639,9 @@ protocol MonitorPlaybackFrameSource<Self : OpenCineMedia.MonitorPlaybackPort>: M
 protocol SharedNetworkStorage<Self : Swift.Sendable>: Sendable
 static func CaptureCalibration.==(_: CaptureCalibration, _: CaptureCalibration) -> Swift.Bool
 static func CaptureCalibration.forDevice(_: CaptureDeviceIdentity?) -> CaptureCalibration
+static func CaptureFrameFingerprint.of(_: CoreVideo.CVPixelBuffer) -> Swift.UInt64?
+static func ComputerWiFi.currentNetwork(timeout: Swift.Duration) -> Swift.String?
+static func ComputerWiFi.nearbyNetworks(timeout: Swift.Duration) -> [Swift.String]
 static func DiagnosticExceptionHandler.install(record: (Foundation.NSException) -> Swift.Void) -> ()
 static func DiagnosticNetworkFacts.vpnActive() -> Swift.Bool
 static func JPEGPixelBufferDecoder.dimensions(of: Foundation.Data) -> (width: Swift.Int, height: Swift.Int)?
@@ -600,8 +652,9 @@ static func LiveViewPresentTiming.sampleTiming(frameIndex: Swift.Int64) -> CoreM
 static func MediaCellVideoFrames.durationSeconds(at: Foundation.URL) -> Swift.Double?
 static func MediaCellVideoFrames.poster(at: Foundation.URL) -> UIKit.UIImage?
 static func MonitorAssistEngine.armedCube(_: MonitorImageEffects) -> OpenCineMedia.CubeLUT?
-static func MonitorAssistEngine.minInterval(activeScopeCount: Swift.Int, thermalState: Foundation.ProcessInfo.ThermalState) -> Foundation.TimeInterval
+static func MonitorAssistEngine.minInterval(activeScopeCount: Swift.Int, thermalState: Foundation.ProcessInfo.ThermalState, lowPowerMode: Swift.Bool) -> Foundation.TimeInterval
 static func MonitorAssistEngine.thermalMultiplier(_: Foundation.ProcessInfo.ThermalState) -> Swift.Double
+static func MonitorAssistEngine.thermalMultiplier(_: Foundation.ProcessInfo.ThermalState, lowPowerMode: Swift.Bool) -> Swift.Double
 static func MonitorBlockArtifactCompositor.applyDither(to: CoreImage.CIImage, settings: OpenCineMedia.MonitorBlockDither, extent: CoreFoundation.CGRect) -> CoreImage.CIImage
 static func MonitorBlockArtifactCompositor.applyFlatSmoothing(to: CoreImage.CIImage, settings: OpenCineMedia.MonitorBlockSmoothing, extent: CoreFoundation.CGRect) -> CoreImage.CIImage
 static func MonitorFrameBaker.bakeSize(source: CoreFoundation.CGSize, drawable: CoreFoundation.CGSize) -> CoreFoundation.CGSize
@@ -614,6 +667,7 @@ static func MonitorImageCompositor.applyProduct(to: CoreImage.CIImage, effects: 
 static func MonitorImageCompositor.applyResolvedZebra(over: CoreImage.CIImage, source: CoreImage.CIImage, extent: CoreFoundation.CGRect, zebra: MonitorCodeZebraSpec) -> CoreImage.CIImage
 static func MonitorImageCompositor.applyZebra(over: CoreImage.CIImage, source: CoreImage.CIImage, extent: CoreFoundation.CGRect, zebra: MonitorZebraSpec, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int) -> CoreImage.CIImage
 static func MonitorImageCompositor.assistOverlay(from: CoreImage.CIImage, effects: MonitorImageEffects) -> CoreImage.CIImage
+static func MonitorImageCompositor.monochrome(_: CoreImage.CIImage) -> CoreImage.CIImage
 static func MonitorImageCompositor.place(_: CoreImage.CIImage, over: CoreImage.CIImage) -> CoreImage.CIImage
 static func MonitorImageSampling.rgbaBuffer(from: CoreVideo.CVPixelBuffer, maxWidth: Swift.Int) -> (data: [Swift.UInt8], width: Swift.Int, height: Swift.Int, bytesPerRow: Swift.Int)?
 static func MonitorImageSampling.rgbaBuffer(from: UIKit.UIImage, maxWidth: Swift.Int) -> (data: [Swift.UInt8], width: Swift.Int, height: Swift.Int, bytesPerRow: Swift.Int)?
@@ -645,8 +699,11 @@ static func MonitorPlaybackPixelCopy.untaggedBGRA(_: CoreVideo.CVPixelBuffer) ->
 static func MonitorPresentScaler.mpsFitTransform(sourceWidth: Swift.Int, sourceHeight: Swift.Int, targetWidth: Swift.Int, targetHeight: Swift.Int) -> MetalPerformanceShaders.MPSScaleTransform
 static func MonitorReaderWriterMediaExporter.audioVisualExportAsset(from: AVFoundation.AVAsset, diagnostics: (Swift.String) -> Swift.Void) throws -> AVFoundation.AVMutableComposition
 static func MonitorReaderWriterMediaExporter.export(sourceURL: Foundation.URL, outputURL: Foundation.URL, format: MonitorReaderWriterMediaExporter.Format, cube: OpenCineMedia.CubeLUT?, metadata: Metadata?, diagnostics: (Swift.String) -> Swift.Void, timecodeDiagnostics: ((MonitorMovieTimecode.Diagnostic) -> Swift.Void)?, progress: (Swift.Double) -> Swift.Void)<Metadata where Metadata : Swift.Encodable, Metadata : Swift.Sendable> throws -> MonitorReaderWriterMediaExporter.ExportResult
+static func MonitorStillExifReader.read(data: Foundation.Data) -> OpenCineMedia.MonitorStillExif?
+static func MonitorStillExifReader.read(url: Foundation.URL) -> OpenCineMedia.MonitorStillExif?
 static func MonitorStillLookRenderer.paints(_: OpenCineMedia.MonitorFrameEffects) -> Swift.Bool
 static func MonitorTemporalNoiseFilter.canRun(past: Swift.Int, previousWanted: Swift.Int, futures: Swift.Int, futureWanted: Swift.Int) -> Swift.Bool
+static func MonitorTimelapseAssembler.assemble(frames: [OpenCineMedia.MonitorTimelapseFrame], settings: OpenCineMedia.MonitorTimelapseSettings, to: Foundation.URL, progress: (Swift.Double) -> Swift.Void) throws -> Swift.Int
 static func MonitorUpscaler.superResolutionInputSize(source: (width: Swift.Int, height: Swift.Int), target: (width: Swift.Int, height: Swift.Int), scale: Swift.Float, maximum: (width: Swift.Int, height: Swift.Int)) -> (width: Swift.Int, height: Swift.Int)
 static func MonitorUpscaler.superResolutionScale(offered: [Swift.Float], ratio: Swift.Double, held: Swift.Float?) -> Swift.Float?
 static func MonitorUpscaler.supported(or: MonitorUpscaler?) -> MonitorUpscaler
@@ -657,6 +714,14 @@ static func ReviewClip.write(to: Foundation.URL) throws -> ()
 static func SharedWiFiPath.validAddress(_: Swift.String) -> Swift.Bool
 static func StationConfiguredNetworks.ssids() -> [Swift.String]
 static func StationNetworkSecurity.currentNetwork(named: Swift.String) -> Swift.Bool?
+static func UVCCaptureFormatPolicy.automatic(_: [UVCCaptureFormatOption], sourceFrameRate: Swift.Double?) -> UVCCaptureFormatChoice?
+static func UVCCaptureFormatPolicy.isBroadcastShaped(width: Swift.Int, height: Swift.Int) -> Swift.Bool
+static func UVCCaptureFormatPolicy.offeredModes(_: [UVCCaptureFormatOption]) -> [UVCCaptureMode]
+static func UVCCaptureFormatPolicy.requested(_: UVCCaptureMode, in: [UVCCaptureFormatOption]) -> UVCCaptureFormatChoice?
+static func UVCCaptureSelection.deviceID(available: [Swift.String], preferred: Swift.String?, requiresExplicitSelection: Swift.Bool) -> Swift.String?
+static func UVCCaptureSelection.isCaptureHardware(modelID: Swift.String) -> Swift.Bool
+static func UVCVideoSource.attachedDeviceID(selectedID: Swift.String?) -> Swift.String?
+static func UVCVideoSource.captureModes(deviceID: Swift.String) -> [UVCCaptureMode]
 static func UVCVideoSource.isBroadcastShaped(_: CoreMedia.CMVideoDimensions) -> Swift.Bool
 static func VideoToolboxDecoder.isPresentable(_: CoreMedia.CMSampleBuffer) -> Swift.Bool
 static func VideoToolboxDecoder.isPresentable(_: CoreVideo.CVPixelBuffer) -> Swift.Bool
@@ -681,6 +746,9 @@ static let MonitorWorkingSpace.metalDestination: CoreGraphics.CGColorSpace
 static let ReviewClip.seconds: Swift.Int
 static let ReviewClip.size: (width: Swift.Int, height: Swift.Int)
 static let StationWiFiNameAccess.shared: StationWiFiNameAccess
+static let UVCCaptureFormatPolicy.minimumUsableFrameRate: Swift.Double
+static let UVCCaptureFormatPolicy.preferredCaptureHeights: [Swift.Int]
+static let UVCCaptureFormatPolicy.rateTolerance: Swift.Double
 static var MonitorImageCompositor.fusedPeakingAvailable: Swift.Bool
 static var MonitorImageCompositor.fusedPeakingNote: Swift.String
 static var MonitorPictureHost.layerClass: Swift.AnyClass
@@ -693,11 +761,13 @@ static var MonitorWorkingSpace.displayContextOptions: [CoreImage.CIContextOption
 static var MonitorWorkingSpace.displayImageOptions: [CoreImage.CIImageOption : Any]
 static var MonitorWorkingSpace.imageOptions: [CoreImage.CIImageOption : Any]
 static var UVCVideoSource.attachedDeviceName: Swift.String?
+static var UVCVideoSource.availableCaptureDevices: [(id: Swift.String, name: Swift.String)]
 static var UVCVideoSource.isDocumentedHardware: Swift.Bool
 static var UVCVideoSource.isSupportedHardware: Swift.Bool
 struct CaptureCalibration: Equatable, Sendable
 struct CaptureChannelCurve: Equatable, Sendable
 struct CaptureDeviceIdentity: CustomStringConvertible, Equatable, Hashable, Sendable
+struct CaptureFrameRepeatFilter: Equatable, Sendable
 struct DecodedFrameFormat: Equatable, Sendable
 struct KeychainSharedNetworkStorage: Sendable, SharedNetworkStorage
 struct LiveFrameSampleBus.InspectorFrame: Sendable
@@ -749,6 +819,11 @@ struct MonitorWebDownloadView.Configuration
 struct MonitorZebraSpec: Equatable, Sendable
 struct SharedNetworkStore.Network: Decodable, Encodable, Equatable, Hashable, Sendable
 struct SharedNetworkStore: Sendable
+struct UVCCaptureFormatChoice: Equatable, Sendable
+struct UVCCaptureFormatOption: Equatable, Sendable
+struct UVCCaptureMode: Equatable, Hashable, Sendable
+struct UVCCaptureWatchdog: Equatable, Sendable
+struct UVCVideoSource.Statistics: Equatable, Sendable
 struct VideoToolboxDecoder.Hooks: Sendable
 typealias MonitorHostClock = OpenCineCore.HostClock
 typealias MonitorInspectorImageRenderer.Clock = () -> Swift.UInt64
@@ -763,6 +838,7 @@ typealias MonitorVideoBackdropSource.Buffer = CoreVideo.CVPixelBuffer
 var CameraHotspotSystem.host: OpenCineCore.CameraHotspotHost
 var CaptureCalibration.isIdentity: Swift.Bool
 var CaptureDeviceIdentity.description: Swift.String
+var CaptureFrameRepeatFilter.keepaliveInterval: Swift.Double
 var DecodedFrameFence.generation: OpenCineCore.StreamGeneration
 var DecodedFrameLease.isReleased: Swift.Bool
 var DecodedFrameLease.pixelBuffer: CoreVideo.CVPixelBuffer?
@@ -874,7 +950,9 @@ var MonitorImageEffects.lutRGBA: Foundation.Data
 var MonitorImageEffects.peaking: Swift.Bool
 var MonitorImageEffects.peakingColor: MonitorRGB
 var MonitorImageEffects.peakingGateScale: Swift.Double
+var MonitorImageEffects.peakingMonoBackground: Swift.Bool
 var MonitorImageEffects.peakingSensitivity: MonitorPeakingSensitivity
+var MonitorImageEffects.splitBoundary: Swift.Double
 var MonitorImageEffects.splitComparison: Swift.Bool
 var MonitorImageEffects.splitVertical: Swift.Bool
 var MonitorImageEffects.transfer: OpenCineMedia.MonitorTransfer
@@ -939,6 +1017,7 @@ var MonitorLiveVideoRuntime.pictureSize: CoreFoundation.CGSize
 var MonitorLiveVideoRuntime.poseViewFlip: Swift.Bool
 var MonitorLiveVideoRuntime.presentedPictureFlip: Swift.Bool?
 var MonitorLiveVideoRuntime.processedFeed: MonitorPictureHost?
+var MonitorLiveVideoRuntime.referenceCaptureEnabled: Swift.Bool
 var MonitorLiveVideoRuntime.referenceRecoveryNeeded: Swift.Bool
 var MonitorLiveVideoRuntime.sampleBus: LiveFrameSampleBus?
 var MonitorLiveVideoRuntime.sawKeyframe: Swift.Bool
@@ -982,6 +1061,7 @@ var MonitorOverlayMaps.weight: Foundation.Data
 var MonitorPeakingOverlay.color: MonitorRGB
 var MonitorPeakingOverlay.fusedWindowPolicy: MonitorPeakingFusedWindowPolicy
 var MonitorPeakingOverlay.gateScale: Swift.Double
+var MonitorPeakingOverlay.monoBackground: Swift.Bool
 var MonitorPeakingOverlay.sensitivity: MonitorPeakingSensitivity
 var MonitorPeakingSensitivity.noiseGate: Swift.Double
 var MonitorPeakingSensitivity.ratioThreshold: Swift.Double
@@ -1010,6 +1090,7 @@ var MonitorPlaybackFeedHost.attachGeneration: Swift.Int
 var MonitorPlaybackFeedHost.onDrawableReady: (() -> Swift.Void)?
 var MonitorPlaybackFeedSession.debugBoundHost: MonitorPlaybackFeedHost?
 var MonitorPlaybackFeedSession.debugItemHasPresented: Swift.Bool
+var MonitorPlaybackFeedSession.referenceCaptureEnabled: Swift.Bool
 var MonitorPlaybackFeedSession.sourceAdmission: (() -> Swift.Bool)?
 var MonitorPlaybackFrameSource.feed: MonitorPlaybackFeedSession
 var MonitorPlaybackFrameSource.onItemChanged: ((AVFoundation.AVPlayerItem?) -> Swift.Void)?
@@ -1038,6 +1119,7 @@ var MonitorUIImageGraph.dither: OpenCineMedia.MonitorBlockDither?
 var MonitorUIImageGraph.look: MonitorUIImageLook
 var MonitorUIImageGraph.peaking: MonitorPeakingOverlay?
 var MonitorUIImageGraph.smoothing: OpenCineMedia.MonitorBlockSmoothing?
+var MonitorUIImageGraph.splitBoundary: Swift.Double
 var MonitorUIImageGraph.zebra: MonitorCodeZebraSpec?
 var MonitorUpscaler.isSupportedOnThisDevice: Swift.Bool
 var MonitorUpscalerPreference.presentsSuperResolutionInput: Swift.Bool
@@ -1069,8 +1151,21 @@ var SharedNetworkStore.Network.ssid: Swift.String
 var StationWiFiNameAccess.approximateOnly: Swift.Bool
 var StationWiFiNameAccess.denied: Swift.Bool
 var StationWiFiNameAccess.undecided: Swift.Bool
+var UVCCaptureFormatOption.maximumFrameRate: Swift.Double
+var UVCCaptureMode.storageValue: Swift.String
+var UVCCaptureWatchdog.isInterrupted: Swift.Bool
+var UVCCaptureWatchdog.maximumBackoff: Swift.Double
+var UVCCaptureWatchdog.restarts: Swift.Int
+var UVCCaptureWatchdog.stallTimeout: Swift.Double
+var UVCCaptureWatchdog.startupTimeout: Swift.Double
+var UVCVideoSource.Statistics.captureDropped: Swift.UInt64
+var UVCVideoSource.Statistics.captured: Swift.UInt64
+var UVCVideoSource.Statistics.consumerReplaced: Swift.UInt64
+var UVCVideoSource.Statistics.repeated: Swift.UInt64
+var UVCVideoSource.Statistics.restarts: Swift.UInt64
 var UVCVideoSource.captureDeviceIdentity: CaptureDeviceIdentity?
 var UVCVideoSource.onSignalColorimetry: ((Swift.String) -> Swift.Void)?
+var UVCVideoSource.statistics: UVCVideoSource.Statistics
 var UVCVideoSourceState.isStreaming: Swift.Bool
 var VideoToolboxDecoder.Hooks.journal: (Swift.String) -> Swift.Void
 var VideoToolboxDecoder.Hooks.logSubsystem: Swift.String

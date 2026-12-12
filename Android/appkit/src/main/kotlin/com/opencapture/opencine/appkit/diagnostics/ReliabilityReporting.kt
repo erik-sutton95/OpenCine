@@ -286,7 +286,7 @@ public class ReliabilityReporting(
                     onPathChanged()
             }
         networkCallback = callback
-        runCatching {
+        val _ = runCatching {
             cm.registerNetworkCallback(
                 NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),
                 callback,
@@ -344,7 +344,7 @@ public class ReliabilityReporting(
         val app = appContext
         if (callback != null && app != null) {
             val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            runCatching { cm?.unregisterNetworkCallback(callback) }
+            val _ = runCatching { cm?.unregisterNetworkCallback(callback) }
         }
         gate.cancelPending()
         val close = {

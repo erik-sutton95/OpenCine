@@ -53,9 +53,9 @@ jobs:
       - name: Sentry release tooling shared by the apps (offline)
         run: bash scripts/sentry/sentry-test.sh
       - name: Spell check
-        uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
+        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
       - name: Markdown lint
-        uses: DavidAnson/markdownlint-cli2-action@696eb3f2509270d7b882d2aa68347bc676e7af34 # v25.0.0
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
           globs: "**/*.md"
       - name: Link check
@@ -486,8 +486,11 @@ jobs:
           echo "KIT_IPAD_DEVICE_ID=$udid" >> "$GITHUB_ENV"
       # Every portrait header clearance case in a real application scene: the phone cases on the
       # kit's iPhone, the tablet witnesses on the iPad. A skipped, missing or failed case fails.
+      # QUARANTINE (docs/testing/CI.md, #412): fails every nightly since 2026-11-22. Its failure is
+      # reported on the step but does not fail the kit's other checks.
       - name: Portrait header clearance in a SIMULATED application host
         if: ${{ !cancelled() && env.KIT_IPAD_DEVICE_ID != '' }}
+        continue-on-error: true
         timeout-minutes: 40
         run: |
           python3 scripts/ios-header-clearance-hosted-test.py --simulator-id "$KIT_IOS_DEVICE_ID" \

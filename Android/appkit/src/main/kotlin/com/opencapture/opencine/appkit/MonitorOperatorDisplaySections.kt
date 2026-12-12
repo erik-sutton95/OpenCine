@@ -8,7 +8,8 @@ import com.opencapture.monitorui.settings.MonitorDisplayToggle
 import com.opencapture.monitorui.settings.MonitorDisplaySection as DisplaySection
 
 /** Common display composition over existing, app-namespaced preference values, one section per
- * DISP mode the source offers. */
+ * DISP mode the source offers. [focusAccessory]: the host composes an on-picture focus accessory, so its
+ * Focus Panel row shows; without one the row never appears, whatever [available] holds. */
 @Composable
 public fun MonitorOperatorDisplaySections(
     modes: List<MonitorDisplayMode>,
@@ -20,13 +21,17 @@ public fun MonitorOperatorDisplaySections(
     onPinsChanged: ((Set<MonitorAssistTool>) -> Unit)? = null,
     edit: ((MonitorDisplayMode) -> Unit)? = null,
     feedback: () -> Unit = {},
+    focusAccessory: Boolean = false,
 ): Unit {
     val order = listOf(MonitorDisplaySection.STATUS_BAR, MonitorDisplaySection.TOOL_BAR,
         MonitorDisplaySection.CAMERA_VALUES, MonitorDisplaySection.LOCK_BUTTON, MonitorDisplaySection.BATTERIES,
         MonitorDisplaySection.REC_READOUT, MonitorDisplaySection.TIMECODE, MonitorDisplaySection.FORMAT,
         MonitorDisplaySection.CODEC, MonitorDisplaySection.COLOR, MonitorDisplaySection.STORAGE, MonitorDisplaySection.FPS,
         MonitorDisplaySection.RAIL_RECORD, MonitorDisplaySection.RAIL_MEDIA, MonitorDisplaySection.RAIL_SETTINGS,
-        MonitorDisplaySection.ZOOM_CHIP, MonitorDisplaySection.GIMBAL_STICK, MonitorDisplaySection.FOCUS_BOX)
+        MonitorDisplaySection.ZOOM_CHIP, MonitorDisplaySection.GIMBAL_STICK, MonitorDisplaySection.FOCUS_BOX,
+        MonitorDisplaySection.FOCUS_ACCESSORY)
+    val offered = if (focusAccessory) available + MonitorDisplaySection.FOCUS_ACCESSORY
+        else available - MonitorDisplaySection.FOCUS_ACCESSORY
     MonitorDisplaySections(modes.map { mode ->
         val value = chrome(mode)
         DisplaySection(id = mode.name, title = mode.settingsTitle, caption = mode.settingsCaption,
@@ -36,7 +41,7 @@ public fun MonitorOperatorDisplaySections(
             }, editHint = "Arrange the bars, readouts and tools directly on the monitor.",
             edit = edit?.let { action -> { action(mode) } },
             unavailableEditHelp = "Connect to arrange this on the monitor.",
-            visibility = order.filter { it in available && MonitorDisplayChrome.isConfigurable(it, mode) }.map { section ->
+            visibility = order.filter { it in offered && MonitorDisplayChrome.isConfigurable(it, mode) }.map { section ->
                 MonitorDisplayToggle(id = mode.name + "." + section.name,
                     title = if (section == MonitorDisplaySection.FOCUS_BOX) "AF Box" else section.title,
                     isOn = value.isVisible(section), help = displayHelp(section)) {
@@ -76,4 +81,6 @@ private fun displayHelp(section: MonitorDisplaySection): String = when (section)
     MonitorDisplaySection.ZOOM_CHIP -> "Live zoom readout on the feed."
     MonitorDisplaySection.GIMBAL_STICK -> "On-screen gimbal stick."
     MonitorDisplaySection.FOCUS_BOX -> "Focus and face-tracking brackets on the feed."
+    MonitorDisplaySection.FOCUS_ACCESSORY ->
+        "Focus setup and transport on the feed. A running move keeps Stop and Pause in every view."
 }

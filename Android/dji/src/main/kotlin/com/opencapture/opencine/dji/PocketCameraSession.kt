@@ -1155,7 +1155,7 @@ class PocketCameraSession(
         val skipApSettle = !restored && joiner.isProcessBound() && credsFromCache
         if (!skipApSettle) delay(200)
         ble.send(DjiNative.command(DjiNative.CMD_SESSION_5310, 0x8053))
-        runCatching { waitFrame(0x53, 0x10, 2_000) }
+        val _ = runCatching { waitFrame(0x53, 0x10, 2_000) }
         if (!skipApSettle) delay(600)
         val (ssid, pass) = wifiCredsAfterPairing(camera, credentialSourceCurrent)
         DjiLog.log(

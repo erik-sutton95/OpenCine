@@ -5,6 +5,7 @@ import com.opencapture.opencine.media.FeedIncidentSink
 import com.opencapture.opencine.media.FeedIncidentSource
 import com.opencapture.opencine.media.FeedIncidentBreadcrumb
 import com.opencapture.opencine.media.FeedIncidentBundle
+import com.opencapture.opencine.media.FeedIncidentConnectFailure
 import com.opencapture.opencine.media.FeedIncidentPersistenceJob
 import com.opencapture.opencine.media.FeedIncidentSessionContext
 import com.opencapture.opencine.media.FeedIncidentSessionSummary
@@ -68,6 +69,8 @@ public class FeedIncidentRuntime internal constructor(
     private var activeSource: FeedIncidentSessionSource? = null
     private var sessionContext: FeedIncidentSessionContext? = null
     private var lastSummaryCheckpoint = 0.0
+    // Writer-confined: when each connect failure class was last recorded ([clock]).
+    private val lastConnectFailureAt = mutableMapOf<FeedIncidentConnectFailure, Double>()
 
     public fun install(directory: File) {
         writer.execute {
@@ -119,6 +122,31 @@ public class FeedIncidentRuntime internal constructor(
             persistSessionSummary("live")
         }
         source
+    }
+
+    /**
+     * A connect attempt that never held the camera, recorded as one finalized CONNECT_FAILED
+     * incident with its own session ID and recorder: a live session and the feed's exposure
+     * metrics are untouched, and no session summary is written. One per failure class per
+     * [CONNECT_FAILURE_INTERVAL_SECONDS]. Delivery follows the usual rules (opted in, off the
+     * camera network), so nothing leaves the phone by default. Swift twin:
+     * `FeedIncidentRuntime.recordConnectFailure`.
+     */
+    public fun recordConnectFailure(
+        cameraFamily: String,
+        cameraFirmware: String? = null,
+        failure: FeedIncidentConnectFailure,
+    ) {
+        val context = sessionContext(cameraFamily = cameraFamily, cameraFirmware = cameraFirmware)
+        val now = clock()
+        writer.execute {
+            val last = lastConnectFailureAt[failure]
+            if (last != null && now - last < CONNECT_FAILURE_INTERVAL_SECONDS) return@execute
+            lastConnectFailureAt[failure] = now
+            val attempt = FeedIncidentRecorder(redact = redact)
+            persist(attempt.beginSession(context))
+            persist(attempt.noteConnectFailure(now = now, failure = failure))
+        }
     }
 
     override fun endSession(nowSeconds: Double) { currentSource()?.endSession(nowSeconds) }
@@ -270,13 +298,16 @@ public class FeedIncidentRuntime internal constructor(
 
     private fun persist(job: FeedIncidentPersistenceJob?) {
         if (job == null) return
-        runCatching { store?.persist(job) }
+        val _ = runCatching { store?.persist(job) }
         if (reporting.isFinalized(job.bundle)) {
             reporting.enqueueFinalized(job.bundle)
         }
     }
 
     public companion object {
+        /** One CONNECT_FAILED incident per failure class per this many seconds. */
+        public const val CONNECT_FAILURE_INTERVAL_SECONDS: Double = 600.0
+
         public fun summaryOutcome(incidentCount: Int, exposure: Double): String {
             if (incidentCount > 0) return "ended"
             if (exposure > 0.0) return "healthy"
