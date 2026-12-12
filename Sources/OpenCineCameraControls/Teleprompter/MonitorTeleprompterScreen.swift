@@ -277,19 +277,22 @@
                     MonitorSettingsActionPill(title: Copy.cancel) { linkEntry = false }
                 }
                 MonitorSettingsRowCard {
-                    Text(Copy.linkHelp).font(MonitorTheme.font(14)).foregroundStyle(MonitorTheme.secondary)
+                    Text(linkError ?? Copy.linkHelp)
+                        .font(MonitorTheme.font(14))
+                        .foregroundStyle(linkError == nil ? MonitorTheme.secondary : MonitorTheme.recording)
+                        .padding(.top, 12)
                     TextField(Copy.placeholder, text: $link)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .font(MonitorTheme.font(16)).textFieldStyle(.plain)
                         .padding(10).background(MonitorTheme.surface, in: RoundedRectangle(cornerRadius: MonitorTheme.radius))
                         .accessibilityIdentifier("teleprompter.import.url")
-                    if let linkError { Text(linkError).foregroundStyle(MonitorTheme.recording) }
                     MonitorSettingsActionPill(title: Copy.preview) {
                         do {
                             linkAfterDismiss = try TeleprompterScriptImport.link(link)
                             linkEntry = false
                         } catch { linkError = Copy.invalidLink }
                     }.accessibilityIdentifier("teleprompter.import.load")
+                        .padding(.bottom, 8)
                 }
                 Spacer()
             }
