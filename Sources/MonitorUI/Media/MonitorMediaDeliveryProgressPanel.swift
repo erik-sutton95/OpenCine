@@ -45,13 +45,13 @@
                     .frame(height: 4)
                     // Announces the status line, speed included ("Caching from camera 18% · 42 MB/s").
                     .accessibilityElement()
-                    .accessibilityLabel("Progress")
+                    .accessibilityLabel(localized("Progress"))
                     .accessibilityValue(value.status)
                     .accessibilityIdentifier("monitor.share.progress.bar")
                 }
                 if let filename = details.filename {
                     HStack(spacing: 6) {
-                        Text("File").font(MonitorTheme.font(10, weight: .semibold))
+                        Text("File", bundle: .module).font(MonitorTheme.font(10, weight: .semibold))
                             .foregroundStyle(MonitorTheme.muted)
                         Text(filename).font(MonitorTheme.font(11)).monospacedDigit()
                             .foregroundStyle(MonitorTheme.text).lineLimit(1)
@@ -59,12 +59,12 @@
                     .accessibilityIdentifier("monitor.share.progress.filename")
                 }
                 if let destination = details.destination {
-                    Text("Destination: \(destination)").font(MonitorTheme.font(11))
+                    Text("Destination: \(destination)", bundle: .module).font(MonitorTheme.font(11))
                         .foregroundStyle(MonitorTheme.muted)
                         .accessibilityIdentifier("monitor.share.progress.destination")
                 }
                 if let onCollapse {
-                    Button("Collapse", action: onCollapse)
+                    Button(localized("Collapse"), action: onCollapse)
                         .font(MonitorTheme.font(12, weight: .semibold))
                         .foregroundStyle(MonitorTheme.accent)
                         .buttonStyle(MonitorSettingsButtonStyle())
@@ -90,13 +90,13 @@
                 if let onExpand {
                     Button(action: onExpand) { statusContent }
                         .buttonStyle(MonitorSettingsButtonStyle())
-                        .accessibilityHint("Expand delivery progress")
+                        .accessibilityHint(localized("Expand delivery progress"))
                         .accessibilityIdentifier("monitor.share.progress.expand")
                 } else {
                     statusContent
                 }
                 if let onCancel {
-                    Button("Cancel", action: onCancel)
+                    Button(localized("Cancel"), action: onCancel)
                         .font(MonitorTheme.font(11, weight: .semibold))
                         .foregroundStyle(MonitorTheme.muted)
                 }

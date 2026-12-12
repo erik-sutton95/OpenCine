@@ -48,6 +48,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -404,14 +405,14 @@ private fun CommandHealthStrip(health: MonitorCommandHealth, trailing: @Composab
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CommandStatusBlock(
-            "Temp",
+            stringResource(R.string.monitor_temp),
             health.temperature,
             Modifier.weight(0.7f, fill = false).widthIn(min = 52.dp, max = 148.dp),
             good = health.temperatureOk,
         )
-        CommandStatusBlock("Storage", health.storage, Modifier.weight(1.1f).widthIn(min = 52.dp, max = 148.dp))
-        CommandStatusBlock("Camera", health.camera, Modifier.weight(1f).widthIn(min = 52.dp, max = 148.dp))
-        CommandStatusBlock("Lens", health.lens, Modifier.weight(1.25f).widthIn(min = 52.dp, max = 148.dp))
+        CommandStatusBlock(stringResource(R.string.monitor_storage), health.storage, Modifier.weight(1.1f).widthIn(min = 52.dp, max = 148.dp))
+        CommandStatusBlock(stringResource(R.string.monitor_camera), health.camera, Modifier.weight(1f).widthIn(min = 52.dp, max = 148.dp))
+        CommandStatusBlock(stringResource(R.string.monitor_lens), health.lens, Modifier.weight(1.25f).widthIn(min = 52.dp, max = 148.dp))
         // The trailing chip keeps its natural size (iOS fixedSize + layoutPriority).
         trailing()
     }
@@ -739,7 +740,7 @@ private fun <K : Any, R : Any> CommandSideColumn(
                     .background(Brush.verticalGradient(listOf(Color.Transparent, MonitorPalette.backgroundDeep))),
             )
             Text(
-                "MORE ⌄",
+                stringResource(R.string.monitor_more),
                 style = commandLabelStyle,
                 color = MonitorPalette.muted,
                 modifier =

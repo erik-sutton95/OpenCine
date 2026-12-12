@@ -1,0 +1,1723 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ Hz" : {
+
+    },
+    "%@ is removed from this phone. The camera is unchanged." : {
+
+    },
+    "%@ isn't fully cached yet." : {
+
+    },
+    "%@ needs the internet. Hop off the camera's Wi-Fi to sign in and pick a project; the camera reconnects automatically when you're done." : {
+
+    },
+    "%@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "%@ preview" : {
+
+    },
+    "%@ ratios" : {
+
+    },
+    "%@ s after REC" : {
+
+    },
+    "%@ s before REC" : {
+
+    },
+    "%@ takes the monitor as it is now." : {
+
+    },
+    "%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@%%" : {
+
+    },
+    "%@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. %2$@"
+          }
+        }
+      }
+    },
+    "%lld" : {
+
+    },
+    "%lld clip%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld clip%2$@"
+          }
+        }
+      }
+    },
+    "%lld clip%@ found so far" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld clip%2$@ found so far"
+          }
+        }
+      }
+    },
+    "%lld%%" : {
+
+    },
+    "--" : {
+
+    },
+    "0 B" : {
+
+    },
+    "0 Hz" : {
+
+    },
+    "5600K" : {
+
+    },
+    "A to B duration" : {
+
+    },
+    "A → B duration" : {
+
+    },
+    "AF Box" : {
+
+    },
+    "AF-S · AF-C · tracking" : {
+
+    },
+    "APERTURE" : {
+
+    },
+    "AUDIO" : {
+
+    },
+    "AWB Lock" : {
+
+    },
+    "About 20 seconds. Keep the phone clamped to the camera." : {
+
+    },
+    "Add points" : {
+
+    },
+    "Add to favorites" : {
+
+    },
+    "Allow %@ to control the camera?" : {
+
+    },
+    "Already joined? Choose the shared feed below. Keep the camera connection inside the app on the sharing phone only." : {
+
+    },
+    "Also switch off VR on the lens." : {
+
+    },
+    "Angle · actual %@" : {
+
+    },
+    "Angle · speed" : {
+
+    },
+    "Aperture strategy" : {
+
+    },
+    "Apply this monitor tool to the displayed picture." : {
+
+    },
+    "Audio control unavailable" : {
+
+    },
+    "Audio controls unavailable" : {
+
+    },
+    "Audio options" : {
+
+    },
+    "Auto Native ISO" : {
+
+    },
+    "Auto native ISO" : {
+
+    },
+    "Auto · Rec.709" : {
+
+    },
+    "Availability" : {
+
+    },
+    "Available on this phone" : {
+
+    },
+    "B to C duration" : {
+
+    },
+    "B → C duration" : {
+
+    },
+    "BATTERY" : {
+
+    },
+    "Back" : {
+
+    },
+    "Back to cameras" : {
+
+    },
+    "Back to media" : {
+
+    },
+    "Bake LUT" : {
+
+    },
+    "Bake exposure" : {
+
+    },
+    "Bit rate" : {
+
+    },
+    "Browse" : {
+
+    },
+    "CACHING %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "CACHING %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "CODEC" : {
+
+    },
+    "COLOR" : {
+
+    },
+    "CONTROL · %@" : {
+
+    },
+    "CONTROL · YOU" : {
+
+    },
+    "Calibrate Head Lock" : {
+
+    },
+    "Calibrate phone mount" : {
+
+    },
+    "Calibrate your phone mount" : {
+
+    },
+    "Calibration complete" : {
+
+    },
+    "Camera + local cache" : {
+
+    },
+    "Camera Control" : {
+
+    },
+    "Camera battery" : {
+
+    },
+    "Camera battery %@ percent" : {
+
+    },
+    "Camera battery unavailable" : {
+
+    },
+    "Camera original" : {
+
+    },
+    "Camera recording" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Captured" : {
+
+    },
+    "Card Read Speed" : {
+
+    },
+    "Center" : {
+
+    },
+    "Channel · wind · direction · vocal" : {
+
+    },
+    "Checking…" : {
+
+    },
+    "Choose a feed" : {
+
+    },
+    "Choose a focus mode supported by the connected camera." : {
+
+    },
+    "Choose the phone's position relative to the camera. Keep the mount unchanged during a take; rotating the whole rig needs no new selection." : {
+
+    },
+    "CineStop" : {
+
+    },
+    "Clean view" : {
+
+    },
+    "Clear" : {
+
+    },
+    "Clear %@" : {
+
+    },
+    "Clear LUT" : {
+
+    },
+    "Clear LUT?" : {
+
+    },
+    "Clear cache?" : {
+
+    },
+    "Clip %@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clip %1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "Close" : {
+
+    },
+    "Close filters" : {
+
+    },
+    "Codec" : {
+
+    },
+    "Codec and color" : {
+
+    },
+    "Color" : {
+
+    },
+    "Color mode" : {
+
+    },
+    "Color mode chip on the status bar." : {
+
+    },
+    "Colour" : {
+
+    },
+    "Compensation" : {
+
+    },
+    "Configure" : {
+
+    },
+    "Connect to arrange this on the monitor." : {
+
+    },
+    "Connect your camera to calibrate" : {
+
+    },
+    "Connected" : {
+
+    },
+    "Continue" : {
+
+    },
+    "Continuous autofocus" : {
+
+    },
+    "Continuous zoom" : {
+
+    },
+    "Control Requested" : {
+
+    },
+    "Controls" : {
+
+    },
+    "Convert log" : {
+
+    },
+    "Converted log" : {
+
+    },
+    "Could not clear the cache. Try again." : {
+
+    },
+    "Could not read the cache." : {
+
+    },
+    "Couldn't share this photo" : {
+
+    },
+    "Couldn't turn IBIS back on. Check it on the camera." : {
+
+    },
+    "Couldn’t Delete LUT" : {
+
+    },
+    "Couldn’t Reach the Internet" : {
+
+    },
+    "Couldn’t Share Diagnostics" : {
+
+    },
+    "Create" : {
+
+    },
+    "Creates a blank project in your workspace." : {
+
+    },
+    "Creative" : {
+
+    },
+    "Crush/Clip Compensation" : {
+
+    },
+    "Custom" : {
+
+    },
+    "Cut short" : {
+
+    },
+    "DISP" : {
+
+    },
+    "DLM ≈" : {
+
+    },
+    "Decline" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete %@" : {
+
+    },
+    "Delete %@ items from the camera?" : {
+
+    },
+    "Delete LUT" : {
+
+    },
+    "Delete all" : {
+
+    },
+    "Delete photo" : {
+
+    },
+    "Delete preset?" : {
+
+    },
+    "Delete saved feed reports" : {
+
+    },
+    "Delete the whole burst series" : {
+
+    },
+    "Delete this log?" : {
+
+    },
+    "Delete this photo from the camera?" : {
+
+    },
+    "Deleting %lld %@…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Deleting %1$lld %2$@…"
+          }
+        }
+      }
+    },
+    "Deny" : {
+
+    },
+    "Details" : {
+
+    },
+    "Diagnostics" : {
+
+    },
+    "Dismiss tip" : {
+
+    },
+    "Divider" : {
+
+    },
+    "Done" : {
+
+    },
+    "Download failed" : {
+
+    },
+    "Download over internet" : {
+
+    },
+    "Drag to move the gimbal. Double-tap to recenter. Triple-tap to flip." : {
+
+    },
+    "Duration" : {
+
+    },
+    "EV" : {
+
+    },
+    "EV follows faces to middle gray. Several faces use the median." : {
+
+    },
+    "EV meter" : {
+
+    },
+    "EXPOSURE" : {
+
+    },
+    "EXPOSURE MODE" : {
+
+    },
+    "Edit" : {
+
+    },
+    "Editing %@" : {
+
+    },
+    "Empty" : {
+
+    },
+    "Encoded code percentage. Source calibration unavailable." : {
+
+    },
+    "End of settings" : {
+
+    },
+    "Expand motion control" : {
+
+    },
+    "Experimental" : {
+
+    },
+    "Exposure" : {
+
+    },
+    "Extended zoom" : {
+
+    },
+    "FILL" : {
+
+    },
+    "FILTER" : {
+
+    },
+    "FIT" : {
+
+    },
+    "FOCUS" : {
+
+    },
+    "FOCUS PULL" : {
+
+    },
+    "FORMAT" : {
+
+    },
+    "Face" : {
+
+    },
+    "Face Priority" : {
+
+    },
+    "Face priority" : {
+
+    },
+    "False color options" : {
+
+    },
+    "False color reads the source signal. Stops center on middle gray; IRE and Limits show monitoring levels." : {
+
+    },
+    "False color reference" : {
+
+    },
+    "Favorite this shot" : {
+
+    },
+    "Feed Upscaler" : {
+
+    },
+    "File" : {
+
+    },
+    "Filename, capture date, and size (best-effort JSON sidecar)." : {
+
+    },
+    "Fill" : {
+
+    },
+    "Fill frame with feed" : {
+
+    },
+    "Find shared feeds" : {
+
+    },
+    "Fit" : {
+
+    },
+    "Fit feed in frame" : {
+
+    },
+    "Focus and face-tracking brackets on the feed." : {
+
+    },
+    "Focus box locked" : {
+
+    },
+    "Focus box locked. Long-press it to unlock." : {
+
+    },
+    "Focus box unlocked" : {
+
+    },
+    "Focus setup and transport on the feed. A running move keeps Stop and Pause in every view." : {
+
+    },
+    "Focus tracking" : {
+
+    },
+    "Format" : {
+
+    },
+    "Frame rate" : {
+
+    },
+    "GIMBAL" : {
+
+    },
+    "GYRO ARMED" : {
+
+    },
+    "GYRO ERROR" : {
+
+    },
+    "GYRO GAPS" : {
+
+    },
+    "GYRO OFFLINE" : {
+
+    },
+    "GYRO REC" : {
+
+    },
+    "GYRO SAVING" : {
+
+    },
+    "Gamepad connected" : {
+
+    },
+    "Gamepad disconnected" : {
+
+    },
+    "Get started" : {
+
+    },
+    "Gimbal controls" : {
+
+    },
+    "Gimbal stick" : {
+
+    },
+    "Grant" : {
+
+    },
+    "Grant to %@" : {
+
+    },
+    "Gyro logging" : {
+
+    },
+    "Gyro logs" : {
+
+    },
+    "Gyro logs could not be opened." : {
+
+    },
+    "Gyro stopped because recording events could not be saved in time." : {
+
+    },
+    "Gyro stopped because samples were lost." : {
+
+    },
+    "Gyro stopped because the sensor stopped reporting." : {
+
+    },
+    "Gyroflow can't correct footage the camera already stabilized." : {
+
+    },
+    "HEAD" : {
+
+    },
+    "HLG" : {
+
+    },
+    "Hidden" : {
+
+    },
+    "Hide photo info" : {
+
+    },
+    "Highlight" : {
+
+    },
+    "Histo" : {
+
+    },
+    "Hold %@" : {
+
+    },
+    "Hold steadier" : {
+
+    },
+    "Hold still while the ring fills" : {
+
+    },
+    "Hold the camera level" : {
+
+    },
+    "Hop" : {
+
+    },
+    "Hop to the curve's native ISO when the color mode changes." : {
+
+    },
+    "How this phone reaches the camera." : {
+
+    },
+    "IMU" : {
+
+    },
+    "IRE" : {
+
+    },
+    "ISO" : {
+
+    },
+    "ISO %@" : {
+
+    },
+    "ISO, shutter, white balance, and the rest of the capture strip." : {
+
+    },
+    "Import .cube" : {
+
+    },
+    "Include metadata" : {
+
+    },
+    "Instant Playback" : {
+
+    },
+    "Instant playback" : {
+
+    },
+    "Internet required" : {
+
+    },
+    "Join" : {
+
+    },
+    "Joining…" : {
+
+    },
+    "Keep %@ in clean view" : {
+
+    },
+    "Keep focus adjusting as the subject moves through frame." : {
+
+    },
+    "Keep focus on the selected subject as it moves through frame." : {
+
+    },
+    "Keep it on" : {
+
+    },
+    "Keep originals downloaded for playback." : {
+
+    },
+    "Kelvin · auto · tint" : {
+
+    },
+    "L3G10" : {
+
+    },
+    "LOG" : {
+
+    },
+    "LUT" : {
+
+    },
+    "LUT baked" : {
+
+    },
+    "Leave" : {
+
+    },
+    "Leave camera Wi-Fi?" : {
+
+    },
+    "Leave camera Wi‑Fi to sign in?" : {
+
+    },
+    "Leave camera Wi‑Fi?" : {
+
+    },
+    "Left-to-right, for a camera pointed back at you." : {
+
+    },
+    "Limits" : {
+
+    },
+    "Link Health" : {
+
+    },
+    "Link Speed" : {
+
+    },
+    "Link is clean. · Stable" : {
+
+    },
+    "Link is weak. · Poor" : {
+
+    },
+    "Live zoom readout on the feed." : {
+
+    },
+    "Live-view rate and link bars." : {
+
+    },
+    "Log gyro with camera recordings" : {
+
+    },
+    "Log out" : {
+
+    },
+    "Looks apply on this phone. The file on the camera is unchanged." : {
+
+    },
+    "Looks for the displayed picture" : {
+
+    },
+    "Luma waveform" : {
+
+    },
+    "METER" : {
+
+    },
+    "MODE" : {
+
+    },
+    "MOUNT MOVED" : {
+
+    },
+    "MOV preserves quality; MP4 is more widely compatible." : {
+
+    },
+    "Magnifies only the chroma trace; the graticule stays at unity. The vectorscope reads the camera signal through the built-in display tone map, whatever LUT is on, so chroma stays meaningful." : {
+
+    },
+    "Magnify" : {
+
+    },
+    "Mark %@" : {
+
+    },
+    "Mark %@, missed focus" : {
+
+    },
+    "Matrix" : {
+
+    },
+    "Media" : {
+
+    },
+    "Media unavailable" : {
+
+    },
+    "Metering" : {
+
+    },
+    "Meters the camera's audio. Available while live view is up." : {
+
+    },
+    "Meters the playing clip." : {
+
+    },
+    "Midtone" : {
+
+    },
+    "Minimize" : {
+
+    },
+    "Minimize motion control" : {
+
+    },
+    "Mode" : {
+
+    },
+    "More settings below" : {
+
+    },
+    "Motion Control" : {
+
+    },
+    "Mount moved at %@" : {
+
+    },
+    "Mount this phone firmly to the camera. Synchronize exported logs in Gyroflow." : {
+
+    },
+    "ND Suggestion" : {
+
+    },
+    "NEW HOLD" : {
+
+    },
+    "New %@ project" : {
+
+    },
+    "Next" : {
+
+    },
+    "No LUT selected. Pick one in view assists." : {
+
+    },
+    "No camera connected" : {
+
+    },
+    "No gaps" : {
+
+    },
+    "No live path." : {
+
+    },
+    "No logs yet" : {
+
+    },
+    "No marks yet." : {
+
+    },
+    "No media service is available for this camera." : {
+
+    },
+    "No shooting data in this file" : {
+
+    },
+    "Not calibrated" : {
+
+    },
+    "Not connected" : {
+
+    },
+    "Not measured" : {
+
+    },
+    "Not now" : {
+
+    },
+    "Not set" : {
+
+    },
+    "OK" : {
+
+    },
+    "On-screen gimbal stick." : {
+
+    },
+    "Open" : {
+
+    },
+    "Open Media" : {
+
+    },
+    "Open Operator Setup" : {
+
+    },
+    "Opening the download page…" : {
+
+    },
+    "Opens follow, speed, ramp, and motion control" : {
+
+    },
+    "Opens the monitor with an eye on each element you can show or hide." : {
+
+    },
+    "Operator menu" : {
+
+    },
+    "Originals and playback proxies downloaded from the camera." : {
+
+    },
+    "Other" : {
+
+    },
+    "Output curve" : {
+
+    },
+    "PITCH" : {
+
+    },
+    "PROJECT" : {
+
+    },
+    "Parade" : {
+
+    },
+    "Passcode" : {
+
+    },
+    "Path smoothness" : {
+
+    },
+    "Pause" : {
+
+    },
+    "Phone and camera battery cluster." : {
+
+    },
+    "Phone battery" : {
+
+    },
+    "Phone mount" : {
+
+    },
+    "Photo" : {
+
+    },
+    "Photo format" : {
+
+    },
+    "Photo preview for %@" : {
+
+    },
+    "Picture" : {
+
+    },
+    "Preparing image…" : {
+
+    },
+    "Preparing…" : {
+
+    },
+    "Prioritize a product presented close to the camera." : {
+
+    },
+    "Processing" : {
+
+    },
+    "Product showcase" : {
+
+    },
+    "Project name" : {
+
+    },
+    "Querying card storage…" : {
+
+    },
+    "REC" : {
+
+    },
+    "REC SETUP" : {
+
+    },
+    "REC, timecode, format, and FPS along the top of the feed." : {
+
+    },
+    "RESET" : {
+
+    },
+    "RGB histogram, scale 0 to 100" : {
+
+    },
+    "RGB parade" : {
+
+    },
+    "RGB waveform" : {
+
+    },
+    "Rail media button." : {
+
+    },
+    "Rail record lamp. Stays available while rolling." : {
+
+    },
+    "Rail settings button. Always an escape hatch." : {
+
+    },
+    "Raise trace intensity when the chroma plot is hard to read." : {
+
+    },
+    "Ready" : {
+
+    },
+    "Ready for Gyroflow" : {
+
+    },
+    "Recalibrate" : {
+
+    },
+    "Recalibrate now?" : {
+
+    },
+    "Recall" : {
+
+    },
+    "Recall %@" : {
+
+    },
+    "Reconnecting" : {
+
+    },
+    "Reconnecting… %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reconnecting… %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Recording codec chip on the status bar." : {
+
+    },
+    "Recording format" : {
+
+    },
+    "Recording options" : {
+
+    },
+    "Recording resolution and frame rate." : {
+
+    },
+    "Recording started. Calibrate again after you stop." : {
+
+    },
+    "Registered subject priority" : {
+
+    },
+    "Release" : {
+
+    },
+    "Remaining media time on the status bar." : {
+
+    },
+    "Remote shutter" : {
+
+    },
+    "Remove downloaded picture files while keeping the clip list." : {
+
+    },
+    "Remove favorite star" : {
+
+    },
+    "Remove from favorites" : {
+
+    },
+    "Remove mark %@" : {
+
+    },
+    "Removes downloaded picture files while keeping the clip list." : {
+
+    },
+    "Rename preset" : {
+
+    },
+    "Repeat back and forth until Stop." : {
+
+    },
+    "Report a problem" : {
+
+    },
+    "Report unavailable" : {
+
+    },
+    "Request control" : {
+
+    },
+    "Requested…" : {
+
+    },
+    "Reset" : {
+
+    },
+    "Reset tint to neutral" : {
+
+    },
+    "Resize ND meter" : {
+
+    },
+    "Resize histogram" : {
+
+    },
+    "Resize parade" : {
+
+    },
+    "Resize traffic lights" : {
+
+    },
+    "Resize vectorscope" : {
+
+    },
+    "Resize waveform" : {
+
+    },
+    "Resolution · frame rate" : {
+
+    },
+    "Restart" : {
+
+    },
+    "Resume" : {
+
+    },
+    "Retry" : {
+
+    },
+    "Retry connection" : {
+
+    },
+    "Return to Multiview" : {
+
+    },
+    "Returns exposure to Auto" : {
+
+    },
+    "Run" : {
+
+    },
+    "Running timecode on the status bar." : {
+
+    },
+    "SET" : {
+
+    },
+    "SHOOTING MODE" : {
+
+    },
+    "SHUTTER" : {
+
+    },
+    "Sample rate" : {
+
+    },
+    "Save" : {
+
+    },
+    "Save current settings" : {
+
+    },
+    "Save over preset?" : {
+
+    },
+    "Save preset" : {
+
+    },
+    "Save to Photos" : {
+
+    },
+    "Saved motion logs" : {
+
+    },
+    "Saves the camera's current exposure and white balance." : {
+
+    },
+    "Saves the monitor as it is now. The camera is unchanged." : {
+
+    },
+    "Select" : {
+
+    },
+    "Sensitivity" : {
+
+    },
+    "Set focus once. Tap the picture to choose the focus point." : {
+
+    },
+    "Sets the current heading as forward" : {
+
+    },
+    "Setting not available" : {
+
+    },
+    "Share" : {
+
+    },
+    "Share (%@)" : {
+
+    },
+    "Share Diagnostics" : {
+
+    },
+    "Share a log with the matching camera video, then select its lens and mount orientation in Gyroflow." : {
+
+    },
+    "Share a log with the matching camera video, then select its lens in Gyroflow. A configured phone mount is included in each new log." : {
+
+    },
+    "Share log" : {
+
+    },
+    "Share photo" : {
+
+    },
+    "Sharing unavailable" : {
+
+    },
+    "Sharing unavailable in Multiview" : {
+
+    },
+    "Shift toward amber" : {
+
+    },
+    "Shift toward blue" : {
+
+    },
+    "Shift toward green" : {
+
+    },
+    "Shift toward magenta" : {
+
+    },
+    "Shooting mode" : {
+
+    },
+    "Short confirmation pulses for switches, settings and controls." : {
+
+    },
+    "Show %@" : {
+
+    },
+    "Show RAW Video" : {
+
+    },
+    "Show photo info" : {
+
+    },
+    "Show the native monitor in HDR when the display supports it." : {
+
+    },
+    "Shown" : {
+
+    },
+    "Shows feed frame rate" : {
+
+    },
+    "Shows or hides this on %@" : {
+
+    },
+    "Shows signal strength" : {
+
+    },
+    "Shutter" : {
+
+    },
+    "Side-rail lock. Remounts while the interface is locked." : {
+
+    },
+    "Sign in" : {
+
+    },
+    "Sign in from Settings → Storage first." : {
+
+    },
+    "Sign in to %@ from Settings → Storage to upload." : {
+
+    },
+    "Single autofocus" : {
+
+    },
+    "Size" : {
+
+    },
+    "Size unavailable" : {
+
+    },
+    "Skip clips already on %@ unless enabled." : {
+
+    },
+    "Slowly tilt the lens up" : {
+
+    },
+    "Small gaps" : {
+
+    },
+    "Smoothness" : {
+
+    },
+    "Some interrupted logs could not be recovered. Saved logs are still here." : {
+
+    },
+    "Some loss on the link. · Watch" : {
+
+    },
+    "Speed" : {
+
+    },
+    "Split comparison" : {
+
+    },
+    "Standby / recording chip on the status bar." : {
+
+    },
+    "Start" : {
+
+    },
+    "Start recording" : {
+
+    },
+    "Start recording?" : {
+
+    },
+    "Starts" : {
+
+    },
+    "Status" : {
+
+    },
+    "Steadier picture uses more delay when the radio is busy." : {
+
+    },
+    "Step %@ done" : {
+
+    },
+    "Step %@ of 3" : {
+
+    },
+    "Still recording" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Stop REC" : {
+
+    },
+    "Stop head tracking" : {
+
+    },
+    "Stop recording" : {
+
+    },
+    "Stop recording to calibrate" : {
+
+    },
+    "Stop recording?" : {
+
+    },
+    "Stop subject tracking" : {
+
+    },
+    "Stops AirPods gimbal tracking" : {
+
+    },
+    "Storage remaining" : {
+
+    },
+    "Subject lock tracking" : {
+
+    },
+    "Switches between Matrix and Face Priority metering" : {
+
+    },
+    "Switching networks…" : {
+
+    },
+    "Take back" : {
+
+    },
+    "Tap an eye to show or hide it" : {
+
+    },
+    "Tap cycles 1 and 3 times. Double tap cycles 6 and 12 times. Hold opens the continuous zoom dial." : {
+
+    },
+    "Tap cycles camera zoom stops. Hold opens the continuous zoom dial." : {
+
+    },
+    "Tap the picture to move the AF point as usual." : {
+
+    },
+    "Tap the picture to place marks, up to %@. Drag a mark to move it." : {
+
+    },
+    "Tap the toolbar button to show or hide the centre crosshair." : {
+
+    },
+    "Test" : {
+
+    },
+    "Test Link Speed" : {
+
+    },
+    "Testing…" : {
+
+    },
+    "That didn't line up. Let's try once more." : {
+
+    },
+    "The LUT could not be deleted." : {
+
+    },
+    "The camera changed. Let's start over." : {
+
+    },
+    "The camera didn't accept the change. IBIS is still on." : {
+
+    },
+    "The camera disconnected. Calibrate again when it's back." : {
+
+    },
+    "The camera this monitor shows." : {
+
+    },
+    "The gyro log could not be deleted." : {
+
+    },
+    "The gyro log could not be saved." : {
+
+    },
+    "The view-assist strip under the feed." : {
+
+    },
+    "This clip is not cached on the phone." : {
+
+    },
+    "This feed needs a passcode." : {
+
+    },
+    "This log can't be shared yet." : {
+
+    },
+    "This media is no longer available." : {
+
+    },
+    "This phone's gyroscope is unavailable." : {
+
+    },
+    "This removes the stored LUT from this device. This action cannot be undone." : {
+
+    },
+    "Tilt up and lean to one side" : {
+
+    },
+    "Tint %@" : {
+
+    },
+    "Tint pad" : {
+
+    },
+    "Today" : {
+
+    },
+    "Traffic Lights" : {
+
+    },
+    "Turn off IBIS" : {
+
+    },
+    "Turn off IBIS for Gyroflow" : {
+
+    },
+    "Turn on Gyro" : {
+
+    },
+    "Turn on a LUT before baking one into the file." : {
+
+    },
+    "Unavailable" : {
+
+    },
+    "Units" : {
+
+    },
+    "Unknown" : {
+
+    },
+    "Unlock exposure" : {
+
+    },
+    "Upload destination in your %@ workspace." : {
+
+    },
+    "Upload service" : {
+
+    },
+    "Use last calibration" : {
+
+    },
+    "VOICE" : {
+
+    },
+    "Vector" : {
+
+    },
+    "Vectorscope" : {
+
+    },
+    "Video" : {
+
+    },
+    "View Assist" : {
+
+    },
+    "View assists that stay on in clean view" : {
+
+    },
+    "WAITING FOR LIVE VIEW" : {
+
+    },
+    "WATCHING" : {
+
+    },
+    "WB" : {
+
+    },
+    "WHITE BALANCE" : {
+
+    },
+    "Waiting for audio" : {
+
+    },
+    "Waiting for live view" : {
+
+    },
+    "Waiting for live view. %@" : {
+
+    },
+    "Waiting for picture" : {
+
+    },
+    "Waiting for the camera" : {
+
+    },
+    "Waiting for the link." : {
+
+    },
+    "Watch a feed" : {
+
+    },
+    "Watchers" : {
+
+    },
+    "Watchers enter this once. Leave empty for an open feed." : {
+
+    },
+    "Watching" : {
+
+    },
+    "Wave" : {
+
+    },
+    "We'll hop to home Wi‑Fi or cellular so you can sign in and pick a project. The camera reconnects automatically when you're done." : {
+
+    },
+    "Where log ends and the LUT starts. Drag the line on the picture or set it here." : {
+
+    },
+    "Write the LUT exposure pull into the file so it matches the monitor. Off bakes the cube at 0.0." : {
+
+    },
+    "YAW" : {
+
+    },
+    "YRGB parade" : {
+
+    },
+    "Yesterday" : {
+
+    },
+    "Your gyro data now lines up with this camera." : {
+
+    },
+    "Your phone mount moved during that take." : {
+
+    },
+    "ZOOM" : {
+
+    },
+    "Zoom" : {
+
+    },
+    "Zoom %@" : {
+
+    },
+    "Zoom %@, digital crop" : {
+
+    },
+    "calibrated mount" : {
+
+    },
+    "delete." : {
+
+    },
+    "not calibrated" : {
+
+    },
+    "over." : {
+
+    },
+    "rename." : {
+
+    }
+  },
+  "version" : "1.0"
+}

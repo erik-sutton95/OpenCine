@@ -52,7 +52,7 @@ public struct MonitorSettingsHelpBadge: View {
                 .overlay(Circle().stroke(MonitorTheme.border, lineWidth: 1))
         }
         .buttonStyle(MonitorSettingsButtonStyle())
-        .accessibilityLabel("Help")
+        .accessibilityLabel(localized("Help"))
         .popover(isPresented: $showing) {
             Text(text).font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.text)
                 .padding(12).frame(width: 248).fixedSize(horizontal: false, vertical: true)
@@ -166,7 +166,7 @@ public struct MonitorSettingsSwitchInlineRow: View {
             Button { feedback(); action() } label: { MonitorSettingsSwitchGraphic(isOn: isOn) }
                 .buttonStyle(MonitorSettingsButtonStyle())
                 .accessibilityIdentifier(identifier ?? "")
-                .accessibilityLabel(title).accessibilityValue(isOn ? "On" : "Off")
+                .accessibilityLabel(title).accessibilityValue(isOn ? localized("On") : localized("Off"))
         }
     }
 }
@@ -184,7 +184,7 @@ public struct MonitorSettingsResetButton: View {
                 .background(MonitorTheme.background.opacity(0.42), in: Circle())
                 .overlay(Circle().stroke(MonitorTheme.border, lineWidth: 1))
         }
-        .buttonStyle(MonitorSettingsButtonStyle()).accessibilityLabel("Reset to defaults")
+        .buttonStyle(MonitorSettingsButtonStyle()).accessibilityLabel(localized("Reset to defaults"))
     }
 }
 

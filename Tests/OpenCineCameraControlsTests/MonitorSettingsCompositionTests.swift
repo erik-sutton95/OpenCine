@@ -258,6 +258,38 @@ final class MonitorSettingsCompositionTests: XCTestCase {
         XCTAssertTrue(with.contains { $0.contains(GyroCopy.settingsCalibrate) }, "\(with)")
     }
 
+    /// S13-001: the card reads System Default first, then each shipped language in its own name,
+    /// and marks the saved choice selected.
+    @MainActor func testLanguageCardReadsSystemDefaultFirstAndMarksTheChoice() async {
+        let card = MonitorLanguageSettings(options: AppLanguageOptions.options(shipped: ["ja", "en", "de"]),
+            selection: .language("de"), select: { _ in })
+        let controller = UIHostingController(rootView: card.frame(width: 393, height: 600))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        controller.view.frame = window.bounds
+        defer { window.isHidden = true; window.rootViewController = nil }
+        _ = await HostedAccessibility.awaitRuntime()
+        try? await Task.sleep(for: .milliseconds(400))
+        controller.view.layoutIfNeeded()
+        let rows = HostedAccessibility.leaves(in: controller.view)
+            .filter { (HostedAccessibility.identifier($0) ?? "").hasPrefix("monitor.settings.language.") }
+        XCTAssertEqual(rows.map { $0.accessibilityLabel ?? "" }, ["System Default", "English", "Deutsch", "日本語"])
+        XCTAssertEqual(rows.filter { $0.accessibilityTraits.contains(.selected) }.map { $0.accessibilityLabel ?? "" },
+            ["Deutsch"])
+    }
+
+    /// S13-001: the Language card leads the System tab and alone keeps the tab.
+    func testLanguageCardLeadsTheSystemTab() {
+        let language = MonitorSettingsLanguageSource(options: AppLanguageOptions.options(shipped: ["en", "de"]),
+            selection: .system, help: nil, select: { _ in })
+        XCTAssertEqual(typed(support: support, information: information).withLanguage(language)
+            .rows(.system, library: false), [.language, .support, .information])
+        XCTAssertEqual(published(borrowed: true).withLanguage(language).tabs(library: false),
+            [.link, .assist, .controls, .display, .system])
+        XCTAssertEqual(published(borrowed: true).withLanguage(language).rows(.system, library: false), [.language])
+    }
+
     func testAbsentDomainsLeaveTheirTabsOut() {
         XCTAssertEqual(published(borrowed: true).tabs(library: false), [.link, .assist, .controls, .display],
             "No sharing, cache, account, support or information: no Sharing, Storage or System tab")

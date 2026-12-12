@@ -63,8 +63,8 @@ extension CamerasMapping {
         _ model: CamerasModel, _ wizard: PairingWizard, host: HostDevice = .current, stationNetwork: String? = nil
     ) -> CameraPairingPresentation {
         let computer = host.isComputer
-        let network = stationNetwork ?? "your network"
-        let hostCard = computer ? "On \(host.thisDevice)" : "On iPhone"
+        let network = stationNetwork ?? localized("your network")
+        let hostCard = computer ? localized("On \(host.thisDevice)") : localized("On iPhone")
         let selected = model.nearby.first { $0.id == model.selection }
         let cameraID = selected.map { ConnectTarget.nearby($0.camera).cameraID }
         let busy = !model.attempts.isEmpty
@@ -76,24 +76,24 @@ extension CamerasMapping {
             switch page {
             case 0: failure == nil ? wizard.choosing.map { [$0] } ?? [] : []
             case 1: [
-                .init(title: "On the camera", icon: .camera, lines: wizard.approveLines),
+                .init(title: localized("On the camera"), icon: .camera, lines: wizard.approveLines),
                 .init(
                     title: hostCard, icon: .phone,
                     lines: ["Wait here, we keep the Bluetooth link alive", "Don't force-quit the app"]),
             ]
             case 2: [
-                .init(title: "On the camera", icon: .camera, lines: wizard.joinLines),
+                .init(title: localized("On the camera"), icon: .camera, lines: wizard.joinLines),
                 .init(
                     title: hostCard, icon: .phone,
                     lines: [
                         computer
-                            ? "Wait here while the camera joins \(network)"
-                            : "Tap Join when iOS asks to join the camera network",
+                            ? localized("Wait here while the camera joins \(network)")
+                            : localized("Tap Join when iOS asks to join the camera network"),
                         LocalVPNFilter.joinWifiPhoneStep,
                     ]),
             ]
             default: wizard.vpnActive
-                ? [.init(title: "Check the connection", icon: .phone, lines: [LocalVPNFilter.wizardBanner])] : []
+                ? [.init(title: localized("Check the connection"), icon: .phone, lines: [LocalVPNFilter.wizardBanner])] : []
             }
         let failedName: String? =
             switch failed?.target {
@@ -105,23 +105,23 @@ extension CamerasMapping {
         let checks: [CameraPairingCheck] =
             page >= 2
             ? [
-                .init(title: "Bluetooth link", subtitle: name ?? "Camera connected", state: .complete, stateLabel: "OK"),
+                .init(title: localized("Bluetooth link"), subtitle: name ?? localized("Camera connected"), state: .complete, stateLabel: localized("OK")),
                 .init(
-                    title: computer ? "Your network" : "Camera Wi-Fi",
+                    title: computer ? localized("Your network") : localized("Camera Wi-Fi"),
                     subtitle: computer
                         ? stationNetwork ?? "Waiting for the camera to join"
-                        : wizard.joinedNetwork ?? "Waiting for the camera network",
-                    state: page > 2 ? .complete : .active, stateLabel: page > 2 ? "OK" : "JOINING"),
+                        : wizard.joinedNetwork ?? localized("Waiting for the camera network"),
+                    state: page > 2 ? .complete : .active, stateLabel: page > 2 ? localized("OK") : localized("JOINING")),
                 .init(
-                    title: "Live picture", subtitle: page > 2 ? "Opening the video link…" : "Starts after Wi-Fi joins",
-                    state: page > 2 ? .active : .waiting, stateLabel: "WAITING"),
+                    title: localized("Live picture"), subtitle: page > 2 ? localized("Opening the video link…") : localized("Starts after Wi-Fi joins"),
+                    state: page > 2 ? .active : .waiting, stateLabel: localized("WAITING")),
             ] : []
         let hint =
             switch page {
-            case 0: name.map { "Selected \($0)" } ?? "Choose the camera that matches your screen"
-            case 1: "Nothing to type. Approve it on the camera"
-            case 2: computer ? "The camera joins \(network)" : "iOS asks to join the camera network"
-            default: "Monitoring opens when the picture is ready"
+            case 0: name.map { "Selected \($0)" } ?? localized("Choose the camera that matches your screen")
+            case 1: localized("Nothing to type. Approve it on the camera")
+            case 2: computer ? localized("The camera joins \(network)") : localized("iOS asks to join the camera network")
+            default: localized("Monitoring opens when the picture is ready")
             }
         var titles = PairingWizard.titles
         var rail = PairingWizard.rail
@@ -134,18 +134,18 @@ extension CamerasMapping {
         return CameraPairingPresentation(
             steps: zip(titles, rail).map { CameraPairingStep($0, $1) },
             currentStep: page, title: titles[page], body: bodies[page],
-            target: name ?? "Nothing selected yet", hint: hint,
+            target: name ?? localized("Nothing selected yet"), hint: hint,
             progress: failure == nil && (busy || model.scanning) ? wizard.label : nil,
             error: failure?.message,
             devices: choosing ? model.nearby.map { device($0, in: model, busy: busy) } : [],
             instructions: instructions, checks: checks,
             // A failure stops the scan, as main's session phase did.
             emptyTitle: choosing && model.nearby.isEmpty
-                ? model.scanning && failure == nil ? "Looking for cameras" : "No cameras yet" : nil,
-            primaryAction: failure.map { $0.actions.contains(.openSettings) ? "Open Settings" : "Try again" }
-                ?? (choosing ? "Continue" : nil),
+                ? model.scanning && failure == nil ? localized("Looking for cameras") : "No cameras yet" : nil,
+            primaryAction: failure.map { $0.actions.contains(.openSettings) ? localized("Open Settings") : localized("Try again") }
+                ?? (choosing ? localized("Continue") : nil),
             primaryActionEnabled: failure != nil || (selected != nil && !busy),
-            backAction: busy ? "Cancel" : model.saved.isEmpty ? nil : "Back")
+            backAction: busy ? localized("Cancel") : model.saved.isEmpty ? nil : "Back")
     }
 }
 

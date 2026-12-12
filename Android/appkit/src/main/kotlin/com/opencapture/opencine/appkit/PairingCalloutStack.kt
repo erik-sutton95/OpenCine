@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -87,17 +88,17 @@ public fun PairingCalloutStack(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!coreLoaded) {
             PairingCallout(
-                title = "Swift core",
-                body = "Swift core isn't loaded. Build with `just android-core` on an arm64 device.",
+                title = stringResource(R.string.appkit_swift_core),
+                body = stringResource(R.string.appkit_swift_core_isn_t_loaded_build),
                 icon = MonitorIcon.TRIANGLE_ALERT,
             )
         }
         if (!radioOn) {
             PairingCallout(
-                title = "Bluetooth",
+                title = stringResource(R.string.appkit_bluetooth),
                 body = PairingCalloutRules.bluetoothBody(copy),
                 icon = MonitorIcon.RADIO,
-                action = "Turn on",
+                action = stringResource(R.string.appkit_turn_on),
                 onAction = onEnableBluetooth,
             )
         }
@@ -109,23 +110,23 @@ public fun PairingCalloutStack(
                     copy, name, discovery.needsSettings, DiscoveryPermissions.discoveryNeedsLocationServices(),
                 ),
                 icon = MonitorIcon.RADIO,
-                action = if (discovery.needsSettings) "Open Settings" else "Allow",
+                action = if (discovery.needsSettings) stringResource(R.string.appkit_open_settings) else stringResource(R.string.appkit_allow),
                 onAction = discovery::request,
             )
         }
         if (permissionsGranted && locationOff) {
             PairingCallout(
-                title = "Location",
-                body = "Android 10 and 11 only find Bluetooth cameras while Location is on.",
+                title = stringResource(R.string.appkit_location),
+                body = stringResource(R.string.appkit_android_10_and_11_only_find),
                 icon = MonitorIcon.RADIO,
-                action = "Turn on",
+                action = stringResource(R.string.appkit_turn_on),
                 onAction = { val _ = runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } },
             )
         }
         if (slowScan && waitingForCamera) {
-            PairingCallout(title = "Still looking", body = copy.stillLooking, icon = MonitorIcon.RADIO)
+            PairingCallout(title = stringResource(R.string.appkit_still_looking), body = copy.stillLooking, icon = MonitorIcon.RADIO)
         } else if (choosing) {
-            PairingCallout(title = "Before you pair", body = copy.precheck, icon = MonitorIcon.TRIANGLE_ALERT)
+            PairingCallout(title = stringResource(R.string.appkit_before_you_pair), body = copy.precheck, icon = MonitorIcon.TRIANGLE_ALERT)
         }
     }
 }

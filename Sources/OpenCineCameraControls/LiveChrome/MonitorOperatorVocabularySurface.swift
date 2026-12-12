@@ -191,17 +191,17 @@ extension MonitorOperatorLiveSurface where Host: LiveChromeHost & GimbalPanelHos
         let storageForms = StorageReadoutCycle.forms(host.control.snapshot?.storage, photo: photo)
         let storageText = storageForms[0]
         let storage = host.chromeSectionMounts(.storage)
-            ? row(.resolution, "Storage remaining", storageText, .storage, "monitor.storage") : nil
+            ? row(.resolution, localized("Storage remaining"), storageText, .storage, "monitor.storage") : nil
         let format = host.chromeSectionMounts(.format) ? [row(photo ? .mode : .resolution,
-            photo ? "Shooting mode" : "Recording format",
-            photo ? host.currentShootingMode?.label(for: host.connectedBody) ?? "Photo" : formatLabel ?? "--",
+            photo ? localized("Shooting mode") : localized("Recording format"),
+            photo ? host.currentShootingMode?.label(for: host.connectedBody) ?? localized("Photo") : formatLabel ?? "--",
             .format, photo ? "monitor.capture.mode" : "monitor.capture.format")] : []
-        let setup = row(photo ? .mode : .resolution, photo ? "Shooting mode" : "Recording options",
-            photo ? "MODE" : formatLabel ?? "REC SETUP",
+        let setup = row(photo ? .mode : .resolution, photo ? localized("Shooting mode") : localized("Recording options"),
+            photo ? localized("MODE") : formatLabel ?? localized("REC SETUP"),
             .format, photo ? "monitor.capture.mode" : "monitor.capture.format")
         let color = !photo && host.chromeSectionMounts(.color)
-            ? row(.color, "Color mode", recordingFormat?.profile ?? "--", .color, "monitor.capture.color") : nil
-        let mode = !photo ? row(.mode, "Shooting mode", host.currentShootingMode?.label(for: host.connectedBody) ?? "Video",
+            ? row(.color, localized("Color mode"), recordingFormat?.profile ?? "--", .color, "monitor.capture.color") : nil
+        let mode = !photo ? row(.mode, "Shooting mode", host.currentShootingMode?.label(for: host.connectedBody) ?? localized("Video"),
             nil, "monitor.capture.mode") : nil
         // The single-camera clock slot follows the DISP section (placeholder by declared precision
         // when the body has no timecode, as main showed it); Multi View tiles follow the declaration.
@@ -441,7 +441,7 @@ private struct MonitorOperatorFocusControls<Host: LiveChromeHost>: View {
                     MonitorIcon.x.frame(width: 11, height: 11).foregroundStyle(Host.Palette.background)
                         .frame(width: MonitorTrackingGeometry.cancelSize, height: MonitorTrackingGeometry.cancelSize)
                         .background(Host.Palette.good, in: Circle())
-                }.buttonStyle(.monitorTapTarget).accessibilityLabel("Stop subject tracking")
+                }.buttonStyle(.monitorTapTarget).accessibilityLabel(localized("Stop subject tracking"))
                     .accessibilityIdentifier("monitor.system.trackCancel")
                     .liveModuleFrame(MonitorTrackingGeometry.cancelRect(box: subject, feed: layout.onFeed,
                         mirrored: host.livePictureViewFlip, flippedVertically: host.assist.flipsVertically))

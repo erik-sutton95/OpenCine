@@ -19,7 +19,7 @@ public struct LiveStreamCameraMonitor: View {
                 CameraDisplayView(display: display)
                     .ignoresSafeArea()
                     .accessibilityIdentifier("monitor.livestream.cameraPicture")
-                    .accessibilityLabel("Camera picture")
+                    .accessibilityLabel(localized("Camera picture"))
             }
             LiveStreamMonitorOverlay(coordinator: coordinator)
         }

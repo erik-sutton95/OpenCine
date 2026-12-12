@@ -523,7 +523,7 @@ public final class MonitorMediaPlaybackModel<Payload: Sendable, Look: Sendable> 
         if $0.error == nil {
           $0.error =
             (self.library.canTransfer || hasHostSource)
-            ? "Could not open that clip." : "This clip is not cached on the phone."
+            ? localized("Could not open that clip.") : localized("This clip is not cached on the phone.")
         }
       }
     }

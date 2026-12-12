@@ -19,7 +19,7 @@
         public static let panelID = "traffic-lights"
         public static let baseSize = MonitorScopePanelSize.trafficLights
         public static let defaultCompensation = CrushClipCompensation.zero
-        public static let compensationTitle = "Crush/Clip Compensation"
+        public static let compensationTitle = localized("Crush/Clip Compensation")
         public static let compensationHelp =
             "Stops of crush/clip tolerance before a channel indicator glows. Shared with the histogram traffic lights."
 
@@ -210,7 +210,7 @@
                     baseSize: TrafficLightsAssist.baseSize,
                     preferredSize: size, center: center, scale: store.scale, canvas: bounds,
                     movementBounds: movement, obstacles: obstacles),
-                enabled: !interfaceLocked, resizeLabel: "Resize traffic lights",
+                enabled: !interfaceLocked, resizeLabel: localized("Resize traffic lights"),
                 onMove: { event in
                     switch event {
                     case .began: break

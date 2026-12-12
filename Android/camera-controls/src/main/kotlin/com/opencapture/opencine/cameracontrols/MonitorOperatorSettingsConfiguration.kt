@@ -2,6 +2,7 @@ package com.opencapture.opencine.cameracontrols
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.geometry.Offset
@@ -274,6 +275,24 @@ public class MonitorSettingsDiagnosticsSource(
     public val incidents: FeedIncidentRuntime,
     public val deleteHelp: String = "Remove saved feed reports from this phone. Connection logs remain. Turn off automatic reporting to clear pending uploads. Reports already sent cannot be removed here.",
 )
+/**
+ * The System tab's Language card (S13-001): System Default, then the languages the app ships
+ * (Swift twin: `MonitorSettingsLanguageSource`). [help] says when a change applies; Android applies
+ * it at once, so the store form has none.
+ */
+public class MonitorSettingsLanguageSource(
+    public val options: List<com.opencapture.monitorui.language.AppLanguageOption>,
+    public val selection: com.opencapture.monitorui.language.AppLanguageChoice,
+    public val help: String?,
+    public val select: (com.opencapture.monitorui.language.AppLanguageChoice) -> Unit,
+) {
+    public companion object {
+        /** The rows and saved choice of [store]; a choice saves there and recreates [activity] before Android 13. */
+        public fun of(store: com.opencapture.opencine.appkit.AppLanguageStore, activity: android.app.Activity?):
+            MonitorSettingsLanguageSource =
+            MonitorSettingsLanguageSource(store.options, store.choice, null) { store.select(it, activity) }
+    }
+}
 public data class MonitorSettingsInformationSource(
     public val theme: String, public val protocolName: String, public val version: String,
     public val themeHelp: String, public val protocolHelp: String, public val versionHelp: String,
@@ -369,6 +388,8 @@ public class MonitorOperatorSettingsConfiguration(
     public val interfaceLayout: com.opencapture.opencine.appkit.MonitorInterfaceLayoutModel? = null,
     /** Reset On-Screen Tool Positions in that card, for example [com.opencapture.opencine.appkit.MonitorAssistState.resetPanelPositions]. */
     public val resetPositions: (() -> Unit)? = null,
+    /** The Language card, first on the System tab, when the app composes it. */
+    public val language: MonitorSettingsLanguageSource? = null,
     public val voicePreferences: com.opencapture.opencine.appkit.MonitorVoicePreferences? = null,
 ) {
     /** Explicit tab lists keep their order; the default includes each supplied optional domain. */
@@ -510,12 +531,12 @@ internal fun SettingsLink(source: MonitorSettingsLinkSource, feedback: () -> Uni
     MonitorConnectionSettings(source.transport, source.transportHelp, source.phase, source.phaseHelp,
         source.network?.takeIf { it.isNotEmpty() }, source.networkHelp)
     source.linkSpeed?.let { SettingsLinkSpeed(it, feedback) }
-    if (source.choices.isNotEmpty() || source.controlHolder != null) MonitorSettingsRowCard("Picture") {
+    if (source.choices.isNotEmpty() || source.controlHolder != null) MonitorSettingsRowCard(stringResource(R.string.controls_picture)) {
         source.controlHolder?.let { SettingsReadout(it) }
         source.choices.forEach { SettingsChoice(it) }
     }
     if (source.processingChoices.isNotEmpty() || source.processing.isNotEmpty()) {
-        MonitorSettingsRowCard(source.processingTitle ?: "Processing") {
+        MonitorSettingsRowCard(source.processingTitle ?: stringResource(R.string.controls_processing)) {
             source.processingChoices.forEachIndexed { index, choice ->
                 MonitorSettingsInlineRow(choice.title, choice.help, showTopDivider = index > 0) {
                     MonitorSettingsSegmented(choice.choices.map { it.title },
@@ -535,16 +556,16 @@ internal fun SettingsLink(source: MonitorSettingsLinkSource, feedback: () -> Uni
 /** Link Speed: the card read speed readout and the Test Link Speed button (#464). */
 @Composable
 private fun SettingsLinkSpeed(source: MonitorSettingsLinkSpeedSource, feedback: () -> Unit) {
-    MonitorSettingsRowCard("Link Speed") {
-        MonitorSettingsInlineRow("Card Read Speed", MONITOR_LINK_SPEED_HELP, showTopDivider = false) {
+    MonitorSettingsRowCard(stringResource(R.string.controls_link_speed)) {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_card_read_speed), MONITOR_LINK_SPEED_HELP, showTopDivider = false) {
             Box(Modifier.testTag("monitor.link.readSpeed")) { MonitorSettingsValueText(source.value) }
         }
-        MonitorSettingsInlineRow("Test Link Speed") {
+        MonitorSettingsInlineRow(stringResource(R.string.controls_test_link_speed)) {
             Box(Modifier.testTag("monitor.link.testSpeed")) {
                 if (source.isTesting || !source.canTest) {
-                    MonitorSettingsValueText(if (source.isTesting) "Testing…" else "Test")
+                    MonitorSettingsValueText(if (source.isTesting) stringResource(R.string.controls_testing) else stringResource(R.string.controls_test))
                 } else {
-                    MonitorSettingsTextAction("Test") { feedback(); source.test() }
+                    MonitorSettingsTextAction(stringResource(R.string.controls_test)) { feedback(); source.test() }
                 }
             }
         }
@@ -562,7 +583,7 @@ internal fun SettingsSharing(
     }
     if (source == null && liveStream == null) {
         MonitorSettingsRowCard {
-            Text("Coming soon...", style = LiveType.ui(15f, FontWeight.Medium), color = LiveDesign.muted,
+            Text(stringResource(R.string.controls_coming_soon), style = LiveType.ui(15f, FontWeight.Medium), color = LiveDesign.muted,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 2.dp))
         }
     }
@@ -617,29 +638,29 @@ private fun SettingsFeedSharing(source: MonitorSettingsSharingSource, feedback: 
 @Composable
 internal fun SettingsGyro(source: MonitorSettingsGyroSource?, feedback: () -> Unit) {
     source?.let { gyro ->
-        MonitorSettingsRowCard("Gyro logging") {
+        MonitorSettingsRowCard(stringResource(R.string.controls_gyro_logging)) {
             for (row in monitorSettingsGyroRows(gyro)) when (row) {
-                MonitorSettingsGyroRow.LOGGING -> MonitorSettingsSwitchInlineRow("Log gyro with camera recordings", gyro.enabled,
-                    help = "Mount this phone firmly to the camera. Synchronize exported logs in Gyroflow.",
+                MonitorSettingsGyroRow.LOGGING -> MonitorSettingsSwitchInlineRow(stringResource(R.string.controls_log_gyro_with_camera_recordings), gyro.enabled,
+                    help = stringResource(R.string.controls_mount_this_phone_firmly_to_the),
                     showTopDivider = false) {
                     if (gyro.available) { feedback(); gyro.setEnabled(!gyro.enabled) }
                 }
-                MonitorSettingsGyroRow.STATUS -> MonitorSettingsInlineRow("Status", null) {
+                MonitorSettingsGyroRow.STATUS -> MonitorSettingsInlineRow(stringResource(R.string.controls_status), null) {
                     MonitorSettingsValueText(gyro.status)
                 }
                 MonitorSettingsGyroRow.MOUNT -> gyro.configureMount?.let { configureMount ->
-                    MonitorSettingsInlineRow("Phone mount",
-                        "Choose the phone's position relative to the camera. Keep the mount unchanged during a take; rotating the whole rig needs no new selection.") {
+                    MonitorSettingsInlineRow(stringResource(R.string.controls_phone_mount),
+                        stringResource(R.string.controls_choose_the_phone_s_position_relative)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             gyro.mountName?.let { MonitorSettingsValueText(it) }
-                            MonitorSettingsActionPill("Configure", onClick = configureMount)
+                            MonitorSettingsActionPill(stringResource(R.string.controls_configure), onClick = configureMount)
                         }
                     }
                 }
                 MonitorSettingsGyroRow.CALIBRATE -> gyro.calibrate?.let { calibrate ->
                     MonitorSettingsInlineRow(GyroCopy.settingsCalibrate, null) {
-                        MonitorSettingsActionPill("Open", onClick = { feedback(); calibrate() })
+                        MonitorSettingsActionPill(stringResource(R.string.controls_open), onClick = { feedback(); calibrate() })
                     }
                 }
             }
@@ -661,9 +682,9 @@ internal fun SettingsControls(source: MonitorSettingsControlsSource, feedback: (
     val shutter = source.shutter
     val rotation = source.autoRotateRow
     MonitorInputOrientationSettings(shutter?.enabled, shutter?.setEnabled,
-        remoteTitle = shutter?.title ?: "Remote shutter", remoteCaption = shutter?.caption,
+        remoteTitle = shutter?.title ?: stringResource(R.string.controls_remote_shutter), remoteCaption = shutter?.caption,
         autoRotateFeed = rotation?.enabled, onAutoRotateFeed = rotation?.setEnabled,
-        rotationTitle = rotation?.title ?: "Auto-Rotate Feed", rotationHelp = rotation?.help.orEmpty(),
+        rotationTitle = rotation?.title ?: stringResource(R.string.controls_auto_rotate_feed), rotationHelp = rotation?.help.orEmpty(),
         feedback = feedback)
     val motion = source.motion ?: return
     motion.sensitivity?.let { MonitorGimbalSettings(it) }
@@ -678,13 +699,13 @@ internal fun SettingsControls(source: MonitorSettingsControlsSource, feedback: (
 @Composable
 internal fun SettingsStorage(configuration: MonitorOperatorSettingsConfiguration) {
     configuration.gyro?.let { gyro ->
-        MonitorSettingsRowCard("Gyro logs") {
-            MonitorSettingsInlineRow("Saved motion logs",
+        MonitorSettingsRowCard(stringResource(R.string.controls_gyro_logs)) {
+            MonitorSettingsInlineRow(stringResource(R.string.controls_saved_motion_logs),
                 if (gyro.configureMount == null)
-                    "Share a log with the matching camera video, then select its lens and mount orientation in Gyroflow."
-                else "Share a log with the matching camera video, then select its lens in Gyroflow. A configured phone mount is included in each new log.",
+                    stringResource(R.string.controls_share_a_log_with_the_matching)
+                else stringResource(R.string.controls_share_a_log_with_the_matching_2),
                 showTopDivider = false) {
-                MonitorSettingsActionPill("Open", onClick = gyro.openLogs)
+                MonitorSettingsActionPill(stringResource(R.string.controls_open), onClick = gyro.openLogs)
             }
         }
     }
@@ -708,6 +729,9 @@ internal fun SettingsSystem(configuration: MonitorOperatorSettingsConfiguration,
     val context = LocalContext.current
     val support = configuration.support
     val legal = configuration.legal
+    configuration.language?.let { language ->
+        MonitorLanguageSettings(language.options, language.selection, language.help, configuration.feedback, language.select)
+    }
     MonitorSupportSettings(support.automaticReports, support.available, support.automaticHelp, support.unavailableHelp,
         support.setAutomaticReports, support.report, legal?.let { { openLegal(MonitorLegalPage.PRIVACY) } } ?: support.legacyPrivacy,
         support.status, support.discard, configuration.feedback, support.reportTitle, support.reportHelp,

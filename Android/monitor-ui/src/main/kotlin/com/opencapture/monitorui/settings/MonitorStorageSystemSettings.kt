@@ -1,10 +1,12 @@
 package com.opencapture.monitorui.settings
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.opencapture.monitorui.MonitorPalette
+import com.opencapture.monitorui.R
 import com.opencapture.opencine.media.MediaCacheLimit
 
 /** What the Cache Limit row explains, the same on every app (Swift `MonitorCacheSettings.limitHelp`). */
@@ -23,25 +25,25 @@ public fun MonitorCacheSettings(
     MonitorSettingsRowCard {
         if (cacheOriginals != null && onCacheOriginals != null) {
             MonitorSettingsSwitchInlineRow(
-                title = "Full Resolution Caching", help = cacheHelp,
+                title = stringResource(R.string.monitor_full_resolution_caching), help = cacheHelp,
                 showTopDivider = false, isOn = cacheOriginals,
             ) { feedback(); onCacheOriginals(!cacheOriginals) }
         }
-        MonitorSettingsInlineRow("Local Media Cache", scopeHelp,
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_local_media_cache), scopeHelp,
             showTopDivider = cacheOriginals != null && onCacheOriginals != null) {
             MonitorSettingsValueText(sizeLabel)
         }
         if (cacheLimit != null && onCacheLimit != null) {
-            MonitorSettingsInlineRow("Cache Limit", limitHelp, stacked = true) {
+            MonitorSettingsInlineRow(stringResource(R.string.monitor_cache_limit), limitHelp, stacked = true) {
                 MonitorSettingsChoices(MediaCacheLimit.choices, cacheLimit, testTag = "monitor.cache.limit",
                     title = { it.label }) { choice ->
                     if (choice != cacheLimit) { feedback(); onCacheLimit(choice) }
                 }
             }
         }
-        MonitorSettingsInlineRow("Clear Cache", clearHelp) {
-            if (clearing) MonitorSettingsValueText("Clearing…")
-            else MonitorSettingsTextAction("Clear", color = MonitorPalette.recording, onClick = clear)
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_clear_cache), clearHelp) {
+            if (clearing) MonitorSettingsValueText(stringResource(R.string.monitor_clearing))
+            else MonitorSettingsTextAction(stringResource(R.string.monitor_clear), color = MonitorPalette.recording, onClick = clear)
         }
     }
 }
@@ -52,10 +54,10 @@ public fun MonitorAppInformationSettings(
     theme: String, protocolName: String, version: String,
     themeHelp: String, protocolHelp: String, versionHelp: String,
 ) {
-    MonitorSettingsRowCard(title = "App Information") {
-        MonitorSettingsInlineRow("Theme", themeHelp, showTopDivider = false) { MonitorSettingsValueText(theme) }
-        MonitorSettingsInlineRow("Protocol Implementation", protocolHelp) { MonitorSettingsValueText(protocolName) }
-        MonitorSettingsInlineRow("App Version", versionHelp) { MonitorSettingsValueText(version) }
+    MonitorSettingsRowCard(title = stringResource(R.string.monitor_app_information)) {
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_theme), themeHelp, showTopDivider = false) { MonitorSettingsValueText(theme) }
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_protocol_implementation), protocolHelp) { MonitorSettingsValueText(protocolName) }
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_app_version), versionHelp) { MonitorSettingsValueText(version) }
     }
 }
 
@@ -66,28 +68,28 @@ public fun MonitorProjectLegalSettings(
     source: () -> Unit, privacy: () -> Unit, terms: () -> Unit,
     licenses: (() -> Unit)? = null, notice: (() -> Unit)? = null,
 ) {
-    MonitorSettingsRowCard(title = "Project & Legal") {
-        MonitorSettingsInlineRow("Source Code", sourceHelp, showTopDivider = false) {
-            MonitorSettingsActionPill("Open", onClick = source,
+    MonitorSettingsRowCard(title = stringResource(R.string.monitor_project_legal)) {
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_source_code), sourceHelp, showTopDivider = false) {
+            MonitorSettingsActionPill(stringResource(R.string.monitor_open), onClick = source,
                 modifier = Modifier.semantics { contentDescription = "Open Source Code" })
         }
-        MonitorSettingsInlineRow("Privacy", "What this app stores on this phone.") {
-            MonitorSettingsActionPill("Open", onClick = privacy,
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_privacy), stringResource(R.string.monitor_what_this_app_stores_on_this)) {
+            MonitorSettingsActionPill(stringResource(R.string.monitor_open), onClick = privacy,
                 modifier = Modifier.semantics { contentDescription = "Open Privacy Policy" })
         }
-        MonitorSettingsInlineRow("Terms", termsHelp) {
-            MonitorSettingsActionPill("Open", onClick = terms,
+        MonitorSettingsInlineRow(stringResource(R.string.monitor_terms), termsHelp) {
+            MonitorSettingsActionPill(stringResource(R.string.monitor_open), onClick = terms,
                 modifier = Modifier.semantics { contentDescription = "Open Terms of Use" })
         }
         licenses?.let { action ->
-            MonitorSettingsInlineRow("Licenses", "Apache 2.0 and third-party notices.") {
-                MonitorSettingsActionPill("Open", onClick = action,
+            MonitorSettingsInlineRow(stringResource(R.string.monitor_licenses), stringResource(R.string.monitor_apache_2_0_and_third_party)) {
+                MonitorSettingsActionPill(stringResource(R.string.monitor_open), onClick = action,
                     modifier = Modifier.semantics { contentDescription = "Open Licenses" })
             }
         }
         notice?.let { action ->
-            MonitorSettingsInlineRow("NOTICE", "Attribution shipped with the app.") {
-                MonitorSettingsActionPill("Open", onClick = action,
+            MonitorSettingsInlineRow(stringResource(R.string.monitor_notice), stringResource(R.string.monitor_attribution_shipped_with_the_app)) {
+                MonitorSettingsActionPill(stringResource(R.string.monitor_open), onClick = action,
                     modifier = Modifier.semantics { contentDescription = "Open NOTICE" })
             }
         }

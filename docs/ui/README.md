@@ -385,6 +385,11 @@ source renders its supplied sharing values and admitted peer actions through com
 Generated session settings currently omit Sharing. This source distinction
 does not imply relay or account availability where the host supplies none.
 
+## Localisation
+
+Module String Catalogs and Android string resources, the catalog sync script and the shared
+language picker: [localisation.md](localisation.md).
+
 ## Import rules
 
 - Native scope plots consume portable Media values for histogram/traffic readings, transfer

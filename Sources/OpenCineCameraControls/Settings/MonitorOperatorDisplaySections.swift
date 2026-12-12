@@ -37,9 +37,9 @@ public struct MonitorOperatorDisplaySections<Looks: MonitorLookProvider>: View {
             return MonitorDisplaySection(id: mode.rawValue, title: mode.settingsTitle,
                 caption: mode.settingsCaption,
                 reset: { feedback(); chrome.wrappedValue = MonitorDisplayChrome.defaults(for: mode) },
-                editHint: "Opens the monitor with an eye on each element you can show or hide.",
+                editHint: localized("Opens the monitor with an eye on each element you can show or hide."),
                 edit: edit.map { action in { action(mode) } },
-                unavailableEditHelp: "Connect to arrange this on the monitor.",
+                unavailableEditHelp: localized("Connect to arrange this on the monitor."),
                 visibility: Self.order.filter { offered.contains($0) && MonitorDisplayChrome.isConfigurable($0, in: mode) }
                     .map { section in
                     MonitorDisplayToggle(id: mode.rawValue + "." + Self.title(section),
@@ -47,11 +47,11 @@ public struct MonitorOperatorDisplaySections<Looks: MonitorLookProvider>: View {
                         help: Self.help(section)) {
                         feedback(); chrome.wrappedValue.toggle(section)
                     }
-                }, pinsTitle: "View assists that stay on in clean view",
+                }, pinsTitle: localized("View assists that stay on in clean view"),
                 pins: mode == .clean ? MonitorAssistSelection.cleanPinCases.map { tool in
                     MonitorDisplayToggle(id: "clean.pin." + tool.rawValue, title: tool.displaySettingsTitle,
                         isOn: assist.cleanViewPinnedTools.contains(tool),
-                        accessibilityLabel: "Keep \(tool.displaySettingsTitle) in clean view") {
+                        accessibilityLabel: localized("Keep \(tool.displaySettingsTitle) in clean view")) {
                         feedback(); assist.toggleCleanViewPin(tool)
                     }
                 } : []
@@ -65,29 +65,29 @@ public struct MonitorOperatorDisplaySections<Looks: MonitorLookProvider>: View {
          .gimbalStick, .focusBox, .focusAccessory]
     }
     private static func title(_ section: MonitorDisplayChrome.Section) -> String {
-        section == .focusBox ? "AF Box" : section.title
+        section == .focusBox ? localized("AF Box") : section.title
     }
     private static func help(_ section: MonitorDisplayChrome.Section) -> String {
         switch section {
-        case .statusBar: "REC, timecode, format, and FPS along the top of the feed."
-        case .toolBar: "The view-assist strip under the feed."
-        case .cameraValues: "ISO, shutter, white balance, and the rest of the capture strip."
-        case .lockButton: "Side-rail lock. Remounts while the interface is locked."
-        case .batteries: "Phone and camera battery cluster."
-        case .recReadout: "Standby / recording chip on the status bar."
-        case .timecode: "Running timecode on the status bar."
-        case .format: "Recording resolution and frame rate."
-        case .codec: "Recording codec chip on the status bar."
-        case .color: "Color mode chip on the status bar."
-        case .storage: "Remaining media time on the status bar."
-        case .fps: "Live-view rate and link bars."
-        case .railRecord: "Rail record lamp. Stays available while rolling."
-        case .railMedia: "Rail media button."
-        case .railSettings: "Rail settings button. Always an escape hatch."
-        case .zoomChip: "Live zoom readout on the feed."
-        case .gimbalStick: "On-screen gimbal stick."
-        case .focusBox: "Focus and face-tracking brackets on the feed."
-        case .focusAccessory: "Focus setup and transport on the feed. A running move keeps Stop and Pause in every view."
+        case .statusBar: localized("REC, timecode, format, and FPS along the top of the feed.")
+        case .toolBar: localized("The view-assist strip under the feed.")
+        case .cameraValues: localized("ISO, shutter, white balance, and the rest of the capture strip.")
+        case .lockButton: localized("Side-rail lock. Remounts while the interface is locked.")
+        case .batteries: localized("Phone and camera battery cluster.")
+        case .recReadout: localized("Standby / recording chip on the status bar.")
+        case .timecode: localized("Running timecode on the status bar.")
+        case .format: localized("Recording resolution and frame rate.")
+        case .codec: localized("Recording codec chip on the status bar.")
+        case .color: localized("Color mode chip on the status bar.")
+        case .storage: localized("Remaining media time on the status bar.")
+        case .fps: localized("Live-view rate and link bars.")
+        case .railRecord: localized("Rail record lamp. Stays available while rolling.")
+        case .railMedia: localized("Rail media button.")
+        case .railSettings: localized("Rail settings button. Always an escape hatch.")
+        case .zoomChip: localized("Live zoom readout on the feed.")
+        case .gimbalStick: localized("On-screen gimbal stick.")
+        case .focusBox: localized("Focus and face-tracking brackets on the feed.")
+        case .focusAccessory: localized("Focus setup and transport on the feed. A running move keeps Stop and Pause in every view.")
         }
     }
 }

@@ -61,7 +61,7 @@
         public var body: some View {
             VStack(alignment: .leading, spacing: 6) {
                 if labelled {
-                    Text(section == .codec ? "CODEC" : "COLOR")
+                    Text(section == .codec ? localized("CODEC") : localized("COLOR"))
                         .font(MonitorTheme.font(11, weight: .semibold)).tracking(0.44)
                         .foregroundStyle(MonitorTheme.muted)
                         .accessibilityAddTraits(.isHeader)

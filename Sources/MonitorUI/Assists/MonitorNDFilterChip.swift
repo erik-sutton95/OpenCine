@@ -30,17 +30,17 @@
                 .monitorGlass(in: Capsule())
                 .environment(\.colorScheme, .dark)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("ND Suggestion")
+                .accessibilityLabel(localized("ND Suggestion"))
                 .accessibilityValue(accessibilityValue)
         }
 
         private var accessibilityValue: String {
-            guard let reading else { return "waiting for picture" }
+            guard let reading else { return localized("waiting for picture") }
             let label = reading.chipLabel(notation)
             if reading.needsGlass {
-                return "\(label), \(reading.stopsLabel) stops over middle gray"
+                return localized("\(label), \(reading.stopsLabel) stops over middle gray")
             }
-            return "\(label), no ND"
+            return localized("\(label), no ND")
         }
     }
 #endif

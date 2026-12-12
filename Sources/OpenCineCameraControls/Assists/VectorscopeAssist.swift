@@ -77,7 +77,7 @@
             MonitorScopeStoredPanel(
                 store: stores.vectorscope, baseSize: baseSize, canvas: canvas,
                 chromeClearance: chromeClearance,
-                resizeLabel: "Resize vectorscope", content: content)
+                resizeLabel: localized("Resize vectorscope"), content: content)
         }
     }
 
@@ -118,8 +118,8 @@
                         options.brightness = next
                     }),
                 zoomHelp:
-                    "Magnifies only the chroma trace; the graticule stays at unity. The vectorscope reads the camera signal through the built-in display tone map, whatever LUT is on, so chroma stays meaningful.",
-                brightnessHelp: "Raise trace intensity when the chroma plot is hard to read.",
+                    localized("Magnifies only the chroma trace; the graticule stays at unity. The vectorscope reads the camera signal through the built-in display tone map, whatever LUT is on, so chroma stays meaningful."),
+                brightnessHelp: localized("Raise trace intensity when the chroma plot is hard to read."),
                 brightnessRange: VectorscopeAssist.brightnessRange, compact: compact,
                 zoomFeedback: {
                     haptics.selection()

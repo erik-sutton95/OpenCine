@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -142,7 +143,7 @@ private fun batteryTint(urgency: MonitorBatteryUrgency?): Color = when (urgency)
 @Composable
 private fun MonitorCameraBatteryGauge(percent: Int, stacked: Boolean = false, showsIcon: Boolean = true) {
     TelemetryGauge(MonitorIcon.CAMERA.takeIf { showsIcon }, batteryTint(percent), if (percent in 0..100) percent / 100f else 0f,
-        if (percent in 0..100) "Camera battery $percent percent" else "Camera battery unavailable",
+        if (percent in 0..100) stringResource(R.string.monitor_camera_battery_x_percent, percent) else stringResource(R.string.monitor_camera_battery_unavailable),
         stacked, percent.takeIf { it in 0..100 }?.let { "$it%" } ?: "\u2014")
 }
 

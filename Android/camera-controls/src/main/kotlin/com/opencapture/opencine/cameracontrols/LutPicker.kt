@@ -1,5 +1,6 @@
 package com.opencapture.opencine.cameracontrols
 
+import androidx.compose.ui.res.stringResource
 import com.opencapture.opencine.appkit.LocalOperatorHaptics
 import com.opencapture.monitorui.MonitorLabelWheel
 import com.opencapture.monitorui.MonitorTab
@@ -321,11 +322,11 @@ fun LUTPicker(
                 .padding(20.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("LUT", color = LiveDesign.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.controls_lut), color = LiveDesign.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 if (onClose != null) {
                     Text(
-                        "Done",
+                        stringResource(R.string.controls_done),
                         color = LiveDesign.accent,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -343,9 +344,9 @@ fun LUTPicker(
     if (deletionError != null) {
         AlertDialog(
             onDismissRequest = { deletionError = null },
-            title = { Text("Couldn’t Delete LUT") },
-            text = { Text(deletionError ?: "The LUT could not be deleted.") },
-            confirmButton = { TextButton(onClick = { deletionError = null }) { Text("OK") } },
+            title = { Text(stringResource(R.string.controls_couldn_t_delete_lut)) },
+            text = { Text(deletionError ?: stringResource(R.string.controls_the_lut_could_not_be_deleted)) },
+            confirmButton = { TextButton(onClick = { deletionError = null }) { Text(stringResource(R.string.controls_ok)) } },
         )
     }
 }
@@ -436,17 +437,17 @@ fun LUTPicker(
     pendingDeletion?.let { (library, look) ->
         AlertDialog(
             onDismissRequest = { pendingDeletion = null },
-            title = { Text("Clear ${look.title}?") },
-            text = { Text("This removes the stored LUT from this device. This action cannot be undone.") },
+            title = { Text(stringResource(R.string.controls_clear_x_2, look.title)) },
+            text = { Text(stringResource(R.string.controls_this_removes_the_stored_lut_from)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         pendingDeletion = null
                         libraries.firstOrNull { it.title == library }?.onDelete?.invoke(look)
                     }
-                ) { Text("Clear LUT", color = LiveDesign.destructive) }
+                ) { Text(stringResource(R.string.controls_clear_lut), color = LiveDesign.destructive) }
             },
-            dismissButton = { TextButton(onClick = { pendingDeletion = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pendingDeletion = null }) { Text(stringResource(R.string.controls_cancel)) } },
         )
     }
 }
@@ -559,7 +560,7 @@ private fun FilesTab(library: LutPickerLibrary, onDelete: (LutPickerEntry) -> Un
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Import .cube", color = LiveDesign.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.controls_import_cube), color = LiveDesign.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(6.dp))
         }
@@ -604,7 +605,7 @@ private fun FilesTab(library: LutPickerLibrary, onDelete: (LutPickerEntry) -> Un
                                     .clickable { onDelete(entry) }
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
                             ) {
-                                Text("Clear", color = LiveDesign.destructive, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.controls_clear), color = LiveDesign.destructive, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -621,9 +622,9 @@ fun LUTExposureCompensationBar(stops: Double, onChange: (Double) -> Unit,
     modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Exposure", style = LiveType.ui(11f, FontWeight.Medium), color = LiveDesign.text)
+            Text(stringResource(R.string.controls_exposure), style = LiveType.ui(11f, FontWeight.Medium), color = LiveDesign.text)
             Spacer(Modifier.weight(1f))
-            Text(MonitorLUTExposureCompensation.label(stops) + " EV", style = LiveType.ui(11f, FontWeight.Medium),
+            Text(MonitorLUTExposureCompensation.label(stops) + stringResource(R.string.controls_ev), style = LiveType.ui(11f, FontWeight.Medium),
                 color = LiveDesign.muted)
         }
         com.opencapture.monitorui.MonitorSlider(stops.toFloat(), -3f..3f,
@@ -657,7 +658,7 @@ fun LUTSplitComparisonBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Split comparison", style = LiveType.ui(11f, FontWeight.Medium), color = LiveDesign.text)
+            Text(stringResource(R.string.controls_split_comparison), style = LiveType.ui(11f, FontWeight.Medium), color = LiveDesign.text)
             Spacer(Modifier.weight(1f))
             Row(
                 Modifier.clip(RoundedCornerShape(50))
@@ -677,7 +678,7 @@ fun LUTSplitComparisonBar(
                     modifier = Modifier.size(LutPickerMetrics.SPLIT_ICON_DP.dp),
                 )
                 Text(
-                    "Split",
+                    stringResource(R.string.controls_split),
                     style = LiveType.ui(LutPickerMetrics.SPLIT_TYPE_PT, FontWeight.SemiBold),
                     color = LiveDesign.text,
                 )
@@ -686,7 +687,7 @@ fun LUTSplitComparisonBar(
         if (splitComparison) {
             LutSegmentedButtons(
                 items = listOf("Left / Right", "Top / Bottom"),
-                selected = if (splitVertical) "Left / Right" else "Top / Bottom",
+                selected = if (splitVertical) stringResource(R.string.controls_left_right) else stringResource(R.string.controls_top_bottom),
             ) { label ->
                 onSplitVertical(label == "Left / Right")
             }

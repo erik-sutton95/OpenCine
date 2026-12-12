@@ -236,7 +236,7 @@
                             MonitorCaptureTabs(
                                 options: recordingCategories, selection: sheet,
                                 title: {
-                                    $0 == .resolution ? "Format" : $0 == .color ? "Color" : "Mode"
+                                    $0 == .resolution ? localized("Format") : $0 == .color ? localized("Color") : localized("Mode")
                                 }
                             ) { category in
                                 guard canApplyDrum else { return }
@@ -558,11 +558,11 @@
                 if let panel = host.nativeCapturePanel(.resolution, enabled: canApplyDrum) {
                     panel
                 } else if isPhoto {
-                    Text("Photo")
+                    Text("Photo", bundle: .module)
                         .font(MonitorTheme.font(16, weight: .semibold))
                         .foregroundStyle(MonitorTheme.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityLabel("Photo")
+                        .accessibilityLabel(localized("Photo"))
                 } else {
                     formatPicker
                 }
@@ -620,15 +620,15 @@
                         let currentField = current.fields.first(where: { $0.id == field.id }),
                         currentField.isEditable,
                         let value = currentField.choices.first(where: { $0.label == label })
-                    else { audioRefusal = "Audio control unavailable"; return }
+                    else { audioRefusal = localized("Audio control unavailable"); return }
                     switch current.commit(value) {
                     case .submitted: audioRefusal = nil
-                    case .unavailable: audioRefusal = "Audio control unavailable"
+                    case .unavailable: audioRefusal = localized("Audio control unavailable")
                     case .refused: audioRefusal = "Audio control refused"
                     }
                 }
             } else {
-                Text("Audio controls unavailable").foregroundStyle(MonitorTheme.faint)
+                Text("Audio controls unavailable", bundle: .module).foregroundStyle(MonitorTheme.faint)
             }
             if let audioRefusal {
                 Text(audioRefusal).font(MonitorTheme.font(10)).foregroundStyle(MonitorTheme.faint)
@@ -656,8 +656,8 @@
 
         private var facePriorityToggle: some View {
             MonitorCaptureToggle(
-                "Face priority",
-                help: "EV follows faces to middle gray. Several faces use the median.",
+                localized("Face priority"),
+                help: localized("EV follows faces to middle gray. Several faces use the median."),
                 isOn: Binding(
                     get: { host.facePriorityExposureEnabled },
                     set: { if canApplyDrum { host.facePriorityExposureEnabled = $0 } }))
@@ -665,8 +665,8 @@
 
         private var nativeIsoHopToggle: some View {
             MonitorCaptureToggle(
-                "Auto native ISO",
-                help: "Hop to the curve's native ISO when the color mode changes.",
+                localized("Auto native ISO"),
+                help: localized("Hop to the curve's native ISO when the color mode changes."),
                 isOn: Binding(
                     get: { host.nativeISOHopEnabled },
                     set: { if canApplyDrum { host.nativeISOHopEnabled = $0 } }))
@@ -722,21 +722,21 @@
         }
 
         private var headerTitle: String {
-            if isEvSheet { return "EXPOSURE" }
+            if isEvSheet { return localized("EXPOSURE") }
             if sheet == .color { return host.recordingCodecColor.title }
             return sheet.headerLabel
         }
 
         private var headerSubtitle: String {
             if isEvSheet {
-                return "Compensation"
+                return localized("Compensation")
             }
             if sheet == .shutter {
-                return isPhoto ? "Speed"
+                return isPhoto ? localized("Speed")
                     : host.shutterPanelSubtitle(selection: host.captureStripShowsPendingEdits ? .pending : .reported)
             }
             if sheet == .resolution, isPhoto {
-                return "Photo"
+                return localized("Photo")
             }
             return sheet.subtitle
         }
@@ -960,7 +960,7 @@
                 fieldLadder(field, choices: choices, marked: marked,
                     enabled: canApplyDrum && editingAllowed)
             } else {
-                Text("Setting not available").foregroundStyle(MonitorTheme.muted)
+                Text("Setting not available", bundle: .module).foregroundStyle(MonitorTheme.muted)
             }
         }
 
@@ -1473,39 +1473,39 @@
 
         public static func focusTitle(_ option: FocusOption?) -> String {
             switch option {
-            case .single: "Single autofocus"
-            case .continuousDefault: "Continuous autofocus"
-            case .productShowcase: "Product showcase"
-            case .subjectLock: "Subject lock tracking"
-            case .registeredPriority: "Registered subject priority"
-            case nil: "Focus tracking"
+            case .single: localized("Single autofocus")
+            case .continuousDefault: localized("Continuous autofocus")
+            case .productShowcase: localized("Product showcase")
+            case .subjectLock: localized("Subject lock tracking")
+            case .registeredPriority: localized("Registered subject priority")
+            case nil: localized("Focus tracking")
             }
         }
 
         public static func focusHelp(_ option: FocusOption?) -> String {
             switch option {
-            case .single: "Set focus once. Tap the picture to choose the focus point."
-            case .continuousDefault: "Keep focus adjusting as the subject moves through frame."
-            case .productShowcase: "Prioritize a product presented close to the camera."
-            case .subjectLock: "Keep focus on the selected subject as it moves through frame."
+            case .single: localized("Set focus once. Tap the picture to choose the focus point.")
+            case .continuousDefault: localized("Keep focus adjusting as the subject moves through frame.")
+            case .productShowcase: localized("Prioritize a product presented close to the camera.")
+            case .subjectLock: localized("Keep focus on the selected subject as it moves through frame.")
             case .registeredPriority:
                 "Give a subject registered on the camera priority when focusing."
-            case nil: "Choose a focus mode supported by the connected camera."
+            case nil: localized("Choose a focus mode supported by the connected camera.")
             }
         }
 
-        public static let facePriorityTitle = "Face Priority"
+        public static let facePriorityTitle = localized("Face Priority")
         public static let facePriorityBadgeIcon = MonitorIcon.scan
         public static let facePriorityHelp =
             "On: EV follows faces to middle gray. Several faces use the median. First couple of seconds after a face appears are faster, then about 1 s. Off: put EV back to what it was, or 0.0."
 
-        public static let nativeIsoHopTitle = "Auto Native ISO"
+        public static let nativeIsoHopTitle = localized("Auto Native ISO")
 
         public static let kelvinValues = WhiteBalance.kelvinLadder
         public static let kelvinLabels = kelvinValues.map { "\($0)K" }
         /// WB Mode drum entry left of Auto: Custom at the live Auto Kelvin. It stays
         /// selected while the lock holds; Auto or Custom releases it.
-        public static let awbLock = "AWB Lock"
+        public static let awbLock = localized("AWB Lock")
         /// WB tile while locked; `AWB Lock` would outgrow the tile's `10000K` width.
         public static let awbLockTile = "AWB-L"
 
@@ -1538,31 +1538,31 @@
     extension CaptureSheet {
         public var headerLabel: String {
             switch self {
-            case .iso: "ISO"
-            case .shutter: "SHUTTER"
-            case .wb: "WHITE BALANCE"
-            case .focus: "FOCUS"
-            case .aperture: "APERTURE"
-            case .exposure: "EXPOSURE MODE"
-            case .audio: "AUDIO"
-            case .mode: "SHOOTING MODE"
-            case .resolution: "FORMAT"
-            case .color: "COLOR"
+            case .iso: localized("ISO")
+            case .shutter: localized("SHUTTER")
+            case .wb: localized("WHITE BALANCE")
+            case .focus: localized("FOCUS")
+            case .aperture: localized("APERTURE")
+            case .exposure: localized("EXPOSURE MODE")
+            case .audio: localized("AUDIO")
+            case .mode: localized("SHOOTING MODE")
+            case .resolution: localized("FORMAT")
+            case .color: localized("COLOR")
             }
         }
 
         public var subtitle: String {
             switch self {
-            case .iso: "Sensitivity"
-            case .shutter: "Angle · speed"
-            case .wb: "Kelvin · auto · tint"
-            case .focus: "AF-S · AF-C · tracking"
-            case .aperture: "Aperture strategy"
-            case .exposure: "Exposure"
-            case .audio: "Channel · wind · direction · vocal"
-            case .mode: "Shooting mode"
-            case .resolution: "Resolution · frame rate"
-            case .color: "Color mode"
+            case .iso: localized("Sensitivity")
+            case .shutter: localized("Angle · speed")
+            case .wb: localized("Kelvin · auto · tint")
+            case .focus: localized("AF-S · AF-C · tracking")
+            case .aperture: localized("Aperture strategy")
+            case .exposure: localized("Exposure")
+            case .audio: localized("Channel · wind · direction · vocal")
+            case .mode: localized("Shooting mode")
+            case .resolution: localized("Resolution · frame rate")
+            case .color: localized("Color mode")
             }
         }
     }

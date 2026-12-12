@@ -1,0 +1,1178 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    " Approve on the camera if asked." : {
+
+    },
+    "%@ cameras found" : {
+
+    },
+    "%@ is not available in this mode." : {
+
+    },
+    "%@ is not available right now." : {
+
+    },
+    "%@ is unavailable." : {
+
+    },
+    "%@ skipped" : {
+
+    },
+    "%@ · nearby" : {
+
+    },
+    "%@%%" : {
+
+    },
+    "%@K" : {
+
+    },
+    "%@s" : {
+
+    },
+    "1 camera found" : {
+
+    },
+    "A camera is busy." : {
+
+    },
+    "A camera is not connected." : {
+
+    },
+    "A camera is not in a video mode." : {
+
+    },
+    "A report is already waiting to send." : {
+
+    },
+    "AUDIO" : {
+
+    },
+    "Add camera" : {
+
+    },
+    "Add photos or screenshots" : {
+
+    },
+    "Add setup" : {
+
+    },
+    "Allow Location for this module in System Settings to show the Mac’s Wi-Fi." : {
+
+    },
+    "Allow microphone access in Settings to use voice control." : {
+
+    },
+    "Already at the first preset." : {
+
+    },
+    "Already at the last preset." : {
+
+    },
+    "Aperture" : {
+
+    },
+    "App and device versions, connection events and errors. No footage, screenshots or GPS location." : {
+
+    },
+    "Audio" : {
+
+    },
+    "Audio meters on all cameras" : {
+
+    },
+    "Auto" : {
+
+    },
+    "Auto %@" : {
+
+    },
+    "Batteries" : {
+
+    },
+    "Best" : {
+
+    },
+    "Bluetooth link" : {
+
+    },
+    "CAMERA" : {
+
+    },
+    "CHECK" : {
+
+    },
+    "CONNECTING" : {
+
+    },
+    "Caching from camera" : {
+
+    },
+    "Caching from camera · %@" : {
+
+    },
+    "Caching from camera…" : {
+
+    },
+    "Camera" : {
+
+    },
+    "Camera %@ audio" : {
+
+    },
+    "Camera %@ options" : {
+
+    },
+    "Camera Values" : {
+
+    },
+    "Camera Values Size" : {
+
+    },
+    "Camera Wi-Fi" : {
+
+    },
+    "Camera battery" : {
+
+    },
+    "Camera battery unavailable" : {
+
+    },
+    "Camera connected" : {
+
+    },
+    "Camera is not nearby. Check that it is powered on." : {
+
+    },
+    "Camera presets" : {
+
+    },
+    "Camera settings" : {
+
+    },
+    "Cameras" : {
+
+    },
+    "Cameras already on %@ appear here." : {
+
+    },
+    "Cameras on this phone’s network appear here." : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Cancelled." : {
+
+    },
+    "Cellular only" : {
+
+    },
+    "Center stage" : {
+
+    },
+    "Change display mode" : {
+
+    },
+    "Check the connection" : {
+
+    },
+    "Check the network name and password." : {
+
+    },
+    "Choose the camera that matches your screen" : {
+
+    },
+    "Choose up to 3 images you have permission to share. Location metadata is removed. Images are sent only with this report." : {
+
+    },
+    "Clean" : {
+
+    },
+    "Close" : {
+
+    },
+    "Close Multiview" : {
+
+    },
+    "Close Multiview? Recording continues." : {
+
+    },
+    "Close monitoring" : {
+
+    },
+    "Closing Multiview…" : {
+
+    },
+    "Codec" : {
+
+    },
+    "Color" : {
+
+    },
+    "Command" : {
+
+    },
+    "Command unavailable in the current camera state." : {
+
+    },
+    "Configure LUT" : {
+
+    },
+    "Configure guides" : {
+
+    },
+    "Connect" : {
+
+    },
+    "Connect a camera to save or recall its presets." : {
+
+    },
+    "Connect over %@ instead" : {
+
+    },
+    "Connect the camera to use its controls." : {
+
+    },
+    "Connect your cameras" : {
+
+    },
+    "Connecting normal preview" : {
+
+    },
+    "Connecting · approve on camera" : {
+
+    },
+    "Connecting…" : {
+
+    },
+    "Continue" : {
+
+    },
+    "Controls unavailable" : {
+
+    },
+    "Convert log, Bake LUT, AirDrop, Files" : {
+
+    },
+    "Could not connect" : {
+
+    },
+    "Could not connect preview" : {
+
+    },
+    "Could not open that clip." : {
+
+    },
+    "Could not restore preview. Tap Reconnect to try again." : {
+
+    },
+    "Could not save camera Wi-Fi cleanup. Try again." : {
+
+    },
+    "Couldn't open this image. Please choose another photo or screenshot." : {
+
+    },
+    "Couldn’t download the English speech model. Connect to the internet and try again." : {
+
+    },
+    "Couldn’t start the microphone. Check your audio input and try again." : {
+
+    },
+    "DISP" : {
+
+    },
+    "DISP 1 · Live" : {
+
+    },
+    "DISP 2 · Clean" : {
+
+    },
+    "DISP 3 · Command" : {
+
+    },
+    "Describe what you were doing and what went wrong. Please don’t include passwords or other sensitive information." : {
+
+    },
+    "Disable Auto LUT" : {
+
+    },
+    "Dismiss camera panel" : {
+
+    },
+    "Dismiss frame guides" : {
+
+    },
+    "Dismiss layouts" : {
+
+    },
+    "Done" : {
+
+    },
+    "Downloading the English speech model…" : {
+
+    },
+    "Dual base ISO shows inside this tile." : {
+
+    },
+    "EV" : {
+
+    },
+    "EV %@" : {
+
+    },
+    "Each camera will join %@." : {
+
+    },
+    "Edit setup" : {
+
+    },
+    "Email address" : {
+
+    },
+    "Enable Auto LUT" : {
+
+    },
+    "Enable automatic reports" : {
+
+    },
+    "End date" : {
+
+    },
+    "English speech recognition is unavailable on this iPhone." : {
+
+    },
+    "Exporting" : {
+
+    },
+    "Exposure Compensation" : {
+
+    },
+    "FALSE" : {
+
+    },
+    "FILL" : {
+
+    },
+    "FIT" : {
+
+    },
+    "FOCUS" : {
+
+    },
+    "FPS" : {
+
+    },
+    "Face Box" : {
+
+    },
+    "False color on all cameras" : {
+
+    },
+    "Fill" : {
+
+    },
+    "Fill frame with feed" : {
+
+    },
+    "Find your camera" : {
+
+    },
+    "Fit" : {
+
+    },
+    "Fit feed in frame" : {
+
+    },
+    "Focus" : {
+
+    },
+    "Focus Panel" : {
+
+    },
+    "Format" : {
+
+    },
+    "Frame guides on all cameras" : {
+
+    },
+    "GUIDES" : {
+
+    },
+    "Gimbal Stick" : {
+
+    },
+    "HDMI" : {
+
+    },
+    "HH:MM:SS:FF" : {
+
+    },
+    "HOLD" : {
+
+    },
+    "Help improve %@" : {
+
+    },
+    "Hidden readouts leave the capture strip; the camera keeps its settings." : {
+
+    },
+    "Hotspot" : {
+
+    },
+    "How should this camera connect?" : {
+
+    },
+    "How will your cameras connect?" : {
+
+    },
+    "IN USE" : {
+
+    },
+    "IRIS" : {
+
+    },
+    "ISO" : {
+
+    },
+    "ISO %@" : {
+
+    },
+    "Image Area" : {
+
+    },
+    "In use by another device" : {
+
+    },
+    "Include an address if you'd like us to contact you." : {
+
+    },
+    "Include technical details" : {
+
+    },
+    "JOINING" : {
+
+    },
+    "Jam %@ cameras" : {
+
+    },
+    "Jam 1 camera" : {
+
+    },
+    "Jamming…" : {
+
+    },
+    "Join the shared Wi-Fi network on this device first." : {
+
+    },
+    "Keep the app open with internet access after leaving camera Wi-Fi. Unsent reports expire after 7 days." : {
+
+    },
+    "Kelvin and tint show inside this tile." : {
+
+    },
+    "LAST USED" : {
+
+    },
+    "LAYOUT" : {
+
+    },
+    "LUT" : {
+
+    },
+    "Layout" : {
+
+    },
+    "Leave it empty only for an open network." : {
+
+    },
+    "Left %@ dBFS, right %@ dBFS" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Left %1$@ dBFS, right %2$@ dBFS"
+          }
+        }
+      }
+    },
+    "Listening" : {
+
+    },
+    "Listening for Camera commands" : {
+
+    },
+    "Live" : {
+
+    },
+    "Live picture" : {
+
+    },
+    "Live · Video mode" : {
+
+    },
+    "Lock Button" : {
+
+    },
+    "Locked while recording" : {
+
+    },
+    "Looking for cameras" : {
+
+    },
+    "Looking for nearby cameras…" : {
+
+    },
+    "MF" : {
+
+    },
+    "Media" : {
+
+    },
+    "Metering" : {
+
+    },
+    "Microphone input was interrupted." : {
+
+    },
+    "Mode" : {
+
+    },
+    "Monitor Presets" : {
+
+    },
+    "Monitoring opens when the picture is ready" : {
+
+    },
+    "Move earlier" : {
+
+    },
+    "Move later" : {
+
+    },
+    "Multiview preview is not available for this camera model yet." : {
+
+    },
+    "Multiview tools" : {
+
+    },
+    "NEW" : {
+
+    },
+    "NOT CONNECTED" : {
+
+    },
+    "Nearby · ready to connect" : {
+
+    },
+    "Next" : {
+
+    },
+    "No Wi-Fi" : {
+
+    },
+    "No camera ready" : {
+
+    },
+    "No compatible microphone input is available." : {
+
+    },
+    "No monitor presets yet. Save one to switch the whole setup in one tap." : {
+
+    },
+    "No presets saved for this camera model yet." : {
+
+    },
+    "No view assists on" : {
+
+    },
+    "Not found. Power it on to reconnect" : {
+
+    },
+    "Not now" : {
+
+    },
+    "Not set" : {
+
+    },
+    "Nothing selected yet" : {
+
+    },
+    "Nothing to type. Approve it on the camera" : {
+
+    },
+    "Nothing to upload." : {
+
+    },
+    "OFFLINE" : {
+
+    },
+    "OK" : {
+
+    },
+    "Off" : {
+
+    },
+    "On" : {
+
+    },
+    "On %@" : {
+
+    },
+    "On Wi-Fi" : {
+
+    },
+    "On iPhone" : {
+
+    },
+    "On the camera" : {
+
+    },
+    "On this phone" : {
+
+    },
+    "Open Settings" : {
+
+    },
+    "Open camera options for details and recovery" : {
+
+    },
+    "Opening the video link…" : {
+
+    },
+    "Optional crash, error and feed-dropout reports are used only to improve the app's stability and reliability." : {
+
+    },
+    "PAIRED" : {
+
+    },
+    "Pair" : {
+
+    },
+    "Pair again" : {
+
+    },
+    "Photo Quality" : {
+
+    },
+    "Photo Timer" : {
+
+    },
+    "Photo readouts" : {
+
+    },
+    "Photos or screenshots (optional)" : {
+
+    },
+    "Picture Control" : {
+
+    },
+    "Preparing" : {
+
+    },
+    "Preparing images…" : {
+
+    },
+    "Preparing to share" : {
+
+    },
+    "Preparing voice control…" : {
+
+    },
+    "Preparing…" : {
+
+    },
+    "Preset recall is unavailable." : {
+
+    },
+    "REC" : {
+
+    },
+    "Readouts and Layout" : {
+
+    },
+    "Ready" : {
+
+    },
+    "Ready to pair" : {
+
+    },
+    "Rec Run counts only while recording. Free Run counts all the time." : {
+
+    },
+    "Recall preset" : {
+
+    },
+    "Reconnect" : {
+
+    },
+    "Reconnect last cameras" : {
+
+    },
+    "Reconnect this camera before changing settings." : {
+
+    },
+    "Record" : {
+
+    },
+    "Record all" : {
+
+    },
+    "Record on all cameras?" : {
+
+    },
+    "Recording" : {
+
+    },
+    "Recording started." : {
+
+    },
+    "Recording state is not known yet. Try again in a moment." : {
+
+    },
+    "Recording state unknown" : {
+
+    },
+    "Recording stopped." : {
+
+    },
+    "Release Mode" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Remove attached image" : {
+
+    },
+    "Remove local copy" : {
+
+    },
+    "Remove this camera to enable group recording for your other cameras." : {
+
+    },
+    "Remove unsent report" : {
+
+    },
+    "Reply email (optional)" : {
+
+    },
+    "Report ID: %@" : {
+
+    },
+    "Report a problem" : {
+
+    },
+    "Report couldn't be sent. Remove it and try again, or contact %@." : {
+
+    },
+    "Report unavailable" : {
+
+    },
+    "Reporting isn't available in this build. Contact %@." : {
+
+    },
+    "Reporting privacy" : {
+
+    },
+    "Reports go to OpenCapture through Sentry. No footage, screenshots or GPS location are included. You can turn this on or off later in System." : {
+
+    },
+    "Reset On-Screen Tool Positions" : {
+
+    },
+    "Restoring picture…" : {
+
+    },
+    "Returning cameras to their Wi-Fi…" : {
+
+    },
+    "Review technical details" : {
+
+    },
+    "SELECTED" : {
+
+    },
+    "SHUTTER" : {
+
+    },
+    "STBY" : {
+
+    },
+    "Save New Preset" : {
+
+    },
+    "Save to Preset" : {
+
+    },
+    "Saved %@; %@ couldn't be saved to Photos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saved %1$@; %2$@ couldn't be saved to Photos."
+          }
+        }
+      }
+    },
+    "Saving to Photos is unavailable." : {
+
+    },
+    "Saving to Photos…" : {
+
+    },
+    "Scales the camera values along the bottom, 70 to 160%. The record button keeps its size." : {
+
+    },
+    "Select at least one clip." : {
+
+    },
+    "Select camera " : {
+
+    },
+    "Selected" : {
+
+    },
+    "Selected; " : {
+
+    },
+    "Send report" : {
+
+    },
+    "Send this report to OpenCapture through Sentry to help improve the app. Your message, optional email and chosen images are included. This does not enable automatic reports." : {
+
+    },
+    "Set" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Share" : {
+
+    },
+    "Sharing is unavailable." : {
+
+    },
+    "Shooting mode" : {
+
+    },
+    "Shutter" : {
+
+    },
+    "Side by side" : {
+
+    },
+    "Stabilization" : {
+
+    },
+    "Standby" : {
+
+    },
+    "Standby. %@" : {
+
+    },
+    "Start" : {
+
+    },
+    "Start date" : {
+
+    },
+    "Start recording" : {
+
+    },
+    "Start recording?" : {
+
+    },
+    "Starts after Wi-Fi joins" : {
+
+    },
+    "Status Bar" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Stop all recording" : {
+
+    },
+    "Stop recording" : {
+
+    },
+    "Stop recording on all cameras?" : {
+
+    },
+    "Stop recording?" : {
+
+    },
+    "Stopping recording" : {
+
+    },
+    "Storage" : {
+
+    },
+    "Suggested" : {
+
+    },
+    "Switching networks…" : {
+
+    },
+    "TC" : {
+
+    },
+    "Take photo" : {
+
+    },
+    "Tap Join when iOS asks to join the camera network" : {
+
+    },
+    "Tap Voice to listen for these commands." : {
+
+    },
+    "Tap to apply. Touch and hold to save over, rename or delete." : {
+
+    },
+    "The camera and this iPhone must be on the same Wi-Fi." : {
+
+    },
+    "The camera joins %@" : {
+
+    },
+    "The microphone input changed. Tap Voice to try again." : {
+
+    },
+    "The recording command was not confirmed." : {
+
+    },
+    "The recording command was not sent." : {
+
+    },
+    "The speech recognizer stopped. Tap Voice to try again." : {
+
+    },
+    "This camera is already in Multiview." : {
+
+    },
+    "This clip is not cached on the phone." : {
+
+    },
+    "This iPhone joins first. Every camera you add will use the same Wi-Fi." : {
+
+    },
+    "This image is too large to attach. Please choose a smaller image." : {
+
+    },
+    "This network is secured. Enter its password." : {
+
+    },
+    "This report is too large. Remove an image or shorten the description and try again." : {
+
+    },
+    "This voice command is disabled or unavailable." : {
+
+    },
+    "Timecode" : {
+
+    },
+    "Timecode " : {
+
+    },
+    "Timecode Jam" : {
+
+    },
+    "Timecode jam" : {
+
+    },
+    "Tint" : {
+
+    },
+    "Tint %@" : {
+
+    },
+    "Toggle Auto LUT for all cameras" : {
+
+    },
+    "Toggle LUT for all cameras" : {
+
+    },
+    "Tool Bar" : {
+
+    },
+    "Tool positions reset." : {
+
+    },
+    "Try again" : {
+
+    },
+    "Try experimental shared Wi-Fi · Preview unavailable" : {
+
+    },
+    "Turn the camera on and keep this phone nearby." : {
+
+    },
+    "Type the name of the Wi-Fi the cameras should join." : {
+
+    },
+    "Upload" : {
+
+    },
+    "Upload is unavailable." : {
+
+    },
+    "Upload to your %@ project" : {
+
+    },
+    "Uploading" : {
+
+    },
+    "Video readouts" : {
+
+    },
+    "Voice control" : {
+
+    },
+    "Voice listening ended. Tap Voice to resume." : {
+
+    },
+    "WAIT" : {
+
+    },
+    "WAITING" : {
+
+    },
+    "WB" : {
+
+    },
+    "WB %@" : {
+
+    },
+    "Wait here while the camera joins %@" : {
+
+    },
+    "Waiting for Photos access…" : {
+
+    },
+    "Waiting for a camera's record state." : {
+
+    },
+    "Waiting for a connection. Your report is saved on this phone" : {
+
+    },
+    "Waiting for camera controls…" : {
+
+    },
+    "Waiting for the camera network" : {
+
+    },
+    "Waiting for video" : {
+
+    },
+    "What happened?" : {
+
+    },
+    "White Balance" : {
+
+    },
+    "White balance" : {
+
+    },
+    "Wi-Fi join verified · Preview not supported yet" : {
+
+    },
+    "Wi-Fi “%@”" : {
+
+    },
+    "Your network" : {
+
+    },
+    "Zoom Chip" : {
+
+    },
+    "announcing over Bluetooth" : {
+
+    },
+    "camera not connected" : {
+
+    },
+    "drag to set" : {
+
+    },
+    "edit:%@" : {
+
+    },
+    "iOS asks to join the camera network" : {
+
+    },
+    "integration:%@" : {
+
+    },
+    "link dropped before it confirmed" : {
+
+    },
+    "multiview.tool.%@" : {
+
+    },
+    "nearby" : {
+
+    },
+    "needs %@ first" : {
+
+    },
+    "no control of the camera" : {
+
+    },
+    "not applied by the camera" : {
+
+    },
+    "not available in this mode" : {
+
+    },
+    "not available right now" : {
+
+    },
+    "not available while recording" : {
+
+    },
+    "not confirmed by the camera" : {
+
+    },
+    "not offered by this camera" : {
+
+    },
+    "not sent" : {
+
+    },
+    "read-only on this camera" : {
+
+    },
+    "refused by the camera" : {
+
+    },
+    "replaced by a newer change" : {
+
+    },
+    "route:%@" : {
+
+    },
+    "unknown size" : {
+
+    },
+    "value not offered by this camera" : {
+
+    },
+    "your network" : {
+
+    },
+    "“Camera, load next” or “Camera, load previous” follows the preset list. “Camera, load three” loads Preset 3." : {
+      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases."
+    },
+    "“Camera, start” or “Camera, record”" : {
+      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases."
+    },
+    "“Camera, stop”" : {
+      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases."
+    }
+  },
+  "version" : "1.0"
+}

@@ -52,7 +52,7 @@
                     }
                 })
                 .accessibilityLabel(field.title)
-                .accessibilityValue(field.label ?? "Not set")
+                .accessibilityValue(field.label ?? localized("Not set"))
                 .disabled(!enabled)
         }
     }

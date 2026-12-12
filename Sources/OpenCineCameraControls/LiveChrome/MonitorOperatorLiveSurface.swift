@@ -52,7 +52,7 @@ extension MonitorOperatorPowerReading {
         switch reading {
         case .fraction(let value):
             guard value.isFinite, (0...1).contains(value) else { return nil }
-            return "\(Int((value * 100).rounded()))%"
+            return localized("\(String(Int((value * 100).rounded())))%")
         case .steps(let filled, let count):
             guard count > 0, (0...count).contains(filled) else { return nil }
             return "\(filled)/\(count)"
@@ -74,18 +74,18 @@ extension MonitorOperatorPowerReading {
         charging: Bool? = nil, externalPower: Bool? = nil) -> MonitorOperatorPowerReading? {
         guard let reading else {
             guard charging == true || externalPower == true else { return nil }
-            return .init(id: "camera", title: "Camera battery", camera: true, exhausted: exhausted == true,
+            return .init(id: "camera", title: localized("Camera battery"), camera: true, exhausted: exhausted == true,
                 charging: true, externalPower: externalPower)
         }
         switch reading {
         case .fraction(let value):
             guard value.isFinite, (0...1).contains(value) else { return nil }
-            return .init(id: "camera", title: "Camera battery", camera: true,
+            return .init(id: "camera", title: localized("Camera battery"), camera: true,
                 percent: Int((value * 100).rounded()), exhausted: exhausted == true, charging: charging,
                 externalPower: externalPower)
         case .steps(let filled, let count):
             guard count > 0, (0...count).contains(filled) else { return nil }
-            return .init(id: "camera", title: "Camera battery", camera: true, bars: filled, barCount: count,
+            return .init(id: "camera", title: localized("Camera battery"), camera: true, bars: filled, barCount: count,
                 warning: Double(filled) / Double(count) <= 0.4, exhausted: exhausted == true, charging: charging,
                 externalPower: externalPower)
         }
@@ -537,7 +537,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         guard let voice = assists.voice, voice.isAvailable else { return nil }
         let armed = voice.control.armed
         let status = voice.control.listening ? MonitorVoiceCopy.listening : armed ? MonitorVoiceCopy.preparing : MonitorVoiceCopy.off
-        return .init(id: "voiceControl", title: "VOICE", enabled: armed, hasOptions: true,
+        return .init(id: "voiceControl", title: localized("VOICE"), enabled: armed, hasOptions: true,
             available: scenePhase == .active && admitted,
             accessibilityLabel: MonitorVoiceCopy.title, accessibilityValue: status,
             accessibilityIdentifier: "monitor.voiceControl")
@@ -808,7 +808,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                         .frame(width: 28, height: 22)
                         .background(MonitorTheme.raised, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
-                .buttonStyle(.plain).accessibilityLabel("Return to Multiview")
+                .buttonStyle(.plain).accessibilityLabel(localized("Return to Multiview"))
                 .accessibilityIdentifier("monitor.system.multicamReturn")
             }
         }
@@ -957,7 +957,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
                 }
             }
-        }.buttonStyle(.monitorTapTarget).accessibilityLabel(spokenLabel ?? "Storage remaining")
+        }.buttonStyle(.monitorTapTarget).accessibilityLabel(spokenLabel ?? localized("Storage remaining"))
             .accessibilityValue(spokenLabel == nil ? shown : "")
             .modifier(DescriptorEditable<Host>(section: value.section, mode: editing))
     }
@@ -1061,7 +1061,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             capturePresented: transient, visible: !motionCovering, interactive: editing == nil,
             navigationHidden: captureState.preview != nil || (panel != nil && !layout.portrait)) {
             if let returnToStage = source.returnToStage {
-                MonitorChromeButton("Return to Multiview", size: CGSize(width: layout.lock.width, height: layout.lock.height),
+                MonitorChromeButton(localized("Return to Multiview"), size: CGSize(width: layout.lock.width, height: layout.lock.height),
                     action: { if exposed { returnToStage() } }) {
                     MonitorIcon.layoutGrid.frame(
                         width: layout.lock.width * 29 / 54, height: layout.lock.height * 29 / 54)
@@ -1070,8 +1070,8 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             } else {
                 MonitorLockButton(locked: lockBinding, side: layout.lock.width)
             }
-        } settings: { systemButton(.settings, "Open Operator Setup", "monitor.system.settings", .railSettings, layout.settings, openSettings)
-        } media: { systemButton(photo ? .image : .film, "Open Media", "monitor.system.media", .railMedia, layout.media, source.media)
+        } settings: { systemButton(.settings, localized("Open Operator Setup"), "monitor.system.settings", .railSettings, layout.settings, openSettings)
+        } media: { systemButton(photo ? .image : .film, localized("Open Media"), "monitor.system.media", .railMedia, layout.media, source.media)
         } record: {
             Group {
                 if photo { photoRelease(layout.record.width).allowsHitTesting(admitted && recordEnabled) }
@@ -1083,7 +1083,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             }.modifier(ChromeEditableModifier<Host>(section: .railRecord, mode: editing))
         } display: {
             MonitorDisplayButton(selectedIndex: index, modeCount: modes.count,
-                title: index.map { "DISP \($0 + 1) \(session.mode.title.lowercased())" } ?? "DISP",
+                title: index.map { "DISP \($0 + 1) \(session.mode.title.lowercased())" } ?? localized("DISP"),
                 size: CGSize(width: layout.display.width, height: layout.display.height), enabled: !locked,
                 action: { if exposed && !locked { session.cycle() } })
         }
@@ -1099,10 +1099,10 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         Button { if admitted && recordEnabled { source.request() } } label: {
             MonitorRecordLamp(diameter: layout.record.width, recording: source.recording == true)
         }.buttonStyle(.plain).accessibilityIdentifier("monitor.system.record").disabled(!admitted || !recordEnabled || source.recording == nil)
-            .alert(source.confirmation == true ? "Start recording?" : "Stop recording?",
+            .alert(source.confirmation == true ? localized("Start recording?") : localized("Stop recording?"),
                 isPresented: Binding(get: { source.confirmation != nil }, set: { if !$0 { source.cancel() } })) {
-                Button("Cancel", role: .cancel, action: source.cancel)
-                Button(source.confirmation == true ? "Start" : "Stop") { if admitted && recordEnabled { source.confirm() } }
+                Button(localized("Cancel"), role: .cancel, action: source.cancel)
+                Button(source.confirmation == true ? localized("Start") : localized("Stop")) { if admitted && recordEnabled { source.confirm() } }
             }
     }
     @ViewBuilder private var toolsChrome: some View {
@@ -1258,7 +1258,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             let reading = facts.picture.recovering ? ExposureMeterReading(cameraValue: nil) : exposure()
             MonitorExposureGauge(value: reading.label, needleFraction: reading.needleFraction)
                 .frame(width: frame.width, height: frame.height).position(x: frame.midX, y: frame.midY)
-                .accessibilityElement(children: .ignore).accessibilityLabel("EV meter")
+                .accessibilityElement(children: .ignore).accessibilityLabel(localized("EV meter"))
                 .accessibilityValue(reading.accessibilityValue).accessibilityIdentifier("monitor.ev.meter")
                 .accessibilityHidden(frame.isEmpty || instrumentsHidden).opacity(frame.isEmpty ? 0 : 1).allowsHitTesting(false)
         }
@@ -1389,7 +1389,7 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
         let chromeBottom = showsStatus && layout.topDeck.height > 1 ? Double(layout.topDeck.maxY) : nil
         let y = CGFloat(ControlHud.toastCenterY(feedMinY: Double(layout.onFeed.minY), chromeBottomY: chromeBottom))
         Group {
-            if recovering { capsule("Reconnecting", size: 11).position(x: layout.onFeed.midX, y: y) }
+            if recovering { capsule(localized("Reconnecting"), size: 11).position(x: layout.onFeed.midX, y: y) }
             if let note = displayedNote, !note.isEmpty, !recovering {
                 capsule(note, size: 12, tint: Self.tint(NoticeSeverity(notice: note)))
                     .opacity(ControlHud.toastOpacity).position(x: layout.onFeed.midX, y: y)
@@ -1456,7 +1456,7 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
             Color.black
             VStack(spacing: 12) {
                 if waiting { ProgressView().controlSize(.large).tint(Palette.text.opacity(0.72)) }
-                Text("WAITING FOR LIVE VIEW").font(.system(size: 15, weight: .semibold, design: .monospaced))
+                Text("WAITING FOR LIVE VIEW", bundle: .module).font(.system(size: 15, weight: .semibold, design: .monospaced))
                     .foregroundStyle(Palette.text.opacity(0.72))
                 if showVPNHint {
                     Text(LocalVPNFilter.liveHint).font(MonitorTheme.font(12)).foregroundStyle(Palette.muted)
@@ -1464,7 +1464,7 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
                 }
             }
         }.allowsHitTesting(false).accessibilityElement(children: .combine)
-            .accessibilityLabel(showVPNHint ? "Waiting for live view. \(LocalVPNFilter.liveHint)" : "Waiting for live view")
+            .accessibilityLabel(showVPNHint ? localized("Waiting for live view. \(LocalVPNFilter.liveHint)") : localized("Waiting for live view"))
             .task(id: Context(camera: camera, waiting: waiting)) {
                 showVPNHint = false
                 guard waiting else { return }

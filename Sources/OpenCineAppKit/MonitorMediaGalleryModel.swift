@@ -113,7 +113,7 @@ public struct MonitorMediaGalleryOpen<Payload: Sendable>: Identifiable {
 public enum MonitorMediaDateBound: String, Identifiable, Sendable {
     case start, end
     public var id: String { rawValue }
-    public var title: String { self == .start ? "Start date" : "End date" }
+    public var title: String { self == .start ? localized("Start date") : localized("End date") }
 }
 
 public struct MonitorMediaGalleryDateRequest: Identifiable, Sendable {

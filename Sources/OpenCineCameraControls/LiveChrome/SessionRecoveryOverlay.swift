@@ -98,14 +98,14 @@
 
                 HStack(spacing: 10) {
                     actionButton(
-                        title: "Retry connection",
+                        title: localized("Retry connection"),
                         icon: .refreshCw,
                         tint: Host.Palette.accent
                     ) {
                         host.retrySessionRecovery()
                     }
                     actionButton(
-                        title: "Operator menu",
+                        title: localized("Operator menu"),
                         icon: .chevronLeft,
                         tint: nil
                     ) {

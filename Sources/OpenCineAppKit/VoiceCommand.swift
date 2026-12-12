@@ -86,7 +86,7 @@ extension MonitorControlModel {
             if receipt.stage == .confirmed, let confirmation = command.recordingConfirmation {
                 return confirmation
             }
-            return Self.note(for: receipt.stage, command == .stop ? "Stop" : "Record")
+            return Self.note(for: receipt.stage, command == .stop ? localized("Stop") : localized("Record"))
                 ?? MonitorVoiceCopy.notConfirmed
         case .preset(let number):
             let name = "Preset \(number)"

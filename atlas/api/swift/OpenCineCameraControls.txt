@@ -340,6 +340,7 @@ func MonitorOperatorLiveScreenDecoder.stopSimulatorSample() -> ()
 func MonitorOperatorSettingsConfiguration.withCameraPresets(_: OpenCineAppKit.CameraSettingsPresetsModel?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withDeviceBattery(_: MonitorSettingsToggle?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withInterfaceLayout(_: OpenCineAppKit.MonitorInterfaceLayoutModel?, resetPositions: (() -> Swift.Void)?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
+func MonitorOperatorSettingsConfiguration.withLanguage(_: MonitorSettingsLanguageSource?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withLiveStream(_: OpenCineAppKitApple.LiveStreamCoordinator?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withMonitorPresets(_: OpenCineAppKit.MonitorSetupPresetsModel?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
 func MonitorOperatorSettingsConfiguration.withRawVideo(_: MonitorSettingsToggle?)<Looks where Looks : OpenCineAppKit.MonitorLookProvider> -> MonitorOperatorSettingsConfiguration<Looks>
@@ -601,6 +602,8 @@ init MonitorSettingsDisplaySource(hdr: MonitorSettingsToggle?, sections: Swift.S
 init MonitorSettingsGyroSource(enabled: SwiftUI.Binding<Swift.Bool>, status: Swift.String, available: Swift.Bool, openLogs: () -> Swift.Void, calibrate: (() -> Swift.Void)?)
 init MonitorSettingsGyroSource(enabled: SwiftUI.Binding<Swift.Bool>, status: Swift.String, available: Swift.Bool, openLogs: () -> Swift.Void, mountName: Swift.String?, configureMount: (() -> Swift.Void)?, calibrate: (() -> Swift.Void)?)
 init MonitorSettingsJoystickSource(size: MonitorUI.MonitorMotionChoiceSetting, invertPan: MonitorUI.MonitorMotionToggleSetting, invertTilt: MonitorUI.MonitorMotionToggleSetting, deadZone: MonitorUI.MonitorMotionIntegerSetting, response: MonitorUI.MonitorMotionChoiceSetting, identifier: Swift.String)
+init MonitorSettingsLanguageSource(options: [MonitorPresentation.AppLanguageOption], selection: MonitorPresentation.AppLanguageChoice, help: Swift.String?, select: (MonitorPresentation.AppLanguageChoice) -> Swift.Void)
+init MonitorSettingsLanguageSource(store: OpenCineAppKit.AppLanguageStore)
 init MonitorSettingsLinkHealthCard(isLive: Swift.Bool, signalBars: Swift.Int?)
 init MonitorSettingsLinkSource(transport: Swift.String, transportHelp: Swift.String, phase: Swift.String, phaseHelp: Swift.String, network: Swift.String?, networkHelp: Swift.String, signalBars: Swift.Int?)
 init MonitorSettingsLinkSource(transport: Swift.String, transportHelp: Swift.String, phase: Swift.String, phaseHelp: Swift.String, network: Swift.String?, networkHelp: Swift.String, signalBars: Swift.Int?, saved: [MonitorUI.MonitorSavedCameraSummary], savedHelp: Swift.String, processing: MonitorSettingsProcessingSource?, sourceGroups: [MonitorUI.MonitorSettingsSourceGroup], healthScore: Swift.Int?, healthCaption: Swift.String?)
@@ -1833,6 +1836,7 @@ struct MonitorSettingsControlsSource
 struct MonitorSettingsDisplaySource
 struct MonitorSettingsGyroSource
 struct MonitorSettingsJoystickSource
+struct MonitorSettingsLanguageSource
 struct MonitorSettingsLinkHealthCard: Sendable, View
 struct MonitorSettingsLinkSource
 struct MonitorSettingsLinkSpeedSource

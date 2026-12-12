@@ -63,7 +63,7 @@
             expanded: Binding<Bool>, onToggle: @escaping (String) -> Void,
             onOptions: @escaping (String) -> Void,
             onExpansionActivityChange: @escaping (Bool) -> Void = { _ in },
-            accessibilityName: String = "View Assist tools",
+            accessibilityName: String = localized("View Assist tools"),
             accessibilityPrefix: String = "monitor.assists",
             @ViewBuilder icon: @escaping (String) -> Icon
         ) {
@@ -291,14 +291,14 @@
                 // VoiceOver only when an ancestor forces the chrome visible.
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
-                    open ? "Show all \(accessibilityName)" : "Collapse \(accessibilityName)"
+                    open ? localized("Show all \(accessibilityName)") : localized("Collapse \(accessibilityName)")
                 )
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction {
                     expanded.toggle()
                 }
                 .accessibilityIdentifier(
-                    accessibilityPrefix + (open ? ".expand" : ".collapse"))
+                    accessibilityPrefix + (open ? localized(".expand") : localized(".collapse")))
         }
 
         private func revealDrag(
@@ -423,19 +423,19 @@
             .accessibilityLabel(tool.accessibilityLabel ?? tool.title)
             .accessibilityValue(
                 tool.accessibilityValue
-                    ?? [tool.enabled ? "On" : "Off", tool.badge].compactMap { $0 }.joined(separator: ", "))
+                    ?? [tool.enabled ? localized("On") : localized("Off"), tool.badge].compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { toggle(tool) }
             .accessibilityActions {
                 if tool.hasOptions {
-                    Button("Options") { showOptions(tool) }
+                    Button(localized("Options")) { showOptions(tool) }
                 }
             }
             .disabled(!tool.available)
             .opacity(shown * (tool.available ? 1 : 0.4))
             .allowsHitTesting(shown > 0.35)
             .accessibilityHidden(shown < 0.35)
-            .accessibilityIdentifier(tool.accessibilityIdentifier ?? "monitor.assist.\(tool.id)")
+            .accessibilityIdentifier(tool.accessibilityIdentifier ?? localized("monitor.assist.\(tool.id)"))
         }
 
         private func toggle(_ tool: MonitorToolItem) {

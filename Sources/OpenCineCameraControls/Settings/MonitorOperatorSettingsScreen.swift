@@ -108,9 +108,9 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
     /// the common stores (Kotlin `MonitorOperatorSettingsScreen(shell, ...)`).
     func sceneConfiguration(safeArea: EdgeInsets) -> MonitorOperatorSettingsConfiguration<Looks> {
         let live = shell?.monitor != nil
-        let phase = shell?.monitor?.camera.saved.displayName ?? "No camera connected"
-        let link = MonitorSettingsLinkSource(transport: live ? "Connected" : "Not connected",
-            transportHelp: "How this phone reaches the camera.", phase: phase, phaseHelp: "The camera this monitor shows.")
+        let phase = shell?.monitor?.camera.saved.displayName ?? localized("No camera connected")
+        let link = MonitorSettingsLinkSource(transport: live ? localized("Connected") : localized("Not connected"),
+            transportHelp: localized("How this phone reaches the camera."), phase: phase, phaseHelp: localized("The camera this monitor shows."))
         let tools = MonitorAssistSelection.settingsCases.filter { availableAssistTools.contains($0) }
         let assistSource = MonitorSettingsAssistSource(state: assist, switches: tools, panels: scenePanels)
         let controls = MonitorSettingsControlsSource(recordConfirmation: preference(\.recordConfirmation),
@@ -123,8 +123,8 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         var support: MonitorSettingsSupportSource?
         if let actions {
             support = MonitorSettingsSupportSource(report: actions.reportProblem, actions: [MonitorSupportAction(
-                id: "support.diagnostics", title: "Diagnostics", actionTitle: "Share",
-                accessibilityLabel: "Share Diagnostics", action: actions.diagnostics)])
+                id: "support.diagnostics", title: localized("Diagnostics"), actionTitle: localized("Share"),
+                accessibilityLabel: localized("Share Diagnostics"), action: actions.diagnostics)])
         }
         let shell = self.shell
         return MonitorOperatorSettingsConfiguration(safeArea: safeArea, phase: phase, isLive: live,
@@ -188,8 +188,8 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         .sheet(isPresented: $showLook) { source.assistSource.lookCatalog?() }
         .sheet(isPresented: $showJoinCode) { source.sharing?.joinCode?() }
         .sheet(item: $reportShare) { payload in source.support?.shareReport(payload.url) }
-        .alert("Report unavailable", isPresented: $supportError) {
-            Button("OK", role: .cancel) {}
+        .alert(localized("Report unavailable"), isPresented: $supportError) {
+            Button(localized("OK"), role: .cancel) {}
         } message: {
             if let support = source.support { Text(support.reportUnavailableMessage) }
         }
@@ -213,7 +213,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         case .monitorPresets, .interfaceLayout, .hdrPanel, .displaySections, .gyroLogs, .account,
             .cache, .rawVideo:
             displayStorageRow(row, source)
-        case .support, .diagnosticOptions, .projectLegal, .information: systemRow(row, source)
+        case .language, .support, .diagnosticOptions, .projectLegal, .information: systemRow(row, source)
         }
     }
 
@@ -222,7 +222,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         switch row {
         case .linkHealth:
             if let score = link.healthScore, let caption = link.healthCaption {
-                MonitorLinkHealthScale(title: "Link Health", caption: caption, score: score)
+                MonitorLinkHealthScale(title: localized("Link Health"), caption: caption, score: score)
             } else { MonitorSettingsLinkHealthCard(isLive: source.isLive, signalBars: link.signalBars).monitorFullWidthCard() }
         case .connection:
             MonitorConnectionSettings(transport: link.transport, transportHelp: link.transportHelp,
@@ -241,10 +241,10 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         let assistSource = source.assistSource
         switch row {
         case .assistTools:
-            MonitorSettingsRowCard(title: "View Assist") {
+            MonitorSettingsRowCard(title: localized("View Assist")) {
                 ForEach(assistSource.switches, id: \.self) { tool in
                     MonitorSettingsSwitchInlineRow(title: tool.title,
-                        help: "Apply this monitor tool to the displayed picture.", isOn: assist.isOn(tool),
+                        help: localized("Apply this monitor tool to the displayed picture."), isOn: assist.isOn(tool),
                         identifier: "monitor.assist.\(tool.rawValue)") { assist.toggle(tool) }
                 }
             }
@@ -254,7 +254,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
                 feedback: source.feedback, onToggle: { assist.toggle(.evMeter) })
         default:
             MonitorLookSettings(look: assistSource.lookLabel,
-                help: "Looks apply on this phone. The file on the camera is unchanged.", onOpen: { showLook = true })
+                help: localized("Looks apply on this phone. The file on the camera is unchanged."), onOpen: { showLook = true })
         }
     }
 
@@ -277,7 +277,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         case .input:
             if let input = controls.input {
                 MonitorInputOrientationSettings(remoteShutter: input.remoteShutter?.enabled,
-                    remoteTitle: input.remoteShutter?.title ?? "Remote shutter", remoteHelp: input.remoteShutter?.help,
+                    remoteTitle: input.remoteShutter?.title ?? localized("Remote shutter"), remoteHelp: input.remoteShutter?.help,
                     autoRotateFeed: input.autoRotate?.enabled, rotationHelp: input.autoRotate?.help ?? "",
                     feedback: source.feedback)
             }
@@ -320,13 +320,13 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
                 .onAppear { operatorSession.returnedMode = nil }
         case .gyroLogs:
             if let gyro = source.gyro {
-                MonitorSettingsRowCard(title: "Gyro logs") {
-                    MonitorSettingsInlineRow(title: "Saved motion logs",
+                MonitorSettingsRowCard(title: localized("Gyro logs")) {
+                    MonitorSettingsInlineRow(title: localized("Saved motion logs"),
                         help: gyro.configureMount == nil
-                            ? "Share a log with the matching camera video, then select its lens and mount orientation in Gyroflow."
-                            : "Share a log with the matching camera video, then select its lens in Gyroflow. A configured phone mount is included in each new log.",
+                            ? localized("Share a log with the matching camera video, then select its lens and mount orientation in Gyroflow.")
+                            : localized("Share a log with the matching camera video, then select its lens in Gyroflow. A configured phone mount is included in each new log."),
                         showTopDivider: false) {
-                        MonitorSettingsActionPill(title: "Open", action: gyro.openLogs)
+                        MonitorSettingsActionPill(title: localized("Open"), action: gyro.openLogs)
                     }
                 }
             }
@@ -334,8 +334,8 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
             if let account = source.account { MonitorSettingsConfiguredAccount(source: account) }
         case .rawVideo:
             if let raw = source.rawVideo {
-                MonitorSettingsRowCard(title: "Media") {
-                    MonitorSettingsSwitchInlineRow(title: "Show RAW Video", help: raw.help,
+                MonitorSettingsRowCard(title: localized("Media")) {
+                    MonitorSettingsSwitchInlineRow(title: localized("Show RAW Video"), help: raw.help,
                         showTopDivider: false, isOn: raw.value.wrappedValue, identifier: "monitor.media.rawVideo",
                         feedback: source.feedback) {
                         raw.value.wrappedValue.toggle()
@@ -353,6 +353,11 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
 
     @ViewBuilder private func systemRow(_ row: MonitorSettingsRow, _ source: MonitorOperatorSettingsConfiguration<Looks>) -> some View {
         switch row {
+        case .language:
+            if let language = source.language {
+                MonitorLanguageSettings(options: language.options, selection: language.selection,
+                    help: language.help, feedback: source.feedback, select: language.select)
+            }
         case .support:
             if let support = source.support {
                 MonitorSettingsSupportRows(source: support, consent: support.consent.map(observedBinding),
@@ -414,8 +419,8 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
             if let watchers = source.watchers { watcherRows(watchers) }
         default:
             MonitorSettingsRowCard {
-                MonitorSettingsInlineRow(title: "Watch a feed", help: source.browseHelp, showTopDivider: false) {
-                    MonitorSettingsActionPill(title: "Browse", action: source.browse)
+                MonitorSettingsInlineRow(title: localized("Watch a feed"), help: source.browseHelp, showTopDivider: false) {
+                    MonitorSettingsActionPill(title: localized("Browse"), action: source.browse)
                 }
             }
         }
@@ -426,23 +431,23 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         }
     }
     private func watcherRows(_ source: MonitorSettingsWatchersSource) -> some View {
-        MonitorSettingsRowCard(title: "Watchers") {
-            MonitorSettingsInlineRow(title: "Watching", help: source.watchingHelp, showTopDivider: false) {
+        MonitorSettingsRowCard(title: localized("Watchers")) {
+            MonitorSettingsInlineRow(title: localized("Watching"), help: source.watchingHelp, showTopDivider: false) {
                 MonitorSettingsValueText(value: source.watching)
             }
             if let request = source.request {
-                MonitorSettingsInlineRow(title: "Control Requested", help: request.help) {
+                MonitorSettingsInlineRow(title: localized("Control Requested"), help: request.help) {
                     HStack(spacing: 8) {
-                        MonitorSettingsActionPill(title: "Decline", action: request.decline)
-                        MonitorSettingsActionPill(title: "Grant to \(request.name)", action: request.grant)
+                        MonitorSettingsActionPill(title: localized("Decline"), action: request.decline)
+                        MonitorSettingsActionPill(title: localized("Grant to \(request.name)"), action: request.grant)
                     }
                 }
             }
             if let holder = source.holder {
-                MonitorSettingsInlineRow(title: "Camera Control", help: holder.help) {
+                MonitorSettingsInlineRow(title: localized("Camera Control"), help: holder.help) {
                     HStack(spacing: 8) {
                         MonitorSettingsValueText(value: holder.name)
-                        MonitorSettingsActionPill(title: "Take back", action: holder.reclaim)
+                        MonitorSettingsActionPill(title: localized("Take back"), action: holder.reclaim)
                     }
                 }
             }
@@ -536,15 +541,15 @@ struct MonitorSettingsSupportPresentation: ViewModifier {
             .onChange(of: source?.actions?.requiresInternetConsent) { _, _ in bind() }
             .sheet(item: Binding(get: { model?.reportURL.map { ReportFile(url: $0) } },
                 set: { if $0 == nil { model?.dismissReport() } })) { file in source?.shareReport(file.url) }
-            .alert("Leave camera Wi-Fi?", isPresented: Binding(
+            .alert(localized("Leave camera Wi-Fi?"), isPresented: Binding(
                 get: { model?.destination != nil }, set: { if !$0 { model?.cancelConfirmation() } })) {
-                Button("Cancel", role: .cancel) { model?.cancelConfirmation() }
-                Button("Continue") { model?.confirmBrowser() }
+                Button(localized("Cancel"), role: .cancel) { model?.cancelConfirmation() }
+                Button(localized("Continue")) { model?.confirmBrowser() }
             } message: { if let destination = model?.destination { Text(destination.confirmationMessage) } }
-            .alert(model?.reportFailed == true ? "Couldn’t Share Diagnostics" : "Couldn’t Reach the Internet",
+            .alert(model?.reportFailed == true ? localized("Couldn’t Share Diagnostics") : localized("Couldn’t Reach the Internet"),
                 isPresented: Binding(get: { model?.reportFailed == true || model?.browserFailed == true },
                     set: { if !$0 { model?.dismissError() } })) {
-                Button("OK", role: .cancel) { model?.dismissError() }
+                Button(localized("OK"), role: .cancel) { model?.dismissError() }
             } message: {
                 if let reason = model?.reportFailure ?? model?.browserFailure { Text(reason) }
             }
@@ -568,7 +573,7 @@ private struct MonitorSettingsConfiguredAccount: View {
         .alert(source.consentTitle, isPresented: Binding(
             get: { source.model?.confirmationPresented == true },
             set: { if !$0 { source.model?.cancelConfirmation() } })) {
-            Button("Cancel", role: .cancel) { source.model?.cancelConfirmation() }
+            Button(localized("Cancel"), role: .cancel) { source.model?.cancelConfirmation() }
             Button(source.consentAction) { source.model?.confirmSignIn() }
         } message: { Text(source.consentMessage) }
     }
@@ -583,16 +588,16 @@ public struct MonitorSettingsLinkHealthCard: View {
     private let bars: Int?
     public init(isLive: Bool, signalBars: Int?) { self.isLive = isLive; bars = signalBars }
     private var caption: String {
-        guard isLive else { return "No live path." }
-        guard let bars, bars > 0 else { return "Waiting for the link." }
+        guard isLive else { return localized("No live path.") }
+        guard let bars, bars > 0 else { return localized("Waiting for the link.") }
         switch MonitorLinkHealthBand(bars: bars) {
-        case .stable: return "Link is clean. · Stable"
-        case .watch: return "Some loss on the link. · Watch"
-        case .poor: return "Link is weak. · Poor"
+        case .stable: return localized("Link is clean. · Stable")
+        case .watch: return localized("Some loss on the link. · Watch")
+        case .poor: return localized("Link is weak. · Poor")
         }
     }
     public var body: some View {
-        MonitorLinkHealthScale(title: "Link Health", caption: caption, score: min(4, max(0, bars ?? 0)) * 25)
+        MonitorLinkHealthScale(title: localized("Link Health"), caption: caption, score: min(4, max(0, bars ?? 0)) * 25)
     }
 }
 
@@ -615,14 +620,14 @@ struct MonitorSettingsCapturedCache: View {
             cacheHelp: cacheHelp, scopeHelp: scopeHelp ?? Self.scopeHelpText,
             clearHelp: clearHelp, feedback: feedback, clear: model.requestClear, clearSummary: model.clearSummary,
             cacheLimit: limit)
-        .confirmationDialog("Clear cache?", isPresented: confirm, titleVisibility: .visible) {
-            Button("Clear", role: .destructive, action: model.clear)
-            Button("Cancel", role: .cancel, action: model.cancelConfirmation)
+        .confirmationDialog(localized("Clear cache?"), isPresented: confirm, titleVisibility: .visible) {
+            Button(localized("Clear"), role: .destructive, action: model.clear)
+            Button(localized("Cancel"), role: .cancel, action: model.cancelConfirmation)
         } message: { Text(confirmationMessage ?? Self.confirmationText) }
         .disabled(model.clearing)
-        .alert(model.readFailed ? "Could not read the cache." : "Could not clear the cache. Try again.",
+        .alert(model.readFailed ? localized("Could not read the cache.") : localized("Could not clear the cache. Try again."),
             isPresented: Binding(get: { model.clearFailed || model.readFailed }, set: { if !$0 { model.dismissError() } })) {
-            Button("OK", role: .cancel, action: model.dismissError)
+            Button(localized("OK"), role: .cancel, action: model.dismissError)
         } message: { if let reason = model.failure { Text(reason) } }
         .task(id: request) { model.refresh(source) }
         .onDisappear { model.retire() }
@@ -635,8 +640,8 @@ struct MonitorSettingsCapturedCache: View {
     static let confirmationText =
         "Removes cached clip files, thumbnails, and camera indexes for every camera. The on-device library is left intact."
     private var sizeLabel: String {
-        guard let bytes = model.bytes else { return model.readFailed ? "Unavailable" : "Checking…" }
-        return bytes == 0 ? "Empty" : MediaClipFormatting.byteLabel(bytes)
+        guard let bytes = model.bytes else { return model.readFailed ? localized("Unavailable") : localized("Checking…") }
+        return bytes == 0 ? localized("Empty") : MediaClipFormatting.byteLabel(bytes)
     }
 }
 
@@ -674,10 +679,10 @@ extension MonitorSettingsCachePresentation {
                         }
                     }.value
                 }, clear: { try await library.clearCache() }),
-            cacheOriginals: .init(value: cacheOriginals, help: "Keep originals downloaded for playback."),
-            clearHelp: "Remove downloaded picture files while keeping the clip list.",
-            scopeHelp: "Originals and playback proxies downloaded from the camera.",
-            confirmationMessage: "Removes downloaded picture files while keeping the clip list.")
+            cacheOriginals: .init(value: cacheOriginals, help: localized("Keep originals downloaded for playback.")),
+            clearHelp: localized("Remove downloaded picture files while keeping the clip list."),
+            scopeHelp: localized("Originals and playback proxies downloaded from the camera."),
+            confirmationMessage: localized("Removes downloaded picture files while keeping the clip list."))
     }
 }
 /// The Gyro logging card: the switch, the status, the calibrate row and the legacy mount row.
@@ -686,13 +691,13 @@ struct MonitorSettingsGyroCard: View {
     let feedback: () -> Void
 
     var body: some View {
-        MonitorSettingsRowCard(title: "Gyro logging") {
-            MonitorSettingsSwitchInlineRow(title: "Log gyro with camera recordings",
-                help: "Mount this phone firmly to the camera. Synchronize exported logs in Gyroflow.",
+        MonitorSettingsRowCard(title: localized("Gyro logging")) {
+            MonitorSettingsSwitchInlineRow(title: localized("Log gyro with camera recordings"),
+                help: localized("Mount this phone firmly to the camera. Synchronize exported logs in Gyroflow."),
                 showTopDivider: false, isOn: gyro.enabled.wrappedValue,
                 feedback: feedback) { gyro.enabled.wrappedValue.toggle() }
                 .disabled(!gyro.available)
-            MonitorSettingsInlineRow(title: "Status", help: nil) {
+            MonitorSettingsInlineRow(title: localized("Status"), help: nil) {
                 MonitorSettingsValueText(value: gyro.status)
             }
             if let calibrate = gyro.calibrate {
@@ -701,11 +706,11 @@ struct MonitorSettingsGyroCard: View {
                 }
             }
             if let configureMount = gyro.configureMount {
-                MonitorSettingsInlineRow(title: "Phone mount",
-                    help: "Choose the phone's position relative to the camera. Keep the mount unchanged during a take; rotating the whole rig needs no new selection.") {
+                MonitorSettingsInlineRow(title: localized("Phone mount"),
+                    help: localized("Choose the phone's position relative to the camera. Keep the mount unchanged during a take; rotating the whole rig needs no new selection.")) {
                     HStack(spacing: 8) {
                         if let name = gyro.mountName { MonitorSettingsValueText(value: name) }
-                        MonitorSettingsActionPill(title: "Configure", action: configureMount)
+                        MonitorSettingsActionPill(title: localized("Configure"), action: configureMount)
                     }
                 }
             }
@@ -718,17 +723,17 @@ private struct MonitorSettingsLinkSpeedCard: View {
     let source: MonitorSettingsLinkSpeedSource
     let feedback: () -> Void
     var body: some View {
-        MonitorSettingsRowCard(title: "Link Speed") {
-            MonitorSettingsInlineRow(title: "Card Read Speed", help: MonitorSettingsLinkSpeedSource.help,
+        MonitorSettingsRowCard(title: localized("Link Speed")) {
+            MonitorSettingsInlineRow(title: localized("Card Read Speed"), help: MonitorSettingsLinkSpeedSource.help,
                 showTopDivider: false) {
                 MonitorSettingsValueText(value: source.value).accessibilityIdentifier("monitor.link.readSpeed")
             }
-            MonitorSettingsInlineRow(title: "Test Link Speed") {
+            MonitorSettingsInlineRow(title: localized("Test Link Speed")) {
                 Button {
                     feedback()
                     source.test()
                 } label: {
-                    Text(source.isTesting ? "Testing…" : "Test").font(MonitorTheme.font(13, weight: .semibold))
+                    Text(source.isTesting ? localized("Testing…") : localized("Test")).font(MonitorTheme.font(13, weight: .semibold))
                         .foregroundStyle(MonitorTheme.accent)
                 }
                 .buttonStyle(MonitorSettingsButtonStyle())

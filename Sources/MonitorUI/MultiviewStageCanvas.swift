@@ -67,7 +67,7 @@
             strip.contentInsetAdjustmentBehavior = .never
             strip.delegate = self
             strip.accessibilityIdentifier = "multiview.secondaryStrip"
-            strip.accessibilityLabel = "Other cameras"
+            strip.accessibilityLabel = localized("Other cameras")
             view.addSubview(strip)
             strip.layer.mask = edgeMask
             edgeMask.startPoint = CGPoint(x: 0.5, y: 0)

@@ -16,6 +16,7 @@ import android.widget.Toast
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.res.stringResource
 import com.opencapture.monitorui.settings.LocalMonitorSettingsScrollContext
 import com.opencapture.monitorui.settings.MonitorDisplaySettings
 import androidx.compose.runtime.MutableIntState
@@ -232,10 +233,10 @@ private fun VoiceSettings(preferences: MonitorVoicePreferences, feedback: () -> 
 @Composable
 private fun SessionAssistSettings(source: MonitorOperatorPictureSettings.Session) {
     val assist = source.assist
-    MonitorSettingsRowCard("View Assist") {
+    MonitorSettingsRowCard(stringResource(R.string.controls_view_assist)) {
         source.availableAssistTools.forEach { tool ->
             MonitorSettingsSwitchInlineRow(tool.title, assist.isOn(tool),
-                help = "Apply this monitor tool to the displayed picture.", testTag = "monitor.assist.${tool.name}") {
+                help = stringResource(R.string.controls_apply_this_monitor_tool_to_the), testTag = "monitor.assist.${tool.name}") {
                 assist.toggle(tool)
             }
             if (tool !in setOf(MonitorAssistTool.EV, MonitorAssistTool.LEVEL) &&
@@ -253,7 +254,7 @@ private fun SessionDisplaySettings(source: MonitorOperatorPictureSettings.Sessio
     @Suppress("UNUSED_VARIABLE") val observedRevision = revision.intValue
     val preferences = source.preferences
     val session = source.session
-    MonitorPanelSettings(preferences.hdrDisplay, "Show the native monitor in HDR when the display supports it.",
+    MonitorPanelSettings(preferences.hdrDisplay, stringResource(R.string.controls_show_the_native_monitor_in_hdr),
         { preferences.hdrDisplay = it; onPreferenceChanged() },
         session.recordingBorder.takeIf { session.offersRecordingBorderSwitch },
         MonitorSettingsCopy.recordingBorder, { session.recordingBorder = it; onPreferenceChanged() },
