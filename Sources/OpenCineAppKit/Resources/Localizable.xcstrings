@@ -13,6 +13,9 @@
     "%@ is not available right now." : {
 
     },
+    "%@ is unavailable." : {
+
+    },
     "%@ skipped" : {
 
     },
@@ -56,6 +59,15 @@
 
     },
     "Allow Location for this module in System Settings to show the Mac’s Wi-Fi." : {
+
+    },
+    "Allow microphone access in Settings to use voice control." : {
+
+    },
+    "Already at the first preset." : {
+
+    },
+    "Already at the last preset." : {
 
     },
     "Aperture" : {
@@ -202,6 +214,9 @@
     "Command" : {
 
     },
+    "Command unavailable in the current camera state." : {
+
+    },
     "Configure LUT" : {
 
     },
@@ -259,6 +274,12 @@
     "Couldn't open this image. Please choose another photo or screenshot." : {
 
     },
+    "Couldn’t download the English speech model. Connect to the internet and try again." : {
+
+    },
+    "Couldn’t start the microphone. Check your audio input and try again." : {
+
+    },
     "DISP" : {
 
     },
@@ -289,6 +310,9 @@
     "Done" : {
 
     },
+    "Downloading the English speech model…" : {
+
+    },
     "Dual base ISO shows inside this tile." : {
 
     },
@@ -314,6 +338,9 @@
 
     },
     "End date" : {
+
+    },
+    "English speech recognition is unavailable on this iPhone." : {
 
     },
     "Exporting" : {
@@ -470,6 +497,12 @@
         }
       }
     },
+    "Listening" : {
+
+    },
+    "Listening for Camera commands" : {
+
+    },
     "Live" : {
 
     },
@@ -498,6 +531,9 @@
 
     },
     "Metering" : {
+
+    },
+    "Microphone input was interrupted." : {
 
     },
     "Mode" : {
@@ -537,6 +573,9 @@
 
     },
     "No camera ready" : {
+
+    },
+    "No compatible microphone input is available." : {
 
     },
     "No monitor presets yet. Save one to switch the whole setup in one tap." : {
@@ -629,13 +668,22 @@
     "Picture Control" : {
 
     },
+    "Preparing" : {
+
+    },
     "Preparing images…" : {
 
     },
     "Preparing to share" : {
 
     },
+    "Preparing voice control…" : {
+
+    },
     "Preparing…" : {
+
+    },
+    "Preset recall is unavailable." : {
 
     },
     "REC" : {
@@ -651,6 +699,9 @@
 
     },
     "Rec Run counts only while recording. Free Run counts all the time." : {
+
+    },
+    "Recall preset" : {
 
     },
     "Reconnect" : {
@@ -674,10 +725,16 @@
     "Recording" : {
 
     },
+    "Recording started." : {
+
+    },
     "Recording state is not known yet. Try again in a moment." : {
 
     },
     "Recording state unknown" : {
+
+    },
+    "Recording stopped." : {
 
     },
     "Release Mode" : {
@@ -870,6 +927,9 @@
     "Tap Join when iOS asks to join the camera network" : {
 
     },
+    "Tap Voice to listen for these commands." : {
+
+    },
     "Tap to apply. Touch and hold to save over, rename or delete." : {
 
     },
@@ -877,6 +937,18 @@
 
     },
     "The camera joins %@" : {
+
+    },
+    "The microphone input changed. Tap Voice to try again." : {
+
+    },
+    "The recording command was not confirmed." : {
+
+    },
+    "The recording command was not sent." : {
+
+    },
+    "The speech recognizer stopped. Tap Voice to try again." : {
 
     },
     "This camera is already in Multiview." : {
@@ -895,6 +967,9 @@
 
     },
     "This report is too large. Remove an image or shorten the description and try again." : {
+
+    },
+    "This voice command is disabled or unavailable." : {
 
     },
     "Timecode" : {
@@ -952,6 +1027,12 @@
 
     },
     "Video readouts" : {
+
+    },
+    "Voice control" : {
+
+    },
+    "Voice listening ended. Tap Voice to resume." : {
 
     },
     "WAIT" : {
@@ -1082,6 +1163,15 @@
     },
     "your network" : {
 
+    },
+    "“Camera, load next” or “Camera, load previous” follows the preset list. “Camera, load three” loads Preset 3." : {
+      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases."
+    },
+    "“Camera, start” or “Camera, record”" : {
+      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases."
+    },
+    "“Camera, stop”" : {
+      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases."
     }
   },
   "version" : "1.0"

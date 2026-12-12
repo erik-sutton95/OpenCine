@@ -89,13 +89,13 @@ public class MonitorOperatorSessionModel(
     public val holdsRotation: Boolean get() = rotationLocked || locked
     /**
      * The one landing-tab rule (A2-84): Settings opens on the tab the operator last chose in this app
-     * run, Link at first, whichever entry opens it (home, the monitor, a cover rehost). Only the chrome
-     * editor's Done picks a tab, Display, the page it returns to.
+     * run, Link at first. The chrome editor returns to Display and the Voice shortcut opens Controls.
      */
     public var settingsTab: MonitorSettingsTab by mutableStateOf(MonitorSettingsTab.LINK)
     /** Each settings tab's scroll offset for this app run, so a tab reopens where it was left (A2-84). */
     public var settingsScrollOffsets: Map<MonitorSettingsTab, Int> by mutableStateOf(emptyMap())
         private set
+    private var voiceSettingsRequested = false
     private val displaySession = MonitorDisplaySession(MonitorDisplayMode.LIVE)
     public var editingMode: MonitorDisplayMode?
         get() = displaySession.editingMode
@@ -221,6 +221,19 @@ public class MonitorOperatorSessionModel(
     /** Opens Settings on the operator's last tab and scroll position (the landing-tab rule). */
     public fun openSettings(): Unit = shell.open(ShellModel.Cover.SETTINGS)
 
+    /** Select the Voice card for the host's next Settings presentation. */
+    public fun requestVoiceSettings(): Unit {
+        settingsTab = MonitorSettingsTab.CONTROLS
+        voiceSettingsRequested = true
+    }
+
+    /** Consume once so subsequent tab changes and ordinary Settings visits restore the user's scroll. */
+    public fun consumeVoiceSettingsRequest(): Boolean {
+        val requested = voiceSettingsRequested
+        voiceSettingsRequested = false
+        return requested
+    }
+
     /** The settings page reports where [tab] is scrolled to. */
     public fun noteSettingsScroll(tab: MonitorSettingsTab, offset: Int): Unit {
         if (settingsScrollOffsets[tab] != offset) settingsScrollOffsets = settingsScrollOffsets + (tab to offset)
@@ -252,6 +265,7 @@ public class MonitorOperatorSessionModel(
     }
 
     private fun retire() {
+        voiceSettingsRequested = false
         commandRevision.set(Any())
         revision += 1
         armJob?.cancel(); armJob = null

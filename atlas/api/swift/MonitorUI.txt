@@ -66,6 +66,7 @@ case MonitorIcon.lock
 case MonitorIcon.lockOpen
 case MonitorIcon.maximize
 case MonitorIcon.menu
+case MonitorIcon.mic
 case MonitorIcon.minimize
 case MonitorIcon.monitor
 case MonitorIcon.mountain
@@ -281,7 +282,7 @@ init MonitorAppInformationSettings(theme: Swift.String, protocolName: Swift.Stri
 init MonitorAspectGuideFrames(selectedRatios: Swift.Set<MonitorGuideAspect>, maskEnabled: Swift.Bool, feed: CoreFoundation.CGRect, maskPolicy: MonitorGuideMaskPolicy, safeAreas: MonitorGuideSafeAreas, primary: MonitorGuideAspect?, style: MonitorGuideStyle)
 init MonitorAssistChip(id: Swift.String, isOn: Swift.Bool, compact: Swift.Bool, icon: () -> Icon)<Icon where Icon : SwiftUI.View>
 init MonitorAssistHelp(_: Swift.String, compact: Swift.Bool)
-init MonitorAssistPalette(tools: [MonitorToolItem], layout: MonitorPresentation.MonitorAssistPaletteLayout, usageSeed: [Swift.String : Swift.Int], usage: SwiftUI.Binding<MonitorPresentation.MonitorToolUsage>, expanded: SwiftUI.Binding<Swift.Bool>, onToggle: (Swift.String) -> Swift.Void, onOptions: (Swift.String) -> Swift.Void, onExpansionActivityChange: (Swift.Bool) -> Swift.Void, accessibilityName: Swift.String, accessibilityPrefix: Swift.String, icon: (Swift.String) -> Icon)<Icon where Icon : SwiftUI.View>
+init MonitorAssistPalette(tools: [MonitorToolItem], layout: MonitorPresentation.MonitorAssistPaletteLayout, trailingTool: MonitorToolItem?, usageSeed: [Swift.String : Swift.Int], usage: SwiftUI.Binding<MonitorPresentation.MonitorToolUsage>, expanded: SwiftUI.Binding<Swift.Bool>, onToggle: (Swift.String) -> Swift.Void, onOptions: (Swift.String) -> Swift.Void, onExpansionActivityChange: (Swift.Bool) -> Swift.Void, accessibilityName: Swift.String, accessibilityPrefix: Swift.String, icon: (Swift.String) -> Icon)<Icon where Icon : SwiftUI.View>
 init MonitorAssistToolGlyph(tool: MonitorAssistTool, size: CoreGraphics.CGFloat?)
 init MonitorAudioMenu(orientation: SwiftUI.Binding<MonitorAudioOrientation>, showsDB: SwiftUI.Binding<Swift.Bool>, help: Swift.String, compact: Swift.Bool, orientationFeedback: () -> Swift.Void)
 init MonitorAudioMeter(left: Swift.Double, leftPeak: Swift.Double, right: Swift.Double, rightPeak: Swift.Double, orientation: MonitorAudioOrientation, showDB: Swift.Bool, sensitivityLabel: Swift.String?)
@@ -1265,6 +1266,7 @@ var EnvironmentValues.monitorPortraitPrimaryFit: MonitorPortraitPrimaryFit?
 var EnvironmentValues.monitorPresentationIsVisible: Swift.Bool
 var EnvironmentValues.monitorScopeObstacles: [CoreFoundation.CGRect]
 var EnvironmentValues.monitorSegmentedAppearance: MonitorSegmentedAppearance
+var EnvironmentValues.monitorSettingsScrollReady: (() -> Swift.Void)?
 var EnvironmentValues.monitorWindowGeometry: MonitorWindowGeometry
 var EnvironmentValues.monitorZoomRulerOpen: Swift.Bool
 var InterfaceOrientationObserver.orientation: MonitorPresentation.MonitorDeviceOrientation

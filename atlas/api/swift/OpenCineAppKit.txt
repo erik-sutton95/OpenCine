@@ -224,6 +224,11 @@ case ShellModel.Route.monitor
 case ShellModel.Route.pair
 case StationNetworkSetupContext.camera(OpenCineCore.SavedCamera)
 case StationNetworkSetupContext.multiview
+case VoiceCommand.nextPreset
+case VoiceCommand.preset(Swift.Int)
+case VoiceCommand.previousPreset
+case VoiceCommand.start
+case VoiceCommand.stop
 class CameraNetworkPairing: Observable, Sendable
 class CameraSettingsPresetStore: Observable, Sendable
 class CameraSettingsPresetsModel: Observable, Sendable
@@ -295,6 +300,7 @@ class ReliabilityReportingRedirectGuard: ObjectiveC.NSObject, CVarArg, CustomDeb
 class ReliabilityReportingURLProtocol: Foundation.URLProtocol, CVarArg, CustomDebugStringConvertible, CustomStringConvertible, Equatable, Hashable, Sendable
 class SavedCamerasStore: Sendable
 class ShellModel: Observable, Sendable
+class VoiceCommandPermit: Sendable
 enum BodyRecordsV0.Dates: Equatable, Hashable, Sendable
 enum CableSight: CaseIterable, Equatable, Hashable, Sendable
 enum CameraNetworkMemory
@@ -354,6 +360,7 @@ enum MonitorScreenWakePolicy
 enum MonitorSettingsInternetCleanup: Equatable, Hashable, Sendable
 enum MonitorSetupPartKeys
 enum MonitorSetupPresetCopy
+enum MonitorVoiceCopy: Sendable
 enum MultiviewCameraAction.Kind: Equatable, Hashable, Sendable
 enum MultiviewCopy
 enum MultiviewMemberChange: Equatable, Hashable, Sendable
@@ -389,6 +396,7 @@ enum ShellModel.Monitor.Ownership
 enum ShellModel.Route: Equatable, Hashable, Sendable
 enum StationNetworkSetupContext: Sendable
 enum StationNetworkSetupRules
+enum VoiceCommand: Equatable, Sendable
 extension Foundation.URLSessionTask
 extension MonitorPresentation.Center
 extension MonitorPresentation.MonitorAssistSelection
@@ -531,6 +539,7 @@ func MonitorControlModel.commit(_: OpenCineCore.SettingValue, from: MonitorContr
 func MonitorControlModel.commitRecord(from: MonitorControlModel.RecordEditor) -> Swift.Bool
 func MonitorControlModel.commitRecord(from: MonitorControlModel.RecordEditor, admission: OpenCineCore.CommandDispatchAdmission) -> Swift.Bool
 func MonitorControlModel.edit(_: OpenCineCore.SettingKey) -> MonitorControlModel.Editor?
+func MonitorControlModel.executeVoiceCommand(_: VoiceCommand, target: VoiceControlTarget, presets: CameraSettingsPresetsModel, admission: OpenCineCore.CommandDispatchAdmission) async -> Swift.String
 func MonitorControlModel.isCurrent(_: MonitorControlModel.Editor) -> Swift.Bool
 func MonitorControlModel.liveStatusPresentation(elapsedSeconds: Swift.Int?) -> (status: MonitorPresentation.MonitorStatusPresentation, clock: () -> Swift.String?)
 func MonitorControlModel.recall(_: OpenCineCore.CameraSettingsPreset, admission: OpenCineCore.CommandDispatchAdmission?) async -> OpenCineCore.CameraSettingsPresetRecall
@@ -827,8 +836,10 @@ func MonitorOperatorSessionModel.declare(modes: [MonitorDisplayMode])<Looks wher
 func MonitorOperatorSessionModel.finishEditing()<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorOperatorSessionModel.mounts(_: MonitorDisplayChrome.Section)<Looks where Looks : MonitorLookProvider> -> Swift.Bool
 func MonitorOperatorSessionModel.openSettings()<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorOperatorSessionModel.requestVoiceSettings()<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorOperatorSessionModel.select(_: MonitorDisplayMode)<Looks where Looks : MonitorLookProvider> -> Swift.Bool
 func MonitorOperatorSessionModel.synchronize(source: Foundation.UUID?)<Looks where Looks : MonitorLookProvider> -> ()
+func MonitorOperatorSessionModel.takeVoiceSettingsRequest()<Looks where Looks : MonitorLookProvider> -> Swift.Bool
 func MonitorOperatorSessionModel.toggle(_: MonitorDisplayChrome.Section, in: MonitorDisplayMode)<Looks where Looks : MonitorLookProvider> -> ()
 func MonitorOperatorSupplementaryCaptureReadout.perform(admitted: Swift.Bool)<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable> -> Swift.Bool
 func MonitorPlaybackScopeSession.close()<Configuration where Configuration : Swift.Equatable, Configuration : Swift.Sendable> -> ()
@@ -1062,6 +1073,14 @@ func View.multiviewStageServices(_: MultiviewStageServices) -> some SwiftUI.View
 func View.multiviewStageState(_: MultiviewStageState) -> some SwiftUI.View
 func View.multiviewStageVisible(_: Swift.Bool) -> some SwiftUI.View
 func View.operatorConsentPresenter(_: OperatorConsent) -> some SwiftUI.View
+func VoiceCommand.allows(_: OpenCineCore.CameraSnapshot) -> Swift.Bool
+func VoiceCommandPermit.revoke() -> ()
+func VoiceListeningSession.arm(_: VoiceControlTarget) -> ()
+func VoiceListeningSession.disarm() -> ()
+func VoiceListeningSession.matches(_: VoiceControlTarget?) -> Swift.Bool
+func VoiceListeningSession.pauseForSettings() -> ()
+func VoiceListeningSession.takeResume(for: VoiceControlTarget?, eligible: Swift.Bool) -> Swift.Bool
+func VoiceUtteranceGate.accept(_: Swift.String, start: Swift.Double, end: Swift.Double, now: Swift.Double) -> VoiceCommand?
 init AddSetupChooser(title: Swift.String, detail: Swift.String, options: [AddSetupOption], footer: Swift.String?, identifierPrefix: Swift.String, notice: AddSetupNotice?)
 init AddSetupChooserView(chooser: AddSetupChooser, onSelect: (AddSetupOption) -> Swift.Void, horizontal: Swift.Bool, onNoticeAction: (Swift.String) -> Swift.Void)
 init AddSetupFlow(chooser: AddSetupChooser, onSelect: (AddSetupOption) -> Swift.Void, destination: ((AddSetupOption) -> SwiftUI.AnyView)?, initialSelection: Swift.String?, onDismiss: () -> Swift.Void, onNoticeAction: (Swift.String) -> Swift.Void, onCancel: () -> Swift.Void, cancelTitle: Swift.String?)
@@ -1318,6 +1337,10 @@ init StationNetworkBrand(appName: Swift.String, cameraFamily: Swift.String, came
 init StationNetworkRows(current: Swift.String?, saved: [Swift.String], nearby: [Swift.String], isCameraNetwork: (Swift.String) -> Swift.Bool)
 init StationSetupRoute(_: OpenCineCore.RouteKind, actionTitle: Swift.String?, enabled: Swift.Bool)
 init StoredData(read: () -> Foundation.Data?, write: (Foundation.Data) -> Swift.Void)
+init VoiceCommandPermit(while: () -> Swift.Bool)
+init VoiceControlTarget(_: OpenCineCore.CameraSnapshot)
+init VoiceListeningSession()
+init VoiceUtteranceGate()
 let AddSetupFlow.initialSelection: Swift.String?
 let AppLanguageStore.shipped: [Swift.String]
 let CameraSettingsPresetsModel.store: CameraSettingsPresetStore
@@ -1762,6 +1785,10 @@ let ShellModel.control: MonitorControlModel
 let StationNetworkRows.current: Swift.String?
 let StationNetworkRows.nearby: [Swift.String]
 let StationNetworkRows.saved: [Swift.String]
+let VoiceControlTarget.epoch: OpenCineCore.ControlEpoch
+let VoiceControlTarget.mode: OpenCineCore.CaptureMode
+let VoiceControlTarget.recording: OpenCineCore.RecordingState?
+let VoiceControlTarget.session: OpenCineCore.CameraSessionID
 protocol MonitorLookProvider<Self : AnyObject, Self.Selection : Swift.Equatable>
 protocol MonitorMediaCatalogByteStore<Self : Swift.Sendable>: Sendable
 protocol MonitorMediaCatalogCodec<Self : Swift.Sendable, Self.Payload : Swift.Sendable>: Sendable
@@ -1851,6 +1878,7 @@ static func MonitorTimecodeFormat.label(_: OpenCineCore.CameraTimecode, precisio
 static func MonitorTimecodeFormat.label(_: OpenCineCore.CameraTimecodeReading, precision: OpenCineCore.TimecodePrecision?) -> Swift.String?
 static func MonitorTimecodeFormat.placeholder(_: OpenCineCore.TimecodePrecision?) -> Swift.String
 static func MonitorTimecodeFormat.widthTemplate(_: Swift.String) -> Swift.String
+static func MonitorVoiceCopy.unavailable(_: Swift.String) -> Swift.String
 static func MultiviewCoordinator.needsDiscovery(running: Swift.Bool, applicationActive: Swift.Bool, hasEmptySlot: Swift.Bool, connecting: Swift.Bool)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> Swift.Bool
 static func MultiviewCopy.finding(attempt: Swift.Int, of: Swift.Int) -> Swift.String
 static func MultiviewCopy.lastCamerasFound(_: Swift.Int) -> Swift.String
@@ -1924,6 +1952,9 @@ static func StationNetworkSetupRules.setupChooser(context: StationNetworkSetupCo
 static func StationSetupRoute.newCameraRoute(on: OpenCineCore.HostDevice) -> OpenCineCore.RouteKind
 static func StationSetupRoute.offered(on: OpenCineCore.HostDevice, hostRoutes: [StationSetupRoute]) -> [StationSetupRoute]
 static func StoredData.userDefaults(_: Foundation.UserDefaults, key: Swift.String) -> StoredData
+static func VoiceCommand.isWakeWord(_: Swift.String) -> Swift.Bool
+static func VoiceCommand.parse(_: Swift.String) -> VoiceCommand?
+static func VoiceCommand.tokens(_: Swift.String) -> [Swift.Substring]
 static let AppLanguageStore.preferredLanguagesKey: Swift.String
 static let CameraSettingsPresetCopy.connectFirst: Swift.String
 static let CameraSettingsPresetCopy.empty: Swift.String
@@ -1983,6 +2014,38 @@ static let MonitorSetupPresetCopy.rowHelp: Swift.String
 static let MonitorSetupPresetCopy.saveNew: Swift.String
 static let MonitorSetupPresetCopy.saveOver: Swift.String
 static let MonitorSetupPresetCopy.title: Swift.String
+static let MonitorVoiceCopy.commandUnavailable: Swift.String
+static let MonitorVoiceCopy.disabled: Swift.String
+static let MonitorVoiceCopy.downloading: Swift.String
+static let MonitorVoiceCopy.ended: Swift.String
+static let MonitorVoiceCopy.firstPreset: Swift.String
+static let MonitorVoiceCopy.inputChanged: Swift.String
+static let MonitorVoiceCopy.interrupted: Swift.String
+static let MonitorVoiceCopy.intro: Swift.String
+static let MonitorVoiceCopy.languageUnavailable: Swift.String
+static let MonitorVoiceCopy.lastPreset: Swift.String
+static let MonitorVoiceCopy.listening: Swift.String
+static let MonitorVoiceCopy.listeningMessage: Swift.String
+static let MonitorVoiceCopy.microphoneFailure: Swift.String
+static let MonitorVoiceCopy.modelFailure: Swift.String
+static let MonitorVoiceCopy.noInput: Swift.String
+static let MonitorVoiceCopy.notConfirmed: Swift.String
+static let MonitorVoiceCopy.notSent: Swift.String
+static let MonitorVoiceCopy.off: Swift.String
+static let MonitorVoiceCopy.permissionDenied: Swift.String
+static let MonitorVoiceCopy.preparing: Swift.String
+static let MonitorVoiceCopy.preparingMessage: Swift.String
+static let MonitorVoiceCopy.presetHelp: Swift.String
+static let MonitorVoiceCopy.presetTitle: Swift.String
+static let MonitorVoiceCopy.recallUnavailable: Swift.String
+static let MonitorVoiceCopy.recognizerFailure: Swift.String
+static let MonitorVoiceCopy.recordingStarted: Swift.String
+static let MonitorVoiceCopy.recordingStopped: Swift.String
+static let MonitorVoiceCopy.startHelp: Swift.String
+static let MonitorVoiceCopy.startTitle: Swift.String
+static let MonitorVoiceCopy.stopHelp: Swift.String
+static let MonitorVoiceCopy.stopTitle: Swift.String
+static let MonitorVoiceCopy.title: Swift.String
 static let MultiviewCameraAction.experimental: Swift.String
 static let MultiviewCameraAction.liveView: Swift.String
 static let MultiviewCameraAction.lut: Swift.String
@@ -2241,6 +2304,9 @@ struct StationNetworkBrand: Equatable, Sendable
 struct StationNetworkRows: Equatable, Sendable
 struct StationSetupRoute: Equatable, Sendable
 struct StoredData
+struct VoiceControlTarget: Equatable, Sendable
+struct VoiceListeningSession: Sendable
+struct VoiceUtteranceGate: Sendable
 typealias MonitorDeliveryPreparationModel.Request = MonitorDeliveryPreparedRequest<Curve, Format, Project, Context, Lease>
 typealias MonitorMediaPictureLoaders.Load = (MonitorMediaPictureRequest<Payload>) async -> Picture?
 typealias MultiviewCoordinator.Camera = Link.Camera
@@ -2514,6 +2580,7 @@ var MonitorControlModel.snapshot: OpenCineCore.CameraSnapshot?
 var MonitorControlModel.timecode: OpenCineCore.ObservedValue<OpenCineCore.CameraTimecode>
 var MonitorControlModel.timecodeReading: OpenCineCore.ObservedValue<OpenCineCore.CameraTimecodeReading>
 var MonitorControlModel.timecodeTemplate: Swift.String?
+var MonitorControlModel.voiceTarget: VoiceControlTarget?
 var MonitorCoverPage.body: some SwiftUI.View
 var MonitorDeliveryBatchProgress.clipFraction: Swift.Double
 var MonitorDeliveryBatchProgress.clipIndex: Swift.Int
@@ -3277,3 +3344,8 @@ var StationSetupRoute.enabled: Swift.Bool
 var StationSetupRoute.kind: OpenCineCore.RouteKind
 var StoredData.read: () -> Foundation.Data?
 var StoredData.write: (Foundation.Data) -> Swift.Void
+var VoiceCommand.changesSettings: Swift.Bool
+var VoiceCommand.recordingConfirmation: Swift.String?
+var VoiceCommandPermit.isCurrent: Swift.Bool
+var VoiceListeningSession.armed: Swift.Bool
+var VoiceListeningSession.paused: Swift.Bool

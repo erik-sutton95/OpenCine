@@ -234,6 +234,8 @@ class OperatorSetupApp(
     val cacheSource: (@Composable (Context) -> com.opencapture.opencine.appkit.MonitorSettingsCacheSource)? = null,
     /** The connected camera's exposure and white balance presets on the Controls tab; null leaves the card out. */
     val cameraPresets: com.opencapture.opencine.appkit.CameraSettingsPresetsModel? = null,
+    val voicePreferences: com.opencapture.opencine.appkit.MonitorVoicePreferences? = null,
+    val consumeVoiceSettingsRequest: () -> Boolean = { false },
     /**
      * Live streaming's card for the Sharing tab, read each composition (it follows the stream's
      * state); null, or a slot returning null, leaves it out.
@@ -297,7 +299,8 @@ fun OperatorSetupScreen(model: OperatorSetupModel, state: OperatorSetupState, ap
         feedback = { operatorHaptic(view, model.hapticsEnabled) }, report = app.reportProblem)
     MonitorOperatorSettingsBody(MonitorOperatorSettingsInputs(configuration, model.operatorSettingsTab,
         { model.operatorSettingsTab = it }, MonitorOperatorPictureSettings.Deployed(model, state, app),
-        scrollOffsets = model.operatorSettingsScrollOffsets, onScroll = model::noteOperatorSettingsScroll))
+        scrollOffsets = model.operatorSettingsScrollOffsets, onScroll = model::noteOperatorSettingsScroll,
+        consumeVoiceSettingsRequest = app.consumeVoiceSettingsRequest))
 }
 
 /** The deployed apps' settings as one configuration over their model: the same recipe every app builds. */
@@ -406,6 +409,7 @@ private fun operatorSetupConfiguration(
         information = MonitorSettingsInformationSource(information.theme, information.protocol, information.version,
             information.themeHelp, information.protocolHelp, information.versionHelp),
         cameraPresets = app.cameraPresets,
+        voicePreferences = app.voicePreferences,
     )
 }
 

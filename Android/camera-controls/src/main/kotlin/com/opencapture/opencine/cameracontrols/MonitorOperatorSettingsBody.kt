@@ -3,13 +3,17 @@ package com.opencapture.opencine.cameracontrols
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import android.widget.Toast
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
@@ -23,11 +27,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.opencapture.monitorui.MonitorAssistTool
 import com.opencapture.monitorui.MonitorPalette
+import com.opencapture.monitorui.MonitorTypography
 import com.opencapture.monitorui.settings.MonitorPanelSettings
 import com.opencapture.monitorui.settings.MonitorSettingsPage
 import com.opencapture.monitorui.settings.MonitorSettingsRowCard
@@ -41,6 +47,9 @@ import com.opencapture.opencine.appkit.MonitorDisplaySection
 import com.opencapture.opencine.appkit.MonitorOperatorDisplaySections
 import com.opencapture.opencine.appkit.MonitorOperatorPreferences
 import com.opencapture.opencine.appkit.MonitorOperatorSessionModel
+import com.opencapture.opencine.appkit.MonitorVoiceAction
+import com.opencapture.opencine.appkit.MonitorVoiceCopy
+import com.opencapture.opencine.appkit.MonitorVoicePreferences
 
 /**
  * The picture tabs' content, which still has one owner per source: the View Assist cards (the
@@ -81,6 +90,7 @@ internal class MonitorOperatorSettingsInputs(
     /** Each tab's scroll offset and where the open tab is scrolled to (A2-84). */
     val scrollOffsets: Map<MonitorSettingsTab, Int> = emptyMap(),
     val onScroll: (MonitorSettingsTab, Int) -> Unit = { _, _ -> },
+    val consumeVoiceSettingsRequest: () -> Boolean = { false },
 )
 
 /** One full-cover settings recipe for every app; [MonitorOperatorPictureSettings] supplies the picture tabs. */
@@ -158,6 +168,17 @@ private fun MonitorOperatorSettingsRows(
         }
         MonitorSettingsTab.CONTROLS -> {
             SettingsCameraPresets(configuration.cameraPresets, configuration.feedback)
+            configuration.voicePreferences?.let { preferences ->
+                val voiceCard = remember { BringIntoViewRequester() }
+                val viewport = LocalMonitorSettingsScrollContext.current?.scrollState?.viewportSize ?: 0
+                LaunchedEffect(viewport) {
+                    if (viewport > 0 && inputs.consumeVoiceSettingsRequest()) {
+                        // Align the card's heading even if the whole card is taller than the viewport.
+                        voiceCard.bringIntoView(Rect(0f, 0f, 1f, viewport.toFloat()))
+                    }
+                }
+                Box(Modifier.bringIntoViewRequester(voiceCard)) { VoiceSettings(preferences, configuration.feedback) }
+            }
             SettingsGyro(configuration.gyro, configuration.feedback)
             SettingsControls(configuration.controls, configuration.feedback)
         }
@@ -184,6 +205,28 @@ private fun MonitorOperatorSettingsRows(
         }
         MonitorSettingsTab.STORAGE -> SettingsStorage(configuration)
         MonitorSettingsTab.SYSTEM -> SettingsSystem(configuration, openLegal)
+    }
+}
+
+@Composable
+private fun VoiceSettings(preferences: MonitorVoicePreferences, feedback: () -> Unit) {
+    MonitorSettingsRowCard(MonitorVoiceCopy.TITLE) {
+        Text(MonitorVoiceCopy.INTRO, style = MonitorTypography.text(12f), color = MonitorPalette.muted)
+        MonitorVoiceAction.entries.forEach { action ->
+            val (title, help) = when (action) {
+                MonitorVoiceAction.START -> MonitorVoiceCopy.START_TITLE to MonitorVoiceCopy.START_HELP
+                MonitorVoiceAction.STOP -> MonitorVoiceCopy.STOP_TITLE to MonitorVoiceCopy.STOP_HELP
+                MonitorVoiceAction.PRESET -> MonitorVoiceCopy.PRESET_TITLE to MonitorVoiceCopy.PRESET_HELP
+            }
+            MonitorSettingsSwitchInlineRow(
+                title, preferences.isEnabled(action), help,
+                showTopDivider = action != MonitorVoiceAction.START,
+                testTag = "monitor.settings.voice.${action.name.lowercase(java.util.Locale.ROOT)}",
+            ) {
+                feedback()
+                preferences.setEnabled(action, !preferences.isEnabled(action))
+            }
+        }
     }
 }
 

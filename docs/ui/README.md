@@ -281,6 +281,12 @@ decoders remain outside the shared UI.
 
 ## Operator settings
 
+The optional Voice control card in Controls uses the same preferences as the monitor.
+Its introduction, action help and status messages use the shared voice copy on each
+platform. Start recording, Stop recording and Recall preset have separate switches.
+Opening Settings pauses listening. It resumes only if Voice was armed, at least one
+command is enabled and the same camera session and mode are still eligible.
+
 Android's deployed, configured and generated-session settings entries each build one
 `MonitorOperatorSettingsConfiguration` and delegate to the sole
 [`MonitorOperatorSettingsBody`](../../Android/camera-controls/src/main/kotlin/com/opencapture/opencine/cameracontrols/MonitorOperatorSettingsBody.kt).
@@ -629,3 +635,11 @@ and vertically in portrait; the collapsed favorites keep the common system-butto
 Expanded cells keep the collapsed square size (48 points in SwiftUI; 48 dp on phones
 and 52 dp on tablets in Compose), with the same palette-sized icons and single-line
 captions through the reveal.
+
+The optional trailing slot in View Assist keeps Voice last in the expanded palette,
+outside the favorites ranking. Tap Voice to listen when at least one command is enabled.
+Long-press Voice to open Controls at the Voice control card, even with all commands off.
+While armed, the Lucide mic stays visible and tappable in the collapsed palette
+without changing saved favorites. Its accessibility label
+is “Voice control” and its value is Preparing, Listening or Off. Voice feedback uses
+the monitor's existing note toast, with camera messages taking priority.

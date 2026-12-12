@@ -523,7 +523,7 @@ enum MonitorSettingsRow: String, Hashable, Sendable {
     case linkHealth, connection, linkSpeed, processing, savedCameras, sourceGroups
     case sharingUnavailable, sharing, watchers, watchFeed, liveStream
     case assistTools, assistPanels, exposureMeter, look
-    case cameraPresets, gyro, safety, input, gimbal, joystick, controller
+    case cameraPresets, voiceControl, gyro, safety, input, gimbal, joystick, controller
     case monitorPresets, interfaceLayout, hdrPanel, displaySections
     case gyroLogs, account, cache, rawVideo
     case language, support, diagnosticOptions, projectLegal, information
@@ -551,6 +551,7 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     let information: MonitorSettingsAppInformation?
     /// The connected camera's exposure and white balance presets, first on the Controls tab.
     private(set) var cameraPresets: CameraSettingsPresetsModel?
+    private(set) var voiceControl: MonitorVoicePreferences?
     /// Live streaming, last on the Sharing tab.
     private(set) var liveStream: LiveStreamCoordinator?
     /// Show RAW video, after the cache on the Storage tab.
@@ -570,6 +571,13 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
     public func withCameraPresets(_ presets: CameraSettingsPresetsModel?) -> Self {
         var copy = self
         copy.cameraPresets = presets
+        return copy
+    }
+
+    /// This configuration with the Controls tab's voice card (`nil` leaves it out).
+    public func withVoiceControl(_ preferences: MonitorVoicePreferences?) -> Self {
+        var copy = self
+        copy.voiceControl = preferences
         return copy
     }
 
@@ -746,7 +754,8 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
         case .controls:
             let motion = controls.motion
             let input = controls.input.map { $0.remoteShutter != nil || $0.autoRotate != nil } ?? false
-            return (cameraPresets == nil ? [] : [.cameraPresets]) + (gyro == nil ? [] : [.gyro]) + [.safety]
+            return (cameraPresets == nil ? [] : [.cameraPresets]) + (voiceControl == nil ? [] : [.voiceControl])
+                + (gyro == nil ? [] : [.gyro]) + [.safety]
                 + (input ? [.input] : [])
                 + (motion?.sensitivity == nil ? [] : [.gimbal]) + (motion?.joystick == nil ? [] : [.joystick])
                 + (motion?.controller == nil ? [] : [.controller])

@@ -227,7 +227,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     readOnly: Boolean, recovering: Boolean,
     status: MonitorOperatorLiveStatus<K, S>, power: List<MonitorOperatorPowerReading>,
     reportedCaptureInputs: MonitorOperatorCaptureInputs<K, S, N>, retireReadout: () -> Unit,
-    settings: () -> Unit, media: () -> Unit, cycleDisplay: () -> Unit, displayIndex: Int?, displayCount: Int,
+    settings: (voiceShortcut: Boolean) -> Unit, media: () -> Unit, cycleDisplay: () -> Unit, displayIndex: Int?, displayCount: Int,
     photo: Boolean, confirmRecord: Boolean, recordEnabled: Boolean,
     onRecordConfirming: (Boolean) -> Unit = {},
     assist: MonitorAssistState, assists: MonitorOperatorAssistSource?,
@@ -236,6 +236,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     renderedTools: Set<MonitorAssistTool>,
     signalOptions: MonitorOperatorSignalOptions = MonitorOperatorSignalOptions(),
     audioChannels: Pair<AudioMeterReading, AudioMeterReading>? = null,
+    voice: MonitorVoiceTool? = null,
     aspect: MonitorOperatorAspectControl? = null, focusResetFrame: MonitorRect = layout.focusReset,
     cameraViews: MonitorOperatorBodyViews = MonitorOperatorBodyViews(),
     modifier: Modifier = Modifier, onCaptureFrame: (MonitorRect) -> Unit = {},
@@ -316,6 +317,15 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     val action = cameraViews.reference
     val referenceHandle = action?.handle
     val tools = if (action == null) palette else palette + action.item
+    val trailingTool = voice?.let { tool ->
+        // Long press can re-enable commands in Settings even when a tap cannot arm the mic.
+        MonitorOperatorPaletteItem("voiceControl", MonitorVoiceCopy.TITLE, stringResource(R.string.controls_voice),
+            tool = null, isOn = tool.armed,
+            toggle = { if (tool.canToggle) tool.toggle() }, hasOptions = true,
+            glyph = { tint, decoration -> MonitorIcon(MonitorIcon.MIC, null, decoration, tint) },
+            accessibilityIdentifier = "monitor.voiceControl")
+    }
+    fun available(item: MonitorOperatorPaletteItem) = item !== trailingTool || admitted
     val hasOptions = { item: MonitorOperatorPaletteItem ->
         item === action?.item || item.hasOptions || signalOptions.offers(item.tool)
     }
@@ -325,6 +335,9 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     var reviewing by remember { mutableStateOf(false) }
     var inspectingAction by remember { mutableStateOf(false) }
     val inspecting = assist.configureTool != null || reviewing || inspectingAction
+    if (voice?.armed == true && (inspecting || command || editing != null || sections.assists !in mounted)) {
+        LaunchedEffect(Unit) { voice.disarm() }
+    }
     val closeInspector = { assist.configureTool = null; reviewing = false; inspectingAction = false }
     fun openAction() {
         closeInspector()
@@ -543,7 +556,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                         if (enabled && exposed) returnToStage()
                     }
                 }, settings = { enabled -> MonitorChromeButton(MonitorIcon.SETTINGS, stringResource(R.string.controls_operator_setup), edit(sections.settings)
-                    .testTag("monitor.system.settings")) { if (enabled && interactive) { dismiss(); settings() } }
+                    .testTag("monitor.system.settings")) { if (enabled && interactive) { dismiss(); settings(false) } }
                 }, media = { enabled -> MonitorChromeButton(if (photo) MonitorIcon.IMAGE else MonitorIcon.FILM,
                     stringResource(R.string.controls_media), edit(sections.media).testTag("monitor.system.media")) { if (enabled && interactive) { dismiss(); media() } } },
                 record = { enabled ->
@@ -619,11 +632,12 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                     LocalMonitorAssistExpansion provides paletteExpansion) { MonitorAssistPalette(tools,
                     layout.portrait, !interactive, { it.isOn }, { it.tool?.title ?: it.title },
                     { it.tool?.chipLabel ?: it.label }, hasOptions,
-                    onToggle = { if (interactive && currentSource()) {
+                    onToggle = { if (interactive && currentSource() && available(it)) {
                         if (action != null && it === action.item && action.opensOptionsOnTap) openAction() else it.toggle()
                     } },
-                    onOptions = { if (interactive && currentSource()) {
-                        if (it === action?.item) openAction()
+                    onOptions = { if (interactive && currentSource() && available(it)) {
+                        if (it === trailingTool) { dismiss(); settings(true) }
+                        else if (it === action?.item) openAction()
                         else { assist.configureTool = it.tool; reviewing = it.tool == null }
                     } },
                     glyph = { item, tint, decoration ->
@@ -636,10 +650,14 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                         null, Modifier.size(14.dp), MonitorPalette.muted) },
                     modifier = Modifier.descriptorFrame(layout.assists).then(edit(sections.assists)),
                     usageSeed = usageSeed, idOf = { it.id }, usage = usage, onUsageChange = setUsage,
+                    isAvailable = ::available,
+                    accessibilityLabel = { if (it === trailingTool) it.title else null },
+                    accessibilityValue = { if (it === trailingTool) voice?.state?.value else null },
                     collapseRevision = paletteRevision, accessibilityIdentifier = { it.accessibilityIdentifier },
                     badge = { if (it.tool == MonitorAssistTool.GUIDES) assist.guideChipLabel else null },
                     // A value the open plate does not cover takes a touch, as on iOS; Back closes the plate.
                     passesOutsideTouches = true,
+                    trailingTool = trailingTool,
                     onBoundsInRootChanged = { bounds ->
                         paletteFrameChanged(bounds?.let { with(density) { MonitorRect(
                             (it.left - origin.x).toDp().value, (it.top - origin.y).toDp().value,

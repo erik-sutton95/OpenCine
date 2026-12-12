@@ -180,6 +180,23 @@ class MonitorOperatorSessionModelTest {
         assertEquals(240, model.settingsScrollOffsets[MonitorSettingsTab.DISPLAY])
     }
 
+    @Test fun voiceShortcutTargetsControlsOnceAndLeavesNormalScrollRestorationIntact() = runTest {
+        val (model, shell) = fixture()
+        model.settingsTab = MonitorSettingsTab.DISPLAY
+        model.noteSettingsScroll(MonitorSettingsTab.DISPLAY, 240)
+        model.requestVoiceSettings()
+        model.openSettings()
+        assertEquals(ShellModel.Cover.SETTINGS, shell.state.value.cover)
+        assertEquals(MonitorSettingsTab.CONTROLS, model.settingsTab)
+        assertTrue(model.consumeVoiceSettingsRequest())
+        model.noteSettingsScroll(MonitorSettingsTab.CONTROLS, 80)
+        shell.dismissCover()
+        model.openSettings()
+        assertFalse(model.consumeVoiceSettingsRequest())
+        assertEquals(80, model.settingsScrollOffsets[MonitorSettingsTab.CONTROLS])
+        assertEquals(240, model.settingsScrollOffsets[MonitorSettingsTab.DISPLAY])
+    }
+
     @Test fun editorForceMountAndSettingsEscapePreserveSavedVisibility() = runTest {
         val (model) = fixture()
         model.live = model.live.copy(railSettings = false, cameraValues = false)

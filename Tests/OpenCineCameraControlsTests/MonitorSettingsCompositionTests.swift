@@ -2,6 +2,7 @@
 import MonitorPresentation
 @testable import MonitorUI
 import OpenCineAppKit
+import OpenCineAppKitApple
 import OpenCineApple
 import OpenCineCore
 import OpenCineHostedAccessibility
@@ -179,6 +180,39 @@ final class MonitorSettingsCompositionTests: XCTestCase {
             library: nil, cameraPresets: presets).sceneConfiguration(safeArea: EdgeInsets())
         XCTAssertEqual(scene.rows(.controls, library: false), [.cameraPresets, .safety])
         XCTAssertNil(presets.scope, "No camera connected: the card asks for one instead of listing presets")
+    }
+
+    func testVoiceControlCardIsOptInAndUsesHostPreferences() {
+        let configuration = typed(support: nil, information: nil)
+        let preferences = MonitorVoicePreferences(storage: storage)
+        XCTAssertFalse(configuration.rows(.controls, library: false).contains(.voiceControl))
+        let standard = configuration.withVoiceControl(preferences)
+        XCTAssertEqual(standard.rows(.controls, library: false), [.voiceControl, .safety])
+        XCTAssertTrue(standard.voiceControl === preferences)
+        XCTAssertFalse(standard.withVoiceControl(nil).rows(.controls, library: false).contains(.voiceControl))
+    }
+
+    func testVoiceShortcutScrollsPastPresetsEvenWithAllActionsOff() async {
+        let voice = MonitorVoicePreferences(storage: storage)
+        for action in MonitorVoiceAction.allCases { voice.setEnabled(false, for: action) }
+        let presets = CameraSettingsPresetsModel(store: CameraSettingsPresetStore(storage: storage), shell: shell)
+        let configuration = typed(support: nil, information: nil).withCameraPresets(presets).withVoiceControl(voice)
+        session.settingsScrollOffsets = [.controls: 16, .storage: 60]
+        session.requestVoiceSettings()
+        let moved = expectation(description: "Voice card scrolls into view below camera presets")
+        withObservationTracking { _ = session.settingsScrollOffsets } onChange: { moved.fulfill() }
+        let screen = Screen(shell: shell, brand: "SIMULATED", preferences: preferences, display: display,
+            assist: assist, library: nil, operatorSession: session, configuration: configuration)
+        let controller = UIHostingController(rootView: screen.frame(width: 375, height: 330))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 330))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+        controller.view.layoutIfNeeded()
+        await fulfillment(of: [moved], timeout: 5)
+        XCTAssertGreaterThan(session.settingsScrollOffsets[.controls] ?? 0, 16)
+        XCTAssertEqual(session.settingsScrollOffsets[.storage], 60)
+        XCTAssertFalse(MonitorVoiceAction.allCases.contains(where: voice.isEnabled))
     }
 
     func testGyroCalibrateRowAppearsOnlyWhenProvided() {

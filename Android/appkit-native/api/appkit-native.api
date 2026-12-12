@@ -276,3 +276,8 @@ public final class com/opencapture/opencine/appkitnative/MonitorReferenceStore$I
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/appkitnative/MonitorVoiceControlKt {
+	public static final fun monitorVoiceSupported (Landroid/content/Context;)Z
+	public static final fun rememberMonitorVoiceTool (Lcom/opencapture/opencine/appkit/VoiceControlTarget;Lcom/opencapture/opencine/appkitnative/LiveStreamCoordinator;Lcom/opencapture/opencine/appkit/MonitorVoicePreferences;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;I)Lcom/opencapture/opencine/appkit/MonitorVoiceTool;
+}
+

@@ -113,7 +113,7 @@ import Testing
         }
     }
 
-    /// A2-84: Settings opens on the operator's last tab whichever entry opens it, and each tab
+    /// A2-84: Ordinary Settings visits open on the operator's last tab, and each tab
     /// keeps its scroll offset across Edit view and the cover closing.
     @Test func settingsKeepTheLastTabAndEachTabsScrollOffset() async throws {
         guard #available(macOS 14, *) else { return }
@@ -133,6 +133,23 @@ import Testing
             shell.dismissCover()
             model.openSettings()
             #expect(model.settingsTab == .display && model.settingsScrollOffsets[.display] == 240)
+        }
+    }
+
+    @Test func voiceShortcutTargetsControlsOnceAndLeavesNormalScrollRestorationIntact() async throws {
+        guard #available(macOS 14, *) else { return }
+        try await withModel { model, shell, _, _ in
+            model.settingsTab = .display
+            model.settingsScrollOffsets[.display] = 240
+            model.requestVoiceSettings()
+            model.openSettings()
+            #expect(shell.cover == .settings && model.settingsTab == .controls)
+            #expect(model.takeVoiceSettingsRequest())
+            model.settingsScrollOffsets[.controls] = 80
+            shell.dismissCover()
+            model.openSettings()
+            #expect(!model.takeVoiceSettingsRequest())
+            #expect(model.settingsScrollOffsets == [.display: 240, .controls: 80])
         }
     }
 

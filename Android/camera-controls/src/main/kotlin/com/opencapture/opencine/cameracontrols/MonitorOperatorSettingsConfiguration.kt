@@ -390,6 +390,7 @@ public class MonitorOperatorSettingsConfiguration(
     public val resetPositions: (() -> Unit)? = null,
     /** The Language card, first on the System tab, when the app composes it. */
     public val language: MonitorSettingsLanguageSource? = null,
+    public val voicePreferences: com.opencapture.opencine.appkit.MonitorVoicePreferences? = null,
 ) {
     /** Explicit tab lists keep their order; the default includes each supplied optional domain. */
     public val tabs: List<MonitorSettingsTab> =
@@ -454,7 +455,8 @@ public fun MonitorOperatorSettingsScreen(
 ): Unit {
     MonitorOperatorSettingsBody(MonitorOperatorSettingsInputs(configuration, session.settingsTab, { session.settingsTab = it },
         MonitorOperatorPictureSettings.Configured(assistSections, display), sourceIdentity,
-        scrollOffsets = session.settingsScrollOffsets, onScroll = session::noteSettingsScroll))
+        scrollOffsets = session.settingsScrollOffsets, onScroll = session::noteSettingsScroll,
+        consumeVoiceSettingsRequest = session::consumeVoiceSettingsRequest))
 }
 
 /** Shared typed composition through the current settings and legal owners. */

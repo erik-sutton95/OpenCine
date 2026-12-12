@@ -164,11 +164,18 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
     private func page(_ configured: MonitorOperatorSettingsConfiguration<Looks>, safeArea: EdgeInsets) -> some View {
         let source = configured.withRecordingBorder(recordingBorderToggle).withDeviceBattery(deviceBatteryToggle)
         let hasLibrary = library != nil
-        return MonitorSettingsPage(safeArea: safeArea, brand: brand, selection: selectedTab,
-            tabs: source.tabs(library: hasLibrary), isLive: source.isLive, phaseLabel: source.phase,
-            sharingSubtitle: source.sharingSubtitle, scrollOffsets: scrollOffsets, feedback: source.feedback,
-            onClose: source.close, disconnect: source.disconnect) { tab in
-            ForEach(source.rows(tab, library: hasLibrary), id: \.self) { row($0, source) }
+        return ScrollViewReader { proxy in
+            MonitorSettingsPage(safeArea: safeArea, brand: brand, selection: selectedTab,
+                tabs: source.tabs(library: hasLibrary), isLive: source.isLive, phaseLabel: source.phase,
+                sharingSubtitle: source.sharingSubtitle, scrollOffsets: scrollOffsets, feedback: source.feedback,
+                onClose: source.close, disconnect: source.disconnect) { tab in
+                ForEach(source.rows(tab, library: hasLibrary), id: \.self) { row($0, source) }
+            }
+            .environment(\.monitorSettingsScrollReady, {
+                if operatorSession.takeVoiceSettingsRequest() {
+                    proxy.scrollTo(MonitorSettingsRow.voiceControl, anchor: .top)
+                }
+            })
         }
         .modifier(MonitorSettingsSupportPresentation(source: source.support))
         .overlay {
@@ -201,7 +208,8 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         case .liveStream:
             if let stream = source.liveStream { LiveStreamSettingsSection(coordinator: stream, feedback: source.feedback) }
         case .assistTools, .assistPanels, .exposureMeter, .look: assistRow(row, source)
-        case .cameraPresets, .gyro, .safety, .input, .gimbal, .joystick, .controller: controlsRow(row, source)
+        case .cameraPresets, .voiceControl, .gyro, .safety, .input, .gimbal, .joystick, .controller:
+            controlsRow(row, source)
         case .monitorPresets, .interfaceLayout, .hdrPanel, .displaySections, .gyroLogs, .account,
             .cache, .rawVideo:
             displayStorageRow(row, source)
@@ -255,6 +263,11 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         switch row {
         case .cameraPresets:
             if let presets = source.cameraPresets { MonitorSettingsCameraPresetsCard(model: presets, feedback: source.feedback) }
+        case .voiceControl:
+            if let voice = source.voiceControl {
+                MonitorSettingsVoiceCard(preferences: voice, feedback: source.feedback)
+                    .id(MonitorSettingsRow.voiceControl)
+            }
         case .gyro:
             if let gyro = source.gyro { MonitorSettingsGyroCard(gyro: gyro, feedback: source.feedback) }
         case .safety:

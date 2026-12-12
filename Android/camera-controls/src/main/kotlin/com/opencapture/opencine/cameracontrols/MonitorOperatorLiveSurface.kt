@@ -59,6 +59,7 @@ import com.opencapture.opencine.appkit.MonitorInteractionTransition
 import com.opencapture.opencine.appkit.MonitorOperatorCaptureInputs
 import com.opencapture.opencine.appkit.MonitorOperatorCaptureState
 import com.opencapture.opencine.appkit.MonitorOperatorSessionModel
+import com.opencapture.opencine.appkit.MonitorVoiceTool
 import com.opencapture.opencine.appkit.rememberPhoneBatteryReadout
 import com.opencapture.opencine.core.LocalVPNFilter
 import com.opencapture.opencine.media.MonitorRotationOverride
@@ -163,6 +164,7 @@ public class MonitorOperatorLiveAssists(
     public val rendered: Set<MonitorAssistTool>, public val transfer: MonitorTransfer?,
     public val signalOptions: MonitorOperatorSignalOptions, public val usage: MonitorToolUsageState,
     public val setUsage: (MonitorToolUsageState) -> Unit, public val usageSeed: Map<String, Int>,
+    public val voice: MonitorVoiceTool? = null,
 )
 
 /**
@@ -239,7 +241,7 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
             }
             views.waitingPicture?.invoke()
         }, feedback = {
-            OperatorToast(source.note, layout, MonitorDisplaySection.STATUS_BAR in mounted)
+            OperatorToast(source.note ?: assists.voice?.message, layout, MonitorDisplaySection.STATUS_BAR in mounted)
             views.feedback?.invoke(this)
         })
     val index = session.modes.indexOf(mode).takeIf { it >= 0 }
@@ -254,10 +256,16 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
         mode == MonitorDisplayMode.CLEAN, command, source.readOnly, source.picture.recovering, source.status,
         listOfNotNull(MonitorOperatorPowerReading(false, phone.percent, phone.externalPower).takeIf { session.deviceBattery },
             source.cameraBattery),
-        source.capture, {}, source.settings, source.media, { session.cycle() }, index, session.modes.size,
+        source.capture, {}, { voiceShortcut ->
+            assists.voice?.pauseForSettings?.invoke()
+            if (voiceShortcut) session.requestVoiceSettings()
+            source.settings()
+        }, source.media,
+        { session.cycle() }, index, session.modes.size,
         source.record.photo, source.record.confirm, !source.record.busy, onRecordConfirming = source.record.confirmingChanged,
         assist = assist, assists = assists.scopes,
         palette = assists.palette + operatorSwitchItems(session), usage = assists.usage, setUsage = assists.setUsage, usageSeed = assists.usageSeed,
+        voice = assists.voice,
         renderedTools = assists.rendered,
         signalOptions = assists.signalOptions, audioChannels = source.audio, aspect = aspect, focusResetFrame = layout.focusReset(views.motionCluster),
         cameraViews = bodyViews, chromeBoxes = boxes, audio = source.audioLevels,

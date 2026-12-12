@@ -265,12 +265,14 @@ public struct MonitorOperatorLiveAudio {
     public let usage: Binding<MonitorToolUsage>
     public let usageSeed: [String: Int]
     public let toggle: (MonitorAssistSelection) -> Void
+    public let voice: MonitorVoiceTool?
     public init(scopes: MonitorOperatorLiveAssistSource?, tools: @escaping () -> [MonitorAssistSelection],
         rendered: @escaping () -> Set<MonitorAssistSelection>?,
         signalOptions: MonitorOperatorSignalOptions, usage: Binding<MonitorToolUsage>,
-        usageSeed: [String: Int], toggle: @escaping (MonitorAssistSelection) -> Void) {
+        usageSeed: [String: Int], toggle: @escaping (MonitorAssistSelection) -> Void, voice: MonitorVoiceTool? = nil) {
         self.scopes = scopes; self.tools = tools; self.rendered = rendered
         self.signalOptions = signalOptions; self.usage = usage; self.usageSeed = usageSeed; self.toggle = toggle
+        self.voice = voice
     }
 }
 
@@ -447,6 +449,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     private let lookMenu: () -> LookMenu
     @Environment(\.dynamicTypeSize) private var primaryTypeSize
     @Environment(\.monitorZoomRulerOpen) private var zoomRulerOpen
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var primaryDisplayScale
     @State private var primarySizer = MonitorPortraitPrimarySizer()
     @State private var storageForm = 0
@@ -530,6 +533,15 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     private var photo: Bool { facts.record.photo }
     private var recordEnabled: Bool { !facts.record.busy }
     private var tools: [MonitorAssistSelection] { facts.tools }
+    private var voiceTool: MonitorToolItem? {
+        guard let voice = assists.voice, voice.isAvailable else { return nil }
+        let armed = voice.control.armed
+        let status = voice.control.listening ? MonitorVoiceCopy.listening : armed ? MonitorVoiceCopy.preparing : MonitorVoiceCopy.off
+        return .init(id: "voiceControl", title: localized("VOICE"), enabled: armed, hasOptions: true,
+            available: scenePhase == .active && admitted,
+            accessibilityLabel: MonitorVoiceCopy.title, accessibilityValue: status,
+            accessibilityIdentifier: "monitor.voiceControl")
+    }
     private var trayTools: [MonitorToolItem] {
         var items = tools.map { MonitorToolItem(id: $0.rawValue, title: $0.rawValue,
             enabled: assist.isOn($0), hasOptions: $0.hasConfiguration || assists.signalOptions.offers($0),
@@ -637,6 +649,8 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             cover: { EmptyView() }, recovery: { EmptyView() })
             .environment(host).environment(\.interfaceLocked, locked)
             .coordinateSpace(name: ChromeEditSpace.name).coordinateSpace(name: LiveCanvasSpace.name)
+            .modifier(MonitorVoiceLifecycle(assists.voice, visible: mounts(.toolBar) && !command && editing == nil
+                && !assistInspectorPresented && !referenceOptionsPresented && !motionCovering))
             .onPreferenceChange(MonitorReferenceDividerGeometryKey.self) { referenceDivider = $0 }
             // The scroll wheel on the camera values in a Mac window; nothing on a phone or tablet.
             // Not while the motion panel covers or dims the chrome, where clicks are blocked too.
@@ -710,13 +724,20 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         .init(desktop: desktop && desktopCommands != nil, identity: identity, borrowed: facts.borrowed,
             photo: photo, showsTimecode: status.showsTimecode)
     }
+    private var openSettings: () -> Void {
+        let voice = assists.voice, settings = source.settings
+        return {
+            voice?.pauseForSettings()
+            settings()
+        }
+    }
     /// Registers Settings, Media, record, the display overlays and the take with a desktop window.
     private func registerDesktopCommands() {
         guard desktop, let sink = desktopCommands else { return }
         let source = source, control = control
         let recordPress = $recordPress, displayPress = $displayPress
         let liveClock = status.liveClock, showsTimecode = status.showsTimecode
-        sink.register(desktopOwner, { source.settings() }, facts.borrowed ? nil : { source.media() },
+        sink.register(desktopOwner, openSettings, facts.borrowed ? nil : { source.media() },
             photo ? nil : { recordPress.wrappedValue += 1 }, { displayPress.wrappedValue += 1 },
             {
                 // Recording nil while the body's state is unknown: the toolbar then claims nothing.
@@ -1049,7 +1070,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             } else {
                 MonitorLockButton(locked: lockBinding, side: layout.lock.width)
             }
-        } settings: { systemButton(.settings, localized("Open Operator Setup"), "monitor.system.settings", .railSettings, layout.settings, source.settings)
+        } settings: { systemButton(.settings, localized("Open Operator Setup"), "monitor.system.settings", .railSettings, layout.settings, openSettings)
         } media: { systemButton(photo ? .image : .film, localized("Open Media"), "monitor.system.media", .railMedia, layout.media, source.media)
         } record: {
             Group {
@@ -1097,7 +1118,9 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             if let focus = cameraViews.focusControls { focus.allowsHitTesting(admitted).zIndex(4) }
             if !command { instruments }
             MonitorOperatorLiveBanners<Host.Palette>(layout: live, camera: identity.camera,
-                recovering: facts.picture.reconnecting, note: source.note, showsStatus: mounts(.statusBar))
+                recovering: facts.picture.reconnecting, note: source.note,
+                voiceNote: assists.voice?.control.message ?? assists.voice?.control.recognizedPhrase,
+                showsStatus: mounts(.statusBar))
             // A desktop window: the take across the picture's top, where a phone shows it.
             if desktop { desktopTake }
             if let motion = cameraViews.motion { motion.controls.allowsHitTesting(admitted && !transient) }
@@ -1130,12 +1153,14 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             }
         }
         if mounts(.toolBar), !command {
-            let items = trayTools
-            let (metrics, frame) = MonitorAssistPaletteLayout.fieldMonitor(layout, toolCount: items.count, safeTop: safeArea.top)
-            MonitorAssistPalette(tools: items, layout: metrics,
+            let items = trayTools, voice = voiceTool
+            let (metrics, frame) = MonitorAssistPaletteLayout.fieldMonitor(
+                layout, toolCount: items.count + (voice == nil ? 0 : 1), safeTop: safeArea.top)
+            MonitorAssistPalette(tools: items, layout: metrics, trailingTool: voice,
                 usageSeed: assists.usageSeed, usage: assists.usage, expanded: $expanded,
                 onToggle: toggleTrayTool, onOptions: openOptions) { id in
                     if let tool = tools.first(where: { $0.rawValue == id })?.sharedTool { MonitorAssistToolGlyph(tool: tool, size: nil) }
+                    else if id == voice?.id { MonitorIcon.mic }
                     else if id == MonitorReferenceControls.toolID { MonitorIcon.layers }
                     else if id == MonitorLiveSwitchTool.touchFocus.id { MonitorIcon.focus }
                     else if id == MonitorLiveSwitchTool.rotationLock.id { MonitorIcon.smartphone }
@@ -1154,7 +1179,9 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     }
     private func toggleTrayTool(_ id: String) {
         guard presentationAdmitted else { return }
-        if id == MonitorReferenceControls.toolID, let reference = cameraViews.reference {
+        if id == voiceTool?.id {
+            if admitted, scenePhase == .active { assists.voice?.toggle() }
+        } else if id == MonitorReferenceControls.toolID, let reference = cameraViews.reference {
             assistSource?.haptics.selection()
             reference.tap { openOptions(id) }
         } else if let tool = MonitorLiveSwitchTool(id: id), switchTools.contains(tool) {
@@ -1194,6 +1221,12 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     }
     private func openOptions(_ id: String) {
         guard presentationAdmitted else { return }
+        if id == voiceTool?.id {
+            guard admitted, scenePhase == .active else { return }
+            session.requestVoiceSettings()
+            openSettings()
+            return
+        }
         if id == MonitorReferenceControls.toolID, cameraViews.reference != nil {
             dismiss()
             assist.configureTool = nil
@@ -1219,7 +1252,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     @ViewBuilder private var instruments: some View {
         if assist.isVisible(.evMeter), let exposure = source.exposure {
             let footprint = MonitorAssistPaletteLayout.fieldMonitorFootprint(
-                layout, toolCount: trayTools.count, safeTop: safeArea.top, expanded: expanded)
+                layout, toolCount: trayTools.count + (voiceTool == nil ? 0 : 1), safeTop: safeArea.top, expanded: expanded)
             let frame = MonitorOperatorExposureGeometry.frame(in: meterFeed,
                 avoiding: mounts(.toolBar) ? footprint.cgRect : nil)
             let reading = facts.picture.recovering ? ExposureMeterReading(cameraValue: nil) : exposure()
@@ -1344,6 +1377,7 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
     let camera: CameraSessionID?
     let recovering: Bool
     @Binding var note: String?
+    let voiceNote: String?
     let showsStatus: Bool
     private struct Context: Equatable {
         let camera: CameraSessionID?
@@ -1351,16 +1385,17 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
         let recovering: Bool
     }
     var body: some View {
+        let displayedNote = note ?? voiceNote
         let chromeBottom = showsStatus && layout.topDeck.height > 1 ? Double(layout.topDeck.maxY) : nil
         let y = CGFloat(ControlHud.toastCenterY(feedMinY: Double(layout.onFeed.minY), chromeBottomY: chromeBottom))
         Group {
             if recovering { capsule(localized("Reconnecting"), size: 11).position(x: layout.onFeed.midX, y: y) }
-            if let note, !note.isEmpty, !recovering {
+            if let note = displayedNote, !note.isEmpty, !recovering {
                 capsule(note, size: 12, tint: Self.tint(NoticeSeverity(notice: note)))
                     .opacity(ControlHud.toastOpacity).position(x: layout.onFeed.midX, y: y)
                     .transition(.opacity).accessibilityIdentifier("monitor.note")
             }
-        }.animation(.easeOut(duration: 0.18), value: note).animation(.easeOut(duration: 0.18), value: y)
+        }.animation(.easeOut(duration: 0.18), value: displayedNote).animation(.easeOut(duration: 0.18), value: y)
             .task(id: Context(camera: camera, note: note, recovering: recovering)) {
                 let captured = note
                 guard captured?.isEmpty == false, !recovering else { return }

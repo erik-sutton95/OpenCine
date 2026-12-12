@@ -13,6 +13,28 @@ module `com.opencapture.opencine:appkit`.
 - Names no brand, product or app, and keeps no unlisted mutable global (the shared UI rules scan
   it: `SharedUIRulesTests`, Kotlin `SharedUIRulesTest`).
 
+## Voice control
+
+An operator can start a take while standing in frame, or stop it while both hands are on the rig.
+An app can compose Voice as the last item in expanded View Assist and expose command switches
+under Settings, then Controls. A long press on Voice opens Controls at the Voice control card
+even when all commands are off. With at least one command enabled, the operator taps Voice to
+arm it and starts each command with “Camera.” The microphone uses the phone's on-device
+English speech service. Once its model is downloaded, listening works on a camera Wi-Fi link
+without internet access.
+
+Start, Stop and Recall preset have separate switches. Presets can be recalled only while
+the camera is idle. Each app supplies its preferences, active camera identity, recording
+state and command admission. Opening Settings pauses listening. The shared controller
+resumes only if Voice was armed, at least one command is enabled and the same camera
+session, connection epoch and mode are still eligible. Commands remain blocked while
+Settings is open.
+
+The iOS adapter uses Speech on supported iOS 26 devices. Android starts one on-device
+recognition request per arm, with segmented audio on supported Android 13 and later speech
+services. If Android ends a request, the operator can tap Voice to arm it again. Locking the
+phone, leaving the app or handing the microphone to a live stream cancels listening.
+
 ## Saved cameras
 
 `SavedCamerasStore` keeps one `SavedCamerasDocument` (version 1, JSON, dates in epoch
