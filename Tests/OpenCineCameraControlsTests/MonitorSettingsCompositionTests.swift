@@ -135,6 +135,19 @@ final class MonitorSettingsCompositionTests: XCTestCase {
             "No legal pages or links: no empty Project & Legal card")
     }
 
+    func testTeleprompterSettingsFollowTheReaderSuppliedToTheLiveAssists() {
+        XCTAssertFalse(published(borrowed: false).rows(.controls, library: false).contains(.teleprompter))
+        let reader = MonitorTeleprompterModel(
+            defaults: storage, keyPrefix: "test.", scriptFile: URL.temporaryDirectory.appendingPathComponent(storageName)
+        ) { _ in throw CancellationError() }
+        assist = MonitorAssistState(looks: SimulatedLooks(), storage: storage,
+            keys: .init(assist: "assist", cleanPins: "pins", playback: "playback"),
+            cleanPinCases: MonitorAssistSelection.cleanPinCases, teleprompter: reader)
+        for configuration in [typed(support: nil, information: nil), published(borrowed: true), published(borrowed: false)] {
+            XCTAssertTrue(configuration.rows(.controls, library: false).contains(.teleprompter))
+        }
+    }
+
     func testGyroRowsAreOptionalAndKeepLogsReachableInEveryCallForm() {
         let gyro = MonitorSettingsGyroSource(enabled: binding, status: "SIMULATED", available: false,
             openLogs: {}, mountName: "SIMULATED mount", configureMount: {})

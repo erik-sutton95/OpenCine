@@ -272,6 +272,7 @@
                         .disabled(interfaceLocked)
                 }
             }
+            .monitorTeleprompterChromeContainer()
             .overlay {
                 if model.session.sessionRecovery.isRecovering {
                     SessionRecoveryOverlay<Host>().frame(width: layout.viewport.width, height: layout.viewport.height)

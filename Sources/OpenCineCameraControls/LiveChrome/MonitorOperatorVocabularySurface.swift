@@ -237,7 +237,21 @@ extension MonitorOperatorLiveSurface where Host: LiveChromeHost & GimbalPanelHos
             motion: .init(controls: AnyView(MonitorOperatorMotionContent(accessories: self, part: .controls)),
                 editor: AnyView(MonitorOperatorMotionContent(accessories: self, part: .editor)),
                 feedback: AnyView(MonitorOperatorMotionContent(accessories: self, part: .feedback)),
-                dimmed: interaction.zoomVisible, covering: interaction.zoomMounted))
+                dimmed: interaction.zoomVisible, covering: interaction.zoomMounted),
+            teleprompterObstacles: { teleprompterObstacles })
+    }
+
+    // Read changing focus geometry inside the reader, independently of the live feed owner.
+    private var teleprompterObstacles: [MonitorRect] {
+        var obstacles: [CGRect] = []
+        if interactive, !locked {
+            let value = focus.read()
+            if value.resetAvailable { obstacles.append(layout.focusReset(motionCluster: motionCluster)) }
+            if host.autoExposureLocked { obstacles.append(layout.aeUnlock(motionCluster: motionCluster)) }
+        }
+        return obstacles.map {
+            MonitorRect(x: Double($0.minX), y: Double($0.minY), width: Double($0.width), height: Double($0.height))
+        }
     }
 
     var editing: MonitorDisplayMode? { host.chromeEditorMode }

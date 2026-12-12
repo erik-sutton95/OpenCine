@@ -60,7 +60,12 @@ public class MonitorAssistState(
     private val onToggle: ((MonitorAssistTool, Boolean) -> Unit)? = null,
     /** What a fresh state and each Reset land on. */
     public val defaults: MonitorAssistDefaults = MonitorAssistDefaults.STANDARD,
+    /** The app's script owner for Settings and live view. A host without one has no PROMPT tool. */
+    public val teleprompter: MonitorTeleprompterModel? = null,
 ) {
+    public val offersTeleprompter: Boolean get() = teleprompter != null
+    public val cleanPinTools: Set<MonitorAssistTool> = MonitorAssistTool.cleanPinCases(offersTeleprompter).toSet()
+
     public var lutOn: Boolean by mutableStateOf(true)
         private set
     public var peaking: Boolean by mutableStateOf(false)
@@ -95,6 +100,11 @@ public class MonitorAssistState(
         private set
     public var crosshair: Boolean by mutableStateOf(false)
         private set
+    private var promptEnabled by mutableStateOf(false)
+    /** The live-only script overlay follows the same clean-view pin policy as other assists. */
+    public var teleprompterEnabled: Boolean
+        get() = promptEnabled
+        set(value) { promptEnabled = offersTeleprompter && value }
 
     /**
      * MIRROR tool on. Overlay chrome does not apply this; the video surface owner must.
@@ -179,7 +189,10 @@ public class MonitorAssistState(
             desqueezeFactor, desqueezeDirection))
 
     public var clean: Boolean by mutableStateOf(false)
-    public var pinned: Set<MonitorAssistTool> by mutableStateOf(parsePins(pinnedNames))
+    private var cleanPins by mutableStateOf(pinnedNames.mapNotNull(MonitorAssistTool::fromPersisted).intersect(cleanPinTools))
+    public var pinned: Set<MonitorAssistTool>
+        get() = cleanPins
+        set(value) { cleanPins = if (offersTeleprompter) value else value - MonitorAssistTool.PROMPT }
 
     public var guideFamily: MonitorGuideFamily by mutableStateOf(MonitorGuideFamily.FILM)
     public var guideAspect: MonitorGuideAspect by mutableStateOf(MonitorGuideAspect.CINEMA)
@@ -330,6 +343,7 @@ public class MonitorAssistState(
             MonitorAssistTool.CROSS -> crosshair
             MonitorAssistTool.MIRROR -> mirror
             MonitorAssistTool.DESQ -> desqueeze
+            MonitorAssistTool.PROMPT -> teleprompterEnabled
         }
 
     /** Pins filter DISP 2; they never flip [isOn]. */
@@ -367,6 +381,7 @@ public class MonitorAssistState(
     }
 
     public fun toggle(tool: MonitorAssistTool): Unit {
+        if (tool == MonitorAssistTool.PROMPT && !offersTeleprompter) return
         when (tool) {
             MonitorAssistTool.LUT -> lutOn = !lutOn
             MonitorAssistTool.PEAK -> peaking = !peaking
@@ -397,8 +412,9 @@ public class MonitorAssistState(
             MonitorAssistTool.CROSS -> crosshair = !crosshair
             MonitorAssistTool.MIRROR -> mirror = !mirror
             MonitorAssistTool.DESQ -> desqueeze = !desqueeze
+            MonitorAssistTool.PROMPT -> teleprompterEnabled = !teleprompterEnabled
         }
-        onToggle?.invoke(tool, isOn(tool))
+        if (tool != MonitorAssistTool.PROMPT) onToggle?.invoke(tool, isOn(tool))
         if (tool in stackableScopeTools && isOn(tool)) bringToFront(tool)
         persist()
     }
@@ -410,7 +426,7 @@ public class MonitorAssistState(
         persist()
     }
 
-    public fun isPlaybackVisible(tool: MonitorAssistTool): Boolean = tool in playbackVisibleTools
+    public fun isPlaybackVisible(tool: MonitorAssistTool): Boolean = tool != MonitorAssistTool.PROMPT && tool in playbackVisibleTools
 
     public fun togglePlayback(tool: MonitorAssistTool): Unit {
         if (tool !in MonitorAssistTool.playbackToolbarCases) return
@@ -426,7 +442,7 @@ public class MonitorAssistState(
 
     /** Puts back a saved clean-view pin set (a monitor preset) and stores it. */
     public fun restorePins(tools: Set<MonitorAssistTool>): Unit {
-        pinned = tools.filter { it in MonitorAssistTool.cleanPinCases }.toSet()
+        pinned = tools.intersect(cleanPinTools)
         onPersistPins?.invoke(pinned.map { it.name }.toSet())
     }
 
@@ -439,7 +455,7 @@ public class MonitorAssistState(
     }
 
     public fun togglePin(tool: MonitorAssistTool): Unit {
-        if (tool !in MonitorAssistTool.cleanPinCases) return
+        if (tool !in cleanPinTools) return
         pinned = if (tool in pinned) pinned - tool else pinned + tool
         onPersistPins?.invoke(pinned.map { it.name }.toSet())
     }
@@ -751,6 +767,7 @@ public class MonitorAssistState(
         crosshair = MonitorAssistTool.CROSS in tools
         mirror = MonitorAssistTool.MIRROR in tools
         desqueeze = MonitorAssistTool.DESQ in tools
+        teleprompterEnabled = MonitorAssistTool.PROMPT in tools
         if (guideRatio != null && guideRatio > 0f) {
             guideAspect = MonitorGuideAspect.entries.minBy { kotlin.math.abs(it.ratio - guideRatio) }
             selectedGuides = setOf(guideAspect)
@@ -884,6 +901,7 @@ public class MonitorAssistState(
         crosshair = MonitorAssistTool.CROSS in on
         mirror = MonitorAssistTool.MIRROR in on
         desqueeze = MonitorAssistTool.DESQ in on
+        teleprompterEnabled = MonitorAssistTool.PROMPT in on
         desqueezePreset = MonitorDesqueezePreset.entries.firstOrNull { it.name == obj.optString("desqueezePreset") }
             ?: MonitorDesqueezePreset.X133
         desqueezeCustom = obj.optBoolean("desqueezeCustom", false)
@@ -1050,9 +1068,6 @@ public class MonitorAssistState(
                 MonitorAssistTool.LIGHTS,
                 MonitorAssistTool.ND,
             )
-
-        private fun parsePins(names: Set<String>): Set<MonitorAssistTool> =
-            names.mapNotNull(MonitorAssistTool::fromPersisted).filter { it in MonitorAssistTool.cleanPinCases }.toSet()
 
         private fun parsePlayback(names: Set<String>): Set<MonitorAssistTool> =
             names.mapNotNull(MonitorAssistTool::fromPersisted).filter { it in MonitorAssistTool.playbackToolbarCases }.toSet()
