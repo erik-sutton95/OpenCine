@@ -208,7 +208,8 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         case .liveStream:
             if let stream = source.liveStream { LiveStreamSettingsSection(coordinator: stream, feedback: source.feedback) }
         case .assistTools, .assistPanels, .exposureMeter, .look: assistRow(row, source)
-        case .cameraPresets, .voiceControl, .gyro, .safety, .input, .gimbal, .joystick, .controller:
+        case .cameraPresets, .voiceControl, .gyro, .safety, .teleprompter, .input,
+            .gimbal, .joystick, .controller:
             controlsRow(row, source)
         case .monitorPresets, .interfaceLayout, .hdrPanel, .displaySections, .gyroLogs, .account,
             .cache, .rawVideo:
@@ -268,6 +269,16 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
                 MonitorSettingsVoiceCard(preferences: voice, feedback: source.feedback)
                     .id(MonitorSettingsRow.voiceControl)
             }
+        case .teleprompter:
+            MonitorSettingsRowCard(title: MonitorTeleprompterCopy.title) {
+                MonitorSettingsInlineRow(title: MonitorTeleprompterCopy.readScript, help: MonitorTeleprompterCopy.settingsHelp,
+                    showTopDivider: false) {
+                    MonitorSettingsActionPill(title: MonitorTeleprompterCopy.open, action: {
+                        source.assist.teleprompterSettingsPresented = true
+                    })
+                    .accessibilityIdentifier("settings.controls.teleprompter")
+                }
+            }
         case .gyro:
             if let gyro = source.gyro { MonitorSettingsGyroCard(gyro: gyro, feedback: source.feedback) }
         case .safety:
@@ -314,7 +325,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
                     deviceBatteryHelp: source.display.deviceBattery?.help ?? "", feedback: source.feedback)
             }
         case .displaySections:
-            MonitorOperatorDisplaySections(modes: operatorSession.modes, chrome: displayValue, assist: assist,
+            MonitorOperatorDisplaySections(modes: operatorSession.modes, chrome: displayValue, assist: source.assist,
                 available: source.display.sections, edit: editChrome(source), feedback: source.feedback,
                 focusAccessory: source.display.focusAccessory)
                 .onAppear { operatorSession.returnedMode = nil }

@@ -105,9 +105,12 @@ def _base(values):
 
 def _validate_base(state):
     if not isinstance(state, dict) or not {"version", "base", "shards"} <= set(state) \
-            or not set(state) <= {"version", "base", "shards", "poll"} or state["version"] != 1 \
+            or not set(state) <= {"version", "base", "shards", "poll", "deleted"} or state["version"] != 1 \
             or not isinstance(state["base"], dict) or set(state["base"]) != set(FIELDS) or not isinstance(state["shards"], list):
         raise linked.SyncError("unsupported durable issue state schema")
+    # The same tombstone value a comment index record carries when its original is gone.
+    if "deleted" in state and state["deleted"] != "origin_deleted":
+        raise linked.SyncError("invalid tracker deletion state")
     for field in FIELDS:
         value = state["base"][field]
         if field in {"labels", "assignees"}:
@@ -133,6 +136,11 @@ def _validate_base(state):
 def _render(app, number, values, state, reg, old=None):
     source = dict(values, number=number)
     block = linked.managed_block(app, dict(source, body=""), reg)
+    if state.get("deleted"):
+        # Same wording as a logically deleted comment copy (see Runner._carrier).
+        line = f"Source state: {values['state']}\n"
+        block = block.replace(line, line + "Logical deletion: " + state["deleted"] + "; last content retained."
+                              " The original app issue was deleted; nothing synchronizes any more.\n", 1)
     block = replace_report(block, values["body"])
     block = block.replace(linked.BEGIN + "\n", linked.BEGIN + "\n" + ROOT_PREFIX + _json(state) + " -->\n", 1)
     if old:
@@ -242,13 +250,13 @@ class Runner:
             self.write("label-create", pair, "POST", f"/repos/{repo}/labels", payload)
             self.labels[repo][name] = definition
 
-    def issue_patch(self, repo, snapshot, payload, pair, central=False, app=None):
+    def issue_patch(self, repo, snapshot, payload, pair, central=False, app=None, action="update"):
         if not payload: return snapshot
         if self.execute:
             current = self.api.request("GET", f"/repos/{repo}/issues/{snapshot['number']}")
             if any(current.get(key) != snapshot.get(key) for key in ("title", "body", "state", "labels", "assignees")):
                 raise linked.SyncError(f"{pair}: issue changed after planning; preserve both and replan")
-        value = self.write("update", pair, "PATCH", f"/repos/{repo}/issues/{snapshot['number']}", payload)
+        value = self.write(action, pair, "PATCH", f"/repos/{repo}/issues/{snapshot['number']}", payload)
         if self.execute:
             # GitHub may silently ignore ineligible assignments: verify actual fields.
             value = self.api.request("GET", f"/repos/{repo}/issues/{snapshot['number']}")
@@ -306,19 +314,48 @@ class Runner:
                 or (peer_id is None and not pending and deleted != "origin_deleted") \
                 or (peer_id is not None and (type(peer_id) is not int or peer_id < 1 or pending)) \
                 or not isinstance(entry.get("last_body"), str) or not isinstance(base, str) \
-                or not re.fullmatch(r"[0-9a-f]{64}", base):
+                or not re.fullmatch(r"[0-9a-f]{64}", base) or entry.get("too_long") not in (None, True) \
+                or (entry.get("too_long") and entry["last_body"] != ""):
             raise linked.SyncError("comment index crosses this authenticated issue pair or has invalid record state")
         return key
 
-    def _carrier(self, entry, body, deleted=None):
+    @staticmethod
+    def _carrier_text(entry, body, deleted=None, link=False):
         marker = {"version": 1, "origin": entry["origin"], "base": entry["base"]}
+        if link: marker["too_long"] = True
         if deleted: marker["deleted"] = deleted
-        text = (f"{COMMENT_PREFIX}{_json(marker)} -->\n"
-                f"Originally by `{entry['origin']['author']}`: {entry['origin']['url']}\n\n"
-                + ("Logical deletion: " + deleted + "; last content retained.\n\n" if deleted else "")
-                + "<pre>" + _encoded(body) + "</pre>")
+        url = entry["origin"]["url"]
+        if link:
+            retained = "; its text was too long to copy, so none is retained here.\n\n"
+            content = ("This comment is too long to copy here: with this source note it would exceed "
+                       f"GitHub's comment size limit. Nothing was cut; read the full comment at {url}")
+        else:
+            retained, content = "; last content retained.\n\n", "<pre>" + _encoded(body) + "</pre>"
+        return (f"{COMMENT_PREFIX}{_json(marker)} -->\n"
+                f"Originally by `{entry['origin']['author']}`: {url}\n\n"
+                + ("Logical deletion: " + deleted + retained if deleted else "") + content)
+
+    def _carrier(self, entry, body, deleted=None):
+        # A link carrier (entry too_long) copies no text, so `body` is unused for it.
+        text = self._carrier_text(entry, body, deleted, bool(entry.get("too_long")))
         if len(text) > LIMIT: raise linked.SyncError("comment/provenance exceeds GitHub size; no truncation permitted")
         return text
+
+    def _copy(self, entry, body):
+        """Settle `entry` on the original's `body` and return the carrier that mirrors it.
+
+        When the copy plus its provenance would exceed GitHub's comment size limit, the
+        carrier is a link carrier instead: the same provenance and fingerprint, a plain
+        note and the original URL, and none of the text. The index record then keeps
+        `too_long` and no text (it would not fit a shard either). Nothing truncates.
+        """
+        entry["base"] = digest(body)
+        entry.pop("too_long", None)
+        if len(self._carrier_text(entry, body)) > LIMIT:
+            entry["too_long"], entry["last_body"] = True, ""
+        else:
+            entry["last_body"] = body
+        return self._carrier(entry, body)
 
     def _comment_patch(self, repo, comment, body, pair):
         if body == comment["body"]: return
@@ -393,7 +430,8 @@ class Runner:
                     value = _one_json(comment["body"], COMMENT_PREFIX)
                     key = self._entry_key(value)
                     if value.get("version") != 1 or key[0] not in endpoints or key[1] != endpoints[key[0]] or key[0] == repo \
-                            or not re.fullmatch(r"[0-9a-f]{64}", value.get("base", "")):
+                            or not re.fullmatch(r"[0-9a-f]{64}", value.get("base", "")) \
+                            or value.get("too_long") not in (None, True):
                         raise linked.SyncError("foreign or invalid authenticated comment carrier")
                     if key in carriers: raise linked.SyncError("duplicate copied comments for one origin")
                     carriers[key] = (repo, comment, value)
@@ -402,11 +440,14 @@ class Runner:
         # Recover a confirmed copy whose index checkpoint was interrupted.
         for key, (repo, peer, value) in carriers.items():
             if key not in entries:
-                entries[key] = {"origin": value["origin"], "peer_repo": repo, "peer_id": peer["id"],
-                                "base": value["base"], "last_body": comment_body(peer["body"]), "deleted": value.get("deleted")}
+                link = value.get("too_long") is True
+                entries[key] = {"origin": value["origin"], "peer_repo": repo, "peer_id": peer["id"], "base": value["base"],
+                                "last_body": "" if link else comment_body(peer["body"]), "deleted": value.get("deleted")}
+                if link: entries[key]["too_long"] = True
             elif entries[key].get("pending"):
                 entry = entries[key]
-                if entry["origin"] != value["origin"] or entry["peer_repo"] != repo or entry["base"] != value["base"]:
+                if entry["origin"] != value["origin"] or entry["peer_repo"] != repo or entry["base"] != value["base"] \
+                        or entry.get("too_long") != value.get("too_long"):
                     raise linked.SyncError("pending copy does not match authenticated carrier")
                 entry["peer_id"] = peer["id"]
                 entry.pop("pending")
@@ -415,9 +456,8 @@ class Runner:
             repo, n, cid = key
             target = next(r for r in endpoints if r != repo)
             origin = {"repo": repo, "number": n, "id": cid, "author": original["user"]["login"], "url": original["html_url"]}
-            entry = {"origin": origin, "peer_repo": target, "peer_id": None,
-                     "base": digest(original["body"]), "last_body": original["body"], "deleted": None, "pending": "prepared"}
-            self._carrier(entry, original["body"])
+            entry = {"origin": origin, "peer_repo": target, "peer_id": None, "deleted": None, "pending": "prepared"}
+            self._copy(entry, original["body"])
             entries[key] = entry
         prepared = [(key, entry) for key, entry in entries.items() if entry.get("pending") == "prepared"]
         if prepared and self.execute:
@@ -433,8 +473,7 @@ class Runner:
                 entry["deleted"] = "origin_deleted"
                 self.result["tombstones"].append({"source": pair, "origin": entry["origin"]["url"], "reason": entry["deleted"]})
                 continue
-            entry["base"], entry["last_body"] = digest(original["body"]), original["body"]
-            body = self._carrier(entry, original["body"])
+            body = self._copy(entry, original["body"])
             if self.execute:
                 # An absent carrier after this confirmed intent is ambiguous:
                 # it may have been accepted and human-deleted. Never retry it.
@@ -446,7 +485,8 @@ class Runner:
             if not _bot(peer, self.login) or peer.get("body") != body: raise linked.SyncError("copied comment authority not confirmed")
             entry["peer_id"] = peer["id"]
             entry.pop("pending")
-            carriers[key] = target, peer, {"origin": entry["origin"], "base": entry["base"], "version": 1}
+            carriers[key] = target, peer, {"origin": entry["origin"], "base": entry["base"], "version": 1,
+                                           **({"too_long": True} if entry.get("too_long") else {})}
         for key, entry in entries.items():
             if self._validate_entry(entry, endpoints) != key:
                 raise linked.SyncError("comment origin changed during reconciliation")
@@ -464,22 +504,64 @@ class Runner:
             if not original or not carrier:
                 entry["deleted"] = "origin_deleted" if not original else "peer_deleted"
                 self.result["tombstones"].append({"source": pair, "origin": entry["origin"]["url"], "reason": entry["deleted"]})
-                if carrier:
+                if carrier and carrier[2].get("too_long") is True:
+                    entry["too_long"], entry["last_body"] = True, ""
+                    self._comment_patch(carrier[0], carrier[1], self._carrier(entry, "", entry["deleted"]), pair)
+                elif carrier:
+                    # The record follows the carrier: a copy keeps its text when marked.
+                    if entry.pop("too_long", None): entry["last_body"] = comment_body(carrier[1]["body"])
                     self._comment_patch(carrier[0], carrier[1], self._carrier(entry, comment_body(carrier[1]["body"]), entry["deleted"]), pair)
                 continue
-            source_body, peer_body = original["body"], comment_body(carrier[1]["body"])
+            source_body = original["body"]
+            if carrier[2].get("too_long") is True:
+                # A link carrier holds no text, so only its original changes the pair: edits
+                # to the carrier's wording are not synchronized back. An edited original is
+                # mirrored again, as a copy once it fits or as a refreshed link carrier.
+                if digest(source_body) != entry["base"]:
+                    self._comment_patch(carrier[0], carrier[1], self._copy(entry, source_body), pair)
+                else:
+                    entry["too_long"], entry["last_body"] = True, ""
+                continue
+            peer_body = comment_body(carrier[1]["body"])
             if source_body == peer_body:
+                entry.pop("too_long", None)
                 entry["base"], entry["last_body"] = digest(source_body), source_body
             elif digest(source_body) == entry["base"]:
                 self._comment_patch(key[0], original, peer_body, pair)
+                entry.pop("too_long", None)
                 entry["base"], entry["last_body"] = digest(peer_body), peer_body
             elif digest(peer_body) == entry["base"]:
-                self._comment_patch(carrier[0], carrier[1], self._carrier(entry, source_body), pair)
-                entry["base"], entry["last_body"] = digest(source_body), source_body
+                self._comment_patch(carrier[0], carrier[1], self._copy(entry, source_body), pair)
             else:
                 _conflict(self.result, pair, "comment:" + str(key[2]), "competing comment edits preserved")
         if not self.execute: return state["shards"]
         return self._save_index(tracker, owned, entries, pair)
+
+    def original_gone(self, app, number):
+        """True only for GitHub's explicit HTTP 410 "This issue was deleted" answer.
+
+        A 404 (visibility or permission), a followed or reported redirect (transfer), a
+        readable issue, any other status and any request failure prove nothing.
+        """
+        try:
+            self.api.request("GET", f"/repos/{self.apps[app]}/issues/{number}")
+        except linked.SyncError as exc:
+            return getattr(exc, "status", None) == 410 and getattr(exc, "deleted", False) is True
+        return False
+
+    def original_deleted(self, app, number, tracker):
+        """Mark the surviving tracker as logically deleted, like a comment copy whose
+        original is gone: same tombstone value, last text retained, no DELETE."""
+        pair = f"{app}#{number}"
+        state = _validate_base(_one_json(tracker["body"], ROOT_PREFIX))
+        if state.get("deleted"): return
+        # Validate every persisted record before the write, exactly as pair() does.
+        self._index(tracker, state, pair, {self.apps[app]: number, self.central: tracker["number"]})
+        marked = dict(state, deleted="origin_deleted")
+        body = _render(app, number, _values(tracker, True, app, self.reg), marked, self.reg, tracker["body"])
+        self.issue_patch(self.central, tracker, {"body": body}, pair, True, app, action="tombstone")
+        self.result["tombstones"].append({"source": pair, "origin": linked.source_identity(app, number, self.reg)["url"],
+                                          "tracker": tracker["html_url"], "reason": marked["deleted"]})
 
     def pair(self, app, source, tracker):
         pair = f"{app}#{source['number']}"
@@ -511,6 +593,8 @@ class Runner:
                 raise linked.SyncError("created tracker authority/identity not confirmed; fresh inventory required")
             self.threads[self.central, tracker["number"]] = []
         state = _validate_base(_one_json(tracker["body"], ROOT_PREFIX))
+        if state.get("deleted"):
+            raise linked.SyncError("original recorded as deleted is readable again; review the pair, nothing synchronized")
         # Validate every persisted record before field, label, index or carrier
         # writes. A prepared record is never permission to repair its binding.
         self._index(tracker, state, pair, {source_repo: source["number"], self.central: tracker["number"]})
@@ -581,6 +665,15 @@ def _mirrors(central, reg, bot_login):
     return mirrors
 
 
+def _recorded_deleted(tracker):
+    """A confirmed earlier run already tombstoned this tracker. Invalid durable state is
+    left to Runner.original_deleted, which refuses it explicitly."""
+    try:
+        return "deleted" in _validate_base(_one_json(tracker["body"], ROOT_PREFIX))
+    except (linked.SyncError, ValueError, KeyError, TypeError):
+        return False
+
+
 def reconcile(reg, api, execute=False, bot_login="opencine-atlas-sync[bot]", full=False, allow_backfill=False):
     result = {"version": 2, "mode": "execute" if execute else "dry-run", "complete": False,
               "actions": [], "applied": [], "errors": [], "conflicts": [], "tombstones": [], "counts": {}, "uncertain": None}
@@ -595,7 +688,14 @@ def reconcile(reg, api, execute=False, bot_login="opencine-atlas-sync[bot]", ful
             items = linked.inventory(api, repo)
             result["inventory"]["sources"][app] = len(items)
             for item in items: sources[app, item["number"]] = item
-        if set(mirrors) - set(sources): raise linked.SyncError("a tracked original is missing; deletion/transfer/visibility needs review")
+        # A tracked original absent from a complete listing is probed on its own. Only an
+        # explicit 410 deletion tombstones its pair; anything else still blocks the run.
+        deleted = []
+        for app, number in sorted(set(mirrors) - set(sources)):
+            if not runner.original_gone(app, number):
+                raise linked.SyncError(f"a tracked original is missing; deletion/transfer/visibility needs review ({app}#{number})")
+            if not _recorded_deleted(mirrors[app, number]):
+                deleted.append((app, number, mirrors[app, number]))
         pairs = [(app, item, mirrors.get((app, number))) for (app, number), item in sorted(sources.items())
                  if (app, number) in mirrors or item["state"] == "open"]
         # A successful read is not proof of absence: GitHub can serve a well-formed but
@@ -612,7 +712,7 @@ def reconcile(reg, api, execute=False, bot_login="opencine-atlas-sync[bot]", ful
             if tracker is None: return False
             try:
                 state = _validate_base(_one_json(tracker["body"], ROOT_PREFIX))
-                return _fields_match_base(_values(source), state["base"]) \
+                return "deleted" not in state and _fields_match_base(_values(source), state["base"]) \
                     and _fields_match_base(_values(tracker, True, app, reg), state["base"]) \
                     and _poll_unchanged(state, source, tracker)
             except (linked.SyncError, ValueError, KeyError, TypeError):
@@ -626,17 +726,21 @@ def reconcile(reg, api, execute=False, bot_login="opencine-atlas-sync[bot]", ful
         for app, source, tracker in pairs:
             runner.threads[runner.apps[app], source["number"]] = _comments(api, runner.apps[app], source["number"])
             if tracker: runner.threads[runner.central, tracker["number"]] = _comments(api, runner.central, tracker["number"])
+        for _, _, tracker in deleted:
+            runner.threads[runner.central, tracker["number"]] = _comments(api, runner.central, tracker["number"])
         if execute and creates:
             # Creation trusts absence, so confirm it with a second complete read that
             # must name exactly the same authenticated trackers.
             again = _mirrors(linked.inventory(api, runner.central), reg, bot_login)
             if {k: v["number"] for k, v in again.items()} != {k: v["number"] for k, v in mirrors.items()}:
                 raise linked.SyncError("central inventory changed between reads; no tracker created, run a fresh plan")
-        for app, source, tracker in pairs:
+        steps = [(f"{app}#{number}", runner.original_deleted, (app, number, tracker)) for app, number, tracker in deleted]
+        steps += [(f"{app}#{source['number']}", runner.pair, (app, source, tracker)) for app, source, tracker in pairs]
+        for name, step, args in steps:
             try:
-                runner.pair(app, source, tracker)
+                step(*args)
             except (linked.SyncError, OSError, ValueError, KeyError, TypeError) as exc:
-                result["errors"].append({"source": f"{app}#{source['number']}", "error": str(exc)})
+                result["errors"].append({"source": name, "error": str(exc)})
                 if result["uncertain"]: break
         result["complete"] = not result["errors"] and not result["conflicts"]
     except (linked.SyncError, OSError, ValueError, KeyError, TypeError) as exc:

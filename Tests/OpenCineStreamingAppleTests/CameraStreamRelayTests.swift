@@ -31,18 +31,52 @@ import Testing
         }
     }
 
+    /// Port 0 lets the system pick a free port, so a busy runner never hands the test a port
+    /// that is already taken (#532). A failed listen reports the framework's reason.
+    static func listeningPort(_ relay: CameraStreamRelay, _ box: Box) throws -> UInt16 {
+        let ready = box.listening.wait(timeout: .now() + 5) == .success
+        #expect(ready, "listener not ready: \(relay.listenFailure ?? "no failure reported")")
+        let port = try #require(relay.listeningPort)
+        #expect(port != 0)
+        return port
+    }
+
+    @Test func aPortAlreadyInUseReportsListenFailedWithItsReason() throws {
+        let first = Box()
+        let holder = CameraStreamRelay(
+            port: 0, token: StreamReceiverToken.random(), video: { _ in }, audio: { _ in },
+            events: { first.add($0) })
+        holder.start()
+        defer { holder.stop() }
+        let port = try Self.listeningPort(holder, first)
+
+        let failed = DispatchSemaphore(value: 0)
+        let second = Box()
+        let relay = CameraStreamRelay(
+            port: port, token: StreamReceiverToken.random(), video: { _ in }, audio: { _ in },
+            events: { event in
+                second.add(event)
+                if event == .listenFailed { failed.signal() }
+            })
+        relay.start()
+        defer { relay.stop() }
+        #expect(failed.wait(timeout: .now() + 5) == .success)
+        #expect(second.lock.withLock { second.events } == [.listenFailed])
+        #expect(relay.listeningPort == nil)
+        #expect(relay.listenFailure?.contains("Address already in use") == true)
+    }
+
     @Test(arguments: RTMPReceiveFixtures.names)
     func aPublisherConnectsShowsPicturesAndLeaves(name: String) throws {
         let box = Box()
-        let port = UInt16.random(in: 40000...50000)
         let relay = CameraStreamRelay(
-            port: port, token: StreamReceiverToken(value: RTMPReceiveFixtures.key),
+            port: 0, token: StreamReceiverToken(value: RTMPReceiveFixtures.key),
             video: { _ in box.lock.withLock { box.pictures += 1 } },
             audio: { _ in box.lock.withLock { box.sound += 1 } },
             events: { box.add($0) })
         relay.start()
         defer { relay.stop() }
-        #expect(box.listening.wait(timeout: .now() + 5) == .success)
+        let port = try Self.listeningPort(relay, box)
 
         let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
         connection.start(queue: DispatchQueue(label: "camera-stream-relay-test"))
@@ -60,13 +94,12 @@ import Testing
 
     @Test func aPublisherWithTheWrongKeyIsNeverConnected() throws {
         let box = Box()
-        let port = UInt16.random(in: 40000...50000)
         let relay = CameraStreamRelay(
-            port: port, token: StreamReceiverToken.random(), video: { _ in }, audio: { _ in },
+            port: 0, token: StreamReceiverToken.random(), video: { _ in }, audio: { _ in },
             events: { box.add($0) })
         relay.start()
         defer { relay.stop() }
-        #expect(box.listening.wait(timeout: .now() + 5) == .success)
+        let port = try Self.listeningPort(relay, box)
         let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
         let closed = DispatchSemaphore(value: 0)
         let queue = DispatchQueue(label: "camera-stream-relay-test")

@@ -141,6 +141,7 @@
                 panel
                     .frame(width: frame.width, height: frame.height)
                     .monitorGlass(in: Self.panelShape, density: .zoom)
+                    .monitorTeleprompterObstacle(when: isPresented)
                     .offset(x: frame.minX, y: frame.minY)
                     .offset(x: visible || reduceMotion ? 0 : 24)
                     .opacity(visible ? 1 : 0)

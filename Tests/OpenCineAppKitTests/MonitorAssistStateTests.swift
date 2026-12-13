@@ -205,11 +205,50 @@ import Testing
         #expect(older.guideSafeAreas == .standard)
     }
 
+    @Test func localPrompterHasNoCameraHookAndRespectsCleanPinsWithoutPlaybackDemand() throws {
+        guard #available(macOS 14, *) else { return }
+        let (defaults, domain) = try storage()
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let reader = MonitorTeleprompterModel(
+            defaults: defaults, keyPrefix: "test.",
+            scriptFile: FileManager.default.temporaryDirectory.appendingPathComponent(domain)
+        ) { _ in throw CancellationError() }
+        var cameraHooks = 0
+        let state = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys,
+            cleanPinCases: [.peaking], teleprompter: reader, onToggle: { _, _ in cameraHooks += 1 })
+        #expect(state.offers(.teleprompter))
+        state.toggle(.teleprompter)
+        #expect(state.teleprompterEnabled && cameraHooks == 0)
+        state.clean = true
+        #expect(!state.isVisible(.teleprompter) && state.teleprompterEnabled)
+        state.toggleCleanViewPin(.teleprompter)
+        #expect(state.isVisible(.teleprompter))
+        state.playbackVisibleTools.insert(.teleprompter)
+        state.configureTool = .teleprompter
+        #expect(!state.isPlaybackVisible(.teleprompter) && !state.effects.inspectorSample)
+        let restored = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: [.peaking], teleprompter: reader)
+        #expect(
+            restored.teleprompterEnabled && restored.cleanViewPinnedTools.contains(.teleprompter))
+
+        let withoutReader = MonitorAssistState(
+            looks: StateTestLooks(), storage: defaults, keys: keys, cleanPinCases: allowed)
+        #expect(!withoutReader.offers(.teleprompter) && !withoutReader.teleprompterEnabled)
+        #expect(!withoutReader.cleanViewPinnedTools.contains(.teleprompter))
+        withoutReader.toggle(.teleprompter)
+        withoutReader.toggleCleanViewPin(.teleprompter)
+        #expect(!withoutReader.isVisible(.teleprompter) && !withoutReader.cleanViewPinnedTools.contains(.teleprompter))
+        withoutReader.restoreCleanViewPins([.peaking, .teleprompter])
+        #expect(withoutReader.cleanViewPinnedTools == [.peaking])
+        #expect(defaults.stringArray(forKey: keys.cleanPins) == [MonitorAssistSelection.peaking.rawValue])
+    }
+
     @Test func legacySelectionsDoNotExpandTheCurrentCatalog() throws {
         guard #available(macOS 14, *) else { return }
-        #expect(MonitorAssistTool.allCases.count == 18)
+        #expect(MonitorAssistSelection.teleprompter.sharedTool == .teleprompter)
         #expect(
-            MonitorAssistSelection.allCases.map(\.rawValue).prefix(18)
+            MonitorAssistSelection.allCases.map(\.rawValue).prefix(MonitorAssistTool.allCases.count)
                 == MonitorAssistTool.allCases.map(\.rawValue)[...])
         #expect(MonitorAssistSelection(rawValue: "PLAY") == .instantReview)
         #expect(MonitorAssistSelection(rawValue: "MAG") == .magnification)
@@ -301,8 +340,9 @@ import Testing
         #expect(!state.offers(.falseColor) && !state.offers(.zebra))
         #expect(state.offers(.peaking) && state.offers(.lut) && state.offers(.waveform))
         let cube = try #require(looks.cube)
-        #expect(state.exportCube(bakeExposure: true)
-            == cube.preparedForExport(bakeExposure: true, stops: 0, transfer: .rec709))
+        #expect(
+            state.exportCube(bakeExposure: true)
+                == cube.preparedForExport(bakeExposure: true, stops: 0, transfer: .rec709))
 
         looks.sourceTransfer = .dlog
         #expect(state.sourceCurveKnown)

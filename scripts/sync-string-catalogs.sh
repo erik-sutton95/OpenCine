@@ -50,7 +50,10 @@ sync_catalog() {
     [[ ${#data[@]} -gt 0 ]] || { echo "error: no .stringsdata for $label under $objects" >&2; exit 1; }
     target="$catalog"
     if [[ $check -eq 1 ]]; then
-        target="$work/$label.xcstrings"
+        # xcstringstool takes the table name from the file name, so the copy keeps the
+        # catalog's own name (Localizable.xcstrings) inside a per-label folder.
+        mkdir -p "$work/$label"
+        target="$work/$label/$(basename "$catalog")"
         cp "$catalog" "$target"
     fi
     local sync=(xcrun xcstringstool sync "$target")

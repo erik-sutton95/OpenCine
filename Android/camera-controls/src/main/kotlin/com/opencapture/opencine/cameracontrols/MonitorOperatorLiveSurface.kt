@@ -1,5 +1,6 @@
 package com.opencapture.opencine.cameracontrols
 
+import com.opencapture.monitorui.MonitorZoomClearance
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -221,6 +222,10 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
     val bodyViews = MonitorOperatorBodyViews(focusDrive = views.focusDrive, dashboard = views.dashboard,
         resetFocus = views.resetFocus, comparison = views.comparison, reference = views.reference,
         motionCluster = views.motionCluster, focusAccessory = views.focusAccessory,
+        teleprompterObstacles = if (assist.offersTeleprompter && session.zoomDialOpen)
+            views.teleprompterObstacles + MonitorZoomClearance.forLayout(layout).panelFrame(
+                layout.viewportWidth, layout.viewportHeight, layout.safeTop, layout.safeBottom, layout.safeTrailing)
+        else views.teleprompterObstacles,
         focusMarks = views.focusMarks, feedGestures = views.feedGestures, motion = views.motion, focusControls = { enabled ->
             source.exposure?.let { read ->
                 if (assist.evMeter && mode == MonitorDisplayMode.LIVE) {
@@ -283,7 +288,13 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
         holdsRotation = session.holdsRotation,
         picture = {
             CompositionLocalProvider(LocalMonitorOperatorChromeEdit provides chromeEdit) {
-                Box(Modifier.matchParentSize().then(if (command) Modifier.alpha(0f) else Modifier)) { picture() }
+                Box(Modifier.matchParentSize().then(if (command) Modifier.alpha(0f) else Modifier)) {
+                    picture()
+                    if (assist.teleprompter?.let { it.hasScript && !it.showsPreview } == true &&
+                        assist.isVisible(MonitorAssistTool.PROMPT) && !source.coverOpen && !command && session.editingMode == null) {
+                        Box(Modifier.matchParentSize().background(Color.Black))
+                    }
+                }
             }
         },
         cameraPanel = cameraPanel, photoRelease = photoRelease)

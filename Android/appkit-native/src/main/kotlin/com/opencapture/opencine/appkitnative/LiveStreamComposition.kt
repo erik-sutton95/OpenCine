@@ -16,6 +16,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.opencapture.opencine.appkit.MonitorTeleprompterModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -167,7 +170,7 @@ fun LiveStreamHostEffects(coordinator: LiveStreamCoordinator) {
  * and a running stream is untouched.
  */
 @Composable
-fun LiveStreamOverlay(coordinator: LiveStreamCoordinator, modifier: Modifier = Modifier, hidden: Boolean = false) {
+fun LiveStreamOverlay(coordinator: LiveStreamCoordinator, modifier: Modifier = Modifier, hidden: Boolean = false, teleprompter: MonitorTeleprompterModel? = null) {
     val state by coordinator.state.collectAsState()
     var startWhenGranted by remember { mutableStateOf(false) }
     val microphone = rememberPermissionGate(
@@ -198,8 +201,14 @@ fun LiveStreamOverlay(coordinator: LiveStreamCoordinator, modifier: Modifier = M
         coordinator.monitorControlsAppeared()
         onDispose { coordinator.monitorControlsGone() }
     }
+    DisposableEffect(teleprompter, hidden) {
+        onDispose { teleprompter?.streamControlsInRoot = null }
+    }
+    val bounds = if (teleprompter != null && !hidden) Modifier.onGloballyPositioned {
+        teleprompter.streamControlsInRoot = it.boundsInRoot().takeUnless { frame -> frame.isEmpty }
+    } else Modifier
     Box(modifier) {
-        LiveStreamMonitorControls(state, coordinator, Modifier.align(Alignment.TopEnd).monitorChromeHidden(hidden)) {
+        LiveStreamMonitorControls(state, coordinator, Modifier.align(Alignment.TopEnd).then(bounds).monitorChromeHidden(hidden)) {
             if (microphone.granted) {
                 coordinator.goLive()
             } else {
@@ -212,11 +221,11 @@ fun LiveStreamOverlay(coordinator: LiveStreamCoordinator, modifier: Modifier = M
 
 /** [LiveStreamOverlay] in the shared live host, under the trailing end of the status row. */
 @Composable
-fun MonitorLiveFeedScope.LiveStreamOverlay(coordinator: LiveStreamCoordinator, hidden: Boolean = false) {
+fun MonitorLiveFeedScope.LiveStreamOverlay(coordinator: LiveStreamCoordinator, hidden: Boolean = false, teleprompter: MonitorTeleprompterModel? = null) {
     val layout = geometry.layout
     val anchor = LiveStreamOverlayPlacement.anchor(layout.topDeck, layout.viewportWidth, layout.safeTop, layout.safeTrailing)
     LiveStreamOverlay(coordinator, Modifier.offset(0.dp, anchor.y.dp)
-        .size(anchor.x.coerceAtLeast(0f).dp, (layout.viewportHeight - anchor.y).coerceAtLeast(0f).dp), hidden)
+        .size(anchor.x.coerceAtLeast(0f).dp, (layout.viewportHeight - anchor.y).coerceAtLeast(0f).dp), hidden, teleprompter)
 }
 
 /**

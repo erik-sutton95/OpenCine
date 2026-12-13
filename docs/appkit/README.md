@@ -30,6 +30,11 @@ resumes only if Voice was armed, at least one command is enabled and the same ca
 session, connection epoch and mode are still eligible. Commands remain blocked while
 Settings is open.
 
+On iOS, pass the same `MonitorVoiceControl` to the `voice:` parameter of
+`MonitorRemoteShutter` or `monitorRemoteShutter`. When Voice stops or pauses, the
+Bluetooth shutter keeps its playback session while it is still enabled on the live
+monitor. Disabling the shutter leaves an active microphone running.
+
 The iOS adapter uses Speech on supported iOS 26 devices. Android starts one on-device
 recognition request per arm, with segmented audio on supported Android 13 and later speech
 services. If Android ends a request, the operator can tap Voice to arm it again. Locking the

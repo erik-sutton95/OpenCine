@@ -48,7 +48,8 @@ public struct MonitorOperatorDisplaySections<Looks: MonitorLookProvider>: View {
                         feedback(); chrome.wrappedValue.toggle(section)
                     }
                 }, pinsTitle: localized("View assists that stay on in clean view"),
-                pins: mode == .clean ? MonitorAssistSelection.cleanPinCases.map { tool in
+                pins: mode == .clean ? MonitorAssistSelection.offeringTeleprompter(
+                    MonitorAssistSelection.cleanPinCases, available: assist.offers(.teleprompter)).map { tool in
                     MonitorDisplayToggle(id: "clean.pin." + tool.rawValue, title: tool.displaySettingsTitle,
                         isOn: assist.cleanViewPinnedTools.contains(tool),
                         accessibilityLabel: localized("Keep \(tool.displaySettingsTitle) in clean view")) {

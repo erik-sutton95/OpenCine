@@ -34,4 +34,10 @@ public struct MonitorAssistSelection: RawRepresentable, Hashable, Sendable, Iden
     public static let level = Self(.level)
     public static let desqueeze = Self(.desqueeze)
     public static let mirror = Self(.mirror)
+    /// Includes the script tool only for hosts supplying a reader. Keep its existing position when offered.
+    public static func offeringTeleprompter(_ tools: [Self], available: Bool) -> [Self] {
+        if available { return tools.contains(.teleprompter) ? tools : tools + [.teleprompter] }
+        return tools.filter { $0 != .teleprompter }
+    }
+    public static let teleprompter = Self(.teleprompter)
 }

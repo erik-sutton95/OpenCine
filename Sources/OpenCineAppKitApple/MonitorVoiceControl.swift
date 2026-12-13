@@ -33,6 +33,7 @@ public final class MonitorVoiceControl {
     public private(set) var listening = false
     public var armed: Bool { session.armed }
     public let preferences: MonitorVoicePreferences
+    let monitorAudio = MonitorAudioSession()
     fileprivate var session = VoiceListeningSession()
     @ObservationIgnored private var lifetime: VoiceCommandPermit?
     @ObservationIgnored private var speechTask: Task<Void, Never>?
@@ -113,6 +114,7 @@ public final class MonitorVoiceControl {
         cancelMessageFeedback()
         stopInput?()
         stopInput = nil
+        try? monitorAudio.stopVoice()
         listening = false
         recognizedPhrase = nil
         message = nil
@@ -176,10 +178,7 @@ public final class MonitorVoiceControl {
         try Task.checkCancellation()
         guard UIApplication.shared.applicationState == .active else { return }
         stage = .microphone
-        let audioSession = AVAudioSession.sharedInstance()
-        try audioSession.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
-        try audioSession.setActive(true)
-        stopInput = { try? audioSession.setActive(false, options: .notifyOthersOnDeactivation) }
+        try monitorAudio.startVoice()
 
         let engine = AVAudioEngine()
         let node = engine.inputNode
@@ -224,7 +223,6 @@ public final class MonitorVoiceControl {
             node.removeTap(onBus: 0)
             engine.stop()
             continuation.finish()
-            try? audioSession.setActive(false, options: .notifyOthersOnDeactivation)
         }
         engine.prepare()
         let start = ProcessInfo.processInfo.systemUptime
@@ -422,8 +420,17 @@ package struct MonitorVoiceLifecycle: ViewModifier {
                     }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
-                    .receive(on: DispatchQueue.main)) { _ in
-                    if control.armed || control.session.paused { control.disarm() }
+                    .receive(on: DispatchQueue.main)) { notification in
+                    let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                    if type == AVAudioSession.InterruptionType.ended.rawValue {
+                        let raw = notification.userInfo?[AVAudioSessionInterruptionOptionKey]
+                        let options = AVAudioSession.InterruptionOptions(rawValue: raw as? UInt ?? 0)
+                        if scenePhase == .active, options.contains(.shouldResume) {
+                            try? control.monitorAudio.resumeShutter()
+                        }
+                    } else if control.armed || control.session.paused {
+                        control.disarm()
+                    }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
                     .receive(on: DispatchQueue.main)) { notification in

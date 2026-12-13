@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+import runpy
 import subprocess
 import tempfile
 import unittest
@@ -124,6 +125,31 @@ class LinkedIssues(unittest.TestCase):
             with self.assertRaises(linked.SyncError) as error:
                 api.request("GET", "/repos/o/App/issues")
         self.assertNotIn("SIMULATED-secret", str(error.exception))
+
+    def test_script_entry_runs_the_module_issue_sync_imports(self):
+        # As __main__, a second SyncError class would escape issue_sync's handlers.
+        with mock.patch.object(linked, "main", return_value=0) as main, self.assertRaises(SystemExit) as exit:
+            runpy.run_path(linked.__file__, run_name="__main__")
+        main.assert_called_once_with()
+        self.assertEqual(exit.exception.code, 0)
+
+    def test_cli_transport_flags_only_githubs_explicit_issue_deletion(self):
+        api = linked.GitHubAPI("SIMULATED-secret")
+        cases = [  # gh prints the error body on stdout and a summary on stderr
+            ('{"message":"This issue was deleted","status":"410"}', "gh: This issue was deleted (HTTP 410)", 410, True),
+            ('{"message":"Issues are disabled for this repo","status":"410"}', "gh: Issues are disabled (HTTP 410)", 410, False),
+            ('{"message":"This issue was deleted"}', "gh: Not Found (HTTP 404)", 404, False),
+            ('["This issue was deleted"]', "gh: (HTTP 410)", 410, False),
+            ("not json", "gh: (HTTP 410)", 410, False),
+            ("", "connection reset by peer", None, False),
+        ]
+        for stdout, stderr, status, deleted in cases:
+            with self.subTest(stderr=stderr), \
+                    mock.patch.object(linked.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, stdout, stderr)):
+                with self.assertRaises(linked.SyncError) as error:
+                    api.request("GET", "/repos/o/App/issues/12")
+                self.assertEqual((error.exception.status, error.exception.deleted), (status, deleted))
+                self.assertNotIn("This issue", str(error.exception))
 
     def test_marker_rejects_unhashable_identity_and_duplicate_json_keys(self):
         value = {"version": 1, "app": {}, "number": 12, "url": "https://github.com/o/App/issues/12"}

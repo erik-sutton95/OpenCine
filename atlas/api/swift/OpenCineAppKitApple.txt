@@ -67,6 +67,7 @@ enum MonitorReferenceStore.Mode: CaseIterable, Equatable, Hashable, RawRepresent
 enum MonitorVoiceAction: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable
 enum StationNetworkSetupView.Page: Equatable, Hashable
 enum WatcherJoinStatus: Equatable, Sendable
+extension AVFAudio.AVAudioSession
 extension Foundation.Name
 extension MonitorUI.MonitorSettingsRemoteShutter
 extension OpenCineApple.MonitorVideoBackdropSource
@@ -204,6 +205,7 @@ func View.monitorAppStartup(_: OpenCineAppKit.MonitorAppStartup, splashVisible: 
 func View.monitorDeliverySharePresenter(_: OpenCineAppKit.MonitorDeliveryModel<Progress, Outcome, OpenCineAppKit.MonitorDeliveryShareFiles<Foundation.URL>>)<Self, Progress, Outcome where Self : SwiftUI.View, Progress : Swift.Sendable, Outcome : Swift.Sendable> -> some SwiftUI.View
 func View.monitorHDRDisplay(_: LiveHDRDisplay, active: Swift.Bool, screenCaptured: SwiftUI.Binding<Swift.Bool>) -> some SwiftUI.View
 func View.monitorRemoteShutter(enabled: Swift.Bool, liveViewFront: Swift.Bool, subsystem: Swift.String, record: () -> Swift.Void) -> some SwiftUI.View
+func View.monitorRemoteShutter(enabled: Swift.Bool, liveViewFront: Swift.Bool, subsystem: Swift.String, voice: MonitorVoiceControl?, record: () -> Swift.Void) -> some SwiftUI.View
 func View.monitorScreenWake(enabled: Swift.Bool) -> some SwiftUI.View
 func View.monitorVideoBackdrop(renderer: MonitorVideoBackdropRenderer, configuration: [MonitorVideoBackdropConfiguration], enabled: Swift.Bool, surroundRGB: Swift.UInt32, sources: (CoreFoundation.CGSize) -> [MonitorVideoBackdropSource]) -> some SwiftUI.View
 func WatcherRelayViewer.dismissCoversForWatching() -> ()
@@ -248,6 +250,7 @@ init MonitorPlaybackLayerView(player: AVFoundation.AVPlayer, session: OpenCineAp
 init MonitorReferenceStill(image: CoreGraphics.CGImage, displayAspect: Swift.Double, orientation: UIKit.UIImage.Orientation)
 init MonitorReferenceStore(directory: Foundation.URL)
 init MonitorRemoteShutter(subsystem: Swift.String, category: Swift.String)
+init MonitorRemoteShutter(subsystem: Swift.String, category: Swift.String, voice: MonitorVoiceControl?)
 init MonitorScreenWakeOwner(apply: (Swift.Bool) -> Swift.Void)
 init MonitorVideoBackdropConfiguration(source: Swift.ObjectIdentifier, generation: Swift.Int, effects: OpenCineMedia.MonitorFrameEffects, geometry: [CoreGraphics.CGFloat])
 init MonitorVideoBackdropRenderer(lookCurves: [OpenCineMedia.MonitorTransfer : [Swift.Double]], cacheEligibility: OpenCineApple.MonitorVideoBackdropRenderer.CacheEligibility, externalLookState: OpenCineApple.MonitorVideoBackdropRenderer.LookState?, clock: () -> Swift.UInt64, minimumInterval: () -> Swift.Double, operation: MonitorVideoBackdropRenderer.Operation?)

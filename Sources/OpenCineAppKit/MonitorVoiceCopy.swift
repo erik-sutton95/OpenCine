@@ -17,7 +17,7 @@ package enum MonitorVoiceCopy {
     package static let listeningMessage = localized("Listening for Camera commands")
     package static let downloading = localized("Downloading the English speech model…")
     package static let modelFailure = localized("Couldn’t download the English speech model. Connect to the internet and try again.")
-    package static let languageUnavailable = localized("English speech recognition is unavailable on this iPhone.")
+    package static let languageUnavailable = localized("English speech recognition is unavailable on this device.")
     package static let permissionDenied = localized("Allow microphone access in Settings to use voice control.")
     package static let microphoneFailure = localized("Couldn’t start the microphone. Check your audio input and try again.")
     package static let noInput = localized("No compatible microphone input is available.")

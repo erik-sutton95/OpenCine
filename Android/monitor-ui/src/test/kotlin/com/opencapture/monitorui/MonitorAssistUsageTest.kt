@@ -13,6 +13,22 @@ class MonitorAssistUsageTest {
     }
 
     @Test
+    fun promptFollowsTheHostOfferAndRanksLikeOtherLiveTools() {
+        val catalog = listOf("LUT", "PROMPT", "REF", "WAVE")
+        fun offered(tools: List<String>, available: Boolean) = MonitorAssistTool.offeringTeleprompter(
+            tools, available, MonitorAssistTool::fromPersisted,
+        ) { "PROMPT" }
+
+        val without = offered(catalog, available = false)
+        assertEquals(listOf("LUT", "REF", "WAVE"), without)
+        assertEquals(catalog, offered(catalog + "PROMPT", available = true))
+        val enabled = offered(without, available = true)
+        val usage = MonitorToolUsageState().recording("PROMPT", 1.0)
+        assertEquals(listOf("PROMPT", "LUT", "REF", "WAVE"),
+            MonitorAssistUsage.ranked(enabled, { it }, usage, emptyMap(), now = 1.0))
+    }
+
+    @Test
     fun recencyDecaysStaleFrequency() {
         var usage = MonitorToolUsageState()
         val t0 = 1_000_000.0

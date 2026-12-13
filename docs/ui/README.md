@@ -385,6 +385,38 @@ source renders its supplied sharing values and admitted peer actions through com
 Generated session settings currently omit Sharing. This source distinction
 does not imply relay or account availability where the host supplies none.
 
+### Teleprompter
+
+An app supplies one optional teleprompter model to Settings and the live monitor.
+With a model, PROMPT participates in normal assist usage ranking and can be
+pinned in clean view. Tapping PROMPT with an empty script opens the script sheet.
+With a saved script, a tap toggles the reader and a hold opens its inspector.
+
+Under **Settings → Controls → Teleprompter**, paste text, pick a TXT or Markdown
+file, or import a direct HTTPS link. New imports are limited to 256 KiB. Preview
+the candidate and choose **Use script** to replace the saved copy. Refresh also
+produces a candidate. Cancelling or failing to load leaves the accepted script
+available offline. The host supplies the private file, preference keys and
+network action. On iOS the operator can approve an internet handoff and
+the app rejoins the camera afterward. Android keeps the camera connection.
+When camera Wi-Fi has no internet, links require another validated network,
+such as mobile data. Explain this before download and offer **Paste** and
+**Import file** when offline. The source label shows only the link's host.
+
+Standalone **Read** fills the screen. In portrait live view the reader spans
+the width between the side margins wherever it can fit the playback buttons
+and a line of text at the default size. While the portrait reader is open,
+zoom and manual focus sit between the tools and Fit/Fill buttons where space
+permits. Only the visible controls take space away from the script.
+In tighter spaces and in landscape, the reader uses the largest area clear
+of the camera controls, stream controls and zoom ruler. During playback,
+focus and exposure buttons and stream notices leave the reader in place.
+Rotation or resizing can change its bounds. Opening the zoom ruler pauses
+scrolling and preserves the reading position.
+Text size, speed, mirroring, backing opacity and live preview are
+saved per app. Closing or covering the reader pauses playback and keeps the
+current position for the next time it opens.
+
 ## Localisation
 
 Module String Catalogs and Android string resources, the catalog sync script and the shared
@@ -418,7 +450,7 @@ language picker: [localisation.md](localisation.md).
   overhang. Placement fits the body between fixed controls without rewriting storage.
   Compose options anchors are expressed in dp relative to an injected canvas origin;
   Apple options anchors use the panel canvas coordinates.
-- `MonitorAssistTool` owns the current 18 tool labels, configuration availability
+- `MonitorAssistTool` owns the current 19 tool labels, configuration availability
   and glyph mapping; `MonitorAssistToolGlyph` renders the actual native artwork.
   Sources retain capability filtering, saved selection and toolbar order. Legacy
   Apple playback/magnification IDs stay in the app compatibility adapter. Existing

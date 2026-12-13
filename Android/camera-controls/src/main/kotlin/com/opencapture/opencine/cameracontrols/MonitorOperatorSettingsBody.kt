@@ -180,7 +180,12 @@ private fun MonitorOperatorSettingsRows(
                 Box(Modifier.bringIntoViewRequester(voiceCard)) { VoiceSettings(preferences, configuration.feedback) }
             }
             SettingsGyro(configuration.gyro, configuration.feedback)
-            SettingsControls(configuration.controls, configuration.feedback)
+            val assist = when (picture) {
+                is MonitorOperatorPictureSettings.Deployed -> picture.model.assist
+                is MonitorOperatorPictureSettings.Configured -> picture.display?.session?.assist ?: picture.assist?.assist
+                is MonitorOperatorPictureSettings.Session -> picture.session.assist
+            }
+            SettingsControls(configuration.controls, configuration.feedback, assist?.offersTeleprompter == true)
         }
         MonitorSettingsTab.DISPLAY -> when (picture) {
             is MonitorOperatorPictureSettings.Deployed -> OperatorDisplayRows(picture.model, picture.state, picture.app)

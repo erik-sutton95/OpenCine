@@ -523,7 +523,7 @@ enum MonitorSettingsRow: String, Hashable, Sendable {
     case linkHealth, connection, linkSpeed, processing, savedCameras, sourceGroups
     case sharingUnavailable, sharing, watchers, watchFeed, liveStream
     case assistTools, assistPanels, exposureMeter, look
-    case cameraPresets, voiceControl, gyro, safety, input, gimbal, joystick, controller
+    case cameraPresets, voiceControl, gyro, safety, teleprompter, input, gimbal, joystick, controller
     case monitorPresets, interfaceLayout, hdrPanel, displaySections
     case gyroLogs, account, cache, rawVideo
     case language, support, diagnosticOptions, projectLegal, information
@@ -756,7 +756,7 @@ public struct MonitorOperatorSettingsConfiguration<Looks: MonitorLookProvider> {
             let input = controls.input.map { $0.remoteShutter != nil || $0.autoRotate != nil } ?? false
             return (cameraPresets == nil ? [] : [.cameraPresets]) + (voiceControl == nil ? [] : [.voiceControl])
                 + (gyro == nil ? [] : [.gyro]) + [.safety]
-                + (input ? [.input] : [])
+                + (assist.offers(.teleprompter) ? [.teleprompter] : []) + (input ? [.input] : [])
                 + (motion?.sensitivity == nil ? [] : [.gimbal]) + (motion?.joystick == nil ? [] : [.joystick])
                 + (motion?.controller == nil ? [] : [.controller])
         case .display:

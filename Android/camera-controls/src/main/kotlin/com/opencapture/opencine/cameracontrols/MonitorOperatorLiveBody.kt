@@ -12,15 +12,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import com.opencapture.monitorui.settings.MonitorSettingsSwitchInlineRow
+import com.opencapture.monitorui.MonitorTeleprompterCopy
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -38,6 +42,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
@@ -184,6 +189,8 @@ public class MonitorOperatorBodyViews(
      */
     public val motionCluster: Boolean = motion != null,
     public val focusAccessory: MonitorOperatorFocusAccessoryViews? = null,
+    /** Visible native accessory bounds the teleprompter must keep clear. */
+    public val teleprompterObstacles: List<MonitorRect> = emptyList(),
 )
 /**
  * An app's on-picture focus setup and transport. The common surface places it clear of the chrome, moves
@@ -271,7 +278,19 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     cameraPanel: @Composable (K, MonitorRect, Boolean, MonitorOperatorCaptureState<K, N>) -> Unit,
     photoRelease: (@Composable (Boolean, Modifier) -> Unit)? = null,
 ): Unit {
+    val teleprompter = assist.teleprompter
     val density = LocalDensity.current
+    var managesTeleprompter by remember(teleprompter) { mutableStateOf(false) }
+    val offeredPalette = MonitorAssistTool.offeringTeleprompter(
+        palette, assist.offersTeleprompter, MonitorOperatorPaletteItem::tool,
+    ) {
+        MonitorOperatorPaletteItem(
+            "PROMPT", MonitorTeleprompterCopy.title, "PROMPT", MonitorAssistTool.PROMPT, assist.teleprompterEnabled,
+            { if (teleprompter?.hasScript == true) assist.toggle(MonitorAssistTool.PROMPT) else managesTeleprompter = true }, true)
+    }
+    val promptVisible = teleprompter?.hasScript == true && assist.isVisible(MonitorAssistTool.PROMPT) &&
+        !covered && !command && editing == null
+    if (teleprompter != null) MonitorTeleprompterLifetime(teleprompter)
     val usesCompactTelemetry = layout.portrait && !layout.tablet
     // Command mode keeps no header, or storage and the link alone: the dashboard's hero and tiles
     // carry the record state, timecode and format (hardware pass 1.3; Swift `commandHeader`).
@@ -280,6 +299,9 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     // Keep the renderer's existing default; shared measurement and rendering use the same value.
     val telemetryMetrics = MonitorTelemetryMetrics.PHONE
     val origin = LocalLiveCanvasOrigin.current
+    val driveDock = if (promptVisible && !locked && cameraViews.focusAccessory == null && cameraViews.focusDrive != null)
+        layout.teleprompterDriveDock else null
+    var driveHeight by remember(driveDock != null) { mutableStateOf(0f) }
     val boxes = chromeBoxes ?: remember { mutableStateMapOf<S, MonitorRect>() }
     val statusBounds = remember(boxes, sections.status, editing) {
         MonitorOperatorChromeBounds { frame ->
@@ -316,7 +338,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     val linkMounted = status.fpsSection == null || status.fpsSection in mounted
     val action = cameraViews.reference
     val referenceHandle = action?.handle
-    val tools = if (action == null) palette else palette + action.item
+    val tools = if (action == null) offeredPalette else offeredPalette + action.item
     val trailingTool = voice?.let { tool ->
         // Long press can re-enable commands in Settings even when a tap cannot arm the mic.
         MonitorOperatorPaletteItem("voiceControl", MonitorVoiceCopy.TITLE, stringResource(R.string.controls_voice),
@@ -329,14 +351,17 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     val hasOptions = { item: MonitorOperatorPaletteItem ->
         item === action?.item || item.hasOptions || signalOptions.offers(item.tool)
     }
-    val inspectorTools = palette.filter(hasOptions).mapNotNull { it.tool }
+    val inspectorTools = offeredPalette.filter(hasOptions).mapNotNull { it.tool }
     // The source's toolless item (PLAY) opens its instant review menu as one more inspector tab.
-    val reviewItem = signalOptions.reviewItem(palette)
+    val reviewItem = signalOptions.reviewItem(offeredPalette)
     var reviewing by remember { mutableStateOf(false) }
     var inspectingAction by remember { mutableStateOf(false) }
     val inspecting = assist.configureTool != null || reviewing || inspectingAction
     if (voice?.armed == true && (inspecting || command || editing != null || sections.assists !in mounted)) {
         LaunchedEffect(Unit) { voice.disarm() }
+    }
+    LaunchedEffect(teleprompter, promptVisible, inspecting, managesTeleprompter, zoomRulerOpen) {
+        if (!promptVisible || inspecting || managesTeleprompter || zoomRulerOpen) teleprompter?.pause()
     }
     val closeInspector = { assist.configureTool = null; reviewing = false; inspectingAction = false }
     fun openAction() {
@@ -347,8 +372,9 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
     val assistInspectorPresented = interactive && ((inspectingAction && action != null) ||
         (assist.configureTool?.let { it in inspectorTools } ?: (reviewing && reviewItem != null)))
     LaunchedEffect(assist.configureTool, reviewing, clean, command, locked, inspectorTools, reviewItem != null, mounted,
-        action?.item?.id, interactive) {
-        val closes = clean || command || locked || sections.assists !in mounted
+        action?.item?.id, promptVisible, interactive) {
+        val promptInspector = assist.configureTool == MonitorAssistTool.PROMPT && promptVisible && interactive
+        val closes = command || locked || ((clean || sections.assists !in mounted) && !promptInspector)
         if (closes || assist.configureTool !in inspectorTools) assist.configureTool = null
         if (closes || reviewItem == null || assist.configureTool != null) reviewing = false
         if (closes || !interactive || action == null || assist.configureTool != null) inspectingAction = false
@@ -628,6 +654,44 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                         }
                     }
                 }
+                if (promptVisible && teleprompter != null) {
+                    val promptObstacles = buildList {
+                        addAll(cameraViews.teleprompterObstacles)
+                        focusAccessoryLayout?.frame?.let(::add)
+                        teleprompter.streamControlsInRoot?.let { bounds ->
+                            with(density) {
+                                add(MonitorRect((bounds.left - origin.x).toDp().value, (bounds.top - origin.y).toDp().value,
+                                    bounds.width.toDp().value, bounds.height.toDp().value))
+                            }
+                        }
+                        if (!locked && editing == null) {
+                            if (cameraViews.comparison != null) add(MonitorRect(
+                                focusResetFrame.midX - 22f, focusResetFrame.midY - 65f, 44f, 30f))
+                            if (driveDock != null) {
+                                add(driveDock.copy(y = driveDock.maxY - driveHeight, height = driveHeight))
+                            } else if (cameraViews.focusDrive != null && (!layout.portrait || cameraViews.focusAccessory == null)) {
+                                val height = minOf(280f, layout.viewport.height * .55f)
+                                add(MonitorRect(max(layout.picture.x + 30f, layout.record.x - 34f) - FOCUS_DRIVE_WIDTH / 2f,
+                                    layout.picture.midY - height / 2f, FOCUS_DRIVE_WIDTH, height))
+                            }
+                        }
+                    }
+                    var playbackPlate by remember(teleprompter, safeLeading, safeTop, safeBottom, safeTrailing) {
+                        mutableStateOf<TeleprompterPlate?>(null)
+                    }
+                    val playing = teleprompter.playing
+                    val plate = layout.teleprompterPlate(playbackPlate, playing) {
+                        TeleprompterOverlayLayout.frame(layout, safeLeading, safeTop, safeBottom, safeTrailing,
+                            scopeChrome, cameraViews.motionCluster, promptObstacles)
+                    }
+                    SideEffect { playbackPlate = if (playing) plate else null }
+                    val readerInteractive = accepts && interactive && !inspecting && !zoomRulerOpen
+                    Box(Modifier.descriptorFrame(plate.frame).refusingInput(!readerInteractive)) {
+                        MonitorTeleprompterOverlay(teleprompter, Modifier.fillMaxSize(), readerInteractive) {
+                            if (interactive && currentSource()) { teleprompter.pause(); assist.configureTool = MonitorAssistTool.PROMPT }
+                        }
+                    }
+                }
                 if (sections.assists in mounted && !inspecting) CompositionLocalProvider(
                     LocalMonitorAssistExpansion provides paletteExpansion) { MonitorAssistPalette(tools,
                     layout.portrait, !interactive, { it.isOn }, { it.tool?.title ?: it.title },
@@ -665,10 +729,17 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                     }) }
                 // Hidden under the lock like focus reset (pre-shared Z Android hid the MF strip there).
                 if (!locked && cameraViews.focusAccessory == null) cameraViews.focusDrive?.let { drive ->
-                    val height = minOf(280f, layout.viewport.height * .55f)
-                    val center = max(layout.picture.x + 30f, layout.record.x - 34f)
-                    Box(Modifier.descriptorFrame(MonitorRect(center - FOCUS_DRIVE_WIDTH / 2f, layout.picture.midY - height / 2f,
-                        FOCUS_DRIVE_WIDTH, height)).refusingInput(!(accepts && admitted))) { drive(accepts && admitted) }
+                    val placement = if (driveDock != null) {
+                        // Only the visible controls block the reader, even when the dial has room to grow.
+                        Modifier.descriptorFrame(driveDock).wrapContentHeight(Alignment.Bottom)
+                            .onSizeChanged { driveHeight = with(density) { it.height.toDp().value } }
+                    } else {
+                        val height = minOf(280f, layout.viewport.height * .55f)
+                        val center = max(layout.picture.x + 30f, layout.record.x - 34f)
+                        Modifier.descriptorFrame(MonitorRect(center - FOCUS_DRIVE_WIDTH / 2f,
+                            layout.picture.midY - height / 2f, FOCUS_DRIVE_WIDTH, height))
+                    }
+                    Box(placement.refusingInput(!(accepts && admitted))) { drive(accepts && admitted) }
                 }
                 cameraViews.focusControls?.invoke(this, accepts && admitted)
                 cameraViews.motion?.controls?.invoke(this, accepts && admitted)
@@ -750,13 +821,24 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
             } else if (assistInspectorPresented) {
                 val configured = assist.configureTool
                 val preview: (@Composable () -> Unit)? =
-                    if (configured == null) null else assists?.preview?.let { render -> { render(configured) } }
+                    if (configured == null || configured == MonitorAssistTool.PROMPT) null else assists?.preview?.let { render -> { render(configured) } }
                 AssistInspectorFrame(configured, assist, layout.viewport.width, layout.viewport.height,
                     safeLeading, safeTop, safeBottom, closeInspector, safeTrailing = safeTrailing,
                     trailing = true, tabs = inspectorTools, review = reviewItem,
                     onSelect = { assist.configureTool = it; reviewing = it == null }) { maximum ->
                     if (configured == null) signalOptions.instantReview?.let { menu -> MonitorOptionGroup { menu() } }
-                    else AssistOptionsPanel(configured, assist, closeInspector, assistHost, lookOptions,
+                    else if (configured == MonitorAssistTool.PROMPT && teleprompter != null) {
+                        MonitorOptionGroup {
+                            MonitorTeleprompterOptions(teleprompter) {
+                                closeInspector()
+                                managesTeleprompter = true
+                            }
+                            MonitorSettingsSwitchInlineRow(MonitorTeleprompterCopy.keepInClean,
+                                MonitorAssistTool.PROMPT in assist.pinned, testTag = "teleprompter.clean") {
+                                assist.togglePin(MonitorAssistTool.PROMPT)
+                            }
+                        }
+                    } else AssistOptionsPanel(configured, assist, closeInspector, assistHost, lookOptions,
                         maxHeightDp = maximum, transfer = if (assist.scopeBundle.levelAxis?.supportsCalibratedReferences == false) null else scopeTransfer ?: assist.scopeBundle.transfer,
                         embedded = true, isPhoto = photo, imagePreview = preview, lookMenu = assists?.lookMenu, signalOptions = signalOptions)
                 }
@@ -764,6 +846,13 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
             cameraViews.motion?.editor?.invoke(this, accepts && interactive)
             cameraViews.feedback?.invoke(this)
         })
+    if (managesTeleprompter && teleprompter != null) {
+        MonitorTeleprompterDialog(teleprompter, onClose = { managesTeleprompter = false }, onUseScript = {
+            assist.teleprompterEnabled = true
+            assist.persist()
+            managesTeleprompter = false
+        })
+    }
     editing?.let { mode ->
         Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope {
             while (true) awaitPointerEvent().changes.forEach { it.consume() }
@@ -810,6 +899,25 @@ public fun Modifier.monitorOperatorChromeEditable(section: MonitorDisplaySection
 internal fun Modifier.refusingInput(refused: Boolean): Modifier = if (!refused) this else pointerInput(Unit) {
     awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
 }
+
+// Camera controls stay above the reader. Keep its line breaks until pause or a window change.
+internal data class TeleprompterPlate(val viewport: MonitorRect, val frame: MonitorRect)
+
+internal fun MonitorFieldLayout.teleprompterPlate(previous: TeleprompterPlate?, playing: Boolean,
+    fit: () -> MonitorRect): TeleprompterPlate {
+    if (playing && previous != null && previous.viewport == viewport &&
+        previous.frame.width > 0f && previous.frame.height > 0f) return previous
+    return TeleprompterPlate(viewport, fit())
+}
+
+// Keep the focus and zoom controls between the portrait tools and the aspect toggle.
+internal val MonitorFieldLayout.teleprompterDriveDock: MonitorRect?
+    get() {
+        val space = aspectToggle.x - assists.maxX
+        val height = minOf(280f, viewport.height * .55f)
+        if (!portrait || space < 64f || assists.maxY - height < status.maxY + 8f) return null
+        return MonitorRect(assists.maxX + (space - 48f) / 2f, assists.maxY - height, 48f, height)
+    }
 
 private const val FOCUS_DRIVE_WIDTH = 44f
 

@@ -18,17 +18,20 @@ public enum class MonitorVoiceAction {
     }
 }
 
-public class MonitorVoicePreferences(private val storage: SharedPreferences) {
+public class MonitorVoicePreferences(private val storage: SharedPreferences, private val key: String) {
+    init { require(key.isNotEmpty()) }
+
+    public constructor(storage: SharedPreferences) : this(storage, "disabled")
     public constructor(context: Context) :
         this(context.getSharedPreferences("monitor.voice.actions", Context.MODE_PRIVATE))
 
-    private var disabled by mutableStateOf(storage.getStringSet("disabled", emptySet()).orEmpty().toSet())
+    private var disabled by mutableStateOf(storage.getStringSet(key, emptySet()).orEmpty().toSet())
 
     public fun isEnabled(action: MonitorVoiceAction): Boolean = action.name !in disabled
 
     public fun setEnabled(action: MonitorVoiceAction, enabled: Boolean) {
         disabled = if (enabled) disabled - action.name else disabled + action.name
-        storage.edit().putStringSet("disabled", disabled).apply()
+        storage.edit().putStringSet(key, disabled).apply()
     }
 
     public val canArm: Boolean get() = MonitorVoiceAction.entries.any(::isEnabled)
