@@ -20,7 +20,11 @@ encoded `<pre>` section; escaping preserves Markdown, mentions, entities and mar
 exactly on roundtrip. Edit that report to change the paired description. Operator notes
 outside the managed section and internal routing/state metadata stay central. The app prefix
 on the central title identifies the pair and is removed when applying its title to the app.
-Oversize titles, reports, comments or state are explicit incomplete results; nothing truncates.
+Oversize titles, reports, index records or state are explicit incomplete results; nothing truncates.
+A comment whose copy plus provenance would exceed GitHub's size limit is mirrored as a link
+carrier: the usual provenance line, a plain note that it is too long to copy and a link to the
+original, with none of its text. It is an ordinary indexed pair (fingerprint, no text); only
+the original changes it, and it becomes a copy again once the original fits.
 
 One-sided edits propagate, equal edits settle, and competing title/description/comment edits
 remain intact on both sides with an explicit conflict. Independent fields and pairs continue.

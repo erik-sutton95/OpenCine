@@ -314,19 +314,48 @@ class Runner:
                 or (peer_id is None and not pending and deleted != "origin_deleted") \
                 or (peer_id is not None and (type(peer_id) is not int or peer_id < 1 or pending)) \
                 or not isinstance(entry.get("last_body"), str) or not isinstance(base, str) \
-                or not re.fullmatch(r"[0-9a-f]{64}", base):
+                or not re.fullmatch(r"[0-9a-f]{64}", base) or entry.get("too_long") not in (None, True) \
+                or (entry.get("too_long") and entry["last_body"] != ""):
             raise linked.SyncError("comment index crosses this authenticated issue pair or has invalid record state")
         return key
 
-    def _carrier(self, entry, body, deleted=None):
+    @staticmethod
+    def _carrier_text(entry, body, deleted=None, link=False):
         marker = {"version": 1, "origin": entry["origin"], "base": entry["base"]}
+        if link: marker["too_long"] = True
         if deleted: marker["deleted"] = deleted
-        text = (f"{COMMENT_PREFIX}{_json(marker)} -->\n"
-                f"Originally by `{entry['origin']['author']}`: {entry['origin']['url']}\n\n"
-                + ("Logical deletion: " + deleted + "; last content retained.\n\n" if deleted else "")
-                + "<pre>" + _encoded(body) + "</pre>")
+        url = entry["origin"]["url"]
+        if link:
+            retained = "; its text was too long to copy, so none is retained here.\n\n"
+            content = ("This comment is too long to copy here: with this source note it would exceed "
+                       f"GitHub's comment size limit. Nothing was cut; read the full comment at {url}")
+        else:
+            retained, content = "; last content retained.\n\n", "<pre>" + _encoded(body) + "</pre>"
+        return (f"{COMMENT_PREFIX}{_json(marker)} -->\n"
+                f"Originally by `{entry['origin']['author']}`: {url}\n\n"
+                + ("Logical deletion: " + deleted + retained if deleted else "") + content)
+
+    def _carrier(self, entry, body, deleted=None):
+        # A link carrier (entry too_long) copies no text, so `body` is unused for it.
+        text = self._carrier_text(entry, body, deleted, bool(entry.get("too_long")))
         if len(text) > LIMIT: raise linked.SyncError("comment/provenance exceeds GitHub size; no truncation permitted")
         return text
+
+    def _copy(self, entry, body):
+        """Settle `entry` on the original's `body` and return the carrier that mirrors it.
+
+        When the copy plus its provenance would exceed GitHub's comment size limit, the
+        carrier is a link carrier instead: the same provenance and fingerprint, a plain
+        note and the original URL, and none of the text. The index record then keeps
+        `too_long` and no text (it would not fit a shard either). Nothing truncates.
+        """
+        entry["base"] = digest(body)
+        entry.pop("too_long", None)
+        if len(self._carrier_text(entry, body)) > LIMIT:
+            entry["too_long"], entry["last_body"] = True, ""
+        else:
+            entry["last_body"] = body
+        return self._carrier(entry, body)
 
     def _comment_patch(self, repo, comment, body, pair):
         if body == comment["body"]: return
@@ -401,7 +430,8 @@ class Runner:
                     value = _one_json(comment["body"], COMMENT_PREFIX)
                     key = self._entry_key(value)
                     if value.get("version") != 1 or key[0] not in endpoints or key[1] != endpoints[key[0]] or key[0] == repo \
-                            or not re.fullmatch(r"[0-9a-f]{64}", value.get("base", "")):
+                            or not re.fullmatch(r"[0-9a-f]{64}", value.get("base", "")) \
+                            or value.get("too_long") not in (None, True):
                         raise linked.SyncError("foreign or invalid authenticated comment carrier")
                     if key in carriers: raise linked.SyncError("duplicate copied comments for one origin")
                     carriers[key] = (repo, comment, value)
@@ -410,11 +440,14 @@ class Runner:
         # Recover a confirmed copy whose index checkpoint was interrupted.
         for key, (repo, peer, value) in carriers.items():
             if key not in entries:
-                entries[key] = {"origin": value["origin"], "peer_repo": repo, "peer_id": peer["id"],
-                                "base": value["base"], "last_body": comment_body(peer["body"]), "deleted": value.get("deleted")}
+                link = value.get("too_long") is True
+                entries[key] = {"origin": value["origin"], "peer_repo": repo, "peer_id": peer["id"], "base": value["base"],
+                                "last_body": "" if link else comment_body(peer["body"]), "deleted": value.get("deleted")}
+                if link: entries[key]["too_long"] = True
             elif entries[key].get("pending"):
                 entry = entries[key]
-                if entry["origin"] != value["origin"] or entry["peer_repo"] != repo or entry["base"] != value["base"]:
+                if entry["origin"] != value["origin"] or entry["peer_repo"] != repo or entry["base"] != value["base"] \
+                        or entry.get("too_long") != value.get("too_long"):
                     raise linked.SyncError("pending copy does not match authenticated carrier")
                 entry["peer_id"] = peer["id"]
                 entry.pop("pending")
@@ -423,9 +456,8 @@ class Runner:
             repo, n, cid = key
             target = next(r for r in endpoints if r != repo)
             origin = {"repo": repo, "number": n, "id": cid, "author": original["user"]["login"], "url": original["html_url"]}
-            entry = {"origin": origin, "peer_repo": target, "peer_id": None,
-                     "base": digest(original["body"]), "last_body": original["body"], "deleted": None, "pending": "prepared"}
-            self._carrier(entry, original["body"])
+            entry = {"origin": origin, "peer_repo": target, "peer_id": None, "deleted": None, "pending": "prepared"}
+            self._copy(entry, original["body"])
             entries[key] = entry
         prepared = [(key, entry) for key, entry in entries.items() if entry.get("pending") == "prepared"]
         if prepared and self.execute:
@@ -441,8 +473,7 @@ class Runner:
                 entry["deleted"] = "origin_deleted"
                 self.result["tombstones"].append({"source": pair, "origin": entry["origin"]["url"], "reason": entry["deleted"]})
                 continue
-            entry["base"], entry["last_body"] = digest(original["body"]), original["body"]
-            body = self._carrier(entry, original["body"])
+            body = self._copy(entry, original["body"])
             if self.execute:
                 # An absent carrier after this confirmed intent is ambiguous:
                 # it may have been accepted and human-deleted. Never retry it.
@@ -454,7 +485,8 @@ class Runner:
             if not _bot(peer, self.login) or peer.get("body") != body: raise linked.SyncError("copied comment authority not confirmed")
             entry["peer_id"] = peer["id"]
             entry.pop("pending")
-            carriers[key] = target, peer, {"origin": entry["origin"], "base": entry["base"], "version": 1}
+            carriers[key] = target, peer, {"origin": entry["origin"], "base": entry["base"], "version": 1,
+                                           **({"too_long": True} if entry.get("too_long") else {})}
         for key, entry in entries.items():
             if self._validate_entry(entry, endpoints) != key:
                 raise linked.SyncError("comment origin changed during reconciliation")
@@ -472,18 +504,34 @@ class Runner:
             if not original or not carrier:
                 entry["deleted"] = "origin_deleted" if not original else "peer_deleted"
                 self.result["tombstones"].append({"source": pair, "origin": entry["origin"]["url"], "reason": entry["deleted"]})
-                if carrier:
+                if carrier and carrier[2].get("too_long") is True:
+                    entry["too_long"], entry["last_body"] = True, ""
+                    self._comment_patch(carrier[0], carrier[1], self._carrier(entry, "", entry["deleted"]), pair)
+                elif carrier:
+                    # The record follows the carrier: a copy keeps its text when marked.
+                    if entry.pop("too_long", None): entry["last_body"] = comment_body(carrier[1]["body"])
                     self._comment_patch(carrier[0], carrier[1], self._carrier(entry, comment_body(carrier[1]["body"]), entry["deleted"]), pair)
                 continue
-            source_body, peer_body = original["body"], comment_body(carrier[1]["body"])
+            source_body = original["body"]
+            if carrier[2].get("too_long") is True:
+                # A link carrier holds no text, so only its original changes the pair: edits
+                # to the carrier's wording are not synchronized back. An edited original is
+                # mirrored again, as a copy once it fits or as a refreshed link carrier.
+                if digest(source_body) != entry["base"]:
+                    self._comment_patch(carrier[0], carrier[1], self._copy(entry, source_body), pair)
+                else:
+                    entry["too_long"], entry["last_body"] = True, ""
+                continue
+            peer_body = comment_body(carrier[1]["body"])
             if source_body == peer_body:
+                entry.pop("too_long", None)
                 entry["base"], entry["last_body"] = digest(source_body), source_body
             elif digest(source_body) == entry["base"]:
                 self._comment_patch(key[0], original, peer_body, pair)
+                entry.pop("too_long", None)
                 entry["base"], entry["last_body"] = digest(peer_body), peer_body
             elif digest(peer_body) == entry["base"]:
-                self._comment_patch(carrier[0], carrier[1], self._carrier(entry, source_body), pair)
-                entry["base"], entry["last_body"] = digest(source_body), source_body
+                self._comment_patch(carrier[0], carrier[1], self._copy(entry, source_body), pair)
             else:
                 _conflict(self.result, pair, "comment:" + str(key[2]), "competing comment edits preserved")
         if not self.execute: return state["shards"]
