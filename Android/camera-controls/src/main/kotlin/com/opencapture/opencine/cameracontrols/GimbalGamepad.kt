@@ -49,6 +49,11 @@ object GimbalGamepad {
     fun anyExtendedPadConnected(): Boolean =
         InputDevice.getDeviceIds().any { isExtendedPad(InputDevice.getDevice(it)) }
 
+    internal fun remoteId(): Int? = InputDevice.getDeviceIds().firstOrNull { id ->
+        val device = InputDevice.getDevice(id)
+        isExtendedPad(device) && device?.hasKeys(KeyEvent.KEYCODE_BUTTON_THUMBR)?.firstOrNull() == true
+    }
+
     fun analogLeftFrom(event: MotionEvent): Pair<Float, Float> {
         val x = event.getAxisValue(MotionEvent.AXIS_X)
         val y = -event.getAxisValue(MotionEvent.AXIS_Y)
@@ -116,6 +121,9 @@ object GimbalGamepad {
             KeyEvent.KEYCODE_DPAD_RIGHT -> GamepadDpad.RIGHT
             else -> null
         }
+
+    internal fun isMotionPress(keyCode: Int, action: Int, repeatCount: Int): Boolean =
+        keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR && action == KeyEvent.ACTION_DOWN && repeatCount == 0
 
     fun actionForKey(keyCode: Int): GamepadOperatorAction? {
         faceButton(keyCode)?.let { return GamepadOperatorMap.face(it) }
@@ -209,6 +217,7 @@ class GimbalGamepadDriver(private val stickPreference: (Context) -> GamepadGimba
             }
 
             override fun onInputDeviceRemoved(deviceId: Int) {
+                (model as? GimbalChromeHost)?.teachRepeat?.remoteDisconnected(deviceId)
                 model?.let { refreshConnection(it) }
             }
 
@@ -233,6 +242,7 @@ class GimbalGamepadDriver(private val stickPreference: (Context) -> GamepadGimba
         inputManager?.unregisterInputDeviceListener(deviceListener)
         inputManager = null
         model?.let {
+            (it as? GimbalChromeHost)?.teachRepeat?.remoteDisconnected()
             noteBlocked(it)
             it.gamepadConnected = false
         }
@@ -246,7 +256,10 @@ class GimbalGamepadDriver(private val stickPreference: (Context) -> GamepadGimba
         model.presentControlNote(
             if (connected) "Gamepad connected" else "Gamepad disconnected",
         )
-        if (!connected) noteBlocked(model)
+        if (!connected) {
+            (model as? GimbalChromeHost)?.teachRepeat?.remoteDisconnected()
+            noteBlocked(model)
+        }
     }
 
     fun onMotion(event: MotionEvent, model: GamepadHost): Boolean {
@@ -299,6 +312,10 @@ class GimbalGamepadDriver(private val stickPreference: (Context) -> GamepadGimba
     }
 
     fun onKey(event: KeyEvent, model: GamepadHost): Boolean {
+        if (GimbalGamepad.isMotionPress(event.keyCode, event.action, event.repeatCount)) {
+            return model.canDriveGimbalPad() && GimbalGamepad.isExtendedPad(event.device) &&
+                (model as? GimbalChromeHost)?.teachRepeat?.remotePress(event.deviceId) == true
+        }
         val action = GimbalGamepad.actionForKey(event.keyCode) ?: return false
         lastDevice = event.device
         if (event.repeatCount != 0) return true

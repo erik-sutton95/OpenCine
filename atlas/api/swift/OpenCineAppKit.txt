@@ -518,6 +518,7 @@ func MonitorAudioStoredCenter.point(in: CoreFoundation.CGRect) -> CoreFoundation
 func MonitorBrowserInternetHandoff.becameActive()<Route> -> _Concurrency.Task<Swift.Void, Swift.Never>?
 func MonitorBrowserInternetHandoff.enteredBackground()<Route> -> ()
 func MonitorBrowserInternetHandoff.prepare(route: Route?, admission: () -> Swift.Bool)<Route> async -> MonitorSettingsBrowserHandoff?
+func MonitorCaptureButton.onRecordConfirmation(_: () -> Swift.Void) -> MonitorCaptureButton
 func MonitorCommandTileOrderPreferences.load()<Kind where Kind : Swift.Hashable, Kind : Swift.RawRepresentable, Kind.RawValue == Swift.String> -> [Kind]
 func MonitorCommandTileOrderPreferences.save(_: [Kind])<Kind where Kind : Swift.Hashable, Kind : Swift.RawRepresentable, Kind.RawValue == Swift.String> -> ()
 func MonitorControlModel.bind(_: any OpenCineCore.CameraSession) -> ()

@@ -305,6 +305,7 @@ func DjiAppleDatalink.exitPlayback() -> ()
 func DjiAppleDatalink.keepalive() -> ()
 func DjiAppleDatalink.noteGimbalStick(axis0: Swift.UInt16, axis1: Swift.UInt16) -> ()
 func DjiAppleDatalink.noteNativeTarget(_: OpenCineDJI.Duml.Frame, token: Swift.UInt64) -> Swift.Bool
+func DjiAppleDatalink.noteNativeZoom(_: Swift.Double, token: Swift.UInt64) -> Swift.Bool
 func DjiAppleDatalink.noteSelfieFlipReply() -> ()
 func DjiAppleDatalink.open(identityOnly: Swift.Bool, afterHandshake: (() async -> Swift.Void)?) async throws -> ()
 func DjiAppleDatalink.pauseNativeProgram(token: Swift.UInt64) -> Swift.Bool
@@ -350,6 +351,7 @@ func DjiAppleFirstPictureFormat.start() -> ()
 func DjiAppleFirstPictureFormat.waitForPending() async -> ()
 func DjiAppleGimbalControl.adoptPose(_: OpenCineCameraVocabulary.GimbalStickMapping) -> ()
 func DjiAppleGimbalControl.beginNativeHeadTrack() -> Swift.UInt64?
+func DjiAppleGimbalControl.beginPhoneTargets() -> Swift.UInt64?
 func DjiAppleGimbalControl.cancelProgrammedMove(ifCurrent: () -> Swift.Bool) -> ()
 func DjiAppleGimbalControl.clearProgram() -> ()
 func DjiAppleGimbalControl.clearWaypoint(_: OpenCineMotion.GimbalWaypointSlot) -> ()
@@ -362,6 +364,7 @@ func DjiAppleGimbalControl.levelToWorld() -> ()
 func DjiAppleGimbalControl.pauseOrResumeProgrammedMove() -> ()
 func DjiAppleGimbalControl.performDoubleTap() -> ()
 func DjiAppleGimbalControl.prepHeadTrack() -> ()
+func DjiAppleGimbalControl.preparePhoneFacing(selfie: Swift.Bool, send: Swift.Bool) -> Swift.Bool?
 func DjiAppleGimbalControl.recenter() -> ()
 func DjiAppleGimbalControl.resetControls() -> ()
 func DjiAppleGimbalControl.resetPose() -> ()
@@ -378,6 +381,7 @@ func DjiAppleGimbalControl.settle(_: OpenCineDJI.Duml.Frame, status: OpenCineCam
 func DjiAppleGimbalControl.syncPose() -> ()
 func DjiAppleGimbalControl.updateNativeHeadTrack(target: OpenCineMotion.GimbalWaypoint, token: Swift.UInt64) -> Swift.Bool
 func DjiAppleGimbalControl.updateStick(x: Swift.Double, y: Swift.Double, sensitivity: Swift.Int, assistMirror: Swift.Bool, linear: Swift.Bool, mapping: OpenCineCameraVocabulary.GimbalStick.Mapping) -> ()
+func DjiAppleGimbalHost.cancelTeachRepeat() -> ()
 func DjiAppleGimbalHost.gimbalLog(_: Swift.String) -> ()
 func DjiAppleGimbalHost.gimbalPoseDidSync(viewFlip: Swift.Bool) -> ()
 func DjiAppleGimbalHost.retireZoomForProgrammedMove() -> Swift.Bool
@@ -810,6 +814,7 @@ var DjiAppleControlExchange.generation: Swift.Int
 var DjiAppleDatalink.DatalinkError.errorDescription: Swift.String?
 var DjiAppleDatalink.accessUnits: Swift.Int
 var DjiAppleDatalink.droppedIncomplete: Swift.Int
+var DjiAppleDatalink.freshNativeZoom: (factor: Swift.Double, receivedAt: Foundation.TimeInterval)?
 var DjiAppleDatalink.incidentACKs: Swift.Int
 var DjiAppleDatalink.incidentIngress: OpenCineMedia.FeedIncidentIngress
 var DjiAppleDatalink.incidentQueue: DjiAppleQueueObservation
@@ -862,6 +867,7 @@ var DjiAppleGimbalControl.lastThrowAt: Foundation.Date?
 var DjiAppleGimbalControl.levelReading: OpenCineMotion.LevelReading
 var DjiAppleGimbalControl.liveWaypoint: OpenCineMotion.GimbalWaypoint?
 var DjiAppleGimbalControl.overlayWaypoint: OpenCineMotion.GimbalWaypoint?
+var DjiAppleGimbalControl.phoneMotionWaypoint: OpenCineMotion.GimbalWaypoint?
 var DjiAppleGimbalControl.programmedZoomUnavailableReason: Swift.String?
 var DjiAppleGimbalControl.stickHeld: Swift.Bool
 var DjiAppleGimbalControl.stickMapping: OpenCineCameraVocabulary.GimbalStickMapping
@@ -891,6 +897,7 @@ var DjiAppleGimbalHost.isFeedWarming: Swift.Bool
 var DjiAppleGimbalHost.isLivePhase: Swift.Bool
 var DjiAppleGimbalHost.isLiveVideoStale: Swift.Bool
 var DjiAppleGimbalHost.isLocked: Swift.Bool
+var DjiAppleGimbalHost.phoneSteeringOrTeaching: Swift.Bool
 var DjiAppleGimbalHost.sessionRecovery: OpenCineCameraVocabulary.SessionRecoveryState
 var DjiAppleGimbalHost.status: OpenCineCameraVocabulary.CameraStatus
 var DjiAppleGimbalHost.zoomReadout: Swift.Double

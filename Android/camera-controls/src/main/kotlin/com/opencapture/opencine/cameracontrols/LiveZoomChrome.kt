@@ -105,6 +105,17 @@ fun LiveZoomChip(
     onDialOpenChange: (Boolean) -> Unit = {},
     /** The live layout: the zoom panel's ramp key opens the camera value popup at its place. */
     layout: com.opencapture.monitorui.LiveMonitorLayout? = null,
+) = LiveZoomChip(factor, locked, modifier, pinching, dimmed, onCycle, maximum, onDial, onDialEnd, opticalStops,
+    onDigitalCycle, dialFactor, presets, onPresetsChange, clearance, onDialOpenChange, layout, motionController = null)
+
+@Composable
+internal fun LiveZoomChip(
+    factor: Double, locked: Boolean, modifier: Modifier, pinching: Boolean, dimmed: Boolean,
+    onCycle: () -> Unit, maximum: Double, onDial: ((Double) -> Unit)?, onDialEnd: () -> Unit,
+    opticalStops: List<Double>, onDigitalCycle: (() -> Unit)?, dialFactor: Double,
+    presets: MonitorZoomPresets?, onPresetsChange: (MonitorZoomPresets) -> Unit, clearance: MonitorZoomClearance,
+    onDialOpenChange: (Boolean) -> Unit, layout: com.opencapture.monitorui.LiveMonitorLayout?,
+    motionController: TeachRepeatController?,
 ) {
     val haptics = LocalOperatorHaptics.current
     val interaction = remember { MutableInteractionSource() }
@@ -150,7 +161,7 @@ fun LiveZoomChip(
                     onSave = { index -> onPresetsChange(saved.save(current, index)) },
                     onRamp = { seconds -> onPresetsChange(saved.withRamp(seconds)) })
             },
-            driven = driven, clearance = clearance, layout = layout)
+            driven = driven, clearance = clearance, layout = layout, motionController = motionController)
     }
     val orientation = LocalConfiguration.current.orientation
     LaunchedEffect(locked, orientation) { dialOpen = false }

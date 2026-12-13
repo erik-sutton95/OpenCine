@@ -18,6 +18,7 @@
         private let openMode: (() -> Void)?
         private let pressSignal: Int
         private let blockedReason: String?
+        private var willConfirm: (() -> Void)?
         @State private var confirmOpen = false
         @State private var approved: MonitorControlModel.RecordEditor?
 
@@ -41,6 +42,13 @@
             self.openMode = openMode
             self.pressSignal = pressSignal
             self.blockedReason = blockedReason
+        }
+
+        /// Let the live surface retire input before the dialog covers its controls.
+        package func onRecordConfirmation(_ action: @escaping () -> Void) -> Self {
+            var button = self
+            button.willConfirm = action
+            return button
         }
 
         private var editor: MonitorControlModel.RecordEditor? {
@@ -124,8 +132,10 @@
             if photo {
                 takePhoto()
             } else if confirm {
+                guard let editor else { return }
+                willConfirm?()
                 approved = editor
-                confirmOpen = approved != nil
+                confirmOpen = true
             } else {
                 control.record(start: nil)
             }

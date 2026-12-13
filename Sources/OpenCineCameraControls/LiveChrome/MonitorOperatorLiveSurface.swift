@@ -682,6 +682,10 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 referenceOptions = false
             }
             .onChange(of: motionCovering) { _, covering in if covering { expanded = false } }
+            .onChange(of: admitted && !transient && assist.teleprompter?.editorRequested != true) { _, available in
+                // The inspector or sheet can block Stop without unmounting the live controls.
+                if !available { (host as? any TeachRepeatHost)?.teachController?.cancel() }
+            }
             // The dashboard replaces the picture: no popup or inspector survives entering it.
             .onChange(of: command) { _, command in
                 if command { dismiss(); assist.configureTool = nil; referenceOptions = false }
@@ -1080,7 +1084,11 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 else { MonitorCaptureButton(control: control, diameter: layout.record.width, enabled: admitted, busy: !recordEnabled,
                     confirm: facts.record.confirm, haptics: host.hapticsEnabled,
                     openMode: facts.record.openMode.map { action in { if admitted && recordEnabled { action() } } },
-                    pressSignal: recordPress, blockedReason: facts.record.blockedReason) }
+                    pressSignal: recordPress, blockedReason: facts.record.blockedReason)
+                    .onRecordConfirmation {
+                        (host as? any TeachRepeatHost)?.teachController?.prepareForRecordConfirmation()
+                    }
+                }
             }.modifier(ChromeEditableModifier<Host>(section: .railRecord, mode: editing))
         } display: {
             MonitorDisplayButton(selectedIndex: index, modeCount: modes.count,
