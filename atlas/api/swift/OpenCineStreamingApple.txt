@@ -98,6 +98,8 @@ static func StreamMicrophone.requestPermission() -> Swift.Bool
 struct RTMPVideoDecoder.Configuration: Equatable, Sendable
 struct RTMPVideoDecoder.Picture: Sendable
 struct StreamKeyStore: Sendable
+var CameraStreamRelay.listenFailure: Swift.String?
+var CameraStreamRelay.listeningPort: Swift.UInt16?
 var RTMPVideoDecoder.Configuration.codec: OpenCineStreaming.RTMPReceivedCodec
 var RTMPVideoDecoder.Configuration.height: Swift.Int
 var RTMPVideoDecoder.Configuration.nalLengthSize: Swift.Int
