@@ -28,6 +28,9 @@ class API:
     def __init__(self):
         self.issues = {"o/App": [issue()], "o/Future": [], "o/OpenCine": []}
         self.comments, self.labels, self.calls, self.denied = {}, {}, [], set()
+        # What GET /repos/<repo>/issues/<n> answers for an issue missing from the listing:
+        # an exception to raise or an issue to return (a followed transfer redirect).
+        self.probes = {}
         self.fail = None
         self.next_id = 1000
 
@@ -65,6 +68,10 @@ class API:
             key = repo, number
             if method == "GET": return page(self.comments.get(key, []))
             return self.comment(repo, number, payload["body"], BOT)
+        if method == "GET" and (repo, number) in self.probes:
+            outcome = self.probes[repo, number]
+            if isinstance(outcome, Exception): raise outcome
+            return copy.deepcopy(outcome)
         found = next(i for i in self.issues[repo] if i["number"] == number)
         if method == "PATCH":
             for key, value in payload.items():
@@ -772,6 +779,253 @@ class TwoWay(unittest.TestCase):
         self.assertTrue(any("index shard too large" in e["error"] for e in result["errors"]))
         after = {c["id"]: c["body"] for c in thread if c["id"] in before}
         self.assertEqual(after, before, "size failure must preserve every existing durable shard")
+
+
+DELETED = "SIMULATED This issue was deleted"
+
+
+class DeletedOriginal(unittest.TestCase):
+    """A tracked app issue that vanished from its repository's complete listing."""
+    setUp, run_sync, created = TwoWay.setUp, TwoWay.run_sync, TwoWay.created
+
+    def deleted_original(self, outcome):
+        """Pair app#12 (with a copied comment) and app#13, then drop #12 from the listing.
+
+        Its single-issue probe answers `outcome`; app#13 gets a pending title edit."""
+        self.api.issues["o/App"].append(issue(13, title="Second report"))
+        self.api.comment("o/App", 12, "Comment copied before the deletion")
+        self.created()
+        trackers = {linked.parse_link(t["body"], registry())["number"]: t for t in self.api.issues["o/OpenCine"]}
+        self.api.issues["o/App"] = [i for i in self.api.issues["o/App"] if i["number"] != 12]
+        self.api.comments.pop(("o/App", 12))
+        self.api.probes["o/App", 12] = outcome
+        self.api.issues["o/App"][0]["title"] = "Second report edited"
+        return trackers
+
+    def test_explicit_410_deletion_tombstones_tracker_and_other_pairs_reconcile(self):
+        trackers = self.deleted_original(linked.SyncError(DELETED, status=410, deleted=True))
+        tracker = trackers[12]
+        report, thread = sync.report_body(tracker["body"]), copy.deepcopy(self.api.comments["o/OpenCine", tracker["number"]])
+        result = self.run_sync()
+        self.assertTrue(result["complete"], result)
+        self.assertEqual(result["tombstones"], [{"source": "app#12", "origin": "https://github.com/o/App/issues/12",
+                                                 "tracker": tracker["html_url"], "reason": "origin_deleted"}])
+        self.assertEqual(result["counts"]["tombstone"], 1)
+        state = sync._one_json(tracker["body"], sync.ROOT_PREFIX)
+        self.assertEqual(state["deleted"], "origin_deleted")
+        self.assertTrue(state["shards"], "the comment index stays referenced")
+        self.assertIn("Logical deletion: origin_deleted; last content retained.", tracker["body"])
+        self.assertEqual(sync.report_body(tracker["body"]), report)
+        self.assertEqual(linked.parse_link(tracker["body"], registry())["number"], 12)
+        self.assertEqual((tracker["title"], tracker["state"]), ("[app#12] Feed freezes", "open"))
+        self.assertEqual(self.api.comments["o/OpenCine", tracker["number"]], thread,
+                         "copied comments and index shards keep their text")
+        self.assertEqual(trackers[13]["title"], "[app#13] Second report edited")
+        self.assertFalse([c for c in self.api.writes if c[0] == "DELETE" or "/o/App/issues/12" in c[1]])
+        # Settled: later runs probe again, write nothing and report no new tombstone.
+        count = len(self.api.writes)
+        for full in (False, True):
+            again = self.run_sync(full=full)
+            self.assertTrue(again["complete"], again)
+            self.assertEqual(again["tombstones"], [])
+        self.assertEqual(len(self.api.writes), count)
+
+    def test_dry_run_plans_the_tombstone_and_writes_nothing(self):
+        trackers = self.deleted_original(linked.SyncError(DELETED, status=410, deleted=True))
+        body, count = trackers[12]["body"], len(self.api.writes)
+        result = self.run_sync(False)
+        self.assertTrue(result["complete"], result)
+        self.assertEqual(len(self.api.writes), count)
+        self.assertEqual(trackers[12]["body"], body)
+        self.assertEqual(trackers[13]["title"], "[app#13] Second report")
+        self.assertEqual([t["source"] for t in result["tombstones"]], ["app#12"])
+        planned = [a for a in result["actions"] if a["action"] == "tombstone"]
+        self.assertEqual([(a["source"], a["method"], a["path"]) for a in planned],
+                         [("app#12", "PATCH", f"/repos/o/OpenCine/issues/{trackers[12]['number']}")])
+        self.assertIn('"deleted":"origin_deleted"', planned[0]["payload"]["body"])
+        self.assertTrue(any(a["action"] == "update" and a["source"] == "app#13" for a in result["actions"]))
+
+    def test_missing_original_blocks_unless_github_says_it_was_deleted(self):
+        outcomes = {
+            "404 visibility or permission": linked.SyncError("SIMULATED Not Found", status=404),
+            "301 transfer reported": linked.SyncError("SIMULATED Moved Permanently", status=301),
+            "transfer redirect followed": issue(5, "o/Elsewhere"),
+            "410 issues disabled": linked.SyncError("SIMULATED Issues are disabled", status=410),
+            "other status": linked.SyncError("SIMULATED Service Unavailable", status=503),
+            "request error or timeout": linked.SyncError("SIMULATED gh unavailable or timed out"),
+            "still readable": issue(12),
+        }
+        for name, outcome in outcomes.items():
+            with self.subTest(name):
+                self.api = API()
+                trackers = self.deleted_original(outcome)
+                body, count = trackers[12]["body"], len(self.api.writes)
+                result = self.run_sync()
+                self.assertFalse(result["complete"], result)
+                self.assertEqual(result["errors"], [{"error": "a tracked original is missing; "
+                                                     "deletion/transfer/visibility needs review (app#12)"}])
+                self.assertEqual((result["tombstones"], len(self.api.writes)), ([], count))
+                self.assertEqual(trackers[12]["body"], body)
+                self.assertEqual(trackers[13]["title"], "[app#13] Second report")
+
+    def test_recorded_deletion_never_resumes_a_pair_whose_original_reappears(self):
+        trackers = self.deleted_original(linked.SyncError(DELETED, status=410, deleted=True))
+        self.assertTrue(self.run_sync()["complete"])
+        del self.api.probes["o/App", 12]
+        self.api.issues["o/App"].append(issue(12, title="Reappeared"))
+        count = len(self.api.writes)
+        for full in (False, True):
+            result = self.run_sync(full=full)
+            self.assertFalse(result["complete"], result)
+            self.assertEqual([e["source"] for e in result["errors"]], ["app#12"])
+            self.assertIn("readable again", result["errors"][0]["error"])
+        self.assertEqual(len(self.api.writes), count)
+        self.assertEqual(trackers[12]["title"], "[app#12] Feed freezes")
+
+    def test_invalid_tracker_state_blocks_the_tombstone_before_any_write(self):
+        trackers = self.deleted_original(linked.SyncError(DELETED, status=410, deleted=True))
+        thread = self.api.comments["o/OpenCine", trackers[12]["number"]]
+        thread[:] = [c for c in thread if sync.STATE_PREFIX not in c["body"]]
+        body, count = trackers[12]["body"], len(self.api.writes)
+        result = self.run_sync()
+        self.assertFalse(result["complete"], result)
+        self.assertEqual([e["source"] for e in result["errors"]], ["app#12"])
+        self.assertEqual((result["tombstones"], trackers[12]["body"]), ([], body))
+        self.assertEqual(trackers[13]["title"], "[app#13] Second report edited")
+        self.assertEqual([c[2] for c in self.api.writes[count:] if "/issues/%d" % trackers[12]["number"] in c[1]], [])
+
+
+
+SENTINEL = "SIMULATED oversize report text"
+
+
+def oversize(seed="first"):
+    """A real-sized original (GitHub allows 65,536) whose copy plus provenance cannot fit."""
+    text = f"{SENTINEL} {seed}\n" + ("Log line with <tags> & \"quotes\" @someone\n" * 2000)
+    return text[:65531]
+
+
+class OversizeComment(unittest.TestCase):
+    """A comment too long to copy with its provenance is mirrored as a link carrier."""
+    setUp, run_sync, created = TwoWay.setUp, TwoWay.run_sync, TwoWay.created
+
+    def carriers(self, repo, number):
+        return [c for c in self.api.comments.get((repo, number), []) if sync.COMMENT_PREFIX in c["body"]]
+
+    def record(self, number, origin):
+        thread = self.api.comments["o/OpenCine", number]
+        entries = [e for c in thread if sync.STATE_PREFIX in c["body"]
+                   for e in sync._one_json(c["body"], sync.STATE_PREFIX)["entries"]]
+        return next(e for e in entries if e["origin"]["url"] == origin["html_url"])
+
+    def assert_link(self, carrier, origin, text):
+        marker = sync._one_json(carrier["body"], sync.COMMENT_PREFIX)
+        self.assertIs(marker.get("too_long"), True)
+        self.assertEqual(marker["base"], sync.digest(text))
+        self.assertIn(f"Originally by `{origin['user']['login']}`: {origin['html_url']}", carrier["body"])
+        self.assertIn("This comment is too long to copy here", carrier["body"])
+        self.assertTrue(carrier["body"].endswith(origin["html_url"]))
+        self.assertNotIn(SENTINEL, carrier["body"])
+        self.assertNotIn("<pre>", carrier["body"])
+        self.assertLess(len(carrier["body"]), 1000)
+
+    def test_oversize_app_comment_becomes_link_carrier_once_and_normal_comments_copy(self):
+        normal = self.api.comment("o/App", 12, "Normal size comment <kept> @operator")
+        huge = self.api.comment("o/App", 12, oversize())
+        tracker = self.created()
+        copies = self.carriers("o/OpenCine", tracker["number"])
+        self.assertEqual(len(copies), 2)
+        plain = next(c for c in copies if normal["html_url"] in c["body"])
+        self.assertEqual(sync.comment_body(plain["body"]), normal["body"])
+        self.assertNotIn("too_long", sync._one_json(plain["body"], sync.COMMENT_PREFIX))
+        self.assert_link(next(c for c in copies if huge["html_url"] in c["body"]), huge, oversize())
+        record = self.record(tracker["number"], huge)
+        self.assertEqual((record["too_long"], record["last_body"], record["base"]), (True, "", sync.digest(oversize())))
+        self.assertNotIn("too_long", self.record(tracker["number"], normal))
+        self.assertEqual(self.api.comments["o/App", 12][1]["body"], oversize(), "the original is never touched")
+        count = len(self.api.writes)
+        for full in (False, True):
+            self.assertTrue(self.run_sync(full=full)["complete"])
+        self.assertEqual(len(self.api.writes), count, "a recognised link carrier is not posted again")
+        self.assertEqual(len(self.carriers("o/OpenCine", tracker["number"])), 2)
+
+    def test_oversize_tracker_comment_becomes_link_carrier_on_the_app_issue(self):
+        tracker = self.created()
+        huge = self.api.comment("o/OpenCine", tracker["number"], oversize("central"), "maintainer")
+        self.assertTrue(self.run_sync()["complete"])
+        copies = self.carriers("o/App", 12)
+        self.assertEqual(len(copies), 1)
+        self.assert_link(copies[0], huge, oversize("central"))
+        count = len(self.api.writes)
+        self.assertTrue(self.run_sync()["complete"])
+        self.assertEqual(len(self.api.writes), count)
+
+    def test_link_carrier_follows_original_edits_only(self):
+        huge = self.api.comment("o/App", 12, oversize())
+        tracker = self.created()
+        original = self.api.comments["o/App", 12][0]
+        link = self.carriers("o/OpenCine", tracker["number"])[0]
+        # Wording edits on the link carrier are not synchronized back and write nothing.
+        link["body"] += "\nOperator remark on the link"
+        count = len(self.api.writes)
+        self.assertTrue(self.run_sync()["complete"])
+        self.assertEqual((original["body"], len(self.api.writes)), (oversize(), count))
+        # An original edited but still too long refreshes the link and its fingerprint.
+        original["body"] = oversize("second")
+        self.assertTrue(self.run_sync()["complete"])
+        self.assert_link(link, huge, oversize("second"))
+        # Once it fits, the carrier becomes an ordinary copy and two-way edits resume.
+        original["body"] = "Now short enough to copy"
+        self.assertTrue(self.run_sync()["complete"])
+        self.assertEqual(sync.comment_body(link["body"]), "Now short enough to copy")
+        record = self.record(tracker["number"], huge)
+        self.assertNotIn("too_long", record)
+        self.assertEqual(record["last_body"], "Now short enough to copy")
+        link["body"] = sync.replace_comment_body(link["body"], "Edited through the copy")
+        self.assertTrue(self.run_sync()["complete"])
+        self.assertEqual(original["body"], "Edited through the copy")
+        # Growing past the limit again turns it back into a link carrier.
+        original["body"] = oversize("third")
+        self.assertTrue(self.run_sync()["complete"])
+        self.assert_link(link, huge, oversize("third"))
+        self.assertEqual(len(self.carriers("o/OpenCine", tracker["number"])), 1)
+
+    def test_deleted_oversize_original_marks_link_carrier_without_text(self):
+        huge = self.api.comment("o/App", 12, oversize())
+        tracker = self.created()
+        self.api.comments["o/App", 12].clear()
+        result = self.run_sync()
+        self.assertTrue(result["complete"], result)
+        self.assertEqual([t["reason"] for t in result["tombstones"]], ["origin_deleted"])
+        link = self.carriers("o/OpenCine", tracker["number"])[0]
+        self.assertIn("Logical deletion: origin_deleted; its text was too long to copy", link["body"])
+        self.assertEqual(sync._one_json(link["body"], sync.COMMENT_PREFIX)["deleted"], "origin_deleted")
+        self.assertIn(huge["html_url"], link["body"])
+        self.assertNotIn(SENTINEL, link["body"])
+
+    def test_dry_run_plans_the_link_carrier_and_writes_nothing(self):
+        tracker = self.created()
+        huge = self.api.comment("o/App", 12, oversize())
+        count = len(self.api.writes)
+        result = self.run_sync(False)
+        self.assertTrue(result["complete"], result)
+        self.assertEqual(len(self.api.writes), count)
+        planned = [a for a in result["actions"] if a["action"] == "comment-create"]
+        self.assertEqual([a["path"] for a in planned], [f"/repos/o/OpenCine/issues/{tracker['number']}/comments"])
+        self.assertIn(huge["html_url"], planned[0]["payload"]["body"])
+        self.assertIn('"too_long":true', planned[0]["payload"]["body"])
+        self.assertNotIn(SENTINEL, planned[0]["payload"]["body"])
+
+    def test_copy_that_fits_but_whose_index_record_does_not_stays_a_hard_error(self):
+        tracker = self.created()
+        # 20,000 emoji fit a copy, but escaped JSON makes the index record too large.
+        self.api.comment("o/App", 12, chr(0x1F4A1) * 20000)
+        count = len(self.api.writes)
+        result = self.run_sync()
+        self.assertFalse(result["complete"], result)
+        self.assertIn("comment index shard too large", json.dumps(result["errors"]))
+        self.assertEqual(len(self.api.writes), count)
+        self.assertEqual(self.carriers("o/OpenCine", tracker["number"]), [])
 
 
 if __name__ == "__main__":

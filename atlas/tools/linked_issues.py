@@ -21,14 +21,20 @@ BEGIN = PREFIX + "begin -->"
 END = PREFIX + "end -->"
 MARKER = re.compile(r"<!-- atlas-linked-issue:(\{[^\n]*\}) -->")
 REPO = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?\Z")
+DELETED_ISSUE = "This issue was deleted"  # GitHub's HTTP 410 message for a deleted issue
 
 
 class SyncError(RuntimeError):
-    """Incomplete or ambiguous inventory, never permission to infer closure or create."""
+    """Incomplete or ambiguous inventory, never permission to infer closure or create.
 
-    def __init__(self, message, status=None):
+    `deleted` is true only for GitHub's explicit HTTP 410 "This issue was deleted" answer;
+    other 410s (issues disabled) and every other failure leave it false.
+    """
+
+    def __init__(self, message, status=None, deleted=False):
         super().__init__(message)
         self.status = status
+        self.deleted = deleted
 
 
 def github_repo(m):
@@ -190,9 +196,16 @@ class GitHubAPI:
             raise SyncError(f"GitHub {method} {path}: gh unavailable or timed out; no automatic retry") from None
         if response.returncode:
             status = re.search(r"HTTP [0-9]{3}", response.stderr)
-            # Do not echo API errors, credentials or user content from stderr.
+            code = int(status[0][-3:]) if status else None
+            # Do not echo API errors, credentials or user content from stderr. Only the
+            # exact deletion message is kept, as a flag: a 410 also means issues disabled.
+            try:
+                error = json.loads(response.stdout) if code == 410 else None
+            except ValueError:
+                error = None
+            deleted = isinstance(error, dict) and error.get("message") == DELETED_ISSUE
             raise SyncError(f"GitHub {method} {path}: {status[0] if status else 'request failed'}; no automatic retry",
-                            status=int(status[0][-3:]) if status else None)
+                            status=code, deleted=deleted)
         try:
             return json.loads(response.stdout) if response.stdout.strip() else None
         except ValueError:
@@ -252,4 +265,8 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Run the importable module, not this __main__ copy: issue_sync imports linked_issues,
+    # and a second SyncError class raised by this copy's GitHubAPI would escape every
+    # `except linked.SyncError` there (per-pair isolation, 404 eligibility, 410 deletion).
+    import linked_issues
+    sys.exit(linked_issues.main())
