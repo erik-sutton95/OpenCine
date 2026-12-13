@@ -105,9 +105,12 @@ def _base(values):
 
 def _validate_base(state):
     if not isinstance(state, dict) or not {"version", "base", "shards"} <= set(state) \
-            or not set(state) <= {"version", "base", "shards", "poll"} or state["version"] != 1 \
+            or not set(state) <= {"version", "base", "shards", "poll", "deleted"} or state["version"] != 1 \
             or not isinstance(state["base"], dict) or set(state["base"]) != set(FIELDS) or not isinstance(state["shards"], list):
         raise linked.SyncError("unsupported durable issue state schema")
+    # The same tombstone value a comment index record carries when its original is gone.
+    if "deleted" in state and state["deleted"] != "origin_deleted":
+        raise linked.SyncError("invalid tracker deletion state")
     for field in FIELDS:
         value = state["base"][field]
         if field in {"labels", "assignees"}:
@@ -133,6 +136,11 @@ def _validate_base(state):
 def _render(app, number, values, state, reg, old=None):
     source = dict(values, number=number)
     block = linked.managed_block(app, dict(source, body=""), reg)
+    if state.get("deleted"):
+        # Same wording as a logically deleted comment copy (see Runner._carrier).
+        line = f"Source state: {values['state']}\n"
+        block = block.replace(line, line + "Logical deletion: " + state["deleted"] + "; last content retained."
+                              " The original app issue was deleted; nothing synchronizes any more.\n", 1)
     block = replace_report(block, values["body"])
     block = block.replace(linked.BEGIN + "\n", linked.BEGIN + "\n" + ROOT_PREFIX + _json(state) + " -->\n", 1)
     if old:
@@ -242,13 +250,13 @@ class Runner:
             self.write("label-create", pair, "POST", f"/repos/{repo}/labels", payload)
             self.labels[repo][name] = definition
 
-    def issue_patch(self, repo, snapshot, payload, pair, central=False, app=None):
+    def issue_patch(self, repo, snapshot, payload, pair, central=False, app=None, action="update"):
         if not payload: return snapshot
         if self.execute:
             current = self.api.request("GET", f"/repos/{repo}/issues/{snapshot['number']}")
             if any(current.get(key) != snapshot.get(key) for key in ("title", "body", "state", "labels", "assignees")):
                 raise linked.SyncError(f"{pair}: issue changed after planning; preserve both and replan")
-        value = self.write("update", pair, "PATCH", f"/repos/{repo}/issues/{snapshot['number']}", payload)
+        value = self.write(action, pair, "PATCH", f"/repos/{repo}/issues/{snapshot['number']}", payload)
         if self.execute:
             # GitHub may silently ignore ineligible assignments: verify actual fields.
             value = self.api.request("GET", f"/repos/{repo}/issues/{snapshot['number']}")
@@ -481,6 +489,32 @@ class Runner:
         if not self.execute: return state["shards"]
         return self._save_index(tracker, owned, entries, pair)
 
+    def original_gone(self, app, number):
+        """True only for GitHub's explicit HTTP 410 "This issue was deleted" answer.
+
+        A 404 (visibility or permission), a followed or reported redirect (transfer), a
+        readable issue, any other status and any request failure prove nothing.
+        """
+        try:
+            self.api.request("GET", f"/repos/{self.apps[app]}/issues/{number}")
+        except linked.SyncError as exc:
+            return getattr(exc, "status", None) == 410 and getattr(exc, "deleted", False) is True
+        return False
+
+    def original_deleted(self, app, number, tracker):
+        """Mark the surviving tracker as logically deleted, like a comment copy whose
+        original is gone: same tombstone value, last text retained, no DELETE."""
+        pair = f"{app}#{number}"
+        state = _validate_base(_one_json(tracker["body"], ROOT_PREFIX))
+        if state.get("deleted"): return
+        # Validate every persisted record before the write, exactly as pair() does.
+        self._index(tracker, state, pair, {self.apps[app]: number, self.central: tracker["number"]})
+        marked = dict(state, deleted="origin_deleted")
+        body = _render(app, number, _values(tracker, True, app, self.reg), marked, self.reg, tracker["body"])
+        self.issue_patch(self.central, tracker, {"body": body}, pair, True, app, action="tombstone")
+        self.result["tombstones"].append({"source": pair, "origin": linked.source_identity(app, number, self.reg)["url"],
+                                          "tracker": tracker["html_url"], "reason": marked["deleted"]})
+
     def pair(self, app, source, tracker):
         pair = f"{app}#{source['number']}"
         conflicts_before = len(self.result["conflicts"])
@@ -511,6 +545,8 @@ class Runner:
                 raise linked.SyncError("created tracker authority/identity not confirmed; fresh inventory required")
             self.threads[self.central, tracker["number"]] = []
         state = _validate_base(_one_json(tracker["body"], ROOT_PREFIX))
+        if state.get("deleted"):
+            raise linked.SyncError("original recorded as deleted is readable again; review the pair, nothing synchronized")
         # Validate every persisted record before field, label, index or carrier
         # writes. A prepared record is never permission to repair its binding.
         self._index(tracker, state, pair, {source_repo: source["number"], self.central: tracker["number"]})
@@ -581,6 +617,15 @@ def _mirrors(central, reg, bot_login):
     return mirrors
 
 
+def _recorded_deleted(tracker):
+    """A confirmed earlier run already tombstoned this tracker. Invalid durable state is
+    left to Runner.original_deleted, which refuses it explicitly."""
+    try:
+        return "deleted" in _validate_base(_one_json(tracker["body"], ROOT_PREFIX))
+    except (linked.SyncError, ValueError, KeyError, TypeError):
+        return False
+
+
 def reconcile(reg, api, execute=False, bot_login="opencine-atlas-sync[bot]", full=False, allow_backfill=False):
     result = {"version": 2, "mode": "execute" if execute else "dry-run", "complete": False,
               "actions": [], "applied": [], "errors": [], "conflicts": [], "tombstones": [], "counts": {}, "uncertain": None}
@@ -595,7 +640,14 @@ def reconcile(reg, api, execute=False, bot_login="opencine-atlas-sync[bot]", ful
             items = linked.inventory(api, repo)
             result["inventory"]["sources"][app] = len(items)
             for item in items: sources[app, item["number"]] = item
-        if set(mirrors) - set(sources): raise linked.SyncError("a tracked original is missing; deletion/transfer/visibility needs review")
+        # A tracked original absent from a complete listing is probed on its own. Only an
+        # explicit 410 deletion tombstones its pair; anything else still blocks the run.
+        deleted = []
+        for app, number in sorted(set(mirrors) - set(sources)):
+            if not runner.original_gone(app, number):
+                raise linked.SyncError(f"a tracked original is missing; deletion/transfer/visibility needs review ({app}#{number})")
+            if not _recorded_deleted(mirrors[app, number]):
+                deleted.append((app, number, mirrors[app, number]))
         pairs = [(app, item, mirrors.get((app, number))) for (app, number), item in sorted(sources.items())
                  if (app, number) in mirrors or item["state"] == "open"]
         # A successful read is not proof of absence: GitHub can serve a well-formed but
@@ -612,7 +664,7 @@ def reconcile(reg, api, execute=False, bot_login="opencine-atlas-sync[bot]", ful
             if tracker is None: return False
             try:
                 state = _validate_base(_one_json(tracker["body"], ROOT_PREFIX))
-                return _fields_match_base(_values(source), state["base"]) \
+                return "deleted" not in state and _fields_match_base(_values(source), state["base"]) \
                     and _fields_match_base(_values(tracker, True, app, reg), state["base"]) \
                     and _poll_unchanged(state, source, tracker)
             except (linked.SyncError, ValueError, KeyError, TypeError):
@@ -626,17 +678,21 @@ def reconcile(reg, api, execute=False, bot_login="opencine-atlas-sync[bot]", ful
         for app, source, tracker in pairs:
             runner.threads[runner.apps[app], source["number"]] = _comments(api, runner.apps[app], source["number"])
             if tracker: runner.threads[runner.central, tracker["number"]] = _comments(api, runner.central, tracker["number"])
+        for _, _, tracker in deleted:
+            runner.threads[runner.central, tracker["number"]] = _comments(api, runner.central, tracker["number"])
         if execute and creates:
             # Creation trusts absence, so confirm it with a second complete read that
             # must name exactly the same authenticated trackers.
             again = _mirrors(linked.inventory(api, runner.central), reg, bot_login)
             if {k: v["number"] for k, v in again.items()} != {k: v["number"] for k, v in mirrors.items()}:
                 raise linked.SyncError("central inventory changed between reads; no tracker created, run a fresh plan")
-        for app, source, tracker in pairs:
+        steps = [(f"{app}#{number}", runner.original_deleted, (app, number, tracker)) for app, number, tracker in deleted]
+        steps += [(f"{app}#{source['number']}", runner.pair, (app, source, tracker)) for app, source, tracker in pairs]
+        for name, step, args in steps:
             try:
-                runner.pair(app, source, tracker)
+                step(*args)
             except (linked.SyncError, OSError, ValueError, KeyError, TypeError) as exc:
-                result["errors"].append({"source": f"{app}#{source['number']}", "error": str(exc)})
+                result["errors"].append({"source": name, "error": str(exc)})
                 if result["uncertain"]: break
         result["complete"] = not result["errors"] and not result["conflicts"]
     except (linked.SyncError, OSError, ValueError, KeyError, TypeError) as exc:

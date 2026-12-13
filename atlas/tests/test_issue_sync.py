@@ -28,6 +28,9 @@ class API:
     def __init__(self):
         self.issues = {"o/App": [issue()], "o/Future": [], "o/OpenCine": []}
         self.comments, self.labels, self.calls, self.denied = {}, {}, [], set()
+        # What GET /repos/<repo>/issues/<n> answers for an issue missing from the listing:
+        # an exception to raise or an issue to return (a followed transfer redirect).
+        self.probes = {}
         self.fail = None
         self.next_id = 1000
 
@@ -65,6 +68,10 @@ class API:
             key = repo, number
             if method == "GET": return page(self.comments.get(key, []))
             return self.comment(repo, number, payload["body"], BOT)
+        if method == "GET" and (repo, number) in self.probes:
+            outcome = self.probes[repo, number]
+            if isinstance(outcome, Exception): raise outcome
+            return copy.deepcopy(outcome)
         found = next(i for i in self.issues[repo] if i["number"] == number)
         if method == "PATCH":
             for key, value in payload.items():
@@ -772,6 +779,120 @@ class TwoWay(unittest.TestCase):
         self.assertTrue(any("index shard too large" in e["error"] for e in result["errors"]))
         after = {c["id"]: c["body"] for c in thread if c["id"] in before}
         self.assertEqual(after, before, "size failure must preserve every existing durable shard")
+
+
+DELETED = "SIMULATED This issue was deleted"
+
+
+class DeletedOriginal(unittest.TestCase):
+    """A tracked app issue that vanished from its repository's complete listing."""
+    setUp, run_sync, created = TwoWay.setUp, TwoWay.run_sync, TwoWay.created
+
+    def deleted_original(self, outcome):
+        """Pair app#12 (with a copied comment) and app#13, then drop #12 from the listing.
+
+        Its single-issue probe answers `outcome`; app#13 gets a pending title edit."""
+        self.api.issues["o/App"].append(issue(13, title="Second report"))
+        self.api.comment("o/App", 12, "Comment copied before the deletion")
+        self.created()
+        trackers = {linked.parse_link(t["body"], registry())["number"]: t for t in self.api.issues["o/OpenCine"]}
+        self.api.issues["o/App"] = [i for i in self.api.issues["o/App"] if i["number"] != 12]
+        self.api.comments.pop(("o/App", 12))
+        self.api.probes["o/App", 12] = outcome
+        self.api.issues["o/App"][0]["title"] = "Second report edited"
+        return trackers
+
+    def test_explicit_410_deletion_tombstones_tracker_and_other_pairs_reconcile(self):
+        trackers = self.deleted_original(linked.SyncError(DELETED, status=410, deleted=True))
+        tracker = trackers[12]
+        report, thread = sync.report_body(tracker["body"]), copy.deepcopy(self.api.comments["o/OpenCine", tracker["number"]])
+        result = self.run_sync()
+        self.assertTrue(result["complete"], result)
+        self.assertEqual(result["tombstones"], [{"source": "app#12", "origin": "https://github.com/o/App/issues/12",
+                                                 "tracker": tracker["html_url"], "reason": "origin_deleted"}])
+        self.assertEqual(result["counts"]["tombstone"], 1)
+        state = sync._one_json(tracker["body"], sync.ROOT_PREFIX)
+        self.assertEqual(state["deleted"], "origin_deleted")
+        self.assertTrue(state["shards"], "the comment index stays referenced")
+        self.assertIn("Logical deletion: origin_deleted; last content retained.", tracker["body"])
+        self.assertEqual(sync.report_body(tracker["body"]), report)
+        self.assertEqual(linked.parse_link(tracker["body"], registry())["number"], 12)
+        self.assertEqual((tracker["title"], tracker["state"]), ("[app#12] Feed freezes", "open"))
+        self.assertEqual(self.api.comments["o/OpenCine", tracker["number"]], thread,
+                         "copied comments and index shards keep their text")
+        self.assertEqual(trackers[13]["title"], "[app#13] Second report edited")
+        self.assertFalse([c for c in self.api.writes if c[0] == "DELETE" or "/o/App/issues/12" in c[1]])
+        # Settled: later runs probe again, write nothing and report no new tombstone.
+        count = len(self.api.writes)
+        for full in (False, True):
+            again = self.run_sync(full=full)
+            self.assertTrue(again["complete"], again)
+            self.assertEqual(again["tombstones"], [])
+        self.assertEqual(len(self.api.writes), count)
+
+    def test_dry_run_plans_the_tombstone_and_writes_nothing(self):
+        trackers = self.deleted_original(linked.SyncError(DELETED, status=410, deleted=True))
+        body, count = trackers[12]["body"], len(self.api.writes)
+        result = self.run_sync(False)
+        self.assertTrue(result["complete"], result)
+        self.assertEqual(len(self.api.writes), count)
+        self.assertEqual(trackers[12]["body"], body)
+        self.assertEqual(trackers[13]["title"], "[app#13] Second report")
+        self.assertEqual([t["source"] for t in result["tombstones"]], ["app#12"])
+        planned = [a for a in result["actions"] if a["action"] == "tombstone"]
+        self.assertEqual([(a["source"], a["method"], a["path"]) for a in planned],
+                         [("app#12", "PATCH", f"/repos/o/OpenCine/issues/{trackers[12]['number']}")])
+        self.assertIn('"deleted":"origin_deleted"', planned[0]["payload"]["body"])
+        self.assertTrue(any(a["action"] == "update" and a["source"] == "app#13" for a in result["actions"]))
+
+    def test_missing_original_blocks_unless_github_says_it_was_deleted(self):
+        outcomes = {
+            "404 visibility or permission": linked.SyncError("SIMULATED Not Found", status=404),
+            "301 transfer reported": linked.SyncError("SIMULATED Moved Permanently", status=301),
+            "transfer redirect followed": issue(5, "o/Elsewhere"),
+            "410 issues disabled": linked.SyncError("SIMULATED Issues are disabled", status=410),
+            "other status": linked.SyncError("SIMULATED Service Unavailable", status=503),
+            "request error or timeout": linked.SyncError("SIMULATED gh unavailable or timed out"),
+            "still readable": issue(12),
+        }
+        for name, outcome in outcomes.items():
+            with self.subTest(name):
+                self.api = API()
+                trackers = self.deleted_original(outcome)
+                body, count = trackers[12]["body"], len(self.api.writes)
+                result = self.run_sync()
+                self.assertFalse(result["complete"], result)
+                self.assertEqual(result["errors"], [{"error": "a tracked original is missing; "
+                                                     "deletion/transfer/visibility needs review (app#12)"}])
+                self.assertEqual((result["tombstones"], len(self.api.writes)), ([], count))
+                self.assertEqual(trackers[12]["body"], body)
+                self.assertEqual(trackers[13]["title"], "[app#13] Second report")
+
+    def test_recorded_deletion_never_resumes_a_pair_whose_original_reappears(self):
+        trackers = self.deleted_original(linked.SyncError(DELETED, status=410, deleted=True))
+        self.assertTrue(self.run_sync()["complete"])
+        del self.api.probes["o/App", 12]
+        self.api.issues["o/App"].append(issue(12, title="Reappeared"))
+        count = len(self.api.writes)
+        for full in (False, True):
+            result = self.run_sync(full=full)
+            self.assertFalse(result["complete"], result)
+            self.assertEqual([e["source"] for e in result["errors"]], ["app#12"])
+            self.assertIn("readable again", result["errors"][0]["error"])
+        self.assertEqual(len(self.api.writes), count)
+        self.assertEqual(trackers[12]["title"], "[app#12] Feed freezes")
+
+    def test_invalid_tracker_state_blocks_the_tombstone_before_any_write(self):
+        trackers = self.deleted_original(linked.SyncError(DELETED, status=410, deleted=True))
+        thread = self.api.comments["o/OpenCine", trackers[12]["number"]]
+        thread[:] = [c for c in thread if sync.STATE_PREFIX not in c["body"]]
+        body, count = trackers[12]["body"], len(self.api.writes)
+        result = self.run_sync()
+        self.assertFalse(result["complete"], result)
+        self.assertEqual([e["source"] for e in result["errors"]], ["app#12"])
+        self.assertEqual((result["tombstones"], trackers[12]["body"]), ([], body))
+        self.assertEqual(trackers[13]["title"], "[app#13] Second report edited")
+        self.assertEqual([c[2] for c in self.api.writes[count:] if "/issues/%d" % trackers[12]["number"] in c[1]], [])
 
 
 if __name__ == "__main__":

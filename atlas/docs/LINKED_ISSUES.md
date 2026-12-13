@@ -45,6 +45,18 @@ state, not operator comments to mirror or manually remove.
 Every durable record's origin, peer binding, fingerprint, content type and pending/deletion
 state are validated before any field, index or carrier write; invalid records require review.
 
+An app issue follows the same rule. A tracked original missing from a complete listing is
+read on its own, and only GitHub's explicit HTTP 410 "This issue was deleted" answer counts
+as deletion. The tracker is then marked logically deleted (`origin_deleted` in its managed
+metadata, the value a comment record uses), keeps its title, report, state, operator notes,
+copied comments and index, and is listed under `tombstones`; that pair never synchronizes
+again while other pairs continue. The mark is the ordinary confirmed tracker body write:
+planned in a dry run, applied only with `--execute`. A 404 (visibility or permission), a
+transfer redirect, a 410 for disabled issues, any other status, a still readable issue or a
+failed request blocks the run as "a tracked original is missing", naming the pair. A marked
+original that becomes readable again blocks its pair for review. The tracker stays open;
+closing a marked tracker by hand changes nothing else.
+
 Existing records retain their shard membership, including tombstones whose two endpoints
 are gone. New records append without moving existing history; all prospective shard sizes
 are checked before any index object is written, and writes are read back before checkpoint.
