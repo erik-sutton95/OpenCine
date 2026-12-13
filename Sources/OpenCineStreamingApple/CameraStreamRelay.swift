@@ -24,10 +24,21 @@ public final class CameraStreamRelay: @unchecked Sendable {
     private let video: RTMPVideoDecoder
     private let audio: RTMPAudioDecoder
     // Touched on the receiver's queue, except `pictureSeen` (under `lock`, VideoToolbox's thread).
+    // The listener fields are read from any thread, so they are under `lock` too.
     private let lock = NSLock()
     private var publishing = false
     private var pictureSeen = false
+    private var boundPort: UInt16?
+    private var failure: String?
 
+    /// The port the listener is bound to once `.listening` is reported, otherwise nil. With
+    /// `port: 0` the system picks a free port, and this is how a caller learns which.
+    public var listeningPort: UInt16? { lock.withLock { boundPort } }
+    /// The Network framework's reason for the last `.listenFailed` (for example "Address already
+    /// in use"), for diagnostics. Nil once the listener is ready.
+    public var listenFailure: String? { lock.withLock { failure } }
+
+    /// `port` 0 asks the system for any free port; read it from `listeningPort` once listening.
     public init(
         port: UInt16 = 1935, token: StreamReceiverToken, video: @escaping @Sendable (CVPixelBuffer) -> Void,
         audio: @escaping @Sendable (AVAudioPCMBuffer) -> Void, events: @escaping @Sendable (Event) -> Void
@@ -60,8 +71,18 @@ public final class CameraStreamRelay: @unchecked Sendable {
 
     private func handle(_ event: RTMPLocalReceiver.Event, events: @Sendable (Event) -> Void) {
         switch event {
-        case .listening: events(.listening)
-        case .listenFailed: events(.listenFailed)
+        case .listening(let port):
+            lock.withLock {
+                boundPort = port
+                failure = nil
+            }
+            events(.listening)
+        case .listenFailed(let reason):
+            lock.withLock {
+                boundPort = nil
+                failure = reason
+            }
+            events(.listenFailed)
         case .publisherConnected: break
         case .publisherDisconnected:
             let was = lock.withLock { () -> Bool in
