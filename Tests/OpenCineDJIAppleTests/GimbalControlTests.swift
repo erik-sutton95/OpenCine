@@ -97,6 +97,9 @@ struct DJIAppleGimbalControlTests {
         func gimbalLog(_ line: String) { log.append(line) }
         func gimbalPoseDidSync(viewFlip: Bool) { syncedViewFlips.append(viewFlip) }
         func retireZoomForProgrammedMove() -> Bool { true }
+        var phoneSteeringOrTeaching = false
+        var repeatArmed = false
+        func cancelTeachRepeat() { repeatArmed = false }
 
         /// A captured `0x04/0x05` push (2026-09-12 reliability logs).
         func attitude() {
@@ -108,15 +111,15 @@ struct DJIAppleGimbalControlTests {
             gimbal.ingest(frame(0x05, payload), status: status)
         }
 
-        /// SYNTHETIC push: the captured frame above with native pitch `@0` and display pitch
+        /// SYNTHETIC push: the captured frame above with native pitch `@0`, yaw `@4` and display pitch
         /// `-@20` set, cut to `count` bytes. 49 is the current Pocket 3 layout (OpenPocketCine#621).
-        func attitude(nativeTenth: Int16, pitchTenth: Int16, count: Int) {
+        func attitude(nativeTenth: Int16, pitchTenth: Int16, count: Int, yawTenth: Int16 = 0) {
             let hex = "0807000000008600000000020219CD05B3C5000000000200AA10D73532D7763F15BB873E1FB8B43600000000010000000000"
             var payload = stride(from: 0, to: hex.count, by: 2).map { i -> UInt8 in
                 let start = hex.index(hex.startIndex, offsetBy: i)
                 return UInt8(hex[start..<hex.index(start, offsetBy: 2)], radix: 16)!
             }
-            for (value, offset) in [(nativeTenth, 0), (0 &- pitchTenth, 20)] {
+            for (value, offset) in [(nativeTenth, 0), (yawTenth, 4), (0 &- pitchTenth, 20)] {
                 let bits = UInt16(bitPattern: value)
                 payload[offset] = UInt8(bits & 0xFF)
                 payload[offset + 1] = UInt8(bits >> 8)
@@ -201,7 +204,9 @@ struct DJIAppleGimbalControlTests {
 
     @Test func stickStreamsThrowsAndRestsOnceWhenReleased() {
         let host = Host()
+        host.repeatArmed = true
         host.gimbal.updateStick(x: 1, y: 0)
+        #expect(!host.repeatArmed)
         host.gimbal.updateStick(x: 0.5, y: 0)
         #expect(host.link.sticks.count == 4 && host.gimbal.stickHeld)
         #expect(host.log.filter { $0.hasPrefix("control: gimbal stick stream") }.count == 1)
@@ -220,6 +225,107 @@ struct DJIAppleGimbalControlTests {
         host.isLocked = true
         host.gimbal.updateStick(x: 1, y: 0)
         #expect(host.link.sticks.count == 2 && host.link.rests == 1)
+    }
+
+    @Test func videoStopPreservesPhoneSteeringAndUnsavedMovesButCancelsReplay() throws {
+        let host = Host()
+        host.attitude(modeByte: 0x86)
+        let token = try #require(host.gimbal.beginPhoneTargets())
+        let pose = try #require(host.gimbal.phoneMotionWaypoint)
+        func videoStopped() {
+            let frame = host.frame(0x05, [])
+            host.status.isRecording = true
+            host.gimbal.settle(frame, status: host.status)
+            host.status.isRecording = false
+            host.gimbal.settle(frame, status: host.status)
+        }
+        host.repeatArmed = true
+        host.phoneSteeringOrTeaching = true
+        videoStopped()
+        #expect(host.repeatArmed)
+        #expect(host.gimbal.updateNativeHeadTrack(target: pose, token: token))
+        host.phoneSteeringOrTeaching = false
+        videoStopped()
+        #expect(!host.repeatArmed)
+        #expect(host.link.endedTokens == [token])
+    }
+
+    @Test func unansweredPhoneTurnRetiresOnlyAfterStableSourceReportsAndNeverRetries() {
+        let host = Host()
+        func report(_ yaw: Int16) {
+            host.uptime += 0.125
+            host.attitude(nativeTenth: 1800, pitchTenth: 0, count: 50, yawTenth: yaw)
+        }
+        report(1800)
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: true) == nil)
+        host.uptime += 5
+        report(900)
+        report(900)
+        report(900)
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: true) == false)
+        report(1800)
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: true) == false)
+        report(1800)
+        report(1800)
+        #expect(host.link.sent.map(\.payload) == [[0xFE, 0x09]])
+        #expect(host.gimbal.preparePhoneFacing(selfie: true, send: true) == true)
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: true) == nil)
+        #expect(host.link.sent.map(\.payload) == [[0xFE, 0x09], [0xFE, 0x09]])
+
+        // A later manual flip is still pending even if the earlier phone turn expires.
+        report(0)
+        host.gimbal.flip()
+        host.uptime += 6
+        report(0)
+        report(0)
+        report(0)
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: true) == false)
+    }
+
+    @Test func phoneReplayRestoresFacingOnceAndWaitsForTheTurnToSettle() {
+        let host = Host()
+        func report(_ yaw: Int16) {
+            host.uptime += 0.125
+            host.attitude(nativeTenth: 1800, pitchTenth: 0, count: 50, yawTenth: yaw)
+        }
+        report(-1800)
+        host.repeatArmed = true
+        #expect(host.gimbal.preparePhoneFacing(selfie: true, send: true) == true)
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: true) == nil)
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: true) == false)
+        report(1100)
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: false) == nil)
+        report(120)
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: false) == nil)
+        report(0)
+        report(0)
+        report(0)
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: false) == true)
+        #expect(!host.gimbalPoseInvertPan && host.repeatArmed)
+        #expect(host.link.sent.map(\.payload) == [[0xFE, 0x09]])
+        #expect(host.link.targetTokens.isEmpty)
+
+        host.gimbal.flip()
+        #expect(!host.repeatArmed)
+        report(1800)
+        #expect(host.gimbalPoseInvertPan)
+    }
+
+    @Test func phoneReplayRefusesUnsafeOrAmbiguousTurnsWithoutTakingControl() throws {
+        let host = Host()
+        host.attitude(nativeTenth: 1800, pitchTenth: 0, count: 50, yawTenth: 1800)
+        host.uptime += 0.31
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: true) == false)
+        host.attitude(modeByte: 0x46)
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: true) == false)
+        // Panning back to zero keeps the selfie latch but FE 09 would now turn to selfie.
+        host.attitude(modeByte: 0x86)
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: true) == false)
+        host.attitude(nativeTenth: 1800, pitchTenth: 0, count: 50, yawTenth: 1800)
+        let token = try #require(host.gimbal.beginNativeHeadTrack())
+        #expect(host.gimbal.preparePhoneFacing(selfie: false, send: true) == false)
+        #expect(host.link.endedTokens.isEmpty && host.link.sent.isEmpty)
+        host.gimbal.endNativeHeadTrack(token: token)
     }
 
     @Test func headTrackNeedsFreshNativeFeedbackAndEndsOnlyItsOwnToken() throws {
@@ -284,7 +390,9 @@ struct DJIAppleGimbalControlTests {
         #expect(host.link.rests == 1)
         #expect(host.link.sent.map(\.payload) == [Commands.gimbalFlip().payload])
         #expect(host.gimbal.stickMapping.pendingRotateCount == 1)
+        host.repeatArmed = true
         host.gimbal.performDoubleTap()
+        #expect(!host.repeatArmed)
         #expect(host.link.sent.map(\.payload).last == Commands.gimbalRecenter().payload)
         #expect(host.controlNote == "Gimbal re-centered")
     }
@@ -401,6 +509,7 @@ struct DJIAppleGimbalControlTests {
             let host = Host()
             host.attitude(modeByte: byte)
             #expect(host.gimbalMode == mode)
+            #expect(host.gimbal.phoneMotionWaypoint == nil)
             let stop = try #require(host.gimbal.headTrackStop)
             #expect(stop.reason == "mode=\(mode.label)")
             #expect(stop.note == "Head tracking is off in \(mode.label). Switch to Follow or Tilt locked, then calibrate")
@@ -412,6 +521,7 @@ struct DJIAppleGimbalControlTests {
             host.gimbalMode = mode
             host.attitude(modeByte: 0x86)
             #expect(host.gimbalMode == mode)
+            #expect(host.gimbal.phoneMotionWaypoint != nil)
             #expect(host.gimbal.headTrackStop == nil)
             #expect(host.gimbal.beginNativeHeadTrack() != nil)
         }
@@ -422,7 +532,9 @@ struct DJIAppleGimbalControlTests {
         host.attitude()
         let live = try #require(host.gimbal.freshWaypoint)
         let token = try #require(host.gimbal.beginNativeHeadTrack())
+        host.repeatArmed = true
         host.attitude(modeByte: 0x46)
+        #expect(!host.repeatArmed)
         #expect(!host.gimbal.updateNativeHeadTrack(target: live, token: token))
         #expect(host.link.nativeTargets.isEmpty)
         #expect(host.link.endedTokens == [token])
@@ -431,6 +543,29 @@ struct DJIAppleGimbalControlTests {
     /// OpenPocketCine#638: the gimbal sat at 75.1 degrees, past the 70 degree reach. Every target
     /// was refused and head tracking re-armed about 10 times a second, re-sending its setup frames,
     /// with no message. Past the reach it now says so and sends nothing; the stick still works.
+    @Test func phoneCanSteerOffTheTiltStopWithoutCommandingPastIt() throws {
+        let host = Host()
+        host.attitude(nativeTenth: 1098, pitchTenth: 702, count: 50)
+        let edge = try #require(host.gimbal.phoneMotionWaypoint)
+        #expect(edge.pitchDeg == 70 && edge.nativePitchDeg == 110)
+        #expect(host.gimbal.freshWaypoint?.pitchDeg == 70.2)
+        let token = try #require(host.gimbal.beginPhoneTargets())
+        #expect(host.gimbal.updateNativeHeadTrack(target: edge, token: token))
+        let hold = try #require(host.link.nativeTargets.last)
+        #expect(GimbalStick.i16LE(hold.payload, at: 4) == 1100)
+        let down = GimbalWaypoint(yawDeg: 1, pitchDeg: 69, zoom: 1, nativePitchDeg: 111)
+        #expect(host.gimbal.updateNativeHeadTrack(target: down, token: token))
+        host.attitude(nativeTenth: 1089, pitchTenth: 711, count: 50)
+        #expect(host.gimbal.phoneMotionWaypoint == nil)
+        #expect(!host.gimbal.updateNativeHeadTrack(target: down, token: token))
+        host.attitude(nativeTenth: -1358, pitchTenth: -442, count: 50, yawTenth: -482)
+        let low = try #require(host.gimbal.phoneMotionWaypoint)
+        #expect(low.yawDeg == -48 && low.pitchDeg == -44 && low.nativePitchDeg == -136)
+        host.uptime += 0.31
+        #expect(host.gimbal.phoneMotionWaypoint == nil)
+        #expect(host.gimbal.beginPhoneTargets() == nil)
+    }
+
     @Test func headTrackPastTheReachSaysSoAndLeavesTheStickWorking() throws {
         let host = Host()
         host.attitude(nativeTenth: 1049, pitchTenth: 751, count: 50)

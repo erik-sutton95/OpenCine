@@ -8,6 +8,7 @@ import com.opencapture.opencine.vocabulary.CamFov
 import com.opencapture.opencine.vocabulary.CameraCommands
 import com.opencapture.opencine.vocabulary.CameraModel
 import com.opencapture.opencine.vocabulary.CameraStatus
+import com.opencapture.opencine.vocabulary.GimbalMode
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
@@ -98,11 +99,7 @@ internal class NativeZoomPauseStability(private val maximumGap: Double = 0.3) {
 /** Unpinned camera reports govern automated zoom; a motion take never changes color mode. */
 fun nativeProgramZoomFailure(program: GimbalProgram, model: CameraModel, status: CameraStatus, target: Double? = null): String? {
     if (!program.changesZoom) return null
-    if (status.colorMode == CameraCommands.COLOR_DLOG2) return "Zoom moves are unavailable in D-Log2"
-    if (status.colorMode !in setOf(CameraCommands.COLOR_NORMAL, CameraCommands.COLOR_NORMAL10,
-            CameraCommands.COLOR_HDR, CameraCommands.COLOR_DLOG, CameraCommands.COLOR_DLOG_M)) {
-        return "Wait for camera color mode before a zoom move"
-    }
+    nativeZoomColorFailure(status)?.let { return it }
     val ceiling = model.activeZoomStops(status.resolutionCode, status.shootingMode).lastOrNull() ?: 1.0
     if (listOfNotNull(program.a, program.b, program.c).any { !it.zoom.isFinite() || it.zoom < 1.0 || it.zoom > ceiling }) {
         return "Saved zoom exceeds the current FORMAT limit"
@@ -111,6 +108,61 @@ fun nativeProgramZoomFailure(program: GimbalProgram, model: CameraModel, status:
         target?.let { !it.isFinite() || it !in 1.0..ceiling } == true) return "Wait for camera zoom feedback"
     return null
 }
+
+private fun nativeZoomColorFailure(status: CameraStatus): String? = when (status.colorMode) {
+    CameraCommands.COLOR_DLOG2 -> "Zoom moves are unavailable in D-Log2"
+    CameraCommands.COLOR_NORMAL, CameraCommands.COLOR_NORMAL10, CameraCommands.COLOR_HDR,
+    CameraCommands.COLOR_DLOG, CameraCommands.COLOR_DLOG_M -> null
+    else -> "Wait for camera color mode before a zoom move"
+}
+
+internal fun NativeProgramZoomObservation.teachZoomLimit(model: CameraModel, now: Double): Double? {
+    if (!model.supportsZoom || nativeZoomColorFailure(status) != null ||
+        nativeProgramZoomFeedbackFailure(receivedAt, now) != null) return null
+    val limit = model.activeZoomStops(status.resolutionCode, status.shootingMode).lastOrNull() ?: return null
+    return limit.takeIf { it > 1.0 && status.zoomFactor?.let { factor -> factor in 1.0..limit } == true }
+}
+
+// Match HeadTrackStop.drivenModes. Absolute targets can jump in FPV (#638).
+internal val GimbalMode.supportsPhoneMotion: Boolean
+    get() = this == GimbalMode.FOLLOW || this == GimbalMode.TILT_LOCKED
+
+/** The head can report just beyond a physical stop. Keep the handle and native pitch
+ * consistent at that stop. Never relax the bounds on targets or programmed moves. */
+internal fun NativeGimbalFeedback.phonePose(now: Double): GimbalWaypoint? {
+    if (!now.isFinite() || now - receivedAt !in 0.0..0.3) return null
+    val native = pose.nativePitchDeg ?: return null
+    val bounded = pose.clamped()
+    val excess = pose.pitchDeg - bounded.pitchDeg
+    if (native !in -180.0..180.0 || native + excess !in -180.0..180.0 ||
+        excess !in -1.0..1.0 || pose.yawDeg - bounded.yawDeg !in -1.0..1.0) return null
+    return if (excess == 0.0) bounded else bounded.copy(nativePitchDeg = native + excess)
+}
+
+/** A short absolute move that expires even if the phone stops updating. Stay on the native
+ * pitch branch of the initial reading through a continuous-pitch wrap. */
+internal fun NativeGimbalFeedback.phoneTarget(target: GimbalWaypoint, initial: NativeGimbalFeedback, now: Double): ByteArray? {
+    if (nativePitch != initial.nativePitch || !GimbalMoveEngine.nativeYawIsSafe(pose, target)) return null
+    val live = phonePose(now) ?: return null
+    val wrapped = GimbalMoveEngine.wrapAngle(target.nativePitchDeg ?: return null)
+    val native = nativePitch.target(wrapped, initial.pose.nativePitchDeg ?: return null) ?: return null
+    val beside = target.copy(nativePitchDeg = native)
+    // Validate the wire offset against the actual native pitch, even with bounded handle angles.
+    val feedback = if (live == pose) this else copy(pose = pose.clamped())
+    if (!nativeGimbalTargetIsSafe(beside, feedback, now)) return null
+    return CameraCommands.gimbalTimedTarget(beside, pose, nativePitch, null, 0.1)
+}
+
+/** UDP dispatch does not prove arrival. Retry a held target only when a new measurement
+ * after the command window still misses it. A lens report arrives roughly every 400 ms. */
+internal fun NativeGimbalFeedback.retryPhoneAngle(target: GimbalWaypoint, sentAt: Double): Boolean {
+    if (receivedAt < sentAt + 0.1) return false
+    val live = pose.clamped()
+    return kotlin.math.hypot(live.yawDeg - target.yawDeg, live.pitchDeg - target.pitchDeg) > pocketGimbal.arrivalToleranceDeg
+}
+
+internal fun NativeGimbalFeedback.retryPhoneZoom(target: Double, sentAt: Double): Boolean =
+    zoomReceivedAt != null && zoomReceivedAt >= sentAt + 0.4 && abs(pose.zoom - target) > 0.03
 
 /** Angular reports cannot refresh the lens report's independent 2.5 Hz evidence. */
 internal fun nativeProgramZoomFeedbackFailure(receivedAt: Double?, now: Double): String? =

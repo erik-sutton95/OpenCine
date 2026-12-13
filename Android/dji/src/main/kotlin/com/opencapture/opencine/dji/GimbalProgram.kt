@@ -730,7 +730,10 @@ class GimbalMoveEngine {
         fun canSendNativeTarget(live: GimbalWaypoint, target: GimbalWaypoint): Boolean =
             live.yawDeg.isFinite() && live.pitchDeg.isFinite() && target.yawDeg.isFinite() && target.pitchDeg.isFinite() &&
                 live == live.clamped() && target == target.clamped() &&
-                abs(java.lang.Math.copySign(kotlin.math.floor(abs(target.yawDeg * 10) + 0.5), target.yawDeg) / 10 - live.yawDeg) < 180
+                nativeYawIsSafe(live, target)
+
+        internal fun nativeYawIsSafe(live: GimbalWaypoint, target: GimbalWaypoint): Boolean =
+            abs(java.lang.Math.copySign(kotlin.math.floor(abs(target.yawDeg * 10) + 0.5), target.yawDeg) / 10 - live.yawDeg) < 180
 
         const val DEBUG_HUD = true
         const val WIDE_HFOV = 84.0
