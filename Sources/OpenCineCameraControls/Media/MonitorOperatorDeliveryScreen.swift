@@ -196,7 +196,8 @@
                 title: model.destination?.title(
                     remoteDisplayName: model.remotePresentation?.displayName) ?? localized("Share"),
                 selectionLabel:
-                    localized("\(selection.files.count) clip\(selection.files.count == 1 ? "" : "s")"),
+                    (selection.files.count == 1 ? localized("1 clip")
+                    : localized("\(selection.files.count) clips")),
                 notices: notices,
                 destinations: [MonitorDeliveryDestination.nativeShare, .remoteUpload].compactMap {
                     candidate in
