@@ -372,6 +372,24 @@ import Testing
     }
 
     @available(macOS 14, *)
+    @Test func aPendingRecordingCommandKeepsItsLinkUntilConfirmation() async throws {
+        let stage = Fixture()
+        let (c, link, member) = await stage.liveMember()
+        member.recordingBusy = true
+        await c.reconnect(slot: 0)
+        #expect(link.opens.count == 1)
+        try await stage.tick(.seconds(1))
+        try await stage.clock.waitForSleeps(1)
+        #expect(link.repairTicks == 0)
+        #expect(member.budget.used == 0)
+        member.recordingBusy = false
+        try await stage.tick(.seconds(1))
+        await until { link.repairTicks > 0 }
+        #expect(link.repairTicks == 1)
+        c.stop()
+    }
+
+    @available(macOS 14, *)
     @Test func repairsRejoinWithinTheBudgetThenWaitForTheOperator() async throws {
         let stage = Fixture()
         let (c, link, member) = await stage.liveMember()

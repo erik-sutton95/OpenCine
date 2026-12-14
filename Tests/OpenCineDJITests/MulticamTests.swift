@@ -261,6 +261,41 @@ struct MulticamSupportTests {
         #expect(camera.sent == [0x39])
     }
 
+    @MainActor @Test func stationProbeMissFallsBackToJoin() async throws {
+        struct NotFound: Error {}
+        let camera = StationScript([0x39: [[0, 1]], 0x47: [[0, 0]]])
+        var join = StationJoin(model: pocket4(), ssid: "Rig", password: "p", hotspot: false)
+        join.probeExistingStation = true
+        let result = try await join.run(
+            identity: [0, 4, 0x41, 0x42], exchange: camera.exchange, send: { _ in },
+            next: { 1 }, status: { _ in }, hotspotReady: { false },
+            verifyOnNetwork: { throw NotFound() }, sleep: { _ in })
+        #expect(result == .joined)
+        #expect(camera.sent == [0x39, 0x47])
+    }
+
+    @MainActor @Test func stationProbeDoesNotRejoinAfterCancellationOrDuplicate() async {
+        struct Duplicate: Error {}
+        for cancel in [true, false] {
+            let camera = StationScript([0x39: [[0, 1]]])
+            var join = StationJoin(model: pocket4(), ssid: "Rig", password: "p", hotspot: false)
+            join.probeExistingStation = true
+            do {
+                _ = try await join.run(
+                    identity: [0, 4, 0x41, 0x42], exchange: camera.exchange, send: { _ in },
+                    next: { 1 }, status: { _ in }, hotspotReady: { false },
+                    verifyOnNetwork: {
+                        if cancel { throw CancellationError() }
+                        throw StationVerifyFinal(Duplicate())
+                    }, sleep: { _ in })
+                Issue.record("Expected the probe to stop setup")
+            } catch {
+                #expect(cancel ? error is CancellationError : error is StationVerifyFinal)
+            }
+            #expect(camera.sent == [0x39])
+        }
+    }
+
     @MainActor @Test func stationJoinChecksLanWhenJoinReplyIsLostAndRejectsBadCredentials()
         async throws
     {
