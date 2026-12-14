@@ -113,16 +113,16 @@
     }
 
     public enum LiveGimbalCopy {
-        public static let title = "Gimbal"
-        public static let mode = "Mode"
-        public static let speed = "Speed"
-        public static let ramp = "Ramp"
+        public static let title = localized("Gimbal")
+        public static let mode = localized("Mode")
+        public static let speed = localized("Speed")
+        public static let ramp = localized("Ramp")
         public static let programmedMove = localized("Motion Control")
-        public static let runMove = "Start"
-        public static let stopMove = "Stop"
-        public static let set = "Set"
-        public static let update = "Update"
-        public static let clear = "Clear"
+        public static let runMove = localized("Start")
+        public static let stopMove = localized("Stop")
+        public static let set = localized("Set")
+        public static let update = localized("Update")
+        public static let clear = localized("Clear")
         public static let accessibilityButton = localized("Gimbal controls")
         public static let accessibilityHint = localized("Opens follow, speed, ramp, and motion control")
         public static let holdDuration: TimeInterval = 0.3
@@ -610,7 +610,7 @@
                 }
 
                 MonitorCaptureToggle(
-                    "Loop", help: localized("Repeat back and forth until Stop."),
+                    localized("Loop"), help: localized("Repeat back and forth until Stop."),
                     helpColor: MonitorTheme.secondary,
                     isOn: Binding(
                         get: { model.gimbalProgram.loop },
@@ -657,7 +657,7 @@
                 } label: {
                     Text(
                         model.gimbalMoveRunning
-                            ? (model.gimbalStartCountdown.map { "Stop · \($0)" }
+                            ? (model.gimbalStartCountdown.map { localized("Stop · \($0)") }
                                 ?? LiveGimbalCopy.stopMove) : LiveGimbalCopy.runMove
                     )
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -797,7 +797,8 @@
         private func readout(_ point: GimbalWaypoint?) -> String {
             guard let point else { return localized("Not set") }
             return String(
-                format: "PAN %+.0f°  TILT %+.0f°  %.1f×", point.yawDeg, point.pitchDeg, point.zoom)
+                format: localized("PAN %+.0f°  TILT %+.0f°  %.1f×"),
+                point.yawDeg, point.pitchDeg, point.zoom)
         }
 
     }
@@ -827,7 +828,7 @@
                 } label: {
                     Text(
                         model.gimbalMoveRunning
-                            ? (model.gimbalStartCountdown.map { "Stop · \($0)" }
+                            ? (model.gimbalStartCountdown.map { localized("Stop · \($0)") }
                                 ?? LiveGimbalCopy.stopMove) : LiveGimbalCopy.runMove
                     )
                     .font(MonitorTheme.font(13, weight: .bold))

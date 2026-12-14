@@ -1259,6 +1259,16 @@
         }
       }
     },
+    "Default" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标准"
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1415,6 +1425,16 @@
         }
       }
     },
+    "Direction Lock" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "方向锁定"
+          }
+        }
+      }
+    },
     "Dismiss tip" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1441,6 +1461,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
+          }
+        }
+      }
+    },
+    "Double-tap" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "双击摇杆"
           }
         }
       }
@@ -1685,6 +1715,16 @@
         }
       }
     },
+    "FPV" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一视角（FPV）"
+          }
+        }
+      }
+    },
     "Face" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1741,6 +1781,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伪色参考"
+          }
+        }
+      }
+    },
+    "Fast" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快速"
           }
         }
       }
@@ -1895,6 +1945,16 @@
         }
       }
     },
+    "Follow" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随"
+          }
+        }
+      }
+    },
     "Format" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2011,6 +2071,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始使用"
+          }
+        }
+      }
+    },
+    "Gimbal" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "云台"
           }
         }
       }
@@ -2489,6 +2559,16 @@
         }
       }
     },
+    "Level" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动调平"
+          }
+        }
+      }
+    },
     "Limits" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2595,6 +2675,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "给监看画面添加风格"
+          }
+        }
+      }
+    },
+    "Loop" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "往返循环"
           }
         }
       }
@@ -2715,6 +2805,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "媒体不可用"
+          }
+        }
+      }
+    },
+    "Medium" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中等"
           }
         }
       }
@@ -3009,6 +3109,16 @@
         }
       }
     },
+    "Off" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        }
+      }
+    },
     "On-screen gimbal stick." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3064,7 +3174,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开跟踪、速度、变速和运动控制选项"
+            "value" : "调整云台模式、速度、缓启缓停和运动控制"
           }
         }
       }
@@ -3115,6 +3225,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "输出曲线"
+          }
+        }
+      }
+    },
+    "PAN %+.0f°  TILT %+.0f°  %.1f×" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水平 %+.0f°  俯仰 %+.0f°  %.1f×"
           }
         }
       }
@@ -3354,7 +3474,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重置"
+            "value" : "重新设置"
           }
         }
       }
@@ -3429,6 +3549,16 @@
         }
       }
     },
+    "Ramp" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缓启缓停"
+          }
+        }
+      }
+    },
     "Ready" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3485,6 +3615,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "调用 %@"
+          }
+        }
+      }
+    },
+    "Recenter" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回中"
           }
         }
       }
@@ -4025,6 +4165,16 @@
         }
       }
     },
+    "Set" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置"
+          }
+        }
+      }
+    },
     "Set focus once. Tap the picture to choose the focus point." : {
       "localizations" : {
         "zh-Hans" : {
@@ -4375,6 +4525,16 @@
         }
       }
     },
+    "Slow" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "慢速"
+          }
+        }
+      }
+    },
     "Slowly tilt the lens up" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4401,6 +4561,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "平滑度"
+          }
+        }
+      }
+    },
+    "Soft" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "柔和"
           }
         }
       }
@@ -4611,6 +4781,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止主体跟踪"
+          }
+        }
+      }
+    },
+    "Stop · %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止 · %lld"
           }
         }
       }
@@ -4915,6 +5095,16 @@
         }
       }
     },
+    "Tilt locked" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "俯仰锁定"
+          }
+        }
+      }
+    },
     "Tilt up and lean to one side" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5041,6 +5231,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "解除曝光锁定"
+          }
+        }
+      }
+    },
+    "Update" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
           }
         }
       }

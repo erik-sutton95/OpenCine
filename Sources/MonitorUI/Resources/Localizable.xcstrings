@@ -1435,7 +1435,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查找表（LUT）"
+            "value" : "LUT"
           }
         }
       }
