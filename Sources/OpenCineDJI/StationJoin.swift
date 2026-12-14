@@ -42,8 +42,7 @@ public struct StationJoin {
     public var hotspot: Bool
     /// Multiview's bounded path for models without a captured preview profile.
     public var experimental = false
-    /// Camera already in station role: try the LAN before re-sending the join. Multiview
-    /// always re-joins; a saved hotspot reconnect probes first.
+    /// Verify an existing station on the LAN before sending credentials again.
     public var probeExistingStation = false
 
     public init(model: CameraModel, ssid: String, password: String, hotspot: Bool) {
@@ -90,7 +89,14 @@ public struct StationJoin {
         }
         if decision == .alreadyStation, probeExistingStation, !hotspot || hotspotReady() {
             status("Finding camera on Wi-Fi")
-            if try await verifyOnNetwork() { return .verified }
+            do {
+                if try await verifyOnNetwork() { return .verified }
+            } catch {
+                if error is CancellationError || error is StationVerifyFinal { throw error }
+                // Station role alone does not mean the camera joined this network.
+                log("existing station not found, continuing Wi-Fi setup")
+            }
+            try Task.checkCancellation()
         }
         if decision != .alreadyStation {
             guard decision != .reject else { throw Failure.unsupportedRole }
