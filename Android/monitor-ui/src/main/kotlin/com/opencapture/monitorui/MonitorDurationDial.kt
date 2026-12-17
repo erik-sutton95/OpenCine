@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -153,11 +154,12 @@ fun MonitorDurationDial(
         if (MonitorDialHaptic.shouldTick(previous, snapped)) stepFeedback()
         update(snapped)
     }
+    val durationLabel = stringResource(R.string.monitor_duration)
     Box(
         modifier.size(MonitorDurationDialMetrics.WIDTH.dp, MonitorDurationDialMetrics.HEIGHT.dp)
             .background(ColorWhite07, RoundedCornerShape(8.dp))
             .semantics {
-                contentDescription = "Duration"
+                contentDescription = durationLabel
                 stateDescription = formatter(displayValue)
                 if (!enabled) disabled()
                 progressBarRangeInfo = ProgressBarRangeInfo(

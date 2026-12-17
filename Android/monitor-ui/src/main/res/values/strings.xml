@@ -216,4 +216,20 @@
     <string name="monitor_filter_start">Start</string>
     <string name="monitor_filter_end">End</string>
     <string name="monitor_filter_follow_latest">FOLLOW LATEST</string>
+    <string name="monitor_scanning_cameras">Scanning for cameras</string>
+    <string name="monitor_filter_library">Filter library</string>
+    <string name="monitor_more_commands">More command controls below. Swipe up to reveal them.</string>
+    <string name="monitor_duration">Duration</string>
+    <string name="monitor_desqueeze_ratio">Anamorphic desqueeze custom ratio</string>
+    <string name="monitor_show_option_help">Show option help</string>
+    <string name="monitor_close">Close</string>
+    <string name="monitor_progress">Progress</string>
+    <string name="monitor_pairing_help">Pairing help and diagnostics</string>
+    <string name="monitor_stop_tracking">Stop subject tracking</string>
+    <string name="monitor_zoom">Zoom</string>
+    <string name="monitor_open_source_code">Open Source Code</string>
+    <string name="monitor_open_privacy_policy">Open Privacy Policy</string>
+    <string name="monitor_open_terms_of_use">Open Terms of Use</string>
+    <string name="monitor_open_licenses">Open Licenses</string>
+    <string name="monitor_open_notice">Open NOTICE</string>
 </resources>

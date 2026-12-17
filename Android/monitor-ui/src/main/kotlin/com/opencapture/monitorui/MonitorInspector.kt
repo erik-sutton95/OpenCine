@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -183,9 +184,10 @@ fun MonitorInspector(
                             style = MonitorTypography.text(14f, FontWeight.SemiBold),
                             maxLines = 1,
                         )
+                        val showOptionHelpLabel = stringResource(R.string.monitor_show_option_help)
                         if (helpVisible != null) Box(
                             Modifier.size(44.dp).clickable(onClick = onToggleHelp).semantics {
-                                contentDescription = "Show option help"
+                                contentDescription = showOptionHelpLabel
                                 stateDescription = if (helpVisible) "On" else "Off"
                                 role = Role.Button
                             },
