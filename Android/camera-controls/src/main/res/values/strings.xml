@@ -67,7 +67,10 @@
     <string name="controls_retry">Retry</string>
     <string name="controls_listing_clips_on_camera">Listing clips on camera…</string>
     <string name="controls_querying_card_storage">Querying card storage…</string>
-    <string name="controls_x_clip_x_found_so_far">%1$s clip%2$s found so far</string>
+    <plurals name="controls_clips_found">
+        <item quantity="one">%1$d clip found so far</item>
+        <item quantity="other">%1$d clips found so far</item>
+    </plurals>
     <string name="controls_filters">Filters</string>
     <string name="controls_clear_all">Clear all</string>
     <string name="controls_filter">FILTER</string>
@@ -80,7 +83,10 @@
     <string name="controls_add_points">Add points</string>
     <string name="controls_no_marks_yet">No marks yet.</string>
     <string name="controls_new_hold">NEW HOLD</string>
-    <string name="controls_deleting_x_x">Deleting %1$s %2$s…</string>
+    <plurals name="controls_deleting_items">
+        <item quantity="one">Deleting %1$d item…</item>
+        <item quantity="other">Deleting %1$d items…</item>
+    </plurals>
     <string name="controls_x_of_x">%1$s of %2$s</string>
     <string name="controls_keep_originals_downloaded_for_playback">Keep originals downloaded for playback.</string>
     <string name="controls_originals_and_playback_proxies_downloaded_from">Originals and playback proxies downloaded from the camera.</string>
@@ -89,7 +95,10 @@
     <string name="controls_could_not_read_the_cache">Could not read the cache.</string>
     <string name="controls_could_not_clear_the_cache_try">Could not clear the cache. Try again.</string>
     <string name="controls_clear_cache">Clear cache?</string>
-    <string name="controls_delete_x_item_x_from_the">Delete %1$s item%2$s from the camera?</string>
+    <plurals name="controls_delete_from_camera">
+        <item quantity="one">Delete %1$d item from the camera?</item>
+        <item quantity="other">Delete %1$d items from the camera?</item>
+    </plurals>
     <string name="controls_delete">Delete</string>
     <string name="controls_new_x_project">New %1$s project</string>
     <string name="controls_creates_a_blank_project_in_your">Creates a blank project in your workspace.</string>
@@ -200,4 +209,20 @@
     <string name="controls_join">Join</string>
     <string name="controls_reconnecting_x_of_x">Reconnecting… %1$s of %2$s</string>
     <string name="controls_joining">Joining…</string>
+    <string name="controls_audio_levels">Audio levels</string>
+    <string name="controls_reset_tint">Reset tint to neutral</string>
+    <string name="controls_unlock_exposure">Unlock exposure</string>
+    <string name="controls_gimbal_stick">Gimbal stick</string>
+    <string name="controls_gimbal_controls">Gimbal controls</string>
+    <string name="controls_exposure_stops">Exposure compensation in stops</string>
+    <string name="controls_filter_popup">Filter popup</string>
+    <string name="controls_instant_playback">Instant playback</string>
+    <string name="controls_delete_burst">Delete the whole burst series</string>
+    <string name="controls_photo_format">Photo format</string>
+    <string name="controls_scanning">Scanning…</string>
+    <string name="controls_listing_found">Listing… Found %1$d</string>
+    <plurals name="controls_catalog_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
 </resources>

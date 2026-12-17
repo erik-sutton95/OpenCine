@@ -125,4 +125,8 @@
     <string name="appkit_reporting_privacy_2">Reporting privacy</string>
     <string name="appkit_enable_automatic_reports">Enable automatic reports</string>
     <string name="appkit_not_now">Not now</string>
+    <string name="appkit_close_camera_control">Close camera control</string>
+    <string name="appkit_close_camera_settings">Close camera settings</string>
+    <string name="appkit_change_display_mode">Change display mode</string>
+    <string name="appkit_back">Back</string>
 </resources>

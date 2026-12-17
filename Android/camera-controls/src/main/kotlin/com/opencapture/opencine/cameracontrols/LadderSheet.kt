@@ -517,11 +517,12 @@ private fun TintPad(
 /** Visible return to neutral tint (the double-tap on the pad stays as a shortcut). */
 @Composable
 private fun TintReset(enabled: Boolean, onClick: () -> Unit) {
+    val resetTintLabel = stringResource(R.string.controls_reset_tint)
     Box(
         Modifier.heightIn(min = 30.dp).alpha(if (enabled) 1f else 0.4f)
             .background(LiveDesign.glassBright, RoundedCornerShape(50))
             .chromeClickable(enabled = enabled, onClick = { if (enabled) onClick() })
-            .semantics { contentDescription = "Reset tint to neutral" }
+            .semantics { contentDescription = resetTintLabel }
             .testTag("capture.tint.reset")
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,

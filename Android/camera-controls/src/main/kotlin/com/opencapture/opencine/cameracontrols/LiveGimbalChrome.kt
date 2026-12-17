@@ -169,11 +169,12 @@ fun LiveGimbalButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val gimbalControlsLabel = stringResource(R.string.controls_gimbal_controls)
     Box(
         modifier
             .size(LiveChromeMetrics.ZOOM_CHIP_DP.dp)
             .chromeClickable(enabled = !locked, onClick = onClick)
-            .semantics { contentDescription = "Gimbal controls" },
+            .semantics { contentDescription = gimbalControlsLabel },
         contentAlignment = Alignment.Center,
     ) {
         MonitorIcon(

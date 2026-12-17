@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -115,10 +116,11 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCameraSettingsP
         close = {
             // Inset from the panel corner; the 48dp target overflows the one-line header.
             Box(Modifier.padding(end = 8.dp).height(20.dp).wrapContentHeight(unbounded = true)) {
+                val closeCameraSettingsLabel = stringResource(R.string.appkit_close_camera_settings)
                 Box(
                     Modifier.size(48.dp).testTag("monitor.capture.close").monitorChromeClickable(onClick = onDismiss)
                         .semantics {
-                            contentDescription = "Close camera settings"
+                            contentDescription = closeCameraSettingsLabel
                             role = Role.Button
                         },
                     contentAlignment = Alignment.Center,
