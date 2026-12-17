@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.opencapture.monitorui.*
@@ -130,9 +131,11 @@ public fun <P> MonitorOperatorCatalogScreen(
         layout = MediaBrowserLayout.valueOf((presentation?.layout ?: value.layout).name),
         thumbnailSize = MediaThumbnailSize.valueOf((presentation?.thumbnailSize ?: value.thumbnailSize).name), sortOrder = sort,
         headerCount = when {
-            value.fetching && value.fetchedCount == 0 -> "Scanning…"
-            value.fetching -> "Listing… ${value.fetchedCount} found"
-            else -> (presentation?.projection?.displayIDs?.size ?: records.size).let { "$it item${if (it == 1) "" else "s"}" }
+            value.fetching && value.fetchedCount == 0 -> stringResource(R.string.controls_scanning)
+            value.fetching -> stringResource(R.string.controls_listing_found, value.fetchedCount)
+            else -> (presentation?.projection?.displayIDs?.size ?: records.size).let { count ->
+                pluralStringResource(R.plurals.controls_catalog_items, count, count)
+            }
         }, fetchInProgress = value.fetching, isLive = sourceAvailable, isSelecting = value.selecting,
         filterOpen = state.filterPopupPresented, activeFilterCount = presentation?.activeFilterCount ?: value.activeFilterCount,
         selectedCount = selected.size,
@@ -229,7 +232,7 @@ public fun <P> MonitorOperatorCatalogScreen(
     if (state.confirmationPresented) {
         val confirmation = state.deleteRequestID
         MonitorConfirmPopup(
-            title = state.deletionMessage ?: stringResource(R.string.controls_delete_x_item_x_from_the, state.deleteCount, if (state.deleteCount == 1) "" else "s"),
+            title = state.deletionMessage ?: pluralStringResource(R.plurals.controls_delete_from_camera, state.deleteCount, state.deleteCount),
             confirmTitle = stringResource(R.string.controls_delete), onClickFeedback = haptics::selection,
             cancelDescription = MonitorPlaybackCopy.DELETE_CANCEL_DESCRIPTION,
             confirmDescription = MonitorPlaybackCopy.DELETE_CONFIRM_DESCRIPTION,

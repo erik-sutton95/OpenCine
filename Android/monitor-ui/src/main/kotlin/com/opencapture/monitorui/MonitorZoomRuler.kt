@@ -294,10 +294,11 @@ fun MonitorZoomRuler(initial: Double, maximum: Double, onChange: (Double) -> Uni
                         onSaved = step, onRampTap = { rampOpen = true })
                     Spacer(Modifier.weight(1f))
                 }
+                val zoomLabel = stringResource(R.string.monitor_zoom)
                 Box(Modifier.width((m.LABEL_GUTTER + m.RULER_WIDTH).dp).height(rulerHeight.dp)
                     .testTag("monitor.zoom.dial")
                     .semantics {
-                        contentDescription = "Zoom"
+                        contentDescription = zoomLabel
                         stateDescription = listOf(MonitorZoomRulerScale.readout(shown), caption(shown))
                             .filter { it.isNotEmpty() }.joinToString(", ")
                         val steps = ((scale.maximum - scale.minimum) / MonitorZoomRulerScale.STEP).let {

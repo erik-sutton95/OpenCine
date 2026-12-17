@@ -288,10 +288,11 @@ private fun PairingRail(
 private fun PairingOverflowMenu(onDiagnostics: () -> Unit, onWatchFeed: (() -> Unit)?) {
     var open by remember { mutableStateOf(false) }
     Box {
+        val pairingHelpLabel = stringResource(R.string.monitor_pairing_help)
         Box(
             Modifier.size(width = 32.dp, height = 44.dp)
                 .clickable(role = Role.Button, onClick = { open = true })
-                .semantics { contentDescription = "Pairing help and diagnostics" },
+                .semantics { contentDescription = pairingHelpLabel },
             contentAlignment = Alignment.Center,
         ) {
             MonitorIcon(MonitorIcon.ELLIPSIS, null, Modifier.size(15.dp), MonitorPalette.text)
