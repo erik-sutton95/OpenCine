@@ -58,6 +58,20 @@ class MonitorSettingsCompositionTest {
     }
 
     @Test
+    fun `request a feature shows only for an app with an ideas page and opens that page`() {
+        val opened = mutableListOf<String>()
+        assertTrue(featureRequestActions(null, "Request a feature", "SIMULATED", "Open") { opened += it }.isEmpty())
+        val action = featureRequestActions("https://example.com/ideas", "Request a feature", "SIMULATED", "Open") {
+            opened += it
+        }.single()
+        assertEquals("support.feature", action.id)
+        assertEquals("Request a feature", action.accessibilityLabel)
+        assertTrue(action.enabled)
+        action.action()
+        assertEquals(listOf("https://example.com/ideas"), opened)
+    }
+
+    @Test
     fun `optional gyro keeps saved logs reachable even when capture is unavailable`() {
         val gyro = MonitorSettingsGyroSource(false, {}, "SIMULATED", available = false, openLogs = {})
         val configuration = MonitorOperatorSettingsConfiguration("App", false, "SIMULATED", {}, null, {},
