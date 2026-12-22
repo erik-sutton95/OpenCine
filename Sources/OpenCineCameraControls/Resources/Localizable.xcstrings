@@ -107,6 +107,9 @@
         }
       }
     },
+    "%lld s" : {
+
+    },
     "%lld%%" : {
 
     },
@@ -117,6 +120,9 @@
 
     },
     "0 Hz" : {
+
+    },
+    "120 s reached. Save or cancel this move." : {
 
     },
     "5600K" : {
@@ -171,6 +177,15 @@
 
     },
     "Apply this monitor tool to the displayed picture." : {
+
+    },
+    "Arm R3" : {
+
+    },
+    "Arm, then click the right stick to start. Click again to stop." : {
+
+    },
+    "Armed · Click R3 to start" : {
 
     },
     "Audio control unavailable" : {
@@ -276,10 +291,16 @@
     "Camera battery unavailable" : {
 
     },
+    "Camera feedback lost" : {
+
+    },
     "Camera original" : {
 
     },
     "Camera recording" : {
+
+    },
+    "Camera turn timed out" : {
 
     },
     "Cancel" : {
@@ -295,6 +316,15 @@
 
     },
     "Channel · wind · direction · vocal" : {
+
+    },
+    "Check camera direction" : {
+
+    },
+    "Check the live view, gimbal feedback and zoom. Turn off head tracking." : {
+
+    },
+    "Check the saved move against current camera limits." : {
 
     },
     "Checking…" : {
@@ -368,6 +398,12 @@
 
     },
     "Configure" : {
+
+    },
+    "Connect a camera with gimbal feedback." : {
+
+    },
+    "Connect a gamepad with a right stick button for remote start." : {
 
     },
     "Connect to arrange this on the monitor." : {
@@ -680,7 +716,13 @@
     "Get started" : {
 
     },
+    "Gimbal control unavailable" : {
+
+    },
     "Gimbal controls" : {
+
+    },
+    "Gimbal outside control range" : {
 
     },
     "Gimbal stick" : {
@@ -741,6 +783,12 @@
 
     },
     "Hold the camera level" : {
+
+    },
+    "Hold the phone steady" : {
+
+    },
+    "Hold the phone steady, then turn or tilt to steer. Record Move saves the path. Start video REC separately." : {
 
     },
     "Hop" : {
@@ -929,10 +977,31 @@
     "Motion Control" : {
 
     },
+    "Motion limit or timing gap" : {
+
+    },
     "Mount moved at %@" : {
 
     },
     "Mount this phone firmly to the camera. Synchronize exported logs in Gyroflow." : {
+
+    },
+    "Move + zoom · %@ / 120 s" : {
+
+    },
+    "Move captured. Save or cancel this move." : {
+
+    },
+    "Move complete" : {
+
+    },
+    "Move saved" : {
+
+    },
+    "Move · %@ / 120 s" : {
+
+    },
+    "Moving to the start" : {
 
     },
     "ND Suggestion" : {
@@ -968,6 +1037,9 @@
     "No media service is available for this camera." : {
 
     },
+    "No move saved. Try a longer move with live feedback." : {
+
+    },
     "No shooting data in this file" : {
 
     },
@@ -984,6 +1056,9 @@
 
     },
     "Not set" : {
+
+    },
+    "Now" : {
 
     },
     "OK" : {
@@ -1028,6 +1103,9 @@
     "PROJECT" : {
 
     },
+    "Pan limit" : {
+
+    },
     "Parade" : {
 
     },
@@ -1040,10 +1118,19 @@
     "Pause" : {
 
     },
+    "Phone Control" : {
+
+    },
     "Phone and camera battery cluster." : {
 
     },
     "Phone battery" : {
+
+    },
+    "Phone motion is unavailable." : {
+
+    },
+    "Phone motion lost. Hold the screen facing you." : {
 
     },
     "Phone mount" : {
@@ -1061,7 +1148,19 @@
     "Picture" : {
 
     },
+    "Picture direction changed" : {
+
+    },
+    "Play Move" : {
+
+    },
+    "Playing · %@ s" : {
+
+    },
     "Preparing image…" : {
+
+    },
+    "Preparing move" : {
 
     },
     "Preparing…" : {
@@ -1133,6 +1232,9 @@
     "Recall %@" : {
 
     },
+    "Recenter" : {
+
+    },
     "Reconnecting" : {
 
     },
@@ -1146,10 +1248,19 @@
         }
       }
     },
+    "Record Move" : {
+
+    },
+    "Recorded Move" : {
+
+    },
     "Recording codec chip on the status bar." : {
 
     },
     "Recording format" : {
+
+    },
+    "Recording move" : {
 
     },
     "Recording options" : {
@@ -1248,6 +1359,9 @@
     "Return to Multiview" : {
 
     },
+    "Returning to saved direction" : {
+
+    },
     "Returns exposure to Auto" : {
 
     },
@@ -1285,6 +1399,12 @@
 
     },
     "Saved motion logs" : {
+
+    },
+    "Saved · %@ s" : {
+
+    },
+    "Saved · %@ s with zoom" : {
 
     },
     "Saves the camera's current exposure and white balance." : {
@@ -1431,10 +1551,16 @@
     "Start" : {
 
     },
+    "Start delay" : {
+
+    },
     "Start recording" : {
 
     },
     "Start recording?" : {
+
+    },
+    "Starting in %lld s" : {
 
     },
     "Starts" : {
@@ -1444,6 +1570,9 @@
 
     },
     "Steadier picture uses more delay when the radio is busy." : {
+
+    },
+    "Steer" : {
 
     },
     "Step %@ done" : {
@@ -1458,7 +1587,16 @@
     "Stop" : {
 
     },
+    "Stop & Save" : {
+
+    },
+    "Stop & Save replaces this move." : {
+
+    },
     "Stop REC" : {
+
+    },
+    "Stop Tracking" : {
 
     },
     "Stop head tracking" : {
@@ -1476,6 +1614,9 @@
     "Stop subject tracking" : {
 
     },
+    "Stopped" : {
+
+    },
     "Stops AirPods gimbal tracking" : {
 
     },
@@ -1483,6 +1624,9 @@
 
     },
     "Subject lock tracking" : {
+
+    },
+    "Subject tracking is controlling the gimbal." : {
 
     },
     "Switches between Matrix and Face Priority metering" : {
@@ -1564,6 +1708,9 @@
 
     },
     "This removes the stored LUT from this device. This action cannot be undone." : {
+
+    },
+    "Tilt limit" : {
 
     },
     "Tilt up and lean to one side" : {
@@ -1675,6 +1822,9 @@
 
     },
     "Wave" : {
+
+    },
+    "Waypoints" : {
 
     },
     "We'll hop to home Wi‑Fi or cellular so you can sign in and pick a project. The camera reconnects automatically when you're done." : {

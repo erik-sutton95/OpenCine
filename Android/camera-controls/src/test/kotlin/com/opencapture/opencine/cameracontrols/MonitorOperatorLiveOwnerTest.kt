@@ -223,6 +223,18 @@ class MonitorOperatorLiveOwnerTest {
         assertEquals(listOf("set ${iso(200)}"), camera.fake.wire)
     }
 
+    @Test fun recordedMoveStaysMountedThroughVideoConfirmationButRetiresUnderOtherSheets() {
+        val state = MonitorOperatorLiveState()
+        assertTrue(state.showsMotionOverlay(recordedMove = true))
+        state.recordConfirming = true
+        assertTrue(state.showsMotionOverlay(recordedMove = true))
+        assertFalse(state.showsMotionOverlay(recordedMove = false))
+        state.recordConfirming = false
+        assertTrue(state.showsMotionOverlay(recordedMove = true))
+        state.sheet = LiveSheet.ISO
+        assertFalse(state.showsMotionOverlay(recordedMove = true))
+    }
+
     @Test fun coverReturnAndRotationRetireReadoutsWithoutClosingOrCommandingTheCamera() = runTest {
         val camera = ReportedCamera()
         val host = Reports()

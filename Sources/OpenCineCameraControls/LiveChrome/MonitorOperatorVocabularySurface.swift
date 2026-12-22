@@ -350,6 +350,25 @@ private struct MonitorOperatorMotionContent<Host: LiveChromeHost & GimbalPanelHo
         }
         if a.interaction.zoomMounted, a.interactive, !a.locked {
             MonitorOperatorZoomDial<Host>(layout: a.layout, interaction: a.interaction, source: a.zoom, onClose: closeZoom)
+                .overlay(alignment: .leading) {
+                    if let control = (a.host as? any TeachRepeatHost)?.teachController,
+                        control.steering || control.teaching {
+                        // The trailing ruler covers the normal phone and editor controls.
+                        VStack(spacing: 8) {
+                            if control.teaching {
+                                Button(control.saveTitle) { control.save(); closeZoom() }
+                            }
+                            Button(control.teaching ? localized("Cancel") : localized("Stop")) {
+                                control.cancel()
+                                closeZoom()
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Host.Palette.accent)
+                        .foregroundStyle(Host.Palette.onAccent)
+                        .padding(.leading, a.layout.safeArea.leading + 12)
+                    }
+                }
         }
     }
 

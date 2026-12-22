@@ -7,8 +7,12 @@ import com.opencapture.opencine.vocabulary.CamFov
 import com.opencapture.opencine.vocabulary.CameraCommands
 import com.opencapture.opencine.vocabulary.CameraModel
 import com.opencapture.opencine.vocabulary.CameraStatus
+import com.opencapture.opencine.vocabulary.GimbalMode
+import com.opencapture.opencine.vocabulary.GimbalStickMapping
 import java.util.PriorityQueue
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertNull
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -237,6 +241,92 @@ class NativeGimbalProgramRunnerTest {
         assertTrue(updates.last().finished)
         assertTrue(updates.last().failure != null)
     }
+    @Test
+    fun missedPhoneTargetsRetryOnlyAfterEachAxisReportsOutsideTolerance() {
+        val target = a.copy(yawDeg = 4.0, zoom = 2.0)
+        val early = NativeGimbalFeedback(a, 1.05, 1.05)
+        assertFalse(early.retryPhoneAngle(target, 1.0))
+        assertFalse(early.retryPhoneZoom(target.zoom, 1.0))
+        val late = early.copy(receivedAt = 1.5)
+        assertTrue(late.retryPhoneAngle(target, 1.0))
+        assertFalse(late.retryPhoneAngle(target, 1.5))
+        assertFalse(late.retryPhoneZoom(target.zoom, 1.0))
+        assertTrue(late.copy(zoomReceivedAt = 1.5).retryPhoneZoom(target.zoom, 1.0))
+        val arrived = NativeGimbalFeedback(target.copy(yawDeg = 3.9, zoom = 1.99), 1.5, 1.5)
+        assertFalse(arrived.retryPhoneAngle(target, 1.0))
+        assertFalse(arrived.retryPhoneZoom(target.zoom, 1.0))
+    }
+
+    @Test
+    fun videoStopPreservesTheLiveHandleAndUnsavedTakeButEndsPlayback() {
+        assertFalse(recordingEndedDuringPlayback(true, false, teaching = true))
+        assertTrue(recordingEndedDuringPlayback(true, false, teaching = false))
+        assertFalse(recordingEndedDuringPlayback(false, true, teaching = false))
+    }
+
+    @Test
+    fun lostPhoneFlipRequiresStableSourceReportsAndCannotClearManualTurns() {
+        val pending = GimbalStickMapping(yawTenthDeg = 0, poseSeeded = true).noteRotate180()
+        assertEquals(pending, pending.reconcilePhoneTurn(true, 1000, 5000, 5999))
+        assertEquals(pending, pending.reconcilePhoneTurn(true, 1000, 5801, 6000))
+        val moving = pending.copy(yawTenthDeg = 650)
+        assertEquals(moving, moving.reconcilePhoneTurn(true, 1000, 5700, 6000))
+        val manual = pending.noteRotate180()
+        assertEquals(manual, manual.reconcilePhoneTurn(true, 1000, 5700, 6000))
+        val recovered = pending.reconcilePhoneTurn(true, 1000, 5800, 6000)
+        assertTrue(recovered.pendingWant180.isEmpty())
+        assertFalse(recovered.commanded180 || recovered.holdFace)
+    }
+
+    @Test
+    fun phoneSteeringOnlyDrivesQualifiedAbsoluteModes() {
+        assertTrue(GimbalMode.FOLLOW.supportsPhoneMotion)
+        assertTrue(GimbalMode.TILT_LOCKED.supportsPhoneMotion)
+        assertFalse(GimbalMode.FPV.supportsPhoneMotion)
+        assertFalse(GimbalMode.DIRECTION_LOCK.supportsPhoneMotion)
+    }
+
+    @Test
+    fun phoneSteeringKeepsTheInitialPitchBranchAndRejectsLateOrChangedAttitude() {
+        val pose = GimbalWaypoint(0.0, 0.0, 1.0, 179.0)
+        val wrapped = NativeGimbalFeedback(pose, 1.0)
+        val continuous = wrapped.copy(nativePitch = NativePitchWire.CONTINUOUS)
+        val target = pose.copy(pitchDeg = -2.0, nativePitchDeg = 181.0)
+        // Absolute yaw and pitch over 100 ms. Firmware either wraps to -179 or expects +181.
+        assertContentEquals(byteArrayOf(0, 0, 0, 0, 2, -7, 5, 1), wrapped.phoneTarget(target, wrapped, 1.1))
+        assertContentEquals(byteArrayOf(0, 0, 0, 0, 18, 7, 5, 1), continuous.phoneTarget(target, continuous, 1.1))
+        assertNull(wrapped.phoneTarget(target, continuous, 1.1))
+        assertNull(wrapped.phoneTarget(target, wrapped, 1.31))
+        assertNull(wrapped.phoneTarget(target.copy(yawDeg = 225.0), wrapped, 1.1))
+    }
+
+    @Test
+    fun freshPhoneFeedbackAtTiltStopAllowsPanWithoutCommandingPastTheStop() {
+        val sample = NativeGimbalFeedback(GimbalWaypoint(0.0, 70.2, 1.0, 109.8), 1.0)
+        val bounded = GimbalWaypoint(0.0, 70.0, 1.0, 110.0)
+        assertEquals(bounded, sample.phonePose(1.1))
+        val right = bounded.copy(yawDeg = 2.0)
+        assertContentEquals(byteArrayOf(20, 0, 0, 0, 76, 4, 5, 1), sample.phoneTarget(right, sample, 1.1))
+        assertFalse(nativeGimbalTargetIsSafe(right, sample, 1.1))
+        assertNull(sample.phoneTarget(sample.pose, sample, 1.1))
+        assertNull(sample.phonePose(1.31))
+        assertNull(sample.phoneTarget(right, sample, 1.31))
+        assertNull(sample.copy(pose = sample.pose.copy(nativePitchDeg = 179.9)).phonePose(1.1))
+    }
+
+    @Test
+    fun phoneFeedbackAllowsAtMostOneDegreeAndRetainsRawYawShortcutGuard() {
+        val sample = NativeGimbalFeedback(GimbalWaypoint(-49.0, -45.0, 1.0, -135.0), 1.0)
+        val bounded = GimbalWaypoint(-48.0, -44.0, 1.0, -136.0)
+        assertEquals(bounded, sample.phonePose(1.1))
+        assertNull(sample.phoneTarget(bounded.copy(yawDeg = 130.96), sample, 1.1))
+        for (pose in listOf(sample.pose.copy(yawDeg = -49.1), sample.pose.copy(pitchDeg = 71.1))) {
+            val outside = sample.copy(pose = pose)
+            assertNull(outside.phonePose(1.1))
+            assertNull(outside.phoneTarget(bounded, sample, 1.1))
+        }
+    }
+
     @Test
     fun lastMileYawGateRejectsLongShortcutAndExactlyHalfTurn() {
         val selfie = NativeGimbalFeedback(a.copy(yawDeg = 225.0), 1.0)

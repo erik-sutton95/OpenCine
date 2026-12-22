@@ -5956,6 +5956,7 @@ public final class com/opencapture/monitorui/MonitorZoomPresets$Companion {
 }
 
 public final class com/opencapture/monitorui/MonitorZoomRulerKt {
+	public static final fun MonitorZoomRuler (DDLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorZoomClearance;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorZoomPresetControls;Ljava/lang/Double;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public static final fun MonitorZoomRuler (DDLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorZoomClearance;Lkotlin/jvm/functions/Function0;Lcom/opencapture/monitorui/MonitorZoomPresetControls;Ljava/lang/Double;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 }
 

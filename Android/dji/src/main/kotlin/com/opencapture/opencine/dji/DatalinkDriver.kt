@@ -5,6 +5,11 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 
+import com.opencapture.opencine.motion.GimbalWaypoint
+import com.opencapture.opencine.vocabulary.CamFov
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import com.opencapture.opencine.motion.GimbalProgram
 import com.opencapture.opencine.vocabulary.ApertureStrategy
 import com.opencapture.opencine.vocabulary.CameraCommands
@@ -673,6 +678,98 @@ class DatalinkDriver(
 
     val latestNativeProgramFeedback: NativeGimbalFeedback?
         get() = readNativeProgramFeedback()
+
+    /** One phone-controlled run, bound to this UDP endpoint. A caller waits for each serial
+     * transmission, so a busy socket cannot accumulate a backlog of old camera positions. */
+    internal inner class PhoneMotionStream(
+        private val initial: NativeGimbalFeedback,
+        private val modeAllowed: () -> Boolean,
+    ) {
+        private val epoch = nativeFeedbackEpoch.get()
+        @Volatile private var stopped = false
+        private var pitchAnchor = initial
+        private var turning = false
+        private var lastAngle: ByteArray? = null
+        private var lastAngleAt = 0.0
+        private var lastLens: Int? = null
+        private var lastLensAt = 0.0
+        val current get() = !stopped && !isClosed && !isRebuilding && epoch == nativeFeedbackEpoch.get() && modeAllowed()
+        val maxZoom get() = readNativeZoomObservation().teachZoomLimit(cameraModel, SystemClock.elapsedRealtimeNanos() / 1e9)
+
+        var zoomReceivedAt: Double? = null
+            private set
+
+        fun feedback(): GimbalWaypoint? {
+            val sample = readNativeProgramFeedback() ?: return null
+            zoomReceivedAt = sample.zoomReceivedAt
+            if (!current || sample.nativePitch != initial.nativePitch) return null
+            return sample.phonePose(SystemClock.elapsedRealtimeNanos() / 1e9)
+        }
+
+        suspend fun flip(selfie: Boolean): Boolean = send {
+            val pose = feedback() ?: return@send false
+            if (turning || lastAngle != null || pose != pose.clamped() || (pose.yawDeg <= 90) != selfie) return@send false
+            turning = sendDumlLocked(0x04, CameraCommands.CMD_GIMBAL_MODE, CameraCommands.gimbalFlip(),
+                CameraCommands.FLAG_REQUEST, CameraCommands.RX_GIMBAL, CameraCommands.SENDER_APP)
+            turning
+        }
+
+        // After a physical swivel the compact wire's reference must be the new settled pitch.
+        fun settled(): Boolean {
+            pitchAnchor = readNativeProgramFeedback() ?: return false
+            turning = false
+            return true
+        }
+
+        suspend fun aim(target: GimbalWaypoint, zoom: Double?): Boolean = send { !turning && transmit(target, zoom) }
+
+        private suspend fun send(command: () -> Boolean): Boolean {
+            val at = SystemClock.elapsedRealtime()
+            return withTimeoutOrNull(120L) {
+                suspendCancellableCoroutine<Boolean> { completion ->
+                    enqueueTx {
+                        completion.resume(completion.isActive && current && SystemClock.elapsedRealtime() - at <= 120L &&
+                            command())
+                    }
+                }
+            } ?: false
+        }
+
+        private fun transmit(target: GimbalWaypoint, zoom: Double?): Boolean {
+            val sample = readNativeProgramFeedback() ?: return false
+            val now = SystemClock.elapsedRealtimeNanos() / 1e9
+            val payload = sample.phoneTarget(target, pitchAnchor, now) ?: return false
+            if (zoom != null && zoom !in 1.0..(maxZoom ?: return false)) return false
+            if (!payload.contentEquals(lastAngle) || sample.retryPhoneAngle(target, lastAngleAt)) {
+                nativeProgramUsed.set(true)
+                if (!sendDumlLocked(0x04, CameraCommands.CMD_GIMBAL_ANGLE, payload, 0,
+                        CameraCommands.RX_GIMBAL, CameraCommands.SENDER_APP)) return false
+                lastAngle = payload
+                lastAngleAt = now
+            }
+            if (zoom == null) return true
+            val lens = CamFov.pinchLens(zoom)
+            if (lens == lastLens && !sample.retryPhoneZoom(zoom, lastLensAt)) return true
+            if (!current || !sendDumlLocked(0x02, CameraCommands.CMD_ZOOM, CameraCommands.zoomLens(lens),
+                    CameraCommands.FLAG_REQUEST, CameraCommands.RX_CAMERA, CameraCommands.SENDER_APP)) return false
+            nativeZoomOwned.set(true)
+            lastNativeZoomWriteAt.set(SystemClock.elapsedRealtime())
+            lastLens = lens
+            lastLensAt = now
+            return true
+        }
+
+        fun stop() {
+            stopped = true
+            enqueueTx {
+                if (epoch != nativeFeedbackEpoch.get()) return@enqueueTx
+                if (turning || lastAngle != null) sendDumlLocked(0x04, CameraCommands.CMD_GIMBAL_ANGLE,
+                    CameraCommands.gimbalTimedStop(), 0, CameraCommands.RX_GIMBAL, CameraCommands.SENDER_APP)
+                if (lastLens != null && nativeZoomOwned.getAndSet(false)) sendDumlLocked(0x02, CameraCommands.CMD_ZOOM,
+                    CameraCommands.zoomStop(), CameraCommands.FLAG_REQUEST, CameraCommands.RX_CAMERA, CameraCommands.SENDER_APP)
+            }
+        }
+    }
 
     fun startNativeProgram(program: GimbalProgram,
         onProgress: (NativeGimbalProgramRunner.Progress) -> Unit): Long {

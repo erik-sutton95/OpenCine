@@ -186,6 +186,22 @@ internal suspend fun <T : Any> repairDatalinkEndpoint(
     }
 }
 
+/** A video stop still retires automated playback. Keep the operator's live handle and unsaved take. */
+internal fun recordingEndedDuringPlayback(wasRecording: Boolean, recording: Boolean, teaching: Boolean): Boolean =
+    wasRecording && !recording && !teaching
+
+/** An interrupted phone turn may never reach its destination. Retire only that request,
+ * after its timeout and fresh, stable reports back at the original pole. Never retry a toggle. */
+internal fun GimbalStickMapping.reconcilePhoneTurn(
+    requested: Boolean, requestedAt: Long, stableSince: Long, now: Long,
+): GimbalStickMapping {
+    val yaw = yawTenthDeg ?: return this
+    if (pendingWant180.singleOrNull() != requested || commanded180 == requested ||
+        now - requestedAt < 5_000 || stableSince == 0L || now - stableSince < 200 ||
+        !CameraCommands.rotationSettled(yaw, !requested)) return this
+    return copy(pendingWant180 = emptyList(), holdFace = false)
+}
+
 internal fun acceptsGimbalConfiguration(
     hasGimbal: Boolean, live: Boolean, sceneActive: Boolean, warming: Boolean,
     recovering: Boolean, videoStale: Boolean, hasDatalink: Boolean,
@@ -494,6 +510,8 @@ class PocketCameraSession(
             val replaced = field !== value
             field = value
             if (replaced) {
+                phoneMotion?.stop()
+                abandonedPhoneTurn = null
                 controlSeam?.linkDidChange()
                 cachedMediaService?.attachIngress(value?.mediaIngress ?: DjiAndroidMediaIngressSlot())
             }
@@ -643,7 +661,7 @@ class PocketCameraSession(
     private var gimbalSpeedPin: CameraValuePin<GimbalSpeed>? = null
     /** Operator speed/tilt lock held while Motion Control runs on Fast. */
     private val gimbalPrep = GimbalPrepRestore()
-    private var gimbalFollowFamilyConfirmed = false
+    @Volatile private var gimbalFollowFamilyConfirmed = false
     private var shootingModePin: ShootingModePin? = null
     private var whiteBalancePin: WhiteBalancePin? = null
     private var focusPin: FocusPin? = null
@@ -3087,6 +3105,7 @@ class PocketCameraSession(
             if (frame.payload.size == 50 && next.gimbalModeFamily >= 0) {
                 gimbalFollowFamilyConfirmed = next.gimbalModeFamily == 2
                 val resolved = GimbalControl.modeFromFamily(next.gimbalModeFamily, _gimbalMode.value)
+                if (!resolved.supportsPhoneMotion) phoneMotion?.stop()
                 val (held, pin) = CameraValuePin.reconcile(
                     gimbalModePin, if (gimbalFollowFamilyConfirmed) null else resolved,
                     SystemClock.elapsedRealtime(),
@@ -3118,7 +3137,11 @@ class PocketCameraSession(
                     captureStableSince = now
                     captureStablePose = pose
                 }
-                restoreGimbalPrep(gimbalPrep.restore(_gimbalMoveRunning.value, now / 1000.0))
+                abandonedPhoneTurn?.let { requested ->
+                    gimbalStickMapping = gimbalStickMapping.reconcilePhoneTurn(requested, gimbalRestedAt, captureStableSince, now)
+                    if (gimbalStickMapping.pendingWant180.singleOrNull() != requested) abandonedPhoneTurn = null
+                }
+                restoreGimbalPrep(gimbalPrep.restore(_gimbalMoveRunning.value || phoneMotion?.driving == true, now / 1000.0))
             }
             syncGimbalPose()
             tickGimbalLimit()
@@ -3135,7 +3158,7 @@ class PocketCameraSession(
             applyTrackingPoll(frame.payload)
         }
         if (lastTapFocusAt != null) refreshTrackingHud()
-        if (wasRecording && !next.isRecording) {
+        if (recordingEndedDuringPlayback(wasRecording, next.isRecording, phoneMotion?.teaching == true)) {
             cancelProgrammedMove()
         }
         wasRecording = next.isRecording
@@ -3469,6 +3492,10 @@ class PocketCameraSession(
 
     fun zoomNextJump(): Double = CamFov.nextJump(zoomCycleFrom(), zoomStops())
 
+    private fun cancelPlaybackForManualZoom() {
+        if (_gimbalMoveRunning.value || phoneMotion?.teaching == false) cancelProgrammedMove()
+    }
+
     fun setZoomLens(position: Int) {
         fireZoom(CameraCommands.zoomLens(position), announce = false, name = "Zoom slider")
     }
@@ -3480,7 +3507,7 @@ class PocketCameraSession(
             onStage?.invoke(ControlWireEvent.NOT_SENT)
             return
         }
-        if (_gimbalMoveRunning.value) cancelProgrammedMove()
+        cancelPlaybackForManualZoom()
         val from = CamFov.displayLabel(_zoomReadout.value)
         val to = CamFov.displayLabel(factor)
         Log.i(TAG, "zoom: setZoom $from → $to live=${datalink != null}")
@@ -3518,7 +3545,7 @@ class PocketCameraSession(
     fun setZoomSlider(factor: Double) = setZoomSlider(factor, null)
 
     private fun setZoomSlider(factor: Double, onStage: ((ControlWireEvent) -> Unit)?) {
-        if (_gimbalMoveRunning.value) cancelProgrammedMove()
+        cancelPlaybackForManualZoom()
         val position = CamFov.pinchLens(factor)
         val tenths = CamFov.displayTenths(factor)
         if (lastPinchLogTenths != tenths) {
@@ -3547,7 +3574,7 @@ class PocketCameraSession(
 
     fun updateZoomPinch(magnification: Double) {
         if (!supportsZoom) return
-        if (_gimbalMoveRunning.value) cancelProgrammedMove()
+        cancelPlaybackForManualZoom()
         if (zoomPinchPreview == null) {
             zoomPinchAnchor = _status.value.zoomFactor ?: zoomOptimistic ?: zoomStop
             zoomPin = null
@@ -3683,6 +3710,7 @@ class PocketCameraSession(
 
     fun flipGimbal() {
         cancelProgrammedMove()
+        abandonedPhoneTurn = null
         captureStableSince = 0L
         captureStablePose = null
         gimbalRestedAt = SystemClock.elapsedRealtime()
@@ -4521,7 +4549,7 @@ class PocketCameraSession(
             CaptureWheels.colorWheel(family, live.availableColorModes, cam?.name ?: "")
                 .map { it.first }
         if (mode !in allowed) return
-        if (_gimbalMoveRunning.value) cancelProgrammedMove()
+        if (_gimbalMoveRunning.value || phoneMotion != null) cancelProgrammedMove()
         if (mode == CameraCommands.COLOR_DLOG2) {
             teleColorSent = false
             zoomColorHopPending = false
@@ -4918,7 +4946,7 @@ class PocketCameraSession(
             onStage?.invoke(ControlWireEvent.NOT_SENT)
             return
         }
-        if (_gimbalMoveRunning.value) cancelProgrammedMove()
+        cancelPlaybackForManualZoom()
         val dl = datalink
         if (!controlLeaseAllows() || dl == null || !endpointCommandAdmission.allows(dl.isClosed, dl.isRebuilding)) {
             _controlNote.value = "Zoom not available"
@@ -5144,7 +5172,7 @@ class PocketCameraSession(
             return
         }
         val restZone = if (linear) CameraCommands.GIMBAL_STICK_DEADZONE else mapping.deadzone
-        if (_gimbalMoveRunning.value && !linear) {
+        if ((_gimbalMoveRunning.value || phoneMotion != null) && !linear) {
             if (hypot(x.toDouble(), y.toDouble()) > restZone) {
                 cancelProgrammedMove()
             } else {
@@ -5316,7 +5344,90 @@ class PocketCameraSession(
         _gimbalProgram.value = GimbalProgram(durationAB = keep.durationAB, durationBC = keep.durationBC)
     }
 
+    private var phoneMotion: PhoneMotion? = null
+    private var abandonedPhoneTurn: Boolean? = null
+
+    /** Acquire only a live, idle gimbal. Arming and countdown do not change camera settings. */
+    fun beginPhoneMotion(teaching: Boolean): PhoneMotion? {
+        val link = datalink ?: return null
+        if (isMultiviewBorrowed || phoneMotion != null || _gimbalMoveRunning.value || gimbalStickHeld || isTrackingActive ||
+            worldLevelSnap != null || !gimbalStickMapping.poseSeeded || gimbalStickMapping.pendingWant180.isNotEmpty() ||
+            zoomPinchPreview != null || zoomColorHopPending || pendingZoomPayload != null ||
+            !canChangeGimbalSettings() || !controlLeaseAllows()) return null
+        val initial = link.latestNativeProgramFeedback ?: return null
+        val stream = link.PhoneMotionStream(initial) {
+            // The compact layout carries no mode field. Use the app mode there.
+            !_trackingHud.value.isTracking && _gimbalMode.value.supportsPhoneMotion &&
+                (initial.nativePitch == NativePitchWire.CONTINUOUS || gimbalFollowFamilyConfirmed)
+        }
+        if (stream.feedback() == null) return null
+        return PhoneMotion(link, stream, teaching).also { phoneMotion = it }
+    }
+
+    inner class PhoneMotion internal constructor(
+        private val link: DatalinkDriver,
+        private val stream: DatalinkDriver.PhoneMotionStream,
+        internal val teaching: Boolean,
+    ) {
+        private val owner = control
+        internal var driving = false
+            private set
+        val current: Boolean get() = phoneMotion === this && controlSeam === owner && datalink === link && stream.current &&
+            controlLeaseAllows() && endpointCommandAdmission.allows(link.isClosed, link.isRebuilding) &&
+            !isTrackingActive && !gimbalStickHeld && canChangeGimbalSettings()
+        val maxZoom: Double? get() = stream.maxZoom
+        val zoomReceivedAt: Double? get() = stream.zoomReceivedAt
+        fun feedback(): GimbalWaypoint? = if (current) stream.feedback() else null
+
+        private var turnRequested = false
+        /** True when ready, false while waiting for measured settle, null to abort. Never retry a toggle. */
+        suspend fun prepareFacing(selfie: Boolean): Boolean? {
+            val mapping = gimbalStickMapping
+            val yaw = mapping.yawTenthDeg ?: return null
+            if (teaching || driving || !current || !mapping.poseSeeded || feedback() == null) return null
+            if (mapping.pendingWant180.isNotEmpty()) {
+                return if (turnRequested && mapping.pendingWant180 == listOf(selfie)) false else null
+            }
+            if (mapping.commanded180 == selfie) {
+                if (!turnRequested) return true
+                if (!CameraCommands.rotationSettled(yaw, selfie) || captureStableSince == 0L ||
+                    lastValidGimbalAttitudeAt - captureStableSince < 200L) return false
+                return if (stream.settled()) true else null
+            }
+            if (turnRequested || CameraCommands.fe09GoesTo180(yaw) != selfie) return null
+            turnRequested = true
+            if (!stream.flip(selfie) || !current) return null
+            captureStableSince = 0L
+            captureStablePose = null
+            gimbalRestedAt = SystemClock.elapsedRealtime()
+            gimbalStickMapping = mapping.noteRotate180()
+            return false
+        }
+
+        suspend fun aim(target: GimbalWaypoint, zoom: Double?): Boolean {
+            if (!current || (teaching && zoom != null)) return false
+            if (!driving) {
+                driving = true
+                prepProgrammedMoveGimbal()
+            }
+            return stream.aim(target, zoom)
+        }
+
+        fun stop() {
+            if (phoneMotion !== this) return
+            phoneMotion = null
+            stream.stop()
+            if (turnRequested && gimbalStickMapping.pendingWant180.isNotEmpty()) {
+                abandonedPhoneTurn = gimbalStickMapping.pendingWant180.singleOrNull()
+                captureStableSince = 0L
+                captureStablePose = null
+            }
+            if (driving) gimbalRestedAt = SystemClock.elapsedRealtime()
+        }
+    }
+
     fun runProgrammedMove() {
+        phoneMotion?.stop()
         if (!hasGimbal) return
         if (_gimbalMoveRunning.value) {
             cancelProgrammedMove()
@@ -5410,6 +5521,7 @@ class PocketCameraSession(
     }
 
     fun cancelProgrammedMove() {
+        phoneMotion?.stop()
         moveCountdownJob?.cancel()
         moveCountdownJob = null
         _gimbalMoveCountdown.value = null

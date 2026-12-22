@@ -914,6 +914,7 @@ public abstract interface class com/opencapture/opencine/cameracontrols/GimbalCh
 	public abstract fun getMirrorsHorizontally ()Z
 	public abstract fun getPhase ()Ljava/lang/Object;
 	public abstract fun getPhaseFlow ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getTeachRepeat ()Lcom/opencapture/opencine/cameracontrols/TeachRepeatController;
 	public abstract fun getWaypointWideHFovDeg ()D
 	public abstract fun isEditingChrome ()Z
 	public abstract fun pauseProgrammedMove ()V
@@ -936,6 +937,7 @@ public abstract interface class com/opencapture/opencine/cameracontrols/GimbalCh
 }
 
 public final class com/opencapture/opencine/cameracontrols/GimbalChromeHost$DefaultImpls {
+	public static fun getTeachRepeat (Lcom/opencapture/opencine/cameracontrols/GimbalChromeHost;)Lcom/opencapture/opencine/cameracontrols/TeachRepeatController;
 	public static synthetic fun setGimbalLegDuration$default (Lcom/opencapture/opencine/cameracontrols/GimbalChromeHost;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)V
 }
 
@@ -4149,6 +4151,33 @@ public final class com/opencapture/opencine/cameracontrols/ScopePanelsKt {
 	public static final fun TrafficLightsPanel (Lcom/opencapture/opencine/appkit/MonitorAssistState;Landroidx/compose/ui/Modifier;Lcom/opencapture/opencine/media/ScopeAssistBundle;Landroidx/compose/runtime/Composer;II)V
 	public static final fun VectorscopePanel (Lcom/opencapture/opencine/appkit/MonitorAssistState;Landroidx/compose/ui/Modifier;Lcom/opencapture/opencine/media/ScopeAssistBundle;Landroidx/compose/runtime/Composer;II)V
 	public static final fun WaveformPanel (Lcom/opencapture/opencine/appkit/MonitorAssistState;Lcom/opencapture/opencine/media/MonitorTransfer;Landroidx/compose/ui/Modifier;Lcom/opencapture/opencine/media/ScopeAssistBundle;Landroidx/compose/runtime/Composer;II)V
+}
+
+public abstract interface class com/opencapture/opencine/cameracontrols/TeachRepeatCamera {
+	public abstract fun aim (Lcom/opencapture/opencine/motion/GimbalWaypoint;Ljava/lang/Double;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun feedback (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getCapabilities ()Lcom/opencapture/opencine/motion/MotionCapabilities;
+	public abstract fun getCurrent ()Z
+	public fun getIntervalMs ()J
+	public abstract fun getKey ()Ljava/lang/String;
+	public fun getMaxZoom ()Ljava/lang/Double;
+	public fun getZoomReceivedAt ()Ljava/lang/Double;
+	public fun prepareFacing (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun stop ()V
+}
+
+public final class com/opencapture/opencine/cameracontrols/TeachRepeatCamera$DefaultImpls {
+	public static fun getIntervalMs (Lcom/opencapture/opencine/cameracontrols/TeachRepeatCamera;)J
+	public static fun getMaxZoom (Lcom/opencapture/opencine/cameracontrols/TeachRepeatCamera;)Ljava/lang/Double;
+	public static fun getZoomReceivedAt (Lcom/opencapture/opencine/cameracontrols/TeachRepeatCamera;)Ljava/lang/Double;
+	public static fun prepareFacing (Lcom/opencapture/opencine/cameracontrols/TeachRepeatCamera;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/opencapture/opencine/cameracontrols/TeachRepeatController {
+	public static final field $stable I
+	public fun <init> (Landroid/content/Context;Landroid/content/SharedPreferences;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public final fun cancel ()V
+	public final fun getActive ()Z
 }
 
 public abstract interface class com/opencapture/opencine/cameracontrols/WatcherBrowseHost {

@@ -1878,6 +1878,7 @@ public final class com/opencapture/opencine/dji/PocketCameraSession : com/openca
 	public final fun autoWhiteBalanceLock (Lcom/opencapture/opencine/vocabulary/CameraStatus;)Lkotlin/Pair;
 	public static synthetic fun autoWhiteBalanceLock$default (Lcom/opencapture/opencine/dji/PocketCameraSession;Lcom/opencapture/opencine/vocabulary/CameraStatus;ILjava/lang/Object;)Lkotlin/Pair;
 	public final fun beginMediaBrowse ()V
+	public final fun beginPhoneMotion (Z)Lcom/opencapture/opencine/dji/PocketCameraSession$PhoneMotion;
 	public final fun cancelProgrammedMove ()V
 	public final fun cancelSubjectTracking ()V
 	public final fun cancelTracking ()V
@@ -2116,6 +2117,16 @@ public final class com/opencapture/opencine/dji/PocketCameraSession$OpticalLens 
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/dji/PocketCameraSession$OpticalLens;
 	public static fun values ()[Lcom/opencapture/opencine/dji/PocketCameraSession$OpticalLens;
+}
+
+public final class com/opencapture/opencine/dji/PocketCameraSession$PhoneMotion {
+	public final fun aim (Lcom/opencapture/opencine/motion/GimbalWaypoint;Ljava/lang/Double;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun feedback ()Lcom/opencapture/opencine/motion/GimbalWaypoint;
+	public final fun getCurrent ()Z
+	public final fun getMaxZoom ()Ljava/lang/Double;
+	public final fun getZoomReceivedAt ()Ljava/lang/Double;
+	public final fun prepareFacing (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun stop ()V
 }
 
 public abstract interface class com/opencapture/opencine/dji/PocketControlPort {

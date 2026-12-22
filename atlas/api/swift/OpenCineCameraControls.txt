@@ -122,6 +122,7 @@ class MonitorCaptureOperatorPreferences: Sendable
 class MonitorLUTLooks: MonitorLookProvider, Observable, Sendable
 class MonitorOperatorInteraction: Observable, Sendable
 class MonitorZoomPresetStore: Sendable
+class TeachRepeatController: Observable, Sendable
 enum AudioAssist
 enum CaptureAudioCommitResult: Equatable, Hashable, Sendable
 enum CaptureAudioControl: Equatable, Hashable, RawRepresentable, Sendable
@@ -367,6 +368,13 @@ func OperatorHaptics.selection() -> ()
 func SessionRecoveryHost.exitMonitorToOperatorMenu() -> ()
 func SessionRecoveryHost.retrySessionRecovery() -> ()
 func StartupFilledButtonStyle.makeBody(configuration: StartupFilledButtonStyle.Configuration) -> some SwiftUI.View
+func TeachRepeatController.cancel() -> ()
+func TeachRepeatController.manualZoom() -> ()
+func TeachRepeatHost.beginTeachTargets(zoom: Swift.Bool) -> Swift.UInt64?
+func TeachRepeatHost.endTeachTargets(token: Swift.UInt64) -> ()
+func TeachRepeatHost.preparePhoneFacing(selfie: Swift.Bool, send: Swift.Bool) -> Swift.Bool?
+func TeachRepeatHost.sendTeachTarget(_: OpenCineMotion.GimbalWaypoint, zoom: Swift.Double?, token: Swift.UInt64) -> Swift.Bool
+func TeachRepeatHost.stopMotionSubjectTracking() -> ()
 func View.gyroFeature(_: OpenCineGyroApple.GyroCaptureCoordinator, haptics: OperatorHaptics) -> some SwiftUI.View
 func View.monitorOperatorInteraction(host: Host, interaction: MonitorOperatorInteraction, covered: Swift.Bool, motion: SwiftUI.Binding<LiveGimbalPanel>, orientation: MonitorPresentation.MonitorDeviceOrientation, onInputAdmission: (OpenCineAppKit.MonitorInputAdmission) -> Swift.Void)<Self, Host where Self : SwiftUI.View, Host : LiveChromeHost> -> some SwiftUI.View
 func View.monitorRelayControlRequest(_: MonitorUI.MonitorSettingsWatchersSource.Request?) -> some SwiftUI.View
@@ -637,6 +645,7 @@ init PeakingLongPressMenu(options: SwiftUI.Binding<OpenCineMedia.MonitorPeakingO
 init PortraitAspectToggle(aspect: SwiftUI.Binding<OpenCineMedia.PortraitFeedAspect>, showsLabel: Swift.Bool)<Palette where Palette : LiveChromePalette>
 init SessionRecoveryOverlay()<Host where Host : SessionRecoveryHost>
 init StartupFilledButtonStyle()
+init TeachRepeatController(storage: Foundation.UserDefaults, keyPrefix: Swift.String)
 init TrafficLightsLongPressMenu(assist: OpenCineAppKit.MonitorAssistState<Looks>, stores: AssistPanelStores, haptics: OperatorHaptics, compact: Swift.Bool)<Looks where Looks : OpenCineAppKit.MonitorLookProvider>
 init TrafficLightsMovablePanel(store: OpenCineAppKit.MonitorTrafficLightsPreferenceStore, size: CoreFoundation.CGSize, defaultCenter: CoreFoundation.CGPoint, bounds: CoreFoundation.CGRect, placementBounds: CoreFoundation.CGRect?, content: () -> Content)<Content where Content : SwiftUI.View>
 init VectorscopeLongPressMenu(options: SwiftUI.Binding<VectorscopeAssist.Options>, haptics: OperatorHaptics, compact: Swift.Bool, opacity: SwiftUI.Binding<MonitorPresentation.MonitorScopeOpacity>?)
@@ -1114,6 +1123,7 @@ protocol MonitorOperatorLiveScreenDecoder<Self : MonitorOperatorLiveDecoder>: Mo
 protocol MonitorPlaybackPresentationSource<Self : AnyObject, Self.Look : Swift.Sendable, Self.Payload : Swift.Sendable>
 protocol MonitorWatcherLiveHost<Self : OpenCineAppKitApple.WatcherRelayViewer, Self : MonitorLiveOperatorHost, Self.WatcherDecoder == Self.Picture.Decoder>: CaptureSheetHost, ChromeEditHost, LegacyLiveClockAvailability, LiveChromeHost, MonitorLiveOperatorHost, Observable, SessionRecoveryHost, WatcherRelayViewer
 protocol SessionRecoveryHost<Self : AnyObject, Self : Observation.Observable, Self.Palette : LiveChromePalette>: Observable
+protocol TeachRepeatHost<Self : AnyObject>
 protocol WatcherBrowseHost<Self : AnyObject, Self : Observation.Observable, Self.Palette : LiveChromePalette>: Observable
 static func AudioAssist.center(stored: AudioAssist.StoredCenter?, size: CoreFoundation.CGSize, canvas: CoreFoundation.CGRect, movement: CoreFoundation.CGRect, avoiding: [CoreFoundation.CGRect]) -> CoreFoundation.CGPoint
 static func AudioAssist.dbText(_: Swift.Double) -> Swift.String
@@ -2455,6 +2465,18 @@ var SessionRecoveryHost.recoveryProgressDetail: Swift.String
 var SessionRecoveryHost.sessionRecovery: OpenCineCameraVocabulary.SessionRecoveryState
 var SessionRecoveryHost.sessionRecoveryCardGraceElapsed: Swift.Bool
 var SessionRecoveryOverlay.body: some SwiftUI.View
+var TeachRepeatController.active: Swift.Bool
+var TeachRepeatController.steering: Swift.Bool
+var TeachRepeatController.teaching: Swift.Bool
+var TeachRepeatHost.connectedCameraID: Foundation.UUID?
+var TeachRepeatHost.gamepadConnected: Swift.Bool
+var TeachRepeatHost.motionCapabilities: OpenCineMotion.MotionCapabilities?
+var TeachRepeatHost.motionSubjectTracking: Swift.Bool
+var TeachRepeatHost.teachController: TeachRepeatController?
+var TeachRepeatHost.teachFeedback: OpenCineMotion.GimbalWaypoint?
+var TeachRepeatHost.teachSessionID: Swift.ObjectIdentifier?
+var TeachRepeatHost.teachZoomLimit: Swift.Double?
+var TeachRepeatHost.teachZoomReceivedAt: Swift.Double?
 var TrafficLightsLongPressMenu.assist: OpenCineAppKit.MonitorAssistState<Looks>
 var TrafficLightsLongPressMenu.assistMenu: MonitorUI.MonitorCrushClipMenu
 var TrafficLightsLongPressMenu.body: some SwiftUI.View

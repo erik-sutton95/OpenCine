@@ -32,7 +32,14 @@ import com.opencapture.opencine.appkit.monitorOperatorCapturePlacement
 fun MonitorZoomDial(initial: Double, maximum: Double, onChange: (Double) -> Unit, onDismiss: () -> Unit,
     opticalStops: List<Double> = listOf(1.0), presets: MonitorZoomPresetControls? = null,
     driven: Double? = null, clearance: MonitorZoomClearance = MonitorZoomClearance(),
-    layout: LiveMonitorLayout? = null) {
+    layout: LiveMonitorLayout? = null) =
+    MonitorZoomDial(initial, maximum, onChange, onDismiss, opticalStops, presets, driven, clearance, layout,
+        motionController = null)
+
+@Composable
+internal fun MonitorZoomDial(initial: Double, maximum: Double, onChange: (Double) -> Unit, onDismiss: () -> Unit,
+    opticalStops: List<Double>, presets: MonitorZoomPresetControls?, driven: Double?, clearance: MonitorZoomClearance,
+    layout: LiveMonitorLayout?, motionController: TeachRepeatController?) {
     val haptics = LocalOperatorHaptics.current
     val field = layout?.field
     com.opencapture.monitorui.MonitorZoomRuler(initial, maximum, onChange, onDismiss,
@@ -40,6 +47,11 @@ fun MonitorZoomDial(initial: Double, maximum: Double, onChange: (Double) -> Unit
         caption = { factor -> MonitorZoomCaption.label(factor, opticalStops) },
         clearance = clearance,
         onStep = { haptics.selection() }, presets = presets, driven = driven, label = LiveZoom::label,
+        overlay = {
+            motionController?.let { controller ->
+                PhoneMotionZoomControls(controller, layout?.safeLeading ?: 0f, onDismiss)
+            }
+        },
         rampPanel = if (presets != null && layout != null && field != null) {
             { close -> MonitorZoomRampPanel(presets, layout, field, close) }
         } else null)

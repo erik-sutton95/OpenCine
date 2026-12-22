@@ -3376,6 +3376,21 @@ public final class com/opencapture/opencine/motion/NativeProgramZoomDemand {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/motion/PhoneLook {
+	public fun <init> (DDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (DDD)Lcom/opencapture/opencine/motion/PhoneLook;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/motion/PhoneLook;DDDILjava/lang/Object;)Lcom/opencapture/opencine/motion/PhoneLook;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAt ()D
+	public final fun getPitch ()D
+	public final fun getYaw ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/opencapture/opencine/motion/SnapOutcome {
 }
 
@@ -3409,6 +3424,53 @@ public final class com/opencapture/opencine/motion/SnapOutcome$Pending : com/ope
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/motion/TaughtMove {
+	public static final field Companion Lcom/opencapture/opencine/motion/TaughtMove$Companion;
+	public final fun encode ()Ljava/lang/String;
+	public final fun getChangesZoom ()Z
+	public final fun getDuration ()D
+	public final fun getStartSelfie ()Ljava/lang/Boolean;
+}
+
+public final class com/opencapture/opencine/motion/TaughtMove$Companion {
+	public final fun decode (Ljava/lang/String;)Lcom/opencapture/opencine/motion/TaughtMove;
+}
+
+public final class com/opencapture/opencine/motion/TeachRepeat {
+	public fun <init> (Lcom/opencapture/opencine/motion/MotionCapabilities;)V
+	public final fun cancel ()V
+	public final fun center (Lcom/opencapture/opencine/motion/GimbalWaypoint;Lcom/opencapture/opencine/motion/PhoneLook;)V
+	public final fun getElapsed ()D
+	public final fun getLimit ()Lcom/opencapture/opencine/motion/MotionAxis;
+	public final fun getPhase ()Lcom/opencapture/opencine/motion/TeachRepeat$Phase;
+	public final fun getRemaining ()I
+	public final fun getZoom ()Ljava/lang/Double;
+	public final fun play (Lcom/opencapture/opencine/motion/TaughtMove;DLcom/opencapture/opencine/motion/GimbalWaypoint;IZLjava/lang/Double;)Z
+	public final fun recenter (Lcom/opencapture/opencine/motion/GimbalWaypoint;Lcom/opencapture/opencine/motion/PhoneLook;Z)V
+	public final fun save (DLcom/opencapture/opencine/motion/GimbalWaypoint;)Lcom/opencapture/opencine/motion/TaughtMove;
+	public final fun steer (DLcom/opencapture/opencine/motion/GimbalWaypoint;Lcom/opencapture/opencine/motion/PhoneLook;)Z
+	public final fun teach (DLcom/opencapture/opencine/motion/GimbalWaypoint;Lcom/opencapture/opencine/motion/PhoneLook;Ljava/lang/Boolean;)Z
+	public static synthetic fun teach$default (Lcom/opencapture/opencine/motion/TeachRepeat;DLcom/opencapture/opencine/motion/GimbalWaypoint;Lcom/opencapture/opencine/motion/PhoneLook;Ljava/lang/Boolean;ILjava/lang/Object;)Z
+	public final fun tick (DLcom/opencapture/opencine/motion/GimbalWaypoint;Lcom/opencapture/opencine/motion/PhoneLook;Ljava/lang/Double;Ljava/lang/Double;Z)Lcom/opencapture/opencine/motion/GimbalWaypoint;
+	public static synthetic fun tick$default (Lcom/opencapture/opencine/motion/TeachRepeat;DLcom/opencapture/opencine/motion/GimbalWaypoint;Lcom/opencapture/opencine/motion/PhoneLook;Ljava/lang/Double;Ljava/lang/Double;ZILjava/lang/Object;)Lcom/opencapture/opencine/motion/GimbalWaypoint;
+	public final fun trigger (D)V
+}
+
+public final class com/opencapture/opencine/motion/TeachRepeat$Phase : java/lang/Enum {
+	public static final field APPROACH Lcom/opencapture/opencine/motion/TeachRepeat$Phase;
+	public static final field ARMED Lcom/opencapture/opencine/motion/TeachRepeat$Phase;
+	public static final field COUNTDOWN Lcom/opencapture/opencine/motion/TeachRepeat$Phase;
+	public static final field FINISHED Lcom/opencapture/opencine/motion/TeachRepeat$Phase;
+	public static final field IDLE Lcom/opencapture/opencine/motion/TeachRepeat$Phase;
+	public static final field PLAYING Lcom/opencapture/opencine/motion/TeachRepeat$Phase;
+	public static final field STEERING Lcom/opencapture/opencine/motion/TeachRepeat$Phase;
+	public static final field STOPPED Lcom/opencapture/opencine/motion/TeachRepeat$Phase;
+	public static final field TEACHING Lcom/opencapture/opencine/motion/TeachRepeat$Phase;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/motion/TeachRepeat$Phase;
+	public static fun values ()[Lcom/opencapture/opencine/motion/TeachRepeat$Phase;
 }
 
 public final class com/opencapture/opencine/motion/WorldLevel {

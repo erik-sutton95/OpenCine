@@ -26,6 +26,8 @@ public final class MonitorOperatorInteraction {
 
     public func openZoom<Host: LiveChromeHost>(host: Host, motion: Binding<LiveGimbalPanel>) {
         guard !host.operatorSession.locked else { return }
+        // Live steering and Teach keep a Stop button on the ruler. Zoom takes over from replay.
+        (host as? any TeachRepeatHost)?.teachController?.manualZoom()
         select(.zoom, host: host, motion: motion, reduceMotion: false)
         zoomDismissal?.cancel(); zoomDismissal = nil
         zoomMounted = true; zoomVisible = true

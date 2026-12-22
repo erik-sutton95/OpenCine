@@ -167,6 +167,7 @@
             var gimbalAxis0: UInt16 = GimbalStick.center
             var gimbalAxis1: UInt16 = GimbalStick.center
             var nativeTargetStream = GimbalNativeTargetStream()
+            var nativeTargetLens: (token: UInt64, position: UInt16)?
             var nativeProgram: NativeProgramRun?
             var nativeProgramEpoch: UInt64 = 0
             var nativeProgramPose: GimbalWaypoint?
@@ -1004,11 +1005,50 @@
             }
         }
 
+        /// Use the same camera receipts as a programmed move. Neither an optimistic
+        /// zoom chip nor a gimbal-angle push can refresh a missing lens reading.
+        public var freshNativeZoom: (factor: Double, receivedAt: TimeInterval)? {
+            guard let sample = wire.withLock({ $0.nativeZoomFeedback["cam_lens_state"] ?? $0.nativeZoomFeedback["cam_fov"] }),
+                (0...0.85).contains(ProcessInfo.processInfo.systemUptime - sample.receivedAt),
+                let item = SubscribePush.parse(sample.frame.payload)
+            else { return nil }
+            let factor = item.name == "cam_lens_state"
+                ? CamFov.lensAt14(item.value).flatMap { CamFov.factor(lens: $0) }
+                : CamFov.rawAt0(item.value).flatMap { CamFov.hybridFactor(raw: $0, lens: nil) }
+            return factor.map { ($0, sample.receivedAt) }
+        }
+
+        /// Share the angular stream's owner. Only send a changed lens position,
+        /// paced like programmed zoom, and never enqueue a backlog.
+        public func noteNativeZoom(_ factor: Double, token: UInt64) -> Bool {
+            guard !closed, !rebuilding, factor.isFinite, freshNativeZoom != nil else { return false }
+            let lens = CamFov.pinchLens(for: factor)
+            var accepted = false
+            onUDPQueueSync {
+                let now = ProcessInfo.processInfo.systemUptime
+                let send = wire.withLock { w -> Bool? in
+                    guard w.nativeTargetStream.token == token, w.liveAccepting,
+                        let conn = w.conn, case .ready = conn.state else { return nil }
+                    if w.nativeTargetLens?.token == token, w.nativeTargetLens?.position == lens { return false }
+                    return now - (w.nativeZoomSentAt ?? -.infinity) >= GimbalProgramZoom.interval
+                }
+                guard let send else { return }
+                accepted = !send || sendNativeProgramFrame(Commands.setZoomLens(lens))
+                if send, accepted { wire.withLock { $0.nativeTargetLens = (token, lens) } }
+            }
+            return accepted
+        }
+
         /// Clear pending targets and finish the stop on the same queue before a
         /// manual/program command can take ownership. Stale owners do nothing.
         public func endNativeTargets(token: UInt64) {
             onUDPQueueSync {
-                let stopped = wire.withLock { $0.nativeTargetStream.cancel(token: token) }
+                let (stopped, zoom) = wire.withLock { w in
+                    let zoom = w.nativeTargetLens?.token == token
+                    if zoom { w.nativeTargetLens = nil }
+                    return (w.nativeTargetStream.cancel(token: token), zoom)
+                }
+                if zoom { _ = sendNativeProgramFrame(Commands.setZoomStop()) }
                 if stopped, case .ready = conn?.state {
                     _ = sendDumlOnQueue(Commands.gimbalTimedStop(), trackCommand: false)
                 }
@@ -1114,6 +1154,7 @@
                     $0.nativeProgramPoseAt = nil
                     $0.nativeProgramPitchWire = nil
                     $0.nativeZoomFeedback = [:]
+                    $0.nativeTargetLens = nil
                 }
             }
             receiveArmed = false
@@ -1493,12 +1534,12 @@
                     let now = ProcessInfo.processInfo.systemUptime
                     let safe =
                         w.nativeProgramPose.map { live in
-                            var target = live
+                            guard var target = live.streamFeedback else { return false }
                             target.yawDeg =
                                 Double(GimbalStick.i16LE(frame.payload, at: 0) ?? 0) / 10
                             return w.nativeProgramPoseAt.map { now >= $0 && now - $0 <= 0.3 }
                                 == true
-                                && GimbalMoveEngine.canSendNativeTarget(from: live, to: target)
+                                && live.canStream(to: target)
                         } ?? false
                     if !safe {
                         _ = w.nativeTargetStream.cancel()

@@ -28,6 +28,16 @@ class GimbalGamepadTest {
     }
 
     @Test
+    fun onlyFreshRightStickClicksTriggerMotionAndNeverCameraRecord() {
+        val r3 = KeyEvent.KEYCODE_BUTTON_THUMBR
+        assertTrue(GimbalGamepad.isMotionPress(r3, KeyEvent.ACTION_DOWN, 0))
+        assertFalse(GimbalGamepad.isMotionPress(r3, KeyEvent.ACTION_DOWN, 1))
+        assertFalse(GimbalGamepad.isMotionPress(r3, KeyEvent.ACTION_UP, 0))
+        assertFalse(GimbalGamepad.isMotionPress(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.ACTION_DOWN, 0))
+        assertNull(GimbalGamepad.actionForKey(r3))
+    }
+
+    @Test
     fun hatMapsDpad() {
         assertEquals(GamepadDpad.LEFT, GimbalGamepad.hatDpad(-1f, 0f))
         assertEquals(GamepadDpad.RIGHT, GimbalGamepad.hatDpad(1f, 0f))

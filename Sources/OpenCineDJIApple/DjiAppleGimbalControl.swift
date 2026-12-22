@@ -3,6 +3,28 @@ import OpenCineCore
 import OpenCineDJI
 import OpenCineMotion
 
+extension GimbalWaypoint {
+    // At a +70° stop a live report can settle at +70.2°. Keep the original reading
+    // for other consumers. Adjust native pitch by the opposite display correction
+    // so holding the limit never asks the camera to repeat the overshoot.
+    var streamFeedback: GimbalWaypoint? {
+        var edge = clamped()
+        let excess = pitchDeg - edge.pitchDeg
+        guard abs(excess) <= 1, abs(yawDeg - edge.yawDeg) <= 1,
+            let native = nativePitchDeg, (-180...180).contains(native),
+            (-180...180).contains(native + excess) else { return nil }
+        edge.nativePitchDeg = native + excess
+        return edge
+    }
+
+    func canStream(to target: GimbalWaypoint) -> Bool {
+        guard let edge = streamFeedback else { return false }
+        // Keep the half-turn guard relative to the actual yaw, even at a pan stop.
+        return abs((target.yawDeg * 10).rounded() / 10 - yawDeg) < 180
+            && GimbalMoveEngine.canSendNativeTarget(from: edge, to: target)
+    }
+}
+
 /// The datalink calls the gimbal owner makes. `DjiAppleDatalink` is the product link.
 @MainActor public protocol DjiAppleGimbalLink: AnyObject {
     var isClosed: Bool { get }
@@ -59,6 +81,13 @@ import OpenCineMotion
     func gimbalPoseDidSync(viewFlip: Bool)
     /// Retires manual zoom before a take that changes zoom; `false` stops the take.
     func retireZoomForProgrammedMove() -> Bool
+    var phoneSteeringOrTeaching: Bool { get }
+    func cancelTeachRepeat()
+}
+
+extension DjiAppleGimbalHost {
+    public var phoneSteeringOrTeaching: Bool { false }
+    public func cancelTeachRepeat() {}
 }
 
 /// Stick stream, mode and speed with their readback pins, pose mapping, limit and world level,
@@ -106,6 +135,7 @@ import OpenCineMotion
     private var moveDriving = false
     private var lastMoveLogAt: Date?
     private var wasRecording = false
+    private var phoneTurn: (selfie: Bool, sentAt: TimeInterval)?
     private var nativeTargetGeneration: UInt64 = 0
     private var nativeHeadToken: UInt64?
     private var lastAttitudeLayout: GimbalStick.AttitudeLayout?
@@ -141,6 +171,15 @@ import OpenCineMotion
         return pose
     }
 
+    /// Full attitude reports must confirm Follow even while the UI pins a mode change.
+    /// Compact attitude carries no mode, so only the app's mode is available there.
+    public var phoneMotionWaypoint: GimbalWaypoint? {
+        guard let host, HeadTrackStop.gimbalMode(host.gimbalMode) == nil,
+            lastNativePitchWire == .continuous || (modeFromAttitude && followFamilyConfirmed)
+        else { return nil }
+        return freshWaypoint?.streamFeedback
+    }
+
     public var overlayWaypoint: GimbalWaypoint? {
         guard let host, !host.isLiveVideoStale, var pose = overlayMotion.pose(at: uptime())
         else { return nil }
@@ -160,12 +199,24 @@ import OpenCineMotion
     }
 
     public func beginNativeHeadTrack() -> UInt64? {
+        guard freshWaypoint != nil, headTrackStop == nil else { return nil }
+        return beginNativeTargets()
+    }
+
+    public func beginPhoneTargets() -> UInt64? {
+        guard phoneMotionWaypoint != nil else { return nil }
+        return beginNativeTargets()
+    }
+
+    private func beginNativeTargets() -> UInt64? {
         guard let host, host.isLivePhase, !host.sessionRecovery.isRecovering,
             host.gimbalControlSceneActive, !host.isFeedWarming, host.hasGimbal, !host.isLocked,
             !host.gimbalMoveRunning, !stickHeld, !host.isBrowsingMedia, !host.isLiveVideoStale,
-            freshWaypoint != nil, headTrackStop == nil, let link = host.gimbalLink
+            let link = host.gimbalLink
         else { return nil }
         cancelNativeHeadTrack()
+        // A pending Level verdict must never stop the new target stream.
+        worldLevelSnap = nil
         restStickWire()
         prepHeadTrack()
         noteAppMotion()
@@ -182,7 +233,7 @@ import OpenCineMotion
             !stickHeld, !host.isLocked, !host.isBrowsingMedia, !host.isLiveVideoStale,
             HeadTrackStop.gimbalMode(host.gimbalMode) == nil,
             let live = freshWaypoint, let wire = lastNativePitchWire,
-            GimbalMoveEngine.canSendNativeTarget(from: live, to: target),
+            live.canStream(to: target),
             let frame = Commands.gimbalTimedTarget(
                 waypoint: target, live: live, nativePitch: wire,
                 duration: HeadTrackNative.commandDuration),
@@ -236,7 +287,10 @@ import OpenCineMotion
             return
         }
         let restZone = linear ? GimbalStick.deadzone : mapping.deadzone
-        if !linear, hypot(x, y) > restZone { cancelNativeHeadTrack() }
+        if !linear, hypot(x, y) > restZone {
+            host.cancelTeachRepeat()
+            cancelNativeHeadTrack()
+        }
         if host.isLiveVideoStale, !moveDriving {
             endStick(cancelMove: true)
             return
@@ -391,6 +445,57 @@ import OpenCineMotion
     public func flip() {
         guard let host, !host.isLocked, host.gimbalLink != nil else { return }
         takeOver()
+        phoneTurn = nil
+        sendFlip(host)
+    }
+
+    /// Restore the saved picture direction before the phone starts sending targets.
+    /// Send once, then observe: true is ready, nil is turning, false is unsafe.
+    public func preparePhoneFacing(selfie: Bool, send: Bool) -> Bool? {
+        guard let host, canSetConfiguration, !host.isBrowsingMedia, !host.gimbalMoveRunning,
+            !stickHeld, nativeHeadToken == nil, worldLevelSnap == nil,
+            phoneMotionWaypoint != nil, stickMapping.poseSeeded, let yaw = stickMapping.yawTenthDeg
+        else { return false }
+        if !stickMapping.pendingWant180.isEmpty {
+            return !send && stickMapping.pendingWant180 == [selfie] ? nil : false
+        }
+        if stickMapping.commanded180 == selfie {
+            // The latch can change 15 degrees before arrival. Wait for steady reports.
+            if !send {
+                guard let since = movePoseStableSince, let last = lastMoveAttitudeAt,
+                    last - since >= 0.2 else { return nil }
+            }
+            return true
+        }
+        // FE 09 chooses its destination by physical yaw, even after a manual pan
+        // across the halfway point that left the picture direction unchanged.
+        guard send, GimbalStick.fe09GoesTo180(yawTenthDeg: yaw) == selfie else { return false }
+        resetBodyMotion()
+        phoneTurn = (selfie, uptime())
+        sendFlip(host)
+        return nil
+    }
+
+    /// A lost FE 09 must not block every later Play. After the controller's timeout,
+    /// retire only its own unresolved turn, with fresh steady reports at the old pole.
+    /// No retry: a new operator action is required to send another turn.
+    private func reconcilePhoneTurn(at now: TimeInterval) {
+        guard let turn = phoneTurn else { return }
+        guard stickMapping.pendingWant180 == [turn.selfie] else {
+            phoneTurn = nil
+            return
+        }
+        guard let since = movePoseStableSince, now - max(since, turn.sentAt + 5) >= 0.2,
+            phoneMotionWaypoint != nil, let yaw = stickMapping.yawTenthDeg,
+            stickMapping.commanded180 != turn.selfie,
+            GimbalStick.rotationSettled(yawTenthDeg: yaw, want180: !turn.selfie)
+        else { return }
+        stickMapping.pendingWant180.removeFirst()
+        stickMapping.holdFace = false
+        phoneTurn = nil
+    }
+
+    private func sendFlip(_ host: any DjiAppleGimbalHost) {
         stickMapping.noteRotate180()
         let frame = Commands.gimbalFlip()
         let seq = host.gimbalLink?.send(frame) ?? 0
@@ -403,6 +508,10 @@ import OpenCineMotion
     /// A one-shot body move replaces the stick and any take before it is sent.
     private func takeOver() {
         endStick(cancelMove: true)
+        resetBodyMotion()
+    }
+
+    private func resetBodyMotion() {
         movePoseStableSince = nil
         lastMoveObservedPose = nil
         overlayMotion.reset()
@@ -412,7 +521,11 @@ import OpenCineMotion
     /// Send center and stop the stream. Always fire: the camera needs rest.
     public func endStick(cancelMove: Bool = false, ifCurrent: () -> Bool = { true }) {
         guard ifCurrent() else { return }
-        if cancelMove { cancelNativeHeadTrack() }
+        if cancelMove {
+            host?.cancelTeachRepeat()
+            guard ifCurrent() else { return }
+            cancelNativeHeadTrack()
+        }
         guard ifCurrent() else { return }
         // Programmed movement owns the gimbal until it rests itself.
         if moveDriving && !cancelMove { return }
@@ -672,6 +785,8 @@ import OpenCineMotion
     /// session mid-cancel, and a retired caller must not clear its successor's facts.
     public func cancelProgrammedMove(ifCurrent: () -> Bool = { true }) {
         guard ifCurrent() else { return }
+        host?.cancelTeachRepeat()
+        guard ifCurrent() else { return }
         cancelNativeHeadTrack()
         guard ifCurrent() else { return }
         let hadStream = nativeMoveToken != nil
@@ -728,6 +843,7 @@ import OpenCineMotion
         movePoseStableSince = nil
         lastMoveObservedPose = nil
         paramPoll = GimbalParamPoll()
+        phoneTurn = nil
         stickMapping = GimbalStickMapping()
         lastCommand = (0, 0)
         limitWatch.reset()
@@ -735,6 +851,7 @@ import OpenCineMotion
 
     /// Disconnect: pins, take and operator controls go back to the camera defaults.
     public func resetControls() {
+        phoneTurn = nil
         modePin = nil
         speedPin = nil
         cancelProgrammedMove()
@@ -757,6 +874,7 @@ import OpenCineMotion
 
     /// A borrowed tile hands its pose in so a Live View pan or TT180 survives.
     public func adoptPose(_ pose: GimbalStickMapping) {
+        phoneTurn = nil
         stickMapping = pose
         syncPose()
     }
@@ -784,6 +902,7 @@ import OpenCineMotion
             modeFromAttitude = frame.payload.count == 50 && s.gimbalModeFamily != nil
             if frame.payload.count == 50, let family = s.gimbalModeFamily {
                 followFamilyConfirmed = family == .follow
+                if !followFamilyConfirmed { host.cancelTeachRepeat() }
                 let resolved = GimbalControl.modeFromFamily(family, current: host.gimbalMode)
                 // Follow-family alone cannot confirm the tilt-lock choice.
                 let reportedMode: GimbalMode? = family == .follow ? nil : resolved
@@ -825,6 +944,7 @@ import OpenCineMotion
                 }
                 if stickHeld { movePoseStableSince = nil }
                 lastMoveAttitudeAt = now
+                reconcilePhoneTurn(at: now)
                 restorePrep(prep.restore(busy: nativeHeadToken != nil || host.gimbalMoveRunning, now: now))
             }
             tickLimit()
@@ -855,7 +975,8 @@ import OpenCineMotion
     /// GET reply reconciles mode and speed against their pins.
     public func settle(_ frame: Duml.Frame, status s: CameraStatus) {
         guard let host else { return }
-        if wasRecording && !s.isRecording {
+        // Video REC is independent of steering and capturing an unsaved motion path.
+        if wasRecording && !s.isRecording, host.gimbalMoveRunning || !host.phoneSteeringOrTeaching {
             cancelProgrammedMove()
         }
         wasRecording = s.isRecording

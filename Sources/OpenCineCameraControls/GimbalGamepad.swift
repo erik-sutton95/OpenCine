@@ -73,6 +73,7 @@
         }
 
         public func detach() {
+            (model as? any TeachRepeatHost)?.teachController?.remoteDisconnected()
             noteBlocked()
             observers.forEach(NotificationCenter.default.removeObserver)
             observers = []
@@ -123,6 +124,12 @@
         private func bindControllers() {
             let controller = GCController.controllers().first(where: { $0.extendedGamepad != nil })
             let gamepad = controller?.extendedGamepad
+            if gamepad == nil || boundPad !== gamepad {
+                (model as? any TeachRepeatHost)?.teachController?.remoteDisconnected()
+            }
+            // Connecting with the stick already pressed is not a start command.
+            (model as? any TeachRepeatHost)?.teachController?.rightStickButton(
+                down: gamepad?.rightThumbstickButton?.isPressed == true, canDrive: false)
             haptics?.detach()
             haptics = controller.map(GamepadLimitHaptics.init)
             for item in GCController.controllers() {
@@ -162,7 +169,9 @@
         }
 
         private func handle(_ pad: GCExtendedGamepad) {
+            let r3 = pad.rightThumbstickButton?.isPressed == true
             guard canDrive, let model else {
+                (model as? any TeachRepeatHost)?.teachController?.rightStickButton(down: r3, canDrive: false)
                 noteBlocked()
                 aDown = pad.buttonA.isPressed
                 bDown = pad.buttonB.isPressed
@@ -248,6 +257,9 @@
                 }
                 startZoomPump()
             }
+            // Handle a manual stick or zoom takeover before a simultaneous R3 press.
+            (model as? any TeachRepeatHost)?.teachController?.rightStickButton(
+                down: r3, canDrive: !padActive && !zoomActive)
         }
 
         private func startZoomPump() {

@@ -328,6 +328,16 @@ bindings or current values/actions, supported ranges, optional head-tracking con
 status text and feedback policy. Storage keys, stick command cancellation and integration
 curve/size mapping remain in the app. No motion setting starts a camera command by itself.
 
+Phone Control appears in the gimbal drawer when the host supplies a motion
+controller for the connected camera. Record Move captures measured positions
+without changing video REC. Motion Control keeps its waypoint editor and
+opens the saved path from Recorded Move. The host supplies storage, camera
+identity, live feedback and supported axes. Stop stays available during zoom.
+REC confirmation stops motion, keeps a valid take for Save or Cancel,
+and leaves the saved move and selected delay available for Play Move.
+A paired gamepad with a clickable right stick can start one armed run.
+Closing the panel or losing the session disarms it.
+
 `MonitorDisplaySections` owns typed Display cards, editor admission, visibility controls and
 clean-view pins, including hosts without a separate capture-layout picker. `MonitorDisplaySettings`
 composes it with a supplied capture choice and ordering. Editor sections retain compact grids;
