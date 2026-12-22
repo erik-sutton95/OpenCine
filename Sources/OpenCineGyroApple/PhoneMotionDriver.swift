@@ -52,6 +52,7 @@ public final class PhoneMotionDriver: GyroMotionDriving {
     }()
     private var motionConsumers: [UUID: (GyroDriftReading) -> Void] = [:]
     private var levelConsumers: [UUID: (Double, Double, Double) -> Void] = [:]
+    private var aimConsumers: [UUID: (GyroVector3, TimeInterval) -> Void] = [:]
 
     private init() {}
 
@@ -103,6 +104,21 @@ public final class PhoneMotionDriver: GyroMotionDriving {
         stopDeviceMotionIfIdle()
     }
 
+    /// Rear camera direction in the gravity-aligned reference frame. Rotating the
+    /// screen around the lens axis leaves this direction unchanged.
+    public func startAim(_ receive: @escaping (GyroVector3, TimeInterval) -> Void) throws -> UUID {
+        guard manager.isDeviceMotionAvailable else { throw PhoneMotionError.motionUnavailable }
+        let id = UUID()
+        aimConsumers[id] = receive
+        startDeviceMotionIfNeeded()
+        return id
+    }
+
+    public func stopAim(_ id: UUID) {
+        aimConsumers.removeValue(forKey: id)
+        stopDeviceMotionIfIdle()
+    }
+
     /// Maps one Core Motion sample to a drift reading without touching a sensor.
     public nonisolated static func reading(
         gravity: (Double, Double, Double),
@@ -137,8 +153,13 @@ public final class PhoneMotionDriver: GyroMotionDriving {
             let rotationRate = (
                 motion.rotationRate.x, motion.rotationRate.y, motion.rotationRate.z)
             let timestamp = motion.timestamp
+            let matrix = motion.attitude.rotationMatrix
             MainActor.assumeIsolated {
                 guard let self else { return }
+                // Core Motion maps reference to device. Transpose it to express device -Z in world space.
+                for receive in Array(self.aimConsumers.values) {
+                    receive(GyroVector3(x: -matrix.m31, y: -matrix.m32, z: -matrix.m33), timestamp)
+                }
                 let reading = Self.reading(
                     gravity: gravity, userAcceleration: userAcceleration,
                     rotationRate: rotationRate, timestamp: timestamp)
@@ -152,7 +173,7 @@ public final class PhoneMotionDriver: GyroMotionDriving {
 
     /// Stops the shared device-motion subscription after the last consumer leaves.
     private func stopDeviceMotionIfIdle() {
-        guard motionConsumers.isEmpty, levelConsumers.isEmpty else { return }
+        guard motionConsumers.isEmpty, levelConsumers.isEmpty, aimConsumers.isEmpty else { return }
         manager.stopDeviceMotionUpdates()
     }
 }

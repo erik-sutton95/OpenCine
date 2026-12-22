@@ -51,6 +51,7 @@
         case lockOpen = "lock-open"
         case maximize
         case menu
+        case mic
         case minimize
         case monitor
         case mountain

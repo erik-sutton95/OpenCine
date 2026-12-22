@@ -118,6 +118,9 @@
         public static let speed = "Speed"
         public static let ramp = "Ramp"
         public static let programmedMove = localized("Motion Control")
+        static let phoneControl = localized("Phone Control")
+        static let recordedMove = localized("Recorded Move")
+        static let recordMove = localized("Record Move")
         public static let runMove = "Start"
         public static let stopMove = "Stop"
         public static let set = "Set"
@@ -168,6 +171,9 @@
 
     public struct LiveGimbalOverlay<Host: GimbalPanelHost, Palette: LiveChromePalette>: View {
         @Environment(Host.self) private var model
+        private var showTeach: Bool {
+            (model as? any TeachRepeatHost)?.teachController?.showsPhoneControls == true
+        }
         var layout: LiveMonitorLayout
         var feed: CGRect
         var joystickBounds: CGRect = .zero
@@ -204,11 +210,10 @@
         }
 
         private var defaultEditorBounds: CGRect {
-            guard layout.viewport.height > layout.viewport.width else {
-                return bounds
-            }
-            let top = max(bounds.minY, 44)
-            let bottom = zoomBounds.isEmpty ? bounds.maxY : min(bounds.maxY, zoomBounds.minY - 8)
+            let portrait = layout.viewport.height > layout.viewport.width
+            guard portrait || showTeach else { return bounds }
+            let top = max(bounds.minY, portrait ? 44 : layout.topDeck.maxY + 8)
+            let bottom = portrait && !zoomBounds.isEmpty ? min(bounds.maxY, zoomBounds.minY - 8) : bounds.maxY
             return CGRect(
                 x: bounds.minX, y: top, width: bounds.width,
                 height: max(1, bottom - top))
@@ -236,7 +241,7 @@
 
         public var body: some View {
             ZStack(alignment: .topLeading) {
-                if model.liveGimbalPanel == .editor || model.liveGimbalPanel == .runPill
+                if (!showTeach && model.liveGimbalPanel == .editor) || model.liveGimbalPanel == .runPill
                     || model.gimbalMoveRunning
                 {
                     LiveGimbalWaypointMarks<Host, Palette>(feed: feed)
@@ -246,6 +251,8 @@
                     MonitorMotionDismissBackdrop(excluding: [joystickBounds, zoomBounds]) {
                         model.liveGimbalPanel = .runPill
                     }
+                    // The handle needs pinch zoom and the independent camera REC button.
+                    .allowsHitTesting(!showTeach)
                     .accessibilityLabel(localized("Minimize motion control"))
                     .accessibilityIdentifier("motion.minimizeBackdrop")
                     // The card's explicit Minimize button serves VoiceOver. An
@@ -483,6 +490,16 @@
         @State private var canScrollFurther = false
 
         var body: some View {
+            if let host = model as? any TeachRepeatHost, let controller = host.teachController, controller.showsPhoneControls {
+                TeachRepeatEditor<Palette>(
+                    controller: controller, host: host, maximumHeight: maximumHeight,
+                    back: { controller.showsPhoneControls = false }, close: { model.liveGimbalPanel = .none })
+            } else {
+                waypointEditor
+            }
+        }
+
+        private var waypointEditor: some View {
             VStack(spacing: 0) {
                 header
                     .padding(.horizontal, 14)
@@ -553,6 +570,16 @@
                     .foregroundStyle(Palette.text)
                     .accessibilityIdentifier("motion.editor.title")
                 Spacer()
+                if let controller = (model as? any TeachRepeatHost)?.teachController, !model.gimbalMoveRunning {
+                    Button(LiveGimbalCopy.recordedMove) {
+                        if canInteract() { controller.showsPhoneControls = true }
+                    }
+                    .font(MonitorTheme.font(11, weight: .semibold))
+                    .frame(minHeight: 44)
+                    .foregroundStyle(Palette.accent)
+                    .buttonStyle(.monitorTapTarget)
+                    .accessibilityIdentifier("motion.teach.open")
+                }
                 Button {
                     guard canInteract() else { return }
                     model.liveGimbalPanel = .runPill

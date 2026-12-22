@@ -186,6 +186,22 @@ internal suspend fun <T : Any> repairDatalinkEndpoint(
     }
 }
 
+/** A video stop still retires automated playback. Keep the operator's live handle and unsaved take. */
+internal fun recordingEndedDuringPlayback(wasRecording: Boolean, recording: Boolean, teaching: Boolean): Boolean =
+    wasRecording && !recording && !teaching
+
+/** An interrupted phone turn may never reach its destination. Retire only that request,
+ * after its timeout and fresh, stable reports back at the original pole. Never retry a toggle. */
+internal fun GimbalStickMapping.reconcilePhoneTurn(
+    requested: Boolean, requestedAt: Long, stableSince: Long, now: Long,
+): GimbalStickMapping {
+    val yaw = yawTenthDeg ?: return this
+    if (pendingWant180.singleOrNull() != requested || commanded180 == requested ||
+        now - requestedAt < 5_000 || stableSince == 0L || now - stableSince < 200 ||
+        !CameraCommands.rotationSettled(yaw, !requested)) return this
+    return copy(pendingWant180 = emptyList(), holdFace = false)
+}
+
 internal fun acceptsGimbalConfiguration(
     hasGimbal: Boolean, live: Boolean, sceneActive: Boolean, warming: Boolean,
     recovering: Boolean, videoStale: Boolean, hasDatalink: Boolean,
@@ -494,6 +510,8 @@ class PocketCameraSession(
             val replaced = field !== value
             field = value
             if (replaced) {
+                phoneMotion?.stop()
+                abandonedPhoneTurn = null
                 controlSeam?.linkDidChange()
                 cachedMediaService?.attachIngress(value?.mediaIngress ?: DjiAndroidMediaIngressSlot())
             }
@@ -607,7 +625,7 @@ class PocketCameraSession(
             return CameraServices().plus(CameraMediaService::class, service)
         }
 
-    private var reportedCapture = CameraStatus()
+    @Volatile private var reportedCapture = CameraStatus()
 
     // Camera-reported values for the seam. [status] carries optimistic HUD values; these never do.
     private var reportedIsoIndex: Int? = null
@@ -643,7 +661,7 @@ class PocketCameraSession(
     private var gimbalSpeedPin: CameraValuePin<GimbalSpeed>? = null
     /** Operator speed/tilt lock held while Motion Control runs on Fast. */
     private val gimbalPrep = GimbalPrepRestore()
-    private var gimbalFollowFamilyConfirmed = false
+    @Volatile private var gimbalFollowFamilyConfirmed = false
     private var shootingModePin: ShootingModePin? = null
     private var whiteBalancePin: WhiteBalancePin? = null
     private var focusPin: FocusPin? = null
@@ -3087,6 +3105,7 @@ class PocketCameraSession(
             if (frame.payload.size == 50 && next.gimbalModeFamily >= 0) {
                 gimbalFollowFamilyConfirmed = next.gimbalModeFamily == 2
                 val resolved = GimbalControl.modeFromFamily(next.gimbalModeFamily, _gimbalMode.value)
+                if (!resolved.supportsPhoneMotion) phoneMotion?.stop()
                 val (held, pin) = CameraValuePin.reconcile(
                     gimbalModePin, if (gimbalFollowFamilyConfirmed) null else resolved,
                     SystemClock.elapsedRealtime(),
@@ -3118,7 +3137,11 @@ class PocketCameraSession(
                     captureStableSince = now
                     captureStablePose = pose
                 }
-                restoreGimbalPrep(gimbalPrep.restore(_gimbalMoveRunning.value, now / 1000.0))
+                abandonedPhoneTurn?.let { requested ->
+                    gimbalStickMapping = gimbalStickMapping.reconcilePhoneTurn(requested, gimbalRestedAt, captureStableSince, now)
+                    if (gimbalStickMapping.pendingWant180.singleOrNull() != requested) abandonedPhoneTurn = null
+                }
+                restoreGimbalPrep(gimbalPrep.restore(_gimbalMoveRunning.value || phoneMotion?.driving == true, now / 1000.0))
             }
             syncGimbalPose()
             tickGimbalLimit()
@@ -3135,7 +3158,7 @@ class PocketCameraSession(
             applyTrackingPoll(frame.payload)
         }
         if (lastTapFocusAt != null) refreshTrackingHud()
-        if (wasRecording && !next.isRecording) {
+        if (recordingEndedDuringPlayback(wasRecording, next.isRecording, phoneMotion?.teaching == true)) {
             cancelProgrammedMove()
         }
         wasRecording = next.isRecording
@@ -3189,6 +3212,18 @@ class PocketCameraSession(
             reportedWhiteBalance = ReportedWhiteBalance(CameraCommands.WB_CUSTOM, reported.wbKelvin, reported.wbTint)
         }
     }
+
+    override val commandOwner: DjiCommandOwner? get() = datalink?.commandOwner
+
+    /** Optical camera selection from the body report, independent of the optimistic zoom UI. */
+    val voiceOpticalLens: OpticalLens? get() = reportedCapture.zoomLens.takeIf { hasDualOpticalLenses && it > 0 }?.let {
+        if (it >= CamFov.LENS_3X) OpticalLens.TELE else OpticalLens.WIDE
+    }
+
+    enum class OpticalLens { WIDE, TELE }
+
+    val hasDualOpticalLenses: Boolean get() =
+        connectedCamera?.model?.name?.replace(" ", "")?.contains("Pocket4P", ignoreCase = true) == true
 
     override fun controlState(): PocketControlState {
         val dl = datalink
@@ -3274,7 +3309,13 @@ class PocketCameraSession(
      * Explicit start or stop; callers go through `control`, which checks the reported state
      * first. Pocket 3 TimeLapse `0x02/0x01`; else video record `0x02/0x02`.
      */
-    override fun setRecording(start: Boolean, onStage: ((ControlWireEvent) -> Unit)?) {
+    override fun setRecording(start: Boolean, onStage: ((ControlWireEvent) -> Unit)?) =
+        setRecordingAdmitted(start, null, onStage)
+
+    override fun setRecording(start: Boolean, admission: DjiCommandAdmission, onStage: ((ControlWireEvent) -> Unit)?) =
+        setRecordingAdmitted(start, admission, onStage)
+
+    private fun setRecordingAdmitted(start: Boolean, admission: DjiCommandAdmission?, onStage: ((ControlWireEvent) -> Unit)?) {
         val trigger =
             CaptureShutterPolicy.captureKind(_status.value.shootingMode, connectedCamera?.model?.name) ==
                 CaptureShutterPolicy.CaptureKind.SHUTTER_TRIGGER
@@ -3285,13 +3326,17 @@ class PocketCameraSession(
             if (trigger) (if (start) "TimeLapse" else "Stop") else if (start) "Record" else "Stop",
             onStage = onStage,
             expect = { reportedRecording == start },
+            admission = admission,
             onSettle = { _controlBusy.value = false },
         )
     }
 
     fun setEv(thirds: Int) = setEv(thirds, null)
 
-    private fun setEv(thirds: Int, onStage: ((ControlWireEvent) -> Unit)?) {
+    override fun writeExposureCompensation(value: EvComp, admission: DjiCommandAdmission, onStage: (ControlWireEvent) -> Unit) =
+        setEv(value.thirds, onStage, admission)
+
+    private fun setEv(thirds: Int, onStage: ((ControlWireEvent) -> Unit)?, admission: DjiCommandAdmission? = null) {
         val ev = EvComp.fromThirds(thirds)
         val previous = _status.value.evComp
         pinExpo(evComp = ev.rawValue)
@@ -3300,6 +3345,7 @@ class PocketCameraSession(
             DjiNative.CMD_SET_EV,
             "${ev.rawValue}",
             "EV",
+            admission = admission,
             coalesce = true,
             onStage = onStage,
             onFail = {
@@ -3446,6 +3492,10 @@ class PocketCameraSession(
 
     fun zoomNextJump(): Double = CamFov.nextJump(zoomCycleFrom(), zoomStops())
 
+    private fun cancelPlaybackForManualZoom() {
+        if (_gimbalMoveRunning.value || phoneMotion?.teaching == false) cancelProgrammedMove()
+    }
+
     fun setZoomLens(position: Int) {
         fireZoom(CameraCommands.zoomLens(position), announce = false, name = "Zoom slider")
     }
@@ -3457,7 +3507,7 @@ class PocketCameraSession(
             onStage?.invoke(ControlWireEvent.NOT_SENT)
             return
         }
-        if (_gimbalMoveRunning.value) cancelProgrammedMove()
+        cancelPlaybackForManualZoom()
         val from = CamFov.displayLabel(_zoomReadout.value)
         val to = CamFov.displayLabel(factor)
         Log.i(TAG, "zoom: setZoom $from → $to live=${datalink != null}")
@@ -3495,7 +3545,7 @@ class PocketCameraSession(
     fun setZoomSlider(factor: Double) = setZoomSlider(factor, null)
 
     private fun setZoomSlider(factor: Double, onStage: ((ControlWireEvent) -> Unit)?) {
-        if (_gimbalMoveRunning.value) cancelProgrammedMove()
+        cancelPlaybackForManualZoom()
         val position = CamFov.pinchLens(factor)
         val tenths = CamFov.displayTenths(factor)
         if (lastPinchLogTenths != tenths) {
@@ -3524,7 +3574,7 @@ class PocketCameraSession(
 
     fun updateZoomPinch(magnification: Double) {
         if (!supportsZoom) return
-        if (_gimbalMoveRunning.value) cancelProgrammedMove()
+        cancelPlaybackForManualZoom()
         if (zoomPinchPreview == null) {
             zoomPinchAnchor = _status.value.zoomFactor ?: zoomOptimistic ?: zoomStop
             zoomPin = null
@@ -3660,6 +3710,7 @@ class PocketCameraSession(
 
     fun flipGimbal() {
         cancelProgrammedMove()
+        abandonedPhoneTurn = null
         captureStableSince = 0L
         captureStablePose = null
         gimbalRestedAt = SystemClock.elapsedRealtime()
@@ -4114,7 +4165,13 @@ class PocketCameraSession(
         }
     }
 
-    override fun setIsoIndex(index: Int, onStage: ((ControlWireEvent) -> Unit)?) {
+    override fun setIsoIndex(index: Int, onStage: ((ControlWireEvent) -> Unit)?) =
+        setIsoIndexAdmitted(index, null, onStage)
+
+    override fun setIsoIndex(index: Int, admission: DjiCommandAdmission, onStage: ((ControlWireEvent) -> Unit)?) =
+        setIsoIndexAdmitted(index, admission, onStage)
+
+    private fun setIsoIndexAdmitted(index: Int, admission: DjiCommandAdmission?, onStage: ((ControlWireEvent) -> Unit)?) {
         val previous = _status.value.isoIndex
         pinExpo(isoIndex = index)
         _status.value = _status.value.copy(isoIndex = index)
@@ -4125,6 +4182,7 @@ class PocketCameraSession(
             coalesce = true,
             onStage = onStage,
             expect = { reportedIsoIndex == index },
+            admission = admission,
             onFail = {
                 if (_status.value.isoIndex == index) {
                     clearExpoPin(iso = true)
@@ -4134,10 +4192,19 @@ class PocketCameraSession(
         )
     }
 
+    override fun writeShutter(denominator: Int, admission: DjiCommandAdmission, onStage: (ControlWireEvent) -> Unit) {
+        if (!captureControlState().admitsShutterWrite(denominator)) {
+            onStage(ControlWireEvent.NOT_SENT)
+            return
+        }
+        setShutterDenom(denominator, onStage, ensureManual = false, admission = admission)
+    }
+
     fun setShutterDenom(denom: Int) = setShutterDenom(denom, null, ensureManual = true)
 
     private fun setShutterDenom(
         denom: Int, onStage: ((ControlWireEvent) -> Unit)?, ensureManual: Boolean,
+        admission: DjiCommandAdmission? = null,
     ) {
         formatPin?.shutterAngle = null
         if (ensureManual && _status.value.expoMode != CameraCommands.EXPO_MANUAL) {
@@ -4163,6 +4230,7 @@ class PocketCameraSession(
             DjiNative.CMD_SET_SHUTTER,
             "$denom",
             "1/$denom",
+            admission = admission,
             coalesce = true,
             onStage = onStage,
             onFail = {
@@ -4307,7 +4375,13 @@ class PocketCameraSession(
         if (exposureLockDecision("awbLockHolds", request.toString()) == "false") _awbLockKelvin.value = null
     }
 
-    override fun setWhiteBalanceAuto(tint: Int?, onStage: ((ControlWireEvent) -> Unit)?) {
+    override fun setWhiteBalanceAuto(tint: Int?, onStage: ((ControlWireEvent) -> Unit)?) =
+        setWhiteBalanceAutoAdmitted(tint, null, onStage)
+
+    override fun setWhiteBalanceAuto(tint: Int?, admission: DjiCommandAdmission, onStage: ((ControlWireEvent) -> Unit)?) =
+        setWhiteBalanceAutoAdmitted(tint, admission, onStage)
+
+    private fun setWhiteBalanceAutoAdmitted(tint: Int?, admission: DjiCommandAdmission?, onStage: ((ControlWireEvent) -> Unit)?) {
         _awbLockKelvin.value = null
         val previous = _status.value
         val next = (tint ?: _status.value.wbTint).coerceIn(-100, 100)
@@ -4327,6 +4401,7 @@ class PocketCameraSession(
             coalesce = true,
             onStage = onStage,
             expect = { reportedWhiteBalance == ReportedWhiteBalance(CameraCommands.WB_AUTO, 0, next) },
+            admission = admission,
             onFail = {
                 if (whiteBalancePin === requestPin) {
                     whiteBalancePin = null
@@ -4338,7 +4413,15 @@ class PocketCameraSession(
         )
     }
 
-    override fun setWhiteBalance(kelvin: Int, tint: Int, onStage: ((ControlWireEvent) -> Unit)?) {
+    override fun setWhiteBalance(kelvin: Int, tint: Int, onStage: ((ControlWireEvent) -> Unit)?) =
+        setWhiteBalanceAdmitted(kelvin, tint, null, onStage)
+
+    override fun setWhiteBalance(kelvin: Int, tint: Int, admission: DjiCommandAdmission, onStage: ((ControlWireEvent) -> Unit)?) =
+        setWhiteBalanceAdmitted(kelvin, tint, admission, onStage)
+
+    private fun setWhiteBalanceAdmitted(
+        kelvin: Int, tint: Int, admission: DjiCommandAdmission?, onStage: ((ControlWireEvent) -> Unit)?,
+    ) {
         val previous = _status.value
         val (k, t) = CameraCommands.clampWhiteBalanceCustom(kelvin, tint)
         // Custom from AWB Lock keeps the locked value; the camera is already there.
@@ -4365,6 +4448,7 @@ class PocketCameraSession(
             coalesce = true,
             onStage = onStage,
             expect = { reportedWhiteBalance == ReportedWhiteBalance(CameraCommands.WB_CUSTOM, k, t) },
+            admission = admission,
             onFail = {
                 if (whiteBalancePin === requestPin) {
                     whiteBalancePin = null
@@ -4465,7 +4549,7 @@ class PocketCameraSession(
             CaptureWheels.colorWheel(family, live.availableColorModes, cam?.name ?: "")
                 .map { it.first }
         if (mode !in allowed) return
-        if (_gimbalMoveRunning.value) cancelProgrammedMove()
+        if (_gimbalMoveRunning.value || phoneMotion != null) cancelProgrammedMove()
         if (mode == CameraCommands.COLOR_DLOG2) {
             teleColorSent = false
             zoomColorHopPending = false
@@ -4862,7 +4946,7 @@ class PocketCameraSession(
             onStage?.invoke(ControlWireEvent.NOT_SENT)
             return
         }
-        if (_gimbalMoveRunning.value) cancelProgrammedMove()
+        cancelPlaybackForManualZoom()
         val dl = datalink
         if (!controlLeaseAllows() || dl == null || !endpointCommandAdmission.allows(dl.isClosed, dl.isRebuilding)) {
             _controlNote.value = "Zoom not available"
@@ -5088,7 +5172,7 @@ class PocketCameraSession(
             return
         }
         val restZone = if (linear) CameraCommands.GIMBAL_STICK_DEADZONE else mapping.deadzone
-        if (_gimbalMoveRunning.value && !linear) {
+        if ((_gimbalMoveRunning.value || phoneMotion != null) && !linear) {
             if (hypot(x.toDouble(), y.toDouble()) > restZone) {
                 cancelProgrammedMove()
             } else {
@@ -5260,7 +5344,90 @@ class PocketCameraSession(
         _gimbalProgram.value = GimbalProgram(durationAB = keep.durationAB, durationBC = keep.durationBC)
     }
 
+    private var phoneMotion: PhoneMotion? = null
+    private var abandonedPhoneTurn: Boolean? = null
+
+    /** Acquire only a live, idle gimbal. Arming and countdown do not change camera settings. */
+    fun beginPhoneMotion(teaching: Boolean): PhoneMotion? {
+        val link = datalink ?: return null
+        if (isMultiviewBorrowed || phoneMotion != null || _gimbalMoveRunning.value || gimbalStickHeld || isTrackingActive ||
+            worldLevelSnap != null || !gimbalStickMapping.poseSeeded || gimbalStickMapping.pendingWant180.isNotEmpty() ||
+            zoomPinchPreview != null || zoomColorHopPending || pendingZoomPayload != null ||
+            !canChangeGimbalSettings() || !controlLeaseAllows()) return null
+        val initial = link.latestNativeProgramFeedback ?: return null
+        val stream = link.PhoneMotionStream(initial) {
+            // The compact layout carries no mode field. Use the app mode there.
+            !_trackingHud.value.isTracking && _gimbalMode.value.supportsPhoneMotion &&
+                (initial.nativePitch == NativePitchWire.CONTINUOUS || gimbalFollowFamilyConfirmed)
+        }
+        if (stream.feedback() == null) return null
+        return PhoneMotion(link, stream, teaching).also { phoneMotion = it }
+    }
+
+    inner class PhoneMotion internal constructor(
+        private val link: DatalinkDriver,
+        private val stream: DatalinkDriver.PhoneMotionStream,
+        internal val teaching: Boolean,
+    ) {
+        private val owner = control
+        internal var driving = false
+            private set
+        val current: Boolean get() = phoneMotion === this && controlSeam === owner && datalink === link && stream.current &&
+            controlLeaseAllows() && endpointCommandAdmission.allows(link.isClosed, link.isRebuilding) &&
+            !isTrackingActive && !gimbalStickHeld && canChangeGimbalSettings()
+        val maxZoom: Double? get() = stream.maxZoom
+        val zoomReceivedAt: Double? get() = stream.zoomReceivedAt
+        fun feedback(): GimbalWaypoint? = if (current) stream.feedback() else null
+
+        private var turnRequested = false
+        /** True when ready, false while waiting for measured settle, null to abort. Never retry a toggle. */
+        suspend fun prepareFacing(selfie: Boolean): Boolean? {
+            val mapping = gimbalStickMapping
+            val yaw = mapping.yawTenthDeg ?: return null
+            if (teaching || driving || !current || !mapping.poseSeeded || feedback() == null) return null
+            if (mapping.pendingWant180.isNotEmpty()) {
+                return if (turnRequested && mapping.pendingWant180 == listOf(selfie)) false else null
+            }
+            if (mapping.commanded180 == selfie) {
+                if (!turnRequested) return true
+                if (!CameraCommands.rotationSettled(yaw, selfie) || captureStableSince == 0L ||
+                    lastValidGimbalAttitudeAt - captureStableSince < 200L) return false
+                return if (stream.settled()) true else null
+            }
+            if (turnRequested || CameraCommands.fe09GoesTo180(yaw) != selfie) return null
+            turnRequested = true
+            if (!stream.flip(selfie) || !current) return null
+            captureStableSince = 0L
+            captureStablePose = null
+            gimbalRestedAt = SystemClock.elapsedRealtime()
+            gimbalStickMapping = mapping.noteRotate180()
+            return false
+        }
+
+        suspend fun aim(target: GimbalWaypoint, zoom: Double?): Boolean {
+            if (!current || (teaching && zoom != null)) return false
+            if (!driving) {
+                driving = true
+                prepProgrammedMoveGimbal()
+            }
+            return stream.aim(target, zoom)
+        }
+
+        fun stop() {
+            if (phoneMotion !== this) return
+            phoneMotion = null
+            stream.stop()
+            if (turnRequested && gimbalStickMapping.pendingWant180.isNotEmpty()) {
+                abandonedPhoneTurn = gimbalStickMapping.pendingWant180.singleOrNull()
+                captureStableSince = 0L
+                captureStablePose = null
+            }
+            if (driving) gimbalRestedAt = SystemClock.elapsedRealtime()
+        }
+    }
+
     fun runProgrammedMove() {
+        phoneMotion?.stop()
         if (!hasGimbal) return
         if (_gimbalMoveRunning.value) {
             cancelProgrammedMove()
@@ -5354,6 +5521,7 @@ class PocketCameraSession(
     }
 
     fun cancelProgrammedMove() {
+        phoneMotion?.stop()
         moveCountdownJob?.cancel()
         moveCountdownJob = null
         _gimbalMoveCountdown.value = null
@@ -5874,9 +6042,11 @@ class PocketCameraSession(
         expect: (() -> Boolean)? = null,
         onFail: (() -> Unit)? = null,
         onSettle: ((Boolean) -> Unit)? = null,
+        admission: DjiCommandAdmission? = null,
     ) {
         val dl = datalink
-        if (!controlLeaseAllows() || dl == null || !endpointCommandAdmission.allows(dl.isClosed, dl.isRebuilding)) {
+        if (admission?.admits(dl?.commandOwner) == false || !controlLeaseAllows() || dl == null ||
+            !endpointCommandAdmission.allows(dl.isClosed, dl.isRebuilding)) {
             _controlNote.value = "not live"
             onStage?.invoke(ControlWireEvent.NOT_SENT)
             onFail?.invoke()
@@ -5894,9 +6064,10 @@ class PocketCameraSession(
                 name = name,
                 onFail = onFail,
                 onSettle = onSettle,
-                retransmits = retransmits,
+                retransmits = retransmits && admission == null,
                 onStage = onStage,
                 expect = expect,
+                admission = admission,
             )
         if (coalesce && inflight.containsKey(key)) {
             // Latest wins: the replaced request never reaches the wire.
@@ -5909,7 +6080,29 @@ class PocketCameraSession(
     private fun launchInflight(key: Int, send: InflightSend) {
         inflight[key] = send
         inflightPending.remove(key)?.takeIf { it !== send }?.onStage?.invoke(ControlWireEvent.NOT_SENT)
+        if (send.admission != null) {
+            transmit(send) { dispatched ->
+                scope.launch {
+                    if (inflight[key] !== send) return@launch
+                    if (dispatched) {
+                        noteCameraSet(send)
+                        startInflightWait(key, send)
+                    } else {
+                        inflight.remove(key)
+                        send.onStage?.invoke(ControlWireEvent.NOT_SENT)
+                        send.onFail?.invoke()
+                        send.onSettle?.invoke(false)
+                        inflightPending.remove(key)?.let { launchInflight(key, it) }
+                    }
+                }
+            }
+            return
+        }
         transmit(send)
+        startInflightWait(key, send)
+    }
+
+    private fun startInflightWait(key: Int, send: InflightSend) {
         send.onStage?.invoke(ControlWireEvent.SENT)
         if (send.retransmits) {
             scope.launch {
@@ -5926,19 +6119,27 @@ class PocketCameraSession(
         }
     }
 
-    private fun transmit(send: InflightSend) {
-        if (!controlLeaseAllows()) return
-        val dl = datalink ?: return
+    private fun transmit(send: InflightSend, onDispatched: ((Boolean) -> Unit)? = null) {
+        val dl = datalink
+        if (!controlLeaseAllows() || dl == null) {
+            onDispatched?.invoke(false)
+            return
+        }
         pairingHold.remove(DjiNative.waitKey(send.kind))
         try {
-            val sentAt = SystemClock.elapsedRealtime()
-            lastCameraSetAt = sentAt
-            controlLease?.noteSet(sentAt)
-            dl.sendCommand(send.kind, send.extra)
-            Log.i(TAG, "control: send ${send.name}")
+            if (onDispatched == null) noteCameraSet(send)
+            dl.sendCommand(send.kind, send.extra, send.admission, onDispatched)
         } catch (e: Exception) {
             Log.w(TAG, "control: send ${send.name} failed", e)
+            onDispatched?.invoke(false)
         }
+    }
+
+    private fun noteCameraSet(send: InflightSend) {
+        val sentAt = SystemClock.elapsedRealtime()
+        lastCameraSetAt = sentAt
+        controlLease?.noteSet(sentAt)
+        Log.i(TAG, "control: send ${send.name}")
     }
 
     private fun finishInflight(send: InflightSend, reply: DumlFrame) {
@@ -6135,6 +6336,7 @@ class PocketCameraSession(
         val onStage: ((ControlWireEvent) -> Unit)? = null,
         /** The camera reports the requested value. */
         val expect: (() -> Boolean)? = null,
+        val admission: DjiCommandAdmission? = null,
     )
 
     private class FrameWaiter(

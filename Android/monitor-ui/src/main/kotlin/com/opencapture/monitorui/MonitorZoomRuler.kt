@@ -177,6 +177,20 @@ fun MonitorZoomRuler(initial: Double, maximum: Double, onChange: (Double) -> Uni
     presets: MonitorZoomPresetControls? = null, driven: Double? = null,
     label: (Double) -> String = { MonitorZoomRulerScale.readout(it) },
     rampPanel: (@Composable (close: () -> Unit) -> Unit)? = null) {
+    MonitorZoomRuler(initial, maximum, onChange, onDismiss, opticalStops, caption, clearance, onStep,
+        presets, driven, label, overlay = {}, rampPanel = rampPanel)
+}
+
+/** The modal window owns all input. Keep live controls such as Stop reachable above it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MonitorZoomRuler(initial: Double, maximum: Double, onChange: (Double) -> Unit, onDismiss: () -> Unit,
+    opticalStops: List<Double> = listOf(1.0), caption: (Double) -> String = { "ZOOM" },
+    clearance: MonitorZoomClearance = MonitorZoomClearance(), onStep: () -> Unit = {},
+    presets: MonitorZoomPresetControls? = null, driven: Double? = null,
+    label: (Double) -> String = { MonitorZoomRulerScale.readout(it) },
+    overlay: @Composable () -> Unit,
+    rampPanel: (@Composable (close: () -> Unit) -> Unit)? = null) {
     val maxZoom = maximum.takeIf { it.isFinite() }?.coerceAtLeast(1.0) ?: 1.0
     // The reported zoom (the opening reading, then what was sent or driven) and, while a finger is
     // down, the scrub value drawn under the center line.
@@ -382,6 +396,7 @@ fun MonitorZoomRuler(initial: Double, maximum: Double, onChange: (Double) -> Uni
                     else MonitorZoomRampFallback(presets, safeBottom, step, close)
                 }
             }
+            overlay()
         }
     }
 }

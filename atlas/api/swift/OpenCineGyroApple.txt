@@ -39,9 +39,11 @@ func GyroMotionDriving.stopMotion(_: Foundation.UUID) -> ()
 func GyroSampleBuffer.append(_: OpenCineGyro.GyroSample) -> ()
 func GyroSampleBuffer.drain() -> (samples: [OpenCineGyro.GyroSample], failure: OpenCineGyro.GyroLogTermination?)
 func GyroSampleBuffer.fail() -> ()
+func PhoneMotionDriver.startAim(_: (OpenCineGyro.GyroVector3, Foundation.TimeInterval) -> Swift.Void) throws -> Foundation.UUID
 func PhoneMotionDriver.startGyro(into: GyroSampleBuffer) throws -> ()
 func PhoneMotionDriver.startLevel(_: (Swift.Double, Swift.Double, Swift.Double) -> Swift.Void) -> Foundation.UUID
 func PhoneMotionDriver.startMotion(_: (OpenCineGyro.GyroDriftReading) -> Swift.Void) throws -> Foundation.UUID
+func PhoneMotionDriver.stopAim(_: Foundation.UUID) -> ()
 func PhoneMotionDriver.stopGyro() -> ()
 func PhoneMotionDriver.stopLevel(_: Foundation.UUID) -> ()
 func PhoneMotionDriver.stopMotion(_: Foundation.UUID) -> ()

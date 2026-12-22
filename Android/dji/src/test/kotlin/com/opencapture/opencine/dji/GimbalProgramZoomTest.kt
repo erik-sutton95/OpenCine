@@ -121,6 +121,15 @@ class GimbalProgramZoomTest {
         }
     }
 
+    @Test fun taughtZoomRequiresIndependentFreshLensAndCurrentFormatSupport() {
+        val lens = NativeProgramZoomObservation(ready, receivedAt = 1.0)
+        assertEquals(18.0, lens.teachZoomLimit(pro, 1.8))
+        assertEquals(3.0, lens.copy(status = ready.copy(shootingMode = CameraCommands.SHOOT_SLOWMO)).teachZoomLimit(pro, 1.8))
+        assertNull(lens.teachZoomLimit(pro, 1.86))
+        assertNull(lens.copy(status = ready.copy(colorMode = CameraCommands.COLOR_DLOG2)).teachZoomLimit(pro, 1.8))
+        assertNull(lens.copy(status = ready.copy(zoomFactor = null)).teachZoomLimit(pro, 1.8))
+    }
+
     @Test fun dlog2UnknownColorMissingFeedbackAndFormatCeilingBlockOnlyZoomChangingMoves() {
         for (recording in listOf(false, true)) {
             val status = ready.copy(colorMode = CameraCommands.COLOR_DLOG2, isRecording = recording)

@@ -218,6 +218,7 @@ extension MultiviewCoordinator {
         guard let camera = member.camera else { return nil }
         let preview = policy.hasPreview(camera)
         let settled = !busy && !member.connecting && !member.recovering
+            && !groupRecordingBusy && !member.recordingBusy
         let recording = recordingActive(slot: slot)
         var actions = [
             MultiviewCameraAction(

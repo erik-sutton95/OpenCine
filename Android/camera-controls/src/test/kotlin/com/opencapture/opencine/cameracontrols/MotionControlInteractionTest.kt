@@ -10,6 +10,72 @@ import kotlin.test.assertTrue
 
 class MotionControlInteractionTest {
     @Test
+    fun rearCameraHeadingTurnsRightAndElevationFollowsLookUp() {
+        val right = requireNotNull(rearCameraLook(1.0, 0.0, 0.0, 2.0))
+        assertEquals(90.0, right.yaw, 1e-8)
+        val raised = requireNotNull(rearCameraLook(0.0, 0.707, 0.707, 3.0))
+        assertEquals(0.0, raised.yaw, 1e-8)
+        assertEquals(45.0, raised.pitch, 1e-8)
+        assertEquals(3.0, raised.at)
+        // Straight up has no defined pan heading.
+        assertEquals(null, rearCameraLook(0.0, 0.0, 1.0, 4.0))
+    }
+
+    @Test
+    fun verticalPhoneKeepsLiveTiltAndRebasesPanOnlyAfterLeavingThePole() {
+        for (mirrored in listOf(false, true)) {
+            val heading = PhoneHeading(poseInvertPan = false, mirrored = mirrored)
+            heading.update(0.0, 0.0, 1.0, 1.0)
+            assertEquals(null, heading.look)
+            heading.update(0.0, 1.0, 0.0, 1.125)
+            heading.activate()
+            heading.update(0.0, 0.0, 1.0, 1.25)
+            val vertical = requireNotNull(heading.look)
+            assertEquals(0.0, vertical.yaw, 1e-8)
+            assertEquals(90.0, vertical.pitch, 1e-8)
+            assertEquals(1.25, vertical.at)
+            // An unreliable heading in the hysteresis band must not set the new reference.
+            heading.update(0.12, 0.0, 0.993, 1.375)
+            assertEquals(0.0, requireNotNull(heading.look).yaw, 1e-8)
+            heading.update(0.0, -0.15, 0.989, 1.5)
+            assertEquals(0.0, requireNotNull(heading.look).yaw, 1e-8)
+            heading.update(-0.2, -0.2, 0.959, 1.625)
+            assertEquals(if (mirrored) -45.0 else 45.0, requireNotNull(heading.look).yaw, 1e-8)
+            heading.update(0.0, 0.0, 0.0, 1.75)
+            assertEquals(null, heading.look)
+        }
+    }
+
+    @Test
+    fun verticalHoldRequiresFreshRealSamplesAndCannotResumeAfterLoss() {
+        val heading = PhoneHeading(poseInvertPan = false, mirrored = false)
+        heading.update(1.0, 0.0, 0.0, 1.0)
+        heading.activate()
+        heading.update(0.0, 0.0, -1.0, 1.125)
+        assertEquals(90.0, requireNotNull(heading.look).yaw, 1e-8)
+        assertEquals(-90.0, requireNotNull(heading.look).pitch, 1e-8)
+        heading.update(0.0, 0.0, -1.0, 1.375)
+        assertEquals(null, heading.look)
+        heading.update(0.0, 1.0, 0.0, 1.5)
+        assertEquals(null, heading.look)
+    }
+
+    @Test
+    fun teachingMatchesStickPanWithoutInvertingTiltOrFollowingEncoderFlip() {
+        for (flip in listOf(false, true)) {
+            for ((selfie, mirror, yaw) in listOf(
+                Triple(false, false, 45.0), Triple(false, true, -45.0),
+                Triple(true, false, -45.0), Triple(true, true, 45.0),
+            )) {
+                val mapping = GimbalStickMapping(commanded180 = selfie, selfieFlip = flip)
+                val look = requireNotNull(rearCameraLook(0.5, 0.5, 0.707, 2.0, mapping.invertPan, mirror))
+                assertEquals(yaw, look.yaw, 1e-8)
+                assertEquals(45.0, look.pitch, 0.01)
+            }
+        }
+    }
+
+    @Test
     fun defaultPortraitEditorLeavesTheProductionZoomChipVisible() {
         for (safeTop in listOf(0f, 44f, 59f)) {
             for ((width, height) in listOf(390f to 844f, 360f to 640f, 320f to 568f)) {
@@ -24,6 +90,18 @@ class MotionControlInteractionTest {
                 assertEquals(minOf(420f, zoom.minY - 8f - maxOf(top, 44f)), editor.height)
             }
         }
+    }
+
+    @Test
+    fun landscapePhoneControlClearsTheRecordingTimerAndKeepsPlaybackOnScreen() {
+        val layout = LiveMonitorLayout.fieldMonitor(914f, 411f, 32f, 0f, 0f, 0f, showsBottomBars = true)
+        val bounds = MonitorRect(32f, 8f, 874f, 395f)
+        val zoom = layout.gimbalCluster(true).zoom
+        val editor = layout.motionEditorFrame(bounds, zoom, recordedMove = true)
+        assertTrue(editor.minY >= layout.topDeck.maxY + 8f)
+        assertTrue(editor.maxY <= bounds.maxY)
+        assertEquals(motionEditorDefaultFrame(bounds, zoom, portrait = false),
+            layout.motionEditorFrame(bounds, zoom, recordedMove = false))
     }
 
     @Test

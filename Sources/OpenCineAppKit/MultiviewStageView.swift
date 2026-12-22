@@ -671,6 +671,7 @@
                 // re-renders only this button, not the whole stage.
                 let context = actions.recordContext(nil)
                 MonitorRecordLamp(diameter: diameter, recording: recording)
+                    .contentShape(Rectangle())
                     .overlay { if groupBusy { ProgressView().tint(.white) } }
                     .opacity(
                         (!context.busy && context.plan.isExecutable) || groupBusy ? 1 : 0.4)

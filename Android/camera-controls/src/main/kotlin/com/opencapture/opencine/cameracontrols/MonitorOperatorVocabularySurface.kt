@@ -41,6 +41,7 @@ import com.opencapture.opencine.appkit.MonitorDisplaySection
 import com.opencapture.opencine.appkit.MonitorInputAdmission
 import com.opencapture.opencine.appkit.MonitorInputBlock
 import com.opencapture.opencine.appkit.MonitorInteractionTransition
+import com.opencapture.opencine.appkit.MonitorVoiceTool
 import com.opencapture.opencine.appkit.ShellModel
 import com.opencapture.opencine.appkit.monitorChromeEditStroke
 import com.opencapture.opencine.appkit.offered
@@ -85,6 +86,9 @@ public class MonitorOperatorLiveState {
     public var paletteRevision: Long by mutableStateOf(0L)
         private set
     public val capturePresented: Boolean get() = sheet != null || topQuickActive || stripQuickActive
+    // The modal owns input. Keep the saved move and its delay mounted behind it.
+    internal fun showsMotionOverlay(recordedMove: Boolean): Boolean =
+        !capturePresented && (!recordConfirming || recordedMove)
     public fun dismiss(): Unit { sheet = null; topQuickActive = false; stripQuickActive = false }
     public fun apply(transition: MonitorInteractionTransition, capture: MonitorOperatorCaptureSource): Unit {
         if (transition.cameraReplaced) storageForm = 0
@@ -142,7 +146,11 @@ public fun <Host> cameraStatusLiveSource(chrome: MonitorOperatorLiveChromeSource
             section = MonitorDisplaySection.CAMERA_VALUES, metering = metering, quickEnabled = !busy,
             quickActiveChanged = { state.stripQuickActive = it; if (it) state.sheet = null }),
         record = MonitorOperatorRecordSource(status.isPhoto, chrome.capture.confirmRecording(), busy,
-            openMode = { state.sheet = LiveSheet.MODE }, confirmingChanged = { state.recordConfirming = it }),
+            openMode = { state.sheet = LiveSheet.MODE }, confirmingChanged = { confirming ->
+                // A countdown or R3 press must never start motion behind the dialog.
+                if (confirming) chrome.host.teachRepeat?.prepareForRecordConfirmation()
+                state.recordConfirming = confirming
+            }),
         exposure = { readExposure().takeIf { exposureAvailable }?.let { EvComp.fromRaw(it)?.thirds?.div(3.0) } },
         level = level, levelViewFlip = levelViewFlip,
         audio = if (controls.liveAudioLevels.isShown && CaptureShutterPolicy.showsAudioControls(status.shootingMode)) audioOverlayChannels(status) else null,
@@ -162,6 +170,7 @@ public fun <Host> MonitorOperatorLiveSurface(chrome: MonitorOperatorLiveChromeSo
     assists: MonitorOperatorAssistSource, focus: MonitorOperatorFocusObservation,
     focusActions: MonitorOperatorFocusActions, nativeInputBlocked: (MonitorInputBlock) -> Unit,
     modifier: Modifier = Modifier, reference: MonitorOperatorReference? = null,
+    voice: MonitorVoiceTool? = null,
     picture: @Composable BoxScope.() -> Unit): Unit
     where Host : CaptureSheetHost, Host : GimbalChromeHost {
     val layout = geometry.layout
@@ -177,6 +186,9 @@ public fun <Host> MonitorOperatorLiveSurface(chrome: MonitorOperatorLiveChromeSo
     val locked = session.locked
     val covered = source.coverOpen
     val interactive = !session.isEditing && session.interactive && !covered
+    // The gimbal sheet also yields to the record dialog and the assist inspector. The joystick and
+    // zoom chip do not: a pan under way must not stop because the operator pressed REC.
+    val motionSheetCovered = state.capturePresented || state.recordConfirming || assist.configureTool != null
     val field = checkNotNull(layout.field)
     val mirrored = source.picture.flipped
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -228,10 +240,13 @@ public fun <Host> MonitorOperatorLiveSurface(chrome: MonitorOperatorLiveChromeSo
             }
         }, motion = MonitorOperatorMotionViews(controls = { enabled ->
             MonitorOperatorNativeControls(chrome, layout, controls, locked,
-                enabled && interactive, state.capturePresented)
+                enabled && interactive, state.capturePresented,
+                showMotionOverlay = assist.configureTool == null && state.showsMotionOverlay(chrome.host.teachRepeat?.editorCamera != null),
+                stopTracking = focusActions.cancelTracking.takeIf { focus.tracking.isTracking })
         }, editor = { enabled ->
-            if (enabled && controls.gimbal.isOffered && session.mounts(MonitorDisplaySection.GIMBAL_STICK) &&
-                chrome.host.liveGimbalPanel == LiveGimbalPanel.SHEET && !locked)
+            if (enabled && interactive && !motionSheetCovered && shell.cover == null && !locked &&
+                controls.gimbal.isOffered && session.mounts(MonitorDisplaySection.GIMBAL_STICK) &&
+                chrome.host.liveGimbalPanel == LiveGimbalPanel.SHEET)
                 Box(Modifier.fillMaxSize().monitorChromeHidden(session.zoomDialOpen)) {
                     LiveGimbalSheetHost(chrome.host, layout, layout.gimbalCluster(true), layout.safeLeading, layout.safeTrailing,
                         layout.safeTop, layout.safeBottom)
@@ -241,7 +256,7 @@ public fun <Host> MonitorOperatorLiveSurface(chrome: MonitorOperatorLiveChromeSo
         teleprompterObstacles = if (!locked && interactive && focus.aeLocked) listOf(layout.aeUnlock(motionCluster)) else emptyList())
     MonitorOperatorLiveSurface(chrome.capture.control, session, geometry, source,
         MonitorOperatorLiveAssists(assists, palette, tools.toSet(), status.monitorTransfer, MonitorOperatorSignalOptions(),
-            usage, { usage = it; usageStore.value = it }, MONITOR_OPERATOR_USAGE_SEED),
+            usage, { usage = it; usageStore.value = it }, MONITOR_OPERATOR_USAGE_SEED, voice),
         native, modifier, portraitAspect = chrome.portraitAspect, setPortraitAspect = chrome.setPortraitAspect,
         transitionChanged = { transition ->
             if (transition.cameraReplaced) state.storageForm = 0
@@ -268,7 +283,7 @@ public fun <Host> MonitorOperatorLiveSurface(chrome: MonitorOperatorLiveChromeSo
 @Composable
 private fun <Host> MonitorOperatorNativeControls(source: MonitorOperatorLiveChromeSource<Host>,
     layout: LiveMonitorLayout, controls: ControlCapabilities,
-    locked: Boolean, interactive: Boolean, capturePresented: Boolean,
+    locked: Boolean, interactive: Boolean, capturePresented: Boolean, showMotionOverlay: Boolean, stopTracking: (() -> Unit)?,
 ): Unit
     where Host : CaptureSheetHost, Host : GimbalChromeHost {
     val shell by source.shell.state.collectAsState()
@@ -298,7 +313,11 @@ private fun <Host> MonitorOperatorNativeControls(source: MonitorOperatorLiveChro
                     presets = zoomPresets,
                     onPresetsChange = { zoomPresets = it; source.preferences.setZoomPresets(context, it) },
                     clearance = com.opencapture.monitorui.MonitorZoomClearance.forLayout(layout),
-                    onDialOpenChange = { source.session.zoomDialOpen = it }, layout = layout)
+                    onDialOpenChange = { open ->
+                        // Steering and Teach retain Stop on the ruler. Manual zoom takes over from replay.
+                        if (open) source.host.teachRepeat?.manualZoom()
+                        source.session.zoomDialOpen = open
+                    }, layout = layout, motionController = source.host.teachRepeat)
             }
         }
         if (!capturePresented && showGimbal && !cluster.controls.isEmpty) {
@@ -315,11 +334,11 @@ private fun <Host> MonitorOperatorNativeControls(source: MonitorOperatorLiveChro
                     onRecenter = source.stick.recenter, onFlip = source.stick.flip)
             }
         }
-        if (!capturePresented && showGimbal && interactive && !locked && shell.cover == null) {
+        if (showMotionOverlay && showGimbal && interactive && !locked && shell.cover == null) {
             Box(Modifier.fillMaxSize().monitorChromeHidden(zoomOpen)) {
                 LiveGimbalOverlay(source.host, layout, layout.onFeed, locked, cluster.stick,
                     if (controls.zoom.isOffered && source.session.mounts(MonitorDisplaySection.ZOOM_CHIP)) cluster.zoom
-                    else MonitorRect(0f, 0f, 0f, 0f))
+                    else MonitorRect(0f, 0f, 0f, 0f), stopTracking)
             }
         }
     }

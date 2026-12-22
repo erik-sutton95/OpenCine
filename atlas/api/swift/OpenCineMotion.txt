@@ -19,6 +19,15 @@ case MotionReferenceFrame.world
 case NativeProgramZoomCommand.position(Swift.Double)
 case NativeProgramZoomCommand.stop
 case NativeProgramZoomCommand.track(Swift.Double)
+case TeachRepeat.Phase.approach
+case TeachRepeat.Phase.armed
+case TeachRepeat.Phase.countdown
+case TeachRepeat.Phase.finished
+case TeachRepeat.Phase.idle
+case TeachRepeat.Phase.playing
+case TeachRepeat.Phase.steering
+case TeachRepeat.Phase.stopped
+case TeachRepeat.Phase.teaching
 case WorldLevelSnap.Outcome.arrived
 case WorldLevelSnap.Outcome.expired
 case WorldLevelSnap.Outcome.failed(Swift.Double?)
@@ -39,6 +48,7 @@ enum MotionProgramSession.Failure: Equatable, Hashable, Sendable
 enum MotionReferenceFrame: Equatable, Hashable, Sendable
 enum NativeProgramZoom
 enum NativeProgramZoomCommand: Equatable, Sendable
+enum TeachRepeat.Phase: Equatable, Hashable, Sendable
 enum WorldLevel
 enum WorldLevelSnap.Outcome: Equatable, Sendable
 enum WorldLevelTarget: Equatable, Hashable, Sendable
@@ -101,6 +111,16 @@ func MotionService.poses() async -> _Concurrency.AsyncStream<OpenCineCore.Observ
 func MotionService.recenter() async -> Swift.Bool
 func MotionService.stick(pan: Swift.Double, tilt: Swift.Double) async -> Swift.Bool
 func MotionService.stop() async -> Swift.Bool
+func PhoneLook.fresh(_: Swift.Double, since: Swift.Double) -> Swift.Bool
+func TeachRepeat.cancel() -> ()
+func TeachRepeat.center(live: GimbalWaypoint, phone: PhoneLook) -> ()
+func TeachRepeat.play(_: TaughtMove, at: Swift.Double, live: GimbalWaypoint, delay: Swift.Int, remote: Swift.Bool, maxZoom: Swift.Double?) -> Swift.Bool
+func TeachRepeat.recenter(live: GimbalWaypoint, phone: PhoneLook, selfie: Swift.Bool) -> ()
+func TeachRepeat.save(at: Swift.Double, live: GimbalWaypoint?) -> TaughtMove?
+func TeachRepeat.steer(at: Swift.Double, live: GimbalWaypoint, phone: PhoneLook) -> Swift.Bool
+func TeachRepeat.teach(at: Swift.Double, live: GimbalWaypoint, phone: PhoneLook) -> Swift.Bool
+func TeachRepeat.tick(at: Swift.Double, live: GimbalWaypoint?, phone: PhoneLook?, maxZoom: Swift.Double?, zoomReceivedAt: Swift.Double?) -> GimbalWaypoint?
+func TeachRepeat.trigger(at: Swift.Double) -> ()
 func WorldLevelSnap.evaluate(tiltDeg: Swift.Double?, now: Foundation.TimeInterval) -> WorldLevelSnap.Outcome
 init GimbalMoveEngine(capabilities: MotionCapabilities)
 init GimbalOverlayMotion()
@@ -126,6 +146,8 @@ init MotionProgramSession.Source(motion: any MotionService, isCurrent: () -> Swi
 init MotionProgramSession.State(progress: GimbalProgramPlayback.State, operation: OpenCineCore.OperationID?, failure: MotionProgramSession.Failure?)
 init MotionProgramTiming(countdown: Swift.Duration, targetInterval: Swift.Duration)
 init NativeProgramZoomDemand(command: NativeProgramZoomCommand, destination: Swift.Double, failureReason: Swift.String?, nextChange: Foundation.TimeInterval)
+init PhoneLook(yaw: Swift.Double, pitch: Swift.Double, at: Swift.Double)
+init TeachRepeat(capabilities: MotionCapabilities)
 init WorldLevelSnap(target: WorldLevelTarget, deadline: Foundation.TimeInterval)
 let GimbalMoveEngine.capabilities: MotionCapabilities
 let GimbalProgramCurve.a: GimbalWaypoint
@@ -233,6 +255,9 @@ struct MotionProgramSession.State: Equatable, Sendable
 struct MotionProgramTiming: Equatable, Sendable
 struct MotionTarget: Equatable, Sendable
 struct NativeProgramZoomDemand: Equatable, Sendable
+struct PhoneLook: Sendable
+struct TaughtMove: Decodable, Encodable, Equatable, Sendable
+struct TeachRepeat: Sendable
 struct WorldLevelSnap: Equatable, Sendable
 subscript GimbalProgram(_: GimbalWaypointSlot) -> GimbalWaypoint?
 var GimbalMoveEngine.Output.duration: Foundation.TimeInterval
@@ -329,5 +354,14 @@ var NativeProgramZoomDemand.command: NativeProgramZoomCommand
 var NativeProgramZoomDemand.destination: Swift.Double
 var NativeProgramZoomDemand.failureReason: Swift.String?
 var NativeProgramZoomDemand.nextChange: Foundation.TimeInterval
+var TaughtMove.changesZoom: Swift.Bool
+var TaughtMove.duration: Swift.Double
+var TaughtMove.selfie: Swift.Bool?
+var TaughtMove.startFacing: Swift.Bool?
+var TeachRepeat.elapsed: Swift.Double
+var TeachRepeat.limit: MotionAxis?
+var TeachRepeat.phase: TeachRepeat.Phase
+var TeachRepeat.remaining: Swift.Int
+var TeachRepeat.zoom: Swift.Double?
 var WorldLevelTarget.successNote: Swift.String
 var WorldLevelTarget.tiltDeg: Swift.Double

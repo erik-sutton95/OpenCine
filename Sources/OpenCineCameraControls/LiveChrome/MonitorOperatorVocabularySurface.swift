@@ -103,7 +103,8 @@ extension MonitorOperatorLiveSurface where Host: LiveChromeHost & GimbalPanelHos
     public init(host: Host, layout: LiveMonitorLayout, interaction: MonitorOperatorInteraction,
         source: MonitorOperatorLivePresentation, capture: MonitorOperatorLiveCaptureSource,
         zoom: MonitorOperatorZoomPresentation, focus: MonitorOperatorFocusSource,
-        assists: MonitorOperatorLiveAssistSource, portraitAspect: Binding<PortraitFeedAspect>,
+        assists: MonitorOperatorLiveAssistSource, voice: MonitorVoiceTool? = nil,
+        portraitAspect: Binding<PortraitFeedAspect>,
         orientation: MonitorDeviceOrientation, controlNote: Binding<String?>,
         headTracking: MonitorOperatorHeadTrackingSource? = nil,
         readLevel: ((TimeInterval, Bool) -> MonitorLevelDisplay)? = nil,
@@ -158,7 +159,7 @@ extension MonitorOperatorLiveSurface where Host: LiveChromeHost & GimbalPanelHos
                         + (host.cameraStatus.isPhoto || !host.controlCapabilities.liveAudioLevels.isShown ? [] : [.audioMeters])
                 }, rendered: { nil }, signalOptions: .init(),
                 usage: Binding(get: { host.assistToolUsage }, set: { host.assistToolUsage = $0 }),
-                usageSeed: MonitorToolUsage.fieldMonitorSeed, toggle: host.assist.toggle),
+                usageSeed: MonitorToolUsage.fieldMonitorSeed, toggle: host.assist.toggle, voice: voice),
             views: accessories.views, portraitAspect: portraitAspect, picture: picture,
             cameraPanel: { key, popup in
                 let camera = host.control.snapshot?.session, epoch = host.control.snapshot?.epoch
@@ -349,6 +350,25 @@ private struct MonitorOperatorMotionContent<Host: LiveChromeHost & GimbalPanelHo
         }
         if a.interaction.zoomMounted, a.interactive, !a.locked {
             MonitorOperatorZoomDial<Host>(layout: a.layout, interaction: a.interaction, source: a.zoom, onClose: closeZoom)
+                .overlay(alignment: .leading) {
+                    if let control = (a.host as? any TeachRepeatHost)?.teachController,
+                        control.steering || control.teaching {
+                        // The trailing ruler covers the normal phone and editor controls.
+                        VStack(spacing: 8) {
+                            if control.teaching {
+                                Button(control.saveTitle) { control.save(); closeZoom() }
+                            }
+                            Button(control.teaching ? localized("Cancel") : localized("Stop")) {
+                                control.cancel()
+                                closeZoom()
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Host.Palette.accent)
+                        .foregroundStyle(Host.Palette.onAccent)
+                        .padding(.leading, a.layout.safeArea.leading + 12)
+                    }
+                }
         }
     }
 

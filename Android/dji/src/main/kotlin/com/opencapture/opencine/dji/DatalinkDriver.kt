@@ -5,6 +5,11 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 
+import com.opencapture.opencine.motion.GimbalWaypoint
+import com.opencapture.opencine.vocabulary.CamFov
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import com.opencapture.opencine.motion.GimbalProgram
 import com.opencapture.opencine.vocabulary.ApertureStrategy
 import com.opencapture.opencine.vocabulary.CameraCommands
@@ -373,6 +378,7 @@ class DatalinkDriver(
     fun open(identityOnly: Boolean = false, afterHandshake: (() -> Unit)? = null) {
         check(DjiNative.isAvailable) { "Swift core is not loaded" }
         check(!closed.get()) { "datalink closed" }
+        commandOwner.replaceSource()
         val lifetime = DatalinkOpenLoop(SystemClock::elapsedRealtime,
             LiveViewEnablePolicy.handshakeOpenTimeoutMs(), closed::get)
         onTxBlocking { discardUdp(keepPoke = true) }
@@ -673,6 +679,98 @@ class DatalinkDriver(
     val latestNativeProgramFeedback: NativeGimbalFeedback?
         get() = readNativeProgramFeedback()
 
+    /** One phone-controlled run, bound to this UDP endpoint. A caller waits for each serial
+     * transmission, so a busy socket cannot accumulate a backlog of old camera positions. */
+    internal inner class PhoneMotionStream(
+        private val initial: NativeGimbalFeedback,
+        private val modeAllowed: () -> Boolean,
+    ) {
+        private val epoch = nativeFeedbackEpoch.get()
+        @Volatile private var stopped = false
+        private var pitchAnchor = initial
+        private var turning = false
+        private var lastAngle: ByteArray? = null
+        private var lastAngleAt = 0.0
+        private var lastLens: Int? = null
+        private var lastLensAt = 0.0
+        val current get() = !stopped && !isClosed && !isRebuilding && epoch == nativeFeedbackEpoch.get() && modeAllowed()
+        val maxZoom get() = readNativeZoomObservation().teachZoomLimit(cameraModel, SystemClock.elapsedRealtimeNanos() / 1e9)
+
+        var zoomReceivedAt: Double? = null
+            private set
+
+        fun feedback(): GimbalWaypoint? {
+            val sample = readNativeProgramFeedback() ?: return null
+            zoomReceivedAt = sample.zoomReceivedAt
+            if (!current || sample.nativePitch != initial.nativePitch) return null
+            return sample.phonePose(SystemClock.elapsedRealtimeNanos() / 1e9)
+        }
+
+        suspend fun flip(selfie: Boolean): Boolean = send {
+            val pose = feedback() ?: return@send false
+            if (turning || lastAngle != null || pose != pose.clamped() || (pose.yawDeg <= 90) != selfie) return@send false
+            turning = sendDumlLocked(0x04, CameraCommands.CMD_GIMBAL_MODE, CameraCommands.gimbalFlip(),
+                CameraCommands.FLAG_REQUEST, CameraCommands.RX_GIMBAL, CameraCommands.SENDER_APP)
+            turning
+        }
+
+        // After a physical swivel the compact wire's reference must be the new settled pitch.
+        fun settled(): Boolean {
+            pitchAnchor = readNativeProgramFeedback() ?: return false
+            turning = false
+            return true
+        }
+
+        suspend fun aim(target: GimbalWaypoint, zoom: Double?): Boolean = send { !turning && transmit(target, zoom) }
+
+        private suspend fun send(command: () -> Boolean): Boolean {
+            val at = SystemClock.elapsedRealtime()
+            return withTimeoutOrNull(120L) {
+                suspendCancellableCoroutine<Boolean> { completion ->
+                    enqueueTx {
+                        completion.resume(completion.isActive && current && SystemClock.elapsedRealtime() - at <= 120L &&
+                            command())
+                    }
+                }
+            } ?: false
+        }
+
+        private fun transmit(target: GimbalWaypoint, zoom: Double?): Boolean {
+            val sample = readNativeProgramFeedback() ?: return false
+            val now = SystemClock.elapsedRealtimeNanos() / 1e9
+            val payload = sample.phoneTarget(target, pitchAnchor, now) ?: return false
+            if (zoom != null && zoom !in 1.0..(maxZoom ?: return false)) return false
+            if (!payload.contentEquals(lastAngle) || sample.retryPhoneAngle(target, lastAngleAt)) {
+                nativeProgramUsed.set(true)
+                if (!sendDumlLocked(0x04, CameraCommands.CMD_GIMBAL_ANGLE, payload, 0,
+                        CameraCommands.RX_GIMBAL, CameraCommands.SENDER_APP)) return false
+                lastAngle = payload
+                lastAngleAt = now
+            }
+            if (zoom == null) return true
+            val lens = CamFov.pinchLens(zoom)
+            if (lens == lastLens && !sample.retryPhoneZoom(zoom, lastLensAt)) return true
+            if (!current || !sendDumlLocked(0x02, CameraCommands.CMD_ZOOM, CameraCommands.zoomLens(lens),
+                    CameraCommands.FLAG_REQUEST, CameraCommands.RX_CAMERA, CameraCommands.SENDER_APP)) return false
+            nativeZoomOwned.set(true)
+            lastNativeZoomWriteAt.set(SystemClock.elapsedRealtime())
+            lastLens = lens
+            lastLensAt = now
+            return true
+        }
+
+        fun stop() {
+            stopped = true
+            enqueueTx {
+                if (epoch != nativeFeedbackEpoch.get()) return@enqueueTx
+                if (turning || lastAngle != null) sendDumlLocked(0x04, CameraCommands.CMD_GIMBAL_ANGLE,
+                    CameraCommands.gimbalTimedStop(), 0, CameraCommands.RX_GIMBAL, CameraCommands.SENDER_APP)
+                if (lastLens != null && nativeZoomOwned.getAndSet(false)) sendDumlLocked(0x02, CameraCommands.CMD_ZOOM,
+                    CameraCommands.zoomStop(), CameraCommands.FLAG_REQUEST, CameraCommands.RX_CAMERA, CameraCommands.SENDER_APP)
+            }
+        }
+    }
+
     fun startNativeProgram(program: GimbalProgram,
         onProgress: (NativeGimbalProgramRunner.Progress) -> Unit): Long {
         nativeProgramUsed.set(true)
@@ -703,14 +801,20 @@ class DatalinkDriver(
 
     fun clearNativeCurveTargets() = nativeCurveDispatch.clear()
 
-    private fun enqueueTx(body: () -> Unit) {
-        if (closed.get() || sendExecutor.isShutdown) return
+    private fun enqueueTx(body: () -> Unit) = enqueueTx({}, body)
+
+    private fun enqueueTx(onDropped: () -> Unit, body: () -> Unit) {
+        if (closed.get() || sendExecutor.isShutdown) {
+            onDropped()
+            return
+        }
         val epoch = nativeFeedbackEpoch.get()
         val _ = runCatching {
             sendExecutor.execute {
                 if (!closed.get() && epoch == nativeFeedbackEpoch.get()) body()
+                else onDropped()
             }
-        }
+        }.onFailure { onDropped() }
     }
 
     private fun sendDumlLocked(
@@ -793,7 +897,12 @@ class DatalinkDriver(
         },
     )
 
-    fun close() = closeSequence.close()
+    internal val commandOwner = DjiCommandOwner()
+
+    fun close() {
+        commandOwner.retire()
+        closeSequence.close()
+    }
 
     private fun resetHandshakeSession() {
         sessionId = Random.nextInt(0x1000, 0xFFFE)
@@ -976,19 +1085,29 @@ class DatalinkDriver(
         }
     }
 
-    fun sendCommand(kind: Int, extra: String? = null) {
-        if (closed.get()) return
-        onSendThread { sendCommandLocked(kind, extra) }
+    fun sendCommand(kind: Int, extra: String? = null) = sendCommand(kind, extra, null)
+
+    internal fun sendCommand(
+        kind: Int,
+        extra: String?,
+        admission: DjiCommandAdmission?,
+        onDispatched: ((Boolean) -> Unit)? = null,
+    ) {
+        onSendThread(onDropped = { onDispatched?.invoke(false) }) {
+            val dispatched = sendCommandLocked(kind, extra, admission)
+            onDispatched?.invoke(dispatched)
+        }
     }
 
-    private fun sendCommandLocked(kind: Int, extra: String?) {
+    private fun sendCommandLocked(kind: Int, extra: String?, admission: DjiCommandAdmission? = null): Boolean =
         synchronized(sendLock) {
-            if (socket == null) return
+            if (socket == null || admission?.admits(commandOwner) == false) return@synchronized false
             val frameBytes = DjiNative.command(kind, dumlSeq, extra)
-            val routing = DjiNative.routingHeader(udpSeq, (cmdCounter + 1) and 0xFF, false) ?: return
+            val routing = DjiNative.routingHeader(udpSeq, (cmdCounter + 1) and 0xFF, false)
+                ?: return@synchronized false
             val header =
                 DjiNative.transportHeader(0x05, routing.size + frameBytes.size, sessionId, udpSeq)
-                    ?: return
+                    ?: return@synchronized false
             cmdCounter = (cmdCounter + 1) and 0xFF
             val sendEpoch = nativeFeedbackEpoch.get()
             val dispatched = writeOnNetwork(header + routing + frameBytes)
@@ -998,8 +1117,8 @@ class DatalinkDriver(
             }
             dumlSeq = (dumlSeq + 1) and 0xFFFF
             udpSeq = (udpSeq + 8) and 0xFFFF
+            dispatched
         }
-    }
 
     /** Latest `0x04/0x01` axes. ACK ticks request one coalesced TX read of this state. */
     fun noteGimbalStick(axis0: Int, axis1: Int) {
@@ -1143,10 +1262,11 @@ class DatalinkDriver(
     }
 
     /** Every caller shares TX, including the ACK pump and background open/keepalive. */
-    private fun onSendThread(body: () -> Unit) {
+    private fun onSendThread(onDropped: () -> Unit = {}, body: () -> Unit) {
         if (Thread.currentThread() === txThread.get()) {
             if (!closed.get()) body()
-        } else enqueueTx(body)
+            else onDropped()
+        } else enqueueTx(onDropped, body)
     }
 
     private fun writeOnNetwork(bytes: ByteArray): Boolean {

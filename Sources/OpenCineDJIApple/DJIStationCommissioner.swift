@@ -148,6 +148,7 @@ public final class DJIStationCommissioner: StationCommissioner {
                 model: camera.model, ssid: network.ssid, password: network.password,
                 hotspot: network.hotspot)
             join.experimental = experimental
+            join.probeExistingStation = true
             let client = client
             let host = host
             let hostPath = hostPath

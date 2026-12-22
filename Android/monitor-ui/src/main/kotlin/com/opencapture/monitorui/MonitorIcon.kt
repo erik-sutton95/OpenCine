@@ -59,6 +59,7 @@ enum class MonitorIcon(
     LOCK_OPEN("lock-open", R.drawable.opc_lucide_lock_open),
     MAXIMIZE("maximize", R.drawable.opc_lucide_maximize),
     MENU("menu", R.drawable.opc_lucide_menu),
+    MIC("mic", R.drawable.opc_lucide_mic),
     MINIMIZE("minimize", R.drawable.opc_lucide_minimize),
     MONITOR("monitor", R.drawable.opc_lucide_monitor),
     MOUNTAIN("mountain", R.drawable.opc_lucide_mountain),
