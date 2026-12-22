@@ -978,7 +978,9 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     /// identity to check, so a proven camera is only ever reopened as itself.
     public func reconnect(slot: Int) async {
         let member = members[slot]
-        guard !busy, !member.connecting, !member.recovering, let camera = member.camera else {
+        guard !busy, !member.connecting, !member.recovering, !groupRecordingBusy,
+            !member.recordingBusy, let camera = member.camera
+        else {
             return
         }
         member.failureMessage = nil
@@ -1070,8 +1072,8 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     /// Finds the member's known camera on the shared network again and restarts its picture.
     public func connectPreview(slot: Int) async {
         let member = members[slot]
-        guard running, !closing, !busy, !member.connecting, let camera = member.camera,
-            let identity = member.identity
+        guard running, !closing, !busy, !member.connecting, !member.recordingBusy,
+            let camera = member.camera, let identity = member.identity
         else { return }
         member.connecting = true
         defer {
@@ -1281,6 +1283,9 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         } else if member.pathLostAt == nil {
             member.pathLostAt = now
         }
+        // Keep sampling the path and sending keepalives. Replacing this link while a
+        // start or stop awaits telemetry would invalidate the command's confirmation.
+        guard !member.recordingBusy else { return }
         let generation = activityGeneration
         let context = MultiviewRepairContext(
             pathReady: pathReady,
