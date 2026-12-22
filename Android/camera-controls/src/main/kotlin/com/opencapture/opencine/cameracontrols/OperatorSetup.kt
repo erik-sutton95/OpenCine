@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -81,6 +82,7 @@ import com.opencapture.monitorui.settings.MonitorSettingsSwitchInlineRow
 import com.opencapture.monitorui.settings.MonitorSettingsTab
 import com.opencapture.monitorui.settings.MonitorSettingsValueSlider
 import com.opencapture.monitorui.settings.MonitorSettingsValueText
+import com.opencapture.monitorui.settings.MonitorSupportAction
 import com.opencapture.monitorui.settings.MonitorViewAssistSettings
 import com.opencapture.monitorui.settings.MonitorAssistSettingsSection
 import com.opencapture.opencine.appkit.CamerasModel
@@ -243,7 +245,16 @@ class OperatorSetupApp(
     val liveStream: (@Composable () -> MonitorSettingsLiveStreamSource?)? = null,
     /** Opens the shared script reader; camera recording remains with the monitor. */
     val teleprompter: (() -> Unit)? = null,
+    /** The page where an operator posts an idea; null leaves the Request a feature row out. */
+    val featureRequestUrl: String? = null,
 )
+
+/** Help & Feedback's Request a feature row, or nothing without a page to open. */
+internal fun featureRequestActions(
+    url: String?, title: String, help: String, actionTitle: String, open: (String) -> Unit,
+): List<MonitorSupportAction> = listOfNotNull(url?.let { page ->
+    MonitorSupportAction("support.feature", title, help, actionTitle, accessibilityLabel = title, action = { open(page) })
+})
 
 fun toggledCleanPins(prefs: OperatorPreferenceStore, current: Set<String>, toolKey: String): Set<String> {
     val next = current.toMutableSet()
@@ -405,6 +416,12 @@ private fun operatorSetupConfiguration(
             setAutomaticReports = { reliabilityOptIn = it; diagnostics.reporting.setConsent(it) },
             status = reportSnapshot.settingsStatus,
             discard = if (reportSnapshot.allowsDiscard) ({ diagnostics.manualReport.discard() }) else null,
+            actions = featureRequestActions(app.featureRequestUrl, stringResource(R.string.controls_request_a_feature),
+                stringResource(R.string.controls_request_a_feature_help), stringResource(R.string.controls_open)) { url ->
+                if (!openMonitorLink(context, url)) {
+                    Toast.makeText(context, MONITOR_LINK_UNAVAILABLE, Toast.LENGTH_SHORT).show()
+                }
+            },
             sourceUrl = app.sourceUrl, sourceHelp = app.help.SOURCE, termsHelp = information.termsHelp),
         diagnostics = MonitorSettingsDiagnosticsSource(save = { diagnostics.shareReport(context) },
             incidents = diagnostics.incidents),

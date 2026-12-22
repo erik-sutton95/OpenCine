@@ -140,6 +140,8 @@
     <string name="controls_choose_the_phone_s_position_relative">Choose the phone\'s position relative to the camera. Keep the mount unchanged during a take; rotating the whole rig needs no new selection.</string>
     <string name="controls_configure">Configure</string>
     <string name="controls_open">Open</string>
+    <string name="controls_request_a_feature">Request a feature</string>
+    <string name="controls_request_a_feature_help">Suggest an idea on GitHub Discussions. Needs a GitHub account. Opening this may leave the camera Wi-Fi if that is the only network.</string>
     <string name="controls_remote_shutter">Remote shutter</string>
     <string name="controls_auto_rotate_feed">Auto-Rotate Feed</string>
     <string name="controls_gyro_logs">Gyro logs</string>
