@@ -27,12 +27,16 @@ internal object LiveAccessibilityTree {
         return false
     }
 
+    /** Compose can expose the label as a child of the control that owns the state and actions. */
+    fun clickable(label: String): AccessibilityNodeInfo {
+        val found = requireNotNull(await(label)) { "Actual shared playback action did not mount: $label" }
+        return generateSequence(found) { it.parent }.firstOrNull { it.isClickable }
+            ?: error("Actual shared playback action has no clickable control: $label")
+    }
+
     /** Activates the clickable control that carries [label], as a screen reader does. */
     fun click(label: String) {
-        val found = requireNotNull(await(label)) { "Actual shared playback action did not mount: $label" }
-        // A text label sits inside its merged clickable control; act on that control.
-        val node = generateSequence(found) { it.parent }.firstOrNull { it.isClickable }
-            ?: error("Actual shared playback action has no clickable control: $label")
+        val node = clickable(label)
         assertTrue(node.performAction(AccessibilityNodeInfo.ACTION_CLICK), "Actual accessibility input refused: $label")
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }

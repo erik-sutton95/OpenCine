@@ -61,7 +61,17 @@ public final class MonitorRemoteShutter {
     private var outputRouteSignature = ""
     private var eventGeneration = 0
 
-    public init(subsystem: String, category: String = "bluetooth-shutter") {
+    private let monitorAudio: MonitorAudioSession
+
+    public convenience init(subsystem: String, category: String = "bluetooth-shutter") {
+        self.init(subsystem: subsystem, category: category, voice: nil)
+    }
+
+    /// Pass the monitor's Voice control so the shutter and microphone share the audio session.
+    public init(
+        subsystem: String, category: String = "bluetooth-shutter", voice: MonitorVoiceControl?
+    ) {
+        monitorAudio = voice?.monitorAudio ?? MonitorAudioSession()
         log = Logger(subsystem: subsystem, category: category)
         volumeWriter = MonitorRemoteShutterVolumeWriter(log: log)
         // The re-anchor's own echo is judged from when the slider actually moved, which with a
@@ -217,8 +227,7 @@ public final class MonitorRemoteShutter {
         restoreVolumesByRoute.removeAll()
         outputRouteSignature = ""
         do {
-            try AVAudioSession.sharedInstance().setActive(
-                false, options: .notifyOthersOnDeactivation)
+            try monitorAudio.stopShutter()
         } catch {
             log.error(
                 "BT-SHUTTER deactivation failed: \(error.localizedDescription, privacy: .public)")
@@ -251,6 +260,9 @@ public final class MonitorRemoteShutter {
             handleAudioRouteChange(signature: currentRouteSignature)
             return
         }
+        // Switching to the microphone can also switch outputs. Never apply the old
+        // volume anchor while the new route is still acquiring its own level.
+        guard routeRecoveryTask == nil else { return }
         let now = CFAbsoluteTimeGetCurrent()
         let currentVolume = liveVolume()
         if now < suppressVolumeEventsUntil {
@@ -277,12 +289,8 @@ public final class MonitorRemoteShutter {
     }
 
     private func activateAudioSession() -> Bool {
-        let session = AVAudioSession.sharedInstance()
         do {
-            // A Bluetooth shutter changes the media output volume. `.playback` puts this app on
-            // that route; mixing keeps other audio uninterrupted while the opt-in is active.
-            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-            try session.setActive(true)
+            try monitorAudio.startShutter()
             return true
         } catch {
             log.error(
@@ -512,8 +520,19 @@ extension View {
     public func monitorRemoteShutter(
         enabled: Bool, liveViewFront: Bool, subsystem: String, record: @escaping @MainActor () -> Void
     ) -> some View {
+        monitorRemoteShutter(
+            enabled: enabled, liveViewFront: liveViewFront, subsystem: subsystem,
+            voice: nil, record: record)
+    }
+
+    /// A monitor with Voice shares its audio session even when one tool is paused or turned off.
+    public func monitorRemoteShutter(
+        enabled: Bool, liveViewFront: Bool, subsystem: String, voice: MonitorVoiceControl?,
+        record: @escaping @MainActor () -> Void
+    ) -> some View {
         modifier(MonitorRemoteShutterModifier(
-            enabled: enabled, liveViewFront: liveViewFront, subsystem: subsystem, record: record))
+            enabled: enabled, liveViewFront: liveViewFront, subsystem: subsystem,
+            voice: voice, record: record))
     }
 }
 
@@ -524,9 +543,10 @@ extension View {
     @Environment(\.scenePhase) private var phase
     @State private var owner: MonitorRemoteShutter
 
-    init(enabled: Bool, liveViewFront: Bool, subsystem: String, record: @escaping @MainActor () -> Void) {
+    init(enabled: Bool, liveViewFront: Bool, subsystem: String, voice: MonitorVoiceControl?,
+        record: @escaping @MainActor () -> Void) {
         self.enabled = enabled; self.liveViewFront = liveViewFront; self.record = record
-        _owner = State(initialValue: MonitorRemoteShutter(subsystem: subsystem))
+        _owner = State(initialValue: MonitorRemoteShutter(subsystem: subsystem, voice: voice))
     }
 
     func body(content: Content) -> some View {

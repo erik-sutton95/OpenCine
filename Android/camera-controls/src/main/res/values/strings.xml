@@ -100,6 +100,7 @@
     <string name="controls_hop">Hop</string>
     <string name="controls_x_image_preview">%1$s image preview</string>
     <string name="controls_return_to_multiview">Return to Multiview</string>
+    <string name="controls_voice">VOICE</string>
     <string name="controls_operator_setup">Operator Setup</string>
     <string name="controls_display_mode_unavailable">Display mode unavailable</string>
     <string name="controls_waiting_for_live_view">WAITING FOR LIVE VIEW</string>

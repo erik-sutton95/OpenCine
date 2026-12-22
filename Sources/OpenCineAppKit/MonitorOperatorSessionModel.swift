@@ -45,9 +45,8 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
     /// Whether the live surface holds the screen's rotation: the rotation lock, or the interface
     /// lock, which holds it too.
     public var holdsRotation: Bool { rotationLocked || locked }
-    /// The one landing-tab rule (A2-84): Settings opens on the tab the operator last chose in this
-    /// app run, Link at first, whichever entry opens it (home, the monitor, a cover rehost). Only
-    /// the chrome editor's Done picks a tab, Display, the page it returns to.
+    /// Settings normally restores the last tab (Link at first). The chrome editor returns to
+    /// Display and holding Voice opens Controls.
     public var settingsTab: MonitorSettingsTab = .link
     /// Each settings tab's scroll offset for this app run, so a tab reopens where it was left
     /// (A2-84): after Edit view, a cover rehost or closing Settings.
@@ -177,6 +176,18 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
         shell.open(.settings)
     }
 
+    @ObservationIgnored private var voiceSettingsRequested = false
+
+    package func requestVoiceSettings() {
+        settingsTab = .controls
+        voiceSettingsRequested = true
+    }
+
+    package func takeVoiceSettingsRequest() -> Bool {
+        defer { voiceSettingsRequested = false }
+        return voiceSettingsRequested && settingsTab == .controls
+    }
+
     /// Opens Settings on the operator's last tab and scroll position (the landing-tab rule).
     public func openSettings() { shell.open(.settings) }
 
@@ -214,6 +225,7 @@ public final class MonitorOperatorSessionModel<Looks: MonitorLookProvider> {
         armTask?.cancel(); armTask = nil
         interactive = true
         locked = false
+        voiceSettingsRequested = false
         displaySession.retireEditor()
     }
 }
