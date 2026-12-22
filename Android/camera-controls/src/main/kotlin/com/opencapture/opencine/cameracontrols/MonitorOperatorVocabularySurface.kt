@@ -186,7 +186,9 @@ public fun <Host> MonitorOperatorLiveSurface(chrome: MonitorOperatorLiveChromeSo
     val locked = session.locked
     val covered = source.coverOpen
     val interactive = !session.isEditing && session.interactive && !covered
-    val capturePresented = state.capturePresented || state.recordConfirming || assist.configureTool != null
+    // The gimbal sheet also yields to the record dialog and the assist inspector. The joystick and
+    // zoom chip do not: a pan under way must not stop because the operator pressed REC.
+    val motionSheetCovered = state.capturePresented || state.recordConfirming || assist.configureTool != null
     val field = checkNotNull(layout.field)
     val mirrored = source.picture.flipped
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -237,11 +239,12 @@ public fun <Host> MonitorOperatorLiveSurface(chrome: MonitorOperatorLiveChromeSo
                 LiveAutoExposureUnlockButton(onClick = focusActions.unlockAE)
             }
         }, motion = MonitorOperatorMotionViews(controls = { enabled ->
-            MonitorOperatorNativeControls(chrome, layout, controls, locked, enabled && interactive, capturePresented,
+            MonitorOperatorNativeControls(chrome, layout, controls, locked,
+                enabled && interactive, state.capturePresented,
                 showMotionOverlay = assist.configureTool == null && state.showsMotionOverlay(chrome.host.teachRepeat?.editorCamera != null),
                 stopTracking = focusActions.cancelTracking.takeIf { focus.tracking.isTracking })
         }, editor = { enabled ->
-            if (enabled && interactive && !capturePresented && shell.cover == null && !locked &&
+            if (enabled && interactive && !motionSheetCovered && shell.cover == null && !locked &&
                 controls.gimbal.isOffered && session.mounts(MonitorDisplaySection.GIMBAL_STICK) &&
                 chrome.host.liveGimbalPanel == LiveGimbalPanel.SHEET)
                 Box(Modifier.fillMaxSize().monitorChromeHidden(session.zoomDialOpen)) {
