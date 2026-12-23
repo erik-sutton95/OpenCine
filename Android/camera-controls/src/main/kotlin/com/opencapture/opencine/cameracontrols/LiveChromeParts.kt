@@ -177,6 +177,7 @@ fun LiveFocusResetButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
 /** iOS `LiveAutoExposureUnlockButton`: releases the feed AE lock back to Auto. */
 @Composable
 fun LiveAutoExposureUnlockButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val unlockExposureLabel = stringResource(R.string.controls_unlock_exposure)
     Row(
         modifier
             .fillMaxSize()
@@ -184,7 +185,7 @@ fun LiveAutoExposureUnlockButton(modifier: Modifier = Modifier, onClick: () -> U
             .background(Color.Black.copy(alpha = 0.55f))
             .border(1.dp, LiveDesign.hairline, CircleShape)
             .chromeClickable(onClick = onClick)
-            .semantics { contentDescription = "Unlock exposure" },
+            .semantics { contentDescription = unlockExposureLabel },
         horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -219,10 +220,11 @@ fun LiveGimbalStick(
         tween(120), label = "stick-press")
     val scope = rememberCoroutineScope()
     var recenterJob by remember { mutableStateOf<Job?>(null) }
+    val gimbalStickLabel = stringResource(R.string.controls_gimbal_stick)
     Box(
         modifier
             .fillMaxSize()
-            .semantics { contentDescription = "Gimbal stick" }
+            .semantics { contentDescription = gimbalStickLabel }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 var taps = 0

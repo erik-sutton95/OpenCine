@@ -294,6 +294,7 @@ fun MonitorCatalogHeader(title: String, subtitle: String, compact: Boolean, sort
                 MonitorIcon(MonitorIcon.ARROW_UP_DOWN, stringResource(R.string.monitor_sort_clips), Modifier.size(12.dp), MonitorPalette.muted)
                 Text(sort, style = MonitorTypography.text(10.5f, FontWeight.Medium), color = MonitorPalette.muted)
             }
+            val filterLibraryLabel = stringResource(R.string.monitor_filter_library)
             Row(
                 Modifier.height(34.dp).clip(RoundedCornerShape(8.dp))
                     .background(
@@ -302,7 +303,7 @@ fun MonitorCatalogHeader(title: String, subtitle: String, compact: Boolean, sort
                     )
                     .combinedClickable(role = Role.Button, onClick = onFilter)
                     .semantics {
-                        contentDescription = "Filter library"
+                        contentDescription = filterLibraryLabel
                         selected = filterActive
                     }
                     .padding(horizontal = 9.dp),

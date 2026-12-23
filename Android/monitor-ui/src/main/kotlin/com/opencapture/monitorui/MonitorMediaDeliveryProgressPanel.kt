@@ -51,10 +51,11 @@ fun MonitorMediaDeliveryProgressPanel(
         )
         if (value.showsProgress) {
             val barShape = RoundedCornerShape(50)
+            val progressLabel = stringResource(R.string.monitor_progress)
             Box(Modifier.fillMaxWidth().height(4.dp).clip(barShape)
                 .background(MonitorPalette.border.copy(alpha = .55f))
                 // Announces the status line, speed included ("Caching from camera 18% · 42 MB/s").
-                .semantics { contentDescription = "Progress"; stateDescription = value.status }
+                .semantics { contentDescription = progressLabel; stateDescription = value.status }
                 .testTag("monitor.share.progress.bar")) {
                 Box(Modifier.fillMaxWidth(value.fraction.toFloat().coerceIn(0f, 1f))
                     .height(4.dp).background(MonitorPalette.accent))

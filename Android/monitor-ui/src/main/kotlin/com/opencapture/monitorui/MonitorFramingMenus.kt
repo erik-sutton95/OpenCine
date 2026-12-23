@@ -175,6 +175,7 @@ private fun MonitorGuideCustomRatioRow(style: MonitorGuideStyle, onStyle: (Monit
         keyboard?.hide()
     }
     MonitorSettingsInlineRow(stringResource(R.string.monitor_custom_ratio), help = MonitorGuideCustomRatio.HELP, showTopDivider = false, stacked = false) {
+        val customRatioLabel = stringResource(R.string.monitor_custom_ratio)
         BasicTextField(
             value = draft,
             onValueChange = { draft = it.take(12) },
@@ -185,7 +186,7 @@ private fun MonitorGuideCustomRatioRow(style: MonitorGuideStyle, onStyle: (Monit
             singleLine = true,
             cursorBrush = SolidColor(MonitorPalette.accent),
             modifier = Modifier.widthIn(min = 64.dp, max = 96.dp).testTag("guides.customRatio")
-                .semantics { contentDescription = "Custom ratio" }
+                .semantics { contentDescription = customRatioLabel }
                 .onFocusChanged {
                     if (it.isFocused) hadFocus = true
                     else if (hadFocus) { hadFocus = false; commit() }
@@ -236,9 +237,10 @@ fun MonitorDesqueezeMenu(preset: MonitorDesqueezePreset, custom: Boolean, factor
     if (custom) {
         MonitorSettingsInlineRow(stringResource(R.string.monitor_custom_ratio), help = stringResource(R.string.monitor_1_00_2_00_in_0), stacked = true) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val desqueezeRatioLabel = stringResource(R.string.monitor_desqueeze_ratio)
                 Slider(value = factor.toFloat(), onValueChange = { onFactor(it.toDouble()) },
                     valueRange = 1f..2f, steps = 99, modifier = Modifier.weight(1f).semantics {
-                        contentDescription = "Anamorphic desqueeze custom ratio"
+                        contentDescription = desqueezeRatioLabel
                         stateDescription = MonitorAnamorphicDesqueeze.label(factor)
                     })
                 Text(MonitorAnamorphicDesqueeze.label(factor), style = MonitorTypography.text(12f, FontWeight.Medium),

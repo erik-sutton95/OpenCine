@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -260,7 +261,7 @@ fun MediaListingState(listed: Int) {
         Text(stringResource(R.string.controls_listing_clips_on_camera), color = LiveDesign.muted, style = LiveType.ui(15f, FontWeight.Medium), modifier = Modifier.padding(top = 12.dp))
         Text(
             if (listed == 0) stringResource(R.string.controls_querying_card_storage)
-            else stringResource(R.string.controls_x_clip_x_found_so_far, listed, if (listed == 1) "" else "s"),
+            else pluralStringResource(R.plurals.controls_clips_found, listed, listed),
             color = LiveDesign.faint,
             style = LiveType.ui(12f),
         )
@@ -365,6 +366,7 @@ fun MediaFilterPopup(
                 .clickable(onClick = onClose),
         )
         val filterScroll = rememberScrollState()
+        val filterPopupLabel = stringResource(R.string.controls_filter_popup)
         Column(
             Modifier
                 .absoluteOffset { IntOffset((card.x * density.density).roundToInt(), (card.y * density.density).roundToInt()) }
@@ -375,7 +377,7 @@ fun MediaFilterPopup(
                 .padding(16.dp)
                 .monitorScrollFade(filterScroll)
                 .verticalScroll(filterScroll)
-                .semantics { contentDescription = "Filter popup" },
+                .semantics { contentDescription = filterPopupLabel },
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -433,13 +435,14 @@ fun MediaCloseButton(
     size: Dp = 37.dp,
     enabled: Boolean = true,
 ) {
+    val closeLabel = stringResource(R.string.controls_close)
     Box(
         modifier
             .size(size)
             .clip(CircleShape)
             .mediaGlass(CircleShape)
             .chromeClickable(enabled = enabled, onClick = onClick)
-            .semantics { contentDescription = "Close" },
+            .semantics { contentDescription = closeLabel },
         contentAlignment = Alignment.Center,
     ) {
         MonitorIcon(

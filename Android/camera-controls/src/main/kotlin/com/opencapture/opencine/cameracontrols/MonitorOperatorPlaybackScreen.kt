@@ -348,8 +348,9 @@ public fun MonitorOperatorMediaUnavailable(closeEnabled: Boolean = true, close: 
             modifier = Modifier.testTag("monitor.media.unavailable"))
         Text(stringResource(R.string.controls_this_media_is_no_longer_available), color = LiveDesign.muted,
             style = LiveType.ui(14f, FontWeight.Medium))
+        val closeLabel = stringResource(R.string.controls_close)
         TextButton(onClick = close, enabled = closeEnabled,
-            modifier = Modifier.testTag("monitor.media.unavailable.close").semantics { contentDescription = "Close" }) {
+            modifier = Modifier.testTag("monitor.media.unavailable.close").semantics { contentDescription = closeLabel }) {
             Text(stringResource(R.string.controls_close), color = LiveDesign.text, style = LiveType.ui(14f, FontWeight.SemiBold))
         }
     }

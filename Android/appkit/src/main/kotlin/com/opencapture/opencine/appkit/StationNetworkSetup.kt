@@ -586,10 +586,11 @@ public fun StationNetworkSetup(
         }
         val name: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val hotspotNameLabel = stringResource(R.string.appkit_hotspot_name_2)
                 SetupSectionHeader(stringResource(R.string.appkit_hotspot_name))
                 SetupInput(
-                    hotspotName, { hotspotTouched = true; hotspotName = it }, stringResource(R.string.appkit_hotspot_name_2), !working,
-                    Modifier.testTag("stationSetup.hotspotName").semantics { contentDescription = "Hotspot name" },
+                    hotspotName, { hotspotTouched = true; hotspotName = it }, hotspotNameLabel, !working,
+                    Modifier.testTag("stationSetup.hotspotName").semantics { contentDescription = hotspotNameLabel },
                 )
                 if (phones.size > 1 || (phones.size == 1 && phones.single() != hotspotName)) {
                     val chips = rememberScrollState()
@@ -802,8 +803,9 @@ public fun StationNetworkSetup(
             verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(stringResource(R.string.appkit_other_network_2), style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = MonitorPalette.text))
-            SetupInput(otherName, { otherName = it }, stringResource(R.string.appkit_network_name), true,
-                Modifier.focusRequester(focus).semantics { contentDescription = "Network name" }, capsule = true)
+            val networkNameLabel = stringResource(R.string.appkit_network_name)
+            SetupInput(otherName, { otherName = it }, networkNameLabel, true,
+                Modifier.focusRequester(focus).semantics { contentDescription = networkNameLabel }, capsule = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SetupAlertButton(stringResource(R.string.appkit_cancel), Modifier.weight(1f)) { otherNetwork = false }
                 SetupAlertButton(stringResource(R.string.appkit_next), Modifier.weight(1f)) {
@@ -942,11 +944,12 @@ private fun SetupAlertButton(text: String, modifier: Modifier, onClick: () -> Un
 @Composable
 private fun SetupBarButton(text: String?, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     // iOS 26 glass bar button: a faint fill and rim over the sheet.
+    val backLabel = stringResource(R.string.appkit_back)
     Box(
         modifier.height(44.dp).widthIn(min = 44.dp).alpha(if (enabled) 1f else .4f).clip(CircleShape)
             .background(Color.White.copy(alpha = .03f)).border(1.dp, Color.White.copy(alpha = .1f), CircleShape)
             .setupClickable(enabled, onClick)
-            .semantics { if (text == null) contentDescription = "Back" }
+            .semantics { if (text == null) contentDescription = backLabel }
             .padding(horizontal = if (text == null) 0.dp else 16.dp),
         contentAlignment = Alignment.Center,
     ) {
