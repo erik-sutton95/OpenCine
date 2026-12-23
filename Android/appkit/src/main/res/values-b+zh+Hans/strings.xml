@@ -40,7 +40,7 @@
     <string name="appkit_looking_for_nearby_cameras">正在搜索附近的相机…</string>
     <string name="appkit_timecode_jam">同步时间码</string>
     <string name="appkit_mode">模式</string>
-    <string name="appkit_rec_run_counts_only_while_recording">录制计时仅在录制期间走时，自由运行则持续走时。</string>
+    <string name="appkit_rec_run_counts_only_while_recording">Rec Run 仅在录制期间计时，Free Run 则持续计时。</string>
     <string name="appkit_set">设置</string>
     <string name="appkit_cameras">相机</string>
     <string name="appkit_each_camera_counts_from_the_start">各相机从写入的起始时间码开始计时，最多相差几帧。将跳过正在录制或未开启时间码录制的相机。</string>

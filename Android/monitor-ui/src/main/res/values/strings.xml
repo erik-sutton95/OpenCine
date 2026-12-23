@@ -194,6 +194,7 @@
     <string name="monitor_automatic_error_reports">Automatic error reports</string>
     <string name="monitor_off">Off</string>
     <string name="monitor_reporting_privacy">Reporting Privacy</string>
+    <string name="monitor_read_reporting_privacy">Read</string>
     <string name="monitor_what_reports_contain_retention_and_how">What reports contain, retention, and how to request deletion.</string>
     <string name="monitor_diagnostic_options">Diagnostic options</string>
     <string name="monitor_save_or_remove_reports_on_this">Save or remove reports on this phone</string>

@@ -150,7 +150,7 @@
     <string name="controls_gyro_logs">陀螺仪日志</string>
     <string name="controls_saved_motion_logs">已保存的运动日志</string>
     <string name="controls_share_a_log_with_the_matching">将日志与对应的视频一起分享，然后在 Gyroflow 中选择镜头和安装方向。</string>
-    <string name="controls_share_a_log_with_the_matching_2">将日志与对应的视频一起分享，然后在 Gyroflow 中选择镜头。设置好手机支架后，新日志会包含支架信息。</string>
+    <string name="controls_share_a_log_with_the_matching_2">将日志与对应的视频一起分享，然后在 Gyroflow 中选择镜头。已设置的手机安装方向会写入每条新日志。</string>
     <string name="controls_show_the_camera_s_exposure_meter">在显示 1 的画面左侧显示相机测光表。自动和手动模式均直接使用相机读数，不会更改曝光设置。</string>
     <string name="controls_anamorphic_desqueeze">变形宽银幕还原</string>
     <string name="controls_enabled">已启用</string>
@@ -180,8 +180,8 @@
     <string name="controls_trace_zoom">轨迹放大倍率</string>
     <string name="controls_traffic_lights">曝光警示灯</string>
     <string name="controls_opacity">不透明度</string>
-    <string name="controls_safe_border_clip">安全边框高光溢出</string>
-    <string name="controls_safe_border_crush">安全边框暗部压黑</string>
+    <string name="controls_safe_border_clip">高光溢出安全线</string>
+    <string name="controls_safe_border_crush">暗部压黑安全线</string>
     <string name="controls_middle_gray">中灰</string>
     <string name="controls_panel">屏幕</string>
     <string name="controls_hdr_display">HDR 显示</string>

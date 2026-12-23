@@ -83,7 +83,7 @@
     <string name="monitor_collapse">收起</string>
     <string name="monitor_nothing_in_this_tab_to_filter">此标签页中没有可筛选的内容。</string>
     <string name="monitor_clear_all_filters">清除所有筛选条件</string>
-    <string name="monitor_start_new_session">开始新会话</string>
+    <string name="monitor_start_new_session">开始新批次</string>
     <string name="monitor_show_x_media">显示%1$s素材</string>
     <string name="monitor_step_x_of_x">第 %1$s 步，共 %2$s 步</string>
     <string name="monitor_pair_a_camera">配对相机</string>
@@ -112,8 +112,8 @@
     <string name="monitor_share_2">共享</string>
     <string name="monitor_camera_battery_x_percent">相机电量 %1$s%%</string>
     <string name="monitor_camera_battery_unavailable">无法获取相机电量</string>
-    <string name="monitor_ramp">渐变</string>
-    <string name="monitor_preset_ramp_x">渐变预设 %1$s</string>
+    <string name="monitor_ramp">变焦速度</string>
+    <string name="monitor_preset_ramp_x">变焦速度预设 %1$s</string>
     <string name="monitor_sign_in">登录</string>
     <string name="monitor_log_out">退出登录</string>
     <string name="monitor_not_configured">尚未配置</string>
@@ -190,6 +190,7 @@
     <string name="monitor_automatic_error_reports">自动错误报告</string>
     <string name="monitor_off">关闭</string>
     <string name="monitor_reporting_privacy">报告与隐私</string>
+    <string name="monitor_read_reporting_privacy">查看</string>
     <string name="monitor_what_reports_contain_retention_and_how">了解报告包含的内容、保存期限，以及如何申请删除。</string>
     <string name="monitor_diagnostic_options">诊断选项</string>
     <string name="monitor_save_or_remove_reports_on_this">在此手机上保存或删除报告</string>
@@ -207,7 +208,7 @@
     <string name="monitor_filter_rating">评分</string>
     <string name="monitor_filter_colour">色彩模式</string>
     <string name="monitor_filter_storage">存储位置</string>
-    <string name="monitor_filter_session">本次会话</string>
+    <string name="monitor_filter_session">拍摄批次</string>
     <string name="monitor_filter_start">开始</string>
     <string name="monitor_filter_end">结束</string>
     <string name="monitor_filter_follow_latest">跟随最新记录</string>
