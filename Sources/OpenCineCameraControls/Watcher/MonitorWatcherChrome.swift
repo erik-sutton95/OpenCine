@@ -8,7 +8,7 @@ extension View {
     /// Dismissal declines through the supplied request; the host retains request admission.
     public func monitorRelayControlRequest(_ request: MonitorSettingsWatchersSource.Request?) -> some View {
         confirmationDialog(
-            "Allow \(request?.name ?? "a watcher") to control the camera?",
+            CameraControlsLocalization.controlPermission(for: request?.name ?? CameraControlsLocalization.text("a watcher")),
             isPresented: Binding(
                 get: { request != nil },
                 set: { if !$0 { request?.decline() } }),
@@ -176,7 +176,8 @@ public struct MonitorWatcherChrome<Palette: LiveChromePalette, Tools: View>: Vie
                     MonitorWatcherControlKey(text: localized("Release"), prominent: false, palette: palette) {
                         interaction.cancel(); send(.releaseControl)
                     }
-                    Button(value.context.recording ? localized("Stop REC") : localized("REC")) {
+                    Button(value.context.recording ? localized("Stop REC")
+                        : String(localized: "watcher.record.start", defaultValue: "REC", bundle: .module)) {
                         if let command = interaction.requestRecording(context: value.context, confirm: confirmRecording) { send(command) }
                     }.foregroundStyle(Palette.rec)
                 } else if value.canRequestControl {

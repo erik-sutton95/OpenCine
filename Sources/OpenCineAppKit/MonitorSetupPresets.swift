@@ -55,21 +55,21 @@ public struct MonitorSetupPart {
 public enum MonitorSetupPresetCopy {
     public static let title = localized("Monitor Presets")
     public static let help =
-        "Save this monitor's setup: view assists, LUT, guides, scopes and peaking, layouts, tool bar and panel places. Applying a preset never changes the camera or its recording format."
+        localized("Save this monitor's setup: view assists, LUT, guides, scopes and peaking, layouts, tool bar and panel places. Applying a preset never changes the camera or its recording format.")
     public static let saveNew = localized("Save New Preset")
     public static let saveOver = localized("Save to Preset")
-    public static let rename = "Rename"
-    public static let delete = "Delete"
-    public static let apply = "Apply"
+    public static let rename = localized("Rename")
+    public static let delete = localized("Delete")
+    public static let apply = localized("Apply")
     public static let empty = localized("No monitor presets yet. Save one to switch the whole setup in one tap.")
     public static let rowHelp = localized("Tap to apply. Touch and hold to save over, rename or delete.")
     public static let nameLimit = 40
 
-    public static func suggestedName(_ number: Int) -> String { "Preset \(number)" }
-    public static func applied(_ name: String) -> String { "Applied \(name)." }
-    public static func saved(_ name: String) -> String { "Saved \(name)." }
+    public static func suggestedName(_ number: Int) -> String { localized("Preset \(number)") }
+    public static func applied(_ name: String) -> String { localized("Applied \(name).") }
+    public static func saved(_ name: String) -> String { localized("Saved \(name).") }
     public static func deleteMessage(_ name: String) -> String {
-        "\(name) is removed from this device. The monitor and the camera are unchanged."
+        localized("\(name) is removed from this device. The monitor and the camera are unchanged.")
     }
 
     /// One line naming what a preset holds, from its parts' labels: "LUT · PEAK · WAVE".

@@ -142,7 +142,7 @@
             }
             .disabled(!enabled)
             .sensoryFeedback(.selection, trigger: selectedIndex)
-            .accessibilityValue(title)
+            .accessibilityValue(MonitorLocalization.text(title))
             .accessibilityIdentifier("monitor.system.display")
         }
     }

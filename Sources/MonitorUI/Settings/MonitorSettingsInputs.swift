@@ -151,7 +151,7 @@ public struct MonitorSettingsActionPill: View {
                 if let icon {
                     icon.frame(width: 13, height: 13)
                 }
-                Text(title.uppercased())
+                Text(MonitorLocalization.text(title).uppercased())
                     .font(MonitorTheme.font(10.5, weight: .bold)).monospacedDigit()
                     .kerning(0.6)
                     .lineLimit(1)
@@ -179,7 +179,7 @@ public struct MonitorSettingsDisplayToggle: View {
     public var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Text(title)
+                Text(MonitorLocalization.text(title))
                     .font(MonitorTheme.font( 11.5, weight: .semibold))
                     .foregroundStyle(MonitorTheme.text)
                     .lineLimit(1)

@@ -154,9 +154,11 @@ enum MonitorInspectorTool.ContentStyle<Value where Value : Swift.Hashable>: Equa
 enum MonitorLevelDisplay: Equatable, Sendable
 enum MonitorLevelGauge.Axis: Equatable, Hashable, Sendable
 enum MonitorLevelGeometry
+enum MonitorLocalization: Sendable
 enum MonitorMediaFilterChipLayout: Equatable, Hashable, Sendable
 enum MonitorMotion
 enum MonitorPlatformLegalNotices
+enum MonitorPlaybackSourceCopy: Sendable
 enum MonitorPlaybackZoomBoundary: Equatable, Hashable, Sendable
 enum MonitorScopeGeometry
 enum MonitorScopePalette
@@ -682,6 +684,9 @@ static func MonitorHistogramGeometry.plotX(_: Swift.Double, in: CoreFoundation.C
 static func MonitorLevelGauge.label(_: Swift.Double?) -> Swift.String
 static func MonitorLevelGeometry.accessibilityValue(_: MonitorLevelDisplay, noDataLabel: Swift.String) -> Swift.String
 static func MonitorLevelGeometry.frames(feed: CoreFoundation.CGRect, viewport: CoreFoundation.CGRect, portrait: Swift.Bool) -> (roll: CoreFoundation.CGRect, tilt: CoreFoundation.CGRect)
+static func MonitorLocalization.recordingTally(_: Swift.String) -> Swift.String
+static func MonitorLocalization.splitPosition(_: Swift.Double, vertical: Swift.Bool) -> Swift.String
+static func MonitorLocalization.text(_: Swift.String) -> Swift.String
 static func MonitorMotion.chipPop(_: Swift.Bool) -> SwiftUI.Animation?
 static func MonitorMotion.chipPopScale(at: Swift.Double, easing: SwiftUI.UnitCurve) -> CoreGraphics.CGFloat
 static func MonitorMotion.color(_: Swift.Bool) -> SwiftUI.Animation?
@@ -695,6 +700,7 @@ static func MonitorMotion.fade(_: Swift.Bool) -> SwiftUI.Animation?
 static func MonitorMotion.press(_: Swift.Bool) -> SwiftUI.Animation?
 static func MonitorMotion.recShape(_: Swift.Bool) -> SwiftUI.Animation?
 static func MonitorMotion.settle(_: Swift.Bool) -> SwiftUI.Animation?
+static func MonitorPlaybackSourceCopy.localized(_: Swift.String) -> Swift.String
 static func MonitorScopeCanvasSlot.assign(_: T?, _: T?, in: CoreFoundation.CGRect, _: T?)<T> -> ()
 static func MonitorScopeCanvasSlot.forBounds(_: CoreFoundation.CGRect) -> MonitorPresentation.MonitorScopeCanvasSlot
 static func MonitorScopeCanvasSlot.pick(_: T?, _: T?, in: CoreFoundation.CGRect)<T> -> T?

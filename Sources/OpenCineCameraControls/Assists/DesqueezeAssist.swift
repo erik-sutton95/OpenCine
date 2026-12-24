@@ -12,9 +12,7 @@
         public static let factorRange = MonitorAnamorphicDesqueeze.factorRange
         public static let factorStep = MonitorAnamorphicDesqueeze.factorStep
         public static let help =
-            "Match your anamorphic lens or adapter. Horizontal widens the picture; Vertical "
-            + "corrects a rotated adapter. The full picture fits on screen. Recordings, exports "
-            + "and scope measurements stay unchanged."
+            MonitorLocalization.text("Match your anamorphic lens or adapter. Horizontal widens the picture; Vertical corrects a rotated adapter. The full picture fits on screen. Recordings, exports and scope measurements stay unchanged.")
 
         public static func snap(_ value: Double) -> Double {
             MonitorAnamorphicDesqueeze.snap(value)

@@ -160,7 +160,7 @@
 
         private var header: some View {
             HStack(spacing: 8) {
-                Text(title).font(MonitorTheme.font(14, weight: .semibold)).foregroundStyle(
+                Text(MonitorLocalization.text(title)).font(MonitorTheme.font(14, weight: .semibold)).foregroundStyle(
                     MonitorTheme.text
                 )
                 .lineLimit(1).minimumScaleFactor(0.75)
@@ -184,7 +184,7 @@
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.buttonStyle(MonitorButtonStyle()).foregroundStyle(MonitorTheme.secondary)
                     .padding(.vertical, compactHeader ? -11 : 0)
-                    .accessibilityLabel(localized("Close \(title)"))
+                    .accessibilityLabel(localized("Close \(MonitorLocalization.text(title))"))
                     .accessibilityIdentifier(closeIdentifier)
             }
             // A compact header is one title line: the 44 pt close target overflows it,
@@ -207,7 +207,7 @@
         public var body: some View {
             VStack(alignment: .leading, spacing: 7) {
                 if let title {
-                    Text(title.uppercased())
+                    Text(MonitorLocalization.text(title).uppercased())
                         .font(MonitorTheme.font(9, weight: .semibold))
                         .foregroundStyle(MonitorTheme.muted)
                         .accessibilityAddTraits(.isHeader)

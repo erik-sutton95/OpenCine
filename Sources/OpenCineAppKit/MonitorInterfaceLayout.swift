@@ -144,14 +144,14 @@ public enum MonitorInterfaceLayoutCopy {
     public static let title = localized("Readouts and Layout")
     public static let size = localized("Camera Values Size")
     public static let sizeHelp = localized("Scales the camera values along the bottom, 70 to 160%. The record button keeps its size.")
-    public static let smaller = "Smaller"
-    public static let larger = "Larger"
+    public static let smaller = localized("Smaller")
+    public static let larger = localized("Larger")
     public static let videoTiles = localized("Video readouts")
     public static let photoTiles = localized("Photo readouts")
     public static let tilesHelp = localized("Hidden readouts leave the capture strip; the camera keeps its settings.")
     public static let resetPositions = localized("Reset On-Screen Tool Positions")
     public static let resetPositionsHelp =
-        "Puts the scopes, meters and false color key back where they start, in both orientations."
+        localized("Puts the scopes, meters and false color key back where they start, in both orientations.")
     public static let positionsReset = localized("Tool positions reset.")
     public static func sizeLabel(_ percent: Int) -> String { "\(percent)%" }
 }

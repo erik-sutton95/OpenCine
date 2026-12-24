@@ -568,7 +568,7 @@
                     Circle().fill(MonitorTheme.faint).frame(width: 8, height: 8)
                         .opacity(hero.recording == nil ? 0.5 : 1)
                 }
-                Text(hero.recordingLabel)
+                Text(MonitorLocalization.recordingTally(hero.recordingLabel))
                     .font(MonitorTheme.font(11, weight: .semibold))
                     .tracking(CGFloat(MonitorReadoutTypography.labelTracking))
                     .foregroundStyle(recording ? MonitorTheme.recording : MonitorTheme.muted)

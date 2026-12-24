@@ -47,14 +47,11 @@
         /// LOG / 709 row: how Video and IRE read log curves.
         public static let readOptions = ["LOG", "709"]
         public static let readHelp =
-            "How false color reads log footage. 709 reads the camera's official Rec.709 look, "
-            + "the way RED, ARRI and most monitors apply false color, so clip means clipped in "
-            + "the Rec.709 image. LOG reads the raw signal like WAVE, with the full highlight "
-            + "range and the camera's own clip."
+            String(localized: "falseColor.read.help", defaultValue: "How false color reads log footage. 709 reads the camera's official Rec.709 look, the way RED, ARRI and most monitors apply false color, so clip means clipped in the Rec.709 image. LOG reads the raw signal like WAVE, with the full highlight range and the camera's own clip.", bundle: .module)
 
         /// Reference monitor `falseColorRows` Reference Display help.
         public static let referenceHelp =
-            "Show a compact color key over live view while False Color is active."
+            String(localized: "Show a compact color key over live view while False Color is active.", bundle: .module)
 
         /// Reference monitor `AssistQuickSettingsContent` Scale segments.
         public static let scaleOptions = ["CineStop", "Video", "IRE", "Limits"]
@@ -340,8 +337,16 @@
         public static func axisLabels(scale: MonitorFalseColorSelection) -> [String] {
             switch scale {
             case .sceneStops: []
-            case .stops, .ire: ["crush", "18%", "skin", "clip"]
-            case .limits: ["crushed", "midtones untouched", "clipped"]
+            case .stops, .ire: [
+                CameraControlsLocalization.text("Shadow clipping"), "18%",
+                CameraControlsLocalization.text("Skin tone"),
+                CameraControlsLocalization.text("Highlight clipping"),
+            ]
+            case .limits: [
+                CameraControlsLocalization.text("Shadow clipping"),
+                CameraControlsLocalization.text("Midtones unchanged"),
+                CameraControlsLocalization.text("Highlight clipping"),
+            ]
             }
         }
 

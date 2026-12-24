@@ -871,7 +871,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             // A color-only camera shows its selected profile through the same combined codec/color
             // control; the value stays the reported profile and only the display label changes.
             func displayValue(_ value: MonitorOperatorLiveReadout<Key, Section>) -> String {
-                value.value
+                MonitorLocalization.text(value.value)
             }
             let details = visibleFormat.dropFirst(visibleFormat.first?.section == .codec ? 0 : 1)
                 .filter { $0.id != primary?.id }
@@ -889,7 +889,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                         width: CGFloat(layout.status.width), scale: primaryDisplayScale,
                         typeSize: primaryTypeSize,
                         recording: status.showsRecording
-                            ? [status.recording.recordingLabel, status.recording.elapsedLabel] : [],
+                            ? [MonitorLocalization.recordingTally(status.recording.recordingLabel), status.recording.elapsedLabel] : [],
                         clock: status.showsTimecode ? status.recording.timecode ?? "--:--:--" : nil,
                         primary: displayValue($0), details: below.map(displayValue), caption: caption,
                         maximumSize: layout.tablet ? 25 : 23,
@@ -1003,7 +1003,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                             .frame(minWidth: 44, maxHeight: .infinity,
                                 alignment: primaryBottom ? .bottomTrailing : .topTrailing)
                     } else {
-                        Text(value.value).font(
+                        Text(MonitorLocalization.text(value.value)).font(
                             MonitorTheme.font(
                                 portrait
                                     ? (photo ? 12 : (layout.tablet ? 25 : 23))
@@ -1015,7 +1015,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                         .frame(minWidth: portrait ? nil : 44)
                 }
             }.overlay(alignment: .bottomTrailing) {
-                    if let caption { Text(caption).font(MonitorTheme.font(11, weight: .semibold))
+                    if let caption { Text(MonitorLocalization.text(caption)).font(MonitorTheme.font(11, weight: .semibold))
                         .lineLimit(1).fixedSize().offset(y: 18) }
                 }
                 .foregroundStyle(alwaysAccent || panel?.key == value.id ? MonitorTheme.accent : .white)
@@ -1081,7 +1081,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     private var systemChrome: some View {
         let modes = session.modes
         let index = modes.firstIndex(of: session.mode)
-        return MonitorSystemControls(layout: layout, visibility: .init(lock: source.returnToStage != nil || mounts(.lockButton),
+        return MonitorSystemControls(layout: layout, visibility: .init(lock: !assistInspectorPresented && (source.returnToStage != nil || mounts(.lockButton)),
             settings: mounts(.railSettings), media: mounts(.railMedia), record: mounts(.railRecord), display: true)
             .resolved(locked: locked, recording: control.isRecording, borrowed: facts.borrowed, chrome: layout.chrome),
             capturePresented: transient, visible: !motionCovering, interactive: editing == nil,
@@ -1492,7 +1492,8 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
         }
     }
     private func capsule(_ text: String, size: CGFloat, tint: Color? = nil) -> some View {
-        Text(text).font(MonitorTheme.font(size, weight: .semibold)).foregroundStyle(Palette.text.opacity(0.92))
+        Text(CameraControlsLocalization.controlNote(text))
+            .font(MonitorTheme.font(size, weight: .semibold)).foregroundStyle(Palette.text.opacity(0.92))
             .padding(.horizontal, size == 11 ? 10 : 12).padding(.vertical, size == 11 ? 4 : 6)
             .background { if let tint { Capsule().fill(tint.opacity(0.32)) } }
             .liveChromeGlass(in: Capsule())
@@ -1529,6 +1530,8 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
     let camera: CameraSessionID?
     @State private var showVPNHint = false
     private struct Context: Equatable { let camera: CameraSessionID?; let waiting: Bool }
+    private var waitingTitle: String { CameraControlsLocalization.text("WAITING FOR LIVE VIEW") }
+    private var vpnHint: String { MonitorLocalization.text(LocalVPNFilter.liveHint) }
     var body: some View {
         ZStack {
             Color.black
@@ -1537,7 +1540,7 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
                 Text("WAITING FOR LIVE VIEW", bundle: .module).font(.system(size: 15, weight: .semibold, design: .monospaced))
                     .foregroundStyle(Palette.text.opacity(0.72))
                 if showVPNHint {
-                    Text(LocalVPNFilter.liveHint).font(MonitorTheme.font(12)).foregroundStyle(Palette.muted)
+                    Text(vpnHint).font(MonitorTheme.font(12)).foregroundStyle(Palette.muted)
                         .multilineTextAlignment(.center).padding(.horizontal, 28)
                 }
             }

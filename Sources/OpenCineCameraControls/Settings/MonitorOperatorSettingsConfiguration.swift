@@ -59,7 +59,7 @@ public struct MonitorSettingsLinkSpeedSource {
 
     /// Card Read Speed help, the same on every app (Kotlin `MONITOR_LINK_SPEED_HELP`).
     public static let help =
-        "Card reads over this link: the latest, its class and the session peak. Test reads the start of the largest clip on the card; downloads update it too. USB 3 reads 45 MB/s or more. Wi-Fi is fast from 8 MB/s and constrained under 3 MB/s."
+        localized("Card reads over this link: the latest, its class and the session peak. Test reads the start of the largest clip on the card; downloads update it too. USB 3 reads 45 MB/s or more. Wi-Fi is fast from 8 MB/s and constrained under 3 MB/s.")
 }
 
 /// Connection facts and the optional processing card, with no transport ownership.
@@ -351,7 +351,7 @@ extension MonitorSettingsSupportSource {
     }
 
     var reportUnavailableMessage: String {
-        "Email \(supportEmail). You can save a report under Diagnostic options."
+        localized("Email \(supportEmail). You can save a report under Diagnostic options.")
     }
 
     /// Main actor: the rows' actions call the main-actor support model, so the action literals

@@ -19,7 +19,7 @@ public struct MonitorSettingsPercentSlider: View {
             } else {
                 slider
             }
-            Text("\(value)%")
+            Text("\(value)%", bundle: .module)
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
                 .foregroundStyle(textColor).frame(width: 40, alignment: .trailing).monospacedDigit()
         }

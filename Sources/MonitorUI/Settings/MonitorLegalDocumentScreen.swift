@@ -36,7 +36,7 @@ public struct MonitorLegalDocumentScreen: View {
                         Text(wordmark)
                             .font(MonitorTheme.font(9.5, weight: .bold)).kerning(0.8)
                             .foregroundStyle(MonitorTheme.accent).textCase(.uppercase)
-                        Text(page.title)
+                        Text(MonitorLocalization.text(page.title))
                             .font(MonitorTheme.font(24, weight: .semibold)).foregroundStyle(MonitorTheme.text)
                             .accessibilityAddTraits(.isHeader)
                     }

@@ -145,10 +145,10 @@ public struct MonitorMediaLibraryCopy: Sendable {
     /// Shown when the camera holds its own gallery, so it lists nothing here.
     public let sourceHeld: String?
     public init(
-        openFailed: String = "Could not open the camera library.",
-        listFailed: String = "Could not list camera clips.",
-        favoriteSaveFailed: String = "Could not save local clip favorites.",
-        downloadFailed: String = "Could not download that clip.",
+        openFailed: String = localized("Could not open the camera library."),
+        listFailed: String = localized("Could not list camera clips."),
+        favoriteSaveFailed: String = localized("Could not save local clip favorites."),
+        downloadFailed: String = localized("Could not download that clip."),
         listing: String? = nil, empty: String? = nil, sourceHeld: String? = nil
     ) {
         self.openFailed = openFailed
