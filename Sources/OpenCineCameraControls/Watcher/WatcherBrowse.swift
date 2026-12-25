@@ -35,13 +35,11 @@
 
         /// Network guidance is a host value; the sharing transport keeps its existing owner.
         public init(
-            networkInstructions: String =
-                "Join the same camera Wi-Fi as the sharing phone first. On that phone, open Operator Setup → Sharing → Show Wi-Fi code. Scan it with Camera, join the network, then return here.",
-            emptyMessage: String =
-                "No shared feeds on this network. Check that both devices joined the same camera Wi-Fi and Share this feed is on. Allow Local Network if asked."
+            networkInstructions: String = "Join the same camera Wi-Fi as the sharing phone first. On that phone, open Operator Setup → Sharing → Show Wi-Fi code. Scan it with Camera, join the network, then return here.",
+            emptyMessage: String = "No shared feeds on this network. Check that both devices joined the same camera Wi-Fi and Share this feed is on. Allow Local Network if asked."
         ) {
-            self.networkInstructions = networkInstructions
-            self.emptyMessage = emptyMessage
+            self.networkInstructions = CameraControlsLocalization.text(networkInstructions)
+            self.emptyMessage = CameraControlsLocalization.text(emptyMessage)
         }
 
         public var body: some View {

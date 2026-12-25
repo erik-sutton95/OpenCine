@@ -115,7 +115,7 @@ public struct MonitorScopeOpacityRow: View {
     private let showTopDivider: Bool
     private let feedback: () -> Void
     public static let help =
-        "Fades the scope's glass plate so the picture shows through. Traces stay at full strength. One setting for every scope."
+        localized("Fades the scope's glass plate so the picture shows through. Traces stay at full strength. One setting for every scope.")
     public init(opacity: Binding<MonitorScopeOpacity>, compact: Bool = false,
         showTopDivider: Bool = true, feedback: @escaping () -> Void = {}) {
         self._opacity = opacity; self.compact = compact; self.showTopDivider = showTopDivider

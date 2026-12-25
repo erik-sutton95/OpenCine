@@ -245,7 +245,7 @@
                     section("DATE") {
                         HStack(spacing: 6) {
                             dateField("Start", dateStartLabel, onPickStart)
-                            Text("–").font(MonitorTheme.font(10.5, weight: .semibold))
+                            Text("–", bundle: .module).font(MonitorTheme.font(10.5, weight: .semibold))
                                 .foregroundStyle(MonitorTheme.muted)
                             dateField("End", dateEndLabel, onPickEnd)
                         }
@@ -314,8 +314,8 @@
             case "COLOUR": localized("COLOUR")
             case "STORAGE": localized("STORAGE")
             case "SESSION": localized("SESSION")
-            case "Start": localized("Start")
-            case "End": localized("End")
+            case "Start": String(localized: "media.filter.start-date", defaultValue: "Start", bundle: .module)
+            case "End": String(localized: "media.filter.end-date", defaultValue: "End", bundle: .module)
             default: title
             }
         }
@@ -324,7 +324,7 @@
             -> some View
         {
             VStack(alignment: .leading, spacing: 5) {
-                Text(Self.heading(title)).font(MonitorTheme.font(9, weight: .bold)).foregroundStyle(
+                Text(MonitorLocalization.text(title)).font(MonitorTheme.font(9, weight: .bold)).foregroundStyle(
                     MonitorTheme.muted)
                 content()
             }
@@ -428,7 +428,7 @@
             }
             .buttonStyle(MonitorButtonStyle())
             .accessibilityLabel(Self.heading(title))
-            .accessibilityValue(label ?? localized("Any"))
+            .accessibilityValue(label ?? String(localized: "media.filter.any-date", defaultValue: "Any", bundle: .module))
             .accessibilityIdentifier("monitor.media.filter.\(title.lowercased())")
         }
     }

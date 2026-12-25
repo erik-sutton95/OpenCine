@@ -58,7 +58,7 @@
             // reveal and tap-outside dismissal. Its concrete root keeps editor
             // cleanup tied to closing the panel, not to camera/category identity.
             MonitorInspector(
-                title: MultiviewCopy.cameraSettings, viewport: viewport, safeArea: safeArea,
+                title: OpenCineAppKitAppleLocalization.text(MultiviewCopy.cameraSettings), viewport: viewport, safeArea: safeArea,
                 trailing: true, hasNavigation: false, preferredWidth: .assist,
                 scrollsContent: false, closeIdentifier: "monitor.capture.close", compactHeader: true,
                 onClose: close
@@ -105,7 +105,7 @@
                             ScrollView(.vertical, showsIndicators: false) {
                                 MonitorCaptureTabs(
                                     options: state.categories, selection: category,
-                                    title: \.title, identifier: \.identifier,
+                                    title: { OpenCineAppKitAppleLocalization.text($0.title) }, identifier: \.identifier,
                                     vertical: true, minLength: railHeight
                                 ) { category = $0 }
                             }
@@ -127,8 +127,8 @@
                     } else {
                         Text(
                             selected.map { coordinator.members[$0].recovering } == true
-                                ? MultiviewCopy.reconnectBeforeSettings
-                                : MultiviewCopy.waitingForControls
+                                ? OpenCineAppKitAppleLocalization.text(MultiviewCopy.reconnectBeforeSettings)
+                                : OpenCineAppKitAppleLocalization.text(MultiviewCopy.waitingForControls)
                         )
                         .font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.muted)
                         .padding(.vertical, 14)
@@ -197,14 +197,14 @@
         @ViewBuilder
         private func notes(slot: Int, state: MultiviewCameraSettingsState) -> some View {
             if !coordinator.controlsAvailable(slot: slot) {
-                Text(MultiviewCopy.controlsUnavailable).font(MonitorTheme.font(11))
+                Text(OpenCineAppKitAppleLocalization.text(MultiviewCopy.controlsUnavailable)).font(MonitorTheme.font(11))
                     .foregroundStyle(MonitorTheme.muted)
             } else if category.locked(recording: state.recording) {
-                Text(MultiviewCopy.lockedWhileRecording).font(MonitorTheme.font(11))
+                Text(OpenCineAppKitAppleLocalization.text(MultiviewCopy.lockedWhileRecording)).font(MonitorTheme.font(11))
                     .foregroundStyle(MonitorTheme.muted)
             }
             if let note = state.note {
-                Text(note).font(MonitorTheme.font(11)).foregroundStyle(.orange)
+                Text(OpenCineAppKitAppleLocalization.text(note)).font(MonitorTheme.font(11)).foregroundStyle(.orange)
                     .accessibilityIdentifier("multiview.settings.error")
             }
         }

@@ -52,14 +52,20 @@ public struct MonitorCrushClipMenu: View {
         self.compact = compact; self.showTopDivider = showTopDivider; self.display = display
     }
     public static let displayHelp =
-        "Lights shows the crush and clip lamps, Posts the balance bars between them, Both shows all."
+        localized("Lights shows the crush and clip lamps, Posts the balance bars between them, Both shows all.")
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let display {
                 MonitorSettingsInlineRow(title: localized("Show"), help: Self.displayHelp,
                     showTopDivider: showTopDivider, stacked: compact) {
                     MonitorSegmentedControl(options: MonitorTrafficLightsDisplay.allCases,
-                        selection: display, compact: compact, stacked: compact, title: { $0.rawValue })
+                        selection: display, compact: compact, stacked: compact, title: { mode in
+                            switch mode {
+                            case .lights: localized("Lights")
+                            case .posts: localized("Posts")
+                            case .both: localized("Both")
+                            }
+                        })
                         .buttonStyle(MonitorSettingsButtonStyle())
                 }
             }

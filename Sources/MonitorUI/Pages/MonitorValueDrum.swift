@@ -255,7 +255,7 @@
         var body: some View {
             ZStack(alignment: .top) {
                 HStack(spacing: 3) {
-                    Text(row.option).font(
+                    Text(MonitorLocalization.text(row.option)).font(
                         MonitorTheme.font(15, weight: row.selected ? .semibold : .regular)
                     )
                     .monospacedDigit().lineLimit(1).fixedSize()

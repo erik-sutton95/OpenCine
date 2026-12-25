@@ -141,7 +141,7 @@
                     .overlay(Circle().stroke(.black.opacity(0.45), lineWidth: 2))
                     .shadow(color: .black.opacity(0.5), radius: 3)
                     .offset(x: CGFloat(x * clamp / span) * r, y: -CGFloat(y * clamp / span) * r)
-                Text("\(MonitorLevelGauge.label(x)) / \(MonitorLevelGauge.label(y))")
+                Text("\(MonitorLevelGauge.label(x)) / \(MonitorLevelGauge.label(y))", bundle: .module)
                     .font(MonitorTheme.font(11, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(isLevel ? MonitorLevelGauge.good : MonitorTheme.text.opacity(0.85))
                     .fixedSize()

@@ -56,7 +56,7 @@ public struct MonitorDeliveryCachedOriginals<Record: Sendable>: Sendable {
                     let rate = originals.rate(record)?.label
                     guard gate.active, accepts() else { return }
                     value.clipFraction = fraction
-                    value.transferRate = rate
+                    value.transferRate = OpenCineAppKitLocalization.transferRate(rate)
                     progress(value)
                 }
             }

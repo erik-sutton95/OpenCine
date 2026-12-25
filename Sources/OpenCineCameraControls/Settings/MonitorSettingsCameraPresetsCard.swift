@@ -56,7 +56,7 @@ struct MonitorSettingsCameraPresetsCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(preset.name).font(MonitorTheme.font(13, weight: .semibold))
                         .foregroundStyle(MonitorTheme.text).lineLimit(1)
-                    Text(CameraSettingsPresetCopy.summary(preset)).font(MonitorTheme.font(11))
+                    Text(MonitorLocalization.text(CameraSettingsPresetCopy.summary(preset))).font(MonitorTheme.font(11))
                         .foregroundStyle(MonitorTheme.muted).lineLimit(2)
                 }
                 Spacer(minLength: 8)
@@ -79,7 +79,7 @@ struct MonitorSettingsCameraPresetsCard: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(MonitorTheme.font(11)).foregroundStyle(MonitorTheme.muted)
+        Text(MonitorLocalization.text(text)).font(MonitorTheme.font(11)).foregroundStyle(MonitorTheme.muted)
             .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 8)
     }

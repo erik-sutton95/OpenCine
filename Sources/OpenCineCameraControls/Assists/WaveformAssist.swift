@@ -28,7 +28,7 @@
         public static let brightnessRange: ClosedRange<Int> = 0...200
 
         public static let brightnessHelp =
-            "Raise trace intensity when the waveform is hard to read in bright light."
+            String(localized: "Raise trace intensity when the waveform is hard to read in bright light.", bundle: .module)
 
         public typealias Mode = MonitorWaveformMode
 

@@ -4,11 +4,17 @@
     import OpenCineCameraVocabulary
     import SwiftUI
 
-    private enum GimbalSettingsTab: String, CaseIterable {
-        case mode = "Mode"
-        case speed = "Speed"
-        case ramp = "Ramp"
-        case doubleTap = "Double-tap"
+    private enum GimbalSettingsTab: CaseIterable {
+        case mode, speed, ramp, doubleTap
+
+        var title: String {
+            switch self {
+            case .mode: LiveGimbalCopy.mode
+            case .speed: LiveGimbalCopy.speed
+            case .ramp: LiveGimbalCopy.ramp
+            case .doubleTap: localized("Double-tap")
+            }
+        }
     }
 
     /// Trailing gimbal pane: Mode / Speed / Ramp / Double-tap tabs, one drum per tab, motion
@@ -67,7 +73,7 @@
                 VStack(alignment: .leading, spacing: 14) {
                     MonitorCaptureTabs(
                         options: GimbalSettingsTab.allCases,
-                        selection: tab, title: { $0.rawValue }
+                        selection: tab, title: { $0.title }
                     ) { next in
                         guard next != tab else { return }
                         OperatorSettingsHaptics.selection(enabled: model.hapticsEnabled)
@@ -79,20 +85,20 @@
                         case .mode:
                             drum(
                                 GimbalMode.pickerOrder, selected: model.gimbalMode,
-                                title: { $0.label(in: model.cameraLabelProfile) },
+                                title: { gimbalTitle($0.label(in: model.cameraLabelProfile)) },
                                 select: model.setGimbalMode)
                         case .speed:
                             drum(
                                 GimbalSpeed.pickerOrder, selected: model.gimbalSpeed,
-                                title: { $0.label }, select: model.setGimbalSpeed)
+                                title: { gimbalTitle($0.label) }, select: model.setGimbalSpeed)
                         case .ramp:
                             drum(
                                 GimbalRamp.pickerOrder, selected: model.gimbalRamp,
-                                title: { $0.label }, select: { model.gimbalRamp = $0 })
+                                title: { gimbalTitle($0.label) }, select: { model.gimbalRamp = $0 })
                         case .doubleTap:
                             drum(
                                 GimbalDoubleTap.pickerOrder, selected: model.gimbalDoubleTap,
-                                title: { $0.label }, select: { model.gimbalDoubleTap = $0 })
+                                title: { gimbalTitle($0.label) }, select: { model.gimbalDoubleTap = $0 })
                         }
                     }
                 }
@@ -117,6 +123,25 @@
             .onChange(of: model.connectedCameraID) { _, _ in interactionRevision &+= 1 }
             .onChange(of: model.connectionPhaseLabel) { _, _ in interactionRevision &+= 1 }
             .onChange(of: canApply) { _, _ in interactionRevision &+= 1 }
+        }
+
+        /// Preserve camera-specific names that override the standard vocabulary.
+        private func gimbalTitle(_ label: String) -> String {
+            switch label {
+            case "Follow": localized("Follow")
+            case "Tilt locked": localized("Tilt locked")
+            case "FPV": localized("FPV")
+            case "Direction Lock": localized("Direction Lock")
+            case "Slow": localized("Slow")
+            case "Default": localized("Default")
+            case "Fast": localized("Fast")
+            case "Off": localized("Off")
+            case "Soft": localized("Soft")
+            case "Medium": localized("Medium")
+            case "Recenter": localized("Recenter")
+            case "Level": localized("Level")
+            default: label
+            }
         }
 
         private func editorButton(_ title: String, id: String, start: @escaping () -> Void) -> some View {

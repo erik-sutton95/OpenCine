@@ -86,7 +86,7 @@ public struct MonitorFalseColorReference: View {
                     values.markers
                 ) {
                     marker in
-                    Text(marker.label)
+                    Text(MonitorLocalization.text(marker.label))
                         .font(
                             inspector
                                 ? MonitorTheme.font(7, weight: .medium)

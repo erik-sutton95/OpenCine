@@ -30,7 +30,7 @@ public struct MonitorCacheSettings: View {
 
     /// What the Cache Limit row explains, the same on every app (Kotlin `MonitorCacheSettings`).
     public static let limitHelp =
-        "When the cache reaches this size, the clips used longest ago are removed from this phone. Clips playing, exporting or downloading are kept, and the camera card is never touched."
+        localized("When the cache reaches this size, the clips used longest ago are removed from this phone. Clips playing, exporting or downloading are kept, and the camera card is never touched.")
     public var body: some View {
         MonitorSettingsRowCard {
             if let cacheOriginals {
@@ -46,7 +46,7 @@ public struct MonitorCacheSettings: View {
             if let cacheLimit {
                 MonitorSettingsInlineRow(title: localized("Cache Limit"), help: limitHelp, stacked: true) {
                     MonitorSettingsFractionControl(options: MediaCacheLimit.choices,
-                        selected: cacheLimit.wrappedValue, title: { "Cache limit \($0.label)" },
+                        selected: cacheLimit.wrappedValue, title: { localized("Cache limit \($0.label)") },
                         glyph: \.label) { choice in
                             guard choice != cacheLimit.wrappedValue else { return }
                             feedback(); cacheLimit.wrappedValue = choice
@@ -63,7 +63,7 @@ public struct MonitorCacheSettings: View {
                 .disabled(clearing)
             }
             if let clearSummary {
-                Text(clearSummary).font(MonitorTheme.font(11.5)).foregroundStyle(MonitorTheme.muted)
+                Text(MonitorLocalization.text(clearSummary)).font(MonitorTheme.font(11.5)).foregroundStyle(MonitorTheme.muted)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("monitor.cache.result")
             }
         }

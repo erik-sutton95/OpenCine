@@ -56,7 +56,7 @@
                     ) {
                         Button(localized("OK")) { error = nil }
                     } message: {
-                        Text(error ?? "")
+                        Text(OpenCineAppKitLocalization.text(error ?? ""))
                     }
             }
             .task(id: selectedImages) {

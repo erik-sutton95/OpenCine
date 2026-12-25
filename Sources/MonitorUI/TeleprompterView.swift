@@ -47,7 +47,7 @@
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
                     MonitorChromeButton(
-                        playing ? MonitorTeleprompterCopy.pause : MonitorTeleprompterCopy.play, size: CGSize(width: 44, height: 44),
+                        playing ? MonitorLocalization.text(MonitorTeleprompterCopy.pause) : MonitorLocalization.text(MonitorTeleprompterCopy.play), size: CGSize(width: 44, height: 44),
                         action: { playing.toggle() },
                         label: {
                             (playing ? MonitorIcon.pause : MonitorIcon.play).frame(
@@ -56,7 +56,7 @@
                     )
                     .accessibilityIdentifier("teleprompter.play")
                     MonitorChromeButton(
-                        MonitorTeleprompterCopy.reset, size: CGSize(width: 44, height: 44),
+                        MonitorLocalization.text(MonitorTeleprompterCopy.reset), size: CGSize(width: 44, height: 44),
                         action: {
                             playing = false
                             position = 0
@@ -66,7 +66,7 @@
                     .accessibilityIdentifier("teleprompter.reset")
                     if let onSettings {
                         MonitorChromeButton(
-                            MonitorTeleprompterCopy.settings, size: CGSize(width: 44, height: 44),
+                            MonitorLocalization.text(MonitorTeleprompterCopy.settings), size: CGSize(width: 44, height: 44),
                             action: {
                                 playing = false
                                 onSettings()

@@ -1,3 +1,4 @@
+import Foundation
 import MonitorPresentation
 import MonitorUI
 import OpenCineCore
@@ -102,23 +103,24 @@ extension CamerasMapping {
             case nil: nil
             }
         let name = selected.map { device($0, in: model).name } ?? failedName
+        let completedLink = String(localized: "pairing.step.complete", defaultValue: "OK", bundle: .module)
         let checks: [CameraPairingCheck] =
             page >= 2
             ? [
-                .init(title: localized("Bluetooth link"), subtitle: name ?? localized("Camera connected"), state: .complete, stateLabel: localized("OK")),
+                .init(title: localized("Bluetooth link"), subtitle: name ?? localized("Camera connected"), state: .complete, stateLabel: completedLink),
                 .init(
                     title: computer ? localized("Your network") : localized("Camera Wi-Fi"),
                     subtitle: computer
-                        ? stationNetwork ?? "Waiting for the camera to join"
+                        ? stationNetwork ?? localized("Waiting for the camera to join")
                         : wizard.joinedNetwork ?? localized("Waiting for the camera network"),
-                    state: page > 2 ? .complete : .active, stateLabel: page > 2 ? localized("OK") : localized("JOINING")),
+                    state: page > 2 ? .complete : .active, stateLabel: page > 2 ? completedLink : localized("JOINING")),
                 .init(
                     title: localized("Live picture"), subtitle: page > 2 ? localized("Opening the video link…") : localized("Starts after Wi-Fi joins"),
                     state: page > 2 ? .active : .waiting, stateLabel: localized("WAITING")),
             ] : []
         let hint =
             switch page {
-            case 0: name.map { "Selected \($0)" } ?? localized("Choose the camera that matches your screen")
+            case 0: name.map { localized("Selected \($0)") } ?? localized("Choose the camera that matches your screen")
             case 1: localized("Nothing to type. Approve it on the camera")
             case 2: computer ? localized("The camera joins \(network)") : localized("iOS asks to join the camera network")
             default: localized("Monitoring opens when the picture is ready")
@@ -135,17 +137,17 @@ extension CamerasMapping {
             steps: zip(titles, rail).map { CameraPairingStep($0, $1) },
             currentStep: page, title: titles[page], body: bodies[page],
             target: name ?? localized("Nothing selected yet"), hint: hint,
-            progress: failure == nil && (busy || model.scanning) ? wizard.label : nil,
-            error: failure?.message,
+            progress: failure == nil && (busy || model.scanning) ? wizard.label.map(OpenCineAppKitLocalization.progress) : nil,
+            error: failure.map { OpenCineAppKitLocalization.text($0.message) },
             devices: choosing ? model.nearby.map { device($0, in: model, busy: busy) } : [],
             instructions: instructions, checks: checks,
             // A failure stops the scan, as main's session phase did.
             emptyTitle: choosing && model.nearby.isEmpty
-                ? model.scanning && failure == nil ? localized("Looking for cameras") : "No cameras yet" : nil,
+                ? model.scanning && failure == nil ? localized("Looking for cameras") : localized("No cameras yet") : nil,
             primaryAction: failure.map { $0.actions.contains(.openSettings) ? localized("Open Settings") : localized("Try again") }
                 ?? (choosing ? localized("Continue") : nil),
             primaryActionEnabled: failure != nil || (selected != nil && !busy),
-            backAction: busy ? localized("Cancel") : model.saved.isEmpty ? nil : "Back")
+            backAction: busy ? localized("Cancel") : model.saved.isEmpty ? nil : localized("Back"))
     }
 }
 

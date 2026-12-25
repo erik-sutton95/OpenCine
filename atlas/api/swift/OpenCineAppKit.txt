@@ -375,6 +375,7 @@ enum MultiviewStageJournal
 enum MultiviewStageLayout: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MultiviewTally
 enum MultiviewTool: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
+enum OpenCineAppKitLocalization: Sendable
 enum PairingNetworkStep: Equatable, Sendable
 enum PhoneLinks.WiFi: Equatable, Sendable
 enum ProblemReportImage.ImageFailure: Equatable, Error, Hashable, LocalizedError, Sendable
@@ -1907,6 +1908,8 @@ static func MultiviewTally.text(recording: Swift.Bool?, seconds: Swift.Int?, wai
 static func MultiviewTile.letter(_: Swift.Int) -> Swift.String
 static func MultiviewTile.tileNote(_: Swift.String?) -> Swift.String?
 static func MultiviewTimecodeJam.secondsOfDay(_: Foundation.Date, calendar: Foundation.Calendar) -> Swift.Double
+static func OpenCineAppKitLocalization.text(_: Swift.String) -> Swift.String
+static func OpenCineAppKitLocalization.transferRate(_: Swift.String?) -> Swift.String?
 static func ProblemReportImage.prepare(_: Foundation.Data) throws -> ProblemReportImage
 static func ProblemReporting.endpoint(dsn: Swift.String) -> Foundation.URL?
 static func ProblemReporting.envelope(host: DiagnosticsHost, id: Swift.String, message: Swift.String, email: Swift.String, diagnostics: Swift.String?, date: Foundation.Date, images: [ProblemReportImage]) throws -> Foundation.Data

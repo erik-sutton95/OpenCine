@@ -82,7 +82,7 @@ public struct MonitorDisplayChrome: Equatable, Codable, Sendable {
             case .gimbalStick: localized("Gimbal Stick")
             case .focusBox: localized("Face Box")
             case .focusAccessory: localized("Focus Panel")
-            case .recReadout: localized("REC")
+            case .recReadout: String(localized: "settings.recording.indicator", defaultValue: "REC", bundle: .module)
             case .timecode: localized("Timecode")
             case .format: localized("Format")
             case .codec: localized("Codec")

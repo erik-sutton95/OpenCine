@@ -149,7 +149,7 @@
                     ForEach(value.upcoming, id: \.self) { title in
                         HStack(spacing: 12) {
                             MonitorIcon.folder.frame(width: 24, height: 24)
-                            Text(title).font(MonitorTheme.font(14, weight: .semibold))
+                            Text(MonitorLocalization.text(title)).font(MonitorTheme.font(14, weight: .semibold))
                             Spacer(minLength: 8)
                             Text("Coming soon", bundle: .module).font(MonitorTheme.font(11))
                         }
@@ -296,9 +296,9 @@
         ) -> some View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(toggle.title).font(MonitorTheme.font(12.5, weight: .semibold))
+                    Text(MonitorLocalization.text(toggle.title)).font(MonitorTheme.font(12.5, weight: .semibold))
                         .foregroundStyle(toggle.enabled ? MonitorTheme.text : MonitorTheme.faint)
-                    Text(toggle.help).font(MonitorTheme.font(10.5)).foregroundStyle(
+                    Text(MonitorLocalization.text(toggle.help)).font(MonitorTheme.font(10.5)).foregroundStyle(
                         MonitorTheme.muted
                     )
                     .fixedSize(horizontal: false, vertical: true)
@@ -306,7 +306,7 @@
                 Toggle(
                     "", isOn: Binding(get: { toggle.isOn }, set: { action(.option(option, $0)) })
                 )
-                .labelsHidden().accessibilityLabel(toggle.title).tint(MonitorTheme.accent)
+                .labelsHidden().accessibilityLabel(MonitorLocalization.text(toggle.title)).tint(MonitorTheme.accent)
                 .scaleEffect(0.75).frame(width: 38, height: 44)
             }.padding(.leading, 12).padding(.trailing, 10).padding(.vertical, 10)
                 .deliveryOptionPlate()
@@ -318,13 +318,13 @@
         ) -> some View {
             VStack(alignment: .leading, spacing: 8) {
                 if !choices.title.isEmpty {
-                    Text(choices.title).font(
+                    Text(MonitorLocalization.text(choices.title)).font(
                         MonitorTheme.font(selection == .outputCurve ? 14 : 12.5, weight: .semibold)
                     )
                     .foregroundStyle(MonitorTheme.text)
                 }
                 if let help = choices.help {
-                    Text(help).font(MonitorTheme.font(10.5)).foregroundStyle(MonitorTheme.muted)
+                    Text(MonitorLocalization.text(help)).font(MonitorTheme.font(10.5)).foregroundStyle(MonitorTheme.muted)
                 }
                 MonitorSegmentedControl(
                     options: choices.options.map { Optional($0.id) },
@@ -351,20 +351,22 @@
                 Button {
                     action(.begin)
                 } label: {
-                    Text(footer.actionTitle).deliveryActionLabel(enabled: footer.enabled)
+                    Text(footer.actionTitle == "Share"
+                        ? String(localized: "share.delivery.title", defaultValue: "Share", bundle: .module)
+                        : MonitorLocalization.text(footer.actionTitle)).deliveryActionLabel(enabled: footer.enabled)
                 }
                 .buttonStyle(MonitorSettingsButtonStyle()).disabled(!footer.enabled)
                 .accessibilityIdentifier("monitor.share.begin")
             }
         }
         private func sectionHeader(_ title: String) -> some View {
-            Text(title).font(MonitorTheme.font(11, weight: .bold)).monospacedDigit().kerning(0.6)
+            Text(MonitorLocalization.text(title)).font(MonitorTheme.font(11, weight: .bold)).monospacedDigit().kerning(0.6)
                 .foregroundStyle(MonitorTheme.faint)
         }
         private func busyLabel(_ title: String, size: CGFloat) -> some View {
             HStack(spacing: 8) {
                 ProgressView().tint(MonitorTheme.accent)
-                Text(title).font(MonitorTheme.font(size)).foregroundStyle(MonitorTheme.muted)
+                Text(MonitorLocalization.text(title)).font(MonitorTheme.font(size)).foregroundStyle(MonitorTheme.muted)
             }
         }
     }

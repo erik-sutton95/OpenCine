@@ -206,7 +206,7 @@
 
         @ViewBuilder private var stateTag: some View {
             if let source = clip.source {
-                Text(source).font(MonitorTheme.font(8, weight: .bold)).tracking(0.4)
+                Text(MonitorLocalization.text(source)).font(MonitorTheme.font(8, weight: .bold)).tracking(0.4)
                     .foregroundStyle(clip.progress != nil ? MonitorTheme.accent : sourceTint)
                     .padding(.horizontal, 5).padding(.vertical, 3)
                     .background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 4))

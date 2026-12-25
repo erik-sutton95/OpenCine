@@ -149,7 +149,7 @@ private extension String {
                     .buttonStyle(MonitorTabButtonStyle())
                     .disabled(!enabled || off)
                     .opacity(off ? 0.35 : 1)
-                    .accessibilityLabel(title)
+                    .accessibilityLabel(MonitorLocalization.text(title))
                     .accessibilityIdentifier("monitor.capture.tab.\(index)")
                     .accessibilityAddTraits(active ? .isSelected : [])
                 }
@@ -162,7 +162,7 @@ private extension String {
 
         @ViewBuilder private func tabLabel(_ title: String, detail: String?, active: Bool) -> some View {
             let label =
-                Text(uppercase ? title.uppercased() : title)
+                Text(uppercase ? MonitorLocalization.text(title).uppercased() : MonitorLocalization.text(title))
                 .font(MonitorTheme.font(11, weight: .semibold))
                 .tracking(0.44)
                 .foregroundStyle(active ? MonitorTheme.edrAccent(gain: hdrGain) : MonitorTheme.edrMuted(gain: hdrGain))
@@ -264,6 +264,13 @@ private extension String {
             return landed.indices.contains(index) ? landed[index] : (tab.ladder.current ?? "")
         }
 
+        private var spokenHeader: String {
+            let title = MonitorLocalization.text(presentation.title)
+            let subtitle = MonitorLocalization.text(presentation.subtitle)
+            guard !title.isEmpty, !subtitle.isEmpty, title != subtitle else { return title }
+            return "\(title). \(subtitle)"
+        }
+
         private var sheet: some View {
             Group {
                 if host != nil {
@@ -273,7 +280,7 @@ private extension String {
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(presentation.title.isEmpty ? "" : "\(presentation.title). \(presentation.subtitle)")
+            .accessibilityLabel(spokenHeader)
             .accessibilityIdentifier("ladder_sheet")
             .contentShape(Rectangle())
             .onTapGesture {}

@@ -203,7 +203,7 @@
             }
             let notice: MonitorWatcherNotice?
             switch model.watcherJoinStatus {
-            case .reconnecting(let attempt, let maximum): notice = MonitorWatcherNotices.reconnecting(attempt: attempt, maximum: maximum)
+            case .reconnecting(let attempt, let maximum): notice = .init(CameraControlsLocalization.reconnecting(attempt: attempt, maximum: maximum))
             case .failed(let message): notice = MonitorWatcherNotices.failed(message)
             case .live: notice = client.waitingForPicture ? MonitorWatcherNotices.waitingForPicture : nil
             default: notice = MonitorWatcherNotices.joining

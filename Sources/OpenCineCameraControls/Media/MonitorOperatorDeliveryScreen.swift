@@ -77,23 +77,23 @@
                 let missing = selection.files.count - cached
                 if selection.connected == true {
                     notices.append(
-                        .init("\(missing) on-camera clip(s) will be cached from the camera first."))
+                        .init(String(localized: "\(missing) on-camera clip(s) will be cached from the camera first.", bundle: .module)))
                 } else if selection.connected == false {
                     notices.append(
                         .init(
-                            "\(missing) on-camera clip(s) will be skipped; reconnect the camera to cache them."
+                            String(localized: "\(missing) on-camera clip(s) will be skipped; reconnect the camera to cache them.", bundle: .module)
                         ))
                 }
             }
             if model.destination == .remoteUpload, remote?.configured == false {
                 notices.append(
                     .init(
-                        "\(serviceName) isn't configured; add credentials in Settings → Storage.",
+                        String(localized: "\(serviceName) isn't configured; add credentials in Settings → Storage.", bundle: .module),
                         accented: true))
             } else if model.destination == .remoteUpload, model.step == .options,
                 let name = model.selectedProject?.name ?? remote?.savedProjectName
             {
-                notices.append(.init("Project: \(name)"))
+                notices.append(.init(String(localized: "Project: \(name)", bundle: .module)))
             }
             let service: Value.Service?
             if model.destination != .remoteUpload {
@@ -101,7 +101,7 @@
             } else if model.internetGate {
                 let message =
                     (remote?.savedProjectName).map {
-                        "\(serviceName) needs the internet. Hop off the camera's Wi-Fi to pick a project (currently “\($0)”) and upload; the camera reconnects automatically when you're done."
+                        String(localized: "\(serviceName) needs the internet. Hop off the camera's Wi-Fi to pick a project (currently “\($0)”) and upload; the camera reconnects automatically when you're done.", bundle: .module)
                     }
                     ?? localized("\(serviceName) needs the internet. Hop off the camera's Wi-Fi to sign in and pick a project; the camera reconnects automatically when you're done.")
                 service = .internetGate(
@@ -140,7 +140,7 @@
                     bakeLUT: .init(
                         localized("Bake LUT"),
                         help: lut == true
-                            ? options.lutLabel().map { "Apply \($0) to exports." }
+                            ? options.lutLabel().map { name in String(localized: "Apply \(name) to exports.", bundle: .module) }
                                 ?? "Apply the selected LUT to exports."
                             : localized("No LUT selected. Pick one in view assists."),
                         isOn: configuration.bakeLUT, enabled: lut == true),
@@ -196,15 +196,15 @@
                 title: model.destination?.title(
                     remoteDisplayName: model.remotePresentation?.displayName) ?? localized("Share"),
                 selectionLabel:
-                    localized("\(selection.files.count) clip\(selection.files.count == 1 ? "" : "s")"),
+                    (selection.files.count == 1 ? localized("1 clip")
+                    : localized("\(selection.files.count) clips")),
                 notices: notices,
                 destinations: [MonitorDeliveryDestination.nativeShare, .remoteUpload].compactMap {
                     candidate in
                     if candidate == .remoteUpload && remote == nil { return nil }
                     return .init(
                         id: candidate.rawValue,
-                        title: candidate.title(
-                            remoteDisplayName: model.remotePresentation?.displayName),
+                        title: candidate == .nativeShare ? localized("Share") : serviceName,
                         subtitle: candidate == .remoteUpload && remote?.configured == true
                             && remote?.connected == false
                             ? localized("Sign in from Settings → Storage first.")
@@ -228,14 +228,15 @@
             let size = bytes == 0 ? localized("0 B") : MediaClipFormatting.byteLabel(bytes)
             let label =
                 known.isEmpty
-                ? localized("Size unavailable") : known.count == files.count ? size : "At least \(size)"
+                ? localized("Size unavailable") : known.count == files.count ? size : localized("At least \(size)")
             let config = model.configuration
             let mode =
                 config?.convertLog == true
                 ? model.exportOptions?.curves.first { $0.value == config?.logTransform }?.label
                     ?? localized("Converted log")
                 : config?.bakeLUT == true ? localized("LUT baked") : localized("Camera original")
-            return "\(files.count) \(files.count == 1 ? "clip" : "clips") · \(label) · \(mode)"
+            let count = files.count == 1 ? localized("1 clip") : localized("\(files.count) clips")
+            return "\(count) · \(label) · \(mode)"
         }
         private func handle(_ action: MonitorMediaDeliveryValue.Action) {
             switch action {

@@ -150,7 +150,7 @@
                     .font(MonitorTheme.font(8.5, weight: .bold)).tracking(1.7)
                     .foregroundStyle(MonitorTheme.accent)
                     .lineLimit(1).minimumScaleFactor(0.9)
-                Text(title).font(MonitorTheme.font(tablet ? 24 : 19, weight: .semibold))
+                Text(MonitorLocalization.text(title)).font(MonitorTheme.font(tablet ? 24 : 19, weight: .semibold))
                     .tracking(-0.2).lineLimit(1).minimumScaleFactor(0.75)
             }
             .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
@@ -188,10 +188,10 @@
             Button(action: action) {
                 HStack(spacing: 9) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(MonitorTheme.font(12.5, weight: .semibold))
+                        Text(MonitorLocalization.text(title)).font(MonitorTheme.font(12.5, weight: .semibold))
                             .foregroundStyle(selected ? MonitorTheme.accent : MonitorTheme.muted)
                         if let subtitle {
-                            Text(subtitle).font(MonitorTheme.font(10))
+                            Text(MonitorLocalization.text(subtitle)).font(MonitorTheme.font(10))
                                 .foregroundStyle(MonitorTheme.faint)
                         }
                     }

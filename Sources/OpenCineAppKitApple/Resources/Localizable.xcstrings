@@ -2,283 +2,1318 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@ preview" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 预览"
+          }
+        }
+      }
     },
-    "%lld" : {
-
-    },
+    "%lld" : {},
     "Allow Location to show this Mac’s Wi-Fi" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许定位后，即可显示这台 Mac 当前连接的 Wi-Fi 名称"
+          }
+        }
+      }
     },
     "Allow Location to show this iPhone’s Wi-Fi" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许定位后，即可显示本机当前连接的 Wi-Fi 名称"
+          }
+        }
+      }
     },
     "Allow Others to Join" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许其他人加入"
+          }
+        }
+      }
     },
     "BEFORE YOU CONNECT" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接前请确认"
+          }
+        }
+      }
     },
     "Bluetooth Remote Shutter" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙遥控快门"
+          }
+        }
+      }
     },
     "Calibrate Head Lock" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "校准头部锁定"
+          }
+        }
+      }
     },
     "Camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机"
+          }
+        }
+      }
     },
     "Camera Wi-Fi" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机 Wi-Fi"
+          }
+        }
+      }
     },
     "Camera picture" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机画面"
+          }
+        }
+      }
     },
     "Camera within range" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机在信号范围内"
+          }
+        }
+      }
     },
     "Cameras are using this network. Remove them before changing it." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍有相机连接到这个网络。请先移除这些相机，再切换网络。"
+          }
+        }
+      }
     },
     "Cameras join %@" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机将连接到“%@”"
+          }
+        }
+      }
     },
     "Cancel" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        }
+      }
     },
     "Change network" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换网络"
+          }
+        }
+      }
     },
     "Choose a known network, or Other network." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择已保存的网络，或轻点“其他网络”。"
+          }
+        }
+      }
     },
     "Choose the network" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择网络"
+          }
+        }
+      }
     },
     "Close anyway" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍要关闭"
+          }
+        }
+      }
     },
     "Connect over Hotspot" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过个人热点连接"
+          }
+        }
+      }
     },
     "Connect over Wi-Fi" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 Wi-Fi 连接"
+          }
+        }
+      }
     },
     "Connected" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已连接"
+          }
+        }
+      }
     },
     "Connected · password saved" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已连接 · 已保存密码"
+          }
+        }
+      }
     },
     "Connecting…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接…"
+          }
+        }
+      }
     },
     "Couldn't save %@ to Photos." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法将 %@ 保存到“照片”。"
+          }
+        }
+      }
     },
     "Devices can see each other" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备之间可以互相发现"
+          }
+        }
+      }
     },
     "Done" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
+          }
+        }
+      }
     },
     "Finishing camera scan…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在完成相机扫描…"
+          }
+        }
+      }
     },
     "Guest networks with client isolation block the picture." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "访客网络如果开启了设备隔离，就无法传输画面。"
+          }
+        }
+      }
     },
     "HOTSPOT NAME" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "热点名称"
+          }
+        }
+      }
     },
     "HOTSPOT PASSWORD" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "热点密码"
+          }
+        }
+      }
     },
     "Hide password" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏密码"
+          }
+        }
+      }
     },
     "Host" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主机"
+          }
+        }
+      }
     },
     "Hotspot" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人热点"
+          }
+        }
+      }
     },
     "Hotspot name" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "热点名称"
+          }
+        }
+      }
     },
     "IN SETTINGS › PERSONAL HOTSPOT" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“设置”›“个人热点”中"
+          }
+        }
+      }
     },
     "Join camera Wi-Fi" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接相机 Wi-Fi"
+          }
+        }
+      }
     },
     "Lets the camera join without a prompt." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机可直接连接，无需确认。"
+          }
+        }
+      }
     },
     "Looking for networks nearby…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在查找附近的网络…"
+          }
+        }
+      }
     },
     "Maximize Compatibility" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大兼容性"
+          }
+        }
+      }
     },
     "Multiview" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多机位"
+          }
+        }
+      }
     },
     "NEARBY" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附近的网络"
+          }
+        }
+      }
     },
     "NETWORK" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络"
+          }
+        }
+      }
     },
     "Network name" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络名称"
+          }
+        }
+      }
     },
     "Networks appear here as it finds them" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机搜到的网络会显示在这里"
+          }
+        }
+      }
     },
     "Next" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一步"
+          }
+        }
+      }
     },
     "No networks found yet" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂未找到网络"
+          }
+        }
+      }
     },
     "OK" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确定"
+          }
+        }
+      }
     },
     "On the watching device, open Camera and scan this code. Tap Join Network, then return to %@ → Watch a feed." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在观看设备上打开“相机”，扫描此二维码。轻点“加入网络”，再回到 %@，选择“观看共享画面”。"
+          }
+        }
+      }
     },
     "Open Settings" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开系统设置"
+          }
+        }
+      }
     },
     "Other network" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他网络"
+          }
+        }
+      }
     },
     "Other network…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他网络…"
+          }
+        }
+      }
     },
     "PASSWORD" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密码"
+          }
+        }
+      }
     },
     "Password" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密码"
+          }
+        }
+      }
     },
     "Password saved" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存密码"
+          }
+        }
+      }
     },
     "Personal Hotspot is on" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人热点已开启"
+          }
+        }
+      }
     },
     "Personal Hotspot not detected yet. It can appear once the camera joins." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂未检测到个人热点。相机连上后，热点状态可能才会更新。"
+          }
+        }
+      }
     },
     "Ready" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已就绪"
+          }
+        }
+      }
     },
     "Reconnecting" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重连…"
+          }
+        }
+      }
     },
     "SAVED ON THIS IPHONE" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存到本机"
+          }
+        }
+      }
     },
     "SAVED ON THIS MAC" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存在这台 Mac 上"
+          }
+        }
+      }
     },
     "SET" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置"
+          }
+        }
+      }
     },
     "Saved in this Mac’s Keychain. Every camera you add joins it." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已存入这台 Mac 的钥匙串。之后添加的相机会自动连接此网络。"
+          }
+        }
+      }
     },
     "Saved in this iPhone’s Keychain. Multiview can reuse it." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已存入本机钥匙串，下次使用多机位时无需重新输入。"
+          }
+        }
+      }
     },
     "Scan again" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新扫描"
+          }
+        }
+      }
     },
     "Settings › %@ › Location. Only the Wi-Fi name is used." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请前往“设置”›“%@”›“位置”开启定位权限。这里只用它来读取 Wi-Fi 名称。"
+          }
+        }
+      }
     },
     "Shared Wi-Fi" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享 Wi-Fi"
+          }
+        }
+      }
     },
     "Show password" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示密码"
+          }
+        }
+      }
     },
     "System Settings › Privacy & Security › Location Services. Only the Wi-Fi name is used." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请前往“系统设置”›“隐私与安全性”›“定位服务”。这里只用定位权限读取 Wi-Fi 名称。"
+          }
+        }
+      }
     },
     "THIS IPHONE IS ON" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机当前连接的网络"
+          }
+        }
+      }
     },
     "THIS IPHONE’S HOTSPOT" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机的个人热点"
+          }
+        }
+      }
     },
     "THIS MAC IS ON" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 当前连接的网络"
+          }
+        }
+      }
     },
     "The camera is looking for networks…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机正在搜索网络…"
+          }
+        }
+      }
     },
     "The camera is looking for this iPhone’s hotspot…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机正在查找本机的个人热点…"
+          }
+        }
+      }
     },
     "The camera joins this network. This Mac must be on it too, by Wi-Fi or Ethernet." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机会连接此网络。请确保这台 Mac 也通过 Wi-Fi 或网线接入同一网络。"
+          }
+        }
+      }
     },
     "The camera leaves its own Wi-Fi and joins this one." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机将从自身热点切换到此网络。"
+          }
+        }
+      }
     },
     "The scan did not finish. Try Scan again." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络扫描未完成，请轻点“重新扫描”再试。"
+          }
+        }
+      }
     },
     "This Mac must be on it, by Wi-Fi or Ethernet" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 也需要通过 Wi-Fi 或以太网接入此网络"
+          }
+        }
+      }
     },
     "This Mac’s current network" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 当前连接的网络"
+          }
+        }
+      }
     },
     "This camera can’t list networks" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台相机无法显示可用网络"
+          }
+        }
+      }
     },
     "This code shares the camera’s Wi-Fi password. Keep this phone connected to the camera; watching devices only join the shared feed." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此二维码包含相机的 Wi-Fi 密码。请保持本机与相机的连接，其他设备只需加入共享画面。"
+          }
+        }
+      }
     },
     "This iPhone joins it too" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机也会加入该网络"
+          }
+        }
+      }
     },
     "This iPhone’s name, as in Settings › General › About › Name." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与“设置”›“通用”›“关于本机”›“名称”中显示的设备名称相同。"
+          }
+        }
+      }
     },
     "Turn on Precise Location to show this Mac’s Wi-Fi" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启“精确位置”后，即可显示这台 Mac 当前连接的 Wi-Fi 名称"
+          }
+        }
+      }
     },
     "Turn on Precise Location to show this iPhone’s Wi-Fi" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启“精确位置”后，即可显示本机当前连接的 Wi-Fi 名称"
+          }
+        }
+      }
     },
     "Turn the camera on to find networks" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先开启相机，再搜索网络"
+          }
+        }
+      }
     },
     "Unavailable" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不可用"
+          }
+        }
+      }
     },
     "Uses 2.4 GHz, which every %@ camera supports." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 2.4 GHz 频段，所有 %@ 相机均支持。"
+          }
+        }
+      }
     },
     "WPA2 or WPA2/WPA3 mixed" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WPA2 或 WPA2/WPA3 混合模式"
+          }
+        }
+      }
     },
     "WPA3-only networks can refuse some cameras." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分相机无法连接仅支持 WPA3 的网络。"
+          }
+        }
+      }
     },
     "Wi-Fi code unavailable. Reconnect the camera or join its Wi-Fi in Settings." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法生成 Wi-Fi 二维码。请重新连接相机，或前往“设置”加入相机 Wi-Fi。"
+          }
+        }
+      }
     },
     "iOS keeps it private: copy it from Settings › Personal Hotspot once. It is remembered here." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS 不允许直接读取热点密码。请从“设置”›“个人热点”复制并粘贴到这里，以后无需再次输入。"
+          }
+        }
+      }
     },
     "no SET" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未设置"
+          }
+        }
+      }
+    },
+    "NETWORK NAME" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络名称"
+          }
+        }
+      }
+    },
+    "%@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
+    "Wi-Fi" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi"
+          }
+        }
+      }
+    },
+    "This iPhone’s current network" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机当前连接的网络"
+          }
+        }
+      }
+    },
+    "Closing Multiview…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在退出多机位…"
+          }
+        }
+      }
+    },
+    "Returning cameras to their Wi-Fi…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在恢复各台相机的 Wi-Fi 热点…"
+          }
+        }
+      }
+    },
+    "Close Multiview? Recording continues." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出多机位？正在录制的相机会继续录制。"
+          }
+        }
+      }
+    },
+    "Close Multiview and return cameras to their own Wi-Fi? Recording continues." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出多机位并让各台相机重新开启自己的 Wi-Fi 热点？正在录制的相机会继续录制。"
+          }
+        }
+      }
+    },
+    "Close monitoring" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭监看"
+          }
+        }
+      }
+    },
+    "Camera settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机设置"
+          }
+        }
+      }
+    },
+    "Waiting for camera controls…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待相机就绪…"
+          }
+        }
+      }
+    },
+    "Reconnect this camera before changing settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先重新连接这台相机，再更改设置。"
+          }
+        }
+      }
+    },
+    "Controls unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法控制相机"
+          }
+        }
+      }
+    },
+    "Locked while recording" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制期间无法更改此设置"
+          }
+        }
+      }
+    },
+    "Iso" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ISO"
+          }
+        }
+      }
+    },
+    "Shutter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快门"
+          }
+        }
+      }
+    },
+    "Exposure" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曝光"
+          }
+        }
+      }
+    },
+    "WB" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白平衡"
+          }
+        }
+      }
+    },
+    "Focus" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对焦"
+          }
+        }
+      }
+    },
+    "Aperture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "光圈"
+          }
+        }
+      }
+    },
+    "Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍摄模式"
+          }
+        }
+      }
+    },
+    "Format" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制格式"
+          }
+        }
+      }
+    },
+    "Color" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色彩"
+          }
+        }
+      }
+    },
+    "Audio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频"
+          }
+        }
+      }
+    },
+    "not live" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机尚未连接，无法更改设置。"
+          }
+        }
+      }
+    },
+    "Frame Too Small" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取景范围太小"
+          }
+        }
+      }
+    },
+    "Zoom locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "变焦已锁定"
+          }
+        }
+      }
+    },
+    "D-Log: D-Log2 cannot zoom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D-Log2 模式下无法变焦"
+          }
+        }
+      }
+    },
+    "Zoom 1× · D-Log2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "变焦 1× · D-Log2"
+          }
+        }
+      }
+    },
+    "Frame rate unconfirmed; choose the shutter angle again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未确认帧率。请重新选择快门角度。"
+          }
+        }
+      }
+    },
+    "Live view for this camera is not captured yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法查看这台相机的实时画面。"
+          }
+        }
+      }
+    },
+    "Audio control refused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机拒绝了音频设置请求"
+          }
+        }
+      }
+    },
+    "Audio control unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法调整音频设置"
+          }
+        }
+      }
+    },
+    "Sharing could not start" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法开始共享"
+          }
+        }
+      }
+    },
+    "This network is secured. Enter its password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该网络已加密，请输入密码。"
+          }
+        }
+      }
+    },
+    "Leave it empty only for an open network." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有无需密码的开放网络才可以留空。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

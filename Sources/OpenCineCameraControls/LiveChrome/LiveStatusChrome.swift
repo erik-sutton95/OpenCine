@@ -50,8 +50,7 @@
                     if status.isPhoto {
                         topReadout(
                             .mode,
-                            value: host.currentShootingMode?.label(for: host.connectedBody)
-                                ?? localized("Photo"),
+                            value: CameraControlsLocalization.shootingMode(host.currentShootingMode?.label(for: host.connectedBody) ?? "Photo"),
                             fontSize: geometry.tablet ? 18 : 16, alwaysAccent: true)
                     } else {
                         topButton(.recFormat, value: status.videoFormat?.chipLabel ?? "\u{2014}")
@@ -68,8 +67,7 @@
                 if layout.viewport.width >= 800, !status.isPhoto {
                     topReadout(
                         .mode,
-                        value: host.currentShootingMode?.label(for: host.connectedBody)
-                            ?? localized("Video"),
+                        value: CameraControlsLocalization.shootingMode(host.currentShootingMode?.label(for: host.connectedBody) ?? "Video"),
                         fontSize: geometry.tablet ? 18 : 16, alwaysAccent: true)
                 }
             } link: {
@@ -157,7 +155,7 @@
             let isActive = host.captureSheet == sheet || host.captureDrum?.sheet == sheet
             let acceptsTouch =
                 !locked && (host.captureDrum == nil || host.captureDrum?.sheet == sheet)
-            return Text(value)
+            return Text(MonitorLocalization.text(value))
                 .font(MonitorTheme.font(fontSize, weight: weight)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .overlay(alignment: .bottomTrailing) {

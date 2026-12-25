@@ -292,21 +292,21 @@ public struct MonitorDeliveryBatchCounts: Sendable {
 /// access is asked before any cache or export work, and the outcome counts every item.
 public enum MonitorDeliveryBatchPolicy {
     public static func cacheFailure(_ count: Int) -> String {
-        "Couldn't cache \(count) clip(s) from the camera. Check the connection and try again."
+        localized("Couldn't cache \(count) clip(s) from the camera. Check the connection and try again.")
     }
     /// The link died mid-transfer: the camera stopped answering while caching.
     public static func cameraStoppedResponding(_ count: Int) -> String {
-        "The camera stopped responding while caching \(count) clip(s). Reconnect and try again."
+        localized("The camera stopped responding while caching \(count) clip(s). Reconnect and try again.")
     }
     public static let emptySelection = localized("Select at least one clip.")
     public static let internetFailure =
-        "Couldn't reach the internet after leaving the camera's Wi‑Fi. Check cellular or home Wi‑Fi and try again."
+        localized("Couldn't reach the internet after leaving the camera's Wi‑Fi. Check cellular or home Wi‑Fi and try again.")
     /// The note shared beside a partial native share, or nil when every item was prepared.
     public static func nativeSummary(_ counts: MonitorDeliveryBatchCounts) -> String? {
         var parts: [String] = []
-        if counts.failed > 0 { parts.append("Prepared \(counts.prepared); \(counts.failed) failed.") }
+        if counts.failed > 0 { parts.append(localized("Prepared \(counts.prepared); \(counts.failed) failed.")) }
         if counts.uncached > 0 {
-            parts.append("\(counts.uncached) clip(s) couldn't be cached from the camera.")
+            parts.append(localized("\(counts.uncached) clip(s) couldn't be cached from the camera."))
         }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
@@ -323,7 +323,8 @@ extension MonitorDeliveryBatchOutcome {
         case .share(let urls, let metadataText, let cleanup):
             return .init(self, share: .init(urls: urls, metadataText: metadataText, cleanup: cleanup))
         case .savedToPhotos(let count):
-            return .init(self, toast: "Saved \(count) clip\(count == 1 ? "" : "s") to Photos")
+            let toast = count == 1 ? localized("Saved 1 clip to Photos") : localized("Saved \(count) clips to Photos")
+            return .init(self, toast: toast)
         case .uploaded(let summary): return .init(self, toast: summary)
         case .failed(let message): return .init(self, toast: message)
         }

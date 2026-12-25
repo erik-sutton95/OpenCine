@@ -21,7 +21,7 @@
         public static let defaultCompensation = CrushClipCompensation.zero
         public static let compensationTitle = localized("Crush/Clip Compensation")
         public static let compensationHelp =
-            "Stops of crush/clip tolerance before a channel indicator glows. Shared with the histogram traffic lights."
+            String(localized: "Stops of crush/clip tolerance before a channel indicator glows. Shared with the histogram traffic lights.", bundle: .module)
 
         /// Reference monitor `TrafficLightsMeterMini` chrome - 74×168 landscape box.
         public static let meterTitle = MonitorTrafficLightsGeometry.meterTitle

@@ -333,7 +333,7 @@
     public init(status: MonitorStatusPresentation) { self.status = status }
     public var body: some View {
       HStack(spacing: primaryFit?.recordingSpacing ?? 5) {
-        Text(status.recordingLabel + (primaryFit?.recordingSpacing == 0 ? " " : ""))
+        Text(MonitorLocalization.recordingTally(status.recordingLabel) + (primaryFit?.recordingSpacing == 0 ? " " : ""))
           .tracking(primaryFit?.tracking ?? 0)
           .foregroundStyle(status.recording == true ? MonitorTheme.recording : .white)
         Text(status.elapsedLabel).tracking(primaryFit?.tracking ?? 0).foregroundStyle(
@@ -343,7 +343,7 @@
       .padding(.horizontal, primaryFit?.recordingPadding ?? 8).padding(.vertical, 4)
       .background(.black.opacity(0.65), in: Capsule()).fixedSize()
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(status.recordingAccessibilityLabel)
+      .accessibilityLabel(MonitorLocalization.text(status.recordingAccessibilityLabel))
       .accessibilityValue(
         status.elapsedSeconds == nil ? localized("Elapsed time unknown") : status.elapsedLabel
       )
