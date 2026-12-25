@@ -202,7 +202,7 @@ final class HeadphoneMotionBridgeTests: XCTestCase {
 
     func testStartupDiagnosticsAreBoundedAndDistinguishAcceptedFromRejectedSamples() {
         let motion = PendingHeadphoneMotionManager()
-        let clock = OSAllocatedUnfairLock(initialState: 100.0)
+        let clock = OSAllocatedUnfairLock(initialState: 40.0)
         var lines: [String] = []
         let bridge = makeBridge(
             motion: motion, authorizationStatus: { .authorized }, uptime: { clock.withLock { $0 } },
@@ -218,18 +218,32 @@ final class HeadphoneMotionBridgeTests: XCTestCase {
             lines[0].contains(
                 "accepted=0 rejected=0 stale=0 future=0 other=0 lastRejectAgeMs=- sampleAgeMs=-"))
 
+        // No samples arrive. A minute of syncs should not displace connection history.
+        for second in 1...59 {
+            clock.withLock { $0 = 40 + Double(second) }
+            bridge.sync()
+            if second == 29 { XCTAssertEqual(lines.count, 1) }
+            if second == 30 { XCTAssertEqual(lines.count, 2) }
+        }
+        XCTAssertEqual(lines.count, 2)
+        XCTAssertEqual(lines.first, lines.last)
+        clock.withLock { $0 = 100 }
+        bridge.sync()
+        XCTAssertEqual(lines.count, 3)
+
+        // The change must be logged on the next eligible tick, not 30 seconds later.
         motion.starts.first?(HeadphoneMotionSample(timestamp: 99.95), nil)
         motion.starts.first?(HeadphoneMotionSample(timestamp: 99.95), nil)
         motion.starts.first?(HeadphoneMotionSample(timestamp: 100.5), nil)
         motion.starts.first?(HeadphoneMotionSample(timestamp: 99), nil)
         clock.withLock { $0 = 101 }
         bridge.sync()
-        XCTAssertEqual(lines.count, 2)
+        XCTAssertEqual(lines.count, 4)
         // Duplicate = other, clock-base mismatch = future, late = stale.
         XCTAssertTrue(
-            lines[1].contains(
+            (lines.last ?? "").contains(
                 "accepted=1 rejected=3 stale=1 future=1 other=1 lastRejectAgeMs=1000 sampleAgeMs=1050"),
-            lines[1])
+            lines.last ?? "")
         XCTAssertEqual(motion.starts.count, 1)
     }
 }
