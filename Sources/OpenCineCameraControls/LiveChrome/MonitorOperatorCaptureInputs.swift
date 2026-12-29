@@ -99,7 +99,6 @@ extension MonitorOperatorCaptureInputs where Key == CaptureSheet, NativeIdentity
             return MonitorOperatorCameraPanel(key: sheet, top: sheet.isTopAnchored, chrome: .content,
                 title: ev ? localized("EXPOSURE") : sheet.headerLabel,
                 subtitle: ev ? localized("Compensation") : sheet == .shutter ? host.shutterPanelSubtitle(selection: selection)
-                    : sheet == .focus ? CaptureLists.focusSubtitle(host.focusOptions)
                     : sheet == .resolution && status.isPhoto ? localized("Photo") : sheet.subtitle)
         }
         var ownedPreview: UUID?

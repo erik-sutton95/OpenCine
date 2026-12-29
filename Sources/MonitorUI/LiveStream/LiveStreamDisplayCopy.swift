@@ -4,6 +4,9 @@ import MonitorPresentation
 
 /// Display only. Keep the shared presentation values and service/route identifiers unchanged.
 enum LiveStreamDisplayCopy {
+    /// Numbers always use a dot, as the shared presentation (`LiveStreamCopy`) and Android do.
+    private static let dotDecimals = Locale(identifier: "en_US_POSIX")
+
     static func quality(_ quality: LiveStreamQuality) -> String {
         let resolution = "\(min(quality.width, quality.height))p"
         let size = quality.isVertical
@@ -13,7 +16,7 @@ enum LiveStreamDisplayCopy {
         case .upscaled: String(localized: "\(size) upscaled", bundle: .module)
         case .camera: String(localized: "\(size) from camera", bundle: .module)
         }
-        let fps = quality.framesPerSecond.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))
+        let fps = quality.framesPerSecond.formatted(.number.precision(.fractionLength(0...2)).grouping(.never).locale(Self.dotDecimals))
         let bitrate = LiveStreamCopy.bitrate(quality.videoBitrateBps)
         return String(localized: "\(picture), \(fps) fps, \(bitrate)", bundle: .module)
     }
@@ -104,7 +107,7 @@ enum LiveStreamDisplayCopy {
         let bitrate: String
         if rate >= 1_000_000 {
             let number = Double(rate) / 1_000_000
-            let megabits = number.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
+            let megabits = number.formatted(.number.precision(.fractionLength(0...1)).grouping(.never).locale(Self.dotDecimals))
             bitrate = String(localized: "\(megabits) megabits per second", bundle: .module)
         } else {
             bitrate = String(localized: "\(max(0, rate) / 1000) kilobits per second", bundle: .module)

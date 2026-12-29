@@ -6478,7 +6478,7 @@
         }
       }
     },
-    "Shadow clipping" : {
+    "crush" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -6488,7 +6488,17 @@
         }
       }
     },
-    "Skin tone" : {
+    "crushed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暗部剪切"
+          }
+        }
+      }
+    },
+    "skin" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -6498,7 +6508,7 @@
         }
       }
     },
-    "Highlight clipping" : {
+    "clip" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -6508,7 +6518,17 @@
         }
       }
     },
-    "Midtones unchanged" : {
+    "clipped" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高光剪切"
+          }
+        }
+      }
+    },
+    "midtones untouched" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {

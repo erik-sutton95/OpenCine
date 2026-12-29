@@ -600,7 +600,9 @@
                         .font(MonitorTheme.font(11.5, weight: .semibold)).foregroundStyle(
                             MonitorTheme.text)
                     Text(CaptureLists.focusHelp(selected))
-                        .font(MonitorTheme.font(10.5)).lineSpacing(2).foregroundStyle(MonitorTheme.secondary)
+                        .font(MonitorTheme.font(9.5)).lineSpacing(2).foregroundStyle(
+                            MonitorTheme.faint
+                        )
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -736,7 +738,6 @@
             if sheet == .resolution, isPhoto {
                 return localized("Photo")
             }
-            if sheet == .focus { return CaptureLists.focusSubtitle(host.focusOptions) }
             return sheet.subtitle
         }
 
@@ -1468,11 +1469,6 @@
 
         public static func focusOption(from status: CameraStatus) -> FocusOption? {
             FocusOption.resolve(mode: status.focusMode, track: status.focusTrack)
-        }
-
-        static func focusSubtitle(_ options: [FocusOption]) -> String {
-            guard (1...3).contains(options.count) else { return CaptureSheet.focus.subtitle }
-            return options.map { focusTitle($0) }.joined(separator: " · ")
         }
 
         public static func focusTitle(_ option: FocusOption?) -> String {

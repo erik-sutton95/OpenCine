@@ -203,7 +203,7 @@
                     if refreshing {
                         ProgressView().controlSize(.mini).tint(MonitorTheme.accent)
                     }
-                    Text("\(ids.count) items · \(categoryTitle)", bundle: .module)
+                    Text("\(ids.count) items · \(categoryTitle.lowercased())", bundle: .module)
                         .font(MonitorTheme.font(10.5, weight: .semibold))
                         .foregroundStyle(MonitorTheme.text)
                 }

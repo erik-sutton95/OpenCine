@@ -337,16 +337,8 @@
         public static func axisLabels(scale: MonitorFalseColorSelection) -> [String] {
             switch scale {
             case .sceneStops: []
-            case .stops, .ire: [
-                CameraControlsLocalization.text("Shadow clipping"), "18%",
-                CameraControlsLocalization.text("Skin tone"),
-                CameraControlsLocalization.text("Highlight clipping"),
-            ]
-            case .limits: [
-                CameraControlsLocalization.text("Shadow clipping"),
-                CameraControlsLocalization.text("Midtones unchanged"),
-                CameraControlsLocalization.text("Highlight clipping"),
-            ]
+            case .stops, .ire: ["crush", "18%", "skin", "clip"].map(CameraControlsLocalization.text)
+            case .limits: ["crushed", "midtones untouched", "clipped"].map(CameraControlsLocalization.text)
             }
         }
 
