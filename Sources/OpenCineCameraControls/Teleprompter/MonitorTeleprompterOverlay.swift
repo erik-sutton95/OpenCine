@@ -108,8 +108,8 @@ extension FieldMonitorLayout {
                     VStack(spacing: 12) {
                         MonitorSettingsRowCard {
                             MonitorSettingsInlineRow(title: model.script?.sourceURL?.host ?? model.script?.name
-                                ?? MonitorTeleprompterCopy.noScript, showTopDivider: false) {
-                                MonitorSettingsActionPill(title: MonitorTeleprompterCopy.manage) {
+                                ?? MonitorLocalization.text(MonitorTeleprompterCopy.noScript), showTopDivider: false) {
+                                MonitorSettingsActionPill(title: MonitorLocalization.text(MonitorTeleprompterCopy.manage)) {
                                     onDismiss()
                                     model.requestEditor()
                                 }.accessibilityIdentifier("teleprompter.manage")
@@ -117,7 +117,7 @@ extension FieldMonitorLayout {
                         }
                         MonitorTeleprompterOptions(model: model)
                         MonitorSettingsRowCard {
-                            MonitorSettingsSwitchInlineRow(title: MonitorTeleprompterCopy.keepInClean,
+                            MonitorSettingsSwitchInlineRow(title: MonitorLocalization.text(MonitorTeleprompterCopy.keepInClean),
                                 showTopDivider: false, isOn: assist.cleanViewPinnedTools.contains(.teleprompter)) {
                                     assist.toggleCleanViewPin(.teleprompter)
                                 }

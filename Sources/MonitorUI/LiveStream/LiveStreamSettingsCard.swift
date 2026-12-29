@@ -45,68 +45,75 @@ public struct LiveStreamSettingsCard: View {
     }
 
     public var body: some View {
-        MonitorSettingsRowCard(title: LiveStreamCopy.cardTitle) {
+        MonitorSettingsRowCard(title: MonitorLocalization.text(LiveStreamCopy.cardTitle)) {
             serviceRow
             if let hint = state.selected?.keyHint {
-                note(hint).accessibilityIdentifier("monitor.livestream.keyHint")
+                note(MonitorLocalization.text(hint)).accessibilityIdentifier("monitor.livestream.keyHint")
             }
             if state.showsServer { serverRow }
             if state.showsPlainWarning {
-                warning(state.plainWarning).accessibilityIdentifier("monitor.livestream.plainWarning")
+                warning(MonitorLocalization.text(state.plainWarning)).accessibilityIdentifier("monitor.livestream.plainWarning")
             }
             keyRow
             if let problem = state.problem {
-                warning(problem.text).accessibilityIdentifier("monitor.livestream.serverProblem")
+                warning(MonitorLocalization.text(problem.text)).accessibilityIdentifier("monitor.livestream.serverProblem")
             }
             if state.showsQualityPicker {
                 qualityPickerRow
-                Text(state.qualityLine).font(MonitorTheme.font(12, weight: .semibold))
+                Text(qualityLine).font(MonitorTheme.font(12, weight: .semibold))
                     .foregroundStyle(MonitorTheme.secondary).frame(maxWidth: .infinity, alignment: .trailing)
                     .accessibilityIdentifier("monitor.livestream.quality")
                 if let detail = state.qualityDetail {
-                    note(detail).accessibilityIdentifier("monitor.livestream.qualityDetail")
+                    note(MonitorLocalization.text(detail)).accessibilityIdentifier("monitor.livestream.qualityDetail")
                 }
             } else {
-                MonitorSettingsInlineRow(title: LiveStreamCopy.qualityTitle) {
-                    Text(state.qualityLine).font(MonitorTheme.font(12, weight: .semibold))
+                MonitorSettingsInlineRow(title: MonitorLocalization.text(LiveStreamCopy.qualityTitle)) {
+                    Text(qualityLine).font(MonitorTheme.font(12, weight: .semibold))
                         .foregroundStyle(MonitorTheme.secondary).multilineTextAlignment(.trailing)
                         .accessibilityIdentifier("monitor.livestream.quality")
                 }
             }
-            if let vertical = state.verticalNote {
-                note(vertical).accessibilityIdentifier("monitor.livestream.verticalNote")
+            if state.selected?.vertical == true {
+                let height = state.sourceHeight ?? 720
+                let width = height * 9 / 16
+                note(String(localized: "This service takes a vertical picture: the stream is a 9:16 center crop of the camera picture, about \(width) pixels wide from a \(height)p feed before scaling.", bundle: .module))
+                    .accessibilityIdentifier("monitor.livestream.verticalNote")
             }
-            MonitorSettingsSwitchInlineRow(title: LiveStreamCopy.showOnMonitorTitle, isOn: state.showOnMonitor,
+            MonitorSettingsSwitchInlineRow(title: MonitorLocalization.text(LiveStreamCopy.showOnMonitorTitle), isOn: state.showOnMonitor,
                 identifier: "monitor.livestream.showOnMonitor", feedback: feedback) {
                 actions.setShowOnMonitor(!state.showOnMonitor)
             }
             if let reason = state.eligibilityNote {
-                warning(reason).accessibilityIdentifier("monitor.livestream.eligibility")
+                warning(MonitorLocalization.text(reason)).accessibilityIdentifier("monitor.livestream.eligibility")
             }
             if state.isLocked {
-                note(LiveStreamCopy.lockedWhileLive).accessibilityIdentifier("monitor.livestream.lockedWhileLive")
+                note(MonitorLocalization.text(LiveStreamCopy.lockedWhileLive)).accessibilityIdentifier("monitor.livestream.lockedWhileLive")
             }
         }
         .onAppear { server = state.server }
         .onChange(of: state.server) { _, value in if value != server { server = value } }
         .onChange(of: state.selectedID) { _, _ in pastedKey = "" }
-        .alert(LiveStreamCopy.removeTitle, isPresented: $confirmingRemove) {
-            Button(LiveStreamCopy.remove, role: .destructive) { actions.removeKey() }
-            Button(LiveStreamCopy.cancel, role: .cancel) {}
+        .alert(MonitorLocalization.text(LiveStreamCopy.removeTitle), isPresented: $confirmingRemove) {
+            Button(MonitorLocalization.text(LiveStreamCopy.remove), role: .destructive) { actions.removeKey() }
+            Button(MonitorLocalization.text(LiveStreamCopy.cancel), role: .cancel) {}
         } message: {
-            Text(LiveStreamCopy.removeMessage(service: state.selected?.name ?? ""))
+            Text(String(format: MonitorLocalization.text("The key for %@ is deleted from this phone. You can paste it again later."), state.selected?.name ?? ""))
         }
     }
 
+    private var qualityLine: String {
+        state.quality.map(LiveStreamDisplayCopy.quality) ?? MonitorLocalization.text(state.qualityLine)
+    }
+
     private var serviceRow: some View {
-        MonitorSettingsInlineRow(title: LiveStreamCopy.serviceTitle, showTopDivider: false) {
+        MonitorSettingsInlineRow(title: MonitorLocalization.text(LiveStreamCopy.serviceTitle), showTopDivider: false) {
             Menu {
                 ForEach(state.services) { service in
-                    Button(service.name) { feedback(); actions.selectService(service.id) }
+                    Button(MonitorLocalization.text(service.name)) { feedback(); actions.selectService(service.id) }
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Text(state.selected?.name ?? "").font(MonitorTheme.font(12, weight: .semibold))
+                    Text(MonitorLocalization.text(state.selected?.name ?? "")).font(MonitorTheme.font(12, weight: .semibold))
                     MonitorIcon.chevronDown.frame(width: 11, height: 11)
                 }
                 .foregroundStyle(MonitorTheme.accent)
@@ -115,23 +122,23 @@ public struct LiveStreamSettingsCard: View {
             }
             .monitorMenuStyle()
             .disabled(state.isLocked)
-            .accessibilityLabel(LiveStreamCopy.serviceTitle)
-            .accessibilityValue(state.selected?.name ?? "")
+            .accessibilityLabel(MonitorLocalization.text(LiveStreamCopy.serviceTitle))
+            .accessibilityValue(MonitorLocalization.text(state.selected?.name ?? ""))
             .accessibilityIdentifier("monitor.livestream.service")
         }
     }
 
     /// The Quality choices, as the service row's menu; an unavailable choice is listed disabled.
     private var qualityPickerRow: some View {
-        MonitorSettingsInlineRow(title: LiveStreamCopy.qualityTitle) {
+        MonitorSettingsInlineRow(title: MonitorLocalization.text(LiveStreamCopy.qualityTitle)) {
             Menu {
                 ForEach(state.qualityOptions) { option in
-                    Button(option.title) { feedback(); actions.selectQuality(option.id) }
+                    Button(MonitorLocalization.text(option.title)) { feedback(); actions.selectQuality(option.id) }
                         .disabled(!option.isEnabled)
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Text(state.selectedQuality?.title ?? "").font(MonitorTheme.font(12, weight: .semibold))
+                    Text(MonitorLocalization.text(state.selectedQuality?.title ?? "")).font(MonitorTheme.font(12, weight: .semibold))
                     MonitorIcon.chevronDown.frame(width: 11, height: 11)
                 }
                 .foregroundStyle(MonitorTheme.accent)
@@ -140,14 +147,14 @@ public struct LiveStreamSettingsCard: View {
             }
             .monitorMenuStyle()
             .disabled(state.isLocked)
-            .accessibilityLabel(LiveStreamCopy.qualityTitle)
-            .accessibilityValue(state.selectedQuality?.title ?? "")
+            .accessibilityLabel(MonitorLocalization.text(LiveStreamCopy.qualityTitle))
+            .accessibilityValue(MonitorLocalization.text(state.selectedQuality?.title ?? ""))
             .accessibilityIdentifier("monitor.livestream.qualityChoice")
         }
     }
 
     private var serverRow: some View {
-        MonitorSettingsInlineRow(title: LiveStreamCopy.serverTitle, stacked: true) {
+        MonitorSettingsInlineRow(title: MonitorLocalization.text(LiveStreamCopy.serverTitle), stacked: true) {
             TextField(state.serverPlaceholder, text: $server)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                 .font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.text)
@@ -156,7 +163,7 @@ public struct LiveStreamSettingsCard: View {
                 .overlay(RoundedRectangle(cornerRadius: MonitorTheme.radius).stroke(MonitorTheme.border))
                 .disabled(state.isLocked || state.key == .saved)
                 .onChange(of: server) { _, value in actions.setServer(value) }
-                .accessibilityLabel(LiveStreamCopy.serverTitle)
+                .accessibilityLabel(MonitorLocalization.text(LiveStreamCopy.serverTitle))
                 .accessibilityIdentifier("monitor.livestream.server")
         }
     }
@@ -164,12 +171,12 @@ public struct LiveStreamSettingsCard: View {
     @ViewBuilder private var keyRow: some View {
         switch state.key {
         case .saved:
-            MonitorSettingsInlineRow(title: LiveStreamCopy.keyTitle) {
+            MonitorSettingsInlineRow(title: MonitorLocalization.text(LiveStreamCopy.keyTitle)) {
                 HStack(spacing: 8) {
-                    Text(state.keyValueText ?? "").font(MonitorTheme.font(12, weight: .semibold))
+                    Text(MonitorLocalization.text(state.keyValueText ?? "")).font(MonitorTheme.font(12, weight: .semibold))
                         .foregroundStyle(MonitorTheme.secondary)
                         .accessibilityIdentifier("monitor.livestream.key.saved")
-                    MonitorSettingsActionPill(title: LiveStreamCopy.remove, tint: MonitorTheme.muted, background: .clear) {
+                    MonitorSettingsActionPill(title: MonitorLocalization.text(LiveStreamCopy.remove), tint: MonitorTheme.muted, background: .clear) {
                         feedback(); confirmingRemove = true
                     }
                     .disabled(state.isLocked)
@@ -178,16 +185,16 @@ public struct LiveStreamSettingsCard: View {
                 }
             }
         case .absent:
-            MonitorSettingsInlineRow(title: LiveStreamCopy.keyTitle, stacked: true) {
+            MonitorSettingsInlineRow(title: MonitorLocalization.text(LiveStreamCopy.keyTitle), stacked: true) {
                 HStack(spacing: 8) {
-                    SecureField(LiveStreamCopy.keyPlaceholder, text: $pastedKey)
+                    SecureField(MonitorLocalization.text(LiveStreamCopy.keyPlaceholder), text: $pastedKey)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.text)
                         .padding(.horizontal, 10).frame(height: 36)
                         .background(MonitorTheme.background.opacity(0.5),
                             in: RoundedRectangle(cornerRadius: MonitorTheme.radius))
                         .overlay(RoundedRectangle(cornerRadius: MonitorTheme.radius).stroke(MonitorTheme.border))
-                        .accessibilityLabel(LiveStreamCopy.keyTitle)
+                        .accessibilityLabel(MonitorLocalization.text(LiveStreamCopy.keyTitle))
                         .accessibilityIdentifier("monitor.livestream.key")
                     PasteButton(payloadType: String.self) { strings in
                         guard let text = strings.first else { return }
@@ -195,7 +202,7 @@ public struct LiveStreamSettingsCard: View {
                     }
                     .labelStyle(.titleOnly).buttonBorderShape(.capsule).tint(MonitorTheme.accent)
                     .accessibilityIdentifier("monitor.livestream.key.paste")
-                    MonitorSettingsActionPill(title: LiveStreamCopy.save) {
+                    MonitorSettingsActionPill(title: MonitorLocalization.text(LiveStreamCopy.save)) {
                         feedback()
                         actions.saveKey(pastedKey)
                     }
@@ -206,8 +213,8 @@ public struct LiveStreamSettingsCard: View {
                 .disabled(state.isLocked)
             }
         case .unavailable:
-            MonitorSettingsInlineRow(title: LiveStreamCopy.keyTitle, stacked: true) {
-                note(state.keyUnavailableNote ?? "").accessibilityIdentifier("monitor.livestream.key.unavailable")
+            MonitorSettingsInlineRow(title: MonitorLocalization.text(LiveStreamCopy.keyTitle), stacked: true) {
+                note(MonitorLocalization.text(state.keyUnavailableNote ?? "")).accessibilityIdentifier("monitor.livestream.key.unavailable")
             }
         }
     }

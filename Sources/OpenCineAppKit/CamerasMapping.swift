@@ -92,7 +92,7 @@ public enum CamerasMapping {
             let state: CameraConnectStep.State =
                 index < progress.current ? .done : index == progress.current ? .active : .waiting
             let detail = index == progress.current ? attempt.prompt?.text ?? progress.note ?? step.detail : ""
-            return CameraConnectStep(step.title, detail: detail, state: state)
+            return CameraConnectStep(step.title, detail: OpenCineAppKitLocalization.progress(detail), state: state)
         }
     }
 
@@ -112,7 +112,7 @@ public enum CamerasMapping {
             case .integration(_, let title): actions.append(.init(id: id(of: action), title: title))
             }
         }
-        return CameraConnectFailure(title: failure.title, message: failure.message, actions: actions, link: link)
+        return CameraConnectFailure(title: failure.title, message: OpenCineAppKitLocalization.text(failure.message), actions: actions, link: link)
     }
 
     /// The stable id of a failure action on the page.
@@ -139,7 +139,7 @@ public enum CamerasMapping {
         let cameraID = selected.map { ConnectTarget.nearby($0.camera).cameraID }
         let attempt = cameraID.flatMap { model.attempts[$0] }
         let failure = cameraID.flatMap { model.failures[$0] }?.failure
-        let choose = CameraPairingStep("Find your camera", "Nearby cameras")
+        let choose = CameraPairingStep(localized("Find your camera"), localized("Nearby cameras"))
         let plan = attempt?.progress?.steps ?? []
         let current = attempt?.progress.map { 1 + $0.current } ?? 0
         let choosing = attempt == nil
@@ -156,19 +156,19 @@ public enum CamerasMapping {
             steps: [choose] + plan.map { CameraPairingStep($0.title, $0.detail) },
             currentStep: current,
             title: failure?.title ?? step?.title ?? localized("Find your camera"),
-            body: failure?.message ?? step?.detail ?? localized("Turn the camera on and keep this phone nearby."),
+            body: failure.map { OpenCineAppKitLocalization.text($0.message) } ?? step?.detail ?? localized("Turn the camera on and keep this phone nearby."),
             target: selected?.camera.name ?? localized("Nothing selected yet"),
             hint: choosing
-                ? selected.map { "Selected \($0.camera.name)" } ?? "Choose the camera that matches your screen"
+                ? selected.map { String(localized: "Selected \($0.camera.name)", bundle: .module) } ?? localized("Choose the camera that matches your screen")
                 : localized("Monitoring opens when the picture is ready"),
             // The prompt has its own card; the live line is the integration's note or step.
-            progress: attempt.map { $0.progress?.note ?? step?.title ?? localized("Connecting…") },
+            progress: attempt.map { OpenCineAppKitLocalization.progress($0.progress?.note ?? step?.title ?? localized("Connecting…")) },
             devices: choosing ? model.nearby.map { device($0, in: model, busy: !model.attempts.isEmpty) } : [],
             instructions: instructions,
-            emptyTitle: choosing && model.nearby.isEmpty ? model.scanning ? localized("Looking for cameras") : "No cameras yet" : nil,
-            primaryAction: failure != nil ? settings ? localized("Open Settings") : "Try again" : choosing ? localized("Continue") : nil,
+            emptyTitle: choosing && model.nearby.isEmpty ? model.scanning ? localized("Looking for cameras") : localized("No cameras yet") : nil,
+            primaryAction: failure != nil ? settings ? localized("Open Settings") : localized("Try again") : choosing ? localized("Continue") : nil,
             primaryActionEnabled: failure != nil || (choosing && selected != nil),
-            backAction: !choosing ? localized("Cancel") : model.saved.isEmpty ? nil : "Back")
+            backAction: !choosing ? localized("Cancel") : model.saved.isEmpty ? nil : localized("Back"))
     }
 
     // MARK: Helpers
@@ -192,7 +192,7 @@ public enum CamerasMapping {
     static func status(_ attempt: CamerasModel.Attempt) -> String {
         guard let progress = attempt.progress else { return localized("Connecting…") }
         let step = progress.steps.indices.contains(progress.current) ? progress.steps[progress.current].title : nil
-        return attempt.prompt?.text ?? progress.note ?? step ?? localized("Connecting…")
+        return OpenCineAppKitLocalization.progress(attempt.prompt?.text ?? progress.note ?? step ?? localized("Connecting…"))
     }
 
     static func matches(_ sighting: CamerasModel.Sighting, _ camera: SavedCamera) -> Bool {

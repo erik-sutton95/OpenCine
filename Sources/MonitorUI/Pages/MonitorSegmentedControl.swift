@@ -98,7 +98,7 @@
 
         var body: some View {
             Button(action: action) {
-                Text(title)
+                Text(MonitorLocalization.text(title))
                     .font(
                         MonitorTheme.font(stacked ? 12 : 11, weight: active ? .semibold : .medium)
                     )
@@ -124,7 +124,7 @@
                     .animation(.easeOut(duration: MonitorMotion.colorDuration), value: active)
             }
             .buttonStyle(MonitorButtonStyle())
-            .accessibilityLabel(title)
+            .accessibilityLabel(MonitorLocalization.text(title))
             .accessibilityAddTraits(active ? [.isSelected] : [])
         }
     }

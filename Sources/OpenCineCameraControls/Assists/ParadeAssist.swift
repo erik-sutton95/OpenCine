@@ -33,7 +33,7 @@
         public typealias Mode = MonitorParadeMode
 
         public static let brightnessHelp =
-            "Raise trace intensity when channel separation is hard to see."
+            String(localized: "Raise trace intensity when channel separation is hard to see.", bundle: .module)
 
         /// Reference monitor `ScopeMini` chip - mode only (`RGB` / `YRGB`), never the transfer.
         public static func chip(_ mode: Mode) -> String { mode.rawValue.uppercased() }

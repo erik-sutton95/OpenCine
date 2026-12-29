@@ -74,7 +74,7 @@ public struct MonitorScopeOverlay<Looks: MonitorLookProvider>: View {
                     revision: bundle.revision, intensity: ParadeAssist.intensity(options.brightness, scale: paradeIntensityScale),
                     guides: options.guides, size: size, configureDisplay: configureDisplay)
             }
-        }.accessibilityLabel(ParadeAssist.accessibilityLabel(options.mode))
+        }.accessibilityLabel(CameraControlsLocalization.text(ParadeAssist.accessibilityLabel(options.mode)))
         if hasCanvas { ParadeAssist.overlay(stores: stores, canvas: canvas, feed: feed, chromeClearance: clearance) { plot } }
         else { plot }
     }

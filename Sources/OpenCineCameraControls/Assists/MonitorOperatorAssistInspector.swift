@@ -211,7 +211,7 @@ public struct MonitorOperatorLookComparison<Looks: MonitorLookProvider>: View {
     private let exposureSource: ExposureSource
     private let onArm: (() -> Void)?
     private let exposureTitle = localized("Exposure")
-    private let exposureHelp = "Input stops before the cube. Pull 1–2 after ETTR."
+    private let exposureHelp = localized("Input stops before the cube. Pull 1–2 after ETTR.")
 
     /// The source provider owns availability for the canonical comparison.
     public enum Exposure: Sendable { case provider }
@@ -272,7 +272,8 @@ public struct MonitorOperatorLookComparison<Looks: MonitorLookProvider>: View {
                     MonitorSegmentedControl(options: MonitorLookSplitOrientation.allCases,
                         selection: Binding(get: { assist.splitVertical ? .leftRight : .topBottom },
                             set: { assist.splitVertical = $0 == .leftRight; assist.persist() }),
-                        title: { $0.rawValue }).padding(.bottom, 8)
+                        title: { $0 == .leftRight ? localized("Left / Right") : localized("Top / Bottom") }
+                    ).padding(.bottom, 8)
                     // #474: where the line sits, for every app; a picture with the split marks
                     // drags it too.
                     MonitorSettingsInlineRow(title: MonitorLookSplitCopy.divider, help: MonitorLookSplitCopy.dividerHelp,
@@ -283,7 +284,7 @@ public struct MonitorOperatorLookComparison<Looks: MonitorLookProvider>: View {
                                     if !editing { assist.persist() }
                                 }
                                 .tint(MonitorTheme.accent).accessibilityLabel(MonitorLookSplitCopy.divider)
-                                .accessibilityValue(MonitorSplitComparison.spokenValue(assist.splitBoundary,
+                                .accessibilityValue(MonitorLocalization.splitPosition(assist.splitBoundary,
                                     vertical: assist.splitVertical))
                             Button(MonitorLookSplitCopy.center) {
                                 assist.splitBoundary = MonitorSplitComparison.centered; assist.persist()

@@ -53,13 +53,13 @@ public struct MonitorToolInspector<Value: Hashable, Glyph: View, Content: View, 
                         Button { onSelect(tool.value) } label: {
                             HStack(spacing: 7) {
                                 glyph(tool.value)
-                                Text(tool.label).font(MonitorTheme.font(9, weight: .semibold))
+                                Text(MonitorLocalization.text(tool.label)).font(MonitorTheme.font(9, weight: .semibold))
                             }
                             .foregroundStyle(tool.value == selection.value ? MonitorTheme.accent : MonitorTheme.muted)
                             .frame(width: portrait ? 88 : 96, height: 44)
                             .monitorTabSurface(selected: tool.value == selection.value, separator: tool.id != tools.first?.id)
                         }
-                        .buttonStyle(MonitorTabButtonStyle()).accessibilityLabel(tool.title)
+                        .buttonStyle(MonitorTabButtonStyle()).accessibilityLabel(MonitorLocalization.text(tool.title))
                         .accessibilityIdentifier("monitor.assist.options." + tool.label)
                         .accessibilityAddTraits(tool.value == selection.value ? .isSelected : [])
                     }

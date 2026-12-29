@@ -212,18 +212,18 @@ public enum MultiviewCopy {
     public static let connectingPreview = localized("Connecting normal preview")
     public static let waitingForVideo = localized("Waiting for video")
     public static let live = localized("Live · Video mode")
-    public static let reconnecting = "Reconnecting…"
+    public static let reconnecting = localized("Reconnecting…")
     public static let couldNotConnect = localized("Could not connect")
     public static let couldNotConnectPreview = localized("Could not connect preview")
     public static let couldNotRestore = localized("Could not restore preview. Tap Reconnect to try again.")
     public static let sharedNetworkLost =
-        "Shared network unavailable. Rejoin it, then reconnect this camera."
+        localized("Shared network unavailable. Rejoin it, then reconnect this camera.")
     public static let notFound =
-        "Could not find this camera on the shared Wi-Fi. Check that both devices use the same network and that client isolation is off, then tap Reconnect."
+        localized("Could not find this camera on the shared Wi-Fi. Check that both devices use the same network and that client isolation is off, then tap Reconnect.")
     public static let unavailableAddress =
-        "Camera discovery returned an unavailable address. Tap Reconnect to search again."
+        localized("Camera discovery returned an unavailable address. Tap Reconnect to search again.")
     public static let unsupportedSubnet =
-        "Automatic discovery needs a shared IPv4 network with at most 1,022 device addresses."
+        localized("Automatic discovery needs a shared IPv4 network with at most 1,022 device addresses.")
     public static let duplicate = localized("This camera is already in Multiview.")
     public static let verifiedWithoutPreview = localized("Wi-Fi join verified · Preview not supported yet")
     public static let notQualified = localized("Multiview preview is not available for this camera model yet.")
@@ -232,9 +232,9 @@ public enum MultiviewCopy {
     public static let checkNetwork = localized("Check the network name and password.")
     public static let cleanupNotSaved = localized("Could not save camera Wi-Fi cleanup. Try again.")
     public static let scanCleanupFailed =
-        "Camera Wi-Fi could not be restored. Keep it powered on and close Multiview to retry."
+        localized("Camera Wi-Fi could not be restored. Keep it powered on and close Multiview to retry.")
     public static let closeCleanupFailed =
-        "Some cameras could not return to their own Wi-Fi. Keep them powered on and close Multiview again to retry."
+        localized("Some cameras could not return to their own Wi-Fi. Keep them powered on and close Multiview again to retry.")
 
     public static let reconnectLast = localized("Reconnect last cameras")
 

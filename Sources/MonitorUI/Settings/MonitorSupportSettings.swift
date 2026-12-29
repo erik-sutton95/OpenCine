@@ -101,7 +101,7 @@ public struct MonitorSupportSettings: View {
             if let privacy {
                 MonitorSettingsInlineRow(title: localized("Reporting Privacy"),
                     help: localized("What reports contain, retention, and how to request deletion.")) {
-                    MonitorSettingsActionPill(title: localized("Read"), action: privacy)
+                    MonitorSettingsActionPill(title: String(localized: "privacy.read", defaultValue: "Read", bundle: .module), action: privacy)
                 }
             }
         }

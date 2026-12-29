@@ -117,6 +117,7 @@
         private var requestedAt: TimeInterval?
         private var motionFailed = false
         private var lastStartupLogAt: TimeInterval?
+        private var lastStartupLog: (message: String, at: TimeInterval)?
         private var didToastStartupWaiting = false
         private var motionWaitingNote: String?
         private static let explicitRetrySilence: TimeInterval = 5
@@ -503,7 +504,8 @@
         }
 
         /// Once per second at most, including permission-pending startup silence.
-        /// Counts are cumulative within this request; measurements/identities stay out.
+        /// Identical reports are retained at most twice per minute so idle motion does not
+        /// crowd connection incidents out of the device journal.
         private func logStartupIfDue(now: TimeInterval) {
             if let lastStartupLogAt, now - lastStartupLogAt < 1 { return }
             lastStartupLogAt = now
@@ -511,9 +513,13 @@
             let age = snapshot.sample.map { String(format: "%.0f", max(0, now - $0.measuredAt) * 1_000) } ?? "-"
             // Reasons make a zero-accepted report diagnosable: `future` with a large
             // negative age is a Core Motion clock mismatch, `stale` is late delivery.
-            startupLog(
+            let message =
                 "head-motion: generation=\(requestedGeneration.map(String.init) ?? "-") requested=\(requestedGeneration == nil ? 0 : 1) auth=\(Self.authLabel(authorizationStatus())) available=\(motion.isDeviceMotionAvailable ? 1 : 0) active=\(motion.isDeviceMotionActive ? 1 : 0) accepted=\(snapshot.accepted) rejected=\(snapshot.rejected) stale=\(snapshot.rejectedStale) future=\(snapshot.rejectedFuture) other=\(snapshot.rejectedOther) lastRejectAgeMs=\(snapshot.lastRejectedAgeMs.map(String.init) ?? "-") sampleAgeMs=\(age)"
-            )
+            if let lastStartupLog, lastStartupLog.message == message, now - lastStartupLog.at < 30 {
+                return
+            }
+            lastStartupLog = (message, now)
+            startupLog(message)
         }
 
         private func startSamplePump() {

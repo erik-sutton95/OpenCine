@@ -52,13 +52,24 @@ public struct MonitorSettingsPage<Rows: View>: View {
         .preferredColorScheme(.dark)
     }
 
+    private func navigationSubtitle(for tab: MonitorSettingsTab) -> String {
+        switch tab {
+        case .link:
+            String(localized: "settings.link.navigationSubtitle", defaultValue: "Connection", bundle: .module)
+        case .sharing:
+            sharingRail ?? String(localized: "settings.sharing.navigationSubtitle", defaultValue: "SHARE", bundle: .module)
+        default:
+            tab.rail
+        }
+    }
+
     private func navigation(portrait: Bool) -> some View {
         VStack(alignment: .leading, spacing: portrait ? 9 : 8) {
             ScrollView(portrait ? .horizontal : .vertical, showsIndicators: false) {
                 MonitorTabStrip(vertical: !portrait, spacing: tabSpacing) {
                     ForEach(tabs) { tab in
                         MonitorNavigationItem(
-                            tab.rawValue, subtitle: tab == .sharing ? (sharingRail ?? tab.rail) : tab.rail,
+                            tab.rawValue, subtitle: navigationSubtitle(for: tab),
                             selected: selection == tab,
                             separator: tab != tabs.first
                         ) {
@@ -77,6 +88,14 @@ public struct MonitorSettingsPage<Rows: View>: View {
         }
     }
 
+    private var localizedPhaseLabel: String {
+        if phaseLabel.hasPrefix("Failed: ") {
+            let reason = MonitorLocalization.text(String(phaseLabel.dropFirst("Failed: ".count)))
+            return String(localized: "Failed: \(reason)", bundle: .module)
+        }
+        return MonitorLocalization.text(phaseLabel)
+    }
+
     private func sessionControls(portrait: Bool) -> some View {
         let layout = portrait
             ? AnyLayout(HStackLayout(spacing: 8))
@@ -89,7 +108,7 @@ public struct MonitorSettingsPage<Rows: View>: View {
                     Text(isLive ? localized("Active link") : localized("No camera connected"))
                         .font(MonitorTheme.font(11.5, weight: .semibold))
                         .foregroundStyle(MonitorTheme.text)
-                    Text(phaseLabel).font(MonitorTheme.font(9))
+                    Text(localizedPhaseLabel).font(MonitorTheme.font(9))
                         .foregroundStyle(MonitorTheme.muted).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -123,14 +142,16 @@ public struct MonitorSettingsPage<Rows: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(selection.rawValue).font(MonitorTheme.font(17, weight: .semibold))
+                    Text(MonitorLocalization.text(selection.rawValue)).font(MonitorTheme.font(17, weight: .semibold))
                         .foregroundStyle(MonitorTheme.text)
-                    Text(selection == .sharing ? (sharingSubtitle ?? selection.subtitle) : selection.subtitle)
+                    Text(MonitorLocalization.text(selection == .sharing ? (sharingSubtitle ?? selection.subtitle) : selection.subtitle))
                         .font(MonitorTheme.font(10.5)).foregroundStyle(MonitorTheme.muted)
                         .lineLimit(2)
                 }
                 Spacer()
-                Text(selection.pill.uppercased())
+                Text((selection == .sharing
+                    ? String(localized: "settings.sharing.pill", defaultValue: "Share", bundle: .module)
+                    : MonitorLocalization.text(selection.pill)).uppercased())
                     .font(MonitorTheme.font(10, weight: .bold)).monospacedDigit().kerning(0.6)
                     .foregroundStyle(MonitorTheme.accent)
                     .padding(.horizontal, 10).padding(.vertical, 6)

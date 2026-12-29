@@ -78,8 +78,9 @@ extension MonitorOperatorCaptureInputs where Key == CaptureSheet, NativeIdentity
             if case .focusMode(let value)? = host.control.captureValue(.focusMode, selection: selection) {
                 commonFocus = value
             } else { commonFocus = nil }
-            append(.focus, localized("FOCUS"), CaptureNativeReadoutPresentation.focus(common: commonFocus,
-                native: FocusOption.resolve(mode: status.focusMode, track: status.focusTrack)))
+            let focus = CaptureNativeReadoutPresentation.focus(common: commonFocus,
+                native: FocusOption.resolve(mode: status.focusMode, track: status.focusTrack))
+            append(.focus, localized("FOCUS"), MonitorLocalization.text(focus))
         }
         if controls.iris.isOffered {
             let iris: Double?
@@ -87,7 +88,7 @@ extension MonitorOperatorCaptureInputs where Key == CaptureSheet, NativeIdentity
             append(.aperture, localized("APERTURE"), CaptureNativeReadoutPresentation.aperture(
                 common: iris, strategy: status.apertureStrategy))
         }
-        if controls.audio.isOffered && !status.isPhoto { append(.audio, localized("AUDIO"), status.audioChannel?.label ?? "\u{2014}") }
+        if controls.audio.isOffered && !status.isPhoto { append(.audio, localized("AUDIO"), status.audioChannel.map { MonitorLocalization.text($0.label) } ?? "\u{2014}") }
         let supplementary: [MonitorOperatorSupplementaryCaptureReadout<CaptureSheet, Section>]
         if let meter = host.nativeMeteringSource {
             supplementary = [.metering(meter, section: section)]

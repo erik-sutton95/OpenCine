@@ -35,12 +35,12 @@
             MonitorTabStrip(vertical: vertical) {
                 ForEach(categories) { category in
                     MonitorNavigationItem(
-                        category.title, count: category.count.map(String.init),
+                        MonitorLocalization.text(category.title), count: category.count.map(String.init),
                         selected: category.id == selectedID,
                         separator: category.id != categories.first?.id
                     ) { onSelect(category.id) }
                     .fixedSize(horizontal: !vertical, vertical: false)
-                    .accessibilityLabel(localized("Show \(category.title) media"))
+                    .accessibilityLabel(localized("Show \(MonitorLocalization.text(category.title)) media"))
                     .accessibilityIdentifier("monitor.media.category.\(category.id)")
                 }
             }
@@ -102,7 +102,7 @@
                         in: RoundedRectangle(cornerRadius: 7))
             }
             .buttonStyle(MonitorButtonStyle())
-            .accessibilityLabel(label)
+            .accessibilityLabel(MonitorLocalization.text(label))
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("monitor.media.layout.\(mode.rawValue)")
         }
@@ -147,7 +147,7 @@
                     MonitorIcon.listFilter.view().frame(width: 13, height: 13)
                     Text("Filter", bundle: .module).font(MonitorTheme.font(10.5, weight: .semibold)).lineLimit(1)
                     if activeCount > 0 {
-                        Text("\(activeCount)")
+                        Text("\(activeCount)", bundle: .module)
                             .font(MonitorTheme.font(10.5, weight: .semibold))
                     }
                 }

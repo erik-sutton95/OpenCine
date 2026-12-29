@@ -101,17 +101,21 @@
                 .frame(height: min(contentHeight, available))
             }
             .overlayPreferenceValue(MonitorCapturePanelHeaderPreferenceKey.self, alignment: .top) { values in
-                let title = values?.title ?? self.title
-                let subtitle = values?.subtitle ?? self.subtitle
+                let title = MonitorLocalization.text(values?.title ?? self.title)
+                let subtitle = MonitorLocalization.text(values?.subtitle ?? self.subtitle)
                 HStack(alignment: .center, spacing: 9) {
                     Text(title).font(MonitorTheme.font(9, weight: .semibold))
                         .tracking(1.8).foregroundStyle(MonitorTheme.edrText(gain: hdrGain))
                         .lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                    Text(subtitle.uppercased()).font(MonitorTheme.font(8.5))
-                        .tracking(1.19).foregroundStyle(MonitorTheme.edrFaint(gain: hdrGain))
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityLabel(subtitle)
+                    if subtitle.isEmpty || subtitle == title {
+                        Spacer(minLength: 0)
+                    } else {
+                        Text(subtitle.uppercased()).font(MonitorTheme.font(8.5))
+                            .tracking(1.19).foregroundStyle(MonitorTheme.edrFaint(gain: hdrGain))
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityLabel(subtitle)
+                    }
                     if kind.showsClose {
                         Button(action: close) {
                             MonitorIcon.x.frame(width: 13, height: 13)
@@ -213,7 +217,7 @@
 
         var body: some View {
             Button(action: row.action) {
-                Text(row.title.uppercased())
+                Text(MonitorLocalization.text(row.title).uppercased())
                     .font(MonitorTheme.font(11, weight: .semibold)).tracking(0.44)
                     .foregroundStyle(row.selected ? MonitorTheme.accent : MonitorTheme.muted)
                     .lineLimit(1).minimumScaleFactor(0.7)
@@ -221,7 +225,7 @@
                     .monitorTabSurface(selected: row.selected, separator: row.id > 0)
             }
             .buttonStyle(MonitorTabButtonStyle())
-            .accessibilityLabel(row.title)
+            .accessibilityLabel(MonitorLocalization.text(row.title))
             .accessibilityIdentifier(row.identifier)
             .accessibilityValue(row.accessibilityValue)
             .accessibilityAddTraits(row.selected ? .isSelected : [])
@@ -245,19 +249,20 @@
         public var body: some View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(MonitorTheme.font(11.5, weight: .semibold))
+                    Text(MonitorLocalization.text(title)).font(MonitorTheme.font(11.5, weight: .semibold))
                         .foregroundStyle(MonitorTheme.text)
-                    Text(help).font(MonitorTheme.font(9.5)).lineSpacing(2)
+                    Text(MonitorLocalization.text(help)).font(MonitorTheme.font(9.5)).lineSpacing(2)
                         .foregroundStyle(helpColor ?? MonitorTheme.faint)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Toggle(title, isOn: $isOn).labelsHidden()
+                Toggle(MonitorLocalization.text(title), isOn: $isOn).labelsHidden()
                     .toggleStyle(
                         CaptureSwitchStyle(
                             label: title, animation: reduceMotion ? nil : .easeOut(duration: 0.16))
                     )
-                    .accessibilityLabel(title).accessibilityHint(help)
+                    .accessibilityLabel(MonitorLocalization.text(title))
+                    .accessibilityHint(MonitorLocalization.text(help))
             }
             .padding(.top, 9)
             .overlay(alignment: .top) { Color.white.opacity(0.08).frame(height: 1) }
@@ -288,15 +293,15 @@
         public var body: some View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(MonitorTheme.font(11.5, weight: .semibold))
+                    Text(MonitorLocalization.text(title)).font(MonitorTheme.font(11.5, weight: .semibold))
                         .foregroundStyle(MonitorTheme.text)
-                    Text(help).font(MonitorTheme.font(9.5)).lineSpacing(2)
+                    Text(MonitorLocalization.text(help)).font(MonitorTheme.font(9.5)).lineSpacing(2)
                         .foregroundStyle(MonitorTheme.faint)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 step("\u{2212}", to: value - 1, description: localized("Decrease \(title)"))
-                Text("\(value)").font(MonitorTheme.font(15, weight: .semibold).monospacedDigit())
+                Text("\(value)", bundle: .module).font(MonitorTheme.font(15, weight: .semibold).monospacedDigit())
                     .foregroundStyle(MonitorTheme.text).frame(minWidth: 24)
                     .accessibilityHidden(true)
                 step("+", to: value + 1, description: localized("Increase \(title)"))
@@ -304,7 +309,7 @@
             .padding(.top, 9)
             .overlay(alignment: .top) { Color.white.opacity(0.08).frame(height: 1) }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(title)
+            .accessibilityLabel(MonitorLocalization.text(title))
             .accessibilityValue("\(value)")
         }
 
@@ -319,7 +324,7 @@
             }
             .buttonStyle(MonitorButtonStyle())
             .disabled(!enabled)
-            .accessibilityLabel(description)
+            .accessibilityLabel(MonitorLocalization.text(description))
         }
     }
 

@@ -21,15 +21,15 @@
 
         public var body: some View {
             VStack(alignment: .leading, spacing: 12) {
-                Text(chooser.title).font(MonitorTheme.font(18, weight: .semibold))
+                Text(OpenCineAppKitLocalization.text(chooser.title)).font(MonitorTheme.font(18, weight: .semibold))
                 if !chooser.detail.isEmpty {
-                    Text(chooser.detail).font(MonitorTheme.font(13)).foregroundStyle(
+                    Text(verbatim: chooser.detail).font(MonitorTheme.font(13)).foregroundStyle(
                         MonitorTheme.muted)
                 }
                 if let notice = chooser.notice {
-                    Text(notice.message).font(MonitorTheme.font(12.5)).foregroundStyle(
+                    Text(OpenCineAppKitLocalization.text(notice.message)).font(MonitorTheme.font(12.5)).foregroundStyle(
                         MonitorTheme.muted)
-                    Button(notice.actionTitle) { onNoticeAction(notice.id) }
+                    Button(OpenCineAppKitLocalization.text(notice.actionTitle)) { onNoticeAction(notice.id) }
                 }
                 let layout =
                     horizontal && chooser.options.count == 2
@@ -51,7 +51,7 @@
                                 MonitorTheme.muted
                             )
                             .fixedSize(horizontal: false, vertical: true)
-                            Button(option.actionTitle) {
+                            Button(OpenCineAppKitLocalization.text(option.actionTitle)) {
                                 chooser.select(option.id, onSelect: onSelect)
                             }
                             .buttonStyle(.bordered)
@@ -64,7 +64,7 @@
                     }
                 }
                 if let footer = chooser.footer {
-                    Text(footer).font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.muted)
+                    Text(OpenCineAppKitLocalization.text(footer)).font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.muted)
                 }
             }
             .foregroundStyle(MonitorTheme.text)
@@ -107,7 +107,7 @@
                                 horizontal: windowGeometry.size.width > windowGeometry.size.height,
                                 onNoticeAction: flow.onNoticeAction)
                             if let title = flow.cancelTitle {
-                                Button(title, action: flow.onCancel).tint(MonitorTheme.text)
+                                Button(OpenCineAppKitLocalization.text(title), action: flow.onCancel).tint(MonitorTheme.text)
                             }
                         }
                         .padding(20)

@@ -42,10 +42,10 @@
 
         public static let trafficLightsTitle = localized("Traffic Lights")
         public static let trafficLightsHelp =
-            "Show small RGB edge blocks for crushed and clipped channels. Clip lights from about a third of a stop under the camera's clip, the same point zebra 100% and CineStop use."
+            String(localized: "Show small RGB edge blocks for crushed and clipped channels. Clip lights from about a third of a stop under the camera's clip, the same point zebra 100% and CineStop use.", bundle: .module)
         public static let compensationTitle = localized("Crush/Clip Compensation")
         public static let compensationHelp =
-            "Stops of crush/clip tolerance before a traffic light glows. Shared with the goal-post meter."
+            String(localized: "Stops of crush/clip tolerance before a traffic light glows. Shared with the goal-post meter.", bundle: .module)
 
         /// Side gutter that holds a lamp column outside the 0 / 100 strokes.
         public static var trafficGutter: CGFloat {

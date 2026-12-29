@@ -165,7 +165,7 @@
                 }.disabled(busy)
             } message: {
                 Text(
-                    "This removes \(removeItem?.name ?? "the camera") from this phone. You can pair it again later.", bundle: .module
+                    "This removes \(removeItem?.name ?? localized("the camera")) from this phone. You can pair it again later.", bundle: .module
                 )
             }
         }
@@ -280,7 +280,7 @@
                     .foregroundStyle(accented ? MonitorTheme.accent : MonitorTheme.secondary)
                     .frame(width: glyph, height: glyph)
                 if let title {
-                    Text(title).font(MonitorTheme.font(12.5, weight: .semibold)).fixedSize()
+                    Text(MonitorLocalization.text(title)).font(MonitorTheme.font(12.5, weight: .semibold)).fixedSize()
                 }
             }
             .padding(.horizontal, title == nil ? 0 : 11)
@@ -301,8 +301,8 @@
         ) -> some View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 9) {
-                    Text(title).font(MonitorTheme.font(8.5, weight: .bold)).tracking(1.7)
-                    Text(note).font(MonitorTheme.font(9)).tracking(0.9)
+                    Text(MonitorLocalization.text(title)).font(MonitorTheme.font(8.5, weight: .bold)).tracking(1.7)
+                    Text(MonitorLocalization.text(note)).font(MonitorTheme.font(9)).tracking(0.9)
                 }.foregroundStyle(MonitorTheme.faint)
                 LazyVGrid(
                     columns: Array(
@@ -416,7 +416,7 @@
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.name).font(MonitorTheme.font(14.5, weight: .semibold))
                                 .foregroundStyle(.white).lineLimit(1)
-                            Text(item.subtitle).font(MonitorTheme.font(9.5)).foregroundStyle(
+                            Text(MonitorLocalization.text(item.subtitle)).font(MonitorTheme.font(9.5)).foregroundStyle(
                                 MonitorTheme.muted
                             ).lineLimit(1)
                         }
@@ -424,7 +424,7 @@
                         .contentShape(Rectangle())
                     }.buttonStyle(.plain).disabled(busy)
                     if !item.badge.isEmpty {
-                        Text(item.badge).font(MonitorTheme.font(8, weight: .bold)).tracking(1.1)
+                        Text(MonitorLocalization.text(item.badge)).font(MonitorTheme.font(8, weight: .bold)).tracking(1.1)
                             .foregroundStyle(
                                 item.isPrimary ? MonitorTheme.accent : MonitorTheme.muted
                             )
@@ -445,7 +445,7 @@
                     ) {
                         MonitorSnapshotRows(item.details) { detail in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(detail.title.uppercased()).font(
+                                Text(MonitorLocalization.text(detail.title).uppercased()).font(
                                     MonitorTheme.font(8, weight: .bold)
                                 ).tracking(1.2).foregroundStyle(MonitorTheme.faint)
                                 Text(detail.value).font(MonitorTheme.font(10.5, weight: .semibold))
@@ -475,7 +475,7 @@
                     } else if item.isBusy {
                         CameraProgressLabel(title: item.status)
                     } else if item.failure == nil {
-                        Text(item.status).font(MonitorTheme.font(9.5)).foregroundStyle(
+                        Text(MonitorLocalization.text(item.status)).font(MonitorTheme.font(9.5)).foregroundStyle(
                             item.isAvailable ? MonitorTheme.muted : MonitorTheme.faint
                         ).lineLimit(2)
                     }
@@ -496,7 +496,7 @@
                     }
                     if let failure = item.failure, !item.isBusy, let act = actions.failureAction {
                         ForEach(failure.actions) { action in
-                            Button(action.title) { act(item, action.id) }
+                            Button(MonitorLocalization.text(action.title)) { act(item, action.id) }
                                 .buttonStyle(CameraPageButtonStyle(primary: action.primary))
                                 .disabled(busy)
                         }
@@ -543,10 +543,13 @@
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 7) {
                     ForEach(item.setups) { setup in
+                        // Network names and custom setup titles are not localization keys.
+                        let title = setup.title == "Camera Wi-Fi" || setup.title == "Hotspot"
+                            ? MonitorLocalization.text(setup.title) : setup.title
                         Button {
                             connect(item, setup)
                         } label: {
-                            chipLabel(setup.title, active: setup.isActive)
+                            chipLabel(title, active: setup.isActive)
                         }
                         .buttonStyle(.plain).disabled(busy)
                         .contextMenu {
@@ -591,12 +594,12 @@
             return HStack(alignment: .top, spacing: 12) {
                 MonitorIcon.triangleAlert.frame(width: 20, height: 20).foregroundStyle(warning)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(failure.title).font(MonitorTheme.font(13.5, weight: .semibold))
-                    Text(failure.message).font(MonitorTheme.font(11.5))
+                    Text(CameraConnectionCopy.text(failure.title)).font(MonitorTheme.font(13.5, weight: .semibold))
+                    Text(CameraConnectionCopy.text(failure.message)).font(MonitorTheme.font(11.5))
                         .foregroundStyle(MonitorTheme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let link = failure.link, let act = actions.failureAction {
-                        Button(link.title) { act(item, link.id) }
+                        Button(CameraConnectionCopy.text(link.title)) { act(item, link.id) }
                             .font(MonitorTheme.font(12, weight: .semibold))
                             .foregroundStyle(MonitorTheme.accent)
                             .frame(minHeight: 44).contentShape(Rectangle())
@@ -630,6 +633,30 @@
         }
     }
 
+    // Connection steps arrive as rendered strings from the shared connection model.
+    // Match only its fixed wording. Never look up a network name as a localization key.
+    private enum CameraConnectionCopy {
+        static func text(_ value: String) -> String {
+            if value == "Looking for the camera" { return localized("Looking for the camera") }
+            let templates = [
+                ("Moving the camera to ", ""),
+                ("Joining ", " on this iPhone"),
+                ("Finding the camera on ", ""),
+                ("Couldn’t connect over ", ""),
+                ("Connect over ", " instead"),
+                ("The camera could not join “", "” without a password. Check the Wi-Fi password: edit the setup and enter it."),
+            ]
+            let literal = MonitorLocalization.text(value)
+            guard literal == value else { return literal }
+            for (prefix, suffix) in templates where value.hasPrefix(prefix) && value.hasSuffix(suffix) {
+                guard value.count > prefix.count + suffix.count else { continue }
+                let name = String(value.dropFirst(prefix.count).dropLast(suffix.count))
+                return String(format: MonitorLocalization.text(prefix + "%@" + suffix), name)
+            }
+            return value
+        }
+    }
+
     /// Connection progress as one bar that fills per step with a sweep running through it.
     /// The card shows `caption` beside Cancel.
     struct CameraConnectProgress: View {
@@ -642,7 +669,8 @@
                 let step = steps.first(where: { $0.state == .active })
                     ?? steps.last(where: { $0.state == .done })
             else { return localized("Connecting") }
-            return step.detail.isEmpty ? step.title : "\(step.title) · \(step.detail)"
+            let title = CameraConnectionCopy.text(step.title)
+            return step.detail.isEmpty ? title : "\(title) · \(CameraConnectionCopy.text(step.detail))"
         }
 
         private var fraction: Double {

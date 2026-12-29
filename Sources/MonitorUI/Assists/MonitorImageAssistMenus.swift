@@ -205,14 +205,19 @@ public struct MonitorZebraMenu<Unit: Hashable, Paint: Hashable>: View {
                     stacked: compact) {
                     MonitorSegmentedControl(options: MonitorZebraMidtoneTarget.allCases,
                         selection: midtoneTarget, compact: compact, stacked: compact,
-                        title: { $0.rawValue }, onSelectionFeedback: selectionFeedback)
+                        title: { target in
+                            switch target {
+                            case .level: String(localized: "zebra.target.level", defaultValue: "Level", bundle: .module)
+                            case .middleGray: localized("Mid grey")
+                            }
+                        }, onSelectionFeedback: selectionFeedback)
                         .buttonStyle(MonitorSettingsButtonStyle())
                 }
             }
         }
     }
     static var midtoneTargetHelp: String {
-        "Level stripes the threshold you set, for skin. Mid grey stripes the source curve's calibrated 18% grey."
+        localized("Level stripes the threshold you set, for skin. Mid grey stripes the source curve's calibrated 18% grey.")
     }
     @ViewBuilder private func zone(title: String, help: String, values: Zone, fixedLevel: Bool) -> some View {
         switch values {
