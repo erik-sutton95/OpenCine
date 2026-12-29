@@ -88,7 +88,7 @@
             HStack(spacing: 8) {
                 Circle().fill(MonitorTheme.accent).frame(width: 6, height: 6)
                     .monitorPulse(period: MonitorMotion.scanPulseDuration)
-                Text(title).font(MonitorTheme.font(10, weight: .semibold))
+                Text(MonitorLocalization.text(title)).font(MonitorTheme.font(10, weight: .semibold))
                     .foregroundStyle(MonitorTheme.accent)
             }
             .accessibilityElement(children: .combine)

@@ -70,14 +70,14 @@ public struct MonitorLutPackCopy: Sendable {
         httpFailure: @escaping @Sendable (Int) -> String, webPageInsteadOfArchive: String,
         notAnArchive: String, blockedTitle: String = localized("Internet required"),
         switching: String = localized("Switching networks…"), hopAction: String = localized("Download over internet"),
-        importing: String = "Adding LUTs…", failedTitle: String = localized("Download failed"),
-        downloadFailed: String = "Download failed.",
+        importing: String = localized("Adding LUTs…"), failedTitle: String = localized("Download failed"),
+        downloadFailed: String = localized("Download failed."),
         opening: String = localized("Opening the download page…"),
-        offline: String = "No internet connection right now. Reconnect and try again.",
-        unreadableLink: String = "Couldn't read the download link. Please try again.",
-        pageKeptClosing: String = "The download page kept closing. Please try again.",
+        offline: String = localized("No internet connection right now. Reconnect and try again."),
+        unreadableLink: String = localized("Couldn't read the download link. Please try again."),
+        pageKeptClosing: String = localized("The download page kept closing. Please try again."),
         downloadNotStarted: String =
-            "The download didn't start. Please accept the terms and try again."
+            localized("The download didn't start. Please accept the terms and try again.")
     ) {
         self.intro = intro
         self.introDetail = introDetail

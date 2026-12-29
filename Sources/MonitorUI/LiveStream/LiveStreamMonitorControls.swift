@@ -39,35 +39,50 @@ public struct LiveStreamMonitorControls: View {
 
     public var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
-            LiveStreamGoLiveButton(control: state.control) { confirming = state.control.tap }
+            LiveStreamGoLiveButton(control: state.control,
+                label: LiveStreamDisplayCopy.controlAccessibility(state), hint: LiveStreamDisplayCopy.controlHint(state)) {
+                confirming = state.control.tap
+            }
             if let status = state.status { LiveStreamStatusLine(status: status, quality: state.quality) }
             if let camera = state.cameraStatus { cameraStatusView(camera) }
             if let warning = state.warning {
                 capsuleText(warning.text, color: MonitorTheme.linkHealthColor(.watch))
                     .accessibilityIdentifier("monitor.livestream.warning")
             }
-            if let end = state.end, let notice = end.notice { noticeView(notice, restart: end.offersRestart) }
+            if let end = state.end, let notice = LiveStreamDisplayCopy.notice(end) { noticeView(notice, restart: end.offersRestart) }
         }
         .frame(maxWidth: 260, alignment: .trailing)
-        .alert(LiveStreamCopy.startTitle(service: state.serviceName),
+        .alert(String(localized: "Go live on \(state.serviceName)?", bundle: .module),
             isPresented: binding(.confirmStart)) {
             if state.networkChoices.count > 1 {
                 ForEach(state.networkChoices) { network in
-                    Button(LiveStreamCopy.startOnNetwork(network.name)) { actions.startOnNetwork(network.id) }
+                    Button(String(localized: "Go live over \(network.name)", bundle: .module)) { actions.startOnNetwork(network.id) }
                 }
             } else {
-                Button(LiveStreamCopy.startConfirm) { actions.start() }
+                Button(MonitorLocalization.text(LiveStreamCopy.startConfirm)) { actions.start() }
             }
-            Button(LiveStreamCopy.cancel, role: .cancel) {}
+            Button(MonitorLocalization.text(LiveStreamCopy.cancel), role: .cancel) {}
         } message: {
-            Text(LiveStreamCopy.startMessage(quality: state.quality, encrypted: state.encrypted))
+            Text(startMessage)
         }
-        .alert(LiveStreamCopy.stopTitle, isPresented: binding(.confirmStop)) {
-            Button(LiveStreamCopy.stopConfirm, role: .destructive) { actions.stop() }
-            Button(LiveStreamCopy.stopCancel, role: .cancel) {}
+        .alert(MonitorLocalization.text(LiveStreamCopy.stopTitle), isPresented: binding(.confirmStop)) {
+            Button(MonitorLocalization.text(LiveStreamCopy.stopConfirm), role: .destructive) { actions.stop() }
+            Button(MonitorLocalization.text(LiveStreamCopy.stopCancel), role: .cancel) {}
         } message: {
-            Text(LiveStreamCopy.stopMessage)
+            Text(MonitorLocalization.text(LiveStreamCopy.stopMessage))
         }
+    }
+
+    private var startMessage: String {
+        let lead = state.quality.map {
+            let line = LiveStreamDisplayCopy.quality($0)
+            return String(localized: "\(line). ", bundle: .module)
+        } ?? ""
+        let picture = state.quality?.kind == .camera
+            ? "The camera's own picture goes out in standard color, without the monitor LUT, with the camera's sound. "
+            : "The camera picture goes out with the monitor LUT; assists and controls do not. "
+        let message = lead + MonitorLocalization.text(picture) + MonitorLocalization.text("Camera recording is separate.")
+        return state.encrypted ? message : message + "\n\n" + MonitorLocalization.text("Not encrypted: the stream and its key travel in the clear.")
     }
 
     private func binding(_ tap: LiveStreamControlState.Tap) -> Binding<Bool> {
@@ -97,7 +112,7 @@ public struct LiveStreamMonitorControls: View {
 
     private func cameraStatusView(_ camera: LiveStreamCameraStatus) -> some View {
         VStack(alignment: .trailing, spacing: 6) {
-            Text(camera.text).font(MonitorTheme.font(11, weight: .semibold)).foregroundStyle(MonitorTheme.text)
+            Text(MonitorLocalization.text(camera.text)).font(MonitorTheme.font(11, weight: .semibold)).foregroundStyle(MonitorTheme.text)
                 .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("monitor.livestream.cameraStatus")
             if camera.offersRetry {
@@ -110,7 +125,7 @@ public struct LiveStreamMonitorControls: View {
     }
 
     private func capsuleText(_ text: String, color: Color) -> some View {
-        Text(text).font(MonitorTheme.font(11, weight: .semibold)).foregroundStyle(color)
+        Text(MonitorLocalization.text(text)).font(MonitorTheme.font(11, weight: .semibold)).foregroundStyle(color)
             .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10).padding(.vertical, 6)
             .monitorGlass(in: RoundedRectangle(cornerRadius: 10))
@@ -121,9 +136,18 @@ public struct LiveStreamMonitorControls: View {
 public struct LiveStreamGoLiveButton: View {
     let control: LiveStreamControlState
     let onTap: () -> Void
+    private let label: String
+    private let hint: String
 
     public init(control: LiveStreamControlState, onTap: @escaping () -> Void) {
+        self.init(control: control, label: MonitorLocalization.text(control.accessibilityLabel),
+            hint: MonitorLocalization.text(control.accessibilityHint), onTap: onTap)
+    }
+
+    init(control: LiveStreamControlState, label: String, hint: String, onTap: @escaping () -> Void) {
         self.control = control
+        self.label = label
+        self.hint = hint
         self.onTap = onTap
     }
 
@@ -147,7 +171,7 @@ public struct LiveStreamGoLiveButton: View {
                     } else {
                         MonitorIcon.radio.frame(width: 14, height: 14)
                     }
-                    Text(control.title.uppercased()).font(MonitorTheme.font(12, weight: .bold))
+                    Text(LiveStreamDisplayCopy.title(control.title).uppercased()).font(MonitorTheme.font(12, weight: .bold))
                         .monospacedDigit().kerning(0.6).lineLimit(1)
                     if live {
                         // The stop glyph: tapping the live control asks to stop.
@@ -163,11 +187,11 @@ public struct LiveStreamGoLiveButton: View {
             }
             .buttonStyle(.plain)
             .disabled(!control.isEnabled)
-            .accessibilityLabel(control.accessibilityLabel)
-            .accessibilityHint(control.accessibilityHint)
+            .accessibilityLabel(label)
+            .accessibilityHint(hint)
             .accessibilityIdentifier("monitor.livestream.goLive")
             if let caption = control.caption {
-                Text(caption).font(MonitorTheme.font(10.5, weight: .semibold)).foregroundStyle(MonitorTheme.muted)
+                Text(MonitorLocalization.text(caption)).font(MonitorTheme.font(10.5, weight: .semibold)).foregroundStyle(MonitorTheme.muted)
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .monitorGlass(in: Capsule())
                     .accessibilityHidden(true)
@@ -207,31 +231,31 @@ public struct LiveStreamPill: View {
             HStack(spacing: 6) {
                 Circle().fill(state.tone == .live ? MonitorTheme.recording : MonitorTheme.linkHealthColor(.watch))
                     .frame(width: 8, height: 8)
-                Text(state.title.uppercased()).font(MonitorTheme.font(12, weight: .bold)).monospacedDigit()
+                Text(LiveStreamDisplayCopy.title(state.title).uppercased()).font(MonitorTheme.font(12, weight: .bold)).monospacedDigit()
                     .kerning(0.6).lineLimit(1).foregroundStyle(MonitorTheme.text)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(state.accessibilityLabel)
+            .accessibilityLabel(LiveStreamDisplayCopy.pillAccessibility(state))
             .accessibilityIdentifier("monitor.livestream.pill")
             Button { confirming = true } label: {
-                Text(state.stopTitle).font(MonitorTheme.font(12, weight: .semibold))
+                Text(MonitorLocalization.text(state.stopTitle)).font(MonitorTheme.font(12, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(state.stopAccessibilityLabel)
+            .accessibilityLabel(String(localized: "Stop the stream to \(state.serviceName)", bundle: .module))
             .accessibilityIdentifier("monitor.livestream.pill.stop")
         }
         .padding(.leading, 12)
         .background(.black.opacity(0.78), in: Capsule())
         .overlay(Capsule().stroke(MonitorTheme.border))
-        .alert(LiveStreamCopy.stopTitle, isPresented: $confirming) {
-            Button(LiveStreamCopy.stopConfirm, role: .destructive) { stop() }
-            Button(LiveStreamCopy.stopCancel, role: .cancel) {}
+        .alert(MonitorLocalization.text(LiveStreamCopy.stopTitle), isPresented: $confirming) {
+            Button(MonitorLocalization.text(LiveStreamCopy.stopConfirm), role: .destructive) { stop() }
+            Button(MonitorLocalization.text(LiveStreamCopy.stopCancel), role: .cancel) {}
         } message: {
-            Text(LiveStreamCopy.stopMessage)
+            Text(MonitorLocalization.text(LiveStreamCopy.stopMessage))
         }
     }
 }
@@ -258,14 +282,14 @@ public struct LiveStreamStatusLine: View {
     public var body: some View {
         HStack(spacing: 5) {
             Circle().fill(healthColor).frame(width: 6, height: 6)
-            Text(status.compactLine(quality: quality))
+            Text(LiveStreamDisplayCopy.compactStatus(status, quality: quality))
         }
         .font(MonitorTheme.font(10.5, weight: .semibold)).monospacedDigit()
         .foregroundStyle(MonitorTheme.secondary).lineLimit(1).minimumScaleFactor(0.7)
         .monitorReadoutShadow()
         .padding(.trailing, 6)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(status.accessibilityLabel)
+        .accessibilityLabel(LiveStreamDisplayCopy.statusAccessibility(status))
         .accessibilityIdentifier("monitor.livestream.status")
     }
 }
@@ -288,10 +312,10 @@ public struct LiveStreamStatusReadout: View {
         HStack(spacing: 10) {
             Text(status.elapsedText)
             Text(status.bitrateText)
-            Text(status.droppedText)
+            Text(String(localized: "Dropped \(status.droppedGroups)", bundle: .module))
             HStack(spacing: 4) {
                 Circle().fill(healthColor).frame(width: 7, height: 7)
-                Text(status.healthText)
+                Text(MonitorLocalization.text(status.healthText))
             }
         }
         .font(MonitorTheme.font(11, weight: .semibold)).monospacedDigit()
@@ -299,7 +323,7 @@ public struct LiveStreamStatusReadout: View {
         .padding(.horizontal, 10).padding(.vertical, 5)
         .background(.black.opacity(0.62), in: Capsule())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(status.accessibilityLabel)
+        .accessibilityLabel(LiveStreamDisplayCopy.statusAccessibility(status))
         .accessibilityIdentifier("monitor.livestream.status")
     }
 }

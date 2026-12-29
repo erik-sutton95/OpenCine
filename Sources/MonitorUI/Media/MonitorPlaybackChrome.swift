@@ -81,7 +81,7 @@
         public var body: some View {
             VStack(spacing: 0) {
                 HStack {
-                    Text(MonitorPlaybackCopy.clipInformationTitle).font(
+                    Text(MonitorLocalization.text(MonitorPlaybackCopy.clipInformationTitle)).font(
                         MonitorTheme.font(9, weight: .bold)
                     ).tracking(1.8)
                     Spacer()
@@ -90,7 +90,7 @@
                             .foregroundStyle(MonitorTheme.muted).frame(width: 44, height: 44)
                     }
                     .buttonStyle(MonitorButtonStyle()).accessibilityLabel(
-                        MonitorPlaybackCopy.closeClipInformation)
+                        MonitorLocalization.text(MonitorPlaybackCopy.closeClipInformation))
                 }
                 .padding(.leading, 12).overlay(alignment: .bottom) {
                     Divider().overlay(MonitorTheme.border)
@@ -99,10 +99,10 @@
                     VStack(spacing: 0) {
                         ForEach(rows) { row in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                Text(row.label).font(MonitorTheme.font(11, weight: .semibold))
+                                Text(MonitorLocalization.text(row.label)).font(MonitorTheme.font(11, weight: .semibold))
                                     .foregroundStyle(MonitorTheme.muted).fixedSize()
                                 Spacer(minLength: 0)
-                                Text(row.value).font(MonitorTheme.font(11)).foregroundStyle(
+                                Text(row.label == "Availability" ? MonitorPlaybackSourceCopy.localized(row.value) : row.value).font(MonitorTheme.font(11)).foregroundStyle(
                                     MonitorTheme.secondary
                                 )
                                 .multilineTextAlignment(.trailing).textSelection(.enabled)
@@ -117,6 +117,16 @@
                 .monitorScrollFade()
             }
             .monitorGlass(in: RoundedRectangle(cornerRadius: 14), density: .information)
+        }
+    }
+    package enum MonitorPlaybackSourceCopy {
+        package static func localized(_ source: String) -> String {
+            let separator = " · CACHING ORIGINAL "
+            guard let range = source.range(of: separator) else { return MonitorLocalization.text(source) }
+            let label = MonitorLocalization.text(String(source[..<range.lowerBound]))
+            let caption = String(source[range.upperBound...])
+            let caching = String(format: MonitorLocalization.text("CACHING ORIGINAL %@"), caption)
+            return label + " · " + caching
         }
     }
 #endif

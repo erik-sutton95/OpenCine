@@ -15,7 +15,7 @@ public struct MonitorSettingsBrowserDestination: Equatable, Sendable, Identifiab
 public struct MonitorSettingsReportUnavailable: LocalizedError, Equatable, Sendable {
     public let supportEmail: String
     public init(supportEmail: String) { self.supportEmail = supportEmail }
-    public var errorDescription: String? { "This phone couldn't save the report. Email \(supportEmail) instead." }
+    public var errorDescription: String? { localized("This phone couldn't save the report. Email \(supportEmail) instead.") }
 }
 
 /// Captured browser cleanup stays on the route that prepared this handoff.

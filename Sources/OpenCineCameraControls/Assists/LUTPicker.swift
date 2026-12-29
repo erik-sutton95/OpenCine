@@ -508,10 +508,10 @@
                     try importCube(url)
                     importError = nil
                 } catch {
-                    importError = error.localizedDescription
+                    importError = Self.localizedLUTError(error)
                 }
             case .failure(let error):
-                importError = error.localizedDescription
+                importError = Self.localizedLUTError(error)
             }
         }
 
@@ -522,7 +522,19 @@
             do {
                 try delete(pending.entry)
             } catch {
-                deletionErrorMessage = error.localizedDescription
+                deletionErrorMessage = Self.localizedLUTError(error)
+            }
+        }
+
+        private static func localizedLUTError(_ error: Error) -> String {
+            guard let error = error as? CustomLUTStoreError else { return error.localizedDescription }
+            switch error {
+            case .invalidFileName:
+                return String(localized: "The LUT file name is not valid.", bundle: .module)
+            case .unreadable:
+                return String(localized: "The .cube file could not be read.", bundle: .module)
+            case .deletionFailed(let name):
+                return String(localized: "The LUT “\(name)” could not be deleted.", bundle: .module)
             }
         }
     }
@@ -637,11 +649,26 @@
         }
 
         private func officialCaption(livePhoto: Bool, copy: LUTPickerCopy) -> String {
-            if livePhoto { return LUTPickerCopy.photoRec709Caption }
+            if livePhoto { return CameraControlsLocalization.text(LUTPickerCopy.photoRec709Caption) }
             if lutSelection == .officialAuto || lutSelection == .auto {
-                return LUTResolver.autoCaption(source: resolvedSource())
+                return Self.localizedLookCaption(resolvedSource())
             }
             return lutSelection.isOfficial ? copy.officialLockedCaption : copy.officialCaption
+        }
+
+        private static func localizedLookCaption(_ source: LUTSource) -> String {
+            if source.usesOfficialCaption {
+                return String(localized: "Applying official \(source.title)", bundle: .module)
+            }
+            switch source {
+            case .off:
+                return String(localized: "No matching look for this color / camera", bundle: .module)
+            case .creative, .custom:
+                let label = CameraControlsLocalization.text(source.title)
+                return String(localized: "Applying \(label)", bundle: .module)
+            default:
+                return String(localized: "Applying \(source.title)", bundle: .module)
+            }
         }
 
         private func importCustomCube(from url: URL) throws {
@@ -657,7 +684,7 @@
 
     extension LUTSelection {
         fileprivate var pickerEntry: LUTPickerLibrary.Entry {
-            LUTPickerLibrary.Entry(id: rawValue, title: title)
+            LUTPickerLibrary.Entry(id: rawValue, title: CameraControlsLocalization.text(title))
         }
     }
 

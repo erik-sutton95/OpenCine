@@ -786,6 +786,8 @@ let FieldMonitorLayout.telemetry: MonitorRect
 let FieldMonitorLayout.values: MonitorRect
 let FieldMonitorLayout.viewport: MonitorRect
 let FieldMonitorLayout.zoom: MonitorRect
+let LiveStreamPillState.elapsedSeconds: Swift.Int
+let LiveStreamPillState.phase: LiveStreamPhase
 let MonitorAssistPaletteLayout.cellHeight: Swift.Double
 let MonitorAssistPaletteLayout.cellWidth: Swift.Double
 let MonitorAssistPaletteLayout.columns: Swift.Int

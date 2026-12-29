@@ -600,9 +600,7 @@
                         .font(MonitorTheme.font(11.5, weight: .semibold)).foregroundStyle(
                             MonitorTheme.text)
                     Text(CaptureLists.focusHelp(selected))
-                        .font(MonitorTheme.font(9.5)).lineSpacing(2).foregroundStyle(
-                            MonitorTheme.faint
-                        )
+                        .font(MonitorTheme.font(10.5)).lineSpacing(2).foregroundStyle(MonitorTheme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -631,7 +629,7 @@
                 Text("Audio controls unavailable", bundle: .module).foregroundStyle(MonitorTheme.faint)
             }
             if let audioRefusal {
-                Text(audioRefusal).font(MonitorTheme.font(10)).foregroundStyle(MonitorTheme.faint)
+                Text(CameraControlsLocalization.text(audioRefusal)).font(MonitorTheme.font(10)).foregroundStyle(MonitorTheme.faint)
             }
         }
 
@@ -738,6 +736,7 @@
             if sheet == .resolution, isPhoto {
                 return localized("Photo")
             }
+            if sheet == .focus { return CaptureLists.focusSubtitle(host.focusOptions) }
             return sheet.subtitle
         }
 
@@ -1471,6 +1470,11 @@
             FocusOption.resolve(mode: status.focusMode, track: status.focusTrack)
         }
 
+        static func focusSubtitle(_ options: [FocusOption]) -> String {
+            guard (1...3).contains(options.count) else { return CaptureSheet.focus.subtitle }
+            return options.map { focusTitle($0) }.joined(separator: " · ")
+        }
+
         public static func focusTitle(_ option: FocusOption?) -> String {
             switch option {
             case .single: localized("Single autofocus")
@@ -1489,7 +1493,7 @@
             case .productShowcase: localized("Prioritize a product presented close to the camera.")
             case .subjectLock: localized("Keep focus on the selected subject as it moves through frame.")
             case .registeredPriority:
-                "Give a subject registered on the camera priority when focusing."
+                localized("Give a subject registered on the camera priority when focusing.")
             case nil: localized("Choose a focus mode supported by the connected camera.")
             }
         }

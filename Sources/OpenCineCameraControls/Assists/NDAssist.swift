@@ -19,9 +19,9 @@
         public static let noneLabel = "\u{2014}"
         public static let notationTitle = localized("Units")
         public static let notationHelp =
-            "Stops vs middle gray, filter factor (ND16 / ND32 / ND64), or optical density (ND 0.3 = 1 stop)."
+            MonitorLocalization.text("Stops vs middle gray, filter factor (ND16 / ND32 / ND64), or optical density (ND 0.3 = 1 stop).")
         public static let helpCopy =
-            "Meters the live picture against middle gray and suggests a screw-on ND (stops and ND number) to balance it. The app cannot set a filter."
+            MonitorLocalization.text("Meters the live picture against middle gray and suggests a screw-on ND (stops and ND number) to balance it. The app cannot set a filter.")
         public static var notationOptions: [String] {
             MonitorNDFilterNotation.allCases.map(\.editorLabel)
         }

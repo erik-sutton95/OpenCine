@@ -91,6 +91,7 @@ public struct MonitorOperatorPlaybackScreen<Payload: Sendable, Look: Sendable,
         if values.transferRate == nil {
             values.transferRate = model.library.transferRates.rate(record.asset.id)?.label
         }
+        values.transferRate = OpenCineAppKitLocalization.transferRate(values.transferRate)
         return values
     }
     public var body: some View {
@@ -320,7 +321,7 @@ public struct MonitorOperatorPlaybackScreen<Payload: Sendable, Look: Sendable,
             seconds: player.metadata.duration ?? asset.durationSeconds ?? 0) {
             metadata.append(.init(localized("Bit rate"), rate))
         }
-        if let label = values.sourceLabel { metadata.append(.init(localized("Availability"), label)) }
+        if let label = values.sourceLabel { metadata.append(.init(localized("Availability"), MonitorPlaybackSourceCopy.localized(label))) }
         metadata.append(contentsOf: values.metadata.map { .init($0.title, $0.value) })
         return .init(item: player.token, title: asset.filename, subtitle: subtitle, source: values.sourceLabel,
             metadata: metadata, aspect: Double(rect.width / max(1, rect.height)),

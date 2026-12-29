@@ -3,6 +3,13 @@ import MonitorPresentation
 import OpenCineMedia
 import SwiftUI
 
+extension MonitorLocalization {
+    package static func splitPosition(_ boundary: Double, vertical: Bool) -> String {
+        let percent = Int((MonitorSplitComparison.clamped(boundary) * 100).rounded())
+        return vertical ? localized("\(percent) percent from the left") : localized("\(percent) percent from the top")
+    }
+}
+
 public typealias MonitorGuideFamily = MonitorPresentation.MonitorGuideFamily
 public typealias MonitorGuideAspect = MonitorPresentation.MonitorGuideAspect
 public typealias MonitorGuideMaskPolicy = MonitorPresentation.MonitorGuideMaskPolicy
@@ -210,7 +217,7 @@ public struct MonitorFeedComparisonMarks: View {
                 .onEnded { _ in onBoundaryEnded?() })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(localized("LUT split divider"))
-            .accessibilityValue(MonitorSplitComparison.spokenValue(boundary, vertical: vertical))
+            .accessibilityValue(MonitorLocalization.splitPosition(boundary, vertical: vertical))
             .accessibilityIdentifier("monitor.lut.divider")
             .accessibilityAdjustableAction { direction in
                 switch direction {

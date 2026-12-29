@@ -17,13 +17,13 @@
     public enum PeakingAssist {
         /// Reference monitor `peakingRows` Sensitivity help.
         public static let sensitivityHelp =
-            "Higher sensitivity catches finer edges but can get noisy on detailed scenes."
+            String(localized: "Higher sensitivity catches finer edges but can get noisy on detailed scenes.", bundle: .module)
         /// Reference monitor `peakingRows` Color help.
         public static let colorHelp =
-            "Choose the edge color that stays readable over your typical scene."
+            String(localized: "Choose the edge color that stays readable over your typical scene.", bundle: .module)
         /// Mono background help.
         public static let monoBackgroundHelp =
-            "Shows the picture in black and white while peaking is on, so the edges stand out. The LUT stays selected."
+            localized("Shows the picture in black and white while peaking is on, so the edges stand out. The LUT stays selected.")
 
         public typealias Color = MonitorPeakingColor
         public typealias Sensitivity = MonitorPeakingSense

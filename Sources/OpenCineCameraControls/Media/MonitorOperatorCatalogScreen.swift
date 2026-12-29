@@ -192,7 +192,7 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
                     MonitorMediaDeletionOverlay(progress: progress, detail: deletionDetail?(progress))
                 }
                 if let notice = gallery.notice {
-                    VStack { Spacer(); Text(notice).font(MonitorTheme.font(13, weight: .medium))
+                    VStack { Spacer(); Text(CameraControlsLocalization.text(notice)).font(MonitorTheme.font(13, weight: .medium))
                         .foregroundStyle(MonitorTheme.text).padding(.horizontal, 14).padding(.vertical, 9)
                         .liquidGlass(in: Capsule()).padding(.bottom, max(safeArea.bottom + 24, 24))
                     }.frame(maxWidth: .infinity, maxHeight: .infinity).allowsHitTesting(false)
@@ -210,7 +210,7 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
             if presentation?.retainsVisibleSelection == true { gallery.retainSelection(admitted: snapshot) }
         }
         .onChange(of: sourceAvailable, initial: true) { _, live in if managesVisibility { library.visibility = live ? .allRecords : .cachedOnly } }
-        .confirmationDialog(gallery.deletionMessage ?? localized("Delete \(String(gallery.deleteCount)) items from the camera?"),
+        .confirmationDialog(gallery.deletionMessage ?? localized("Delete \(gallery.deleteCount) items from the camera?"),
             isPresented: Binding(get: { gallery.confirmationPresented }, set: { if !$0 { gallery.cancelDelete(admitted: deleteID) } }),
             titleVisibility: .visible) {
                 Button(localized("Delete"), role: .destructive) { gallery.confirmDelete(admitted: deleteID) }
@@ -254,7 +254,7 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
         let showsRate = (presentation?.layout ?? library.layout) == .list
             || (presentation?.thumbnailSize ?? library.thumbnailSize) != .small
         let rate = showsRate
-            ? (reported.transferRate ?? library.transferRates.rate(record.asset.id))?.label : nil
+            ? OpenCineAppKitLocalization.transferRate((reported.transferRate ?? library.transferRates.rate(record.asset.id))?.label) : nil
         if let value = cell?(record, .init(list: (presentation?.layout ?? library.layout) == .list,
             selecting: library.selecting, duration: gallery.resolvedDurations[record.asset.id],
             selected: library.selectedIDs.contains(record.asset.id))) {
@@ -265,7 +265,7 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
                 burstCount: library.selecting ? nil : value.burstCount,
                 mediaBadge: library.selecting ? nil : value.mediaBadge,
                 completionBadge: library.selecting ? nil : value.completionBadge, transferCaption: value.transferCaption,
-                transferRate: showsRate ? (value.transferRate ?? rate) : nil)
+                transferRate: showsRate ? (OpenCineAppKitLocalization.transferRate(value.transferRate) ?? rate) : nil)
         }
         return .init(id: record.asset.id.rawValue, filename: record.asset.filename,
             metadata: metadata, format: reported.resolution ?? "", color: reported.colorLabel ?? "",
@@ -357,16 +357,21 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
         VStack(spacing: 12) {
             if library.fetching { ProgressView().controlSize(.large).tint(MonitorTheme.muted) }
             else { MonitorIcon.film.frame(width: 40, height: 40).foregroundStyle(MonitorTheme.faint) }
-            Text(MonitorMediaGalleryCopy.emptyTitle(fetching: library.fetching, sourceAvailable: sourceAvailable,
-                hasRecords: !library.records.isEmpty,
-                activeFilterCount: presentation?.activeFilterCount ?? library.activeFilterCount))
+            Text(CameraControlsLocalization.text(MonitorMediaGalleryCopy.emptyTitle(
+                fetching: library.fetching, sourceAvailable: sourceAvailable, hasRecords: !library.records.isEmpty,
+                activeFilterCount: presentation?.activeFilterCount ?? library.activeFilterCount)))
                 .font(MonitorTheme.font(15, weight: .medium)).foregroundStyle(MonitorTheme.muted)
-            Text(library.fetching ? (library.fetchedCount == 0 ? localized("Querying card storage…")
-                : localized("\(library.fetchedCount) clip\(library.fetchedCount == 1 ? "" : "s") found so far"))
-                : library.note ?? emptySubtitle)
+            Text(library.fetching ? listingStatus : CameraControlsLocalization.text(library.note ?? emptySubtitle))
                 .font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.faint)
                 .multilineTextAlignment(.center).padding(.horizontal, 24)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    private var listingStatus: String {
+        switch library.fetchedCount {
+        case 0: CameraControlsLocalization.text("Querying card storage…")
+        case 1: CameraControlsLocalization.text("1 clip found so far")
+        default: String(localized: "\(library.fetchedCount) clips found so far", bundle: .module)
+        }
     }
     private var emptySubtitle: String {
         let tab: String
@@ -429,7 +434,7 @@ private struct MonitorOperatorCachingHeader<Payload: Sendable>: View {
     let rates: MonitorTransferRates<MediaAssetID>
     var body: some View {
         if !hidden, active?() ?? true, let (record, reported) = caching, let progress = reported.progress {
-            let rate = (reported.transferRate ?? rates.rate(record.asset.id))?.label
+            let rate = OpenCineAppKitLocalization.transferRate((reported.transferRate ?? rates.rate(record.asset.id))?.label)
             let caption = MediaTransferRate.caption(fraction: progress, rate: rate) ?? ""
             HStack(spacing: 10) {
                 ProgressView(value: progress).tint(MonitorTheme.accent).frame(maxWidth: 120)
@@ -461,10 +466,11 @@ private struct MonitorMediaCalendarSheet: View {
         _date = State(initialValue: min(max(key.flatMap { MediaLibraryQuery.date(fromKey: $0) } ?? Date(), range.lowerBound), range.upperBound))
     }
     var body: some View {
+        let title = CameraControlsLocalization.text(request.bound.title)
         NavigationStack {
-            DatePicker(request.bound.title, selection: $date, in: range, displayedComponents: .date)
+            DatePicker(title, selection: $date, in: range, displayedComponents: .date)
                 .datePickerStyle(.graphical).environment(\.calendar, MediaLibraryQuery.filenameCalendar())
-                .tint(MonitorTheme.accent).padding(.horizontal, 8).navigationTitle(request.bound.title)
+                .tint(MonitorTheme.accent).padding(.horizontal, 8).navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline).toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(localized("Clear")) { commit(nil); dismiss() } }
                     ToolbarItem(placement: .confirmationAction) { Button(localized("Done")) { commit(MediaLibraryQuery.dateKey(from: date)); dismiss() } }

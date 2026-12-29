@@ -187,21 +187,31 @@
             }
         }
 
+        private var categoryTitle: String {
+            switch category {
+            case "all": localized("All")
+            case "videos": localized("Videos")
+            case "photos": localized("Photos")
+            case "favorites": localized("Favorites")
+            default: categories.first { $0.id == category }?.title ?? category
+            }
+        }
+
         private var headerCaption: some View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     if refreshing {
                         ProgressView().controlSize(.mini).tint(MonitorTheme.accent)
                     }
-                    Text("\(ids.count) items · \(category.lowercased())", bundle: .module)
+                    Text("\(ids.count) items · \(categoryTitle)", bundle: .module)
                         .font(MonitorTheme.font(10.5, weight: .semibold))
                         .foregroundStyle(MonitorTheme.text)
                 }
                 // The source's hint wins: offline it says only cached clips are shown.
                 Text(
-                    hint
+                    MonitorLocalization.text(hint
                         ?? (selecting
-                            ? MonitorMediaGalleryCopy.selectingHint : MonitorMediaGalleryCopy.browseHint)
+                            ? MonitorMediaGalleryCopy.selectingHint : MonitorMediaGalleryCopy.browseHint))
                 )
                 .font(MonitorTheme.font(9)).foregroundStyle(MonitorTheme.faint).lineLimit(2)
             }
@@ -210,9 +220,11 @@
 
         private var toolbar: some View {
             HStack(spacing: 6) {
-                chip(localized("Sort"), icon: .arrowUpDown, text: sortTitle) {
+                chip(localized("Sort"), icon: .arrowUpDown, text: MonitorLocalization.text(sortTitle)) {
                     action(.cycleSort)
                 }
+                .accessibilityValue(MonitorLocalization.text(sortTitle))
+                .accessibilityIdentifier("monitor.media.sort")
                 filters
             }
         }
@@ -363,7 +375,7 @@
                     active ? MonitorTheme.accent.opacity(0.18) : Color.white.opacity(0.04),
                     in: RoundedRectangle(cornerRadius: 9))
             }
-            .buttonStyle(MonitorButtonStyle()).accessibilityLabel(label)
+            .buttonStyle(MonitorButtonStyle()).accessibilityLabel(MonitorLocalization.text(label))
         }
     }
 
@@ -430,11 +442,11 @@
 
         private func actions(_ selected: [MonitorMediaPermissions]) -> some View {
             HStack(spacing: 3) {
-                MonitorMediaCatalogChip(label: localized("Select all"), icon: .circleCheck, text: "All") {
+                MonitorMediaCatalogChip(label: localized("Select all"), icon: .circleCheck, text: String(localized: "media.selection.all", defaultValue: "All", bundle: .module)) {
                     action(.selectAll)
                 }
                 MonitorMediaCatalogChip(
-                    label: localized("Share selected"), icon: .share, text: "Share", active: true
+                    label: localized("Share selected"), icon: .share, text: String(localized: "share.delivery.title", defaultValue: "Share", bundle: .module), active: true
                 ) {
                     action(.shareSelection)
                 }
@@ -445,6 +457,7 @@
                     action(.deleteSelection)
                 }
                 .disabled(!Self.allows(.delete, in: selected))
+                .accessibilityIdentifier("monitor.media.selection.delete")
             }
         }
 

@@ -54,8 +54,9 @@ public struct MonitorSettingsHelpBadge: View {
         .buttonStyle(MonitorSettingsButtonStyle())
         .accessibilityLabel(localized("Help"))
         .popover(isPresented: $showing) {
-            Text(text).font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.text)
+            Text(MonitorLocalization.text(text)).font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.text)
                 .padding(12).frame(width: 248).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("monitor.settings.help.body")
                 .presentationCompactAdaptation(.popover)
         }
     }
@@ -95,7 +96,7 @@ public struct MonitorSettingsInlineRow<Trailing: View>: View {
                 }
             }
             if inspectorHelp == true, let help, !help.isEmpty {
-                Text(help).font(MonitorTheme.font(10)).foregroundStyle(MonitorTheme.muted)
+                Text(MonitorLocalization.text(help)).font(MonitorTheme.font(10)).foregroundStyle(MonitorTheme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true).padding(.bottom, 10)
             }
@@ -110,11 +111,14 @@ public struct MonitorSettingsInlineRow<Trailing: View>: View {
     }
     private var labelRow: some View {
         HStack(spacing: 6) {
-            Text(title).font(MonitorTheme.font(CGFloat(MonitorSettingsCardMetrics.rowTitlePointSize), weight: .semibold))
+            Text(MonitorLocalization.text(title)).font(MonitorTheme.font(CGFloat(MonitorSettingsCardMetrics.rowTitlePointSize), weight: .semibold))
                 .foregroundStyle(MonitorTheme.text).lineLimit(stacked ? 2 : 1)
                 .fixedSize(horizontal: !stacked, vertical: true).layoutPriority(1)
                 .accessibilityIdentifier("monitor.settings.row.title")
-            if inspectorHelp == nil, let help { MonitorSettingsHelpBadge(text: help) }
+            if inspectorHelp == nil, let help {
+                MonitorSettingsHelpBadge(text: help)
+                    .accessibilityIdentifier("monitor.settings.help.\(title)")
+            }
             if !stacked { Spacer(minLength: 0) }
         }
     }
@@ -124,7 +128,7 @@ public struct MonitorSettingsValueText: View {
     private let value: String
     public init(value: String) { self.value = value }
     public var body: some View {
-        Text(value).font(MonitorTheme.font(12.5, weight: .medium)).monospacedDigit()
+        Text(MonitorLocalization.text(value)).font(MonitorTheme.font(12.5, weight: .medium)).monospacedDigit()
             .foregroundStyle(MonitorTheme.muted).lineLimit(1).minimumScaleFactor(0.7)
     }
 }
@@ -166,7 +170,8 @@ public struct MonitorSettingsSwitchInlineRow: View {
             Button { feedback(); action() } label: { MonitorSettingsSwitchGraphic(isOn: isOn) }
                 .buttonStyle(MonitorSettingsButtonStyle())
                 .accessibilityIdentifier(identifier ?? "")
-                .accessibilityLabel(title).accessibilityValue(isOn ? localized("On") : localized("Off"))
+                .accessibilityLabel(MonitorLocalization.text(title))
+                .accessibilityValue(isOn ? localized("On") : localized("Off"))
         }
     }
 }
@@ -204,7 +209,7 @@ public struct MonitorSettingsRowCard<Content: View>: View {
         VStack(alignment: .leading, spacing: CGFloat(MonitorSettingsCardMetrics.titleContentGap)) {
             if let title {
                 HStack(alignment: .center, spacing: 8) {
-                    Text(title).font(MonitorTheme.font(CGFloat(MonitorSettingsCardMetrics.titlePointSize), weight: .semibold))
+                    Text(MonitorLocalization.text(title)).font(MonitorTheme.font(CGFloat(MonitorSettingsCardMetrics.titlePointSize), weight: .semibold))
                         .foregroundStyle(MonitorTheme.text).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("monitor.settings.card.title")
                     Spacer(minLength: 0)

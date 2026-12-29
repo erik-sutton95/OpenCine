@@ -197,6 +197,13 @@ public enum LUTSource: Equatable, Sendable {
     case file(String)
     case off
 
+    package var usesOfficialCaption: Bool {
+        switch self {
+        case .dji, .iLogRec709: true
+        default: false
+        }
+    }
+
     public var title: String {
         switch self {
         case .official(let lut): lut.title

@@ -2,490 +2,1529 @@
   "sourceLanguage" : "en",
   "strings" : {
     " Approve on the camera if asked." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果相机弹出提示，请在机身屏幕上确认。"
+          }
+        }
+      }
     },
     "%@ cameras found" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找到 %@ 台相机"
+          }
+        }
+      }
     },
     "%@ is not available in this mode." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前模式下无法使用 %@。"
+          }
+        }
+      }
     },
     "%@ is not available right now." : {
-
-    },
-    "%@ is unavailable." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法使用 %@。"
+          }
+        }
+      }
     },
     "%@ skipped" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已跳过 %@"
+          }
+        }
+      }
     },
     "%@ · nearby" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 附近"
+          }
+        }
+      }
     },
     "%@%%" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@%%"
+          }
+        }
+      }
     },
-    "%@K" : {
-
-    },
+    "%@K" : {},
     "%@s" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 秒"
+          }
+        }
+      }
     },
     "1 camera found" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找到 1 台相机"
+          }
+        }
+      }
     },
     "A camera is busy." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有相机正忙，请稍后再试。"
+          }
+        }
+      }
     },
     "A camera is not connected." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有相机尚未连接。"
+          }
+        }
+      }
     },
     "A camera is not in a video mode." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有相机未切换到录像模式。"
+          }
+        }
+      }
     },
     "A report is already waiting to send." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已有一份报告等待发送。"
+          }
+        }
+      }
     },
     "AUDIO" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频电平"
+          }
+        }
+      }
     },
     "Add camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加相机"
+          }
+        }
+      }
     },
     "Add photos or screenshots" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加照片或截图"
+          }
+        }
+      }
     },
     "Add setup" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加连接方式"
+          }
+        }
+      }
     },
     "Allow Location for this module in System Settings to show the Mac’s Wi-Fi." : {
-
-    },
-    "Allow microphone access in Settings to use voice control." : {
-
-    },
-    "Already at the first preset." : {
-
-    },
-    "Already at the last preset." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“系统设置”中允许此模块访问位置，即可显示这台 Mac 当前连接的 Wi-Fi 名称。"
+          }
+        }
+      }
     },
     "Aperture" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "光圈"
+          }
+        }
+      }
     },
     "App and device versions, connection events and errors. No footage, screenshots or GPS location." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含 App 和设备的版本信息、连接记录及错误信息，不含视频、截图或 GPS 位置。"
+          }
+        }
+      }
     },
     "Audio" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频"
+          }
+        }
+      }
     },
     "Audio meters on all cameras" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有机位显示音频电平表"
+          }
+        }
+      }
     },
     "Auto" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动"
+          }
+        }
+      }
     },
     "Auto %@" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动 %@"
+          }
+        }
+      }
+    },
+    "Automatic discovery needs a shared IPv4 network with at most 1,022 device addresses." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动搜索相机时，本机和相机须在同一 IPv4 网络内，且该网络的可用设备地址不能超过 1,022 个。"
+          }
+        }
+      }
     },
     "Batteries" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电池电量"
+          }
+        }
+      }
     },
     "Best" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最佳"
+          }
+        }
+      }
     },
     "Bluetooth link" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙连接"
+          }
+        }
+      }
     },
     "CAMERA" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机"
+          }
+        }
+      }
     },
     "CHECK" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请检查"
+          }
+        }
+      }
     },
     "CONNECTING" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接"
+          }
+        }
+      }
     },
     "Caching from camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在缓存相机素材"
+          }
+        }
+      }
     },
     "Caching from camera · %@" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在缓存相机素材 · %@"
+          }
+        }
+      }
     },
     "Caching from camera…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在缓存相机素材…"
+          }
+        }
+      }
     },
     "Camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机"
+          }
+        }
+      }
     },
     "Camera %@ audio" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "机位 %@ 的音频"
+          }
+        }
+      }
     },
     "Camera %@ options" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机 %@ 选项"
+          }
+        }
+      }
     },
     "Camera Values" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍摄参数"
+          }
+        }
+      }
     },
     "Camera Values Size" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍摄参数字号"
+          }
+        }
+      }
     },
     "Camera Wi-Fi" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机 Wi-Fi"
+          }
+        }
+      }
+    },
+    "Camera Wi-Fi could not be restored. Keep it powered on and close Multiview to retry." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能恢复相机热点。请保持相机开机，再次退出多机位以重试。"
+          }
+        }
+      }
     },
     "Camera battery" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机电量"
+          }
+        }
+      }
     },
     "Camera battery unavailable" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法获取相机电量"
+          }
+        }
+      }
     },
     "Camera connected" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机已连接"
+          }
+        }
+      }
+    },
+    "Camera discovery returned an unavailable address. Tap Reconnect to search again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找到的相机地址不可用。轻点“重新连接”可再次搜索。"
+          }
+        }
+      }
     },
     "Camera is not nearby. Check that it is powered on." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附近找不到相机，请确认相机已开机。"
+          }
+        }
+      }
     },
     "Camera presets" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机预设"
+          }
+        }
+      }
     },
     "Camera settings" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机设置"
+          }
+        }
+      }
     },
     "Cameras" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机"
+          }
+        }
+      }
     },
     "Cameras already on %@ appear here." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已加入“%@”的相机会显示在这里。"
+          }
+        }
+      }
     },
     "Cameras on this phone’s network appear here." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与本机处于同一网络的相机会显示在这里。"
+          }
+        }
+      }
     },
     "Cancel" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        }
+      }
     },
     "Cancelled." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消。"
+          }
+        }
+      }
     },
     "Cellular only" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅蜂窝网络"
+          }
+        }
+      }
     },
     "Center stage" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主画面布局"
+          }
+        }
+      }
     },
     "Change display mode" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换显示模式"
+          }
+        }
+      }
     },
     "Check the connection" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查连接"
+          }
+        }
+      }
     },
     "Check the network name and password." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请检查网络名称和密码。"
+          }
+        }
+      }
     },
     "Choose the camera that matches your screen" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择与相机屏幕上显示的名称一致的设备"
+          }
+        }
+      }
     },
     "Choose up to 3 images you have permission to share. Location metadata is removed. Images are sent only with this report." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多可选 3 张你有权分享的图片。发送前会移除图片中的位置信息。所选图片仅随本次报告发送。"
+          }
+        }
+      }
     },
     "Clean" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "纯净画面"
+          }
+        }
+      }
     },
     "Close" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        }
+      }
     },
     "Close Multiview" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出多机位"
+          }
+        }
+      }
     },
     "Close Multiview? Recording continues." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出多机位？正在录制的相机会继续录制。"
+          }
+        }
+      }
     },
     "Close monitoring" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭监看"
+          }
+        }
+      }
     },
     "Closing Multiview…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在退出多机位…"
+          }
+        }
+      }
     },
     "Codec" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编码格式"
+          }
+        }
+      }
     },
     "Color" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色彩"
+          }
+        }
+      }
     },
     "Command" : {
-
-    },
-    "Command unavailable in the current camera state." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指令"
+          }
+        }
+      }
     },
     "Configure LUT" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置 LUT"
+          }
+        }
+      }
     },
     "Configure guides" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置构图辅助线"
+          }
+        }
+      }
     },
     "Connect" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接"
+          }
+        }
+      }
     },
     "Connect a camera to save or recall its presets." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接相机后即可保存或调用预设。"
+          }
+        }
+      }
     },
     "Connect over %@ instead" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改用“%@”连接"
+          }
+        }
+      }
     },
     "Connect the camera to use its controls." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先连接相机"
+          }
+        }
+      }
     },
     "Connect your cameras" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接相机"
+          }
+        }
+      }
     },
     "Connecting normal preview" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接标准预览画面…"
+          }
+        }
+      }
     },
     "Connecting · approve on camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接，请在相机上确认"
+          }
+        }
+      }
     },
     "Connecting…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接…"
+          }
+        }
+      }
     },
     "Continue" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续"
+          }
+        }
+      }
     },
     "Controls unavailable" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法控制相机"
+          }
+        }
+      }
     },
     "Convert log, Bake LUT, AirDrop, Files" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可转换 Log、套用 LUT，再通过“隔空投送”分享或保存到“文件”"
+          }
+        }
+      }
     },
     "Could not connect" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接失败"
+          }
+        }
+      }
     },
     "Could not connect preview" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法获取预览画面"
+          }
+        }
+      }
+    },
+    "Could not find this camera on the shared Wi-Fi. Check that both devices use the same network and that client isolation is off, then tap Reconnect." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在共享 Wi-Fi 上找不到这台相机。请确认本机和相机连的是同一个网络，并关闭路由器的“客户端隔离”，再轻点“重新连接”。"
+          }
+        }
+      }
     },
     "Could not open that clip." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开该片段。"
+          }
+        }
+      }
     },
     "Could not restore preview. Tap Reconnect to try again." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览未能恢复，请轻点“重新连接”重试。"
+          }
+        }
+      }
     },
     "Could not save camera Wi-Fi cleanup. Try again." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存相机 Wi-Fi 恢复信息，请重试。"
+          }
+        }
+      }
     },
     "Couldn't open this image. Please choose another photo or screenshot." : {
-
-    },
-    "Couldn’t download the English speech model. Connect to the internet and try again." : {
-
-    },
-    "Couldn’t start the microphone. Check your audio input and try again." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开这张图片，请换一张照片或截图。"
+          }
+        }
+      }
     },
     "DISP" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示"
+          }
+        }
+      }
     },
     "DISP 1 · Live" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示模式 1 · 实时监看"
+          }
+        }
+      }
     },
     "DISP 2 · Clean" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示模式 2 · 纯净画面"
+          }
+        }
+      }
     },
     "DISP 3 · Command" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示模式 3 · 相机控制"
+          }
+        }
+      }
     },
     "Describe what you were doing and what went wrong. Please don’t include passwords or other sensitive information." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请描述你当时的操作和遇到的问题。请勿填写密码或其他敏感信息。"
+          }
+        }
+      }
     },
     "Disable Auto LUT" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭自动 LUT"
+          }
+        }
+      }
     },
     "Dismiss camera panel" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭相机面板"
+          }
+        }
+      }
     },
     "Dismiss frame guides" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭构图辅助线面板"
+          }
+        }
+      }
     },
     "Dismiss layouts" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭布局面板"
+          }
+        }
+      }
     },
     "Done" : {
-
-    },
-    "Downloading the English speech model…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
+          }
+        }
+      }
     },
     "Dual base ISO shows inside this tile." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "双原生 ISO 会显示在此处。"
+          }
+        }
+      }
     },
     "EV" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EV"
+          }
+        }
+      }
     },
-    "EV %@" : {
-
-    },
+    "EV %@" : {},
     "Each camera will join %@." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有相机都将连接到“%@”。"
+          }
+        }
+      }
     },
     "Edit setup" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑连接方式"
+          }
+        }
+      }
     },
     "Email address" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电子邮箱"
+          }
+        }
+      }
     },
     "Enable Auto LUT" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启自动 LUT"
+          }
+        }
+      }
     },
     "Enable automatic reports" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启自动报告"
+          }
+        }
+      }
     },
     "End date" : {
-
-    },
-    "English speech recognition is unavailable on this device." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结束日期"
+          }
+        }
+      }
     },
     "Exporting" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在导出"
+          }
+        }
+      }
     },
     "Exposure Compensation" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曝光补偿"
+          }
+        }
+      }
     },
     "FALSE" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伪色"
+          }
+        }
+      }
     },
     "FILL" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填满"
+          }
+        }
+      }
     },
     "FIT" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适配"
+          }
+        }
+      }
     },
     "FOCUS" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对焦"
+          }
+        }
+      }
     },
     "FPS" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帧率"
+          }
+        }
+      }
     },
     "Face Box" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人脸追踪框"
+          }
+        }
+      }
     },
     "False color on all cameras" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在所有机位上显示伪色"
+          }
+        }
+      }
     },
     "Fill" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填满窗口"
+          }
+        }
+      }
     },
     "Fill frame with feed" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放大画面以填满窗口"
+          }
+        }
+      }
     },
     "Find your camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找相机"
+          }
+        }
+      }
     },
     "Fit" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完整显示"
+          }
+        }
+      }
     },
     "Fit feed in frame" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完整显示画面"
+          }
+        }
+      }
     },
     "Focus" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对焦"
+          }
+        }
+      }
     },
     "Focus Panel" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对焦面板"
+          }
+        }
+      }
     },
     "Format" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制格式"
+          }
+        }
+      }
     },
     "Frame guides on all cameras" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在所有机位上显示构图辅助线"
+          }
+        }
+      }
     },
     "GUIDES" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "参考线"
+          }
+        }
+      }
     },
     "Gimbal Stick" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "云台摇杆"
+          }
+        }
+      }
     },
-    "HDMI" : {
-
-    },
-    "HH:MM:SS:FF" : {
-
-    },
+    "HDMI" : {},
+    "HH:MM:SS:FF" : {},
     "HOLD" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复中"
+          }
+        }
+      }
     },
     "Help improve %@" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帮助改进 %@"
+          }
+        }
+      }
     },
     "Hidden readouts leave the capture strip; the camera keeps its settings." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏参数只影响拍摄栏的显示，不会改变相机设置。"
+          }
+        }
+      }
     },
     "Hotspot" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人热点"
+          }
+        }
+      }
     },
     "How should this camera connect?" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择相机的连接方式"
+          }
+        }
+      }
     },
     "How will your cameras connect?" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如何连接相机？"
+          }
+        }
+      }
     },
     "IN USE" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用中"
+          }
+        }
+      }
     },
     "IRIS" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "光圈"
+          }
+        }
+      }
     },
     "ISO" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ISO"
+          }
+        }
+      }
     },
-    "ISO %@" : {
-
-    },
+    "ISO %@" : {},
     "Image Area" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影像区域"
+          }
+        }
+      }
     },
     "In use by another device" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他设备正在使用"
+          }
+        }
+      }
     },
     "Include an address if you'd like us to contact you." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如需我们回复，请留下电子邮箱。"
+          }
+        }
+      }
     },
     "Include technical details" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含技术信息"
+          }
+        }
+      }
     },
     "JOINING" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在加入"
+          }
+        }
+      }
     },
     "Jam %@ cameras" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为 %@ 台相机同步时间码"
+          }
+        }
+      }
     },
     "Jam 1 camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为 1 台相机同步时间码"
+          }
+        }
+      }
     },
     "Jamming…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在同步时间码…"
+          }
+        }
+      }
     },
     "Join the shared Wi-Fi network on this device first." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先将本机连接到共享 Wi-Fi。"
+          }
+        }
+      }
     },
     "Keep the app open with internet access after leaving camera Wi-Fi. Unsent reports expire after 7 days." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "断开相机 Wi-Fi 后，请保持 App 打开并连接互联网。未发送的报告将在 7 天后过期。"
+          }
+        }
+      }
     },
     "Kelvin and tint show inside this tile." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此处显示色温和色调。"
+          }
+        }
+      }
     },
     "LAST USED" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次使用"
+          }
+        }
+      }
     },
     "LAYOUT" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "布局"
+          }
+        }
+      }
     },
     "LUT" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT"
+          }
+        }
+      }
     },
     "Layout" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "布局"
+          }
+        }
+      }
     },
     "Leave it empty only for an open network." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有无需密码的开放网络才可以留空。"
+          }
+        }
+      }
     },
     "Left %@ dBFS, right %@ dBFS" : {
       "localizations" : {
@@ -494,317 +1533,945 @@
             "state" : "new",
             "value" : "Left %1$@ dBFS, right %2$@ dBFS"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左声道 %@ dBFS，右声道 %@ dBFS"
+          }
         }
       }
     },
-    "Listening" : {
-
-    },
-    "Listening for Camera commands" : {
-
-    },
     "Live" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时画面"
+          }
+        }
+      }
     },
     "Live picture" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时画面"
+          }
+        }
+      }
     },
     "Live · Video mode" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时取景 · 录像模式"
+          }
+        }
+      }
     },
     "Lock Button" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁定按钮"
+          }
+        }
+      }
     },
     "Locked while recording" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制期间无法更改此设置"
+          }
+        }
+      }
     },
     "Looking for cameras" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在查找附近的相机"
+          }
+        }
+      }
     },
     "Looking for nearby cameras…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在搜索附近的相机…"
+          }
+        }
+      }
     },
-    "MF" : {
-
-    },
+    "MF" : {},
     "Media" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "媒体库"
+          }
+        }
+      }
     },
     "Metering" : {
-
-    },
-    "Microphone input was interrupted." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测光方式"
+          }
+        }
+      }
     },
     "Mode" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模式"
+          }
+        }
+      }
     },
     "Monitor Presets" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "监看预设"
+          }
+        }
+      }
     },
     "Monitoring opens when the picture is ready" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接成功后会自动打开监看画面"
+          }
+        }
+      }
     },
     "Move earlier" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前移"
+          }
+        }
+      }
     },
     "Move later" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后移"
+          }
+        }
+      }
     },
     "Multiview preview is not available for this camera model yet." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该机型暂不支持多机位预览。"
+          }
+        }
+      }
     },
     "Multiview tools" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多机位工具"
+          }
+        }
+      }
     },
     "NEW" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新设备"
+          }
+        }
+      }
     },
     "NOT CONNECTED" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未连接"
+          }
+        }
+      }
     },
     "Nearby · ready to connect" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已发现附近的相机，可以连接"
+          }
+        }
+      }
     },
     "Next" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一步"
+          }
+        }
+      }
     },
     "No Wi-Fi" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未连接 Wi-Fi"
+          }
+        }
+      }
     },
     "No camera ready" : {
-
-    },
-    "No compatible microphone input is available." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无可用机位"
+          }
+        }
+      }
     },
     "No monitor presets yet. Save one to switch the whole setup in one tap." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有监看预设。保存后即可一键切换整套监看设置。"
+          }
+        }
+      }
     },
     "No presets saved for this camera model yet." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个机型还没有保存过预设。"
+          }
+        }
+      }
     },
     "No view assists on" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未启用监看辅助工具"
+          }
+        }
+      }
     },
     "Not found. Power it on to reconnect" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未发现相机，请确认相机已开机后再连接"
+          }
+        }
+      }
     },
     "Not now" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂不"
+          }
+        }
+      }
     },
     "Not set" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未设置"
+          }
+        }
+      }
     },
     "Nothing selected yet" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未选择相机"
+          }
+        }
+      }
     },
     "Nothing to type. Approve it on the camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无需输入配对码，直接在相机上确认即可"
+          }
+        }
+      }
     },
     "Nothing to upload." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有可上传的内容。"
+          }
+        }
+      }
     },
     "OFFLINE" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线"
+          }
+        }
+      }
     },
     "OK" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确定"
+          }
+        }
+      }
     },
     "Off" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        }
+      }
     },
     "On" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启"
+          }
+        }
+      }
     },
     "On %@" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 上"
+          }
+        }
+      }
     },
     "On Wi-Fi" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已连接 Wi-Fi"
+          }
+        }
+      }
     },
     "On iPhone" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在本机上操作"
+          }
+        }
+      }
     },
     "On the camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在相机上操作"
+          }
+        }
+      }
     },
     "On this phone" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在本机上操作"
+          }
+        }
+      }
     },
     "Open Settings" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开系统设置"
+          }
+        }
+      }
     },
     "Open camera options for details and recovery" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开相机选项，查看详情或恢复连接"
+          }
+        }
+      }
     },
     "Opening the video link…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接图传…"
+          }
+        }
+      }
     },
     "Optional crash, error and feed-dropout reports are used only to improve the app's stability and reliability." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你可以选择发送崩溃、错误和画面中断报告。这些报告仅用于改进 App 的稳定性和可靠性。"
+          }
+        }
+      }
     },
     "PAIRED" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已配对"
+          }
+        }
+      }
     },
     "Pair" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对"
+          }
+        }
+      }
     },
     "Pair again" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新配对"
+          }
+        }
+      }
     },
     "Photo Quality" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片质量"
+          }
+        }
+      }
     },
     "Photo Timer" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍照倒计时"
+          }
+        }
+      }
     },
     "Photo readouts" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍照参数"
+          }
+        }
+      }
     },
     "Photos or screenshots (optional)" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片或截图（选传）"
+          }
+        }
+      }
     },
     "Picture Control" : {
-
-    },
-    "Preparing" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "优化校准"
+          }
+        }
+      }
     },
     "Preparing images…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备图片…"
+          }
+        }
+      }
     },
     "Preparing to share" : {
-
-    },
-    "Preparing voice control…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备分享"
+          }
+        }
+      }
     },
     "Preparing…" : {
-
-    },
-    "Preset recall is unavailable." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备…"
+          }
+        }
+      }
     },
     "REC" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制中"
+          }
+        }
+      }
     },
     "Readouts and Layout" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "参数显示与布局"
+          }
+        }
+      }
     },
     "Ready" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已就绪"
+          }
+        }
+      }
     },
     "Ready to pair" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可配对"
+          }
+        }
+      }
     },
     "Rec Run counts only while recording. Free Run counts all the time." : {
-
-    },
-    "Recall preset" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rec Run 仅在录制期间计时，Free Run 则持续计时。"
+          }
+        }
+      }
     },
     "Reconnect" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新连接"
+          }
+        }
+      }
     },
     "Reconnect last cameras" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重连上次使用的相机"
+          }
+        }
+      }
     },
     "Reconnect this camera before changing settings." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先重新连接这台相机，再更改设置。"
+          }
+        }
+      }
+    },
+    "Reconnecting…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重连…"
+          }
+        }
+      }
     },
     "Record" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制"
+          }
+        }
+      }
     },
     "Record all" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部录制"
+          }
+        }
+      }
     },
     "Record on all cameras?" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要在所有机位上开始录制吗？"
+          }
+        }
+      }
     },
     "Recording" : {
-
-    },
-    "Recording started." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制中"
+          }
+        }
+      }
     },
     "Recording state is not known yet. Try again in a moment." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法确认录制状态，请稍后重试。"
+          }
+        }
+      }
     },
     "Recording state unknown" : {
-
-    },
-    "Recording stopped." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制状态未知"
+          }
+        }
+      }
     },
     "Release Mode" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "释放模式"
+          }
+        }
+      }
     },
     "Remove" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
+        }
+      }
     },
     "Remove attached image" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除附件图片"
+          }
+        }
+      }
     },
     "Remove local copy" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除本机副本"
+          }
+        }
+      }
     },
     "Remove this camera to enable group recording for your other cameras." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除这台相机后，就能一键启动其他机位的录制。"
+          }
+        }
+      }
     },
     "Remove unsent report" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除待发送的报告"
+          }
+        }
+      }
     },
     "Reply email (optional)" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回复邮箱（选填）"
+          }
+        }
+      }
     },
     "Report ID: %@" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报告 ID：%@"
+          }
+        }
+      }
     },
     "Report a problem" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反馈问题"
+          }
+        }
+      }
     },
     "Report couldn't be sent. Remove it and try again, or contact %@." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报告发送失败。请移除后重试，或联系 %@。"
+          }
+        }
+      }
     },
     "Report unavailable" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报告不可用"
+          }
+        }
+      }
     },
     "Reporting isn't available in this build. Contact %@." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本无法提交报告。请联系 %@。"
+          }
+        }
+      }
     },
     "Reporting privacy" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报告隐私说明"
+          }
+        }
+      }
     },
     "Reports go to OpenCapture through Sentry. No footage, screenshots or GPS location are included. You can turn this on or off later in System." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报告会通过 Sentry 发送给 OpenCapture，不含视频、截屏或 GPS 位置。你可以随时在 App 内的“操作设置”→“系统”中开启或关闭报告。"
+          }
+        }
+      }
     },
     "Reset On-Screen Tool Positions" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置屏幕工具位置"
+          }
+        }
+      }
     },
     "Restoring picture…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在恢复画面…"
+          }
+        }
+      }
     },
     "Returning cameras to their Wi-Fi…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在恢复各台相机的 Wi-Fi 热点…"
+          }
+        }
+      }
     },
     "Review technical details" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看技术信息"
+          }
+        }
+      }
     },
     "SELECTED" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选择"
+          }
+        }
+      }
     },
     "SHUTTER" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快门"
+          }
+        }
+      }
     },
     "STBY" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待机"
+          }
+        }
+      }
     },
     "Save New Preset" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存为新预设"
+          }
+        }
+      }
     },
     "Save to Preset" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存到预设"
+          }
+        }
+      }
     },
     "Saved %@; %@ couldn't be saved to Photos." : {
       "localizations" : {
@@ -813,365 +2480,2476 @@
             "state" : "new",
             "value" : "Saved %1$@; %2$@ couldn't be saved to Photos."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存 %@，另有 %@ 无法存入“照片”。"
+          }
         }
       }
     },
     "Saving to Photos is unavailable." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法保存到“照片”。"
+          }
+        }
+      }
     },
     "Saving to Photos…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在保存到“照片”…"
+          }
+        }
+      }
     },
     "Scales the camera values along the bottom, 70 to 160%. The record button keeps its size." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可将底部拍摄参数的显示大小调到原来的 70% 至 160%，录制按钮大小不变。"
+          }
+        }
+      }
     },
     "Select at least one clip." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请至少选择一个片段。"
+          }
+        }
+      }
     },
     "Select camera " : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择相机 "
+          }
+        }
+      }
     },
     "Selected" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选中"
+          }
+        }
+      }
     },
     "Selected; " : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选中，"
+          }
+        }
+      }
     },
     "Send report" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送报告"
+          }
+        }
+      }
     },
     "Send this report to OpenCapture through Sentry to help improve the app. Your message, optional email and chosen images are included. This does not enable automatic reports." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这份报告会通过 Sentry 发送给 OpenCapture，帮助改进 App。报告包含你的问题描述、填写的邮箱（如有）和选中的图片。发送本次报告不会开启自动报告。"
+          }
+        }
+      }
     },
     "Set" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置"
+          }
+        }
+      }
     },
     "Settings" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置"
+          }
+        }
+      }
     },
     "Share" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
+          }
+        }
+      }
+    },
+    "Shared network unavailable. Rejoin it, then reconnect this camera." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享网络不可用。请先重新连接该网络，再连接相机。"
+          }
+        }
+      }
     },
     "Sharing is unavailable." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前无法分享。"
+          }
+        }
+      }
     },
     "Shooting mode" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍摄模式"
+          }
+        }
+      }
     },
     "Shutter" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快门"
+          }
+        }
+      }
     },
     "Side by side" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左右并排"
+          }
+        }
+      }
+    },
+    "Some cameras could not return to their own Wi-Fi. Keep them powered on and close Multiview again to retry." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分相机的热点未能恢复。请保持相机开机，再次退出多机位以重试。"
+          }
+        }
+      }
     },
     "Stabilization" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "防抖"
+          }
+        }
+      }
     },
     "Standby" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待机"
+          }
+        }
+      }
     },
     "Standby. %@" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待机。%@"
+          }
+        }
+      }
     },
     "Start" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始"
+          }
+        }
+      }
     },
     "Start date" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始日期"
+          }
+        }
+      }
     },
     "Start recording" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始录制"
+          }
+        }
+      }
     },
     "Start recording?" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要开始录制吗？"
+          }
+        }
+      }
     },
     "Starts after Wi-Fi joins" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连上 Wi-Fi 后自动开始"
+          }
+        }
+      }
     },
     "Status Bar" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "状态栏"
+          }
+        }
+      }
     },
     "Stop" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
+          }
+        }
+      }
     },
     "Stop all recording" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部停止录制"
+          }
+        }
+      }
     },
     "Stop recording" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止录制"
+          }
+        }
+      }
     },
     "Stop recording on all cameras?" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要停止所有机位的录制吗？"
+          }
+        }
+      }
     },
     "Stop recording?" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要停止录制吗？"
+          }
+        }
+      }
     },
     "Stopping recording" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在停止录制"
+          }
+        }
+      }
     },
     "Storage" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存储"
+          }
+        }
+      }
     },
     "Suggested" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推荐"
+          }
+        }
+      }
     },
     "Switching networks…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在切换网络…"
+          }
+        }
+      }
     },
-    "TC" : {
-
-    },
+    "TC" : {},
     "Take photo" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍照"
+          }
+        }
+      }
     },
     "Tap Join when iOS asks to join the camera network" : {
-
-    },
-    "Tap Voice to listen for these commands." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当 iOS 提示连接相机 Wi-Fi 时，轻点“加入”"
+          }
+        }
+      }
     },
     "Tap to apply. Touch and hold to save over, rename or delete." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点即可应用。长按可覆盖、重命名或删除。"
+          }
+        }
+      }
     },
     "The camera and this iPhone must be on the same Wi-Fi." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请将本机和相机连接到同一个 Wi-Fi。"
+          }
+        }
+      }
     },
     "The camera joins %@" : {
-
-    },
-    "The microphone input changed. Tap Voice to try again." : {
-
-    },
-    "The recording command was not confirmed." : {
-
-    },
-    "The recording command was not sent." : {
-
-    },
-    "The speech recognizer stopped. Tap Voice to try again." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机将连接到“%@”"
+          }
+        }
+      }
     },
     "This camera is already in Multiview." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此相机已添加到多机位。"
+          }
+        }
+      }
     },
     "This clip is not cached on the phone." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个片段还没缓存到本机。"
+          }
+        }
+      }
     },
     "This iPhone joins first. Every camera you add will use the same Wi-Fi." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机会先连接 Wi-Fi，之后添加的相机也会连接到同一网络。"
+          }
+        }
+      }
     },
     "This image is too large to attach. Please choose a smaller image." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片太大，无法添加为附件。请选择小一些的图片。"
+          }
+        }
+      }
     },
     "This network is secured. Enter its password." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该网络已加密，请输入密码。"
+          }
+        }
+      }
     },
     "This report is too large. Remove an image or shorten the description and try again." : {
-
-    },
-    "This voice command is disabled or unavailable." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报告太大，请移除一张图片或缩短说明后重试。"
+          }
+        }
+      }
     },
     "Timecode" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时间码"
+          }
+        }
+      }
     },
     "Timecode " : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时间码 "
+          }
+        }
+      }
     },
     "Timecode Jam" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步时间码"
+          }
+        }
+      }
     },
     "Timecode jam" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步时间码"
+          }
+        }
+      }
     },
     "Tint" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色调"
+          }
+        }
+      }
     },
     "Tint %@" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色调 %@"
+          }
+        }
+      }
     },
     "Toggle Auto LUT for all cameras" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为所有相机开启或关闭自动 LUT"
+          }
+        }
+      }
     },
     "Toggle LUT for all cameras" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为所有相机开启或关闭 LUT"
+          }
+        }
+      }
     },
     "Tool Bar" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工具栏"
+          }
+        }
+      }
     },
     "Tool positions reset." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工具位置已重置。"
+          }
+        }
+      }
     },
     "Try again" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
+          }
+        }
+      }
     },
     "Try experimental shared Wi-Fi · Preview unavailable" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试用共享 Wi-Fi（实验功能）· 暂不支持预览"
+          }
+        }
+      }
     },
     "Turn the camera on and keep this phone nearby." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请开启相机，并将本机放在相机附近。"
+          }
+        }
+      }
     },
     "Type the name of the Wi-Fi the cameras should join." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入相机要连接的 Wi-Fi 名称。"
+          }
+        }
+      }
     },
     "Upload" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上传"
+          }
+        }
+      }
     },
     "Upload is unavailable." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前无法上传。"
+          }
+        }
+      }
     },
     "Upload to your %@ project" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上传到你的 %@ 项目"
+          }
+        }
+      }
     },
     "Uploading" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在上传"
+          }
+        }
+      }
     },
     "Video readouts" : {
-
-    },
-    "Voice control" : {
-
-    },
-    "Voice listening ended. Tap Voice to resume." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录像参数"
+          }
+        }
+      }
     },
     "WAIT" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待中"
+          }
+        }
+      }
     },
     "WAITING" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待中"
+          }
+        }
+      }
     },
     "WB" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白平衡"
+          }
+        }
+      }
     },
     "WB %@" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白平衡 %@"
+          }
+        }
+      }
     },
     "Wait here while the camera joins %@" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机正在连接“%@”，请留在此页面"
+          }
+        }
+      }
     },
     "Waiting for Photos access…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待照片访问权限…"
+          }
+        }
+      }
     },
     "Waiting for a camera's record state." : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待相机确认录制状态。"
+          }
+        }
+      }
     },
     "Waiting for a connection. Your report is saved on this phone" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报告已保存在本机，正在等待网络连接"
+          }
+        }
+      }
     },
     "Waiting for camera controls…" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待相机就绪…"
+          }
+        }
+      }
     },
     "Waiting for the camera network" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待相机 Wi-Fi 启动"
+          }
+        }
+      }
     },
     "Waiting for video" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待视频信号…"
+          }
+        }
+      }
     },
     "What happened?" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遇到了什么问题？"
+          }
+        }
+      }
     },
     "White Balance" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白平衡"
+          }
+        }
+      }
     },
     "White balance" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白平衡"
+          }
+        }
+      }
     },
     "Wi-Fi join verified · Preview not supported yet" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi 已连接 · 暂不支持预览"
+          }
+        }
+      }
     },
-    "Wi-Fi “%@”" : {
-
-    },
+    "Wi-Fi “%@”" : {},
     "Your network" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的网络"
+          }
+        }
+      }
     },
     "Zoom Chip" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "变焦倍率"
+          }
+        }
+      }
     },
     "announcing over Bluetooth" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过蓝牙广播"
+          }
+        }
+      }
     },
     "camera not connected" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机未连接"
+          }
+        }
+      }
     },
     "drag to set" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖动设置"
+          }
+        }
+      }
     },
-    "edit:%@" : {
-
-    },
+    "edit:%@" : {},
     "iOS asks to join the camera network" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在系统提示中允许加入相机网络"
+          }
+        }
+      }
     },
-    "integration:%@" : {
-
-    },
+    "integration:%@" : {},
     "link dropped before it confirmed" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认前连接已断开"
+          }
+        }
+      }
     },
-    "multiview.tool.%@" : {
-
-    },
+    "multiview.tool.%@" : {},
     "nearby" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附近"
+          }
+        }
+      }
     },
     "needs %@ first" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先完成 %@"
+          }
+        }
+      }
     },
     "no control of the camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未获得相机控制权"
+          }
+        }
+      }
     },
     "not applied by the camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机未应用此设置"
+          }
+        }
+      }
     },
     "not available in this mode" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前模式下不可用"
+          }
+        }
+      }
     },
     "not available right now" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时不可用"
+          }
+        }
+      }
     },
     "not available while recording" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制时不可用"
+          }
+        }
+      }
     },
     "not confirmed by the camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机尚未确认"
+          }
+        }
+      }
     },
     "not offered by this camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此相机不支持"
+          }
+        }
+      }
     },
     "not sent" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未发送"
+          }
+        }
+      }
     },
     "read-only on this camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设置在当前相机上为只读"
+          }
+        }
+      }
     },
     "refused by the camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机已拒绝"
+          }
+        }
+      }
     },
     "replaced by a newer change" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已被新设置替代"
+          }
+        }
+      }
     },
-    "route:%@" : {
-
-    },
+    "route:%@" : {},
     "unknown size" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大小未知"
+          }
+        }
+      }
     },
     "value not offered by this camera" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此相机不支持该值"
+          }
+        }
+      }
     },
     "your network" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的网络"
+          }
+        }
+      }
+    },
+    "A router, venue network or another device’s hotspot. Cameras and this iPhone join the same Wi-Fi." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将相机和本机连到同一个 Wi-Fi，也可以让两者都连接另一台设备的热点。"
+          }
+        }
+      }
+    },
+    "Best for studios and several cameras" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适合棚拍或多机位拍摄"
+          }
+        }
+      }
+    },
+    "Choose Wi-Fi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择 Wi-Fi"
+          }
+        }
+      }
+    },
+    "This iPhone’s Personal Hotspot. Works anywhere you have cellular." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让相机连接本机的个人热点，适合有蜂窝信号的地方。"
+          }
+        }
+      }
+    },
+    "Best on the move" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适合外出拍摄"
+          }
+        }
+      }
+    },
+    "Choose hotspot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择个人热点"
+          }
+        }
+      }
+    },
+    "This iPhone joins the camera’s own Wi-Fi. No router or hotspot needed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机直连相机 Wi-Fi，无需路由器或个人热点。"
+          }
+        }
+      }
+    },
+    "Best in the field with one camera" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适合外景单机拍摄"
+          }
+        }
+      }
+    },
+    "Choose camera Wi-Fi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择相机 Wi-Fi"
+          }
+        }
+      }
+    },
+    "Choose the shared network before adding cameras. Saved passwords stay on this iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加相机前，请先选择共享 Wi-Fi。密码仅保存在本机。"
+          }
+        }
+      }
+    },
+    "Joining Wi-Fi · attempt %@ of %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在加入 Wi-Fi（第 %@ 次，共 %@ 次）"
+          }
+        }
+      }
+    },
+    "Library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "媒体库"
+          }
+        }
+      }
+    },
+    "GRID" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网格"
+          }
+        }
+      },
+      "generatesSymbol" : false
+    },
+    " · " : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · "
+          }
+        }
+      }
+    },
+    "%@%" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@%"
+          }
+        }
+      }
+    },
+    "--" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "--"
+          }
+        }
+      }
+    },
+    "Connection failed · Options" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接失败 · 选项"
+          }
+        }
+      }
+    },
+    "Live View" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时取景"
+          }
+        }
+      }
+    },
+    "Remove camera" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除相机"
+          }
+        }
+      }
+    },
+    "Try experimental shared Wi-Fi" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试用共享 Wi-Fi（实验功能）"
+          }
+        }
+      }
+    },
+    "Selected %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选择 %@"
+          }
+        }
+      }
+    },
+    "Couldn't open this image. Please choose another." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打不开这张图片，请换一张。"
+          }
+        }
+      }
+    },
+    "Couldn’t prepare this image. Please choose another photo or screenshot." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法添加这张图片，请换一张照片或截图。"
+          }
+        }
+      }
+    },
+    "Couldn't remove this report. Please try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法移除这份报告，请重试。"
+          }
+        }
+      }
+    },
+    "Show Center stage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换到主画面布局"
+          }
+        }
+      }
+    },
+    "Show grid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换到网格布局"
+          }
+        }
+      }
+    },
+    "Grid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网格布局"
+          }
+        }
+      },
+      "generatesSymbol" : false
+    },
+    "Shared Wi-Fi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享 Wi-Fi"
+          }
+        }
+      }
+    },
+    "Empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空机位"
+          }
+        }
+      }
+    },
+    "Reconnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重连…"
+          }
+        }
+      }
+    },
+    "REC %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制 %@"
+          }
+        }
+      }
+    },
+    "Camera battery %lld of %lld bars" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机电量 %1$lld 格，共 %2$lld 格"
+          }
+        }
+      }
+    },
+    "Camera battery %lld percent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机电量百分之%lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld bars" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 格，共 %2$lld 格"
+          }
+        }
+      }
+    },
+    "Each camera confirms independently; recording is not synchronized." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每台相机单独确认指令，开始和停止录制的时间可能略有差异。"
+          }
+        }
+      }
+    },
+    "Connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已连接"
+          }
+        }
+      }
+    },
+    "Disconnected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已断开连接"
+          }
+        }
+      }
+    },
+    "Waiting for the camera" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待相机响应"
+          }
+        }
+      }
+    },
+    "Finding camera on Wi-Fi · %lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Wi-Fi 搜索相机（第 %1$lld 次，共 %2$lld 次）"
+          }
+        }
+      }
+    },
+    "This network connection did not identify the selected camera." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法确认当前连接的是不是所选相机。"
+          }
+        }
+      }
+    },
+    "multiview.layout.focus" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FOCUS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主画面"
+          }
+        }
+      }
+    },
+    "Added · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加 · %@"
+          }
+        }
+      }
+    },
+    "Switch setups from the camera’s chips at any time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随时可在相机卡片上切换连接方式。"
+          }
+        }
+      }
+    },
+    "Camera Wi-Fi stays available. Switch setups from the camera’s chips at any time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍可使用相机 Wi-Fi。在相机卡片上可以随时切换连接方式。"
+          }
+        }
+      }
+    },
+    "Plug the camera straight into this iPhone. Nothing to set up." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用数据线将相机直接连到本机，无需设置。"
+          }
+        }
+      }
+    },
+    "Best for a fixed rig" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适合固定机位"
+          }
+        }
+      }
+    },
+    "Choose USB-C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择 USB-C"
+          }
+        }
+      }
+    },
+    "HDMI capture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HDMI 采集"
+          }
+        }
+      }
+    },
+    "A USB HDMI capture device on this iPhone. Picture only, no camera control." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 USB 接入 HDMI 采集卡。只能查看画面，无法控制相机。"
+          }
+        }
+      }
+    },
+    "Best when the camera has no network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适合无法联网的相机"
+          }
+        }
+      }
+    },
+    "Choose HDMI capture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择 HDMI 采集"
+          }
+        }
+      }
+    },
+    "Selecting Video mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在切换到录像模式"
+          }
+        }
+      }
+    },
+    "Finding camera on Wi-Fi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Wi-Fi 查找相机"
+          }
+        }
+      }
+    },
+    "Waiting for camera Wi-Fi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待相机 Wi-Fi 启动"
+          }
+        }
+      }
+    },
+    "Retrying Wi-Fi connection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新连接 Wi-Fi"
+          }
+        }
+      }
+    },
+    "Waiting for Personal Hotspot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待个人热点就绪"
+          }
+        }
+      }
+    },
+    "Waking camera Wi-Fi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在唤醒相机 Wi-Fi"
+          }
+        }
+      }
+    },
+    "Camera could not complete this step. Check the Wi-Fi details and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一步未能完成。请核对 Wi-Fi 名称和密码后重试。"
+          }
+        }
+      }
+    },
+    "This camera did not report a supported Wi-Fi mode. Shared Wi-Fi setup is experimental for this model." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未检测到相机支持的 Wi-Fi 模式。此机型的共享 Wi-Fi 功能仍在测试中。"
+          }
+        }
+      }
+    },
+    "The camera did not accept shared Wi-Fi mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机拒绝切换到共享 Wi-Fi 模式。"
+          }
+        }
+      }
+    },
+    "Camera Wi-Fi is still starting. Retry with the camera nearby." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机 Wi-Fi 正在启动。请靠近相机，稍后再试。"
+          }
+        }
+      }
+    },
+    "Camera Wi-Fi did not respond. Retry setup with the camera nearby." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机 Wi-Fi 没有响应。请靠近相机后重新设置。"
+          }
+        }
+      }
+    },
+    "The camera could not join the Wi-Fi. Check the password and that the network is in range. WPA3-only networks refuse some cameras: use WPA2/WPA3 with PMF optional." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机未能加入 Wi-Fi。请核对密码，并确认相机在信号覆盖范围内。部分相机无法连接仅支持 WPA3 的网络。请将路由器设为 WPA2/WPA3 混合模式，并将管理帧保护（PMF）设为“可选”。"
+          }
+        }
+      }
+    },
+    "Enable Personal Hotspot and Allow Others to Join, then retry. The hotspot network is not available yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人热点暂不可用。请在“设置”›“个人热点”中开启“允许其他人加入”，然后重试。"
+          }
+        }
+      }
+    },
+    "Camera did not respond. Close other camera apps and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机没有响应。请关闭其他相机应用后重试。"
+          }
+        }
+      }
+    },
+    "Camera is not ready to pair again. Please try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机暂时无法重新配对，请稍后重试。"
+          }
+        }
+      }
+    },
+    "The Nano did not confirm its Wi-Fi wake. Keep it powered on and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未收到 Nano 的 Wi-Fi 唤醒确认。请保持相机开机，然后重试。"
+          }
+        }
+      }
+    },
+    "Save this monitor's setup: view assists, LUT, guides, scopes and peaking, layouts, tool bar and panel places. Applying a preset never changes the camera or its recording format." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将辅助工具、LUT、构图参考线、示波器、峰值对焦、界面布局、工具栏和面板位置存为预设。应用预设不会改变相机设置或录制格式。"
+          }
+        }
+      }
+    },
+    "Rename" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名"
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除"
+          }
+        }
+      }
+    },
+    "Apply" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用"
+          }
+        }
+      }
+    },
+    "Preset %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预设 %lld"
+          }
+        }
+      }
+    },
+    "Applied %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已应用“%@”。"
+          }
+        }
+      }
+    },
+    "Saved %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存“%@”。"
+          }
+        }
+      }
+    },
+    "%@ is removed from this device. The monitor and the camera are unchanged." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将从本机删除“%@”。当前监看和相机设置不受影响。"
+          }
+        }
+      }
+    },
+    "Smaller" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缩小"
+          }
+        }
+      }
+    },
+    "Larger" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放大"
+          }
+        }
+      }
+    },
+    "Puts the scopes, meters and false color key back where they start, in both orientations." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将横屏和竖屏下的示波器、电平表和伪色图例都恢复到默认位置。"
+          }
+        }
+      }
+    },
+    "This phone couldn't save the report. Email %@ instead." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法在本机保存报告，请改发邮件至 %@。"
+          }
+        }
+      }
+    },
+    "%@: the camera refused it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机拒绝了“%@”操作。"
+          }
+        }
+      }
+    },
+    "%@ is not offered by this camera." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台相机不支持“%@”。"
+          }
+        }
+      }
+    },
+    "%@ was not applied by the camera." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”未生效。"
+          }
+        }
+      }
+    },
+    "%@ was not sent." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能发送“%@”指令。"
+          }
+        }
+      }
+    },
+    "%@: the camera link dropped before it confirmed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接已中断，无法确认“%@”是否生效。"
+          }
+        }
+      }
+    },
+    "The camera did not confirm %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机尚未确认“%@”是否生效。"
+          }
+        }
+      }
+    },
+    "Could not open the camera library." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开相机媒体库。"
+          }
+        }
+      }
+    },
+    "Could not list camera clips." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取相机上的片段列表。"
+          }
+        }
+      }
+    },
+    "Could not save local clip favorites." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法在本机保存收藏记录。"
+          }
+        }
+      }
+    },
+    "Could not download that clip." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法下载这个片段。"
+          }
+        }
+      }
+    },
+    "Couldn't cache %lld clip(s) from the camera. Check the connection and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %lld 个片段无法从相机缓存到本机，请检查连接后重试。"
+          }
+        }
+      }
+    },
+    "The camera stopped responding while caching %lld clip(s). Reconnect and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缓存 %lld 个片段时相机无响应，请重新连接后再试。"
+          }
+        }
+      }
+    },
+    "Couldn't reach the internet after leaving the camera's Wi‑Fi. Check cellular or home Wi‑Fi and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "断开相机 Wi‑Fi 后无法上网。请检查蜂窝网络或其他 Wi‑Fi 连接后重试。"
+          }
+        }
+      }
+    },
+    "Prepared %lld; %lld failed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已准备好 %lld 个片段，%lld 个失败。"
+          }
+        }
+      }
+    },
+    "%lld clip(s) couldn't be cached from the camera." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %lld 个片段未能从相机缓存到本机。"
+          }
+        }
+      }
+    },
+    "Saved 1 clip to Photos" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已将 1 个片段保存到“照片”"
+          }
+        }
+      }
+    },
+    "Saved %lld clips to Photos" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已将 %lld 个片段保存到“照片”"
+          }
+        }
+      }
+    },
+    "pairing.step.complete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已连接"
+          }
+        }
+      }
+    },
+    "settings.recording.indicator" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "REC"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制指示"
+          }
+        }
+      }
+    },
+    "Stalled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "传输停滞"
+          }
+        }
+      }
+    },
+    "No cameras yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂未发现相机"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
+          }
+        }
+      }
+    },
+    "Nearby cameras" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附近的相机"
+          }
+        }
+      }
+    },
+    "Waiting for the camera to join" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待相机加入网络"
+          }
+        }
+      }
+    },
+    "%@ is unavailable." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 暂不可用。"
+          }
+        }
+      }
+    },
+    "Allow microphone access in Settings to use voice control." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在系统“设置”中允许访问麦克风，再使用语音控制。"
+          }
+        }
+      }
+    },
+    "Already at the first preset." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经是第一个预设了。"
+          }
+        }
+      }
+    },
+    "Already at the last preset." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经是最后一个预设了。"
+          }
+        }
+      }
+    },
+    "Command unavailable in the current camera state." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机当前无法执行这条指令。"
+          }
+        }
+      }
+    },
+    "Couldn’t download the English speech model. Connect to the internet and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法下载英语语音模型，请联网后重试。"
+          }
+        }
+      }
+    },
+    "Couldn’t start the microphone. Check your audio input and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法启用麦克风，请检查音频输入后重试。"
+          }
+        }
+      }
+    },
+    "Downloading the English speech model…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载英语语音模型…"
+          }
+        }
+      }
+    },
+    "English speech recognition is unavailable on this device." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台设备不支持英语语音识别。"
+          }
+        }
+      }
+    },
+    "Listening" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在聆听"
+          }
+        }
+      }
+    },
+    "Listening for Camera commands" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请说出以“Camera”开头的英文指令"
+          }
+        }
+      }
+    },
+    "Microphone input was interrupted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麦克风输入已中断。"
+          }
+        }
+      }
+    },
+    "No compatible microphone input is available." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到可用的麦克风。"
+          }
+        }
+      }
+    },
+    "Preparing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "准备中"
+          }
+        }
+      }
+    },
+    "Preparing voice control…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备语音控制…"
+          }
+        }
+      }
+    },
+    "Preset recall is unavailable." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法调用预设。"
+          }
+        }
+      }
+    },
+    "Recall preset" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "调用预设"
+          }
+        }
+      }
+    },
+    "Recording started." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已开始录制。"
+          }
+        }
+      }
+    },
+    "Recording stopped." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止录制。"
+          }
+        }
+      }
+    },
+    "Tap Voice to listen for these commands." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点“语音”后，说出以下指令。目前仅支持英文口令。"
+          }
+        }
+      }
+    },
+    "The microphone input changed. Tap Voice to try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麦克风输入已切换，请轻点“语音”重试。"
+          }
+        }
+      }
+    },
+    "The recording command was not confirmed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未收到相机对录制指令的确认。"
+          }
+        }
+      }
+    },
+    "The recording command was not sent." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制指令未发出。"
+          }
+        }
+      }
+    },
+    "The speech recognizer stopped. Tap Voice to try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语音识别已停止，请轻点“语音”重试。"
+          }
+        }
+      }
+    },
+    "This voice command is disabled or unavailable." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这条语音指令已停用或暂不可用。"
+          }
+        }
+      }
+    },
+    "Voice control" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语音控制"
+          }
+        }
+      }
+    },
+    "Voice listening ended. Tap Voice to resume." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止聆听，轻点“语音”可继续。"
+          }
+        }
+      }
     },
     "“Camera, load next” or “Camera, load previous” follows the preset list. “Camera, load three” loads Preset 3." : {
-      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases."
+      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "说“Camera, load next”或“Camera, load previous”可切换到下一个或上一个预设。说“Camera, load three”可调用预设 3。"
+          }
+        }
+      }
     },
     "“Camera, start” or “Camera, record”" : {
-      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases."
+      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "说“Camera, start”或“Camera, record”"
+          }
+        }
+      }
     },
     "“Camera, stop”" : {
-      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases."
+      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "说“Camera, stop”"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

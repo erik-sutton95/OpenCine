@@ -68,7 +68,7 @@ public struct MonitorFeedSharingSettings: View {
                         .multilineTextAlignment(.trailing)
                         .frame(width: 120)
                     if let passcodeDraft, MonitorWatcherPasscodeRule.entry(passcodeDraft) == .tooShort {
-                        Text(MonitorWatcherPasscodeRule.tooShortHint)
+                        Text(MonitorLocalization.text(MonitorWatcherPasscodeRule.tooShortHint))
                             .font(MonitorTheme.font(10))
                             .foregroundStyle(MonitorTheme.muted)
                             .multilineTextAlignment(.trailing)
@@ -81,7 +81,7 @@ public struct MonitorFeedSharingSettings: View {
                 isOn: controlRequests, feedback: feedback) { controlRequests.toggle() }
             MonitorSettingsInlineRow(title: localized("Broadcast priority"), help: help.priority, stacked: true) {
                 MonitorSegmentedControl(options: priorities, selection: $priority,
-                    compact: true, title: { $0 }, onSelectionFeedback: feedback)
+                    compact: true, title: { MonitorLocalization.text($0) }, onSelectionFeedback: feedback)
                     .buttonStyle(MonitorSettingsButtonStyle())
             }
         }

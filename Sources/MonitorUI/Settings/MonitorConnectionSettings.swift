@@ -20,10 +20,10 @@ public struct MonitorConnectionSettings: View {
     public var body: some View {
         MonitorSettingsRowCard(title: localized("Connection")) {
             MonitorSettingsInlineRow(title: localized("Current Transport"), help: transportHelp, showTopDivider: false) {
-                MonitorSettingsValueText(value: transport)
+                MonitorSettingsValueText(value: MonitorLocalization.text(transport))
             }
             MonitorSettingsInlineRow(title: localized("Phase"), help: phaseHelp) {
-                MonitorSettingsValueText(value: phase)
+                MonitorSettingsValueText(value: MonitorLocalization.text(phase))
             }
             if let network {
                 MonitorSettingsInlineRow(title: localized("Camera Wi-Fi"), help: networkHelp) {

@@ -57,8 +57,8 @@ public struct MonitorAudioMeter: View {
     }
 
     private var accessibilityValue: String {
-        let levels = "Left \(MonitorAudioReadout.label(left)) dBFS, right \(MonitorAudioReadout.label(right)) dBFS"
-        return sensitivityLabel.map { "\(levels), sensitivity \($0)" } ?? levels
+        let levels = localized("Left \(MonitorAudioReadout.label(left)) dBFS, right \(MonitorAudioReadout.label(right)) dBFS")
+        return sensitivityLabel.map { localized("\(levels), sensitivity \($0)") } ?? levels
     }
 
     private nonisolated static func meters(

@@ -1617,6 +1617,7 @@ var LUTSelection.isOfficial: Swift.Bool
 var LUTSelection.migratedToDJICatalog: LUTSelection
 var LUTSelection.title: Swift.String
 var LUTSource.title: Swift.String
+var LUTSource.usesOfficialCaption: Swift.Bool
 var LogColorTransform.destination: OpenCineMedia.MonitorTransfer
 var LogColorTransform.filenameToken: Swift.String
 var LogColorTransform.id: Swift.String
