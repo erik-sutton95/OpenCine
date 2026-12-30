@@ -1029,7 +1029,14 @@ class PocketCameraSession(
         inflight.clear()
         inflightPending.clear()
         commandTimeoutsAt.clear()
-        disposeDatalink()
+        // A camera left in playback would refuse live view to the next session, on any phone.
+        disposeDatalink(
+            leavingPlayback = MediaLiveResume.exitsBeforeDisconnect(
+                browsing = isBrowsingMedia,
+                inPlayback = _status.value.inPlayback,
+                recording = _status.value.isRecording,
+            ),
+        )
         ble.disconnect()
         decoder.reset()
         videoHistory.reset()
@@ -1458,7 +1465,7 @@ class PocketCameraSession(
             val support = camera.multicamSupport()
             val outcome = StationJoin(
                 ssid = network.ssid, password = network.password, hotspot = hotspot,
-                hasPreview = support.preview, missingRoleQueryE0 = support.missingRoleQueryE0,
+                hasPreview = support.preview, missingRoleQueryE0 = support.missingRoleQueryE0, joinRefusal = support.joinRefusal,
                 // Bodies without a captured preview profile (Action, 360) take Multiview's
                 // bounded experimental path: no Pocket video-mode route, missing role getter allowed.
                 experimental = !camera.hasMultiviewPreview,
@@ -1709,6 +1716,7 @@ class PocketCameraSession(
                             withContext(Dispatchers.IO) {
                                 DjiLog.log("info", "feed", "cadence",
                                     "${cadence.format(lineWindow)} incomplete=${datalink?.droppedIncomplete ?: 0} " +
+                                        (datalink?.takePacketSequencing()?.let { "$it " } ?: "") +
                                         "errors=${decoder.decoderErrors.get()} phase=${_phase.value.name.lowercase()} " +
                                         "irap=${datalink?.admissionIrapSeen ?: 0} ps=${datalink?.admissionParameterSetsSeen ?: 0} " +
                                         "gate=${if (datalink?.admissionAwaitingRandomAccess == true) "await" else "open"} " +
@@ -2848,7 +2856,7 @@ class PocketCameraSession(
     }
 
     /** Drop the live UDP session so the next connect cannot inherit a half-closed driver. */
-    private fun disposeDatalink() {
+    private fun disposeDatalink(leavingPlayback: Boolean = false) {
         cancelProgrammedMove()
         val link = datalink
         datalink = null
@@ -2856,7 +2864,7 @@ class PocketCameraSession(
         if (link == null) return
         link.onAccessUnit = null
         link.onStatusFrame = null
-        link.close()
+        link.close(leavingPlayback)
     }
 
     private fun stopLivePipeline(preserveDecoder: Boolean, preserveSoftAP: Boolean = false) {

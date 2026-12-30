@@ -45,6 +45,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+/** The camera ended the link before or after it was ready; a new link can still work. */
+internal class CameraDroppedLink : IllegalStateException("the camera disconnected")
+
 /**
  * BLE scan + GATT for Osmo cameras. Port of iOS `BleLink`: service fff0, notify fff4,
  * write fff5, arm-pairing `[01 00]` on fff4 with response, paced without-response writes.
@@ -504,9 +507,9 @@ class BleLink(context: Context) {
                             "warning", "ble", "connectionState",
                             "ble: connection state status=$status newState=$newState connectSettled=${connectSettled.get()}",
                         )
-                        finishConnect(IllegalStateException("the camera disconnected"))
+                        finishConnect(CameraDroppedLink())
                         notifyLinkLostIfSettled(attempt)
-                        closeGatt(IllegalStateException("the camera disconnected"))
+                        closeGatt(CameraDroppedLink())
                     } else if (newState == BluetoothProfile.STATE_CONNECTED) {
                         initialization?.connected()
                         // Android GATT runs one request at a time. discoverServices()

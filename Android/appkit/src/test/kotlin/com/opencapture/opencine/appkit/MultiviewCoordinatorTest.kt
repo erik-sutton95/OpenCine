@@ -1,5 +1,6 @@
 package com.opencapture.opencine.appkit
 
+import com.opencapture.opencine.core.CameraNetworkNote
 import com.opencapture.opencine.core.AudioLevels
 import com.opencapture.opencine.core.MonotonicInstant
 import com.opencapture.opencine.core.MulticamQualification
@@ -427,6 +428,201 @@ class MultiviewCoordinatorTest {
         c.stop()
     }
 
+    /** The network setup's checklist says once what the cameras nearby need. */
+    @Test
+    fun theNetworkSetupKnowsWhatNearbyCamerasNeed() = runTest {
+        val stage = Fixture(this)
+        stage.configure()
+        val c = stage.coordinator
+        runCurrent()
+        stage.scanner.see(FakeStationCamera("Camera A"))
+        runCurrent()
+        assertTrue(c.networkNotes.isEmpty())
+        stage.scanner.see(FakeStationCamera("Limited B"))
+        stage.scanner.see(FakeStationCamera("Limited C"))
+        runCurrent()
+        assertEquals(listOf(CameraNetworkNote("Limited needs 2.4 GHz", "No 6 GHz")), c.networkNotes)
+        c.stop()
+    }
+
+    @Test
+    fun aCameraThatJoinedIsSearchedForUntilItAnswers() = runTest {
+        val stage = Fixture(this)
+        stage.configure()
+        val c = stage.coordinator
+        val camera = FakeStationCamera("Camera A")
+        val adding = launch { c.add(camera, 0) }
+        runCurrent()
+        // It accepted the network but its address takes longer than two passes to answer.
+        stage.tick(20.seconds)
+        assertTrue(c.members[0].connecting && c.members[0].failureMessage == null)
+        assertEquals("Finding camera on Wi-Fi · 40 s left", c.members[0].status)
+        stage.links[0].place(camera, "192.168.1.12")
+        stage.tick(2.seconds)
+        adding.join()
+        assertEquals("192.168.1.12", c.members[0].controlHost, "no tap was needed")
+        assertEquals(1, stage.commissioner.connects.size)
+        c.stop()
+    }
+
+    @Test
+    fun aCameraThatNeverAnswersFailsAfterAMinute() = runTest {
+        val stage = Fixture(this)
+        stage.configure()
+        val c = stage.coordinator
+        val adding = launch { c.add(FakeStationCamera("Camera A"), 0) }
+        runCurrent()
+        stage.tick(58.seconds)
+        assertTrue(c.members[0].connecting)
+        stage.tick(2.seconds)
+        adding.join()
+        assertEquals(MultiviewCopy.NOT_FOUND, c.members[0].failureMessage)
+        assertFalse(c.members[0].connecting)
+        c.stop()
+    }
+
+    @Test
+    fun aCameraThatRefusesTheLinkEndsTheSearchWithItsReason() = runTest {
+        val stage = Fixture(this)
+        stage.configure()
+        val c = stage.coordinator
+        val camera = FakeStationCamera("Camera A")
+        stage.links[0].place(camera, "192.168.1.12")
+        stage.links[0].openError = HeldElsewhere()
+        val adding = launch { c.add(camera, 0) }
+        runCurrent()
+        stage.tick(5.seconds)
+        assertEquals(HeldElsewhere.COPY, c.members[0].failureMessage, "not after a whole minute")
+        c.stop()
+        adding.join()
+    }
+
+    @Test
+    fun anAddressAnotherTileIsOpeningIsWaitedForNotMissed() = runTest {
+        val stage = Fixture(this)
+        stage.configure()
+        val c = stage.coordinator
+        val a = FakeStationCamera("Camera A")
+        val b = FakeStationCamera("Camera B")
+        // Tile 1 reaches B's address first and is still finding out that it is not A.
+        for (link in stage.links.take(2)) link.place(b, "192.168.1.12")
+        val gate = FakeGate()
+        stage.links[0].openGate = gate
+        c.members[0].camera = a
+        c.members[0].identity = a.identity
+        c.members[0].address = "192.168.1.12"
+        val first = launch { c.connectPreview(0) }
+        runCurrent()
+        assertEquals(1, gate.waiting)
+        val second = launch { c.add(b, 1) }
+        runCurrent()
+        assertEquals(5, stage.links[1].probes.size)
+        assertTrue(stage.links[1].opens.isEmpty())
+        gate.open()
+        runCurrent() // tile 0 learns that it is not A, tries it once more in its own search, then pauses
+        stage.tick(250.milliseconds)
+        second.join()
+        assertEquals("192.168.1.12", c.members[1].controlHost)
+        assertEquals(5, stage.links[1].probes.size, "found in the pass that saw it")
+        first.cancel()
+        c.stop()
+    }
+
+    @Test
+    fun removeCancelsAConnectAtOnceAndFreesItsSlot() = runTest {
+        val stage = Fixture(this)
+        stage.configure()
+        val c = stage.coordinator
+        val gate = FakeGate()
+        stage.commissioner.connectGate = gate
+        c.enqueueAdd(FakeStationCamera("Camera A"), 0)
+        runCurrent()
+        assertTrue(gate.waiting == 1 && c.members[0].connecting)
+        assertTrue(c.remove(0), "the operator's way out of a connect")
+        assertTrue(c.members[0].camera == null && !c.members[0].connecting)
+        assertEquals(MultiviewCopy.ADD_CAMERA, c.members[0].status)
+        val b = FakeStationCamera("Camera B")
+        stage.links[0].place(b, "192.168.1.13")
+        c.enqueueAdd(b, 0)
+        gate.open() // the cancelled setup ends late
+        runCurrent()
+        assertTrue(c.members[0].publishing)
+        assertTrue(c.members[0].camera == b && c.members[0].failureMessage == null)
+        assertEquals("192.168.1.13", c.members[0].controlHost)
+        assertEquals(1, stage.commissioner.joins.size, "the removed camera is not joined")
+        c.stop()
+    }
+
+    @Test
+    fun reconnectReplacesARepairThatIsStuck() = runTest {
+        val stage = Fixture(this)
+        val (c, link, member) = stage.liveMember()
+        val gate = FakeGate()
+        link.repairStep = {
+            MultiviewRepairStep.Repair {
+                gate.await()
+                MultiviewRepairResult.WaitForOperator("Late verdict")
+            }
+        }
+        stage.tick()
+        assertTrue(gate.waiting == 1 && member.recovering)
+        link.repairStep = { MultiviewRepairStep.Healthy }
+        c.reconnect(0)
+        assertEquals(2, link.opens.size)
+        assertTrue(member.publishing && !member.recovering)
+        gate.open()
+        runCurrent()
+        assertNull(member.failureMessage, "the replaced repair changes nothing")
+        c.stop()
+    }
+
+    @Test
+    fun aFailedRejoinTriesAgainWithinTheBudget() = runTest {
+        val stage = Fixture(this)
+        val (c, link, member) = stage.liveMember()
+        link.answering.clear() // the camera is off the network for a moment
+        link.repairStep = { MultiviewRepairStep.Repair { MultiviewRepairResult.Rejoin } }
+        stage.tick()
+        link.repairStep = { MultiviewRepairStep.Healthy }
+        assertTrue(member.connecting)
+        stage.tick(3.seconds) // between the first rejoin's two passes
+        assertFalse(member.connecting)
+        assertTrue(member.recovering && member.failureMessage == null, "one attempt is left")
+        link.place(FakeStationCamera("Camera A"), "192.168.1.13")
+        stage.tick(3.seconds)
+        assertTrue(member.publishing && !member.recovering)
+        assertEquals("192.168.1.13", member.controlHost)
+        assertTrue(member.budget.used == 2 && !member.budget.exhausted)
+        c.stop()
+    }
+
+    @Test
+    fun onlyALongRepairShowsOnTheTileAndClosesItsEditor() = runTest {
+        val stage = Fixture(this)
+        val (c, link, member) = stage.liveMember()
+        val gate = FakeGate()
+        link.repairStep = {
+            MultiviewRepairStep.Repair {
+                gate.await()
+                MultiviewRepairResult.Done
+            }
+        }
+        val changes = stage.host.changes.size
+        stage.tick()
+        assertTrue(member.recovering)
+        stage.tick()
+        assertTrue(!member.restoring && stage.host.changes.size == changes, "1 s: nobody is told")
+        stage.tick()
+        assertTrue(member.restoring)
+        assertEquals(changes + 1, stage.host.changes.size)
+        assertEquals(MultiviewMemberChange.CONTROL, stage.host.changes.last().second)
+        link.repairStep = { MultiviewRepairStep.Healthy }
+        gate.open()
+        runCurrent()
+        assertFalse(member.recovering || member.restoring)
+        c.stop()
+    }
+
     @Test
     fun repairsRejoinWithinTheBudgetThenWaitForTheOperator() = runTest {
         val stage = Fixture(this)
@@ -651,9 +847,9 @@ class MultiviewCoordinatorTest {
         assertTrue(stage.host.liveViews.isEmpty())
         assertEquals(1, stage.host.editorsClosed, "the editor closes first")
         c.members[0].controlHost = "192.168.1.12"
-        c.members[0].recovering = true
+        c.members[0].restoring = true
         assertFalse(c.openLiveView(0), "not while the picture is restored")
-        c.members[0].recovering = false
+        c.members[0].restoring = false
         assertTrue(c.openLiveView(0))
         assertEquals(listOf(0), stage.host.liveViews)
     }
@@ -700,10 +896,23 @@ class MultiviewCoordinatorTest {
 
         member.recovering = true
         tile = c.tile(0, readings(hasPicture = true))
+        assertTrue(tile?.status == null && tile?.tally == "STBY", "a short repair stays off the tile")
+        member.restoring = true
+        tile = c.tile(0, readings(hasPicture = true))
         assertEquals("Restoring picture…", tile?.status?.text)
         assertEquals(true, tile?.status?.inProgress)
         assertEquals("HOLD", tile?.tally)
+        assertTrue(
+            tile!!.actions.filter { it.id in listOf("reconnect", "remove") }.all { it.enabled },
+            "a restoring tile always has a way out",
+        )
         member.recovering = false
+        assertFalse(member.restoring, "the notice ends with its repair")
+        member.connecting = true
+        tile = c.tile(0, readings(hasPicture = false))
+        assertEquals(true, tile?.actions?.first { it.id == "remove" }?.enabled, "Remove cancels a connect")
+        assertEquals(false, tile?.actions?.first { it.id == "reconnect" }?.enabled)
+        member.connecting = false
 
         member.identity = null
         member.failureMessage = MultiviewCopy.COULD_NOT_RESTORE
@@ -1684,6 +1893,9 @@ private class Fixture(
             },
             hasPreview = { !it.name.startsWith("NoPreview") },
             seenNearby = { !it.name.startsWith("Saved") },
+            networkNote = {
+                if (it.name.startsWith("Limited")) CameraNetworkNote("Limited needs 2.4 GHz", "No 6 GHz") else null
+            },
         ),
         commissioner = if (commissioner) this.commissioner else null,
         scanner = scanner,

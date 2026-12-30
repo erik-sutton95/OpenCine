@@ -74,4 +74,74 @@ import Testing
         #expect(!restored)
         #expect(attempts == 1)
     }
+
+    @Test func setupTriesADeferredPairingAndADroppedLinkAgain() async throws {
+        struct Dropped: Error {}
+        var failures: [any Error] = [MultiviewFailure.pairingDeferred, Dropped()]
+        var waits: [String] = []
+        let client = try await CameraLinkRetry.run(
+            retries: { $0 is Dropped || $0 as? MultiviewFailure == .pairingDeferred },
+            wait: { waits.append(CameraLinkRetry.progress(retry: $0, deferred: $1 is MultiviewFailure)) }
+        ) {
+            if !failures.isEmpty { throw failures.removeFirst() }
+            return "paired"
+        }
+        #expect(client == "paired")
+        #expect(
+            waits == [
+                "Camera is not ready to pair · trying again (2 of 3)",
+                "Camera dropped Bluetooth · trying again (3 of 3)",
+            ])
+    }
+
+    @Test func aRefusedPairingIsFinal() async {
+        var attempts = 0
+        await #expect(throws: MultiviewFailure.rejected) {
+            try await CameraLinkRetry.run(
+                retries: { $0 as? MultiviewFailure == .pairingDeferred },
+                wait: { _, _ in Issue.record("Unexpected retry") }
+            ) {
+                attempts += 1
+                throw MultiviewFailure.rejected
+            }
+        }
+        #expect(attempts == 1)
+    }
+
+    @Test(arguments: [true, false])
+    func aMissingIdentityReplyWakesCameraWiFiOnceAndAsksAgain(wakeAnswers: Bool) async throws {
+        var sent: [Duml.Frame] = []
+        var sequence: UInt16 = 0
+        func isWake(_ frame: Duml.Frame) -> Bool { frame.cmdSet == 0x53 && frame.cmdId == 0x10 }
+        let identity = try await StationIdentity.read(
+            next: {
+                sequence += 1
+                return sequence
+            },
+            exchange: { frame, _ in
+                sent.append(frame)
+                if isWake(frame) ? !wakeAnswers : sent.count == 1 { throw MultiviewFailure.timeout }
+                var reply = frame
+                reply.payload = [0, 65, 66]
+                return reply
+            }, pause: { _ in }, log: { _ in })
+        #expect(identity == [0, 65, 66])
+        #expect(sent.map(isWake) == [false, true, false])
+        #expect(sent.map(\.seq) == [1, 2, 3])
+    }
+
+    @Test func anIdentityRefusalIsNotAskedAgain() async {
+        var asked = 0
+        await #expect(throws: MultiviewFailure.rejected) {
+            _ = try await StationIdentity.read(
+                next: { 1 },
+                exchange: { frame, _ in
+                    asked += 1
+                    var reply = frame
+                    reply.payload = [1, 65, 66]
+                    return reply
+                }, pause: { _ in }, log: { _ in })
+        }
+        #expect(asked == 1)
+    }
 }

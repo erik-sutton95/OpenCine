@@ -153,7 +153,7 @@ public enum LinkDiagnoser {
     public static func agrees(watchdog: FeedWatchdog.Action, repair: LinkRepair) -> Bool {
         switch (watchdog, repair) {
         case (.none, .none): true
-        case (.resendLiveViewEnable, .resendEnable): true
+        case (.resendLiveViewEnable, .resendEnable), (.requestKeyframe, .resendEnable): true
         case (.reopenDatalink, .rebindUDP), (.rebuildVTSession, .rebindUDP): true
         case (.fullSessionRejoin, .fullReconnect), (.fullSessionRejoin, .rejoinSoftAP): true
         default: false

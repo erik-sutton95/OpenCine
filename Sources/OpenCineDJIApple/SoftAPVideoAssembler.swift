@@ -68,6 +68,7 @@ final class SoftAPVideoAssembler: Sendable {
         var pendingPeak = 0
         var pendingDrops = 0
         var previousIncomplete = 0
+        var previousSequencing = HevcDepacketizer.Sequencing()
         var maximumDeliveryWait: TimeInterval = 0
         var packetTiming = DeliveryCadence(startedAt: ProcessInfo.processInfo.systemUptime)
         var accessUnitTiming = DeliveryCadence(startedAt: ProcessInfo.processInfo.systemUptime)
@@ -88,66 +89,77 @@ final class SoftAPVideoAssembler: Sendable {
             }
             let first = !state.loggedFirst
             if first { state.loggedFirst = true }
-            let au = state.depacketizer.feed(datagram)
+            var completed: [UInt8]?
             var shouldHop = false
             var droppedPending = 0
-            if state.depacketizer.droppedIncomplete > state.incompleteSeen {
-                // Queued AUs completed before the gap and still decode; one may be
-                // the keyframe that repairs it. Only later dependants are lost.
-                state.incompleteSeen = state.depacketizer.droppedIncomplete
-                state.awaitingRandomAccess = true
-                state.discontinuity = true
-            }
-            if let au {
-                state.accessUnitTiming.note(at: now)
-                if state.codec == nil { state.codec = LiveVideo.detect(annexB: au) }
-                state.accessUnits += 1
-                state.lastAU = Date()
-                let codec = state.codec ?? .hevc
-                let randomAccess = Self.hasRandomAccess(au, codec: codec)
-                if randomAccess { state.awaitingRandomAccess = false }
-                if !state.awaitingRandomAccess
-                    || LiveVideo.accessUnitCarriesKeyframe(au, codec: codec)
-                {
-                    state.pending.append(au)
-                } else {
-                    droppedPending += 1
-                }
-                if state.pendingSince == nil { state.pendingSince = now }
-                if state.pending.count > Self.pendingLimit {
-                    // Keep a complete independently decodable suffix. Removing
-                    // arbitrary P-frames leaves their dependants undecodable.
-                    let lastIRAP = state.pending.lastIndex {
-                        Self.hasRandomAccess($0, codec: codec)
-                    }
-                    if let lastIRAP, state.pending.count - lastIRAP <= Self.pendingLimit {
-                        droppedPending += lastIRAP
-                        state.pending.removeFirst(lastIRAP)
-                    } else {
-                        let retained = state.pending.last {
-                            LiveVideo.accessUnitCarriesKeyframe($0, codec: codec)
-                        }
-                        droppedPending += state.pending.count - (retained == nil ? 0 : 1)
-                        state.pending = retained.map { [$0] } ?? []
-                        state.awaitingRandomAccess = true
-                    }
+            var next = state.depacketizer.feed(datagram)
+            // One packet that fills a gap can finish two pictures, or drop one and finish the next.
+            repeat {
+                if state.depacketizer.droppedIncomplete > state.incompleteSeen {
+                    // Queued AUs completed before the gap and still decode; one may be
+                    // the keyframe that repairs it. Only later dependants are lost.
+                    state.incompleteSeen = state.depacketizer.droppedIncomplete
+                    state.awaitingRandomAccess = true
                     state.discontinuity = true
                 }
-                state.pendingDrops += droppedPending
-                state.pendingPeak = max(state.pendingPeak, state.pending.count)
-                if !state.hopScheduled {
-                    state.hopScheduled = true
-                    shouldHop = true
-                }
-            }
+                guard let accessUnit = next else { break }
+                completed = accessUnit
+                let admitted = Self.admit(accessUnit, to: &state, at: now)
+                shouldHop = shouldHop || admitted.shouldHop
+                droppedPending += admitted.dropped
+                next = state.depacketizer.next()
+            } while true
             if state.discontinuity, !state.hopScheduled {
                 state.hopScheduled = true
                 shouldHop = true
             }
             return Ingest(
-                accessUnit: au, firstPacket: first, shouldHop: shouldHop,
+                accessUnit: completed, firstPacket: first, shouldHop: shouldHop,
                 droppedPending: droppedPending)
         }
+    }
+
+    private static func admit(_ au: [UInt8], to state: inout State, at now: TimeInterval)
+        -> (shouldHop: Bool, dropped: Int)
+    {
+        var droppedPending = 0
+        state.accessUnitTiming.note(at: now)
+        if state.codec == nil { state.codec = LiveVideo.detect(annexB: au) }
+        state.accessUnits += 1
+        state.lastAU = Date()
+        let codec = state.codec ?? .hevc
+        let randomAccess = hasRandomAccess(au, codec: codec)
+        if randomAccess { state.awaitingRandomAccess = false }
+        if !state.awaitingRandomAccess
+            || LiveVideo.accessUnitCarriesKeyframe(au, codec: codec)
+        {
+            state.pending.append(au)
+        } else {
+            droppedPending += 1
+        }
+        if state.pendingSince == nil { state.pendingSince = now }
+        if state.pending.count > pendingLimit {
+            // Keep a complete independently decodable suffix. Removing
+            // arbitrary P-frames leaves their dependants undecodable.
+            let lastIRAP = state.pending.lastIndex { hasRandomAccess($0, codec: codec) }
+            if let lastIRAP, state.pending.count - lastIRAP <= pendingLimit {
+                droppedPending += lastIRAP
+                state.pending.removeFirst(lastIRAP)
+            } else {
+                let retained = state.pending.last {
+                    LiveVideo.accessUnitCarriesKeyframe($0, codec: codec)
+                }
+                droppedPending += state.pending.count - (retained == nil ? 0 : 1)
+                state.pending = retained.map { [$0] } ?? []
+                state.awaitingRandomAccess = true
+            }
+            state.discontinuity = true
+        }
+        state.pendingDrops += droppedPending
+        state.pendingPeak = max(state.pendingPeak, state.pending.count)
+        guard !state.hopScheduled else { return (false, droppedPending) }
+        state.hopScheduled = true
+        return (true, droppedPending)
     }
 
     private static func hasRandomAccess(_ au: [UInt8], codec: LiveVideoCodec) -> Bool {
@@ -190,13 +202,16 @@ final class SoftAPVideoAssembler: Sendable {
             let incomplete = state.depacketizer.droppedIncomplete
             let dropped = max(0, incomplete - state.previousIncomplete)
             let summary =
-                "videoHz=\(String(format: "%.1f", video?.hertz ?? 0)) "
+                "codec=\(state.codec.map { $0 == .avc ? "avc" : "hevc" } ?? "none") "
+                + "videoHz=\(String(format: "%.1f", video?.hertz ?? 0)) "
                 + "videoGapMs=\(Int(video?.maximumGapMilliseconds ?? 0)) "
                 + "auHz=\(String(format: "%.1f", au?.hertz ?? 0)) "
                 + "auGapMs=\(Int(au?.maximumGapMilliseconds ?? 0)) "
                 + "mainWaitMs=\(Int(wait * 1_000)) pendingPeak=\(state.pendingPeak) "
-                + "queueDrop=\(state.pendingDrops) incompleteDrop=\(dropped)"
+                + "queueDrop=\(state.pendingDrops) incompleteDrop=\(dropped) "
+                + state.depacketizer.sequencing.summary(since: state.previousSequencing)
             state.previousIncomplete = incomplete
+            state.previousSequencing = state.depacketizer.sequencing
             state.pendingPeak = state.pending.count
             state.pendingDrops = 0
             state.maximumDeliveryWait = 0
@@ -278,6 +293,7 @@ final class SoftAPVideoAssembler: Sendable {
             $0.hopScheduled = false
             $0.pendingSince = nil
             $0.previousIncomplete = 0
+            $0.previousSequencing = HevcDepacketizer.Sequencing()
             $0.incompleteSeen = 0
             $0.awaitingRandomAccess = false
             $0.discontinuity = false

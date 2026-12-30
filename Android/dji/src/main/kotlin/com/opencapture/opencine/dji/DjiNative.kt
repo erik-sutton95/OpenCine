@@ -212,7 +212,13 @@ object DjiNative {
 
     external fun depacketizerFeed(handle: Long, payload: ByteArray): ByteArray?
 
+    /** The next picture the last fed packet completed; call until null before feeding again. */
+    external fun depacketizerNext(handle: Long): ByteArray?
+
     external fun depacketizerDropped(handle: Long): Int
+
+    /** Packets lost, reordered, late and doubled since the last call; null when there were none. */
+    external fun depacketizerTakeSequencing(handle: Long): String?
 
     external fun depacketizerReset(handle: Long)
 

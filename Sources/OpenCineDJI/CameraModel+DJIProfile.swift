@@ -17,6 +17,21 @@ extension CameraModel {
         name.lowercased().replacingOccurrences(of: " ", with: "").contains("pocket4p")
     }
 
+    /// The shared networks this body's Wi-Fi can join, nil without evidence for exactly this body.
+    /// Bands are DJI's published operating frequencies: Nano 2.400-2.4835 and 5.725-5.850 GHz,
+    /// Action 6 also 5.150-5.250 GHz. A Nano refused a WPA3 network and joined it once it was
+    /// WPA2 (OpenPocketCine `docs/research-nano-station-wifi.md`).
+    public var stationWiFi: StationWiFiSupport? {
+        if name == Self.byId[0x0019]?.name {
+            return StationWiFiSupport(fiveGHzChannels: [149...165], sixGHz: false, wpa3: false)
+        }
+        if name == Self.byId[0x0018]?.name {
+            return StationWiFiSupport(
+                fiveGHzChannels: [36...48, 149...165], sixGHz: false, wpa3: nil)
+        }
+        return nil
+    }
+
     public static let `default` = describedModel(name: "DJI Osmo camera")
 
     package static let byId: [Int: CameraModel] = [

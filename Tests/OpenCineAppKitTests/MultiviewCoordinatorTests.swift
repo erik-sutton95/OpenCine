@@ -371,6 +371,197 @@ import Testing
         c.stop()
     }
 
+    /// The network setup's checklist says once what the cameras nearby need.
+    @available(macOS 14, *)
+    @Test func theNetworkSetupKnowsWhatNearbyCamerasNeed() async {
+        let stage = Fixture()
+        let c = stage.coordinator
+        c.start()
+        await until { stage.scanner.scanning }
+        stage.scanner.see(FakeStationCamera(name: "Camera A"))
+        #expect(c.networkNotes.isEmpty)
+        stage.scanner.see(FakeStationCamera(name: "Limited B"))
+        stage.scanner.see(FakeStationCamera(name: "Limited C"))
+        await until { c.found.count == 3 }
+        #expect(c.networkNotes == [.init(title: "Limited needs 2.4 GHz", detail: "No 6 GHz")])
+        c.stop()
+    }
+
+    @available(macOS 14, *)
+    @Test func aCameraThatJoinedIsSearchedForUntilItAnswers() async throws {
+        let stage = Fixture()
+        await stage.configure()
+        let c = stage.coordinator
+        let camera = FakeStationCamera(name: "Camera A")
+        let adding = Task { await c.add(camera, slot: 0) }
+        // It accepted the network but its address takes longer than two passes to answer.
+        await stage.run(for: .seconds(20))
+        #expect(c.members[0].connecting && c.members[0].failureMessage == nil)
+        #expect(c.members[0].status.hasPrefix("Finding camera on Wi-Fi · "))
+        #expect(c.members[0].status.hasSuffix(" s left"))
+        stage.links[0].place(camera, at: "192.168.1.12")
+        await stage.run(for: .seconds(5)) { c.members[0].publishing }
+        #expect(c.members[0].controlHost == "192.168.1.12", "no tap was needed")
+        #expect(stage.commissioner.connects.count == 1)
+        c.stop()
+        await adding.value
+    }
+
+    @available(macOS 14, *)
+    @Test func aCameraThatNeverAnswersFailsAfterAMinute() async throws {
+        let stage = Fixture()
+        await stage.configure()
+        let c = stage.coordinator
+        let adding = Task { await c.add(FakeStationCamera(name: "Camera A"), slot: 0) }
+        await stage.run(for: .seconds(58))
+        #expect(c.members[0].connecting && c.members[0].failureMessage == nil)
+        await stage.run(for: .seconds(10)) { !c.members[0].connecting }
+        #expect(c.members[0].failureMessage == MultiviewCopy.notFound)
+        c.stop()
+        await adding.value
+    }
+
+    @available(macOS 14, *)
+    @Test func aCameraThatRefusesTheLinkEndsTheSearchWithItsReason() async {
+        let stage = Fixture()
+        await stage.configure()
+        let c = stage.coordinator
+        let camera = FakeStationCamera(name: "Camera A")
+        stage.links[0].place(camera, at: "192.168.1.12")
+        stage.links[0].openError = HeldElsewhere()
+        let adding = Task { await c.add(camera, slot: 0) }
+        await until { c.members[0].connecting }
+        await stage.run(for: .seconds(5)) { !c.members[0].connecting }
+        #expect(c.members[0].failureMessage == HeldElsewhere.copy, "not after a whole minute")
+        c.stop()
+        await adding.value
+    }
+
+    @available(macOS 14, *)
+    @Test func anAddressAnotherTileIsOpeningIsWaitedForNotMissed() async throws {
+        let stage = Fixture()
+        await stage.configure()
+        let c = stage.coordinator
+        let a = FakeStationCamera(name: "Camera A")
+        let b = FakeStationCamera(name: "Camera B")
+        // Tile 1 reaches B's address first and is still finding out that it is not A.
+        for link in stage.links.prefix(2) { link.place(b, at: "192.168.1.12") }
+        let gate = FakeGate()
+        stage.links[0].openGate = gate
+        c.members[0].camera = a
+        c.members[0].identity = a.identity
+        c.members[0].address = "192.168.1.12"
+        let first = Task { await c.connectPreview(slot: 0) }
+        await until { gate.waiting == 1 }
+        let second = Task { await c.add(b, slot: 1) }
+        await until { stage.links[1].probes.count == 5 }
+        await stage.run(for: .seconds(2))
+        #expect(stage.links[1].opens.isEmpty && c.members[1].connecting)
+        gate.open()  // tile 1 learns that it is not A
+        await stage.run(for: .seconds(1)) { c.members[1].publishing }
+        #expect(c.members[1].controlHost == "192.168.1.12")
+        #expect(stage.links[1].probes.count == 5, "found in the pass that saw it")
+        first.cancel()
+        second.cancel()
+        c.stop()
+        await first.value
+        await second.value
+    }
+
+    @available(macOS 14, *)
+    @Test func removeCancelsAConnectAtOnceAndFreesItsSlot() async throws {
+        let stage = Fixture()
+        await stage.configure()
+        let c = stage.coordinator
+        let gate = FakeGate()
+        stage.commissioner.connectGate = gate
+        c.enqueueAdd(FakeStationCamera(name: "Camera A"), slot: 0)
+        await until { gate.waiting == 1 }
+        #expect(c.members[0].connecting)
+        #expect(c.remove(slot: 0), "the operator's way out of a connect")
+        #expect(c.members[0].camera == nil && !c.members[0].connecting)
+        #expect(c.members[0].status == MultiviewCopy.addCamera)
+        let b = FakeStationCamera(name: "Camera B")
+        stage.links[0].place(b, at: "192.168.1.13")
+        c.enqueueAdd(b, slot: 0)
+        gate.open()  // the cancelled setup ends late
+        await until { c.members[0].publishing }
+        #expect(c.members[0].camera == b && c.members[0].failureMessage == nil)
+        #expect(c.members[0].controlHost == "192.168.1.13")
+        #expect(stage.commissioner.joins.map(\.camera) == [b.id], "the removed camera is not joined")
+        c.stop()
+    }
+
+    @available(macOS 14, *)
+    @Test func reconnectReplacesARepairThatIsStuck() async throws {
+        let stage = Fixture()
+        let (c, link, member) = await stage.liveMember()
+        let gate = FakeGate()
+        link.repairStep = { _ in
+            .repair {
+                await gate.wait()
+                return .waitForOperator("Late verdict")
+            }
+        }
+        try await stage.tick(.seconds(1))
+        await until { gate.waiting == 1 && member.recovering }
+        link.repairStep = { _ in .healthy }
+        await c.reconnect(slot: 0)
+        #expect(link.opens.count == 2 && member.publishing && !member.recovering)
+        gate.open()
+        for _ in 0..<20 { await Task.yield() }
+        #expect(member.failureMessage == nil, "the replaced repair changes nothing")
+        c.stop()
+    }
+
+    @available(macOS 14, *)
+    @Test func aFailedRejoinTriesAgainWithinTheBudget() async throws {
+        let stage = Fixture()
+        let (c, link, member) = await stage.liveMember()
+        link.answering = [:]  // the camera is off the network for a moment
+        link.repairStep = { _ in .repair { .rejoin } }
+        try await stage.tick(.seconds(1))
+        await until { member.connecting }
+        link.repairStep = { _ in .healthy }
+        await stage.run(for: .seconds(10)) { !member.connecting }
+        #expect(member.recovering && member.failureMessage == nil, "one attempt is left")
+        link.place(FakeStationCamera(name: "Camera A"), at: "192.168.1.13")
+        await stage.run(for: .seconds(10)) { member.publishing && !member.recovering }
+        #expect(member.controlHost == "192.168.1.13")
+        #expect(member.budget.used == 2 && !member.budget.exhausted)
+        c.stop()
+    }
+
+    @available(macOS 14, *)
+    @Test func onlyALongRepairShowsOnTheTileAndClosesItsEditor() async throws {
+        let stage = Fixture()
+        let (c, link, member) = await stage.liveMember()
+        let gate = FakeGate()
+        link.repairStep = { _ in
+            .repair {
+                await gate.wait()
+                return .done
+            }
+        }
+        let changes = stage.host.changes.count
+        try await stage.tick(.seconds(1))
+        await until { gate.waiting == 1 && member.recovering }
+        try await stage.clock.waitForSleeps(2)  // the monitor and the repair's own deadline
+        stage.clock.advance(by: .seconds(1))
+        await until { link.keepalives >= 2 }
+        #expect(!member.restoring && stage.host.changes.count == changes, "1 s: nobody is told")
+        try await stage.clock.waitForSleeps(2)
+        stage.clock.advance(by: .seconds(1))
+        await until { member.restoring }
+        #expect(stage.host.changes.count == changes + 1)
+        #expect(stage.host.changes.last?.change == .control)
+        link.repairStep = { _ in .healthy }
+        gate.open()
+        await until { !member.recovering }
+        #expect(!member.restoring)
+        c.stop()
+    }
+
     @available(macOS 14, *)
     @Test func aPendingRecordingCommandKeepsItsLinkUntilConfirmation() async throws {
         let stage = Fixture()
@@ -616,9 +807,9 @@ import Testing
         #expect(stage.host.liveViews.isEmpty)
         #expect(stage.host.editorsClosed == 1, "the editor closes first")
         c.members[0].controlHost = "192.168.1.12"
-        c.members[0].recovering = true
+        c.members[0].restoring = true
         #expect(!c.openLiveView(slot: 0), "not while the picture is restored")
-        c.members[0].recovering = false
+        c.members[0].restoring = false
         #expect(c.openLiveView(slot: 0))
         #expect(stage.host.liveViews == [0])
     }
@@ -665,10 +856,22 @@ import Testing
 
         member.recovering = true
         tile = c.tile(0, readings(hasPicture: true))
+        #expect(tile?.status == nil && tile?.tally == "STBY", "a short repair stays off the tile")
+        member.restoring = true
+        tile = c.tile(0, readings(hasPicture: true))
         #expect(tile?.status?.text == "Restoring picture…")
         #expect(tile?.status?.inProgress == true)
         #expect(tile?.tally == "HOLD")
+        #expect(
+            tile?.actions.filter { ["reconnect", "remove"].contains($0.id) }.allSatisfy(\.enabled) == true,
+            "a restoring tile always has a way out")
         member.recovering = false
+        #expect(!member.restoring, "the notice ends with its repair")
+        member.connecting = true
+        tile = c.tile(0, readings(hasPicture: false))
+        #expect(tile?.actions.first { $0.id == "remove" }?.enabled == true, "Remove cancels a connect")
+        #expect(tile?.actions.first { $0.id == "reconnect" }?.enabled == false)
+        member.connecting = false
 
         member.identity = nil
         member.failureMessage = MultiviewCopy.couldNotRestore
@@ -923,8 +1126,8 @@ import Testing
         let camera = FakeStationCamera(name: "Camera A")
         stage.links[0].place(camera, at: "192.168.1.12")
         let adding = Task { await c.add(camera, slot: 0) }
-        try await stage.clock.waitForSleeps(2)
-        stage.clock.advance(by: .seconds(3))
+        await until { c.members[0].connecting }
+        await stage.run(for: .seconds(70)) { !c.members[0].connecting }
         await adding.value
         #expect(!stage.links[0].probes.contains("192.168.1.12"), "another member's host, in another form")
         #expect(c.members[0].failureMessage == MultiviewCopy.notFound)
@@ -1597,7 +1800,11 @@ private final class Fixture {
                 camera.name.hasPrefix("Unqualified") ? .refused(.unsupportedConfiguration) : .qualified
             },
             hasPreview: { !$0.name.hasPrefix("NoPreview") },
-            seenNearby: { !$0.name.hasPrefix("Saved") })
+            seenNearby: { !$0.name.hasPrefix("Saved") },
+            networkNote: {
+                $0.name.hasPrefix("Limited")
+                    ? CameraNetworkNote(title: "Limited needs 2.4 GHz", detail: "No 6 GHz") : nil
+            })
         let commissioning: (any StationCommissioner<FakeStationCamera>)? =
             withCommissioner ? commissioner : nil
         let describe: @MainActor (FakeStationCamera) -> StationCameraRecord = { $0.record }
@@ -1634,6 +1841,20 @@ private final class Fixture {
     func tick(_ duration: Duration) async throws {
         try await clock.waitForSleeps(1)
         clock.advance(by: duration)
+    }
+
+    /// Runs the stage for `duration` of its clock, or until `done`: a quarter second at a time,
+    /// with every task that woke run before the next.
+    func run(for duration: Duration, until done: () -> Bool = { false }) async {
+        let end = clock.elapsed + duration
+        while clock.elapsed < end {
+            for _ in 0..<100 {
+                if done() { return }
+                await Task.yield()
+            }
+            clock.advance(by: .milliseconds(250))
+        }
+        for _ in 0..<100 where !done() { await Task.yield() }
     }
 
     /// A configured stage with Camera A live in slot 0 at 192.168.1.12.

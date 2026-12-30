@@ -91,18 +91,19 @@ public enum DjiNativeWire {
             """
     }
 
+    private static func quote(_ s: String?) -> String {
+        guard let s else { return "null" }
+        let escaped =
+            s
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        return "\"\(escaped)\""
+    }
+
     public static func statusJSON(_ status: CameraStatus) -> String {
         // Unknown meters travel as the floor, as before (Kotlin's status has no unknown meter yet).
         let meters = status.audioMeters ?? .silent
         func bool(_ v: Bool) -> String { v ? "true" : "false" }
-        func quote(_ s: String?) -> String {
-            guard let s else { return "null" }
-            let escaped =
-                s
-                .replacingOccurrences(of: "\\", with: "\\\\")
-                .replacingOccurrences(of: "\"", with: "\\\"")
-            return "\"\(escaped)\""
-        }
         let blob = status.audioDspBlob.flatMap { $0.isEmpty ? nil : hex($0) }
         func ints(_ xs: [Int]) -> String {
             "[\(xs.map(String.init).joined(separator: ","))]"
@@ -1147,11 +1148,19 @@ public enum DjiNativeWire {
             else { return "unsupported" }
             return hosts.joined(separator: ",")
         case "support":
-            let model = CameraModel.resolve(
-                modelId: jsonOptionalNumber(json, key: "modelId").map { Int($0) },
-                name: jsonString(json, key: "name"))
+            let modelId = jsonOptionalNumber(json, key: "modelId").map { Int($0) }
+            let name = jsonString(json, key: "name")
+            let model = CameraModel.resolve(modelId: modelId, name: name)
+            // A rebranded body shares the model id, not the evidence about its Wi-Fi.
+            let branded = CameraModel.resolve(
+                modelId: modelId, name: name, brand: .of(address: nil, name: name))
+            let wifi = branded.stationWiFi.map { support in
+                let note = support.note(camera: branded.name)
+                return ",\"joinRefusal\":\(quote(support.joinRefusal(camera: branded.name))),"
+                    + "\"networkNoteTitle\":\(quote(note.title)),\"networkNoteDetail\":\(quote(note.detail))"
+            }
             return """
-                {"appears":\(flag(MulticamSupport.appears(model))),"preview":\(flag(MulticamSupport.hasPreview(model))),"missingRoleQueryE0":\(flag(MulticamSupport.acceptsMissingRoleQuery(model, reply: [0xe0])))}
+                {"appears":\(flag(MulticamSupport.appears(model))),"preview":\(flag(MulticamSupport.hasPreview(model))),"missingRoleQueryE0":\(flag(MulticamSupport.acceptsMissingRoleQuery(model, reply: [0xe0])))\(wifi ?? "")}
                 """
         case "joinPolicy":
             return """
@@ -1260,7 +1269,7 @@ public enum DjiNativeWire {
     }
 
     /// One idle-watchdog tick. Action is `none` / `resendLiveViewEnable` /
-    /// `rebuildVTSession` / `reopenDatalink` / `fullSessionRejoin`.
+    /// `requestKeyframe` / `rebuildVTSession` / `reopenDatalink` / `fullSessionRejoin`.
     public static func feedWatchdogAction(snapshotJSON: String) -> String {
         var watchdog = FeedWatchdog()
         return feedWatchdogAction(snapshotJSON: snapshotJSON, watchdog: &watchdog)
@@ -1303,13 +1312,15 @@ public enum DjiNativeWire {
             decoderOutputExpected: jsonBool(json, key: "decoderOutputExpected", default: false),
             referenceRecoveryNeeded: jsonBool(json, key: "referenceRecoveryNeeded", default: false),
             secondsSinceLastIrap: jsonOptionalNumber(json, key: "secondsSinceLastIrap"),
-            repairReady: jsonBool(json, key: "repairReady", default: true)
+            repairReady: jsonBool(json, key: "repairReady", default: true),
+            keyframeFirst: jsonBool(json, key: "keyframeFirst", default: false)
         )
     }
 
     private static func actionName(_ action: FeedWatchdog.Action) -> String {
         switch action {
         case .none: return "none"
+        case .requestKeyframe: return "requestKeyframe"
         case .resendLiveViewEnable: return "resendLiveViewEnable"
         case .rebuildVTSession: return "rebuildVTSession"
         case .reopenDatalink: return "reopenDatalink"
@@ -1380,5 +1391,20 @@ public enum DjiNativeWire {
 /// Mutable depacketizer box so JNI can hold a handle across feeds.
 public final class HevcDepacketizerBox: @unchecked Sendable {
     public var depacketizer = HevcDepacketizer()
+    private var reported = HevcDepacketizer.Sequencing()
+
     public init() {}
+
+    public func reset() {
+        depacketizer.reset()
+        reported = HevcDepacketizer.Sequencing()
+    }
+
+    /// The packet counts since the last call, for one diagnostics line; nil when all are zero.
+    public func takeSequencing() -> String? {
+        let now = depacketizer.sequencing
+        guard now != reported else { return nil }
+        defer { reported = now }
+        return now.summary(since: reported)
+    }
 }

@@ -2,6 +2,7 @@ package com.opencapture.opencine.dji
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -68,5 +69,60 @@ class MultiviewExitTest {
             restoreCameraWiFiWithRetry(waitBetween = {}) { throw CancellationException() }
             fail("Cancellation must propagate")
         } catch (_: CancellationException) { }
+    }
+
+    @Test fun setupTriesADeferredPairingAndADroppedLinkAgain() = runBlocking {
+        val failures = ArrayDeque(listOf(MultiviewFailure.PairingDeferred(), MultiviewFailure.LinkDropped()))
+        val waits = mutableListOf<String>()
+        val client = CameraLinkRetry.run(
+            retries = { it is MultiviewFailure.PairingDeferred || it is MultiviewFailure.LinkDropped },
+            wait = { retry, error -> waits += CameraLinkRetry.progress(retry, error is MultiviewFailure.PairingDeferred) },
+        ) { failures.removeFirstOrNull()?.let { throw it } ?: "paired" }
+        assertEquals("paired", client)
+        assertEquals(
+            listOf(
+                "Camera is not ready to pair · trying again (2 of 3)",
+                "Camera dropped Bluetooth · trying again (3 of 3)",
+            ),
+            waits,
+        )
+    }
+
+    @Test fun aRefusedPairingIsFinal() = runBlocking {
+        var attempts = 0
+        try {
+            CameraLinkRetry.run<Unit>({ it is MultiviewFailure.PairingDeferred }, { _, _ -> fail("Unexpected retry") }) {
+                attempts++
+                throw MultiviewFailure.Rejected()
+            }
+            fail("The refusal must reach the caller")
+        } catch (_: MultiviewFailure.Rejected) { }
+        assertEquals(1, attempts)
+    }
+
+    @Test fun aMissingIdentityReplyWakesCameraWiFiOnceAndAsksAgain() = runTest {
+        for (wakeAnswers in listOf(true, false)) {
+            val sent = mutableListOf<Int>()
+            val identity = StationIdentity.read({ kind, _ ->
+                sent += kind
+                when {
+                    kind == DjiNative.CMD_SESSION_5310 -> if (wakeAnswers) byteArrayOf(0) else throw MultiviewFailure.Timeout()
+                    sent.count { it == DjiNative.CMD_GET_WIFI_SSID } == 1 -> throw MultiviewFailure.Timeout()
+                    else -> byteArrayOf(0, 65, 66)
+                }
+            }, {})
+            assertArrayEquals(byteArrayOf(0, 65, 66), identity)
+            assertEquals(
+                listOf(DjiNative.CMD_GET_WIFI_SSID, DjiNative.CMD_SESSION_5310, DjiNative.CMD_GET_WIFI_SSID), sent)
+        }
+    }
+
+    @Test fun anIdentityRefusalIsNotAskedAgain() = runTest {
+        var asked = 0
+        try {
+            StationIdentity.read({ _, _ -> asked++; byteArrayOf(1, 65, 66) }, {})
+            fail("A refused identity stops setup")
+        } catch (_: MultiviewFailure.Rejected) { }
+        assertEquals(1, asked)
     }
 }

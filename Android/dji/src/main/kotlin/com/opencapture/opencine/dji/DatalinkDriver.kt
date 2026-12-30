@@ -340,6 +340,11 @@ class DatalinkDriver(
     val videoPackets: Int get() = rawVideoPackets.get()
     val droppedIncomplete: Int
         get() = if (depacketizer != 0L && DjiNative.isAvailable) DjiNative.depacketizerDropped(depacketizer) else 0
+
+    /** Video packets lost, reordered, late and doubled since the last call; null when none were. */
+    fun takePacketSequencing(): String? =
+        if (depacketizer != 0L && DjiNative.isAvailable) DjiNative.depacketizerTakeSequencing(depacketizer) else null
+
     val pendingAccessUnits: Int get() = admission.pendingCount
     val pendingAccessUnitBytes: Int get() = admission.queuedBytes
     val admissionDrops: Int get() = admission.drops
@@ -846,6 +851,7 @@ class DatalinkDriver(
         }
     }
 
+    @Volatile private var closeLeavesPlayback = false
     private val closeSequence = DatalinkCloseSequence(
         closed = closed,
         fence = {
@@ -871,7 +877,7 @@ class DatalinkDriver(
             onStatusFrame = null
             mediaIngress.capture()?.let(mediaIngress::retire)
         },
-        // This is the sole send admitted after closed=true. The executor is shut
+        // These are the only sends admitted after closed=true. The executor is shut
         // down only by this queued task, after its best-effort STOP has run.
         enqueue = { action -> sendExecutor.execute(action) },
         stop = {
@@ -882,6 +888,9 @@ class DatalinkDriver(
                     CameraCommands.zoomStop(), CameraCommands.FLAG_REQUEST, CameraCommands.RX_CAMERA, CameraCommands.SENDER_APP)
                 if (closeNeedsStickRest) synchronized(sendLock) {
                     sendGimbalStickLocked(CameraCommands.GIMBAL_STICK_CENTER, CameraCommands.GIMBAL_STICK_CENTER)
+                }
+                if (closeLeavesPlayback) {
+                    val _ = sendCommandLocked(DjiNative.CMD_EXIT_PLAYBACK, null)
                 }
             }
         },
@@ -899,7 +908,12 @@ class DatalinkDriver(
 
     internal val commandOwner = DjiCommandOwner()
 
-    fun close() {
+    /**
+     * [leavingPlayback] also asks the camera to leave playback, as the last send on this link: a
+     * command queued before close is dropped by the closed gate.
+     */
+    fun close(leavingPlayback: Boolean = false) {
+        if (leavingPlayback) closeLeavesPlayback = true
         commandOwner.retire()
         closeSequence.close()
     }
@@ -1378,17 +1392,20 @@ class DatalinkDriver(
                 Log.i(TAG, "datalink: video pktType=0x02 #$n bytes=${datagram.size}")
             }
             if (depacketizer != 0L) {
-                val au = DjiNative.depacketizerFeed(depacketizer, datagram)
-                val dropped = droppedIncomplete
-                val previous = lastIncompleteDropped.getAndSet(dropped)
                 var hop = false
-                if (AccessUnitDiscontinuity.shouldNote(previous, dropped)) {
-                    hop = admission.noteIncompleteLoss(receiveEpoch) || hop
-                }
-                if (au != null) {
+                var next = DjiNative.depacketizerFeed(depacketizer, datagram)
+                // One packet that fills a gap can finish two pictures, or drop one and finish the next.
+                while (true) {
+                    val dropped = droppedIncomplete
+                    val previous = lastIncompleteDropped.getAndSet(dropped)
+                    if (AccessUnitDiscontinuity.shouldNote(previous, dropped)) {
+                        hop = admission.noteIncompleteLoss(receiveEpoch) || hop
+                    }
+                    val au = next ?: break
                     lastAccessUnitElapsed.set(SystemClock.elapsedRealtime())
                     cadence.note(LivePipelineCadence.Stage.AU)
                     hop = admission.offer(au, receiveEpoch) || hop
+                    next = DjiNative.depacketizerNext(depacketizer)
                 }
                 if (hop) scheduleAdmissionDrain(receiveEpoch)
             }

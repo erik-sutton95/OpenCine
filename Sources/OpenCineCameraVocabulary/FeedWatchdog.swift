@@ -32,6 +32,9 @@ import OpenCineMedia
 /// the Disconnect + Connect sequence that always worked; the shell hands a
 /// failed rejoin to bounded `SessionRecovery`.
 ///
+/// A lost picture with a working decoder (`keyframeFirst`): one keyframe request at once, no
+/// decoder rebuild. Unanswered after `keyframeResendInterval`, the decoder repair takes over.
+///
 /// Mid-session recover must not paint black: keep the last frame until a
 /// new decoded picture is in hand, and do not enqueue empty samples.
 public struct FeedWatchdog: Equatable, Sendable {
@@ -45,6 +48,9 @@ public struct FeedWatchdog: Equatable, Sendable {
     /// Decoder repair resends its keyframe request this often while no IRAP
     /// newer than the last request has landed.
     public static let keyframeResendInterval: TimeInterval = 2
+    /// Losses in a row ask for at most one keyframe in this time: every keyframe is a burst on
+    /// the link that just lost a packet.
+    public static let minimumKeyframeInterval: TimeInterval = 1
     /// Unanswered keyframe requests (the repair enable plus resends) before the
     /// decoder repair rebuilds the endpoint instead of waiting out its deadline.
     public static let keyframeRequestLimit = 2
@@ -63,6 +69,7 @@ public struct FeedWatchdog: Equatable, Sendable {
 
     public enum Stage: String, Equatable, Sendable {
         case idle
+        case requestKeyframe
         case resendEnable
         case rebuildVT
         case reopenDatalink
@@ -98,6 +105,8 @@ public struct FeedWatchdog: Equatable, Sendable {
 
     public enum Action: Equatable, Sendable {
         case none
+        /// The live view enable, and nothing else: the decoder waits for its keyframe.
+        case requestKeyframe
         case resendLiveViewEnable
         case rebuildVTSession
         case reopenDatalink
@@ -121,6 +130,8 @@ public struct FeedWatchdog: Equatable, Sendable {
         /// Explicit compressed discontinuity after valid references, not an
         /// ordinary startup/GOP hold or an intentional decoder replacement.
         public var referenceRecoveryNeeded: Bool
+        /// The shell answers a known loss with `requestKeyframe` before a decoder repair.
+        public var keyframeFirst: Bool
         /// Age of the last IRAP the decoder accepted. Newer than the last enable
         /// means that enable was answered, so its GOP-reset window is over.
         public var secondsSinceLastIrap: TimeInterval?
@@ -186,7 +197,8 @@ public struct FeedWatchdog: Equatable, Sendable {
             decoderOutputExpected: Bool = false,
             referenceRecoveryNeeded: Bool = false,
             secondsSinceLastIrap: TimeInterval? = nil,
-            repairReady: Bool = true
+            repairReady: Bool = true,
+            keyframeFirst: Bool = false
         ) {
             self.now = now
             self.lastDecodedFrameAge = lastDecodedFrameAge
@@ -200,6 +212,7 @@ public struct FeedWatchdog: Equatable, Sendable {
             self.lastDecoderOutputAge = lastDecoderOutputAge
             self.decoderOutputExpected = decoderOutputExpected
             self.referenceRecoveryNeeded = referenceRecoveryNeeded
+            self.keyframeFirst = keyframeFirst
             self.secondsSinceLastIrap = secondsSinceLastIrap
             self.repairReady = repairReady
             self.live = live
@@ -228,10 +241,10 @@ public struct FeedWatchdog: Equatable, Sendable {
 
     public init() {}
 
-    /// Active recovery (not idle, not the post-cycle cooldown).
+    /// Active recovery (not idle, not a keyframe on its way, not the post-cycle cooldown).
     public var isRecovering: Bool {
         switch stage {
-        case .idle, .cooldown: false
+        case .idle, .requestKeyframe, .cooldown: false
         default: true
         }
     }
@@ -502,7 +515,13 @@ public struct FeedWatchdog: Equatable, Sendable {
                 }
                 // An IRAP after the last enable answered it. This loss is new and
                 // needs its own request, not the rest of the old 8 s window.
-                if !Self.irapAnsweredLastEnable(snap)
+                let answered = Self.irapAnsweredLastEnable(snap)
+                let requestUnanswered = stage == .requestKeyframe && !answered
+                if requestUnanswered {
+                    guard snap.now - lastActionAt >= Self.keyframeResendInterval else {
+                        return hold(.gopReset)
+                    }
+                } else if !answered
                     && Self.shouldHoldForGOPReset(
                         secondsSinceLastEnable: snap.secondsSinceLastEnable,
                         lastVideoPacketAge: snap.lastVideoPacketAge)
@@ -513,6 +532,14 @@ public struct FeedWatchdog: Equatable, Sendable {
                     snap, stalledStageAge: snap.lastDecoderOutputAge ?? snap.lastDecodedFrameAge)
                 {
                     return hold(.controlGrace)
+                }
+                if snap.keyframeFirst, knownReferenceLoss, !decoderSilent, !snap.decoderFailed,
+                    !requestUnanswered
+                {
+                    guard
+                        (snap.secondsSinceLastEnable ?? .infinity) >= Self.minimumKeyframeInterval
+                    else { return hold(.gopReset) }
+                    return fire(.requestKeyframe, at: snap.now)
                 }
                 return fire(.rebuildVTSession, at: snap.now)
             }
@@ -549,7 +576,7 @@ public struct FeedWatchdog: Equatable, Sendable {
                 return hold(.firstVideoWait)
             }
             switch stage {
-            case .idle:
+            case .idle, .requestKeyframe:
                 return fire(.resendLiveViewEnable, at: snap.now)
             case .resendEnable:
                 return fire(.reopenDatalink, at: snap.now)
@@ -578,12 +605,13 @@ public struct FeedWatchdog: Equatable, Sendable {
         }
         // The enable is answered in about a second or not at all; other rungs
         // (a rebuild's negotiation) keep escalateAfter.
-        let rungWait = stage == .resendEnable ? Self.enableAnswerWindow : Self.escalateAfter
+        let enableAsked = stage == .resendEnable || stage == .requestKeyframe
+        let rungWait = enableAsked ? Self.enableAnswerWindow : Self.escalateAfter
         if stage != .idle, snap.now - lastActionAt < rungWait {
             return hold(.rungWait)
         }
         switch stage {
-        case .idle, .resendEnable, .rebuildVT:
+        case .idle, .requestKeyframe, .resendEnable, .rebuildVT:
             if Self.controlReceiveAlive(snap) || assemblyStalled, !encoderPauseEnableSent {
                 encoderPauseEnableSent = true
                 return fire(.resendLiveViewEnable, at: snap.now)
@@ -648,6 +676,7 @@ public struct FeedWatchdog: Equatable, Sendable {
 
     private mutating func fire(_ action: Action, at now: TimeInterval) -> Action {
         switch action {
+        case .requestKeyframe: stage = .requestKeyframe
         case .resendLiveViewEnable: stage = .resendEnable
         case .rebuildVTSession: stage = .rebuildVT
         case .reopenDatalink: stage = .reopenDatalink

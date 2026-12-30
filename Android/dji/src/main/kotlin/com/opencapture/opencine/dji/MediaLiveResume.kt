@@ -11,6 +11,17 @@ import kotlinx.coroutines.delay
  */
 object MediaLiveResume {
     const val MAX_EXIT_ATTEMPTS = 8
+    const val LEAVING_PLAYBACK_TEXT = "Leaving playback on the camera"
+    const val STILL_IN_PLAYBACK_TEXT =
+        "The camera is still in playback. Leave playback on the camera, then tap Reconnect."
+
+    /**
+     * Whether an ending session asks the camera to leave playback before its link closes. A
+     * camera left there refuses every later live view enable, on any phone. Nothing is sent
+     * while the camera reports a take.
+     */
+    fun exitsBeforeDisconnect(browsing: Boolean, inPlayback: Boolean, recording: Boolean): Boolean =
+        (browsing || inPlayback) && !recording
 
     enum class Action {
         EXIT_PLAYBACK,
@@ -51,6 +62,40 @@ object MediaLiveResume {
 
     fun isCurrentPictureOwner(generation: Long, currentGeneration: Long, browsing: Boolean): Boolean =
         generation == currentGeneration && !browsing
+}
+
+/**
+ * The way out for a link that only shows live view (a Multiview tile) when its camera reports
+ * playback: a bounded number of exits, then one enable once the playback bit clears. Step it
+ * once a second. Every step but [Step.CLEAR] holds the link's own enables and repairs, because an
+ * enable in playback is refused and a repair cannot bring a picture back. Swift twin:
+ * `StrayPlaybackExit`.
+ */
+class StrayPlaybackExit {
+    enum class Step {
+        /** Not in playback (or no fresh report): the link's own repair ladder runs. */
+        CLEAR,
+        EXIT_PLAYBACK,
+        ENABLE_LIVE_VIEW,
+
+        /** The camera kept playback through every exit: the operator has to leave it there. */
+        EXHAUSTED,
+    }
+
+    private var attempts = 0
+
+    /** [inPlayback] is the camera's latest report, null when that is not fresh. */
+    fun step(inPlayback: Boolean?): Step {
+        if (inPlayback == null) return Step.CLEAR
+        if (MediaLiveResume.strayPlaybackAction(browsing = false, inPlayback = inPlayback) != null) {
+            if (attempts >= MediaLiveResume.MAX_EXIT_ATTEMPTS) return Step.EXHAUSTED
+            attempts += 1
+            return Step.EXIT_PLAYBACK
+        }
+        if (attempts == 0) return Step.CLEAR
+        attempts = 0
+        return Step.ENABLE_LIVE_VIEW
+    }
 }
 
 /** The production media-return loop; the session claims its one repair slot before calling. */

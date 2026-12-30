@@ -214,7 +214,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCameraSettingsP
                 }
             } else {
                 Text(
-                    if (selected?.let { members[it].recovering } == true) MultiviewCopy.RECONNECT_BEFORE_SETTINGS
+                    if (selected?.let { members[it].restoring } == true) MultiviewCopy.RECONNECT_BEFORE_SETTINGS
                     else MultiviewCopy.WAITING_FOR_CONTROLS,
                     color = MonitorPalette.muted, style = MonitorTypography.text(13f),
                     modifier = Modifier.padding(vertical = 16.dp),
