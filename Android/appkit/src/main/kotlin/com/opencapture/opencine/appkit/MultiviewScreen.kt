@@ -315,7 +315,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewStageContent(
                     },
                     openLiveView = { slot ->
                         val member = coordinator.members[slot]
-                        if (member.controlHost != null && !member.recovering && coordinator.openLiveView(slot)) {
+                        if (member.controlHost != null && !member.restoring && coordinator.openLiveView(slot)) {
                             onOpenLive(slot)
                         }
                     },

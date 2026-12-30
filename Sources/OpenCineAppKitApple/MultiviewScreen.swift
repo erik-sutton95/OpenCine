@@ -297,7 +297,7 @@
 
         private func openLiveView(_ slot: Int) {
             let member = coordinator.members[slot]
-            guard member.controlHost != nil, !member.recovering else { return }
+            guard member.controlHost != nil, !member.restoring else { return }
             if coordinator.openLiveView(slot: slot) {
                 liveSlot = MultiviewLiveSlot(slot: slot, id: member.id)
             }

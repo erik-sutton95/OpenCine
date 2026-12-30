@@ -48,6 +48,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -59,7 +60,10 @@ public enum class MultiviewMemberChange {
     /** The member's camera was replaced or cleared. */
     CAMERA,
 
-    /** The member's control path changed: its control host, or it began connecting or recovering. */
+    /**
+     * The member's control path changed: its control host, or it began connecting or restoring its
+     * picture (a repair long enough to show; a shorter one changes nothing the operator uses).
+     */
     CONTROL,
 
     /** The member was removed: the app clears what it shows for it. */
@@ -211,11 +215,30 @@ public class MultiviewMember<Camera>(
         }
 
     private var recoveringState by mutableStateOf(false)
+
+    /** A repair runs on the member's link. [restoring] is what the operator is told of it. */
     public var recovering: Boolean
         get() = recoveringState
         set(value) {
             recoveringState = value
-            if (value) onChange?.invoke(MultiviewMemberChange.CONTROL)
+            if (!value) {
+                recoveringSince = null
+                restoring = false
+            }
+        }
+
+    private var restoringState by mutableStateOf(false)
+
+    /**
+     * The repair has run long enough to show: the tile says so, and its Live View and settings
+     * wait. A lost packet is repaired in a fraction of a second and only blinks here.
+     */
+    public var restoring: Boolean
+        get() = restoringState
+        set(value) {
+            val old = restoringState
+            restoringState = value
+            if (value && !old) onChange?.invoke(MultiviewMemberChange.CONTROL)
         }
 
     private var controlHostState by mutableStateOf<String?>(null)
@@ -250,6 +273,7 @@ public class MultiviewMember<Camera>(
     internal var onChange: ((MultiviewMemberChange) -> Unit)? = null
     internal var sameCamera: ((Camera?, Camera?) -> Boolean)? = null
     internal var repairJob: Job? = null
+    internal var recoveringSince: MonotonicInstant? = null
 
     /** The removed camera's id and last address, offered back only when that camera is added again. */
     internal var removedAddress: Pair<String, String>? = null
@@ -306,6 +330,9 @@ public object MultiviewCopy {
 
     /** The search line while the stage looks for a member on the shared network. */
     public fun finding(attempt: Int, of: Int): String = "Finding camera on Wi-Fi · $attempt of $of"
+
+    /** The search line for a camera that accepted the network: how long the stage keeps looking. */
+    public fun finding(secondsLeft: Long): String = "Finding camera on Wi-Fi · $secondsLeft s left"
 
     /**
      * The Add camera list's footer: cameras the app moves onto [network] (approved on the camera where
@@ -518,7 +545,12 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
 
     private var activityGeneration = 0
     private var foregroundAtMillis = Long.MIN_VALUE / 2
+
+    /** The slot's one connection: an add, a Reconnect or a search for its camera. */
     private val connectionJobs = mutableMapOf<Int, Job>()
+
+    /** Cancelled repairs that still unwind: the slot's next connection waits for its own. */
+    private val endingRepairs = mutableMapOf<Int, Job>()
     private var hostJoin: Deferred<Unit>? = null
     private val addressReservations = mutableMapOf<String, UUID>()
     private val stationResetTasks = mutableMapOf<String, Deferred<StationRestoreResult>>()
@@ -661,7 +693,9 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
             val fresh = links[slot].recordReport?.let { clock() - it.receivedAtMillis < 3_000 } == true
             val available = member.controlHost != null && fresh
             if (member.recordingAvailable != available) member.recordingAvailable = available
-            if (contained("repair") { monitorPreview(slot) } == null) waitForOperator(member, MultiviewCopy.COULD_NOT_RESTORE)
+            val since = member.recoveringSince
+            if (!member.restoring && since != null && monotonic() - since >= RESTORE_NOTICE) member.restoring = true
+            repairTick(slot)
         }
     }
 
@@ -929,7 +963,57 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         val member = members[slot]
         if (!running || !networkConfigured || closing || member.camera != null || member.connecting) return
         connectionJobs[slot]?.cancel()
-        connectionJobs[slot] = tasks.launch { add(camera, slot, experimental, remembered) }
+        val _ = startConnection(slot) { performAdd(camera, slot, experimental, remembered) }
+    }
+
+    /**
+     * Starts [work] as the slot's one connection, once the connection and the repair it replaces
+     * have ended: an ending one still closes its link and its Bluetooth setup. Cancelling it cancels
+     * what it waits for.
+     */
+    private fun startConnection(slot: Int, work: suspend () -> Unit): Job {
+        val ending = listOfNotNull(connectionJobs[slot], endingRepairs.remove(slot))
+        val job = tasks.launch {
+            try {
+                ending.forEach { it.join() }
+            } catch (e: CancellationException) {
+                ending.forEach { it.cancel() }
+                throw e
+            }
+            work()
+        }
+        connectionJobs[slot] = job
+        return job
+    }
+
+    /** [startConnection], for a caller that waits for it: cancelling the caller cancels it. */
+    private suspend fun runConnection(slot: Int, work: suspend () -> Unit) {
+        val job = startConnection(slot, work)
+        try {
+            job.join()
+        } catch (e: CancellationException) {
+            job.cancel()
+            throw e
+        }
+    }
+
+    /**
+     * The operator's way out of a connect or a repair: ends both at once. Their jobs unwind on their
+     * own and change nothing more on the member.
+     */
+    private fun interrupt(slot: Int) {
+        val member = members[slot]
+        connectionJobs[slot]?.cancel()
+        member.repairJob?.let {
+            it.cancel()
+            endingRepairs[slot] = it
+        }
+        // The cancelled repair is no longer the member's: its late result changes nothing.
+        member.repairJob = null
+        member.recovering = false
+        member.connecting = false
+        member.publishing = false
+        links[slot].close()
     }
 
     /**
@@ -938,7 +1022,8 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
      * and identified there before its picture starts.
      */
     public suspend fun add(camera: Camera, slot: Int, experimental: Boolean = false) {
-        add(camera, slot, experimental, remembered = null)
+        if (members[slot].connecting) return
+        runConnection(slot) { performAdd(camera, slot, experimental, remembered = null) }
     }
 
     /**
@@ -946,7 +1031,9 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
      * address is tried first, its Auto LUT choice returns, and where no commissioner reads its
      * identity again only the camera with its proven identity opens.
      */
-    private suspend fun add(camera: Camera, slot: Int, experimental: Boolean, remembered: MultiviewStageJournal.Camera?) {
+    private suspend fun performAdd(
+        camera: Camera, slot: Int, experimental: Boolean, remembered: MultiviewStageJournal.Camera?,
+    ) {
         val member = members[slot]
         val reasons = ResourceAdmission.reasons(
             ResourceRequest(member.entryID, null, emptyList()),
@@ -975,6 +1062,8 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
             member.lutEnabled = remembered.lutEnabled
         }
         member.connecting = true
+        val connection = currentCoroutineContext()[Job]
+        val progress: (String) -> Unit = { if (connection?.isActive != false) member.status = it }
         var client: StationCommission? = null
         member.camera = camera
         // A camera added past the layout's tiles (Reconnect into a remembered slot) is moved
@@ -1001,14 +1090,14 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
                 return
             }
             stage = "Bluetooth pairing"
-            val link = commissioner.connect(camera) { member.status = it }
+            val link = commissioner.connect(camera, progress)
             client = link
             stage = "camera Wi-Fi identity"
             val identity = link.identity()
             stage = "station join"
             val outcome = link.join(
                 stationNetwork, identity, experimental,
-                progress = { member.status = it },
+                progress = progress,
                 verifyOnNetwork = {
                     try {
                         discoverPreview(slot, camera, identity)
@@ -1025,11 +1114,12 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
             link.close()
             client = null
             stage = "LAN discovery"
-            discoverPreview(slot, camera, identity)
+            discoverPreview(slot, camera, identity, patience = JOINED_SEARCH)
         } catch (e: CancellationException) {
             throw e
         } catch (thrown: Exception) {
             val e = (thrown as? StationVerifyFinal)?.reason ?: thrown
+            currentCoroutineContext().ensureActive()
             if (!running || e is StageStopped) return
             links[slot].close()
             member.status = MultiviewCopy.COULD_NOT_CONNECT
@@ -1048,22 +1138,34 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
     /**
      * The operator's Reconnect: the known camera first, then its setup again. Without a commissioner
      * the setup again would open whatever camera answers at the address with no identity to check,
-     * so a proven camera is only ever reopened as itself.
+     * so a proven camera is only ever reopened as itself. It replaces a repair that is still
+     * running; a first connect is left to finish (Remove cancels it).
      */
     public suspend fun reconnect(slot: Int) {
         val member = members[slot]
+        if (!canReconnect(member) || member.camera == null) return
+        if (member.recovering) interrupt(slot)
+        runConnection(slot) { performReconnect(slot) }
+    }
+
+    /** Whether Reconnect may take the member's link now: never while a record command waits. */
+    internal fun canReconnect(member: MultiviewMember<Camera>): Boolean =
+        !busy && (member.recovering || !member.connecting) && !groupRecordingBusy && !member.recordingBusy
+
+    private suspend fun performReconnect(slot: Int) {
+        val member = members[slot]
         val camera = member.camera
-        if (busy || member.connecting || member.recovering || camera == null) return
+        if (!canReconnect(member) || camera == null) return
         member.failureMessage = null
         member.budget.reset()
         if (member.identity != null) {
-            connectPreview(slot)
+            val _ = performConnectPreview(slot)
             if (running && currentCoroutineContext().isActive && member.failureMessage != null && commissioner != null) {
                 readd(slot)
             }
         } else {
             member.camera = null
-            add(camera, slot, member.experimental)
+            performAdd(camera, slot, member.experimental, remembered = null)
         }
     }
 
@@ -1132,9 +1234,10 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         val camera = member.camera ?: return
         val experimental = member.experimental
         val lutEnabled = member.lutEnabled
-        if (!remove(slot)) return
+        if (busy || groupRecordingBusy || member.recordingBusy) return
+        clear(slot)
         member.lutEnabled = lutEnabled
-        add(camera, slot, experimental)
+        performAdd(camera, slot, experimental, remembered = null)
     }
 
     /** Sets the camera up again through the experimental shared Wi-Fi path. */
@@ -1142,25 +1245,51 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         if (!offersExperimentalJoin) return
         val camera = members[slot].camera ?: return
         if (!remove(slot)) return
-        add(camera, slot, true)
+        runConnection(slot) { performAdd(camera, slot, true, remembered = null) }
     }
 
     /** Finds the member's known camera on the shared network again and restarts its picture. */
     public suspend fun connectPreview(slot: Int) {
+        if (members[slot].connecting) return
+        runConnection(slot) { val _ = performConnectPreview(slot) }
+    }
+
+    private enum class PreviewSearch {
+        OPENED,
+
+        /** Not found, and the member's budget has another automatic attempt. */
+        MISSED,
+
+        /** Stopped, refused or out of attempts: nothing tries again by itself. */
+        ENDED,
+    }
+
+    /**
+     * [automatic]: one of the budget's own attempts, which fails the member only when it was the last
+     * one or the failure is final (a duplicate, the link's own refusal).
+     */
+    private suspend fun performConnectPreview(slot: Int, automatic: Boolean = false): PreviewSearch {
         val member = members[slot]
         val camera = member.camera
         val identity = member.identity
-        if (!running || closing || busy || member.connecting || camera == null || identity == null) return
+        if (!running || closing || busy || member.connecting || camera == null || identity == null) return PreviewSearch.ENDED
         member.connecting = true
         try {
             discoverPreview(slot, camera, identity)
+            return PreviewSearch.OPENED
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (!running || e is StageStopped) return
+            currentCoroutineContext().ensureActive()
+            if (!running || e is StageStopped) return PreviewSearch.ENDED
             links[slot].close()
             member.publishing = false
             member.controlHost = null
+            val final = e is MultiviewLinkRefused || e is MultiviewStageFailure.Duplicate
+            if (automatic && !final && member.budget.used < member.budget.limit) {
+                member.status = MultiviewCopy.RECONNECTING
+                return PreviewSearch.MISSED
+            }
             member.status = MultiviewCopy.COULD_NOT_CONNECT_PREVIEW
             member.failureMessage = when (e) {
                 is MultiviewLinkRefused -> e.message
@@ -1168,6 +1297,7 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
                 else -> MultiviewCopy.COULD_NOT_RESTORE
             }
             member.budget.exhaust()
+            return PreviewSearch.ENDED
         } finally {
             member.connecting = false
             if (running) persistStage()
@@ -1177,11 +1307,12 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
 
     /**
      * The known address first, then the subnet in two passes (other members excluded), or only the
-     * known address when the integration's cameras are never probed. When nothing opened and the link
-     * refused a camera with its own copy ([MultiviewLinkRefusal]), that copy is the failure, not "not
-     * found".
+     * known address when the integration's cameras are never probed. With [patience] (the camera
+     * accepted this network moments ago) the passes repeat until it answers or that time is over.
+     * When nothing opened and the link refused a camera with its own copy ([MultiviewLinkRefusal]),
+     * that copy is the failure, not "not found".
      */
-    private suspend fun discoverPreview(slot: Int, camera: Camera, identity: ByteArray?) {
+    private suspend fun discoverPreview(slot: Int, camera: Camera, identity: ByteArray?, patience: Duration? = null) {
         val member = members[slot]
         val link = links[slot]
         link.close()
@@ -1189,9 +1320,10 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         member.publishing = false
         member.controlHost = null
         member.recordingAvailable = false
-        val excluded = members.filter { it !== member }.mapNotNull { it.controlHost }.map(policy::hostKey).toSet()
         var refusal: MultiviewLinkRefused? = null
         suspend fun attempt(): Boolean = try {
+            // Another tile is finding out whose camera answers there: it may be this one.
+            while (addressReserved(member.address, member)) delay(250.milliseconds)
             openPreview(slot, camera, identity)
             true
         } catch (e: CancellationException) {
@@ -1214,9 +1346,17 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
             refusal?.let { throw it }
             throw MultiviewStageFailure.Message(MultiviewCopy.NOT_FOUND)
         }
-        for (pass in 1..2) {
+        val started = monotonic()
+        var pass = 0
+        while (true) {
+            pass += 1
+            currentCoroutineContext().ensureActive()
             if (!running) throw StageStopped()
-            member.status = MultiviewCopy.finding(pass, 2)
+            val left = patience?.let { it - (monotonic() - started) }
+            member.status =
+                left?.let { MultiviewCopy.finding(it.inWholeSeconds.coerceAtLeast(0)) } ?: MultiviewCopy.finding(pass, 2)
+            // Read again for each pass: another tile may have proved an address since the last.
+            val excluded = members.filter { it !== member }.mapNotNull { it.controlHost }.map(policy::hostKey).toSet()
             val candidates = probeCandidates(link, excluded)
             for (address in candidates) {
                 if (!running) throw StageStopped()
@@ -1225,7 +1365,14 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
                 link.close()
                 member.controlHost = null
             }
-            if (pass == 1) delay(3.seconds)
+            if (left != null) {
+                // A camera that refused twice is there and says why: longer does not help.
+                if (left <= Duration.ZERO || (refusal != null && pass > 1)) break
+                delay(2.seconds)
+            } else {
+                if (pass == 2) break
+                delay(3.seconds)
+            }
         }
         refusal?.let { throw it }
         throw MultiviewStageFailure.Message(MultiviewCopy.NOT_FOUND)
@@ -1253,6 +1400,9 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         return found.take(8)
     }
 
+    private fun addressReserved(address: String, member: MultiviewMember<Camera>): Boolean =
+        addressReservations[policy.hostKey(address)].let { it != null && it != member.id }
+
     private suspend fun openPreview(slot: Int, camera: Camera, identity: ByteArray?) {
         val member = members[slot]
         val link = links[slot]
@@ -1269,6 +1419,7 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
             }
             member.publishing = false
             val proven = link.open(camera, address, identity, stationNetwork)
+            endIfCancelled(link)
             if (members.any { it !== member && it.identity?.contentEquals(proven) == true }) {
                 link.close()
                 throw MultiviewStageFailure.Duplicate()
@@ -1287,6 +1438,7 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
                 return
             }
             link.startPreview(camera)
+            endIfCancelled(link)
             if (!running) {
                 link.close()
                 throw StageStopped()
@@ -1297,13 +1449,26 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         }
     }
 
-    /** Clears [slot]. Its camera stays on the shared network and keeps recording; no camera command is sent. */
+    /** A link that opened for a connection the operator already ended is closed again. */
+    private suspend fun endIfCancelled(link: Link) {
+        if (currentCoroutineContext().isActive) return
+        link.close()
+        currentCoroutineContext().ensureActive()
+    }
+
+    /**
+     * Clears [slot], ending the connect or repair it is in. Its camera stays on the shared network
+     * and keeps recording; no camera command is sent.
+     */
     public fun remove(slot: Int): Boolean {
+        if (busy || groupRecordingBusy || members[slot].recordingBusy) return false
+        interrupt(slot)
+        clear(slot)
+        return true
+    }
+
+    private fun clear(slot: Int) {
         val member = members[slot]
-        if (busy || member.connecting || groupRecordingBusy || member.recordingBusy) return false
-        member.repairJob?.cancel()
-        member.repairJob = null
-        member.recovering = false
         member.budget.reset()
         member.pathLostAtMillis = null
         member.failureMessage = null
@@ -1324,10 +1489,23 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
         persistStage()
         refreshDiscovery()
         bluetooth.pump()
-        return true
     }
 
     // Repair
+
+    /**
+     * Runs one member's repair check now, under the same rules as the tick: its link saw a fault
+     * that should not wait for the next one, such as a lost reference picture.
+     */
+    public fun checkPicture(slot: Int) {
+        tasks.launch { if (running) repairTick(slot) }
+    }
+
+    private suspend fun repairTick(slot: Int) {
+        if (contained("repair") { monitorPreview(slot) } == null) {
+            waitForOperator(members[slot], MultiviewCopy.COULD_NOT_RESTORE)
+        }
+    }
 
     /**
      * The coordinator's half of repair: when a member may repair, the 45 s path-loss rule, and the
@@ -1371,6 +1549,7 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
             is MultiviewRepairStep.WaitForOperator -> waitForOperator(member, step.message)
             is MultiviewRepairStep.Repair -> {
                 member.recovering = true
+                member.recoveringSince = monotonic()
                 val deadline = link.repairDeadline
                 val job = tasks.launch(start = CoroutineStart.LAZY) {
                     try {
@@ -1422,7 +1601,11 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
             member.failureMessage = MultiviewCopy.COULD_NOT_RESTORE
             return
         }
-        connectPreview(slot)
+        // A camera that is off the network for a moment gets the budget's other attempts too.
+        while (performConnectPreview(slot, automatic = true) == PreviewSearch.MISSED) {
+            delay(3.seconds)
+            if (!running || member.camera == null || !member.budget.beginAttempt()) return
+        }
     }
 
     // Live View and editors
@@ -1431,7 +1614,7 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
     public fun openLiveView(slot: Int): Boolean {
         closeEditors()
         val member = members[slot]
-        if (member.camera == null || member.controlHost == null || member.recovering) return false
+        if (member.camera == null || member.controlHost == null || member.restoring) return false
         return host?.openLiveView(slot) ?: false
     }
 
@@ -1445,7 +1628,7 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
      */
     public fun controlsAvailable(slot: Int): Boolean {
         val member = members[slot]
-        return member.camera != null && member.controlHost != null && !member.connecting && !member.recovering &&
+        return member.camera != null && member.controlHost != null && !member.connecting && !member.restoring &&
             !busy && !closing && applicationActive && member.recordingAvailable && !groupRecordingBusy &&
             !member.recordingBusy && host?.admitsControls(slot) != false
     }
@@ -1628,6 +1811,16 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
     }
 
     public companion object {
+        /** How long a repair runs before the tile shows it ([MultiviewMember.restoring]). */
+        private val RESTORE_NOTICE = 1_500.milliseconds
+
+        /**
+         * How long an add looks for a camera that accepted the network. Associating, an address from
+         * the router and the camera's control port take longer than two passes on a busy network; the
+         * single-camera connection waits the same minute.
+         */
+        private val JOINED_SEARCH = 60.seconds
+
         /**
          * Nearby discovery feeds the Add list and network setup, and stays up while a camera
          * connects. A full stage, or an inactive app with nothing connecting, has no consumer for it.

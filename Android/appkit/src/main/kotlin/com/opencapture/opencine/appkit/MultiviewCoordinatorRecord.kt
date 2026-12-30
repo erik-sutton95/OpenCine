@@ -227,7 +227,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
     val actions = mutableListOf(
         MultiviewCameraAction(
             MultiviewCameraAction.LIVE_VIEW, "Live View",
-            enabled = member.controlHost != null && !member.recovering,
+            enabled = member.controlHost != null && !member.restoring,
         ),
         MultiviewCameraAction(
             MultiviewCameraAction.RECORD, if (recording == true) "Stop recording" else "Start recording",
@@ -240,7 +240,9 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
         ),
     )
     if (preview || member.failureMessage != null) {
-        actions += MultiviewCameraAction(MultiviewCameraAction.RECONNECT, "Reconnect", enabled = settled, closes = true)
+        actions += MultiviewCameraAction(
+            MultiviewCameraAction.RECONNECT, "Reconnect", enabled = canReconnect(member), closes = true,
+        )
     }
     if (offersExperimentalJoin && member.failureMessage != null && !member.experimental && member.identity == null) {
         actions += MultiviewCameraAction(
@@ -249,10 +251,10 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
     }
     actions += MultiviewCameraAction(
         MultiviewCameraAction.REMOVE, "Remove camera", MultiviewCameraAction.Kind.DESTRUCTIVE,
-        enabled = !(busy || member.connecting || groupRecordingBusy || member.recordingBusy || closing),
+        enabled = !(busy || groupRecordingBusy || member.recordingBusy || closing),
     )
     val note = member.recordingNote
-    val showsStatus = !readings.hasPicture || member.failureMessage != null || member.recovering
+    val showsStatus = !readings.hasPicture || member.failureMessage != null || member.restoring
     return MultiviewTile(
         name = readings.name,
         model = readings.model,
@@ -260,7 +262,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
         storage = readings.storage,
         timecode = readings.timecode,
         tally = MultiviewTally.text(
-            recording, readings.recordingSeconds, waiting = member.recordingBusy, holding = member.recovering,
+            recording, readings.recordingSeconds, waiting = member.recordingBusy, holding = member.restoring,
             failed = member.failureMessage != null,
         ),
         recording = recording == true,
@@ -271,12 +273,12 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
         status = if (showsStatus) {
             MultiviewTileStatus(
                 text = when {
-                    member.recovering -> "Restoring picture…"
+                    member.restoring -> "Restoring picture…"
                     member.failureMessage == null -> member.status
                     else -> "Connection failed · Options"
                 },
                 detail = member.failureMessage ?: member.status,
-                inProgress = member.recovering || (member.failureMessage == null && !member.networkVerified),
+                inProgress = member.restoring || (member.failureMessage == null && !member.networkVerified),
             )
         } else {
             null

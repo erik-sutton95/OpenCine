@@ -8,7 +8,8 @@ import OpenCineMulticam
 public enum MultiviewMemberChange: Hashable, Sendable {
     /// The member's camera was replaced or cleared.
     case camera
-    /// The member's control path changed: its control host, or it began connecting or recovering.
+    /// The member's control path changed: its control host, or it began connecting or restoring its
+    /// picture (a repair long enough to show; a shorter one changes nothing the operator uses).
     case control
     /// The member was removed: the app clears what it shows for it.
     case removed
@@ -134,8 +135,18 @@ public final class MultiviewMember<Camera> {
     public var connecting = false {
         didSet { if connecting { onChange?(.control) } }
     }
+    /// A repair runs on the member's link. `restoring` is what the operator is told of it.
     public var recovering = false {
-        didSet { if recovering { onChange?(.control) } }
+        didSet {
+            guard !recovering else { return }
+            recoveringSince = nil
+            if restoring { restoring = false }
+        }
+    }
+    /// The repair has run long enough to show: the tile says so, and its Live View and settings
+    /// wait. A lost packet is repaired in a fraction of a second and only blinks here.
+    public var restoring = false {
+        didSet { if restoring, !oldValue { onChange?(.control) } }
     }
     /// The host the member is controlled through, once its link reported `controlling`.
     public var controlHost: String? {
@@ -160,6 +171,7 @@ public final class MultiviewMember<Camera> {
     @ObservationIgnored var onChange: (@MainActor (MultiviewMemberChange) -> Void)?
     @ObservationIgnored var sameCamera: (@MainActor (Camera?, Camera?) -> Bool)?
     @ObservationIgnored var repairTask: Task<Void, Never>?
+    @ObservationIgnored var recoveringSince: MonotonicInstant?
     /// Which repair task is the member's: an older one never clears a newer one's state.
     @ObservationIgnored var repairGeneration = 0
     /// The removed camera's last address, offered back only when the same camera is added again.
@@ -247,6 +259,11 @@ public enum MultiviewCopy {
     public static func finding(attempt: Int, of passes: Int) -> String {
         "Finding camera on Wi-Fi · \(attempt) of \(passes)"
     }
+
+    /// The search line for a camera that accepted the network: how long the stage keeps looking.
+    public static func finding(secondsLeft: Int) -> String {
+        "Finding camera on Wi-Fi · \(secondsLeft) s left"
+    }
 }
 
 /// Why a coordinator step failed, with its operator copy. Kotlin twin: `MultiviewStageFailure`.
@@ -268,6 +285,14 @@ public enum MultiviewStageFailure: LocalizedError, Equatable, Sendable {
         }
     }
 }
+
+/// How long a repair runs before the tile shows it (`MultiviewMember.restoring`).
+let multiviewRestoreNotice: Duration = .milliseconds(1_500)
+
+/// How long an add looks for a camera that accepted the network. Associating, an address from
+/// the router and the camera's control port take longer than two passes on a busy network; the
+/// single-camera connection waits the same minute.
+let multiviewJoinedSearch: Duration = .seconds(60)
 
 /// A member link's own refusal (`MultiviewLinkRefusal`) as the add or reconnect that met it
 /// ends: its copy goes on the tile.
@@ -421,7 +446,10 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
 
     @ObservationIgnored private var activityGeneration = 0
     @ObservationIgnored private var foregroundAt = Date.distantPast
+    /// The slot's one connection: an add, a Reconnect or a search for its camera.
     @ObservationIgnored private var connectionTasks: [Int: Task<Void, Never>] = [:]
+    /// Cancelled repairs that still unwind: the slot's next connection waits for its own.
+    @ObservationIgnored private var endingRepairs: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var hostJoin: Task<Void, Error>?
     @ObservationIgnored private var addressReservations: [String: UUID] = [:]
     @ObservationIgnored private var stationResetTasks: [UUID: Task<StationRestoreResult, Never>] = [:]
@@ -604,6 +632,11 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
                 } == true
             let available = member.controlHost != nil && fresh
             if member.recordingAvailable != available { member.recordingAvailable = available }
+            if !member.restoring, let since = member.recoveringSince,
+                clock.now() - since >= multiviewRestoreNotice
+            {
+                member.restoring = true
+            }
             monitorPreview(slot)
         }
     }
@@ -778,7 +811,10 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
 
     /// Joins this phone to the chosen Wi-Fi (never to its own hotspot); one join at a time.
     public func joinSharedNetwork() async throws {
-        if let hostJoin { return try await hostJoin.value }
+        if let hostJoin {
+            try await hostJoin.value
+            return try Task.checkCancellation()
+        }
         let task = Task { try await self.performHostJoin() }
         hostJoin = task
         defer { if hostJoin == task { hostJoin = nil } }
@@ -862,8 +898,9 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
             return
         }
         connectionTasks[slot]?.cancel()
-        connectionTasks[slot] = Task {
-            await self.add(camera, slot: slot, experimental: experimental, remembered: remembered)
+        startConnection(slot) {
+            await self.performAdd(
+                camera, slot: slot, experimental: experimental, remembered: remembered)
         }
     }
 
@@ -871,13 +908,64 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     /// network (or, without one, the camera is opened where it was seen), and the camera is found
     /// and identified there before its picture starts.
     public func add(_ camera: Camera, slot: Int, experimental: Bool = false) async {
-        await add(camera, slot: slot, experimental: experimental, remembered: nil)
+        guard !members[slot].connecting else { return }
+        await runConnection(slot) {
+            await self.performAdd(camera, slot: slot, experimental: experimental, remembered: nil)
+        }
+    }
+
+    /// Starts `work` as the slot's one connection, once the connection and the repair it replaces
+    /// have ended: an ending one still closes its link and its Bluetooth setup. Cancelling it
+    /// cancels what it waits for.
+    @discardableResult
+    private func startConnection(
+        _ slot: Int, _ work: @escaping @MainActor () async -> Void
+    ) -> Task<Void, Never> {
+        let ending = [connectionTasks[slot], endingRepairs.removeValue(forKey: slot)]
+            .compactMap { $0 }
+        let task = Task {
+            await withTaskCancellationHandler {
+                for task in ending { await task.value }
+            } onCancel: {
+                for task in ending { task.cancel() }
+            }
+            guard !Task.isCancelled else { return }
+            await work()
+        }
+        connectionTasks[slot] = task
+        return task
+    }
+
+    /// `startConnection`, for a caller that waits for it: cancelling the caller cancels it.
+    private func runConnection(
+        _ slot: Int, _ work: @escaping @MainActor () async -> Void
+    ) async {
+        let task = startConnection(slot, work)
+        await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+    }
+
+    /// The operator's way out of a connect or a repair: ends both at once. Their tasks unwind on
+    /// their own and change nothing more on the member.
+    private func interrupt(_ slot: Int) {
+        let member = members[slot]
+        connectionTasks[slot]?.cancel()
+        if let repair = member.repairTask {
+            repair.cancel()
+            endingRepairs[slot] = repair
+        }
+        member.repairTask = nil
+        // The cancelled repair is no longer the member's: its late result changes nothing.
+        member.repairGeneration &+= 1
+        member.recovering = false
+        member.connecting = false
+        member.publishing = false
+        links[slot].close()
     }
 
     /// `add`, for a camera Reconnect last cameras reopens from its `remembered` record: its last
     /// address is tried first, its Auto LUT choice returns, and where no commissioner reads its
     /// identity again only the camera with its proven identity opens.
-    private func add(
+    private func performAdd(
         _ camera: Camera, slot: Int, experimental: Bool, remembered: Journal.Camera?
     ) async {
         let member = members[slot]
@@ -943,14 +1031,17 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
                 return
             }
             stage = "Bluetooth pairing"
-            let link = try await commissioner.connect(camera) { member.status = $0 }
+            let progress: @MainActor (String) -> Void = {
+                if !Task.isCancelled { member.status = $0 }
+            }
+            let link = try await commissioner.connect(camera, progress: progress)
             client = link
             stage = "camera Wi-Fi identity"
             let identity = try await link.identity()
             stage = "station join"
             let outcome = try await link.join(
                 stationNetwork, identity: identity, experimental: experimental,
-                progress: { member.status = $0 },
+                progress: progress,
                 verifyOnNetwork: {
                     do {
                         try await self.discoverPreview(slot, camera: camera, identity: identity)
@@ -966,7 +1057,8 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
             link.close()
             client = nil
             stage = "LAN discovery"
-            try await discoverPreview(slot, camera: camera, identity: identity)
+            try await discoverPreview(
+                slot, camera: camera, identity: identity, patience: multiviewJoinedSearch)
         } catch {
             guard running, !Task.isCancelled else { return }
             let error = (error as? StationVerifyFinal)?.reason ?? error
@@ -982,24 +1074,35 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
 
     /// The operator's Reconnect: the known camera first, then its setup again. Without a
     /// commissioner the setup again would open whatever camera answers at the address with no
-    /// identity to check, so a proven camera is only ever reopened as itself.
+    /// identity to check, so a proven camera is only ever reopened as itself. It replaces a repair
+    /// that is still running; a first connect is left to finish (Remove cancels it).
     public func reconnect(slot: Int) async {
         let member = members[slot]
-        guard !busy, !member.connecting, !member.recovering, !groupRecordingBusy,
-            !member.recordingBusy, let camera = member.camera
-        else {
-            return
-        }
+        guard canReconnect(member), member.camera != nil else { return }
+        if member.recovering { interrupt(slot) }
+        await runConnection(slot) { await self.performReconnect(slot) }
+    }
+
+    /// Whether Reconnect may take the member's link now: never while a record command waits.
+    func canReconnect(_ member: MultiviewMember<Camera>) -> Bool {
+        !busy && (member.recovering || !member.connecting) && !groupRecordingBusy
+            && !member.recordingBusy
+    }
+
+    private func performReconnect(_ slot: Int) async {
+        let member = members[slot]
+        guard canReconnect(member), let camera = member.camera else { return }
         member.failureMessage = nil
         member.budget.reset()
         if member.identity != nil {
-            await connectPreview(slot: slot)
+            _ = await performConnectPreview(slot)
             if running, !Task.isCancelled, member.failureMessage != nil, commissioner != nil {
                 await readd(slot)
             }
         } else {
             member.camera = nil
-            await add(camera, slot: slot, experimental: member.experimental)
+            await performAdd(
+                camera, slot: slot, experimental: member.experimental, remembered: nil)
         }
     }
 
@@ -1063,9 +1166,10 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         guard let camera = member.camera else { return }
         let experimental = member.experimental
         let lutEnabled = member.lutEnabled
-        guard remove(slot: slot) else { return }
+        guard !busy, !groupRecordingBusy, !member.recordingBusy else { return }
+        clear(slot)
         member.lutEnabled = lutEnabled
-        await add(camera, slot: slot, experimental: experimental)
+        await performAdd(camera, slot: slot, experimental: experimental, remembered: nil)
     }
 
     /// Sets the camera up again through the experimental shared Wi-Fi path.
@@ -1073,40 +1177,70 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         guard offersExperimentalJoin, let camera = members[slot].camera, remove(slot: slot) else {
             return
         }
-        await add(camera, slot: slot, experimental: true)
+        await runConnection(slot) {
+            await self.performAdd(camera, slot: slot, experimental: true, remembered: nil)
+        }
     }
 
     /// Finds the member's known camera on the shared network again and restarts its picture.
     public func connectPreview(slot: Int) async {
+        guard !members[slot].connecting else { return }
+        await runConnection(slot) { _ = await self.performConnectPreview(slot) }
+    }
+
+    private enum PreviewSearch {
+        case opened
+        /// Not found, and the member's budget has another automatic attempt.
+        case missed
+        /// Cancelled, refused or out of attempts: nothing tries again by itself.
+        case ended
+    }
+
+    /// `automatic`: one of the budget's own attempts, which fails the member only when it was the
+    /// last one or the failure is final (a duplicate, the link's own refusal).
+    private func performConnectPreview(_ slot: Int, automatic: Bool = false) async -> PreviewSearch {
         let member = members[slot]
         guard running, !closing, !busy, !member.connecting, !member.recordingBusy,
             let camera = member.camera, let identity = member.identity
-        else { return }
+        else { return .ended }
         member.connecting = true
         defer {
             member.connecting = false
             if running { persistStage() }
             bluetooth.pump()
         }
-        do { try await discoverPreview(slot, camera: camera, identity: identity) } catch {
-            guard running, !Task.isCancelled else { return }
+        do {
+            try await discoverPreview(slot, camera: camera, identity: identity)
+            return .opened
+        } catch {
+            guard running, !Task.isCancelled else { return .ended }
             links[slot].close()
             member.publishing = false
             member.controlHost = nil
+            let final =
+                error is MultiviewLinkRefused || error as? MultiviewStageFailure == .duplicate
+            if automatic, !final, member.budget.used < member.budget.limit {
+                member.status = MultiviewCopy.reconnecting
+                return .missed
+            }
             member.status = MultiviewCopy.couldNotConnectPreview
             member.failureMessage =
                 (error as? MultiviewLinkRefused)?.message
                 ?? (error as? MultiviewStageFailure == .duplicate
                     ? MultiviewCopy.duplicate : MultiviewCopy.couldNotRestore)
             member.budget.exhaust()
+            return .ended
         }
     }
 
     /// The known address first, then the subnet in two passes (other members excluded), or only
-    /// the known address when the integration's cameras are never probed. When nothing opened and
-    /// the link refused a camera with its own copy (`MultiviewLinkRefusal`), that copy is the
-    /// failure, not "not found".
-    private func discoverPreview(_ slot: Int, camera: Camera, identity: [UInt8]?) async throws {
+    /// the known address when the integration's cameras are never probed. With `patience` (the
+    /// camera accepted this network moments ago) the passes repeat until it answers or that time
+    /// is over. When nothing opened and the link refused a camera with its own copy
+    /// (`MultiviewLinkRefusal`), that copy is the failure, not "not found".
+    private func discoverPreview(
+        _ slot: Int, camera: Camera, identity: [UInt8]?, patience: Duration? = nil
+    ) async throws {
         let member = members[slot]
         let link = links[slot]
         link.close()
@@ -1114,14 +1248,17 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         member.publishing = false
         member.controlHost = nil
         member.recordingAvailable = false
-        let excluded = Set(
-            members.filter { $0 !== member }.compactMap(\.controlHost).map(policy.hostKey))
         var refusal: MultiviewLinkRefused?
         func attempt() async throws -> Bool {
+            // Another tile is finding out whose camera answers there: it may be this one.
+            while addressReserved(member.address, against: member) {
+                try await clock.sleep(.milliseconds(250))
+            }
             do {
                 try await openPreview(slot, camera: camera, identity: identity)
                 return true
             } catch {
+                try Task.checkCancellation()
                 if error is CancellationError || error as? MultiviewStageFailure == .duplicate {
                     throw error
                 }
@@ -1142,9 +1279,19 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
             if let refusal { throw refusal }
             throw MultiviewStageFailure.message(MultiviewCopy.notFound)
         }
-        for pass in 1...2 {
+        let started = clock.now()
+        var pass = 0
+        while true {
+            pass += 1
+            try Task.checkCancellation()
             guard running else { throw CancellationError() }
-            member.status = MultiviewCopy.finding(attempt: pass, of: 2)
+            let left = patience.map { $0 - (clock.now() - started) }
+            member.status =
+                left.map { MultiviewCopy.finding(secondsLeft: Int(max(.zero, $0).components.seconds)) }
+                ?? MultiviewCopy.finding(attempt: pass, of: 2)
+            // Read again for each pass: another tile may have proved an address since the last.
+            let excluded = Set(
+                members.filter { $0 !== member }.compactMap(\.controlHost).map(policy.hostKey))
             let candidates = try await probeCandidates(slot, excluding: excluded)
             for address in candidates {
                 guard running else { throw CancellationError() }
@@ -1153,7 +1300,14 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
                 link.close()
                 member.controlHost = nil
             }
-            if pass == 1 { try await clock.sleep(.seconds(3)) }
+            if let left {
+                // A camera that refused twice is there and says why: longer does not help.
+                guard left > .zero, refusal == nil || pass == 1 else { break }
+                try await clock.sleep(.seconds(2))
+            } else {
+                guard pass == 1 else { break }
+                try await clock.sleep(.seconds(3))
+            }
         }
         if let refusal { throw refusal }
         throw MultiviewStageFailure.message(MultiviewCopy.notFound)
@@ -1192,6 +1346,10 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         return Array(found.prefix(8))
     }
 
+    private func addressReserved(_ address: String, against member: MultiviewMember<Camera>) -> Bool {
+        addressReservations[policy.hostKey(address)].map { $0 != member.id } ?? false
+    }
+
     private func openPreview(_ slot: Int, camera: Camera, identity: [UInt8]?) async throws {
         let member = members[slot]
         let link = links[slot]
@@ -1212,13 +1370,13 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         member.publishing = false
         let proven = try await link.open(
             camera, at: address, expecting: identity, on: stationNetwork)
+        guard running, !Task.isCancelled else {
+            link.close()
+            throw CancellationError()
+        }
         guard !members.contains(where: { $0 !== member && $0.identity == proven }) else {
             link.close()
             throw MultiviewStageFailure.duplicate
-        }
-        guard running else {
-            link.close()
-            throw CancellationError()
         }
         if identity == nil { member.identity = proven }
         member.networkVerified = true
@@ -1230,25 +1388,24 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
             return
         }
         try await link.startPreview(camera)
-        guard running else {
+        guard running, !Task.isCancelled else {
             link.close()
             throw CancellationError()
         }
         member.publishing = true
     }
 
-    /// Clears `slot`. Its camera stays on the shared network and keeps recording; no camera
-    /// command is sent.
+    /// Clears `slot`, ending the connect or repair it is in. Its camera stays on the shared
+    /// network and keeps recording; no camera command is sent.
     @discardableResult public func remove(slot: Int) -> Bool {
+        guard !busy, !groupRecordingBusy, !members[slot].recordingBusy else { return false }
+        interrupt(slot)
+        clear(slot)
+        return true
+    }
+
+    private func clear(_ slot: Int) {
         let member = members[slot]
-        guard !busy, !member.connecting, !groupRecordingBusy, !member.recordingBusy else {
-            return false
-        }
-        member.repairTask?.cancel()
-        member.repairTask = nil
-        // The cancelled repair is no longer the member's: its late result changes nothing.
-        member.repairGeneration &+= 1
-        member.recovering = false
         member.budget.reset()
         member.pathLostAt = nil
         member.failureMessage = nil
@@ -1269,10 +1426,16 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
         persistStage()
         refreshDiscovery()
         bluetooth.pump()
-        return true
     }
 
     // MARK: Repair
+
+    /// Runs one member's repair check now, under the same rules as the tick: its link saw a fault
+    /// that should not wait for the next one, such as a lost reference picture.
+    public func checkPicture(slot: Int) {
+        guard running else { return }
+        monitorPreview(slot)
+    }
 
     /// The coordinator's half of repair: when a member may repair, the 45 s path-loss rule, and
     /// the rejoin within the member's budget. The member's link decides and runs the repair.
@@ -1321,6 +1484,7 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
             waitForOperator(member, message)
         case .repair(let work):
             member.recovering = true
+            member.recoveringSince = clock.now()
             let deadline = link.repairDeadline
             let sleep = clock.sleep
             member.repairGeneration &+= 1
@@ -1363,7 +1527,12 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
             member.failureMessage = MultiviewCopy.couldNotRestore
             return
         }
-        await connectPreview(slot: slot)
+        // A camera that is off the network for a moment gets the budget's other attempts too.
+        while await performConnectPreview(slot, automatic: true) == .missed {
+            try? await clock.sleep(.seconds(3))
+            guard running, !Task.isCancelled, member.camera != nil, member.budget.beginAttempt()
+            else { return }
+        }
     }
 
     // MARK: Live View and editors
@@ -1373,7 +1542,7 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     @discardableResult public func openLiveView(slot: Int) -> Bool {
         closeEditors()
         let member = members[slot]
-        guard member.camera != nil, member.controlHost != nil, !member.recovering else {
+        guard member.camera != nil, member.controlHost != nil, !member.restoring else {
             return false
         }
         return host?.openLiveView(slot: slot) ?? false
@@ -1386,7 +1555,7 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     public func controlsAvailable(slot: Int) -> Bool {
         let member = members[slot]
         return member.camera != nil && member.controlHost != nil && !member.connecting
-            && !member.recovering && !busy && !closing && applicationActive
+            && !member.restoring && !busy && !closing && applicationActive
             && member.recordingAvailable && !groupRecordingBusy && !member.recordingBusy
             && host?.admitsControls(slot: slot) ?? true
     }
