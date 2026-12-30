@@ -2408,6 +2408,7 @@ public final class com/opencapture/monitorui/MonitorInspectorKt {
 public final class com/opencapture/monitorui/MonitorInspectorPolicy {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/opencapture/monitorui/MonitorInspectorPolicy;
+	public static final field LANDSCAPE_RAIL_FRACTION F
 	public static final field NAV_WIDTH F
 	public static final field PORTRAIT_TRAILING_FRACTION F
 	public static final field PORTRAIT_TRAILING_MAX F
@@ -2416,7 +2417,9 @@ public final class com/opencapture/monitorui/MonitorInspectorPolicy {
 	public final fun edgeInset (ZZFF)F
 	public final fun frame (FFZ)Lcom/opencapture/monitorui/MonitorInspectorPolicy$Frame;
 	public final fun height (FZZ)F
+	public final fun railInset (Lcom/opencapture/monitorui/MonitorInspectorPolicy$Frame;FFFFFF)F
 	public final fun width (F)F
+	public final fun widthClearingRail (Lcom/opencapture/monitorui/MonitorInspectorPolicy$Frame;FF)F
 }
 
 public final class com/opencapture/monitorui/MonitorInspectorPolicy$Frame {

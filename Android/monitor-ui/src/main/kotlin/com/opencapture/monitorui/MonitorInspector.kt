@@ -52,6 +52,7 @@ object MonitorInspectorPolicy {
     const val PORTRAIT_TRAILING_FRACTION = 0.52f
     const val PORTRAIT_TRAILING_MAX = 620f
     const val NAV_WIDTH = 108f
+    const val LANDSCAPE_RAIL_FRACTION = 0.55f
 
     data class Frame(
         val width: Float,
@@ -80,6 +81,21 @@ object MonitorInspectorPolicy {
         return max(0f, safe)
     }
 
+    /**
+     * What the system rail (Settings, Media, DISP and Record) covers of a trailing inspector beyond
+     * [edgeInset]. The rail stays above the inspector, so options under it cannot be reached.
+     */
+    fun railInset(frame: Frame, viewportWidth: Float, viewportHeight: Float, recordX: Float, recordTop: Float,
+        recordBottom: Float, edgeInset: Float): Float {
+        val top = if (frame.portrait) (viewportHeight - frame.height) / 2f else 0f
+        if (!frame.trailing || recordBottom <= top || recordTop >= top + frame.height) return 0f
+        return max(0f, viewportWidth - recordX - edgeInset)
+    }
+
+    /** A landscape inspector with navigation grows by its trailing inset, so its options keep their width. */
+    fun widthClearingRail(frame: Frame, viewportWidth: Float, inset: Float): Float =
+        if (frame.portrait || !frame.trailing) frame.width
+        else max(frame.width, min(frame.width + max(0f, inset), viewportWidth * LANDSCAPE_RAIL_FRACTION))
 }
 
 /**
@@ -117,6 +133,8 @@ fun MonitorInspector(
     // Leave the centre of the picture reachable when the split handle is in use.
     val frame = if (backgroundControls != null && !standardFrame.portrait) {
         standardFrame.copy(width = min(standardFrame.width, viewportWidth * .46f))
+    } else if (hasNavigation) {
+        standardFrame.copy(width = MonitorInspectorPolicy.widthClearingRail(standardFrame, viewportWidth, safeTrailing))
     } else standardFrame
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }

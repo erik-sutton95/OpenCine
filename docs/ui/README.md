@@ -82,6 +82,9 @@ and the `interfaceLocked` environment value). The Compose twin is `MonitorLiveLa
 Live app composition uses `MonitorOperatorLiveSurface` in `OpenCineCameraControls` /
 `camera-controls`, fed by a typed source, the vocabulary adapter or the generated-app Scene. One
 owner places the canvas, status, system rail, palette, inspector and capture popup.
+On Android the inspector opens on the side of the system rail and the rail stays above it, so
+`MonitorInspectorPolicy.railInset` keeps the options clear of the rail and a landscape tool
+inspector grows by that inset, up to 55 percent of the screen.
 The lower UI primitives continue to take values and actions; app-specific native content enters
 bounded typed slots. See [monitor composition and capture](../appkit/README.md#monitor-composition-and-capture)
 for adapter boundaries, capture ownership and regression guards.

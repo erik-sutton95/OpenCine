@@ -799,22 +799,19 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                 enabled = accepts && interactive, commandEnabled = !readOnly, currentSource = ::currentSource,
                 safeLeading = safeLeading, safeTrailing = safeTrailing, safeTop = safeTop, safeBottom = safeBottom) { key, frame, top ->
                 cameraPanel(key, frame, top, state)
+            // System controls stay above the inspector. Keep its header and options out of their rail.
+            val inspectorFrame = MonitorInspectorPolicy.frame(layout.viewport.width, layout.viewport.height, trailing = true)
+            val railPadding = MonitorInspectorPolicy.railInset(inspectorFrame, layout.viewport.width, layout.viewport.height,
+                layout.record.x, layout.record.y, layout.record.maxY,
+                MonitorInspectorPolicy.edgeInset(inspectorFrame.portrait, true, safeLeading, safeTrailing))
             }
             if (assistInspectorPresented && inspectingAction && action != null) {
-                val frame = MonitorInspectorPolicy.frame(layout.viewport.width, layout.viewport.height, trailing = true)
-                val top = if (frame.portrait) (layout.viewport.height - frame.height) / 2f else 0f
-                val overlapsRecordRow = layout.record.maxY > top && layout.record.y < top + frame.height
-                val inset = MonitorInspectorPolicy.edgeInset(frame.portrait, true, safeLeading, safeTrailing)
-                // System controls stay above the inspector. Keep its header and options out of their rail.
-                val railPadding = if (overlapsRecordRow) {
-                    (layout.viewport.width - layout.record.x - inset).coerceAtLeast(0f)
-                } else 0f
                 // A tap on the picture closes the inspector; only the divider stays draggable.
                 MonitorInspector(action.item.title, layout.viewport.width, layout.viewport.height, closeInspector,
                     trailing = true, safeLeading = safeLeading, safeTrailing = safeTrailing + railPadding,
                     safeTop = safeTop, safeBottom = safeBottom, hasNavigation = false,
                     backgroundControls = { referenceHandle?.invoke(this) }) {
-                    Box(Modifier.fillMaxWidth().padding(end = if (frame.portrait) railPadding.dp else 0.dp)) {
+                    Box(Modifier.fillMaxWidth().padding(end = if (inspectorFrame.portrait) railPadding.dp else 0.dp)) {
                         action.options()
                     }
                 }
@@ -823,7 +820,7 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                 val preview: (@Composable () -> Unit)? =
                     if (configured == null || configured == MonitorAssistTool.PROMPT) null else assists?.preview?.let { render -> { render(configured) } }
                 AssistInspectorFrame(configured, assist, layout.viewport.width, layout.viewport.height,
-                    safeLeading, safeTop, safeBottom, closeInspector, safeTrailing = safeTrailing,
+                    safeLeading, safeTop, safeBottom, closeInspector, safeTrailing = safeTrailing + railPadding,
                     trailing = true, tabs = inspectorTools, review = reviewItem,
                     onSelect = { assist.configureTool = it; reviewing = it == null }) { maximum ->
                     if (configured == null) signalOptions.instantReview?.let { menu -> MonitorOptionGroup { menu() } }
