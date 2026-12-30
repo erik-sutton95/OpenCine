@@ -1,4 +1,5 @@
 #if os(iOS)
+import CoreBluetooth
 import Foundation
 import OpenCineCore
 import OpenCineDJI
@@ -17,15 +18,15 @@ public final class DJIStationCommissioner: StationCommissioner {
     private let retryDelay: () async -> Void
     private var open: [ObjectIdentifier: DjiAppleMultiviewProvisioner] = [:]
 
-    /// `retryDelay` is the wait before another return attempt after a deferred pairing (`nil`:
-    /// three seconds).
+    /// `retryDelay` is the wait before another setup or return attempt after a deferred pairing
+    /// or a dropped Bluetooth link (`nil`: `CameraLinkRetry.pause`).
     public init(
         host: DjiAppleTransportHost, hostPath: any StationHostPath,
         retryDelay: (() async -> Void)? = nil
     ) {
         self.host = host
         self.hostPath = hostPath
-        self.retryDelay = retryDelay ?? { await hostSleepUntilCancelled(for: .seconds(3)) }
+        self.retryDelay = retryDelay ?? { await hostSleepUntilCancelled(for: CameraLinkRetry.pause) }
     }
 
     public func record(_ camera: DjiAppleSighting) -> StationCameraRecord {
@@ -35,11 +36,9 @@ public final class DJIStationCommissioner: StationCommissioner {
     public func connect(
         _ camera: DjiAppleSighting, progress: @escaping @MainActor (String) -> Void
     ) async throws -> any StationCommission {
-        let client = DjiAppleMultiviewProvisioner(host: host)
+        let client = try await pair(camera, progress: progress)
         let key = ObjectIdentifier(client)
-        open[key] = client
         do {
-            try await client.connect(camera)
             if camera.model.family == .nano {
                 progress("Waking camera Wi-Fi")
                 guard
@@ -58,6 +57,40 @@ public final class DJIStationCommissioner: StationCommissioner {
         }
         return Commission(camera: camera, client: client, host: host, hostPath: hostPath) { [weak self] in
             self?.open.removeValue(forKey: key)
+        }
+    }
+
+    /// A paired setup link, opened again after a pairing the camera deferred or a link it dropped.
+    /// A new attempt never shares a link that is still closing.
+    private func pair(
+        _ camera: DjiAppleSighting, progress: @escaping @MainActor (String) -> Void
+    ) async throws -> DjiAppleMultiviewProvisioner {
+        try await CameraLinkRetry.run(
+            retries: { error in
+                error as? MultiviewFailure == .pairingDeferred
+                    || (error as? CBError)?.code == .peripheralDisconnected
+            },
+            wait: { retry, error in
+                let deferred = error is MultiviewFailure
+                progress(CameraLinkRetry.progress(retry: retry, deferred: deferred))
+                host.journal(
+                    "multiview: camera \(deferred ? "deferred pairing" : "dropped the new link"); setup retry \(retry) of 2"
+                )
+                await retryDelay()
+                try Task.checkCancellation()
+            }
+        ) {
+            let client = DjiAppleMultiviewProvisioner(host: host)
+            let key = ObjectIdentifier(client)
+            open[key] = client
+            do {
+                try await client.connect(camera)
+                return client
+            } catch {
+                open.removeValue(forKey: key)
+                await client.closeAndWait()
+                throw error
+            }
         }
     }
 
@@ -136,7 +169,11 @@ public final class DJIStationCommissioner: StationCommissioner {
         }
 
         func identity() async throws -> [UInt8] {
-            try await client.exchange(Commands.getWifiSsid(id: client.next())).payload
+            let client = client
+            let host = host
+            return try await StationIdentity.read(
+                next: client.next, exchange: { try await client.exchange($0, timeout: $1) },
+                pause: { try await Task.sleep(for: $0) }, log: { host.journal("multiview: \($0)") })
         }
 
         func join(

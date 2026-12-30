@@ -35,10 +35,8 @@ class DjiStationCommissioner(
         StationCameraRecord(camera.id, camera.name, camera.modelId, camera.address)
 
     override suspend fun connect(camera: FoundCamera, progress: (String) -> Unit): StationCommission {
-        val client = MultiviewProvisioner(app)
-        open += client
+        val client = pair(camera, progress)
         try {
-            client.connect(camera)
             if (camera.model.family == "nano") {
                 progress("Waking camera Wi-Fi")
                 val wake = client.exchange(DjiNative.CMD_SESSION_5310).payload.map { it.toInt() and 0xFF }
@@ -55,6 +53,29 @@ class DjiStationCommissioner(
         }
         return Commission(camera, client)
     }
+
+    /** A paired setup link, opened again after a pairing the camera deferred or a link it dropped. */
+    private suspend fun pair(camera: FoundCamera, progress: (String) -> Unit): MultiviewProvisioner =
+        CameraLinkRetry.run(
+            retries = { it is MultiviewFailure.PairingDeferred || it is MultiviewFailure.LinkDropped },
+            wait = { retry, error ->
+                val deferred = error is MultiviewFailure.PairingDeferred
+                progress(CameraLinkRetry.progress(retry, deferred))
+                log("multiview: camera ${if (deferred) "deferred pairing" else "dropped the new link"}; setup retry $retry of 2")
+                delay(CameraLinkRetry.PAUSE_MS)
+            },
+        ) {
+            val client = MultiviewProvisioner(app)
+            open += client
+            try {
+                client.connect(camera)
+                client
+            } catch (error: Throwable) {
+                client.close()
+                open -= client
+                throw error
+            }
+        }
 
     override fun closeCommissions() {
         open.toList().forEach { it.close() }
@@ -100,26 +121,8 @@ class DjiStationCommissioner(
         private val camera: FoundCamera,
         private val client: MultiviewProvisioner,
     ) : StationCommission {
-        /**
-         * A Pocket just returned to its own AP ignored this query until the `53/10` Wi-Fi wake that
-         * single-camera pairing always sends (Pocket 4 Pro, Android, 2026-09-23). One wake and one
-         * retry; any other failure still stops setup.
-         */
-        override suspend fun identity(): ByteArray {
-            val identity = try {
-                client.exchange(DjiNative.CMD_GET_WIFI_SSID).payload
-            } catch (_: MultiviewFailure.Timeout) {
-                log("multiview: identity reply missing; sending Wi-Fi wake once")
-                try {
-                    client.exchange(DjiNative.CMD_SESSION_5310, timeoutMs = 2_000)
-                } catch (_: MultiviewFailure) {
-                }
-                delay(600)
-                client.exchange(DjiNative.CMD_GET_WIFI_SSID).payload
-            }
-            if (identity.size <= 2 || identity[0].toInt() != 0) throw MultiviewFailure.Rejected()
-            return identity
-        }
+        override suspend fun identity(): ByteArray =
+            StationIdentity.read({ kind, timeoutMs -> client.exchange(kind, timeoutMs = timeoutMs).payload }, log)
 
         override suspend fun join(
             network: StationNetwork,

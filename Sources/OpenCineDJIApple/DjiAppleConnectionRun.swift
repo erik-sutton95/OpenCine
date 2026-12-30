@@ -244,38 +244,46 @@ public final class DjiAppleConnectionRun {
         }
     }
     private func connectBLE(_ camera: DJISighting, attempt: Attempt) async throws {
-        for retry in 1...3 {
-            try check(attempt)
-            do { try await transport.bluetooth.connect(camera); try check(attempt); return }
-            catch {
+        try await CameraLinkRetry.run(
+            retries: { error in
+                let dropped = transport.bluetooth.retryableDrop(error)
                 try check(attempt)
-                let dropped = transport.bluetooth.retryableDrop(error); try check(attempt)
-                guard dropped, retry < 3 else { throw error }
+                return dropped
+            },
+            wait: { retry, _ in
                 journal("ble: camera dropped the new link; retry \(retry) of 2")
-                try await pause(.seconds(3), attempt: attempt)
+                try await pause(CameraLinkRetry.pause, attempt: attempt)
             }
+        ) {
+            try check(attempt)
+            do { try await transport.bluetooth.connect(camera) }
+            catch { try check(attempt); throw error }
+            try check(attempt)
         }
     }
     private func run(_ camera: DJISighting, route: DJIConnectionRoute, attempt: Attempt) async throws {
         var timeline = ConnectTimeline(now: try uptime(attempt))
-        for retry in 1...3 {
+        var linked = false
+        try await CameraLinkRetry.run(
+            retries: { if case Failure.pairingDeferred = $0 { true } else { false } },
+            wait: { retry, _ in
+                journal("pair: camera deferred pairing (00 06), retry \(retry) of 2")
+                try check(attempt); exchange.stopBLEDrain()
+                await transport.bluetooth.disconnectAndWait(); try check(attempt)
+                try await pause(CameraLinkRetry.pause, attempt: attempt)
+            }
+        ) {
             try stage(.connectingBluetooth, attempt: attempt)
             try await connectBLE(camera, attempt: attempt)
-            if retry == 1 { timeline.mark("gatt", now: try uptime(attempt)) }
+            if !linked { timeline.mark("gatt", now: try uptime(attempt)); linked = true }
             let frames = transport.bluetooth.frames(); try check(attempt)
             exchange.startBLEDrain(frames); try check(attempt)
             try stage(.pairing, attempt: attempt)
             try sendBLE(Commands.sessionWake(), attempt: attempt)
             try sendBLE(Commands.setPairingPin(pin: camera.model.pairingToken), attempt: attempt)
             try stage(.awaitingApproval, attempt: attempt)
-            do { try await completePairing(attempt); break }
+            do { try await completePairing(attempt) }
             catch Failure.timeout { throw Failure.pairingTimeout }
-            catch Failure.pairingDeferred where retry < 3 {
-                journal("pair: camera deferred pairing (00 06), retry \(retry) of 2")
-                try check(attempt); exchange.stopBLEDrain()
-                await transport.bluetooth.disconnectAndWait(); try check(attempt)
-                try await pause(.seconds(3), attempt: attempt)
-            }
         }
         timeline.mark("pair", now: try uptime(attempt))
         try check(attempt); heartbeat.start(monitorMaintenanceEnabled: false); try check(attempt)
