@@ -1707,6 +1707,7 @@ class PocketCameraSession(
                             withContext(Dispatchers.IO) {
                                 DjiLog.log("info", "feed", "cadence",
                                     "${cadence.format(lineWindow)} incomplete=${datalink?.droppedIncomplete ?: 0} " +
+                                        (datalink?.takePacketSequencing()?.let { "$it " } ?: "") +
                                         "errors=${decoder.decoderErrors.get()} phase=${_phase.value.name.lowercase()} " +
                                         "irap=${datalink?.admissionIrapSeen ?: 0} ps=${datalink?.admissionParameterSetsSeen ?: 0} " +
                                         "gate=${if (datalink?.admissionAwaitingRandomAccess == true) "await" else "open"} " +

@@ -54,6 +54,117 @@ import Testing
         #expect(output == [slice])
         #expect(dp.droppedIncomplete == 0)
     }
+    /// Every picture `stream` completes, in order.
+    private func pictures(_ stream: [[UInt8]], into dp: inout HevcDepacketizer) -> [[UInt8]] {
+        var output: [[UInt8]] = []
+        for packet in stream {
+            var next = dp.feed(packet)
+            while let picture = next {
+                output.append(picture)
+                next = dp.next()
+            }
+        }
+        return output
+    }
+
+    @Test func aSwappedPairIsPutBackInOrder() {
+        let first: [UInt8] = [0, 0, 1, 0x65, 0xBB]
+        for swapped in [1, 63, 100, 140] {
+            var dp = HevcDepacketizer()
+            // The stream runs: its very first packet has nothing to be put back against.
+            #expect(pictures(packets(first, firstSeq: 65512), into: &dp) == [first])
+            var stream = packets(slice)
+            stream.swapAt(swapped, swapped - 1)
+            #expect(pictures(stream, into: &dp) == [slice], "packets \(swapped - 1) and \(swapped)")
+            #expect(dp.droppedIncomplete == 0)
+        }
+    }
+
+    @Test func aLateDuplicateDoesNotBreakItsPicture() {
+        for late in [0, 40] {
+            var dp = HevcDepacketizer()
+            var stream = packets(slice)
+            stream.insert(stream[late], at: late + 3)
+            #expect(pictures(stream, into: &dp) == [slice], "packet \(late) again")
+            #expect(dp.droppedIncomplete == 0)
+        }
+    }
+
+    @Test func aSwapAcrossTwoPicturesKeepsBoth() {
+        var dp = HevcDepacketizer()
+        let small: [UInt8] = [0, 0, 1, 0x41, 0xBB]
+        let last = packets(slice).count - 1
+        var stream = packets(slice) + packets(small, firstSeq: 65520 &+ UInt16((last + 1) * 8))
+        stream.swapAt(last, last + 1)
+        #expect(pictures(stream, into: &dp) == [slice, small])
+        #expect(dp.droppedIncomplete == 0)
+    }
+
+    @Test func aMissingPacketHoldsThePictureForOneSmallWindowOnly() {
+        var dp = HevcDepacketizer()
+        let stream = packets(slice)
+        for packet in stream[..<40] { #expect(dp.feed(packet) == nil) }
+        for packet in stream[41..<(41 + HevcDepacketizer.reorderLimit)] {
+            #expect(dp.feed(packet) == nil)
+            #expect(dp.droppedIncomplete == 0, "the missing packet can still arrive")
+        }
+        #expect(dp.feed(stream[41 + HevcDepacketizer.reorderLimit]) == nil)
+        #expect(dp.droppedIncomplete == 1)
+        // The packet arrives after all: too late for its picture, and it breaks nothing else.
+        #expect(dp.feed(stream[40]) == nil)
+        for packet in stream[(42 + HevcDepacketizer.reorderLimit)...] {
+            #expect(dp.feed(packet) == nil)
+        }
+        let small: [UInt8] = [0, 0, 1, 0x41, 0xBB]
+        let next = packets(small, firstSeq: 65520 &+ UInt16(stream.count * 8))
+        #expect(dp.feed(next[0]) == small)
+        #expect(dp.droppedIncomplete == 1)
+    }
+
+    @Test func aGapBetweenPicturesHoldsNothing() {
+        var dp = HevcDepacketizer()
+        let small: [UInt8] = [0, 0, 1, 0x41, 0xBB]
+        #expect(dp.feed(packets(small, firstSeq: 80)[0]) == small)
+        #expect(dp.feed(packets(small, firstSeq: 96)[0]) == small, "88 is missing")
+        #expect(dp.droppedIncomplete == 0)
+    }
+
+    @Test func theCountersTellLossFromReordering() {
+        func counted(_ stream: [[UInt8]]) -> HevcDepacketizer.Sequencing {
+            var dp = HevcDepacketizer()
+            _ = pictures(stream, into: &dp)
+            return dp.sequencing
+        }
+        let stream = packets(slice)
+        var expected = HevcDepacketizer.Sequencing()
+        #expect(counted(stream) == expected)
+
+        var swapped = stream
+        swapped.swapAt(20, 21)
+        expected.reordered = 1
+        #expect(counted(swapped) == expected)
+
+        var lost = stream
+        lost.remove(at: 20)
+        expected = HevcDepacketizer.Sequencing()
+        expected.lost = 1
+        #expect(counted(lost) == expected)
+
+        lost.insert(stream[20], at: 60)
+        expected.late = 1
+        #expect(counted(lost) == expected)
+
+        var doubled = stream
+        doubled.insert(stream[20], at: 30)
+        expected = HevcDepacketizer.Sequencing()
+        expected.duplicate = 1
+        #expect(counted(doubled) == expected)
+
+        expected = HevcDepacketizer.Sequencing()
+        expected.jumps = 1
+        #expect(counted(stream + packets(slice, firstSeq: 30_000)) == expected)
+    }
+
     @Test func nextMarkerRejectsTruncatedPicture() {
         var dp = HevcDepacketizer()
         for p in packets(slice).prefix(63) { #expect(dp.feed(p) == nil) }

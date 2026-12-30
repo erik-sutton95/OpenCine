@@ -208,6 +208,28 @@
         return javaByteArray(env, completed)
     }
 
+    @_cdecl("Java_com_opencapture_opencine_dji_DjiNative_depacketizerNext")
+    public func swiftCoreDepacketizerNext(
+        env: UnsafeMutablePointer<JNIEnv?>, this _: jobject?, handle: jlong
+    ) -> jbyteArray? {
+        depacketizerStore.lock.lock()
+        let completed = depacketizerStore.boxes[handle]?.depacketizer.next()
+        depacketizerStore.lock.unlock()
+        guard let completed else { return nil }
+        return javaByteArray(env, completed)
+    }
+
+    @_cdecl("Java_com_opencapture_opencine_dji_DjiNative_depacketizerTakeSequencing")
+    public func swiftCoreDepacketizerTakeSequencing(
+        env: UnsafeMutablePointer<JNIEnv?>, this _: jobject?, handle: jlong
+    ) -> jstring? {
+        depacketizerStore.lock.lock()
+        let counts = depacketizerStore.boxes[handle]?.takeSequencing()
+        depacketizerStore.lock.unlock()
+        guard let counts else { return nil }
+        return javaString(env, counts)
+    }
+
     @_cdecl("Java_com_opencapture_opencine_dji_DjiNative_depacketizerDropped")
     public func swiftCoreDepacketizerDropped(
         env _: UnsafeMutablePointer<JNIEnv?>, this _: jobject?, handle: jlong
@@ -222,7 +244,7 @@
         env _: UnsafeMutablePointer<JNIEnv?>, this _: jobject?, handle: jlong
     ) {
         depacketizerStore.lock.lock()
-        depacketizerStore.boxes[handle]?.depacketizer.reset()
+        depacketizerStore.boxes[handle]?.reset()
         depacketizerStore.lock.unlock()
     }
 

@@ -1389,5 +1389,20 @@ public enum DjiNativeWire {
 /// Mutable depacketizer box so JNI can hold a handle across feeds.
 public final class HevcDepacketizerBox: @unchecked Sendable {
     public var depacketizer = HevcDepacketizer()
+    private var reported = HevcDepacketizer.Sequencing()
+
     public init() {}
+
+    public func reset() {
+        depacketizer.reset()
+        reported = HevcDepacketizer.Sequencing()
+    }
+
+    /// The packet counts since the last call, for one diagnostics line; nil when all are zero.
+    public func takeSequencing() -> String? {
+        let now = depacketizer.sequencing
+        guard now != reported else { return nil }
+        defer { reported = now }
+        return now.summary(since: reported)
+    }
 }

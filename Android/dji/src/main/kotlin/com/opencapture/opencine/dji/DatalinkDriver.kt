@@ -340,6 +340,11 @@ class DatalinkDriver(
     val videoPackets: Int get() = rawVideoPackets.get()
     val droppedIncomplete: Int
         get() = if (depacketizer != 0L && DjiNative.isAvailable) DjiNative.depacketizerDropped(depacketizer) else 0
+
+    /** Video packets lost, reordered, late and doubled since the last call; null when none were. */
+    fun takePacketSequencing(): String? =
+        if (depacketizer != 0L && DjiNative.isAvailable) DjiNative.depacketizerTakeSequencing(depacketizer) else null
+
     val pendingAccessUnits: Int get() = admission.pendingCount
     val pendingAccessUnitBytes: Int get() = admission.queuedBytes
     val admissionDrops: Int get() = admission.drops
@@ -1387,17 +1392,20 @@ class DatalinkDriver(
                 Log.i(TAG, "datalink: video pktType=0x02 #$n bytes=${datagram.size}")
             }
             if (depacketizer != 0L) {
-                val au = DjiNative.depacketizerFeed(depacketizer, datagram)
-                val dropped = droppedIncomplete
-                val previous = lastIncompleteDropped.getAndSet(dropped)
                 var hop = false
-                if (AccessUnitDiscontinuity.shouldNote(previous, dropped)) {
-                    hop = admission.noteIncompleteLoss(receiveEpoch) || hop
-                }
-                if (au != null) {
+                var next = DjiNative.depacketizerFeed(depacketizer, datagram)
+                // One packet that fills a gap can finish two pictures, or drop one and finish the next.
+                while (true) {
+                    val dropped = droppedIncomplete
+                    val previous = lastIncompleteDropped.getAndSet(dropped)
+                    if (AccessUnitDiscontinuity.shouldNote(previous, dropped)) {
+                        hop = admission.noteIncompleteLoss(receiveEpoch) || hop
+                    }
+                    val au = next ?: break
                     lastAccessUnitElapsed.set(SystemClock.elapsedRealtime())
                     cadence.note(LivePipelineCadence.Stage.AU)
                     hop = admission.offer(au, receiveEpoch) || hop
+                    next = DjiNative.depacketizerNext(depacketizer)
                 }
                 if (hop) scheduleAdmissionDrain(receiveEpoch)
             }
