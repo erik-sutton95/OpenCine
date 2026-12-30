@@ -113,6 +113,7 @@ func MotionService.recenter() async -> Swift.Bool
 func MotionService.stick(pan: Swift.Double, tilt: Swift.Double) async -> Swift.Bool
 func MotionService.stop() async -> Swift.Bool
 func PhoneLook.fresh(_: Swift.Double, since: Swift.Double) -> Swift.Bool
+func PhoneLookFilter.smooth(_: PhoneLook) -> PhoneLook
 func TeachRepeat.cancel() -> ()
 func TeachRepeat.center(live: GimbalWaypoint, phone: PhoneLook) -> ()
 func TeachRepeat.play(_: TaughtMove, at: Swift.Double, live: GimbalWaypoint, delay: Swift.Int, remote: Swift.Bool, maxZoom: Swift.Double?) -> Swift.Bool
@@ -149,6 +150,7 @@ init MotionProgramSession.State(progress: GimbalProgramPlayback.State, operation
 init MotionProgramTiming(countdown: Swift.Duration, targetInterval: Swift.Duration)
 init NativeProgramZoomDemand(command: NativeProgramZoomCommand, destination: Swift.Double, failureReason: Swift.String?, nextChange: Foundation.TimeInterval)
 init PhoneLook(yaw: Swift.Double, pitch: Swift.Double, at: Swift.Double)
+init PhoneLookFilter()
 init TeachRepeat(capabilities: MotionCapabilities)
 init WorldLevelSnap(target: WorldLevelTarget, deadline: Foundation.TimeInterval)
 let GimbalMoveEngine.capabilities: MotionCapabilities
@@ -263,6 +265,7 @@ struct MotionProgramTiming: Equatable, Sendable
 struct MotionTarget: Equatable, Sendable
 struct NativeProgramZoomDemand: Equatable, Sendable
 struct PhoneLook: Sendable
+struct PhoneLookFilter: Sendable
 struct TaughtMove: Decodable, Encodable, Equatable, Sendable
 struct TeachRepeat: Sendable
 struct WorldLevelSnap: Equatable, Sendable
