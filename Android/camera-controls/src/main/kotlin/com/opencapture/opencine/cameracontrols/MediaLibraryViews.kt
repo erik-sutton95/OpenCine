@@ -194,7 +194,7 @@ fun MediaCacheBar(filename: String, progress: Double, rate: String? = null) {
         com.opencapture.monitorui.MonitorMediaProgressTrack(progress.toFloat(), trackWidth = 120.dp,
             modifier = Modifier.semantics { stateDescription = caption })
         Text(
-            stringResource(R.string.controls_caching_x_x, filename, caption),
+            stringResource(R.string.controls_saving_full_quality_x_x, filename, caption),
             color = LiveDesign.muted,
             fontSize = 10.sp,
             fontFamily = MonitorTypography.fontFamily,

@@ -63,7 +63,7 @@
     <string name="controls_left_right">Left / Right</string>
     <string name="controls_top_bottom">Top / Bottom</string>
     <string name="controls_show_x_media">Show %1$s media</string>
-    <string name="controls_caching_x_x">CACHING %1$s %2$s</string>
+    <string name="controls_saving_full_quality_x_x">Saving full quality: %1$s %2$s</string>
     <string name="controls_retry">Retry</string>
     <string name="controls_listing_clips_on_camera">Listing clips on camera…</string>
     <string name="controls_querying_card_storage">Querying card storage…</string>

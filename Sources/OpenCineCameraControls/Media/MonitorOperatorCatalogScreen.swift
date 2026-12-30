@@ -488,7 +488,7 @@ private struct MonitorOperatorCachingHeader<Payload: Sendable>: View {
             HStack(spacing: 10) {
                 ProgressView(value: progress).tint(MonitorTheme.accent).frame(maxWidth: 120)
                     .accessibilityValue(caption)
-                Text("CACHING \(record.asset.filename) \(caption)", bundle: .module)
+                Text("Saving full quality: \(record.asset.filename) \(caption)", bundle: .module)
                     .font(MonitorTheme.font(10, weight: .medium)).monospacedDigit()
                     .foregroundStyle(MonitorTheme.muted).lineLimit(1)
             }.padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)

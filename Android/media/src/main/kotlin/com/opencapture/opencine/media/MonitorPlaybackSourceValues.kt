@@ -55,11 +55,23 @@ public data class MonitorPlaybackSourceValues(
     }
     public fun resolvedTransfer(fallback: () -> MonitorTransfer?): MonitorTransfer? =
         transfer ?: if (allowsSignalFallback) fallback() else null
+    /** What the player shows now, without the transfer that may run beside it. */
+    public val availabilityLabel: String? get() = when (availability) {
+        MonitorPlaybackAvailability.ORIGINAL -> "ORIGINAL · ON PHONE"
+        MonitorPlaybackAvailability.PROXY -> "PROXY"
+        MonitorPlaybackAvailability.CAMERA -> "ON CAMERA"
+        null -> null
+    }
+    /** How far the full-quality file is while the clip already plays from something smaller. Null
+     * before the clip plays: the same number is then what the player is waiting for. */
+    public fun savingFraction(ready: Boolean): Double? {
+        if (!ready || availability == MonitorPlaybackAvailability.ORIGINAL) return null
+        return progress?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)
+    }
     public val sourceLabel: String? get() {
-        val source = availability ?: return null
-        if (source == MonitorPlaybackAvailability.ORIGINAL) return "ORIGINAL · ON PHONE"
-        val label = if (source == MonitorPlaybackAvailability.PROXY) "PROXY" else "ON CAMERA"
-        val fraction = progress?.takeIf { it.isFinite() } ?: return label
-        return "$label · CACHING ORIGINAL ${MediaTransferRate.caption(fraction, transferRate)}"
+        val label = availabilityLabel ?: return null
+        if (availability == MonitorPlaybackAvailability.ORIGINAL) return label
+        val caption = MediaTransferRate.caption(progress, transferRate) ?: return label
+        return "$label · SAVING FULL QUALITY $caption"
     }
 }

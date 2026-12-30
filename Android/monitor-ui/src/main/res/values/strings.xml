@@ -95,6 +95,7 @@
     <string name="monitor_report_a_problem">Report a problem</string>
     <string name="monitor_share_diagnostics">Share Diagnostics</string>
     <string name="monitor_watch_a_feed">Watch a feed</string>
+    <string name="monitor_saving_full_quality">Saving full quality %1$s</string>
     <string name="monitor_preparing_playback">Preparing playback…</string>
     <string name="monitor_mode">Mode</string>
     <string name="monitor_brightness">Brightness</string>
