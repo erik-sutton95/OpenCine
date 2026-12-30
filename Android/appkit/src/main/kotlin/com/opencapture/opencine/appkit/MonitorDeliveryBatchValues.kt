@@ -10,12 +10,23 @@ public enum class MonitorDeliveryDestination {
         if (this == NATIVE_SHARE) nativeShareSubtitle else "Upload to your ${remoteDisplayName ?: "remote"} project"
 }
 public enum class MonitorDeliveryPostExportAction { SYSTEM_SHARE, SAVE_TO_PHOTOS }
+/** The one picture choice of an export. */
+public enum class MonitorDeliveryLook { AS_SHOT, LUT, LOG }
 public data class MonitorDeliveryExportConfiguration<C, F>(
     public val logTransform: C, public val exportFormat: F,
-    public val bakeLUT: Boolean = true, public val bakeLUTExposure: Boolean = true,
+    /** Off until the operator asks for it: a clip leaves as it was shot. */
+    public val bakeLUT: Boolean = false, public val bakeLUTExposure: Boolean = true,
     public val convertLog: Boolean = false, public val includeMetadata: Boolean = true,
     public val forceReupload: Boolean = false,
-)
+) {
+    public val look: MonitorDeliveryLook get() = when {
+        convertLog -> MonitorDeliveryLook.LOG
+        bakeLUT -> MonitorDeliveryLook.LUT
+        else -> MonitorDeliveryLook.AS_SHOT
+    }
+    public fun withLook(look: MonitorDeliveryLook): MonitorDeliveryExportConfiguration<C, F> =
+        copy(bakeLUT = look == MonitorDeliveryLook.LUT, convertLog = look == MonitorDeliveryLook.LOG)
+}
 public data class MonitorDeliveryBatchProgress(
     public val destination: MonitorDeliveryDestination, public val totalClips: Int,
     public val clipIndex: Int, public val clipFraction: Double,

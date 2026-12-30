@@ -122,6 +122,9 @@
     "0 Hz" : {
 
     },
+    "1080p, for sending and review" : {
+
+    },
     "120 s reached. Save or cancel this move." : {
 
     },
@@ -149,7 +152,13 @@
     "AWB Lock" : {
 
     },
+    "About %@" : {
+
+    },
     "About 20 seconds. Keep the phone clamped to the camera." : {
+
+    },
+    "Add credentials in Settings → Storage first." : {
 
     },
     "Add points" : {
@@ -186,6 +195,12 @@
 
     },
     "Armed · Click R3 to start" : {
+
+    },
+    "As shot" : {
+
+    },
+    "At least %@" : {
 
     },
     "Audio control unavailable" : {
@@ -230,9 +245,6 @@
     "Back to media" : {
 
     },
-    "Bake LUT" : {
-
-    },
     "Bake exposure" : {
 
     },
@@ -241,16 +253,6 @@
     },
     "Browse" : {
 
-    },
-    "CACHING %@ %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "CACHING %1$@ %2$@"
-          }
-        }
-      }
     },
     "CODEC" : {
 
@@ -292,9 +294,6 @@
 
     },
     "Camera feedback lost" : {
-
-    },
-    "Camera original" : {
 
     },
     "Camera recording" : {
@@ -431,9 +430,6 @@
 
     },
     "Convert log" : {
-
-    },
-    "Converted log" : {
 
     },
     "Could not clear the cache. Try again." : {
@@ -686,6 +682,12 @@
     "Frame rate" : {
 
     },
+    "Full size, about half the bit rate" : {
+
+    },
+    "Full size, about the clip's own bit rate" : {
+
+    },
     "GIMBAL" : {
 
     },
@@ -767,6 +769,9 @@
     "Hide photo info" : {
 
     },
+    "High" : {
+
+    },
     "Highlight" : {
 
     },
@@ -830,6 +835,9 @@
     "Internet required" : {
 
     },
+    "Into this device's photo library" : {
+
+    },
     "Join" : {
 
     },
@@ -863,7 +871,7 @@
     "LUT" : {
 
     },
-    "LUT baked" : {
+    "LUT baked in" : {
 
     },
     "Leave" : {
@@ -914,6 +922,9 @@
     "Looks for the displayed picture" : {
 
     },
+    "Low" : {
+
+    },
     "Luma waveform" : {
 
     },
@@ -926,7 +937,7 @@
     "MOUNT MOVED" : {
 
     },
-    "MOV preserves quality; MP4 is more widely compatible." : {
+    "MP4 opens in more apps; the picture is the same in both." : {
 
     },
     "Magnifies only the chroma trace; the graticule stays at unity. The vectorscope reads the camera signal through the built-in display tone map, whatever LUT is on, so chroma stays meaningful." : {
@@ -948,6 +959,9 @@
 
     },
     "Media unavailable" : {
+
+    },
+    "Medium" : {
 
     },
     "Metering" : {
@@ -1010,13 +1024,13 @@
     "NEW HOLD" : {
 
     },
+    "Names, format and metadata" : {
+
+    },
     "New %@ project" : {
 
     },
     "Next" : {
-
-    },
-    "No LUT selected. Pick one in view assists." : {
 
     },
     "No camera connected" : {
@@ -1088,6 +1102,12 @@
     "Operator menu" : {
 
     },
+    "Original" : {
+
+    },
+    "Original: the camera file, unchanged." : {
+
+    },
     "Originals and playback proxies downloaded from the camera." : {
 
     },
@@ -1143,6 +1163,12 @@
 
     },
     "Photo preview for %@" : {
+
+    },
+    "Photos leave as the camera took them." : {
+
+    },
+    "Pick a LUT in view assists to bake it in." : {
 
     },
     "Picture" : {
@@ -1212,6 +1238,9 @@
 
     },
     "Raise trace intensity when the chroma plot is hard to read." : {
+
+    },
+    "Re-upload already uploaded" : {
 
     },
     "Ready" : {
@@ -1380,6 +1409,9 @@
     "SHUTTER" : {
 
     },
+    "Same as clip" : {
+
+    },
     "Sample rate" : {
 
     },
@@ -1412,6 +1444,16 @@
     },
     "Saves the monitor as it is now. The camera is unchanged." : {
 
+    },
+    "Saving full quality: %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saving full quality: %1$@ %2$@"
+          }
+        }
+      }
     },
     "Select" : {
 
@@ -1680,7 +1722,13 @@
     "The camera disconnected. Calibrate again when it's back." : {
 
     },
+    "The camera file, unchanged" : {
+
+    },
     "The camera this monitor shows." : {
+
+    },
+    "The camera's picture and sound, not encoded again" : {
 
     },
     "The gyro log could not be deleted." : {
@@ -1834,6 +1882,12 @@
 
     },
     "Write the LUT exposure pull into the file so it matches the monitor. Off bakes the cube at 0.0." : {
+
+    },
+    "Writes %@ into the picture." : {
+
+    },
+    "Writes the selected LUT into the picture." : {
 
     },
     "YAW" : {

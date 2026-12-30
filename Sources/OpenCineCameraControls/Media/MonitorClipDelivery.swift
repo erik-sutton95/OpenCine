@@ -127,14 +127,20 @@ public enum MonitorClipDeliveryError: LocalizedError {
     // The option, naming and metadata helpers are plain values: callable off the main actor,
     // as the apps' own helpers were.
 
+    /// The clip as the camera shot it, in its own container: a byte copy until the operator asks
+    /// for something else.
     public nonisolated static func defaultConfiguration() -> Configuration {
-        .init(logTransform: .dLogToDLog2, exportFormat: .mov)
+        var configuration = Configuration(logTransform: .dLogToDLog2, exportFormat: .mov)
+        configuration.keepsSourceFormat = true
+        configuration.quality = .original
+        return configuration
     }
 
     /// A still travels as its original, so the popup offers it no clip export (ZIB-469).
     public nonisolated static func selectionFile(_ file: MediaFile) -> MonitorDeliveryFileFacts {
         .init(filename: file.filename, sizeBytes: file.sizeBytes > 0 ? file.sizeBytes : nil,
-            isStill: file.kind == .photo)
+            isStill: file.kind == .photo, seconds: file.durationSeconds > 0 ? Double(file.durationSeconds) : nil,
+            framesPerSecond: file.fps.map(Double.init))
     }
     /// Convert log is video-only. An unknown shot color stays available until export reads the
     /// original; a curve with no conversion disables the toggle.
@@ -151,7 +157,13 @@ public enum MonitorClipDeliveryError: LocalizedError {
     ) -> String {
         MonitorDeliveryFileNaming.filename(
             original: file.filename, configuration: configuration,
-            formatExtension: configuration.exportFormat.rawValue, transformToken: transform?.filenameToken)
+            formatExtension: container(of: file, configuration: configuration), transformToken: transform?.filenameToken)
+    }
+    /// The extension the export leaves with: the clip's own while the source container is kept.
+    private nonisolated static func container(of file: MediaFile, configuration: Configuration) -> String {
+        guard configuration.keepsSourceFormat else { return configuration.exportFormat.rawValue }
+        let own = (file.filename as NSString).pathExtension
+        return configuration.encodedQuality == .original ? own : Format.matching(own).rawValue
     }
 
     public nonisolated static func metadata(
@@ -182,7 +194,8 @@ public enum MonitorClipDeliveryError: LocalizedError {
         remote: MonitorDeliveryRemoteService<Project, Context, Lease>?,
         remoteRun: @escaping @MainActor (Request<Project, Context, Lease>, MonitorDeliveryAdmission) ->
             MonitorDeliveryRemoteRun<MediaFile>?,
-        preferredDestination: MonitorDeliveryDestination? = nil
+        preferredDestination: MonitorDeliveryDestination? = nil,
+        preferences: MonitorDeliveryPreferences = .init()
     ) -> (model: Preparation<Project, Context, Lease>, begin: (Request<Project, Context, Lease>) -> Void) {
         let source = MonitorDeliveryAdmission { library.isCurrent() }
         var configuration = defaultConfiguration()
@@ -215,7 +228,8 @@ public enum MonitorClipDeliveryError: LocalizedError {
                         for: file, configuration: configuration,
                         transform: configuration.convertLog ? configuration.logTransform : nil)
                 }),
-            remote: remote, preferredDestination: preferredDestination, sourceCurrent: { source.isCurrent() },
+            remote: remote, preferredDestination: preferredDestination, preferences: preferences,
+            sourceCurrent: { source.isCurrent() },
             beforeInternetHop: {
                 try await coordinator.cacheBeforeInternetHop(
                     records: files, originals: originals, source: source, filename: \.filename,
@@ -305,7 +319,9 @@ public enum MonitorClipDeliveryError: LocalizedError {
         var name = filename(
             for: file, configuration: configuration,
             transform: configuration.convertLog ? configuration.logTransform : nil)
-        if (name as NSString).pathExtension.isEmpty { name += "." + configuration.exportFormat.rawValue }
+        if (name as NSString).pathExtension.isEmpty, configuration.encodedQuality != .original {
+            name += "." + configuration.exportFormat.rawValue
+        }
         let metadata = metadata(
             for: file, configuration: configuration, lutName: look.label,
             cameraName: library.cameraName(), lutExposureStops: look.exposureStops, convertLog: transform)
@@ -316,8 +332,9 @@ public enum MonitorClipDeliveryError: LocalizedError {
         }
         do {
             let result = try await MonitorMediaExporter.export(
-                sourceURL: source, outputURL: output, format: configuration.exportFormat, look: exportLook,
-                metadata: metadata
+                sourceURL: source, outputURL: output,
+                format: configuration.keepsSourceFormat ? nil : configuration.exportFormat, look: exportLook,
+                quality: configuration.quality ?? .original, metadata: metadata
             ) { fraction in
                 Task { @MainActor in if admission.isCurrent() { progress(fraction) } }
             }

@@ -1,5 +1,6 @@
 import Foundation
 import OpenCineAppKit
+import OpenCineMedia
 import Testing
 
 @MainActor private final class DeliveryPreparationGate<T: Sendable> {
@@ -20,8 +21,10 @@ import Testing
         var lut: Bool? = true, convert: Bool? = true, skipsUploaded = true
         var files: [MonitorDeliveryFileFacts] = [.init(filename: "SIMULATED.mov", sizeBytes: nil)], bakeLUT = false
         var nativeWaits: [Int] = []
+        var levels = false, preferences: MonitorDeliveryPreferences?
         func model(preferred: MonitorDeliveryDestination? = .remoteUpload, export: Bool = true) -> Model {
             var configuration = MonitorDeliveryExportConfiguration(logTransform: 1, exportFormat: 1); configuration.bakeLUT = bakeLUT
+            if levels { configuration.quality = .original; configuration.keepsSourceFormat = true }
             return .init(selection: { .init(files: self.files, cachedCount: 1, connected: nil) },
                 configuration: export ? configuration : nil,
                 exportOptions: export ? .init(curves: [.init(id: "1", label: "SIMULATED curve", value: 1)],
@@ -38,7 +41,7 @@ import Testing
                     restore: { if self.owned == $0 { self.restored.append($0); self.owned = nil; self.restoreHook?() } }),
                     transfer: { if self.owned != $0 { return nil }; self.revision += 1; self.owned = self.revision; return self.revision },
                     skipsUploaded: self.skipsUploaded),
-                preferredDestination: preferred, sourceCurrent: { self.sourceHook?() ?? true },
+                preferredDestination: preferred, preferences: preferences, sourceCurrent: { self.sourceHook?() ?? true },
                 sleep: { duration in #expect(duration == .seconds(1)); await self.clock.value() })
         }
         func finish(_ model: Model) {
@@ -93,8 +96,8 @@ import Testing
         model.start()
         #expect(model.clipExportOptions == nil)
         #expect(model.configuration?.bakeLUT == false)
-        model.setBakeLUT(true)
-        #expect(model.configuration?.bakeLUT == false)
+        model.setLook(.lut)
+        #expect(model.configuration?.bakeLUT == false && model.qualities.isEmpty)
         #expect(model.canContinue)
         fixture.files = [.init(filename: "DSC_0001.JPG", sizeBytes: nil, isStill: true),
             .init(filename: "DSC_0002.MOV", sizeBytes: nil, isStill: false)]
@@ -103,12 +106,104 @@ import Testing
         #expect(mixed.clipExportOptions != nil && mixed.configuration?.bakeLUT == true)
         fixture.finish(mixed); fixture.finish(model)
     }
+    /// Nothing is chosen before the panel opens: the native share is selected and the clip leaves
+    /// as it was shot, in its own container, at its own quality.
+    @Test func aFirstShareIsTheUntouchedOriginal() {
+        let fixture = Fixture(); fixture.levels = true
+        let model = fixture.model(preferred: nil)
+        model.start()
+        #expect(model.destination == .nativeShare && model.canContinue && model.offersSourceFormat)
+        #expect(model.configuration?.look == .asShot && model.configuration?.encodedQuality == .original)
+        #expect(model.configuration?.keepsSourceFormat == true)
+        #expect(model.qualities == MediaExportQuality.allCases)
+        model.configuration?.exportFormat = 2
+        #expect(model.configuration?.keepsSourceFormat == false, "Naming a container stops following the clip's")
+        fixture.finish(model)
+    }
+    /// A changed picture cannot be the camera's own file, and going back finds the choice again.
+    @Test func aBakedLookLeavesOutTheOriginalLevel() {
+        let fixture = Fixture(); fixture.levels = true
+        let model = fixture.model(preferred: .nativeShare)
+        model.start()
+        model.setLook(.lut)
+        #expect(model.qualities == [.high, .medium, .low] && model.configuration?.encodedQuality == .high)
+        model.setQuality(.original)
+        #expect(model.configuration?.encodedQuality == .high)
+        model.setLook(.log)
+        #expect(model.configuration?.convertLog == true && model.configuration?.bakeLUT == false)
+        model.setLook(.asShot)
+        #expect(model.configuration?.encodedQuality == .original)
+        fixture.finish(model)
+    }
+    @Test func theLastLookAndLevelComeBackUnlessTheSelectionCannotTakeThem() throws {
+        let name = "SIMULATED-delivery-\(UUID().uuidString)"
+        let storage = try #require(UserDefaults(suiteName: name))
+        defer { storage.removePersistentDomain(forName: name) }
+        let fixture = Fixture(); fixture.levels = true
+        fixture.preferences = .init(storage: storage, prefix: "SIMULATED")
+        let first = fixture.model(preferred: .nativeShare)
+        first.start()
+        #expect(storage.persistentDomain(forName: name) == nil, "Opening the panel stores nothing")
+        first.setLook(.lut); first.setQuality(.low)
+        fixture.finish(first)
+        let second = fixture.model(preferred: .nativeShare)
+        second.start()
+        #expect(second.configuration?.look == .lut && second.configuration?.quality == .low)
+        fixture.finish(second)
+        fixture.lut = false
+        let without = fixture.model(preferred: .nativeShare)
+        without.start()
+        #expect(without.configuration?.look == .asShot && without.configuration?.quality == .low)
+        fixture.finish(without)
+        fixture.lut = true
+        let again = fixture.model(preferred: .nativeShare)
+        again.start()
+        #expect(again.configuration?.look == .lut, "A share without a LUT does not forget the choice")
+        fixture.finish(again)
+    }
+    /// A host whose exporter has no levels keeps its own look default and gets no invented level.
+    @Test func aHostWithoutLevelsKeepsItsOwnConfiguration() {
+        let fixture = Fixture(); fixture.bakeLUT = true
+        let model = fixture.model(preferred: .nativeShare)
+        model.start()
+        #expect(model.configuration?.look == .lut && model.qualities.isEmpty && !model.offersSourceFormat)
+        model.setQuality(.low)
+        #expect(model.configuration?.quality == nil && model.deliveredSize == nil)
+        fixture.finish(model)
+    }
+    @Test func theDeliveredSizeFollowsTheLevelAndLeavesPhotosAlone() {
+        let fixture = Fixture(); fixture.levels = true
+        fixture.files = [
+            .init(filename: "A.MP4", sizeBytes: 125_000_000, isStill: false, seconds: 10, framesPerSecond: 30),
+            .init(filename: "B.JPG", sizeBytes: 5_000_000, isStill: true),
+        ]
+        let model = fixture.model(preferred: .nativeShare)
+        model.start()
+        #expect(model.deliveredSize == .init(bytes: 130_000_000, isComplete: true))
+        model.setQuality(.low)
+        #expect(model.deliveredSize == .init(bytes: 20_000_000, isComplete: true))
+        fixture.finish(model)
+        fixture.files.append(.init(filename: "C.MP4", sizeBytes: nil))
+        let partly = fixture.model(preferred: .nativeShare)
+        partly.start()
+        #expect(partly.deliveredSize == .init(bytes: 130_000_000, isComplete: false))
+        fixture.finish(partly)
+    }
+    @Test func choosingTheShareAgainRetiresTheProjectListing() async {
+        let fixture = Fixture(), model = fixture.model(preferred: .nativeShare)
+        model.start()
+        model.selectDestination(.remoteUpload); await settle { fixture.loads.count == 1 }
+        model.selectDestination(.nativeShare)
+        fixture.loads.release(listing("late")); for _ in 0..<20 { await Task.yield() }
+        #expect(model.destination == .nativeShare && model.listing == nil && !model.projectsLoading)
+        fixture.finish(model)
+    }
     @Test func unknownExportFactsCannotEnableInventedOptions() async {
         let fixture = Fixture(); fixture.lut = nil; fixture.convert = nil
         let model = fixture.model(preferred: .nativeShare)
         model.start()
         #expect(model.selection.files.first?.sizeBytes == nil && model.selection.connected == nil)
-        model.setBakeLUT(true); model.setConvertLog(true)
+        model.setLook(.lut); model.setLook(.log)
         #expect(model.configuration?.bakeLUT == false && model.configuration?.convertLog == false)
         #expect(model.canContinue)
         model.configuration = nil

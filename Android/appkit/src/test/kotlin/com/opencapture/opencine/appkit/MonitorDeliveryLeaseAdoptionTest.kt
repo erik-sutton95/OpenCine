@@ -42,7 +42,6 @@ class MonitorDeliveryLeaseAdoptionTest {
         val facts = Facts(); val model = make(backgroundScope, facts)
         assertTrue(model.adoptInternetLease(1))
         assertEquals(MonitorDeliveryDestination.REMOTE_UPLOAD, model.state.value.destination)
-        assertEquals(MonitorDeliveryPreparationModel.Step.OPTIONS, model.state.value.step)
         assertTrue(facts.calls.isEmpty())
         assertEquals(1, facts.owned)
         model.close()

@@ -37,9 +37,8 @@ public class MonitorDeliveryPreparationModel<C, F, P, X, H>(
         sourceCurrent: () -> Boolean, sleep: suspend (Duration) -> Unit = { delay(it) }) :
         this(scope, observeSelection, configuration, exportOptions, remote, preferredDestination,
             sourceCurrent, null, sleep)
-    public enum class Step { DESTINATION, OPTIONS }
     public data class State<C, F, P, X>(
-        public val step: Step, public val destination: MonitorDeliveryDestination?,
+        public val destination: MonitorDeliveryDestination,
         public val configuration: MonitorDeliveryExportConfiguration<C, F>?,
         public val action: MonitorDeliveryPostExportAction = MonitorDeliveryPostExportAction.SYSTEM_SHARE,
         public val selection: MonitorDeliverySelectionFacts, public val remoteFacts: MonitorDeliveryRemoteFacts? = null,
@@ -49,8 +48,7 @@ public class MonitorDeliveryPreparationModel<C, F, P, X, H>(
     )
     private val owner = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
     private val mutable = MutableStateFlow(State<C, F, P, X>(
-        if (preferredDestination == null) Step.DESTINATION else Step.OPTIONS,
-        preferredDestination, configuration, selection = observeSelection()))
+        preferredDestination ?: MonitorDeliveryDestination.NATIVE_SHARE, configuration, selection = observeSelection()))
     public val state: StateFlow<State<C, F, P, X>> = mutable.asStateFlow()
     private var epoch = UUID.randomUUID(); private var closed = false; private var begun = false
     private var projectsRequest: UUID? = null; private var hopRequest: UUID? = null
@@ -66,7 +64,7 @@ public class MonitorDeliveryPreparationModel<C, F, P, X, H>(
     public val internetGate: Boolean get() = state.value.destination == MonitorDeliveryDestination.REMOTE_UPLOAD && state.value.remoteFacts?.onCameraNetwork == true
     public val canContinue: Boolean get() {
         val value = state.value
-        if (value.destination == null || !value.selection.hasDeliverable || value.hopping || closed) return false
+        if (!value.selection.hasDeliverable || value.hopping || closed) return false
         if (exportOptions != null && value.configuration == null) return false
         value.configuration?.let {
             if (it.bakeLUT && clipExportOptions?.lutAvailable?.invoke() != true) return false
@@ -92,7 +90,7 @@ public class MonitorDeliveryPreparationModel<C, F, P, X, H>(
             while (current(captured)) {
                 refresh(captured); if (!current(captured)) return@launch
                 val value = state.value
-                if (value.step == Step.OPTIONS && value.destination == MonitorDeliveryDestination.REMOTE_UPLOAD &&
+                if (value.destination == MonitorDeliveryDestination.REMOTE_UPLOAD &&
                     value.remoteFacts?.configured == true && value.remoteFacts.connected == true && value.remoteFacts.onCameraNetwork == false &&
                     value.listing == null && !value.projectsLoading && value.projectsError == null) loadProjects()
                 sleep(1.seconds)
@@ -102,24 +100,20 @@ public class MonitorDeliveryPreparationModel<C, F, P, X, H>(
     }
     public fun selectDestination(value: MonitorDeliveryDestination) {
         val captured = epoch
-        if (!current(captured) || !destinationEnabled(value) || !current(captured)) return
-        if (!publish(captured) { it.copy(destination = value, step = Step.OPTIONS) }) return
-        if (value == MonitorDeliveryDestination.REMOTE_UPLOAD) loadProjects()
+        if (!current(captured) || value == state.value.destination || !destinationEnabled(value) || !current(captured)) return
+        if (!publish(captured) { it.copy(destination = value) }) return
+        if (value == MonitorDeliveryDestination.REMOTE_UPLOAD) loadProjects() else retireProjects()
     }
-    public fun back() {
-        if (closed) return
-        val captured = epoch
-        retireProjects(); if (current(captured) && projectsRequest == null) publish(captured) { it.copy(step = Step.DESTINATION) }
+    /** Whether the selection can take a look; null when the source has no such export. */
+    public fun lookAvailable(look: MonitorDeliveryLook): Boolean? = when (look) {
+        MonitorDeliveryLook.AS_SHOT -> true
+        MonitorDeliveryLook.LUT -> clipExportOptions?.lutAvailable?.invoke()
+        MonitorDeliveryLook.LOG -> clipExportOptions?.convertLogAvailable?.invoke()
     }
-    public fun setConvertLog(value: Boolean) {
+    public fun setLook(look: MonitorDeliveryLook) {
         val captured = epoch
-        if (!current(captured) || (value && clipExportOptions?.convertLogAvailable?.invoke() != true) || !current(captured)) return
-        publish(captured) { it.copy(configuration = it.configuration?.copy(convertLog = value, bakeLUT = if (value) false else it.configuration.bakeLUT)) }
-    }
-    public fun setBakeLUT(value: Boolean) {
-        val captured = epoch
-        if (!current(captured) || (value && clipExportOptions?.lutAvailable?.invoke() != true) || !current(captured)) return
-        publish(captured) { it.copy(configuration = it.configuration?.copy(bakeLUT = value, convertLog = if (value) false else it.configuration.convertLog)) }
+        if (!current(captured) || lookAvailable(look) != true || !current(captured)) return
+        publish(captured) { it.copy(configuration = it.configuration?.withLook(look)) }
     }
     public fun setAction(value: MonitorDeliveryPostExportAction) { if (!closed) publish(epoch) { it.copy(action = value) } }
     public fun updateConfiguration(change: (MonitorDeliveryExportConfiguration<C, F>) -> MonitorDeliveryExportConfiguration<C, F>) {
@@ -244,13 +238,13 @@ public class MonitorDeliveryPreparationModel<C, F, P, X, H>(
         if (!current(captured) || lease != null || hopTask != null || !service.internet.owns(acquired) ||
             !current(captured) || !service.internet.owns(acquired) || !current(captured)) return false
         lease = acquired
-        return publish(captured) { it.copy(destination = MonitorDeliveryDestination.REMOTE_UPLOAD, step = Step.OPTIONS) } &&
+        return publish(captured) { it.copy(destination = MonitorDeliveryDestination.REMOTE_UPLOAD) } &&
             service.internet.owns(acquired) && current(captured)
     }
     public fun takeRequest(): MonitorDeliveryPreparedRequest<C, F, P, X, H>? {
         val captured = epoch
         if (!current(captured) || !canContinue || !current(captured)) return null
-        val value = state.value; val destination = value.destination ?: return null
+        val value = state.value; val destination = value.destination
         var transferred: H? = null
         val owned = lease; val service = remote
         if (owned != null && service != null) {

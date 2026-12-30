@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import OpenCineCore
+import OpenCineMedia
 
 /// Only the popup's typed options, project lookup and approved route lease. The accepted batch
 /// belongs to MonitorDeliveryModel; cache/native preparation never runs in this owner.
@@ -9,9 +10,7 @@ public final class MonitorDeliveryPreparationModel<
     Curve: Equatable & Sendable, Format: Equatable & Sendable,
     Project: Sendable, Context: Sendable, Lease: Sendable
 > {
-    public enum Step { case destination, options }
-    public private(set) var step: Step
-    public private(set) var destination: MonitorDeliveryDestination?
+    public private(set) var destination: MonitorDeliveryDestination
     public var configuration: MonitorDeliveryExportConfiguration<Curve, Format>?
     public var action: MonitorDeliveryPostExportAction = .systemShare
     public private(set) var selection: MonitorDeliverySelectionFacts
@@ -25,6 +24,9 @@ public final class MonitorDeliveryPreparationModel<
     public var newProjectName = ""
     public var showHopConfirmation = false
     public let exportOptions: MonitorDeliveryExportOptions<Curve, Format>?
+    /// The host's exporter can leave each clip in its own container.
+    public let offersSourceFormat: Bool
+    @ObservationIgnored private let preferences: MonitorDeliveryPreferences?
     @ObservationIgnored private let observeSelection: () -> MonitorDeliverySelectionFacts
     @ObservationIgnored private let remote: MonitorDeliveryRemoteService<Project, Context, Lease>?
     @ObservationIgnored private let sourceCurrent: () -> Bool
@@ -46,12 +48,13 @@ public final class MonitorDeliveryPreparationModel<
         exportOptions: MonitorDeliveryExportOptions<Curve, Format>?,
         remote: MonitorDeliveryRemoteService<Project, Context, Lease>? = nil,
         preferredDestination: MonitorDeliveryDestination? = nil,
+        preferences: MonitorDeliveryPreferences? = nil,
         sourceCurrent: @escaping () -> Bool,
         sleep: @escaping (Duration) async throws -> Void = hostSleep(for:)
     ) {
         self.init(
             selection: selection, configuration: configuration, exportOptions: exportOptions,
-            remote: remote, preferredDestination: preferredDestination,
+            remote: remote, preferredDestination: preferredDestination, preferences: preferences,
             sourceCurrent: sourceCurrent,
             beforeInternetHop: nil, sleep: sleep)
     }
@@ -61,20 +64,27 @@ public final class MonitorDeliveryPreparationModel<
         exportOptions: MonitorDeliveryExportOptions<Curve, Format>?,
         remote: MonitorDeliveryRemoteService<Project, Context, Lease>? = nil,
         preferredDestination: MonitorDeliveryDestination? = nil,
+        preferences: MonitorDeliveryPreferences? = nil,
         sourceCurrent: @escaping () -> Bool,
         beforeInternetHop: (() async throws -> Void)?,
         sleep: @escaping (Duration) async throws -> Void = hostSleep(for:)
     ) {
         observeSelection = selection
         self.selection = selection()
+        self.preferences = preferences
+        offersSourceFormat = configuration?.keepsSourceFormat == true
+        var configuration = configuration
+        if let look = preferences?.look { configuration?.look = look }
+        if configuration?.quality != nil, let quality = preferences?.quality {
+            configuration?.quality = quality
+        }
         self.configuration = configuration
         self.exportOptions = exportOptions
         self.remote = remote
         self.sourceCurrent = sourceCurrent
         self.sleep = sleep
         self.beforeInternetHop = beforeInternetHop
-        destination = preferredDestination
-        step = preferredDestination == nil ? .destination : .options
+        destination = preferredDestination ?? .nativeShare
     }
     /// The export options the selection can use: none when every file is a still (ZIB-469).
     public var clipExportOptions: MonitorDeliveryExportOptions<Curve, Format>? {
@@ -93,7 +103,7 @@ public final class MonitorDeliveryPreparationModel<
         destination == .remoteUpload && remoteFacts?.onCameraNetwork == true
     }
     public var canContinue: Bool {
-        guard destination != nil, selection.hasDeliverable, !hopping, !closed else { return false }
+        guard selection.hasDeliverable, !hopping, !closed else { return false }
         if exportOptions != nil && configuration == nil { return false }
         if let configuration {
             if configuration.bakeLUT && clipExportOptions?.lutAvailable() != true { return false }
@@ -127,7 +137,7 @@ public final class MonitorDeliveryPreparationModel<
             while self.current(captured) && !Task.isCancelled {
                 self.refresh(captured)
                 guard self.current(captured) else { return }
-                if self.step == .options, self.destination == .remoteUpload,
+                if self.destination == .remoteUpload,
                     self.remoteFacts?.configured == true,
                     self.remoteFacts?.connected == true, self.remoteFacts?.onCameraNetwork == false,
                     self.listing == nil, !self.projectsLoading, self.projectsError == nil
@@ -140,33 +150,45 @@ public final class MonitorDeliveryPreparationModel<
     }
     public func selectDestination(_ value: MonitorDeliveryDestination) {
         let captured = epoch
-        guard current(captured), destinationEnabled(value), current(captured) else { return }
+        guard current(captured), value != destination, destinationEnabled(value), current(captured)
+        else { return }
         destination = value
-        step = .options
         guard current(captured) else { return }
-        if value == .remoteUpload { loadProjects() }
+        if value == .remoteUpload { loadProjects() } else { retireProjects() }
     }
-    public func back() {
-        let captured = epoch
-        guard current(captured) else { return }
-        retireProjects()
-        guard current(captured), projectsRequest == nil else { return }
-        step = .destination
+    /// Whether the selection can take a look; nil when the source has no such export.
+    public func lookAvailable(_ look: MonitorDeliveryLook) -> Bool? {
+        switch look {
+        case .asShot: true
+        case .lut: clipExportOptions?.lutAvailable()
+        case .log: clipExportOptions?.convertLogAvailable()
+        }
     }
-    public func setConvertLog(_ value: Bool) {
+    /// The operator's own choice, remembered for the next share. A look the selection cannot take
+    /// falls back to as shot in `start` without forgetting it.
+    public func setLook(_ look: MonitorDeliveryLook) {
         let captured = epoch
-        guard current(captured), !value || clipExportOptions?.convertLogAvailable() == true,
-            current(captured)
-        else { return }
-        configuration?.convertLog = value
-        if value { configuration?.bakeLUT = false }
+        guard current(captured), lookAvailable(look) == true, current(captured) else { return }
+        configuration?.look = look
+        preferences?.look = look
     }
-    public func setBakeLUT(_ value: Bool) {
+    /// The levels this look can leave at: a changed picture is never the original.
+    public var qualities: [MediaExportQuality] {
+        guard clipExportOptions != nil, let configuration, configuration.quality != nil else { return [] }
+        return MediaExportQuality.allCases.filter { $0 != .original || configuration.look == .asShot }
+    }
+    public func setQuality(_ quality: MediaExportQuality) {
         let captured = epoch
-        guard current(captured), !value || clipExportOptions?.lutAvailable() == true, current(captured)
-        else { return }
-        configuration?.bakeLUT = value
-        if value { configuration?.convertLog = false }
+        guard current(captured), qualities.contains(quality) else { return }
+        configuration?.quality = quality
+        preferences?.quality = quality
+    }
+    /// The selection's size as it leaves; exact for untouched files, an estimate otherwise.
+    public var deliveredSize: MonitorDeliverySize? {
+        guard clipExportOptions != nil else { return selection.size(at: .original) }
+        if let quality = configuration?.encodedQuality { return selection.size(at: quality) }
+        // Without levels only an untouched file's size is known.
+        return configuration?.look == .asShot || configuration == nil ? selection.size(at: .original) : nil
     }
     public func selectProject(_ id: String) {
         let captured = epoch
@@ -367,13 +389,12 @@ public final class MonitorDeliveryPreparationModel<
         guard current(captured), remote.internet.owns(acquired), current(captured) else {
             return false
         }
-        step = .options
         return current(captured) && remote.internet.owns(acquired) && current(captured)
     }
     public typealias Request = MonitorDeliveryPreparedRequest<Curve, Format, Project, Context, Lease>
     public func takeRequest() -> Request? {
         let captured = epoch
-        guard current(captured), canContinue, current(captured), let destination else { return nil }
+        guard current(captured), canContinue, current(captured) else { return nil }
         var transferred: Lease?
         if let owned = lease, let remote {
             guard remote.internet.owns(owned), current(captured) else { return nil }

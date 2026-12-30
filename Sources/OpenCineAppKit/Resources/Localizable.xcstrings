@@ -58,6 +58,9 @@
     "Add setup" : {
 
     },
+    "AirDrop, Files and other apps" : {
+
+    },
     "Allow Location for this module in System Settings to show the Mac’s Wi-Fi." : {
 
     },
@@ -251,9 +254,6 @@
 
     },
     "Controls unavailable" : {
-
-    },
-    "Convert log, Bake LUT, AirDrop, Files" : {
 
     },
     "Could not connect" : {
