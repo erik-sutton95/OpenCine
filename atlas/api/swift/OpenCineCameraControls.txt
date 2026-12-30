@@ -387,6 +387,7 @@ func TeachRepeatHost.requestFollowMode() -> Swift.Bool
 func TeachRepeatHost.sendTeachTarget(_: OpenCineMotion.GimbalWaypoint, zoom: Swift.Double?, token: Swift.UInt64) -> Swift.Bool
 func TeachRepeatHost.stopHeadTracking() -> ()
 func TeachRepeatHost.stopMotionSubjectTracking() -> ()
+func View.coveredBySharePopup(_: Swift.Bool) -> some SwiftUI.View
 func View.gyroFeature(_: OpenCineGyroApple.GyroCaptureCoordinator, haptics: OperatorHaptics) -> some SwiftUI.View
 func View.monitorOperatorInteraction(host: Host, interaction: MonitorOperatorInteraction, covered: Swift.Bool, motion: SwiftUI.Binding<LiveGimbalPanel>, orientation: MonitorPresentation.MonitorDeviceOrientation, onInputAdmission: (OpenCineAppKit.MonitorInputAdmission) -> Swift.Void)<Self, Host where Self : SwiftUI.View, Host : LiveChromeHost> -> some SwiftUI.View
 func View.monitorRelayControlRequest(_: MonitorUI.MonitorSettingsWatchersSource.Request?) -> some SwiftUI.View
@@ -2493,6 +2494,7 @@ var TeachRepeatHost.teachController: TeachRepeatController?
 var TeachRepeatHost.teachFeedback: OpenCineMotion.GimbalWaypoint?
 var TeachRepeatHost.teachRefusal: OpenCineCameraVocabulary.MotionRefusal?
 var TeachRepeatHost.teachSessionID: Swift.ObjectIdentifier?
+var TeachRepeatHost.teachTargetInterval: Foundation.TimeInterval
 var TeachRepeatHost.teachZoomLimit: Swift.Double?
 var TeachRepeatHost.teachZoomReceivedAt: Swift.Double?
 var TrafficLightsLongPressMenu.assist: OpenCineAppKit.MonitorAssistState<Looks>
