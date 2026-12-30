@@ -739,6 +739,7 @@ private fun <K : Any, R : Any> CommandSideColumn(
                     .height(44.dp)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, MonitorPalette.backgroundDeep))),
             )
+            val moreCommandsLabel = stringResource(R.string.monitor_more_commands)
             Text(
                 stringResource(R.string.monitor_more),
                 style = commandLabelStyle,
@@ -747,7 +748,7 @@ private fun <K : Any, R : Any> CommandSideColumn(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 3.dp)
-                        .semantics { contentDescription = "More command controls below. Swipe up to reveal them." },
+                        .semantics { contentDescription = moreCommandsLabel },
             )
         }
     }

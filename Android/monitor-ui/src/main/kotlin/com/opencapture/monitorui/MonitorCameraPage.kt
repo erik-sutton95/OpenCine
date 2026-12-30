@@ -396,8 +396,9 @@ private fun MonitorCameraPhoneStatus(status: CamerasPageStatus) {
 @Composable
 private fun MonitorCameraScanStatus(fullLabels: Boolean) {
     val phase = monitorPulsePhase(1400)
+    val scanningCamerasLabel = stringResource(R.string.monitor_scanning_cameras)
     Row(
-        Modifier.semantics(mergeDescendants = true) { contentDescription = "Scanning for cameras" },
+        Modifier.semantics(mergeDescendants = true) { contentDescription = scanningCamerasLabel },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

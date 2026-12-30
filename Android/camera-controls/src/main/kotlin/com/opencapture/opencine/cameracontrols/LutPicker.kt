@@ -627,8 +627,9 @@ fun LUTExposureCompensationBar(stops: Double, onChange: (Double) -> Unit,
             Text(MonitorLUTExposureCompensation.label(stops) + stringResource(R.string.controls_ev), style = LiveType.ui(11f, FontWeight.Medium),
                 color = LiveDesign.muted)
         }
+        val exposureStopsLabel = stringResource(R.string.controls_exposure_stops)
         com.opencapture.monitorui.MonitorSlider(stops.toFloat(), -3f..3f,
-            Modifier.semantics { contentDescription = "Exposure compensation in stops" }) {
+            Modifier.semantics { contentDescription = exposureStopsLabel }) {
             val next = MonitorLUTExposureCompensation.snap(it.toDouble())
             if (next != stops) onChange(next)
         }

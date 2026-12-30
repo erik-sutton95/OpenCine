@@ -137,9 +137,10 @@ fun MonitorMediaDeliveryPanel(
                 Text(stringResource(R.string.monitor_options), style = MonitorTypography.text(11f), color = MonitorPalette.muted)
             }
         }
+        val closeLabel = stringResource(R.string.monitor_close)
         Box(Modifier.size(30.dp).clip(CircleShape).monitorMaterial(MonitorMaterial.Delivery, CircleShape)
             .monitorChromeClickable { action(MonitorMediaDeliveryValue.Action.Close) }
-            .semantics { contentDescription = "Close" }.testTag("monitor.share.close"), contentAlignment = Alignment.Center) {
+            .semantics { contentDescription = closeLabel }.testTag("monitor.share.close"), contentAlignment = Alignment.Center) {
             MonitorIcon(MonitorIcon.X, null, Modifier.size(11.4.dp), MonitorPalette.text)
         }
     }

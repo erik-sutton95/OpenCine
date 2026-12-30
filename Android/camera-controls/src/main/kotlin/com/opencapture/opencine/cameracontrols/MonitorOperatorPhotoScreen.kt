@@ -214,10 +214,11 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
                     if (exif != null) MediaCircleIconButton(MonitorIcon.INFO,
                         if (infoShown) stringResource(R.string.controls_hide_photo_info) else stringResource(R.string.controls_show_photo_info), { infoShown = !infoShown },
                         modifier = Modifier.testTag("monitor.photo.info"), highlighted = infoShown)
+                    val deleteBurstLabel = stringResource(R.string.controls_delete_burst)
                     if (collection.isNotEmpty() && model.canDelete(operations)) Text(stringResource(R.string.controls_delete_all),
                         style = LiveType.ui(13f, FontWeight.SemiBold), color = Color(0xFFFF5A54),
                         modifier = Modifier
-                            .semantics { contentDescription = "Delete the whole burst series"; role = Role.Button }
+                            .semantics { contentDescription = deleteBurstLabel; role = Role.Button }
                             .chromeClickable { model.requestDelete(operations, collection) }.padding(8.dp))
                     if (model.canDelete(operations))
                         MediaCircleIconButton(MonitorIcon.TRASH, stringResource(R.string.controls_delete_photo_from_the_camera_card),
@@ -290,9 +291,10 @@ public fun <P> MonitorOperatorPhotoScreen(library: MonitorMediaLibraryModel<P>, 
 @Composable private fun <P> photoVariantChoices(choices: List<MonitorMediaPictureVariant<P>>,
     selected: com.opencapture.opencine.media.MediaAssetID, enabled: Boolean,
     select: (com.opencapture.opencine.media.MediaAssetID) -> Unit) {
+    val photoFormatLabel = stringResource(R.string.controls_photo_format)
     Row(Modifier.background(Color.Black.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape).padding(2.dp)
         .semantics {
-            contentDescription = "Photo format"
+            contentDescription = photoFormatLabel
             stateDescription = choices.firstOrNull { it.id == selected }?.label.orEmpty()
         },
         horizontalArrangement = Arrangement.spacedBy(2.dp)) {

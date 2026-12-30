@@ -815,10 +815,11 @@ private fun AssistPalette(
 
 @Composable
 private fun DisplayButton(clean: Boolean, modifier: Modifier, feedback: () -> Unit, onClick: () -> Unit) {
+    val changeDisplayModeLabel = stringResource(R.string.appkit_change_display_mode)
     Column(
         modifier.glass(ControlShape).monitorChromeClickable(onClickFeedback = feedback, onClick = onClick)
             .semantics {
-                contentDescription = "Change display mode"
+                contentDescription = changeDisplayModeLabel
                 stateDescription = if (clean) "Clean" else "Live"
                 role = Role.Button
             },
@@ -1063,12 +1064,13 @@ private fun TileView(
             // Center stage offers "Add camera" on the big tile while it is empty; otherwise the
             // first empty tile shown, in the operator's order (the stage works it out).
             if (addSlot == index && !clean) {
+                val addCameraLabel = stringResource(R.string.appkit_add_camera)
                 Column(
                     Modifier.fillMaxSize()
                         .monitorChromeClickable(
                             enabled = enabled && !busy && !groupBusy, onClickFeedback = actions.feedback,
                         ) { actions.add(index) }
-                        .semantics { contentDescription = "Add camera"; role = Role.Button },
+                        .semantics { contentDescription = addCameraLabel; role = Role.Button },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
                 ) {

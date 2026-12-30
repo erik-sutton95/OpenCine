@@ -70,27 +70,32 @@ public fun MonitorProjectLegalSettings(
 ) {
     MonitorSettingsRowCard(title = stringResource(R.string.monitor_project_legal)) {
         MonitorSettingsInlineRow(stringResource(R.string.monitor_source_code), sourceHelp, showTopDivider = false) {
+            val openSourceCodeLabel = stringResource(R.string.monitor_open_source_code)
             MonitorSettingsActionPill(stringResource(R.string.monitor_open), onClick = source,
-                modifier = Modifier.semantics { contentDescription = "Open Source Code" })
+                modifier = Modifier.semantics { contentDescription = openSourceCodeLabel })
         }
         MonitorSettingsInlineRow(stringResource(R.string.monitor_privacy), stringResource(R.string.monitor_what_this_app_stores_on_this)) {
+            val openPrivacyPolicyLabel = stringResource(R.string.monitor_open_privacy_policy)
             MonitorSettingsActionPill(stringResource(R.string.monitor_open), onClick = privacy,
-                modifier = Modifier.semantics { contentDescription = "Open Privacy Policy" })
+                modifier = Modifier.semantics { contentDescription = openPrivacyPolicyLabel })
         }
         MonitorSettingsInlineRow(stringResource(R.string.monitor_terms), termsHelp) {
+            val openTermsOfUseLabel = stringResource(R.string.monitor_open_terms_of_use)
             MonitorSettingsActionPill(stringResource(R.string.monitor_open), onClick = terms,
-                modifier = Modifier.semantics { contentDescription = "Open Terms of Use" })
+                modifier = Modifier.semantics { contentDescription = openTermsOfUseLabel })
         }
         licenses?.let { action ->
             MonitorSettingsInlineRow(stringResource(R.string.monitor_licenses), stringResource(R.string.monitor_apache_2_0_and_third_party)) {
+                val openLicensesLabel = stringResource(R.string.monitor_open_licenses)
                 MonitorSettingsActionPill(stringResource(R.string.monitor_open), onClick = action,
-                    modifier = Modifier.semantics { contentDescription = "Open Licenses" })
+                    modifier = Modifier.semantics { contentDescription = openLicensesLabel })
             }
         }
         notice?.let { action ->
             MonitorSettingsInlineRow(stringResource(R.string.monitor_notice), stringResource(R.string.monitor_attribution_shipped_with_the_app)) {
+                val openNoticeLabel = stringResource(R.string.monitor_open_notice)
                 MonitorSettingsActionPill(stringResource(R.string.monitor_open), onClick = action,
-                    modifier = Modifier.semantics { contentDescription = "Open NOTICE" })
+                    modifier = Modifier.semantics { contentDescription = openNoticeLabel })
             }
         }
     }

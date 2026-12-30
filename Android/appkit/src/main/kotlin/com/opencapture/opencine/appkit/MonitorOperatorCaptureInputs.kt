@@ -465,9 +465,10 @@ public fun monitorOperatorCapturePlacement(layout: MonitorFieldLayout, top: Bool
             Text(subtitle.uppercase(), style = MonitorTypography.text(8.5f).copy(letterSpacing = 1.19.sp),
                 color = MonitorPalette.faint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 2.dp))
         }
+        val closeCameraControlLabel = stringResource(R.string.appkit_close_camera_control)
         if (showsClose) Box(Modifier.size(44.dp).monitorChromeClickable(enabled = enabled, onClick = onClose,
             onClickFeedback = { haptics.selection() }).testTag("monitor.capture.close")
-            .semantics { contentDescription = "Close camera control" }, contentAlignment = Alignment.Center) {
+            .semantics { contentDescription = closeCameraControlLabel }, contentAlignment = Alignment.Center) {
             MonitorIcon(MonitorIcon.X, null, Modifier.size(13.dp), MonitorPalette.muted)
         }
     }

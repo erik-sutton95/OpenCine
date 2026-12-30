@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
@@ -61,8 +62,9 @@ public fun AssistAudioOverlay(state: MonitorAssistState, levels: MonitorAudioMet
     val base = MonitorScopeSize(if (provenance == null) 28f else 104f, 168f)
     AssistAudioPanel(state, base, canvas, placement, locked, null, panelPlacement, feed,
         portraitOverride) {
+        val audioLevelsLabel = stringResource(R.string.controls_audio_levels)
         Column(Modifier.fillMaxSize().clearAndSetSemantics {
-            contentDescription = "Audio levels"
+            contentDescription = audioLevelsLabel
             if (spokenValue != null) stateDescription = spokenValue
             else if (levels == null) stateDescription = "Audio levels unavailable"
         }, horizontalAlignment = Alignment.CenterHorizontally) {

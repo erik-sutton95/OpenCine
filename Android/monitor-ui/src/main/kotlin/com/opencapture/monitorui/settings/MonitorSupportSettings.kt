@@ -59,7 +59,7 @@ public fun MonitorSupportSettings(
         }
         privacy?.let { action ->
             MonitorSettingsInlineRow(stringResource(R.string.monitor_reporting_privacy), stringResource(R.string.monitor_what_reports_contain_retention_and_how)) {
-                MonitorSettingsActionPill(stringResource(R.string.monitor_read), onClick = action)
+                MonitorSettingsActionPill(stringResource(R.string.monitor_read_reporting_privacy), onClick = action)
             }
         }
     }
