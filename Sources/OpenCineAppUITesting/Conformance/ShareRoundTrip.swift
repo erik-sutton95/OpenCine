@@ -40,7 +40,10 @@ open class ShareRoundTrip: SharedAppUITestCase {
         // The share's transition budget counts the app's time, not the checkpoint's own reads.
         var closeBudget = TransitionBudget(seconds: 5)
         XCTAssertTrue(close.waitForExistence(timeout: 5), "The selection share must open")
-        closeBudget.excluding { checkpoint("selection-share") }
+        // The page makes the gallery under it inert. XCUITest still lists what is hidden from
+        // accessibility, so the checkpoint names the page's own controls;
+        // MonitorMediaSelectionExitTests holds that the covered gallery is out of reach.
+        closeBudget.excluding { checkpoint("selection-share", operable: "monitor.share.") }
         guard tapWhenReady(close, in: app, deadline: closeBudget.deadline) else { return }
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         XCTAssertEqual(
