@@ -105,14 +105,14 @@
                 .onChange(of: pressSignal) { _, _ in press() }
                 .onChange(of: photo) { _, _ in retireApproval() }
                 .accessibilityHidden(false)
-                .accessibilityLabel(policy.accessibilityLabel)
-                .accessibilityValue(policy.stateDescription ?? "")
+                .accessibilityLabel(OpenCineAppKitLocalization.text(policy.accessibilityLabel))
+                .accessibilityValue(policy.stateDescription.map(MonitorLocalization.text) ?? "")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { press() }
                 .accessibilityActions {
                     // Named only when the source offers a mode sheet, like the Android long-click label.
                     if let label = policy.holdAccessibilityLabel {
-                        Button(label) { if policy.modeAdmitted { openMode?() } }
+                        Button(MonitorLocalization.text(label)) { if policy.modeAdmitted { openMode?() } }
                     }
                 }
                 .accessibilityIdentifier(photo ? "monitor.system.shutter" : "monitor.system.record")

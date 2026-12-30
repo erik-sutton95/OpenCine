@@ -191,7 +191,7 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
         .alert(localized("Report unavailable"), isPresented: $supportError) {
             Button(localized("OK"), role: .cancel) {}
         } message: {
-            if let support = source.support { Text(support.reportUnavailableMessage) }
+            if let support = source.support { Text(MonitorLocalization.text(support.reportUnavailableMessage)) }
         }
     }
     private func retireSheets() {
@@ -270,10 +270,10 @@ public struct MonitorOperatorSettingsScreen<Payload: Sendable, Looks: MonitorLoo
                     .id(MonitorSettingsRow.voiceControl)
             }
         case .teleprompter:
-            MonitorSettingsRowCard(title: MonitorTeleprompterCopy.title) {
-                MonitorSettingsInlineRow(title: MonitorTeleprompterCopy.readScript, help: MonitorTeleprompterCopy.settingsHelp,
+            MonitorSettingsRowCard(title: MonitorLocalization.text(MonitorTeleprompterCopy.title)) {
+                MonitorSettingsInlineRow(title: MonitorLocalization.text(MonitorTeleprompterCopy.readScript), help: MonitorLocalization.text(MonitorTeleprompterCopy.settingsHelp),
                     showTopDivider: false) {
-                    MonitorSettingsActionPill(title: MonitorTeleprompterCopy.open, action: {
+                    MonitorSettingsActionPill(title: MonitorLocalization.text(MonitorTeleprompterCopy.open), action: {
                         source.assist.teleprompterSettingsPresented = true
                     })
                     .accessibilityIdentifier("settings.controls.teleprompter")
@@ -562,7 +562,7 @@ struct MonitorSettingsSupportPresentation: ViewModifier {
                     set: { if !$0 { model?.dismissError() } })) {
                 Button(localized("OK"), role: .cancel) { model?.dismissError() }
             } message: {
-                if let reason = model?.reportFailure ?? model?.browserFailure { Text(reason) }
+                if let reason = model?.reportFailure ?? model?.browserFailure { Text(MonitorLocalization.text(reason)) }
             }
     }
     private func bind() { if let actions = source?.actions { source?.model?.bind(actions) } }
@@ -647,9 +647,9 @@ struct MonitorSettingsCapturedCache: View {
     /// cache on this phone, and Clear removes the camera indexes too, so a formatted card cannot
     /// leave thumbnail-less rows behind. A host with a different scope states its own two texts.
     static let scopeHelpText =
-        "Clips and thumbnails cached from the camera for offline playback and sharing, across all paired cameras."
+        MonitorLocalization.text("Clips and thumbnails cached from the camera for offline playback and sharing, across all paired cameras.")
     static let confirmationText =
-        "Removes cached clip files, thumbnails, and camera indexes for every camera. The on-device library is left intact."
+        localized("Removes cached clip files, thumbnails, and camera indexes for every camera. The on-device library is left intact.")
     private var sizeLabel: String {
         guard let bytes = model.bytes else { return model.readFailed ? localized("Unavailable") : localized("Checking…") }
         return bytes == 0 ? localized("Empty") : MediaClipFormatting.byteLabel(bytes)

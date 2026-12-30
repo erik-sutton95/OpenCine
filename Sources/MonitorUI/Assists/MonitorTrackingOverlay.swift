@@ -260,7 +260,7 @@ private struct MonitorFocusBoxView: View {
                     .position(x: x, y: y)
             }
             if aeLocked {
-                Text("AE-L")
+                Text("AE-L", bundle: .module)
                     .font(MonitorTheme.font(9, weight: .semibold))
                     .kerning(0.5)
                     .foregroundStyle(color)

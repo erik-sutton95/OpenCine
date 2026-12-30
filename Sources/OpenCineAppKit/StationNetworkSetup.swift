@@ -1,3 +1,4 @@
+import Foundation
 import OpenCineCore
 
 /// The brand words and camera-network naming the station-network wizard shows. Values only.
@@ -66,21 +67,21 @@ public enum StationNetworkSetupRules {
         switch kind {
         case .infrastructureNetwork:
             return (
-                "wifi", "Wi-Fi",
-                "A router, venue network or another device’s hotspot. Cameras and this iPhone join the same Wi-Fi.",
-                "Best for studios and several cameras", "Choose Wi-Fi"
+                "wifi", OpenCineAppKitLocalization.text("Wi-Fi"),
+                OpenCineAppKitLocalization.text("A router, venue network or another device’s hotspot. Cameras and this iPhone join the same Wi-Fi."),
+                OpenCineAppKitLocalization.text("Best for studios and several cameras"), OpenCineAppKitLocalization.text("Choose Wi-Fi")
             )
         case .phoneHotspot:
             return (
-                "phoneHotspot", "Hotspot",
-                "This iPhone’s Personal Hotspot. Works anywhere you have cellular.",
-                "Best on the move", "Choose hotspot"
+                "phoneHotspot", OpenCineAppKitLocalization.text("Hotspot"),
+                OpenCineAppKitLocalization.text("This iPhone’s Personal Hotspot. Works anywhere you have cellular."),
+                OpenCineAppKitLocalization.text("Best on the move"), OpenCineAppKitLocalization.text("Choose hotspot")
             )
         case .cameraAccessPoint:
             return (
-                "cameraAccessPoint", "Camera Wi-Fi",
-                "This iPhone joins the camera’s own Wi-Fi. No router or hotspot needed.",
-                "Best in the field with one camera", "Choose camera Wi-Fi"
+                "cameraAccessPoint", OpenCineAppKitLocalization.text("Camera Wi-Fi"),
+                OpenCineAppKitLocalization.text("This iPhone joins the camera’s own Wi-Fi. No router or hotspot needed."),
+                OpenCineAppKitLocalization.text("Best in the field with one camera"), OpenCineAppKitLocalization.text("Choose camera Wi-Fi")
             )
         case .usb:
             return (
@@ -114,7 +115,10 @@ public enum StationNetworkSetupRules {
         cable: CableSight = .unknown
     ) -> AddSetupChooser {
         func detail(_ kind: RouteKind, _ body: String, _ tag: String) -> String {
-            [context.camera.flatMap { network($0, kind) }.map { "Added · \($0)" }, body, tag]
+            [context.camera.flatMap { network($0, kind) }.map {
+                String(format: OpenCineAppKitLocalization.text("Added · %@"), $0)
+            },
+                OpenCineAppKitLocalization.text(body), OpenCineAppKitLocalization.text(tag)]
                 .compactMap { $0 }.joined(separator: "\n")
         }
         let options = order.compactMap { kind -> AddSetupOption? in
@@ -129,7 +133,7 @@ public enum StationNetworkSetupRules {
         let footer: String
         if context.camera == nil {
             footer =
-                "Choose the shared network before adding cameras. Saved passwords stay on this iPhone."
+                OpenCineAppKitLocalization.text("Choose the shared network before adding cameras. Saved passwords stay on this iPhone.")
         } else if options.contains(where: { $0.kind == .cameraAccessPoint }) {
             footer = "Switch setups from the camera’s chips at any time."
         } else {

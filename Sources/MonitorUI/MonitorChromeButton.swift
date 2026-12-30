@@ -39,7 +39,7 @@
             }
             .buttonStyle(MonitorButtonStyle())
             .opacity(isEnabled ? 1 : 0.4)
-            .accessibilityLabel(title)
+            .accessibilityLabel(MonitorLocalization.text(title))
         }
     }
 #endif

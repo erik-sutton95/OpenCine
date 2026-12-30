@@ -26,11 +26,11 @@
                             : MonitorTheme.accent.opacity(check.state == .active ? 0.16 : 0.04),
                         in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(check.title).font(MonitorTheme.font(13, weight: .semibold))
-                    Text(check.subtitle).font(MonitorTheme.font(9.5)).foregroundStyle(
+                    Text(MonitorLocalization.text(check.title)).font(MonitorTheme.font(13, weight: .semibold))
+                    Text(MonitorLocalization.text(check.subtitle)).font(MonitorTheme.font(9.5)).foregroundStyle(
                         MonitorTheme.muted)
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                Text(check.stateLabel).font(MonitorTheme.font(8.5, weight: .bold)).tracking(1.1)
+                Text(MonitorLocalization.text(check.stateLabel)).font(MonitorTheme.font(8.5, weight: .bold)).tracking(1.1)
                     .foregroundStyle(
                         check.state == .complete
                             ? Color(red: 63 / 255, green: 211 / 255, blue: 163 / 255)

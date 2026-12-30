@@ -21,7 +21,7 @@
 
         public static func displayedSensitivity(_ value: String?) -> String {
             let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return trimmed.isEmpty ? "\u{2014}" : trimmed.uppercased()
+            return trimmed.isEmpty ? "\u{2014}" : MonitorLocalization.text(trimmed).uppercased()
         }
 
         public static func panelSize(orientation: Orientation) -> CGSize {

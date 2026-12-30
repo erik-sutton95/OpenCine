@@ -200,11 +200,11 @@
                         MonitorIcon.wifi.frame(width: 20, height: 20)
                         Text(page.ssid)
                     }
-                    Text(page.message).foregroundStyle(MonitorTheme.muted)
+                    Text(OpenCineAppKitAppleLocalization.text(page.message)).foregroundStyle(MonitorTheme.muted)
                     Spacer()
                 }
                 .padding(24)
-                .navigationTitle(page.title)
+                .navigationTitle(OpenCineAppKitAppleLocalization.text(page.title))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
@@ -739,7 +739,7 @@
                     Text(ssid).font(MonitorTheme.font(16, weight: .semibold))
                     Text(
                         ssid == currentSSID
-                            ? mac ? localized("This Mac’s current network") : "This iPhone’s current network"
+                            ? mac ? localized("This Mac’s current network") : localized("This iPhone’s current network")
                             : mac ? localized("This Mac must be on it, by Wi-Fi or Ethernet") : localized("This iPhone joins it too")
                     )
                     .font(MonitorTheme.font(11.5)).foregroundStyle(MonitorTheme.muted)
@@ -984,7 +984,7 @@
 
         /// The app's eyebrow (Settings cards, Cameras groups).
         private func sectionLabel(_ text: String) -> some View {
-            MonitorSectionHeader(text)
+            MonitorSectionHeader(OpenCineAppKitAppleLocalization.text(text))
         }
 
         /// Fixed height so paired columns keep their headings and card tops aligned.
@@ -995,7 +995,7 @@
         private static let headerHeight: CGFloat = 24
 
         private func hint(_ text: String) -> some View {
-            Text(text).font(MonitorTheme.font(11.5)).foregroundStyle(MonitorTheme.muted)
+            Text(OpenCineAppKitAppleLocalization.text(text)).font(MonitorTheme.font(11.5)).foregroundStyle(MonitorTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
 
@@ -1010,9 +1010,9 @@
                     icon.frame(width: 17, height: 17).foregroundStyle(MonitorTheme.accent)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(MonitorTheme.font(14.5, weight: .medium)).lineLimit(1)
+                    Text(lock ? title : OpenCineAppKitAppleLocalization.text(title)).font(MonitorTheme.font(14.5, weight: .medium)).lineLimit(1)
                     if let detail {
-                        Text(detail).font(MonitorTheme.font(11))
+                        Text(OpenCineAppKitAppleLocalization.text(detail)).font(MonitorTheme.font(11))
                             .foregroundStyle(detailColor ?? MonitorTheme.muted)
                     }
                 }
@@ -1033,7 +1033,7 @@
                 MonitorIcon.check.frame(width: 12, height: 12).foregroundStyle(good)
                     .frame(width: 20, height: 20).background(good.opacity(0.16), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(MonitorTheme.font(13, weight: .medium))
+                    Text(OpenCineAppKitAppleLocalization.text(title)).font(MonitorTheme.font(13, weight: .medium))
                     if let detail { hint(detail) }
                 }
             }
@@ -1041,12 +1041,12 @@
 
         private func numbered(_ number: Int, _ title: String, _ detail: String?) -> some View {
             HStack(alignment: .top, spacing: 10) {
-                Text("\(number)").font(MonitorTheme.font(11, weight: .bold))
+                Text("\(number)", bundle: .module).font(MonitorTheme.font(11, weight: .bold))
                     .foregroundStyle(MonitorTheme.accent)
                     .frame(width: 22, height: 22)
                     .background(MonitorTheme.accent.opacity(0.16), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(MonitorTheme.font(13, weight: .medium))
+                        Text(OpenCineAppKitAppleLocalization.text(title)).font(MonitorTheme.font(13, weight: .medium))
                     if let detail { hint(detail) }
                 }
             }
@@ -1088,7 +1088,7 @@
             Button {
                 finish(action)
             } label: {
-                Text(title).frame(maxWidth: .infinity)
+                Text(OpenCineAppKitAppleLocalization.text(title)).frame(maxWidth: .infinity)
             }
             .buttonStyle(CameraPageButtonStyle(primary: true)).disabled(!enabled)
             .accessibilityIdentifier("\(context.prefix).connect")

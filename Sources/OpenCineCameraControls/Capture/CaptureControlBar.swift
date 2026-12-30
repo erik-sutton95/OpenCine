@@ -264,7 +264,7 @@
         }
 
         private var audioValue: String {
-            status.audioChannel?.label ?? "\u{2014}"
+            status.audioChannel.map { MonitorLocalization.text($0.label) } ?? "\u{2014}"
         }
     }
 
@@ -301,7 +301,7 @@
             MonitorReadout(label, active: isActive) {
                 HStack(spacing: 3) {
                     if let valueIcon { valueIcon.frame(width: 17, height: 17) }
-                    Text(value)
+                    Text(MonitorLocalization.text(value))
                     if let badgeIcon { badgeIcon.frame(width: 11, height: 11) }
                 }
             }

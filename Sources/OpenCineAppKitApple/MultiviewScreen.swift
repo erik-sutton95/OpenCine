@@ -101,7 +101,7 @@
                         .allowsHitTesting(!showNetwork && adding == nil && !coordinator.closing)
                         .overlay {
                             if coordinator.closing {
-                                ProgressView(coordinator.networkRestore.closingProgress).padding()
+                                ProgressView(OpenCineAppKitAppleLocalization.text(coordinator.networkRestore.closingProgress)).padding()
                                     .background(
                                         .ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
                             }
@@ -127,13 +127,13 @@
                                 Button(localized("Close anyway")) { dismiss() }
                             }
                         } message: {
-                            Text(coordinator.error ?? "")
+                            Text(coordinator.error.map(OpenCineAppKitLocalization.text) ?? "")
                         }
                         .confirmationDialog(
-                            coordinator.networkRestore.closeQuestion,
+                            OpenCineAppKitAppleLocalization.text(coordinator.networkRestore.closeQuestion),
                             isPresented: $showLeave, titleVisibility: .visible
                         ) {
-                            Button(MultiviewNetworkRestore.closeAction) {
+                            Button(OpenCineAppKitAppleLocalization.text(MultiviewNetworkRestore.closeAction)) {
                                 Task { if await coordinator.closeStage() { dismiss() } }
                             }
                         }

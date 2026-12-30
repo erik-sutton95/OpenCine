@@ -222,7 +222,7 @@ extension MultiviewCoordinator {
         let recording = recordingActive(slot: slot)
         var actions = [
             MultiviewCameraAction(
-                MultiviewCameraAction.liveView, "Live View",
+                MultiviewCameraAction.liveView, OpenCineAppKitLocalization.text("Live View"),
                 enabled: member.controlHost != nil && !member.restoring),
             MultiviewCameraAction(
                 MultiviewCameraAction.record,
@@ -236,7 +236,7 @@ extension MultiviewCoordinator {
         if preview || member.failureMessage != nil {
             actions.append(
                 MultiviewCameraAction(
-                    MultiviewCameraAction.reconnect, "Reconnect", enabled: canReconnect(member),
+                    MultiviewCameraAction.reconnect, OpenCineAppKitLocalization.text("Reconnect"), enabled: canReconnect(member),
                     closes: true))
         }
         if offersExperimentalJoin, member.failureMessage != nil, !member.experimental,
@@ -244,12 +244,12 @@ extension MultiviewCoordinator {
         {
             actions.append(
                 MultiviewCameraAction(
-                    MultiviewCameraAction.experimental, "Try experimental shared Wi-Fi",
+                    MultiviewCameraAction.experimental, OpenCineAppKitLocalization.text("Try experimental shared Wi-Fi"),
                     enabled: settled, closes: true))
         }
         actions.append(
             MultiviewCameraAction(
-                MultiviewCameraAction.remove, "Remove camera", kind: .destructive,
+                MultiviewCameraAction.remove, OpenCineAppKitLocalization.text("Remove camera"), kind: .destructive,
                 enabled: !(busy || groupRecordingBusy || member.recordingBusy || closing)))
         let note = member.recordingNote
         let showsStatus = !readings.hasPicture || member.failureMessage != nil || member.restoring
@@ -265,8 +265,8 @@ extension MultiviewCoordinator {
             status: showsStatus
                 ? MultiviewTileStatus(
                     text: member.restoring
-                        ? localized("Restoring picture…")
-                        : member.failureMessage == nil ? member.status : "Connection failed · Options",
+                        ? OpenCineAppKitLocalization.text("Restoring picture…")
+                        : member.failureMessage == nil ? member.status : OpenCineAppKitLocalization.text("Connection failed · Options"),
                     detail: member.failureMessage ?? member.status,
                     inProgress: member.restoring
                         || (member.failureMessage == nil && !member.networkVerified))

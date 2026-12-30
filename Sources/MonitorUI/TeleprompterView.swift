@@ -82,25 +82,25 @@
         private func controlBar(showsSpeed: Bool) -> some View {
             HStack(spacing: 0) {
                 if showsSpeed {
-                    speedStep(-1, sign: "\u{2212}", label: MonitorTeleprompterCopy.slower, id: "teleprompter.slower")
+                    speedStep(-1, sign: "\u{2212}", label: MonitorLocalization.text(MonitorTeleprompterCopy.slower), id: "teleprompter.slower")
                     VStack(spacing: 1) {
                         Text(String(Int(speed))).font(MonitorTheme.font(13, weight: .semibold)).monospacedDigit()
-                        Text(MonitorTeleprompterCopy.speedShort.uppercased()).font(MonitorTheme.font(7.5, weight: .semibold))
+                        Text(MonitorLocalization.text(MonitorTeleprompterCopy.speedShort).uppercased()).font(MonitorTheme.font(7.5, weight: .semibold))
                             .kerning(0.6).foregroundStyle(MonitorTheme.muted)
                     }
                     .frame(width: 40)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(MonitorTeleprompterCopy.speed).accessibilityValue(String(Int(speed)))
+                    .accessibilityLabel(MonitorLocalization.text(MonitorTeleprompterCopy.speed)).accessibilityValue(String(Int(speed)))
                     .accessibilityIdentifier("teleprompter.speed.value")
-                    speedStep(1, sign: "+", label: MonitorTeleprompterCopy.faster, id: "teleprompter.faster")
+                    speedStep(1, sign: "+", label: MonitorLocalization.text(MonitorTeleprompterCopy.faster), id: "teleprompter.faster")
                     Rectangle().fill(MonitorTheme.border).frame(width: 1, height: 24).padding(.horizontal, 4)
                 }
                 control(
-                    playing ? MonitorTeleprompterCopy.pause : MonitorTeleprompterCopy.play,
+                    playing ? MonitorLocalization.text(MonitorTeleprompterCopy.pause) : MonitorLocalization.text(MonitorTeleprompterCopy.play),
                     id: "teleprompter.play", width: 56, accented: true, action: { playing.toggle() }
                 ) { (playing ? MonitorIcon.pause : MonitorIcon.play).frame(width: 18, height: 18) }
                 control(
-                    MonitorTeleprompterCopy.reset, id: "teleprompter.reset",
+                    MonitorLocalization.text(MonitorTeleprompterCopy.reset), id: "teleprompter.reset",
                     action: {
                         playing = false
                         position = 0
@@ -109,7 +109,7 @@
                 ) { MonitorIcon.rotateCw.frame(width: 17, height: 17) }
                 if let onSettings {
                     control(
-                        MonitorTeleprompterCopy.settings, id: "teleprompter.settings",
+                        MonitorLocalization.text(MonitorTeleprompterCopy.settings), id: "teleprompter.settings",
                         action: {
                             playing = false
                             onSettings()

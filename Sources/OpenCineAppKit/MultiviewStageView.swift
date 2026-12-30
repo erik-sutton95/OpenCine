@@ -391,20 +391,20 @@
         @ViewBuilder
         private func readout(_ value: MultiviewReadout, slot: Int, index: Int) -> some View {
             let label = VStack(spacing: 3) {
-                Text(value.value).font(MonitorTheme.font(14, weight: .medium)).monospacedDigit()
+                Text(OpenCineAppKitLocalization.text(value.value)).font(MonitorTheme.font(14, weight: .medium)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.7)
-                Text(value.title).font(MonitorTheme.font(7, weight: .semibold))
+                Text(OpenCineAppKitLocalization.text(value.title)).font(MonitorTheme.font(7, weight: .semibold))
                     .tracking(0.8).foregroundStyle(MonitorTheme.muted)
             }
             .frame(maxWidth: .infinity)
             if value.choices.isEmpty {
                 label
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(value.title + " " + value.value)
+                    .accessibilityLabel(OpenCineAppKitLocalization.text(value.title) + " " + OpenCineAppKitLocalization.text(value.value))
             } else {
                 Menu {
                     ForEach(Array(value.choices.enumerated()), id: \.offset) { _, name in
-                        Button(name) { actions.choose(slot, index, name) }
+                        Button(OpenCineAppKitLocalization.text(name)) { actions.choose(slot, index, name) }
                     }
                 } label: {
                     label
@@ -620,14 +620,14 @@
         // MARK: Chrome buttons
 
         private func networkButton(_ button: MultiviewStageButton, size: CGFloat) -> some View {
-            MonitorChromeButton(button.title, size: CGSize(width: size, height: size)) {
+            MonitorChromeButton(OpenCineAppKitLocalization.text(button.title), size: CGSize(width: size, height: size)) {
                 closePopups()
                 button.action()
             } label: {
                 button.icon.frame(width: size * 29 / 54, height: size * 29 / 54)
             }
             .disabled(!button.enabled)
-            .accessibilityLabel(button.title)
+            .accessibilityLabel(OpenCineAppKitLocalization.text(button.title))
             .accessibilityValue(button.value)
             .accessibilityIdentifier(button.identifier)
         }
@@ -900,7 +900,7 @@
             } label: {
                 HStack(spacing: 5) {
                     if status.inProgress { ProgressView().controlSize(.mini) }
-                    Text(status.text)
+                    Text(OpenCineAppKitLocalization.text(status.text))
                         .font(MonitorTheme.font(compact ? 9 : 12, weight: .medium))
                         .lineLimit(2).multilineTextAlignment(.center)
                 }
@@ -908,7 +908,7 @@
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
             }
             .buttonStyle(.plain).padding(.horizontal, 8)
-            .accessibilityLabel(status.detail)
+            .accessibilityLabel(OpenCineAppKitLocalization.progress(status.detail))
             .accessibilityHint(localized("Open camera options for details and recovery"))
         }
 
@@ -1140,11 +1140,11 @@
         private var tally: some View {
             if let since = tile.recordingSince {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(
-                        MultiviewTally.running(Int(context.date.timeIntervalSince(since))))
+                    Text(OpenCineAppKitLocalization.tally(
+                        MultiviewTally.running(Int(context.date.timeIntervalSince(since)))))
                 }
             } else {
-                Text(tile.tally)
+                Text(OpenCineAppKitLocalization.tally(tile.tally))
             }
         }
 
@@ -1152,9 +1152,9 @@
         @ViewBuilder
         private func inlineValue(_ readout: MultiviewReadout, index: Int) -> some View {
             let label = VStack(spacing: 1) {
-                Text(readout.value).font(MonitorTheme.font(11, weight: .medium))
+                Text(OpenCineAppKitLocalization.text(readout.value)).font(MonitorTheme.font(11, weight: .medium))
                     .lineLimit(1).minimumScaleFactor(0.6)
-                Text(readout.title).font(MonitorTheme.font(6, weight: .semibold))
+                Text(OpenCineAppKitLocalization.text(readout.title)).font(MonitorTheme.font(6, weight: .semibold))
                     .tracking(0.5).foregroundStyle(MonitorTheme.muted).lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
@@ -1163,11 +1163,11 @@
                 label
                     .allowsHitTesting(false)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(readout.title + " " + readout.value)
+                    .accessibilityLabel(OpenCineAppKitLocalization.text(readout.title) + " " + OpenCineAppKitLocalization.text(readout.value))
             } else {
                 Menu {
                     ForEach(Array(readout.choices.enumerated()), id: \.offset) { _, name in
-                        Button(name) { choose(index, name) }
+                        Button(OpenCineAppKitLocalization.text(name)) { choose(index, name) }
                     }
                 } label: {
                     label
@@ -1258,8 +1258,8 @@
                     if let timecode = tile.timecode {
                         Text(timecode).font(MonitorTheme.font(12)).monospacedDigit()
                     }
-                    Text(tile.detail).foregroundStyle(MonitorTheme.muted)
-                    if let failure = tile.failure { Text(failure).foregroundStyle(.orange) }
+                    Text(OpenCineAppKitLocalization.text(tile.detail)).foregroundStyle(MonitorTheme.muted)
+                    if let failure = tile.failure { Text(OpenCineAppKitLocalization.text(failure)).foregroundStyle(.orange) }
                     if let note = tile.note { Text(note) }
                     Divider()
                     ForEach(tile.actions) { action in
@@ -1289,7 +1289,7 @@
                         }
                     }
                     if let footnote = tile.footnote {
-                        Text(footnote).foregroundStyle(MonitorTheme.muted)
+                        Text(OpenCineAppKitLocalization.text(footnote)).foregroundStyle(MonitorTheme.muted)
                     }
                 }
                 .font(MonitorTheme.font(11))
@@ -1301,7 +1301,7 @@
         }
 
         private func actionLabel(_ title: String) -> some View {
-            Text(title).font(MonitorTheme.font(12, weight: .medium))
+            Text(OpenCineAppKitLocalization.text(title)).font(MonitorTheme.font(12, weight: .medium))
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 12)
                 .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
@@ -1435,7 +1435,7 @@
             .disabled(!stageVisible || !now.canConfirm)
             .accessibilityHint(now.refusal ?? "")
             .confirmationDialog(
-                now.prompt ?? now.question(single: single != nil), isPresented: $showingConfirmation,
+                now.prompt ?? OpenCineAppKitLocalization.text(now.question(single: single != nil)), isPresented: $showingConfirmation,
                 titleVisibility: .visible
             ) {
                 if let approved = pending {
@@ -1522,7 +1522,7 @@
                                             VStack(alignment: .leading, spacing: 3) {
                                                 Text(row.title).lineLimit(2)
                                                 if let detail = row.detail {
-                                                    Text(detail)
+                                                    Text(OpenCineAppKitLocalization.text(detail))
                                                         .font(MonitorTheme.font(12))
                                                         .foregroundStyle(MonitorTheme.muted)
                                                 }
@@ -1544,7 +1544,7 @@
                                 if rows.isEmpty {
                                     HStack(spacing: 12) {
                                         if empty == nil { ProgressView() }
-                                        Text(empty ?? searching)
+                                        Text(OpenCineAppKitLocalization.text(empty ?? searching))
                                     }.frame(minHeight: 52)
                                 }
                                 if let footer {

@@ -631,7 +631,7 @@
                 Text("Audio controls unavailable", bundle: .module).foregroundStyle(MonitorTheme.faint)
             }
             if let audioRefusal {
-                Text(audioRefusal).font(MonitorTheme.font(10)).foregroundStyle(MonitorTheme.faint)
+                Text(CameraControlsLocalization.text(audioRefusal)).font(MonitorTheme.font(10)).foregroundStyle(MonitorTheme.faint)
             }
         }
 
@@ -1489,7 +1489,7 @@
             case .productShowcase: localized("Prioritize a product presented close to the camera.")
             case .subjectLock: localized("Keep focus on the selected subject as it moves through frame.")
             case .registeredPriority:
-                "Give a subject registered on the camera priority when focusing."
+                localized("Give a subject registered on the camera priority when focusing.")
             case nil: localized("Choose a focus mode supported by the connected camera.")
             }
         }

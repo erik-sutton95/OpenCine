@@ -77,11 +77,11 @@
                 let missing = selection.files.count - cached
                 if selection.connected == true {
                     notices.append(
-                        .init("\(missing) on-camera clip(s) will be cached from the camera first."))
+                        .init(String(localized: "\(missing) on-camera clip(s) will be cached from the camera first.", bundle: .module)))
                 } else if selection.connected == false {
                     notices.append(
                         .init(
-                            "\(missing) on-camera clip(s) will be skipped; reconnect the camera to cache them."
+                            String(localized: "\(missing) on-camera clip(s) will be skipped; reconnect the camera to cache them.", bundle: .module)
                         ))
                 }
             }
@@ -91,7 +91,7 @@
             } else if model.internetGate {
                 let message =
                     (remote?.savedProjectName).map {
-                        "\(serviceName) needs the internet. Hop off the camera's Wi-Fi to pick a project (currently “\($0)”) and upload; the camera reconnects automatically when you're done."
+                        String(localized: "\(serviceName) needs the internet. Hop off the camera's Wi-Fi to pick a project (currently “\($0)”) and upload; the camera reconnects automatically when you're done.", bundle: .module)
                     }
                     ?? localized("\(serviceName) needs the internet. Hop off the camera's Wi-Fi to sign in and pick a project; the camera reconnects automatically when you're done.")
                 service = .internetGate(
@@ -117,7 +117,7 @@
                     enabled: model.canContinue)
             return .init(
                 selectionLabel:
-                    localized("\(selection.files.count) clip\(selection.files.count == 1 ? "" : "s")"),
+                    clipCount(selection.files.count),
                 notices: notices, destinations: destinations,
                 upcoming: [
                     "Google Drive", "Dropbox", "NAS (SMB)", "LucidLink", "Backblaze B2",
@@ -273,6 +273,9 @@
                     ? Self.sourceFormat : options.formats.first { $0.value == configuration.exportFormat }?.id)
         }
         private static var sourceFormat: String { "source" }
+        private func clipCount(_ count: Int) -> String {
+            count == 1 ? localized("1 clip") : localized("\(count) clips")
+        }
         private var summary: String {
             let count = model.selection.files.count
             let look = model.clipExportOptions == nil ? .asShot : model.configuration?.look ?? .asShot
@@ -280,7 +283,7 @@
                 look == .log
                 ? model.exportOptions?.curves.first { $0.value == model.configuration?.logTransform }?.label : nil
             return [
-                localized("\(count) clip\(count == 1 ? "" : "s")"),
+                clipCount(count),
                 sizeLabel ?? (look == .asShot ? localized("Size unavailable") : nil), curve ?? lookLabel(look),
             ].compactMap { $0 }.joined(separator: " · ")
         }

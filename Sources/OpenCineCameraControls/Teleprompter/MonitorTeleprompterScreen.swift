@@ -51,7 +51,7 @@
                     } else if editing {
                         TextEditor(text: $draftText)
                             .font(MonitorTheme.font(20)).scrollContentBackground(.hidden)
-                            .accessibilityLabel(Copy.script)
+                            .accessibilityLabel(MonitorLocalization.text(Copy.script))
                             .accessibilityIdentifier("teleprompter.script.editor")
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .monitorCardSurface()
@@ -104,12 +104,12 @@
                     requestLink(url)
                 }
             }) { linkForm.presentationDetents([.medium]) }
-            .alert(Copy.leaveCamera, isPresented: Binding(get: { consentURL != nil }, set: {
+            .alert(MonitorLocalization.text(Copy.leaveCamera), isPresented: Binding(get: { consentURL != nil }, set: {
                 if !$0 { consentURL = nil }
             }), presenting: consentURL) { url in
-                Button(Copy.continueLoad) { model.loadRemote(url) }
-                Button(Copy.cancel, role: .cancel) {}
-            } message: { _ in Text(Copy.leaveHelp) }
+                Button(MonitorLocalization.text(Copy.continueLoad)) { model.loadRemote(url) }
+                Button(MonitorLocalization.text(Copy.cancel), role: .cancel) {}
+            } message: { _ in Text(MonitorLocalization.text(Copy.leaveHelp)) }
         }
 
         private func requestLink(_ url: URL) {
@@ -120,7 +120,7 @@
         /// The Settings page's own shape: back at the leading edge, title and subtitle, then actions.
         private var header: some View {
             HStack(spacing: 12) {
-                MonitorChromeButton(editing ? Copy.cancel : Copy.close, size: CGSize(width: 44, height: 44),
+                MonitorChromeButton(editing ? MonitorLocalization.text(Copy.cancel) : MonitorLocalization.text(Copy.close), size: CGSize(width: 44, height: 44),
                     action: {
                         model.cancelImport()
                         if editing {
@@ -132,19 +132,19 @@
                     }, label: { MonitorIcon.chevronLeft.frame(width: 18, height: 18) })
                     .accessibilityIdentifier(editing ? "teleprompter.edit.cancel" : "teleprompter.close")
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(editing ? Copy.editScript : Copy.title)
+                    Text(editing ? MonitorLocalization.text(Copy.editScript) : MonitorLocalization.text(Copy.title))
                         .font(MonitorTheme.font(17, weight: .semibold))
                         .lineLimit(1).minimumScaleFactor(0.75)
                     if !editing {
-                        Text(Copy.subtitle).font(MonitorTheme.font(10.5))
+                        Text(MonitorLocalization.text(Copy.subtitle)).font(MonitorTheme.font(10.5))
                             .foregroundStyle(MonitorTheme.muted).lineLimit(2)
                     }
                 }
                 Spacer(minLength: 0)
                 if editing {
-                    primaryPill(Copy.done) { if model.updateText(draftText) { editing = false } }
+                    primaryPill(MonitorLocalization.text(Copy.done)) { if model.updateText(draftText) { editing = false } }
                 } else if model.script != nil, model.candidate == nil {
-                    primaryPill(Copy.read, icon: .play) {
+                    primaryPill(MonitorLocalization.text(Copy.read), icon: .play) {
                         model.pause()
                         reading = true
                     }.accessibilityIdentifier("teleprompter.read")
@@ -204,13 +204,13 @@
                     .font(MonitorTheme.font(13)).lineSpacing(3).foregroundStyle(MonitorTheme.secondary)
                     .lineLimit(4).frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 8) {
-                    Text(Copy.saved).font(MonitorTheme.font(10.5)).foregroundStyle(MonitorTheme.muted)
+                    Text(MonitorLocalization.text(Copy.saved)).font(MonitorTheme.font(10.5)).foregroundStyle(MonitorTheme.muted)
                     Spacer(minLength: 0)
                     if let url = script.sourceURL {
-                        MonitorSettingsActionPill(title: Copy.refresh) { requestLink(url) }
+                        MonitorSettingsActionPill(title: MonitorLocalization.text(Copy.refresh)) { requestLink(url) }
                             .accessibilityIdentifier("teleprompter.import.refresh")
                     }
-                    MonitorSettingsActionPill(title: Copy.edit, icon: .pencil) {
+                    MonitorSettingsActionPill(title: MonitorLocalization.text(Copy.edit), icon: .pencil) {
                         model.cancelImport()
                         model.pause()
                         draftText = model.script?.text ?? ""
@@ -223,41 +223,41 @@
         }
 
         private var importCard: some View {
-            MonitorSettingsRowCard(title: model.script == nil ? Copy.add : Copy.replace) {
+            MonitorSettingsRowCard(title: model.script == nil ? MonitorLocalization.text(Copy.add) : MonitorLocalization.text(Copy.replace)) {
                 VStack(spacing: 0) {
-                    MonitorSettingsInlineRow(title: Copy.clipboardRow, showTopDivider: false) {
+                    MonitorSettingsInlineRow(title: MonitorLocalization.text(Copy.clipboardRow), showTopDivider: false) {
                         // The system button reads the clipboard without a permission alert.
                         PasteButton(payloadType: String.self) { values in
                             if let text = values.first { model.previewPaste(text) }
                         }
                         .buttonBorderShape(.capsule).controlSize(.small).labelStyle(.titleOnly)
                         .tint(MonitorTheme.accent)
-                        .accessibilityLabel(Copy.paste)
+                        .accessibilityLabel(MonitorLocalization.text(Copy.paste))
                         .accessibilityIdentifier("teleprompter.import.paste")
                     }
-                    MonitorSettingsInlineRow(title: Copy.fileRow, help: Copy.fileHelp) {
-                        MonitorSettingsActionPill(title: Copy.choose) {
+                    MonitorSettingsInlineRow(title: MonitorLocalization.text(Copy.fileRow), help: MonitorLocalization.text(Copy.fileHelp)) {
+                        MonitorSettingsActionPill(title: MonitorLocalization.text(Copy.choose)) {
                             model.pause()
                             files = true
                         }
-                        .accessibilityLabel(Copy.file)
+                        .accessibilityLabel(MonitorLocalization.text(Copy.file))
                         .accessibilityIdentifier("teleprompter.import.file")
                     }
-                    MonitorSettingsInlineRow(title: Copy.linkRow, help: Copy.linkHelp) {
-                        MonitorSettingsActionPill(title: Copy.enterLink) {
+                    MonitorSettingsInlineRow(title: MonitorLocalization.text(Copy.linkRow), help: MonitorLocalization.text(Copy.linkHelp)) {
+                        MonitorSettingsActionPill(title: MonitorLocalization.text(Copy.enterLink)) {
                             model.pause()
                             linkError = nil
                             linkEntry = true
                         }
-                        .accessibilityLabel(Copy.link)
+                        .accessibilityLabel(MonitorLocalization.text(Copy.link))
                         .accessibilityIdentifier("teleprompter.import.link")
                     }
                     if model.loading {
                         HStack(spacing: 10) {
                             ProgressView().controlSize(.small)
-                            Text(Copy.loading).font(MonitorTheme.font(12.5)).foregroundStyle(MonitorTheme.secondary)
+                            Text(MonitorLocalization.text(Copy.loading)).font(MonitorTheme.font(12.5)).foregroundStyle(MonitorTheme.secondary)
                             Spacer(minLength: 0)
-                            quietPill(Copy.cancel, action: model.cancelImport)
+                            quietPill(MonitorLocalization.text(Copy.cancel), action: model.cancelImport)
                         }.frame(minHeight: 50)
                     }
                     if let error = model.error { failure(error).padding(.vertical, 10) }
@@ -278,11 +278,11 @@
                 }
                 if let error = model.error { failure(error) }
                 HStack(spacing: 10) {
-                    Text(candidate.text.count > 4000 ? Copy.previewLimit : model.script == nil ? "" : Copy.replaceHelp)
+                    Text(candidate.text.count > 4000 ? MonitorLocalization.text(Copy.previewLimit) : model.script == nil ? "" : MonitorLocalization.text(Copy.replaceHelp))
                         .font(MonitorTheme.font(11)).foregroundStyle(MonitorTheme.muted)
                     Spacer(minLength: 0)
-                    quietPill(Copy.cancel, action: model.cancelImport)
-                    primaryPill(Copy.use) { if model.useCandidate() { onUseScript?() } }
+                    quietPill(MonitorLocalization.text(Copy.cancel), action: model.cancelImport)
+                    primaryPill(MonitorLocalization.text(Copy.use)) { if model.useCandidate() { onUseScript?() } }
                         .accessibilityIdentifier("teleprompter.import.use")
                 }.frame(minHeight: 44)
             }
@@ -291,25 +291,25 @@
         private var linkForm: some View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text(Copy.link).font(MonitorTheme.font(17, weight: .semibold))
+                    Text(MonitorLocalization.text(Copy.link)).font(MonitorTheme.font(17, weight: .semibold))
                     Spacer()
-                    quietPill(Copy.cancel) { linkEntry = false }
+                    quietPill(MonitorLocalization.text(Copy.cancel)) { linkEntry = false }
                 }
                 MonitorSettingsRowCard {
-                    Text(linkError ?? Copy.linkHelp)
+                    Text(linkError ?? MonitorLocalization.text(Copy.linkHelp))
                         .font(MonitorTheme.font(14))
                         .foregroundStyle(linkError == nil ? MonitorTheme.secondary : MonitorTheme.recording)
                         .padding(.top, 12)
-                    TextField(Copy.placeholder, text: $link)
+                    TextField(MonitorLocalization.text(Copy.placeholder), text: $link)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .font(MonitorTheme.font(16)).textFieldStyle(.plain)
                         .padding(10).background(MonitorTheme.surface, in: RoundedRectangle(cornerRadius: MonitorTheme.radius))
                         .accessibilityIdentifier("teleprompter.import.url")
-                    primaryPill(Copy.preview) {
+                    primaryPill(MonitorLocalization.text(Copy.preview)) {
                         do {
                             linkAfterDismiss = try TeleprompterScriptImport.link(link)
                             linkEntry = false
-                        } catch { linkError = Copy.invalidLink }
+                        } catch { linkError = MonitorLocalization.text(Copy.invalidLink) }
                     }.accessibilityIdentifier("teleprompter.import.load")
                         .padding(.bottom, 8)
                 }
@@ -325,31 +325,31 @@
         @Bindable var model: MonitorTeleprompterModel
         var body: some View {
             VStack(spacing: 10) {
-                MonitorSettingsRowCard(title: Copy.textSection) {
+                MonitorSettingsRowCard(title: MonitorLocalization.text(Copy.textSection)) {
                     VStack(spacing: 0) {
-                        MonitorSettingsInlineRow(title: Copy.textSize, showTopDivider: false) {
+                        MonitorSettingsInlineRow(title: MonitorLocalization.text(Copy.textSize), showTopDivider: false) {
                             MonitorSettingsValueSlider(value: Binding(get: { Int(model.fontSize) },
                                 set: { model.pause(); model.fontSize = Double($0) }), range: 24...72,
                                 label: String(Int(model.fontSize)))
-                                .accessibilityLabel(Copy.textSize).accessibilityIdentifier("teleprompter.fontSize")
+                                .accessibilityLabel(MonitorLocalization.text(Copy.textSize)).accessibilityIdentifier("teleprompter.fontSize")
                         }
-                        MonitorSettingsInlineRow(title: Copy.speedShort) {
+                        MonitorSettingsInlineRow(title: MonitorLocalization.text(Copy.speedShort)) {
                             MonitorSettingsValueSlider(value: Binding(get: { Int(model.speed) },
                                 set: { model.speed = Double($0) }), range: 10...300, label: String(Int(model.speed)))
-                                .accessibilityLabel(Copy.speed).accessibilityIdentifier("teleprompter.speed")
+                                .accessibilityLabel(MonitorLocalization.text(Copy.speed)).accessibilityIdentifier("teleprompter.speed")
                         }
-                        MonitorSettingsSwitchInlineRow(title: Copy.mirror, isOn: model.mirrored,
+                        MonitorSettingsSwitchInlineRow(title: MonitorLocalization.text(Copy.mirror), isOn: model.mirrored,
                             identifier: "teleprompter.mirror") { model.mirrored.toggle() }
                     }
                 }
-                MonitorSettingsRowCard(title: Copy.backgroundSection) {
+                MonitorSettingsRowCard(title: MonitorLocalization.text(Copy.backgroundSection)) {
                     VStack(spacing: 0) {
-                        MonitorSettingsSwitchInlineRow(title: Copy.livePreview, showTopDivider: false, isOn: model.showsPreview,
+                        MonitorSettingsSwitchInlineRow(title: MonitorLocalization.text(Copy.livePreview), showTopDivider: false, isOn: model.showsPreview,
                             identifier: "teleprompter.preview") { model.showsPreview.toggle() }
-                        MonitorSettingsInlineRow(title: Copy.opacityShort) {
+                        MonitorSettingsInlineRow(title: MonitorLocalization.text(Copy.opacityShort)) {
                             MonitorSettingsPercentSlider(value: Binding(get: { Int((model.backgroundOpacity * 100).rounded()) },
                                 set: { model.backgroundOpacity = Double($0) / 100 }), range: 0...100,
-                                accessibilityLabel: Copy.opacity)
+                                accessibilityLabel: MonitorLocalization.text(Copy.opacity))
                                 .accessibilityIdentifier("teleprompter.opacity")
                         }
                     }

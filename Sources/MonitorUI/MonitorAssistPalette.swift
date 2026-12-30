@@ -370,7 +370,8 @@
             let labelOpacity = min(1, max(0, (labels - 0.7) / 0.3))
             let label = ZStack {
                 icon(tool.id).frame(width: full.iconSide, height: full.iconSide)
-                Text(tool.title).font(MonitorTheme.font(7.5, weight: .semibold))
+                Text(MonitorLocalization.text(tool.title))
+                    .font(MonitorTheme.font(7.5, weight: .semibold))
                     .tracking(0.75).lineLimit(1)
                     .offset(y: full.cellHeight / 2 - 8)
                     .opacity(labelOpacity)
@@ -420,7 +421,7 @@
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(tool.accessibilityLabel ?? tool.title)
+            .accessibilityLabel(MonitorLocalization.text(tool.accessibilityLabel ?? tool.title))
             .accessibilityValue(
                 tool.accessibilityValue
                     ?? [tool.enabled ? localized("On") : localized("Off"), tool.badge].compactMap { $0 }.joined(separator: ", "))

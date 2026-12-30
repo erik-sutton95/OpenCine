@@ -7,7 +7,7 @@ public struct MonitorAssistHelp: View {
     private let compact: Bool
     public init(_ text: String, compact: Bool = false) { self.text = text; self.compact = compact }
     public var body: some View {
-        Text(text).font(MonitorTheme.font(compact ? 11 : 13)).foregroundStyle(MonitorTheme.muted)
+        Text(MonitorLocalization.text(text)).font(MonitorTheme.font(compact ? 11 : 13)).foregroundStyle(MonitorTheme.muted)
     }
 }
 
@@ -54,7 +54,7 @@ public struct MonitorNDMenu: View {
                     compact: true, stacked: compact, title: { $0.editorLabel }, onSelectionFeedback: feedback)
                     .buttonStyle(MonitorSettingsButtonStyle())
             }
-            Text(help).font(MonitorTheme.font(13)).foregroundStyle(MonitorTheme.muted)
+            Text(MonitorLocalization.text(help)).font(MonitorTheme.font(13)).foregroundStyle(MonitorTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -130,7 +130,7 @@ public struct MonitorGuidesMenu: View {
         let custom = style?.wrappedValue.customRatio ?? MonitorGuideCustomRatio.standard
         VStack(alignment: .leading, spacing: 0) {
             MonitorSettingsInlineRow(title: localized("Family"), showTopDivider: false) {
-                MonitorCaptureTabs(options: MonitorGuideFamily.allCases, selection: family, title: { $0.rawValue }) {
+                MonitorCaptureTabs(options: MonitorGuideFamily.allCases, selection: family, title: { MonitorLocalization.text($0.rawValue) }) {
                     guard $0 != family else { return }
                     feedback(); family = $0
                 }
@@ -228,18 +228,19 @@ private struct MonitorGuideSafeAreaRows: View {
     var body: some View {
         let isOn = areas.isOn(kind)
         let label = MonitorGuideSafeAreas.label(areas.percent(kind))
+        let sizeTitle = kind == .action ? localized("Action safe size") : localized("Title safe size")
         MonitorSettingsSwitchInlineRow(title: kind.title, help: kind.help, isOn: isOn,
             identifier: "guides.safeArea.\(kind.rawValue)", feedback: feedback) { areas.set(kind, on: !isOn) }
         if isOn {
-            MonitorSettingsInlineRow(title: localized("\(kind.title) size"), help: MonitorGuideSafeAreas.sizeHelp, stacked: true) {
+            MonitorSettingsInlineRow(title: sizeTitle, help: MonitorGuideSafeAreas.sizeHelp, stacked: true) {
                 VStack(alignment: .trailing, spacing: 6) {
-                    Text(label).font(MonitorTheme.font(13, weight: .semibold))
+                    Text(MonitorLocalization.text(label)).font(MonitorTheme.font(13, weight: .semibold))
                         .accessibilityIdentifier("guides.safeArea.\(kind.rawValue).percent")
                     Slider(value: Binding(get: { Double(areas.percent(kind)) },
                             set: { areas.set(kind, percent: Int($0.rounded())) }),
                         in: Double(MonitorGuideSafeAreas.percentRange.lowerBound)...Double(MonitorGuideSafeAreas.percentRange.upperBound),
                         step: 1)
-                        .tint(MonitorTheme.accent).accessibilityLabel(localized("\(kind.title) size"))
+                        .tint(MonitorTheme.accent).accessibilityLabel(sizeTitle)
                         .accessibilityValue(label)
                 }
             }
@@ -251,7 +252,7 @@ private struct MonitorGuideChoice: View {
     let title: String
     let isSelected: Bool
     var body: some View {
-        Text(title).font(MonitorTheme.font(11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+        Text(MonitorLocalization.text(title)).font(MonitorTheme.font(11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
             .allowsTightening(true)
             .foregroundStyle(isSelected ? Color(red: 8 / 255, green: 25 / 255, blue: 31 / 255) : MonitorTheme.text)
             .padding(.horizontal, 2).frame(maxWidth: .infinity).frame(minHeight: 36)

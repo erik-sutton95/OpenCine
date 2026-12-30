@@ -317,7 +317,7 @@
                         )
                         .lineLimit(portrait ? 2 : 1)
                         if let source = value.source {
-                            Text(source).font(MonitorTheme.font(8, weight: .bold)).tracking(
+                            Text(MonitorPlaybackSourceCopy.localized(source)).font(MonitorTheme.font(8, weight: .bold)).tracking(
                                 0.5
                             )
                             .foregroundStyle(MonitorTheme.secondary).lineLimit(1)
@@ -345,14 +345,14 @@
                         }
                     }
                     .buttonStyle(MonitorButtonStyle()).accessibilityLabel(
-                        MonitorPlaybackCopy.favorite)
+                        MonitorLocalization.text(MonitorPlaybackCopy.favorite))
                     Button {
                         isInfoPresented.toggle()
                     } label: {
                         MonitorPlaybackChip(active: isInfoPresented) { MonitorIcon.info }
                     }
                     .buttonStyle(MonitorButtonStyle()).accessibilityLabel(
-                        MonitorPlaybackCopy.clipInformation)
+                        MonitorLocalization.text(MonitorPlaybackCopy.clipInformation))
                     shareTransportButton(compact: portrait)
                     if actions.delete != nil || actions.deletionConfirmation != nil { deleteButton }
                 }
@@ -404,22 +404,22 @@
                     if !portrait { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
                     HStack(spacing: 8) {
                         transportButton(.skipBack) { seek(by: -15) }
-                            .accessibilityLabel(MonitorPlaybackCopy.backFifteen)
+                            .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.backFifteen))
                         transportButton(
                             reachedEnd ? .rotateCw : isPlaying ? .pause : .play, size: 26
                         ) {
                             if reachedEnd { restartPlayback() } else { togglePlay() }
                         }
                         .accessibilityLabel(
-                            MonitorPlaybackCopy.transport(
-                                reachedEnd: reachedEnd, playing: isPlaying))
+                            MonitorLocalization.text(MonitorPlaybackCopy.transport(
+                                reachedEnd: reachedEnd, playing: isPlaying)))
                         transportButton(.skipForward) { seek(by: 15) }
-                            .accessibilityLabel(MonitorPlaybackCopy.forwardFifteen)
+                            .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.forwardFifteen))
                     }
                     HStack(spacing: 8) {
                         conformButton
                         actionToggle(.volumeX, .volume2, on: isMuted) { toggleMute() }
-                            .accessibilityLabel(MonitorPlaybackCopy.muteToggle(muted: isMuted))
+                            .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.muteToggle(muted: isMuted)))
                         if value.loopAvailable {
                             Button {
                                 withItem { actions.loop($0, !value.looping) }
@@ -427,9 +427,9 @@
                                 MonitorPlaybackChip(active: isLooping) { MonitorIcon.repeat }
                             }
                             .buttonStyle(MonitorButtonStyle()).accessibilityLabel(
-                                MonitorPlaybackCopy.loop
+                                MonitorLocalization.text(MonitorPlaybackCopy.loop)
                             )
-                            .accessibilityValue(MonitorPlaybackCopy.toggleValue(isLooping))
+                            .accessibilityValue(MonitorLocalization.text(MonitorPlaybackCopy.toggleValue(isLooping)))
                         }
                         rotateButton
                         cleanViewButton
@@ -454,13 +454,13 @@
                 MonitorPlaybackChip(destructive: true) { MonitorIcon.trash }
             }
             .buttonStyle(MonitorButtonStyle())
-            .accessibilityLabel(MonitorPlaybackCopy.delete)
+            .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.delete))
             .confirmationDialog(
-                capturedDeletion?.title ?? MonitorPlaybackCopy.deleteConfirmationTitle,
+                capturedDeletion?.title ?? MonitorLocalization.text(MonitorPlaybackCopy.deleteConfirmationTitle),
                 isPresented: $isDeleteConfirmPresented,
                 titleVisibility: .visible
             ) {
-                Button(MonitorPlaybackCopy.deleteConfirm, role: .destructive) {
+                Button(MonitorLocalization.text(MonitorPlaybackCopy.deleteConfirm), role: .destructive) {
                     if let captured = capturedDeletion, let typed = capturedDeletionActions {
                         capturedDeletion = nil; capturedDeletionActions = nil; deleteItem = nil
                         if typed.isCurrent(captured.id) { typed.confirm(captured.id) }
@@ -471,7 +471,7 @@
                     }
                 }
                 // Dismissal settles the request through isDeleteConfirmPresented below.
-                Button(MonitorPlaybackCopy.deleteCancel, role: .cancel) {}
+                Button(MonitorLocalization.text(MonitorPlaybackCopy.deleteCancel), role: .cancel) {}
             } message: {
                 if let message = capturedDeletion?.message { Text(message) }
             }
@@ -500,7 +500,7 @@
                 }
                 .buttonStyle(MonitorButtonStyle())
                 .position(x: videoRect.minX + 22, y: videoRect.midY)
-                .accessibilityLabel(MonitorPlaybackCopy.previousClip)
+                .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.previousClip))
             }
             if canGoNext {
                 Button {
@@ -514,7 +514,7 @@
                 }
                 .buttonStyle(MonitorButtonStyle())
                 .position(x: videoRect.maxX - 22, y: videoRect.midY)
-                .accessibilityLabel(MonitorPlaybackCopy.nextClip)
+                .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.nextClip))
             }
         }
 
@@ -533,7 +533,7 @@
                             ProgressView().tint(MonitorTheme.accent)
                         }
                     }
-                    Text(loadError ?? loadingCopy)
+                    Text(loadError.map(MonitorLocalization.text) ?? loadingCopy)
                         .font(MonitorTheme.font(14, weight: .medium))
                         .foregroundStyle(MonitorTheme.muted)
                         .multilineTextAlignment(.center)
@@ -570,7 +570,7 @@
                 }
             }
             .buttonStyle(MonitorButtonStyle()).disabled(!availability.isAvailable)
-            .accessibilityLabel(MonitorPlaybackCopy.conformPreview)
+            .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.conformPreview))
         }
 
         private var conformPanel: some View {
@@ -584,11 +584,11 @@
             return VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(MonitorPlaybackCopy.conformTitle).font(
+                        Text(MonitorLocalization.text(MonitorPlaybackCopy.conformTitle)).font(
                             MonitorTheme.font(9, weight: .bold)
                         ).tracking(
                             1.8)
-                        Text(MonitorPlaybackCopy.conformSubtitle(captureRate: rate))
+                        Text(String(format: MonitorLocalization.text("Conform %@ fps to"), MonitorConformPreview.rateLabel(rate)))
                             .font(MonitorTheme.font(9)).foregroundStyle(MonitorTheme.muted)
                     }
                     Spacer()
@@ -597,7 +597,7 @@
                     } label: {
                         MonitorIcon.x.frame(width: 12, height: 12).frame(width: 44, height: 44)
                     }.buttonStyle(MonitorButtonStyle()).accessibilityLabel(
-                        MonitorPlaybackCopy.closeConformPreview)
+                        MonitorLocalization.text(MonitorPlaybackCopy.closeConformPreview))
                 }
                 MonitorValueDrum(
                     options: labels,
@@ -615,10 +615,10 @@
                             }
                         }), isInteractive: availability.isAvailable, haptics: value.haptics)
                 if let reason = availability.unavailableReason {
-                    Text(reason).font(MonitorTheme.font(9)).foregroundStyle(MonitorTheme.muted)
+                    Text(MonitorLocalization.text(reason)).font(MonitorTheme.font(9)).foregroundStyle(MonitorTheme.muted)
                 }
                 if conformTarget != nil {
-                    Text(MonitorConformPreview.audioLabel).font(MonitorTheme.font(9))
+                    Text(MonitorLocalization.text(MonitorConformPreview.audioLabel)).font(MonitorTheme.font(9))
                         .foregroundStyle(
                             MonitorTheme.muted)
                 }
@@ -636,7 +636,7 @@
             } label: {
                 MonitorPlaybackChip(active: turn != .upright) { MonitorIcon.rotateCw }
             }
-            .buttonStyle(MonitorButtonStyle()).accessibilityLabel(MonitorPlaybackCopy.rotatePicture)
+            .buttonStyle(MonitorButtonStyle()).accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.rotatePicture))
             .accessibilityValue(turn.spokenValue)
             .accessibilityIdentifier("monitor.playback.rotate")
         }
@@ -647,8 +647,8 @@
             } label: {
                 MonitorPlaybackChip { MonitorIcon.maximize }
             }
-            .buttonStyle(MonitorButtonStyle()).accessibilityLabel(MonitorPlaybackCopy.hideControls)
-            .accessibilityHint(MonitorPlaybackCopy.hideControlsHint)
+            .buttonStyle(MonitorButtonStyle()).accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.hideControls))
+            .accessibilityHint(MonitorLocalization.text(MonitorPlaybackCopy.hideControlsHint))
         }
 
         private var restoreChromeButton: some View {
@@ -657,7 +657,7 @@
             } label: {
                 MonitorPlaybackChip { MonitorIcon.minimize }
             }
-            .buttonStyle(MonitorButtonStyle()).accessibilityLabel(MonitorPlaybackCopy.showControls)
+            .buttonStyle(MonitorButtonStyle()).accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.showControls))
         }
 
         private func shareTransportButton(compact: Bool) -> some View {
@@ -665,12 +665,12 @@
                 withItem { actions.share($0) }
             } label: {
                 MonitorPlaybackChip(
-                    title: compact ? nil : MonitorPlaybackCopy.shareTitle, active: true
+                    title: compact ? nil : MonitorLocalization.text(MonitorPlaybackCopy.shareTitle), active: true
                 ) {
                     MonitorIcon.share
                 }
             }
-            .buttonStyle(MonitorButtonStyle()).accessibilityLabel(MonitorPlaybackCopy.share)
+            .buttonStyle(MonitorButtonStyle()).accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.share))
             .disabled(!value.shareEnabled)
             .background {
                 GeometryReader { proxy in
@@ -879,7 +879,7 @@
                         .font(MonitorTheme.font(16, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(MonitorTheme.text)
                         .shadow(color: .black.opacity(0.55), radius: 6, y: 2)
-                    Text("/ \(value.durationLabel)")
+                    Text("/ \(value.durationLabel)", bundle: .module)
                         .font(MonitorTheme.font(11, weight: .medium)).monospacedDigit()
                         .foregroundStyle(MonitorTheme.muted)
                 }

@@ -148,7 +148,7 @@ extension MonitorOperatorLiveSurface where Host: LiveChromeHost & GimbalPanelHos
                 audio: {
                     guard !source.watching, host.controlCapabilities.liveAudioLevels.isShown, !host.cameraStatus.isPhoto,
                         let levels = host.cameraStatus.audioMeters else { return nil }
-                    return .init(levels: levels, caption: host.cameraStatus.audioChannel?.label)
+                    return .init(levels: levels, caption: host.cameraStatus.audioChannel.map { MonitorLocalization.text($0.label) })
                 },
                 readOnly: { host.sessionLocked }, borrowed: { host.multiviewBorrowed },
                 returnToStage: host.multiviewExit, coverOpen: { host.coverOpen }, note: controlNote,
@@ -181,6 +181,8 @@ extension MonitorOperatorLiveSurface where Host: LiveChromeHost & GimbalPanelHos
     private static func status(_ host: Host, portrait: Bool) -> MonitorOperatorLiveStatus<CaptureSheet, MonitorDisplayChrome.Section> {
         let value = host.cameraStatus
         let photo = value.isPhoto
+        let modeTitle = CameraControlsLocalization.shootingMode(
+            host.currentShootingMode?.label(for: host.connectedBody) ?? (photo ? "Photo" : "Video"))
         let recordingFormat = host.control.snapshot.map(MonitorCapturePresentation.recordingFormat)
         let formatLabel = recordingFormat.flatMap(MonitorCapturePresentation.recordingLabel)
         func row(_ key: CaptureSheet, _ title: String, _ text: String,
@@ -194,14 +196,14 @@ extension MonitorOperatorLiveSurface where Host: LiveChromeHost & GimbalPanelHos
             ? row(.resolution, localized("Storage remaining"), storageText, .storage, "monitor.storage") : nil
         let format = host.chromeSectionMounts(.format) ? [row(photo ? .mode : .resolution,
             photo ? localized("Shooting mode") : localized("Recording format"),
-            photo ? host.currentShootingMode?.label(for: host.connectedBody) ?? localized("Photo") : formatLabel ?? "--",
+            photo ? modeTitle : formatLabel ?? "--",
             .format, photo ? "monitor.capture.mode" : "monitor.capture.format")] : []
         let setup = row(photo ? .mode : .resolution, photo ? localized("Shooting mode") : localized("Recording options"),
             photo ? localized("MODE") : formatLabel ?? localized("REC SETUP"),
             .format, photo ? "monitor.capture.mode" : "monitor.capture.format")
         let color = !photo && host.chromeSectionMounts(.color)
             ? row(.color, localized("Color mode"), recordingFormat?.profile ?? "--", .color, "monitor.capture.color") : nil
-        let mode = !photo ? row(.mode, "Shooting mode", host.currentShootingMode?.label(for: host.connectedBody) ?? localized("Video"),
+        let mode = !photo ? row(.mode, localized("Shooting mode"), modeTitle,
             nil, "monitor.capture.mode") : nil
         // The single-camera clock slot follows the DISP section (placeholder by declared precision
         // when the body has no timecode, as main showed it); Multi View tiles follow the declaration.

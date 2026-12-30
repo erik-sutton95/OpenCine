@@ -13,11 +13,10 @@
     /// back at the operator) and Vertical (an underslung camera). Both on is a 180° turn.
     public enum MirrorAssist {
         public static let explanation =
-            "Flips the monitor for a camera pointed back at you or mounted upside down. "
-            + "The recording and the scopes are never mirrored."
+            MonitorLocalization.text("Flips the monitor for a camera pointed back at you or mounted upside down. The recording and the scopes are never mirrored.")
         public static let horizontalHelp = localized("Left-to-right, for a camera pointed back at you.")
         public static let verticalHelp =
-            "Top-to-bottom, for an underslung mount. Both on turns it 180°."
+            MonitorLocalization.text("Top-to-bottom, for an underslung mount. Both on turns it 180°.")
 
         /// Reference monitor `LiveFrameRaster.feedScale`: negative X for Horizontal, negative Y for Vertical.
         public static func feedScale(

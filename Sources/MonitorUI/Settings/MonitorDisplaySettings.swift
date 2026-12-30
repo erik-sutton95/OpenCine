@@ -72,12 +72,12 @@
         /// A control-led section as the reference monitor drew it.
         private func controlsCard(_ section: MonitorDisplaySection) -> some View {
             MonitorSettingsRowCard(title: section.title, onReset: section.reset) {
-                Text(section.caption).font(MonitorTheme.font(10.5)).foregroundStyle(MonitorTheme.muted)
+                Text(MonitorLocalization.text(section.caption)).font(MonitorTheme.font(10.5)).foregroundStyle(MonitorTheme.muted)
                     .padding(.vertical, 5)
                 if let edit = section.edit {
                     MonitorSettingsActionPill(title: section.editTitle, action: edit)
                         .padding(.vertical, 8)
-                        .accessibilityHint(section.editHint ?? "")
+                        .accessibilityHint(MonitorLocalization.text(section.editHint ?? ""))
                         .accessibilityIdentifier("monitor.settings.display.edit.\(section.id)")
                 } else if let help = section.unavailableEditHelp {
                     caption(help).padding(.vertical, 6)
@@ -87,6 +87,7 @@
                         title: item.title, help: item.help, isOn: item.isOn,
                         identifier: "monitor.settings.display.toggle.\(item.id)", action: item.action
                     )
+                    .accessibilityLabel(MonitorLocalization.text(item.accessibilityLabel))
                 }.rows
                 if !section.pins.isEmpty {
                     if let title = section.pinsTitle { caption(title).padding(.top, 8) }
@@ -102,7 +103,7 @@
             }
         }
         private func caption(_ text: String) -> some View {
-            Text(text).font(MonitorTheme.font(11, weight: .semibold)).foregroundStyle(MonitorTheme.muted)
+            Text(MonitorLocalization.text(text)).font(MonitorTheme.font(11, weight: .semibold)).foregroundStyle(MonitorTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

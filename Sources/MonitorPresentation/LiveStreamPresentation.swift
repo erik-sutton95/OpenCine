@@ -373,12 +373,16 @@ public struct LiveStreamMonitorState: Hashable, Sendable {
 /// monitor closed after the camera was lost, or a Multiview stage opened). It reads like the
 /// running control and offers only Stop, behind the same one stop confirmation.
 public struct LiveStreamPillState: Hashable, Sendable {
+    package let phase: LiveStreamPhase
+    package let elapsedSeconds: Int
     public var title: String
     public var tone: LiveStreamControlState.Tone
     public var accessibilityLabel: String
     public var serviceName: String
 
     public init(phase: LiveStreamPhase, serviceName: String, elapsedSeconds: Int) {
+        self.phase = phase
+        self.elapsedSeconds = elapsedSeconds
         let control = LiveStreamControlState(phase: phase, eligibility: .allowed, serviceName: serviceName,
             elapsedSeconds: elapsedSeconds)
         title = control.title

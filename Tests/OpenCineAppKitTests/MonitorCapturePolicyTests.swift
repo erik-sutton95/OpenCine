@@ -1,4 +1,4 @@
-import OpenCineAppKit
+@testable import OpenCineAppKit
 import XCTest
 
 /// Kotlin suite `MonitorCapturePolicyTest`, same method names: the capture control keeps the
@@ -48,20 +48,20 @@ final class MonitorCapturePolicyTests: XCTestCase {
 
     /// ZAA-415: the record disc speaks its state beside the action.
     func testTheRecordDiscSpeaksItsState() {
-        XCTAssertEqual(policy(recording: true).stateDescription, "Recording")
-        XCTAssertEqual(policy(recording: false).stateDescription, "Standby")
+        XCTAssertEqual(policy(recording: true).stateDescription, localized("Recording"))
+        XCTAssertEqual(policy(recording: false).stateDescription, localized("Standby"))
         XCTAssertNil(policy(recording: nil).stateDescription)
         XCTAssertNil(policy(photo: true).stateDescription)
-        XCTAssertEqual(policy(recording: false).accessibilityLabel, "Start recording")
-        XCTAssertEqual(policy(recording: true).accessibilityLabel, "Stop recording")
-        XCTAssertEqual(policy(photo: true).accessibilityLabel, "Take photo")
+        XCTAssertEqual(policy(recording: false).accessibilityLabel, localized("Start recording"))
+        XCTAssertEqual(policy(recording: true).accessibilityLabel, localized("Stop recording"))
+        XCTAssertEqual(policy(photo: true).accessibilityLabel, localized("Take photo"))
     }
 
     /// Review: an unrelated busy command is not a stop; a hold that opens the sheet is named.
     func testOnlyAPendingStopIsAnnouncedAndTheModeHoldIsNamed() {
-        XCTAssertEqual(policy(busy: true, recording: true).accessibilityLabel, "Stop recording")
-        XCTAssertEqual(policy(pending: true, recording: true).accessibilityLabel, "Stopping recording")
-        XCTAssertEqual(policy(offersMode: true).holdAccessibilityLabel, "Shooting mode")
+        XCTAssertEqual(policy(busy: true, recording: true).accessibilityLabel, localized("Stop recording"))
+        XCTAssertEqual(policy(pending: true, recording: true).accessibilityLabel, localized("Stopping recording"))
+        XCTAssertEqual(policy(offersMode: true).holdAccessibilityLabel, localized("Shooting mode"))
         XCTAssertNil(policy().holdAccessibilityLabel)
     }
 
@@ -71,9 +71,9 @@ final class MonitorCapturePolicyTests: XCTestCase {
         let full = "Not recording: The card is full."
         XCTAssertEqual(policy(blockedReason: full).opacity, 0.5)
         XCTAssertEqual(policy(blockedReason: full).tapAction, .press)
-        XCTAssertEqual(policy(blockedReason: full).stateDescription, "Standby. \(full)")
+        XCTAssertEqual(policy(blockedReason: full).stateDescription, localized("Standby. \(full)"))
         XCTAssertEqual(policy(recording: true, blockedReason: full).opacity, 1)
-        XCTAssertEqual(policy(recording: true, blockedReason: full).stateDescription, "Recording")
+        XCTAssertEqual(policy(recording: true, blockedReason: full).stateDescription, localized("Recording"))
         XCTAssertEqual(policy(photo: true, blockedReason: full).opacity, 1)
         XCTAssertEqual(policy(enabled: false, blockedReason: full).opacity, 0.4)
         XCTAssertEqual(policy(recording: nil, blockedReason: full).opacity, 1)

@@ -43,10 +43,10 @@ public struct MonitorLinkHealthScale: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text(title)
+            Text(MonitorLocalization.text(title))
                 .font(MonitorTheme.font(13, weight: .semibold))
                 .foregroundStyle(MonitorTheme.text)
-            Text(caption)
+            Text(MonitorLocalization.text(caption))
                 .font(MonitorTheme.font(11.5, weight: .medium)).monospacedDigit()
                 .foregroundStyle(MonitorTheme.muted)
             HStack(spacing: 0) {

@@ -672,9 +672,9 @@ public final class MonitorControlModel {
         case .confirmed, .failed(.superseded):
             nil
         case .rejected(.cameraRefused):
-            "\(label): the camera refused it."
+            localized("\(label): the camera refused it.")
         case .rejected(.outOfDomain), .rejected(.unsupported), .rejected(.supportUnknown):
-            "\(label) is not offered by this camera."
+            localized("\(label) is not offered by this camera.")
         case .rejected(.staleCapabilities), .rejected(.staleEpoch):
             "\(label) was not sent: the camera state changed. Try again."
         case .rejected(.unavailable(let reason)):
@@ -683,13 +683,13 @@ public final class MonitorControlModel {
         case .rejected:
             connectFirst
         case .failed(.notApplied):
-            "\(label) was not applied by the camera."
+            localized("\(label) was not applied by the camera.")
         case .failed(.notSent):
-            "\(label) was not sent."
+            localized("\(label) was not sent.")
         case .outcomeUnknown:
-            "\(label): the camera link dropped before it confirmed."
+            localized("\(label): the camera link dropped before it confirmed.")
         case .timedOut, .created, .admitted, .sent, .accepted, .awaitingObservation:
-            "The camera did not confirm \(label)."
+            localized("The camera did not confirm \(label).")
         }
     }
 }
