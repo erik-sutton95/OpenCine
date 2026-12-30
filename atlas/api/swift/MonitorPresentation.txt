@@ -187,7 +187,6 @@ case MonitorMediaContextMenu.Command.open
 case MonitorMediaContextMenu.Command.select
 case MonitorMediaContextMenu.Command.share
 case MonitorMediaContextMenu.Command.unfavorite
-case MonitorMediaDeliveryValue.Action.back
 case MonitorMediaDeliveryValue.Action.begin
 case MonitorMediaDeliveryValue.Action.close
 case MonitorMediaDeliveryValue.Action.createProject
@@ -197,18 +196,15 @@ case MonitorMediaDeliveryValue.Action.option(MonitorMediaDeliveryValue.Option, S
 case MonitorMediaDeliveryValue.Action.retryProjects
 case MonitorMediaDeliveryValue.Action.selection(MonitorMediaDeliveryValue.Selection, Swift.String)
 case MonitorMediaDeliveryValue.Option.bakeExposure
-case MonitorMediaDeliveryValue.Option.bakeLUT
-case MonitorMediaDeliveryValue.Option.convertLog
 case MonitorMediaDeliveryValue.Option.includeMetadata
 case MonitorMediaDeliveryValue.Option.reupload
 case MonitorMediaDeliveryValue.Selection.format
+case MonitorMediaDeliveryValue.Selection.look
 case MonitorMediaDeliveryValue.Selection.outputCurve
-case MonitorMediaDeliveryValue.Selection.postExport
 case MonitorMediaDeliveryValue.Selection.project
+case MonitorMediaDeliveryValue.Selection.quality
 case MonitorMediaDeliveryValue.Service.internetGate(Swift.String, Swift.String, Swift.Bool, Swift.String)
 case MonitorMediaDeliveryValue.Service.projects(Swift.String, Swift.String, Swift.String?, Swift.Bool, Swift.String?, [MonitorMediaDeliveryValue.Choice]?, Swift.String?, Swift.Bool, Swift.String?)
-case MonitorMediaDeliveryValue.Step.destination
-case MonitorMediaDeliveryValue.Step.options
 case MonitorMediaItem.Availability.camera
 case MonitorMediaItem.Availability.original
 case MonitorMediaItem.Availability.proxy
@@ -392,7 +388,6 @@ enum MonitorMediaDeliveryValue.Action: Equatable, Sendable
 enum MonitorMediaDeliveryValue.Option: Equatable, Hashable, Sendable
 enum MonitorMediaDeliveryValue.Selection: Equatable, Hashable, Sendable
 enum MonitorMediaDeliveryValue.Service: Equatable, Sendable
-enum MonitorMediaDeliveryValue.Step: Equatable, Hashable, Sendable
 enum MonitorMediaFilterPopupLayout: Sendable
 enum MonitorMediaGalleryCopy
 enum MonitorMediaGalleryLabels
@@ -680,12 +675,13 @@ init MonitorMediaCategory(id: Swift.String, title: Swift.String, count: Swift.In
 init MonitorMediaContextMenu(item: Swift.String, favorite: Swift.Bool, permissions: MonitorMediaPermissions, selecting: Swift.Bool, selectedIDs: Swift.Set<Swift.String>, selectedPermissions: (Swift.String) -> MonitorMediaPermissions?)
 init MonitorMediaDeliveryProgressDetailsValue(filename: Swift.String?, destination: Swift.String?)
 init MonitorMediaDeliveryProgressValue(status: Swift.String, batch: Swift.String?, fraction: Swift.Double, preparing: Swift.Bool, showsProgress: Swift.Bool?)
-init MonitorMediaDeliveryValue(step: MonitorMediaDeliveryValue.Step, title: Swift.String, selectionLabel: Swift.String, notices: [MonitorMediaDeliveryValue.Notice], destinations: [MonitorMediaDeliveryValue.Destination], upcoming: [Swift.String], service: MonitorMediaDeliveryValue.Service?, export: MonitorMediaDeliveryValue.Export?, footer: MonitorMediaDeliveryValue.Footer?, status: Swift.String?)
-init MonitorMediaDeliveryValue.Choice(id: Swift.String, label: Swift.String)
+init MonitorMediaDeliveryValue(selectionLabel: Swift.String, notices: [MonitorMediaDeliveryValue.Notice], destinations: [MonitorMediaDeliveryValue.Destination], upcoming: [Swift.String], service: MonitorMediaDeliveryValue.Service?, export: MonitorMediaDeliveryValue.Export?, footer: MonitorMediaDeliveryValue.Footer?, status: Swift.String?)
+init MonitorMediaDeliveryValue.Choice(id: Swift.String, label: Swift.String, enabled: Swift.Bool)
 init MonitorMediaDeliveryValue.Choices(_: Swift.String, help: Swift.String?, options: [MonitorMediaDeliveryValue.Choice], selectedID: Swift.String?)
-init MonitorMediaDeliveryValue.Destination(id: Swift.String, title: Swift.String, subtitle: Swift.String, enabled: Swift.Bool)
-init MonitorMediaDeliveryValue.Export(filename: Swift.String?, convertLog: MonitorMediaDeliveryValue.Toggle?, outputCurve: MonitorMediaDeliveryValue.Choices?, bakeLUT: MonitorMediaDeliveryValue.Toggle?, bakeExposure: MonitorMediaDeliveryValue.Toggle?, format: MonitorMediaDeliveryValue.Choices?, includeMetadata: MonitorMediaDeliveryValue.Toggle?, reupload: MonitorMediaDeliveryValue.Toggle?)
-init MonitorMediaDeliveryValue.Footer(summary: Swift.String?, postExport: MonitorMediaDeliveryValue.Choices?, actionTitle: Swift.String, enabled: Swift.Bool)
+init MonitorMediaDeliveryValue.Destination(id: Swift.String, title: Swift.String, subtitle: Swift.String, enabled: Swift.Bool, selected: Swift.Bool)
+init MonitorMediaDeliveryValue.Details(summary: Swift.String, filename: Swift.String?, format: MonitorMediaDeliveryValue.Choices?, includeMetadata: MonitorMediaDeliveryValue.Toggle?, reupload: MonitorMediaDeliveryValue.Toggle?)
+init MonitorMediaDeliveryValue.Export(look: MonitorMediaDeliveryValue.Choices?, lookNotes: [Swift.String], outputCurve: MonitorMediaDeliveryValue.Choices?, bakeExposure: MonitorMediaDeliveryValue.Toggle?, quality: MonitorMediaDeliveryValue.Choices?, unchanged: Swift.String?, details: MonitorMediaDeliveryValue.Details?)
+init MonitorMediaDeliveryValue.Footer(summary: Swift.String?, actionTitle: Swift.String, enabled: Swift.Bool)
 init MonitorMediaDeliveryValue.Notice(_: Swift.String, accented: Swift.Bool)
 init MonitorMediaDeliveryValue.Toggle(_: Swift.String, help: Swift.String, isOn: Swift.Bool, enabled: Swift.Bool)
 init MonitorMediaDragSelection(orderedIDs: [Swift.String], originID: Swift.String, selectedIDs: Swift.Set<Swift.String>)
@@ -888,6 +884,7 @@ let MonitorMediaDeliveryProgressValue.fraction: Swift.Double
 let MonitorMediaDeliveryProgressValue.preparing: Swift.Bool
 let MonitorMediaDeliveryProgressValue.showsProgress: Swift.Bool
 let MonitorMediaDeliveryProgressValue.status: Swift.String
+let MonitorMediaDeliveryValue.Choice.enabled: Swift.Bool
 let MonitorMediaDeliveryValue.Choice.id: Swift.String
 let MonitorMediaDeliveryValue.Choice.label: Swift.String
 let MonitorMediaDeliveryValue.Choices.help: Swift.String?
@@ -896,19 +893,23 @@ let MonitorMediaDeliveryValue.Choices.selectedID: Swift.String?
 let MonitorMediaDeliveryValue.Choices.title: Swift.String
 let MonitorMediaDeliveryValue.Destination.enabled: Swift.Bool
 let MonitorMediaDeliveryValue.Destination.id: Swift.String
+let MonitorMediaDeliveryValue.Destination.selected: Swift.Bool
 let MonitorMediaDeliveryValue.Destination.subtitle: Swift.String
 let MonitorMediaDeliveryValue.Destination.title: Swift.String
+let MonitorMediaDeliveryValue.Details.filename: Swift.String?
+let MonitorMediaDeliveryValue.Details.format: MonitorMediaDeliveryValue.Choices?
+let MonitorMediaDeliveryValue.Details.includeMetadata: MonitorMediaDeliveryValue.Toggle?
+let MonitorMediaDeliveryValue.Details.reupload: MonitorMediaDeliveryValue.Toggle?
+let MonitorMediaDeliveryValue.Details.summary: Swift.String
 let MonitorMediaDeliveryValue.Export.bakeExposure: MonitorMediaDeliveryValue.Toggle?
-let MonitorMediaDeliveryValue.Export.bakeLUT: MonitorMediaDeliveryValue.Toggle?
-let MonitorMediaDeliveryValue.Export.convertLog: MonitorMediaDeliveryValue.Toggle?
-let MonitorMediaDeliveryValue.Export.filename: Swift.String?
-let MonitorMediaDeliveryValue.Export.format: MonitorMediaDeliveryValue.Choices?
-let MonitorMediaDeliveryValue.Export.includeMetadata: MonitorMediaDeliveryValue.Toggle?
+let MonitorMediaDeliveryValue.Export.details: MonitorMediaDeliveryValue.Details?
+let MonitorMediaDeliveryValue.Export.look: MonitorMediaDeliveryValue.Choices?
+let MonitorMediaDeliveryValue.Export.lookNotes: [Swift.String]
 let MonitorMediaDeliveryValue.Export.outputCurve: MonitorMediaDeliveryValue.Choices?
-let MonitorMediaDeliveryValue.Export.reupload: MonitorMediaDeliveryValue.Toggle?
+let MonitorMediaDeliveryValue.Export.quality: MonitorMediaDeliveryValue.Choices?
+let MonitorMediaDeliveryValue.Export.unchanged: Swift.String?
 let MonitorMediaDeliveryValue.Footer.actionTitle: Swift.String
 let MonitorMediaDeliveryValue.Footer.enabled: Swift.Bool
-let MonitorMediaDeliveryValue.Footer.postExport: MonitorMediaDeliveryValue.Choices?
 let MonitorMediaDeliveryValue.Footer.summary: Swift.String?
 let MonitorMediaDeliveryValue.Notice.accented: Swift.Bool
 let MonitorMediaDeliveryValue.Notice.text: Swift.String
@@ -923,8 +924,6 @@ let MonitorMediaDeliveryValue.notices: [MonitorMediaDeliveryValue.Notice]
 let MonitorMediaDeliveryValue.selectionLabel: Swift.String
 let MonitorMediaDeliveryValue.service: MonitorMediaDeliveryValue.Service?
 let MonitorMediaDeliveryValue.status: Swift.String?
-let MonitorMediaDeliveryValue.step: MonitorMediaDeliveryValue.Step
-let MonitorMediaDeliveryValue.title: Swift.String
 let MonitorMediaDeliveryValue.upcoming: [Swift.String]
 let MonitorMediaItem.availability: MonitorMediaItem.Availability
 let MonitorMediaItem.burstCount: Swift.Int?
@@ -1186,6 +1185,8 @@ static func MonitorLiveViewViewport.fullWidth(layoutWidth: Swift.Double, safeAre
 static func MonitorMediaFilterPopupLayout.card(viewportWidth: Swift.Double, viewportHeight: Swift.Double, safeTop: Swift.Double, safeLeading: Swift.Double, safeBottom: Swift.Double, safeTrailing: Swift.Double, topControlInset: Swift.Double) -> MonitorRect
 static func MonitorMediaGalleryCopy.emptySubtitle(sourceAvailable: Swift.Bool, hasRecords: Swift.Bool, activeFilterCount: Swift.Int, tab: Swift.String) -> Swift.String
 static func MonitorMediaGalleryCopy.emptyTitle(fetching: Swift.Bool, sourceAvailable: Swift.Bool, hasRecords: Swift.Bool, activeFilterCount: Swift.Int) -> Swift.String
+static func MonitorMediaGalleryCopy.filesHeldClip(computer: Swift.Bool) -> Swift.String
+static func MonitorMediaGalleryCopy.filesHeldNotice(device: Swift.String, computer: Swift.Bool) -> Swift.String
 static func MonitorMediaGalleryCopy.galleryHint(sourceAvailable: Swift.Bool, selecting: Swift.Bool) -> Swift.String
 static func MonitorMediaGalleryLabels.date(_: Swift.String) -> Swift.String
 static func MonitorMediaGalleryLabels.metadata(resolution: Swift.String?, bytes: Swift.String?, duration: Swift.String?, levels: [MonitorMediaResolutionLevel]) -> Swift.String
@@ -1441,6 +1442,7 @@ static let MonitorMediaGalleryCopy.noCachedTitle: Swift.String
 static let MonitorMediaGalleryCopy.proxyHelp: Swift.String
 static let MonitorMediaGalleryCopy.proxyTag: Swift.String
 static let MonitorMediaGalleryCopy.selectingHint: Swift.String
+static let MonitorMediaGalleryCopy.useCameraWiFi: Swift.String
 static let MonitorMediaMasonry.aspectRange: Swift.ClosedRange<Swift.Double>
 static let MonitorMediaMasonry.defaultAspect: Swift.Double
 static let MonitorMediaPermissions.delete: MonitorMediaPermissions
@@ -1735,6 +1737,7 @@ struct MonitorMediaDeliveryProgressValue: Equatable, Sendable
 struct MonitorMediaDeliveryValue.Choice: Equatable, Identifiable, Sendable
 struct MonitorMediaDeliveryValue.Choices: Equatable, Sendable
 struct MonitorMediaDeliveryValue.Destination: Equatable, Identifiable, Sendable
+struct MonitorMediaDeliveryValue.Details: Equatable, Sendable
 struct MonitorMediaDeliveryValue.Export: Equatable, Sendable
 struct MonitorMediaDeliveryValue.Footer: Equatable, Sendable
 struct MonitorMediaDeliveryValue.Notice: Equatable, Sendable

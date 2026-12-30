@@ -1428,6 +1428,8 @@ public final class com/opencapture/opencine/cameracontrols/MediaLibraryCopy {
 	public static final field EMPTY_PHOTOS Ljava/lang/String;
 	public static final field EMPTY_TITLE Ljava/lang/String;
 	public static final field EMPTY_VIDEOS Ljava/lang/String;
+	public static final field FILES_HELD_CLIP Ljava/lang/String;
+	public static final field FILES_HELD_NOTICE Ljava/lang/String;
 	public static final field FILTER_EMPTY Ljava/lang/String;
 	public static final field FILTER_EMPTY_TITLE Ljava/lang/String;
 	public static final field INSTANCE Lcom/opencapture/opencine/cameracontrols/MediaLibraryCopy;
@@ -1437,6 +1439,7 @@ public final class com/opencapture/opencine/cameracontrols/MediaLibraryCopy {
 	public static final field PROXY_TAG Ljava/lang/String;
 	public static final field READING_HINT Ljava/lang/String;
 	public static final field SELECTING_HINT Ljava/lang/String;
+	public static final field USE_CAMERA_WIFI Ljava/lang/String;
 	public final fun emptySubtitle (ZZILcom/opencapture/opencine/vocabulary/MediaLibraryTab;)Ljava/lang/String;
 	public final fun emptyTitle (ZZZI)Ljava/lang/String;
 	public final fun galleryHint (ZZZ)Ljava/lang/String;
@@ -1491,8 +1494,8 @@ public final class com/opencapture/opencine/cameracontrols/MediaLibraryPageActio
 
 public final class com/opencapture/opencine/cameracontrols/MediaLibraryPageState {
 	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Lcom/opencapture/opencine/vocabulary/MediaLibraryTab;Lcom/opencapture/opencine/cameracontrols/MediaBrowserLayout;Lcom/opencapture/opencine/cameracontrols/MediaThumbnailSize;Lcom/opencapture/opencine/vocabulary/MediaLibrarySort;Ljava/lang/String;ZZZZIIZLkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Ljava/lang/String;Lcom/opencapture/opencine/vocabulary/MediaLibraryTab;Lcom/opencapture/opencine/cameracontrols/MediaBrowserLayout;Lcom/opencapture/opencine/cameracontrols/MediaThumbnailSize;Lcom/opencapture/opencine/vocabulary/MediaLibrarySort;Ljava/lang/String;ZZZZIIZLkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lcom/opencapture/opencine/vocabulary/MediaLibraryTab;Lcom/opencapture/opencine/cameracontrols/MediaBrowserLayout;Lcom/opencapture/opencine/cameracontrols/MediaThumbnailSize;Lcom/opencapture/opencine/vocabulary/MediaLibrarySort;Ljava/lang/String;ZZZZIIZLkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/cameracontrols/MonitorMediaSourceNotice;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/opencapture/opencine/vocabulary/MediaLibraryTab;Lcom/opencapture/opencine/cameracontrols/MediaBrowserLayout;Lcom/opencapture/opencine/cameracontrols/MediaThumbnailSize;Lcom/opencapture/opencine/vocabulary/MediaLibrarySort;Ljava/lang/String;ZZZZIIZLkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/cameracontrols/MonitorMediaSourceNotice;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getActiveFilterCount ()I
 	public final fun getCaching ()Lkotlin/jvm/functions/Function0;
 	public final fun getCachingRate ()Lkotlin/jvm/functions/Function0;
@@ -1503,6 +1506,7 @@ public final class com/opencapture/opencine/cameracontrols/MediaLibraryPageState
 	public final fun getFilterOpen ()Z
 	public final fun getHeaderCount ()Ljava/lang/String;
 	public final fun getLayout ()Lcom/opencapture/opencine/cameracontrols/MediaBrowserLayout;
+	public final fun getNotice ()Lcom/opencapture/opencine/cameracontrols/MonitorMediaSourceNotice;
 	public final fun getSelectedCount ()I
 	public final fun getShareEnabled ()Z
 	public final fun getSortOrder ()Lcom/opencapture/opencine/vocabulary/MediaLibrarySort;
@@ -2538,6 +2542,15 @@ public final class com/opencapture/opencine/cameracontrols/MonitorMediaGalleryTh
 	public final fun isCurrent ()Z
 }
 
+public final class com/opencapture/opencine/cameracontrols/MonitorMediaSourceNotice {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAction ()Lkotlin/jvm/functions/Function0;
+	public final fun getActionTitle ()Ljava/lang/String;
+	public final fun getMessage ()Ljava/lang/String;
+}
+
 public abstract interface class com/opencapture/opencine/cameracontrols/MonitorMediaThumbnailSource {
 	public fun cameraThumbnailBytes (Lcom/opencapture/opencine/vocabulary/MediaFile;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun ensureThumbnail (Lcom/opencapture/opencine/vocabulary/MediaFile;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2681,7 +2694,7 @@ public final class com/opencapture/opencine/cameracontrols/MonitorOperatorCaptur
 }
 
 public final class com/opencapture/opencine/cameracontrols/MonitorOperatorCatalogScreenKt {
-	public static final fun MonitorOperatorCatalogScreen (Lcom/opencapture/opencine/appkit/MonitorMediaLibraryModel;Ljava/lang/String;ZLcom/opencapture/opencine/appkit/MonitorMediaGalleryOperations;Lcom/opencapture/opencine/cameracontrols/MonitorMediaGalleryPresentation;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorMediaSelectionConfiguration;Lkotlin/jvm/functions/Function0;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;IIII)V
+	public static final fun MonitorOperatorCatalogScreen (Lcom/opencapture/opencine/appkit/MonitorMediaLibraryModel;Ljava/lang/String;ZLcom/opencapture/opencine/appkit/MonitorMediaGalleryOperations;Lcom/opencapture/opencine/cameracontrols/MonitorMediaGalleryPresentation;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lcom/opencapture/monitorui/MonitorMediaSelectionConfiguration;Lkotlin/jvm/functions/Function0;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ZLkotlin/jvm/functions/Function1;Lcom/opencapture/opencine/cameracontrols/MonitorMediaSourceNotice;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;IIII)V
 	public static final fun monitorStoredAspectRatio (Lcom/opencapture/opencine/appkit/MonitorMediaRecord;)Ljava/lang/Double;
 }
 
@@ -3101,7 +3114,7 @@ public final class com/opencapture/opencine/cameracontrols/MonitorOperatorMediaP
 }
 
 public final class com/opencapture/opencine/cameracontrols/MonitorOperatorMediaScreenKt {
-	public static final fun MonitorOperatorMediaScreen (Lcom/opencapture/opencine/appkit/MonitorMediaLibraryModel;Ljava/lang/String;ZLcom/opencapture/opencine/appkit/MonitorMediaGalleryOperations;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorMediaDelivery;Lcom/opencapture/opencine/cameracontrols/MonitorMediaGalleryPresentation;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lcom/opencapture/opencine/appkit/MonitorOperatorMediaHost;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;IIII)V
+	public static final fun MonitorOperatorMediaScreen (Lcom/opencapture/opencine/appkit/MonitorMediaLibraryModel;Ljava/lang/String;ZLcom/opencapture/opencine/appkit/MonitorMediaGalleryOperations;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorMediaDelivery;Lcom/opencapture/opencine/cameracontrols/MonitorMediaGalleryPresentation;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lcom/opencapture/opencine/appkit/MonitorOperatorMediaHost;Lkotlin/jvm/functions/Function1;Lcom/opencapture/opencine/cameracontrols/MonitorMediaSourceNotice;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;IIII)V
 	public static final fun MonitorOperatorMediaScreen (Lcom/opencapture/opencine/appkit/MonitorOperatorMediaModel;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcom/opencapture/opencine/appkit/MonitorAssistState;Lcom/opencapture/opencine/appkit/MonitorOperatorPreferences;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorAssistSource;Lcom/opencapture/opencine/media/FeedEffectsRenderPlan;Lcom/opencapture/opencine/cameracontrols/MonitorOperatorSignalOptions;Ljava/util/Set;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public static final fun MonitorOperatorMediaScreen (Lcom/opencapture/opencine/appkit/MonitorOperatorMediaModel;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;I)V
 }
