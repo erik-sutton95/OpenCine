@@ -14,6 +14,8 @@
         @State private var showsHint = true
 
         private enum Kind { case plain, primary, stop }
+        /// The buttons and the glass around them.
+        static var width: CGFloat { 68 }
 
         var body: some View {
             VStack(spacing: 4) {
@@ -37,7 +39,7 @@
             .padding(5)
             .monitorGlass(in: RoundedRectangle(cornerRadius: 16), density: .expanded)
             .contentShape(Rectangle())
-            .overlay(alignment: statusTrailing ? .topTrailing : .topLeading) { status }
+            .overlay(alignment: .topLeading) { status }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             // What to do is worth a moment. After that only news is.
             .task(id: controller.steering) {
@@ -59,7 +61,7 @@
                     .accessibilityIdentifier("motion.teach.status")
                     .frame(width: 240, alignment: statusTrailing ? .leading : .trailing)
                     // Beside the column and outside its size, so news never moves the buttons.
-                    .alignmentGuide(statusTrailing ? .trailing : .leading) { statusTrailing ? -8 : $0.width + 8 }
+                    .offset(x: statusTrailing ? Self.width + 8 : -(240 + 8))
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }

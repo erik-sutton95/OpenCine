@@ -234,7 +234,7 @@
 
         /// The steering buttons start at the left of the picture, clear of the exposure meter.
         private var defaultStack: CGPoint {
-            CGPoint(x: layout.onFeed.minX + 42 + 34, y: layout.onFeed.midY)
+            CGPoint(x: layout.onFeed.minX + 42 + MotionSteerStack<Palette>.width / 2, y: layout.onFeed.midY)
         }
 
         private var editorMaximumHeight: CGFloat {
@@ -276,7 +276,7 @@
                     .modifier(
                         LiveGimbalFloatMove(
                             stored: .init(get: { center }, set: { teach.stackCenter = $0 }),
-                            sizeHint: CGSize(width: 68, height: 174), bounds: bounds, viewport: layout.viewport,
+                            sizeHint: CGSize(width: MotionSteerStack<Palette>.width, height: 174), bounds: bounds, viewport: layout.viewport,
                             immediateDrag: true)
                     )
                     .zIndex(1)
