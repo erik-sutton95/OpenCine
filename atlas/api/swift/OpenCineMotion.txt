@@ -102,6 +102,8 @@ func MotionCapabilities.admits(_: GimbalProgram) -> Swift.Bool
 func MotionCapabilities.feedback(_: OpenCineCore.ObservedValue<GimbalWaypoint>, at: OpenCineCore.MonotonicInstant) -> GimbalWaypoint?
 func MotionCapabilities.hasArrived(_: GimbalWaypoint, at: MotionTarget) -> Swift.Bool
 func MotionCapabilities.target(_: GimbalWaypoint) -> MotionTarget?
+func MotionFollowWatch.stalled(target: GimbalWaypoint?, live: GimbalWaypoint, at: Foundation.TimeInterval) -> Swift.Bool
+func MotionFollowWatch.standsStill(_: GimbalWaypoint, at: Foundation.TimeInterval) -> Swift.Bool
 func MotionProgramSession.cancel() -> ()
 func MotionProgramSession.pause() -> Swift.Bool
 func MotionProgramSession.resume() -> Swift.Bool
@@ -141,6 +143,7 @@ init LevelReading()
 init MonitorLayoutCapabilities(_: OpenCineCore.CapabilitySnapshot, motion: MotionCapabilities?, base: OpenCineCore.MonitorLayoutCapabilities)
 init MotionBounds(pan: Swift.ClosedRange<Swift.Double>, tilt: Swift.ClosedRange<Swift.Double>)
 init MotionCapabilities(axes: Swift.Set<MotionAxis>, frame: MotionReferenceFrame, bounds: MotionBounds, maxRateDegPerSec: Swift.Double?, feedbackMaxAge: Swift.Duration, arrivalToleranceDeg: Swift.Double, pose: OpenCineCore.SupportStatus)
+init MotionFollowWatch()
 init MotionProgramSession(now: () -> OpenCineCore.MonotonicInstant, sleep: (Swift.Duration) async throws -> Swift.Void)
 init MotionProgramSession.Source(motion: any MotionService, isCurrent: () -> Swift.Bool)
 init MotionProgramSession.State(progress: GimbalProgramPlayback.State, operation: OpenCineCore.OperationID?, failure: MotionProgramSession.Failure?)
@@ -198,6 +201,7 @@ static func HeadTrack.wrapDeg(_: Swift.Double) -> Swift.Double
 static func HeadTrack.yawDialDeg(lookRightDeg: Swift.Double) -> Swift.Double
 static func HeadTrackNative.headSampleIsFresh(measuredAt: Foundation.TimeInterval?, now: Foundation.TimeInterval) -> Swift.Bool
 static func LevelReading.==(_: LevelReading, _: LevelReading) -> Swift.Bool
+static func MotionFollowWatch.==(_: MotionFollowWatch, _: MotionFollowWatch) -> Swift.Bool
 static func NativeProgramZoom.demand(from: Swift.Double, to: Swift.Double, duration: Foundation.TimeInterval, elapsed: Foundation.TimeInterval) -> NativeProgramZoomDemand
 static func WorldLevel.gravity(_: HeadTrack.Quat) -> (x: Swift.Double, y: Swift.Double, z: Swift.Double)
 static func WorldLevel.gravity(rollDeg: Swift.Double, tiltDeg: Swift.Double) -> (x: Swift.Double, y: Swift.Double, z: Swift.Double)
@@ -224,6 +228,9 @@ static let LevelReading.bubbleExitDeg: Swift.Double
 static let LevelReading.minInterval: Foundation.TimeInterval
 static let LevelReading.smoothing: Swift.Double
 static let LevelReading.staleAfter: Foundation.TimeInterval
+static let MotionFollowWatch.gapDeg: Swift.Double
+static let MotionFollowWatch.travelDeg: Swift.Double
+static let MotionFollowWatch.window: Foundation.TimeInterval
 static let NativeProgramZoom.interval: Foundation.TimeInterval
 static let WorldLevelSnap.fpvRollNote: Swift.String
 static let WorldLevelSnap.noLevelData: Swift.String
@@ -250,6 +257,7 @@ struct HeadTrackStop: Equatable, Sendable
 struct LevelReading: Equatable, Sendable
 struct MotionBounds: Equatable, Sendable
 struct MotionCapabilities: Equatable, Sendable
+struct MotionFollowWatch: Equatable, Sendable
 struct MotionProgramSession.Source
 struct MotionProgramSession.State: Equatable, Sendable
 struct MotionProgramTiming: Equatable, Sendable

@@ -2008,6 +2008,7 @@ public final class com/opencapture/opencine/dji/PocketCameraSession : com/openca
 	public final fun getPendingCameraSetCount ()I
 	public final fun getPhase ()Lcom/opencapture/opencine/vocabulary/ConnectionPhase;
 	public fun getPhaseFlow ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getPhoneMotionRefusal ()Lcom/opencapture/opencine/vocabulary/MotionRefusal;
 	public final fun getRadioOn ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getRecoveryState ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getServices ()Lcom/opencapture/opencine/core/CameraServices;
@@ -2043,6 +2044,7 @@ public final class com/opencapture/opencine/dji/PocketCameraSession : com/openca
 	public final fun listMedia ()V
 	public final fun lockAutoExposure ()Z
 	public final fun lockAutoWhiteBalance ()V
+	public final fun logPhoneMotion (Ljava/lang/String;)V
 	public final fun markBrowsingMedia (ZZ)J
 	public static synthetic fun markBrowsingMedia$default (Lcom/opencapture/opencine/dji/PocketCameraSession;ZZILjava/lang/Object;)J
 	public final fun mediaLiveResumeExhausted (J)V
@@ -2065,6 +2067,7 @@ public final class com/opencapture/opencine/dji/PocketCameraSession : com/openca
 	public final fun refreshFocusTrack ()V
 	public final fun refreshIsoLimit (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun releaseMultiview ()V
+	public final fun requestFollowMode ()Z
 	public final fun resetFocusPoint ()V
 	public final fun restartLiveViewAfterMedia ()Z
 	public final fun restartProgrammedMove ()V

@@ -75,6 +75,7 @@ import com.opencapture.opencine.vocabulary.GimbalMode
 import com.opencapture.opencine.vocabulary.GimbalRamp
 import com.opencapture.opencine.vocabulary.GimbalSpeed
 import com.opencapture.opencine.vocabulary.GimbalStickMapping
+import com.opencapture.opencine.vocabulary.MotionRefusal
 import com.opencapture.opencine.vocabulary.IsoLimitPin
 import com.opencapture.opencine.vocabulary.LiveChromeThrottle
 import com.opencapture.opencine.vocabulary.LiveFeedTapPolicy
@@ -379,6 +380,7 @@ class PocketCameraSession(
     private var lastMoveReadout: GimbalMoveEngine.Readout? = null
     private val gimbalOverlayMotion = GimbalOverlayMotion()
     @Volatile private var lastValidGimbalAttitudeAt = 0L
+    private var lastAttitudePayload: ByteArray? = null
     @Volatile private var lastNativeGimbalPose: GimbalWaypoint? = null
     /** Native pitch convention of the attitude layout [lastNativeGimbalPose] came from. */
     @Volatile private var lastNativePitchWire: NativePitchWire? = null
@@ -3119,7 +3121,12 @@ class PocketCameraSession(
         }
         if (frame.cmdSet == 0x04 && frame.cmdId == 0x05) {
             requestGimbalParams()
-            if (frame.payload.size == 50 && next.gimbalModeFamily >= 0) {
+            lastAttitudePayload = frame.payload
+            // Mode bits the app does not know confirm nothing.
+            if (frame.payload.size == 50 &&
+                PhoneMotionGates.modeFamilyBits(frame.payload) == PhoneMotionGates.UNKNOWN_MODE_FAMILY) {
+                gimbalFollowFamilyConfirmed = false
+            } else if (frame.payload.size == 50 && next.gimbalModeFamily >= 0) {
                 gimbalFollowFamilyConfirmed = next.gimbalModeFamily == 2
                 val resolved = GimbalControl.modeFromFamily(next.gimbalModeFamily, _gimbalMode.value)
                 if (!resolved.supportsPhoneMotion) phoneMotion?.stop()
@@ -5362,13 +5369,37 @@ class PocketCameraSession(
     private var phoneMotion: PhoneMotion? = null
     private var abandonedPhoneTurn: Boolean? = null
 
+    private fun phoneMotionGates() = PhoneMotionGates(
+        live = datalink != null && !isMultiviewBorrowed && canChangeGimbalSettings() && controlLeaseAllows(),
+        tracking = isTrackingActive,
+        moving = phoneMotion != null || _gimbalMoveRunning.value || gimbalStickHeld,
+        turning = worldLevelSnap != null || !gimbalStickMapping.poseSeeded || gimbalStickMapping.pendingWant180.isNotEmpty(),
+        zooming = zoomPinchPreview != null || zoomColorHopPending || pendingZoomPayload != null,
+        mode = _gimbalMode.value,
+        followConfirmed = gimbalFollowFamilyConfirmed,
+        attitude = lastAttitudePayload,
+        feedback = datalink?.latestNativeProgramFeedback,
+        now = SystemClock.elapsedRealtimeNanos() / 1e9,
+    )
+
+    /** The gate that keeps the phone from steering, null when [beginPhoneMotion] can start. */
+    val phoneMotionRefusal: MotionRefusal? get() = phoneMotionGates().refusal
+
+    /** One line per start, refusal and stop, with what the camera last reported. */
+    fun logPhoneMotion(event: String) =
+        DjiLog.log("info", "session", "gimbal", "phone-control: $event ${phoneMotionGates().diagnostics}")
+
+    /** Sends Follow. The stream opens once the camera reports it. */
+    fun requestFollowMode(): Boolean {
+        if (!canChangeGimbalSettings()) return false
+        setGimbalMode(GimbalMode.FOLLOW)
+        return true
+    }
+
     /** Acquire only a live, idle gimbal. Arming and countdown do not change camera settings. */
     fun beginPhoneMotion(teaching: Boolean): PhoneMotion? {
         val link = datalink ?: return null
-        if (isMultiviewBorrowed || phoneMotion != null || _gimbalMoveRunning.value || gimbalStickHeld || isTrackingActive ||
-            worldLevelSnap != null || !gimbalStickMapping.poseSeeded || gimbalStickMapping.pendingWant180.isNotEmpty() ||
-            zoomPinchPreview != null || zoomColorHopPending || pendingZoomPayload != null ||
-            !canChangeGimbalSettings() || !controlLeaseAllows()) return null
+        if (phoneMotionRefusal != null) return null
         val initial = link.latestNativeProgramFeedback ?: return null
         val stream = link.PhoneMotionStream(initial) {
             // The compact layout carries no mode field. Use the app mode there.
@@ -5630,6 +5661,7 @@ class PocketCameraSession(
         restoreGimbalPrep(gimbalPrep.restoreNow())
         cancelProgrammedMove()
         lastValidGimbalAttitudeAt = 0L
+        lastAttitudePayload = null
         lastNativeGimbalPose = null
         lastNativePitchWire = null
         gimbalOverlayMotion.reset()

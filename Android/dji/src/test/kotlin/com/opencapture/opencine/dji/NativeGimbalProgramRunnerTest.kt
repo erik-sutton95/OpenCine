@@ -9,6 +9,7 @@ import com.opencapture.opencine.vocabulary.CameraModel
 import com.opencapture.opencine.vocabulary.CameraStatus
 import com.opencapture.opencine.vocabulary.GimbalMode
 import com.opencapture.opencine.vocabulary.GimbalStickMapping
+import com.opencapture.opencine.vocabulary.MotionRefusal
 import java.util.PriorityQueue
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -284,6 +285,46 @@ class NativeGimbalProgramRunnerTest {
         assertTrue(GimbalMode.TILT_LOCKED.supportsPhoneMotion)
         assertFalse(GimbalMode.FPV.supportsPhoneMotion)
         assertFalse(GimbalMode.DIRECTION_LOCK.supportsPhoneMotion)
+    }
+
+    /** Every gate that keeps the phone from steering has its own name. */
+    @Test
+    fun phoneMotionNamesTheGateThatRefusesIt() {
+        fun attitude(size: Int, modeByte: Int = 0x86) = ByteArray(size).also { it[6] = modeByte.toByte() }
+        val pose = NativeGimbalFeedback(GimbalWaypoint(0.0, 0.0, 1.0, 175.0), 1.0)
+        fun gates(live: Boolean = true, tracking: Boolean = false, moving: Boolean = false, turning: Boolean = false,
+            zooming: Boolean = false, mode: GimbalMode = GimbalMode.FOLLOW, confirmed: Boolean = true,
+            attitude: ByteArray? = attitude(50), feedback: NativeGimbalFeedback? = pose, now: Double = 1.1) =
+            PhoneMotionGates(live, tracking, moving, turning, zooming, mode, confirmed, attitude, feedback, now).refusal
+        assertNull(gates())
+        assertNull(gates(mode = GimbalMode.TILT_LOCKED))
+        // The compact report carries no mode, so nothing confirms it there.
+        assertNull(gates(confirmed = false, attitude = attitude(49), feedback = pose.copy(nativePitch = NativePitchWire.CONTINUOUS)))
+        assertEquals(MotionRefusal.LiveView, gates(live = false))
+        assertEquals(MotionRefusal.SubjectTracking, gates(tracking = true))
+        assertEquals(MotionRefusal.OtherMove, gates(moving = true))
+        assertEquals(MotionRefusal.Turning, gates(turning = true))
+        assertEquals(MotionRefusal.Zooming, gates(zooming = true))
+        for (mode in listOf(GimbalMode.FPV, GimbalMode.DIRECTION_LOCK)) {
+            val refusal = gates(mode = mode, confirmed = false)
+            assertEquals(MotionRefusal.Mode(mode), refusal)
+            assertTrue(refusal!!.offersFollow)
+        }
+        assertEquals(MotionRefusal.UnknownMode, gates(confirmed = false, attitude = attitude(50, 0xC6)))
+        assertEquals(MotionRefusal.ModeUnconfirmed, gates(confirmed = false))
+        assertEquals(MotionRefusal.NoPose, gates(attitude = null, feedback = null))
+        assertEquals(MotionRefusal.NoPose, gates(now = 1.31))
+        assertEquals(MotionRefusal.PastReach, gates(feedback = pose.copy(pose = pose.pose.copy(pitchDeg = 75.1))))
+        // Another length is never read as a position.
+        assertEquals(MotionRefusal.UnknownPose, gates(attitude = attitude(52), feedback = null))
+    }
+
+    /** The log line carries what a new layout needs: its length, mode bits and bytes. */
+    @Test
+    fun anUnknownGimbalReportIsLoggedWithItsBytes() {
+        val report = ByteArray(52).also { it[0] = 8; it[1] = 7; it[6] = 0x86.toByte(); it[7] = 0xAB.toByte() }
+        val line = PhoneMotionGates(live = true, attitude = report, now = 1.0).diagnostics
+        assertTrue(line.startsWith("mode=Follow modeFrom=app follow=0 attitude=52 family=2 age=- bytes=08 07 00 00 00 00 86 AB"), line)
     }
 
     @Test

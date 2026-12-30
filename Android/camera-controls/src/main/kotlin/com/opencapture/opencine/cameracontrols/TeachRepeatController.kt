@@ -16,11 +16,15 @@ import com.opencapture.opencine.motion.GimbalPath
 import com.opencapture.opencine.motion.GimbalWaypoint
 import com.opencapture.opencine.motion.MotionAxis
 import com.opencapture.opencine.motion.MotionCapabilities
+import com.opencapture.opencine.motion.MotionFollowWatch
 import com.opencapture.opencine.motion.PhoneLook
 import com.opencapture.opencine.motion.TaughtMove
 import com.opencapture.opencine.motion.TeachRepeat
 import com.opencapture.opencine.motion.TeachRepeat.Phase
 import com.opencapture.opencine.vocabulary.CameraCommands
+import com.opencapture.opencine.vocabulary.CameraLabelProfile
+import com.opencapture.opencine.vocabulary.GimbalMode
+import com.opencapture.opencine.vocabulary.MotionRefusal
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -46,11 +50,38 @@ interface TeachRepeatCamera {
     fun stop()
 }
 
+/** What the panel asks the camera when a run cannot start. An app that cannot tell keeps the
+ * defaults and the general message. */
+interface TeachRepeatGate {
+    /** The gate that keeps a run from starting, null when there is none or the app cannot tell. */
+    val refusal: MotionRefusal? get() = null
+    /** Sends the camera's Follow mode, false when the app cannot. [refusal] clears once the camera reports it. */
+    fun requestFollow(): Boolean = false
+    /** One line for each start, refusal and stop. The app adds what the camera last reported. */
+    fun log(event: String) = Unit
+}
+
+/** The outcome of one look at the camera while it changes to Follow. */
+internal sealed interface FollowWait {
+    data object Ready : FollowWait
+    data class Ended(val refusal: MotionRefusal) : FollowWait
+}
+
+/** Null keeps waiting. The mode change itself can move the head, so a run starts from a settled pose. */
+internal fun followWait(waited: Double, refusal: MotionRefusal?): FollowWait? = when (refusal) {
+    null -> FollowWait.Ready.takeIf { waited >= 0.5 }
+    MotionRefusal.LiveView, MotionRefusal.OtherMove, MotionRefusal.SubjectTracking -> FollowWait.Ended(refusal)
+    is MotionRefusal.Mode, MotionRefusal.ModeUnconfirmed, MotionRefusal.UnknownMode ->
+        FollowWait.Ended(MotionRefusal.FollowNotConfirmed).takeIf { waited >= 3.0 }
+    else -> FollowWait.Ended(refusal).takeIf { waited >= 3.0 }
+}
+
 /** Main-thread owner. The UI, sensor, gamepad and manual takeover all address this one run. */
 class TeachRepeatController(
     context: Context,
     private val storage: SharedPreferences,
     private val keyPrefix: String,
+    private val gate: TeachRepeatGate = object : TeachRepeatGate {},
     private val bind: (teaching: Boolean) -> TeachRepeatCamera?,
 ) {
     private val app = context.applicationContext
@@ -66,13 +97,34 @@ class TeachRepeatController(
         private set
     internal var message by mutableIntStateOf(0)
         private set
+    /** The card's selected tab. It stays while the app runs, so the card reopens where it was. */
+    internal var phoneTab by mutableStateOf(false)
+    /** Seconds between Play path, or the armed click, and the approach. */
+    internal var startDelay by mutableIntStateOf(0)
+    /** Why the last start or run ended, when it has a name. It replaces [message]. */
+    internal var refusal by mutableStateOf<MotionRefusal?>(null)
+        private set
+    /** Counts what the controller told the operator. The same message twice is two notices, so a
+     * repeated tap shows. */
+    internal var notice by mutableIntStateOf(0)
+        private set
+    /** Waiting for the camera to report Follow. Nothing moves yet. */
+    internal var switching by mutableStateOf(false)
+        private set
     internal var includesZoom by mutableStateOf(false)
         private set
     private var run by mutableStateOf<Run?>(null)
     val active: Boolean get() = run != null
     internal val awaitingSave: Boolean get() = run?.pending != null
+    private var wanted: Request? = null
+    private var following: Job? = null
 
-    private class Run(val camera: TeachRepeatCamera, val remoteId: Int?) {
+    /** A start the operator asked for, kept while the camera changes to Follow. */
+    private class Request(val move: TaughtMove?, val delaySeconds: Int, val remote: Boolean, val steer: Boolean) {
+        val name get() = if (move != null) "play" else if (steer) "steer" else "teach"
+    }
+
+    private class Run(val camera: TeachRepeatCamera, val remoteId: Int?, val name: String) {
         val engine = TeachRepeat(camera.capabilities)
         var teachRequested = false
         var center = false
@@ -90,28 +142,79 @@ class TeachRepeatController(
         editorCamera = cameraId
         saved = storage.getString(keyPrefix + cameraId, null)?.let { TaughtMove.decode(it) }
         message = 0
+        refusal = null
+        wanted = null
+    }
+
+    private fun say(text: Int, reason: MotionRefusal? = null) {
+        message = text
+        refusal = reason
+        notice += 1
+    }
+
+    private fun refuse(event: String, reason: MotionRefusal?, otherwise: Int) {
+        gate.log("$event refused: ${reason?.token ?: "no feedback"}")
+        say(otherwise, reason)
+    }
+
+    /** Asks the camera for Follow and repeats the refused start once the camera reports it. */
+    internal fun switchToFollow(model: GimbalChromeHost) {
+        val request = wanted ?: return
+        if (active || switching || refusal?.offersFollow != true) return
+        if (!gate.requestFollow()) {
+            refuse("follow", gate.refusal ?: MotionRefusal.FollowNotConfirmed, R.string.teach_not_ready)
+            return
+        }
+        gate.log("follow requested")
+        switching = true
+        say(R.string.motion_switching)
+        val since = now()
+        following = CoroutineScope(Dispatchers.Main.immediate).launch {
+            var step: FollowWait? = null
+            while (step == null) {
+                delay(50)
+                step = followWait(now() - since, gate.refusal)
+            }
+            switching = false
+            when (step) {
+                FollowWait.Ready -> {
+                    gate.log("follow confirmed")
+                    start(model, request.move, request.delaySeconds, request.remote, request.steer)
+                }
+                is FollowWait.Ended -> {
+                    gate.log("follow not confirmed: ${step.refusal.token}")
+                    say(R.string.teach_not_ready, step.refusal)
+                }
+            }
+        }
     }
 
     internal fun start(model: GimbalChromeHost, move: TaughtMove? = null, delaySeconds: Int = 0,
         remote: Boolean = false, steer: Boolean = false) {
-        if (active) return
+        if (active || switching) return
+        val request = Request(move, delaySeconds, remote, steer)
+        wanted = request
         val remoteId = if (remote) GimbalGamepad.remoteId() else null
         if (remote && remoteId == null) {
-            message = R.string.teach_no_remote
+            say(R.string.teach_no_remote)
             return
         }
         val camera = bind(move == null)
         if (camera == null || camera.key != editorCamera || !camera.current) {
             camera?.stop()
-            message = R.string.teach_not_ready
+            refuse(request.name, gate.refusal, R.string.teach_not_ready)
             return
         }
-        val owner = Run(camera, remoteId)
+        val owner = Run(camera, remoteId, request.name)
         run = owner
         phase = if (steer) Phase.STEERING else Phase.IDLE
         message = 0
+        refusal = null
+        gate.log("${request.name} started")
         owner.job = CoroutineScope(Dispatchers.Main.immediate).launch {
             var result = R.string.teach_interrupted
+            var stall: MotionRefusal? = null
+            val watch = MotionFollowWatch()
             val phone = if (move == null) PhoneOrientation(app, model) else null
             val engine = owner.engine
             try {
@@ -181,17 +284,26 @@ class TeachRepeatController(
                         result = R.string.teach_finished
                         break
                     }
-                    if (phase == Phase.STOPPED) break
+                    if (phase == Phase.STOPPED) {
+                        // The engine gives up on a wide gap first. A gimbal that never moved is the reason then.
+                        if (watch.standsStill(live, time)) stall = MotionRefusal.NotFollowing
+                        break
+                    }
                     if (phase == Phase.TEACHING) owner.lastMeasured = live
                     if (phase == Phase.TEACHING && seconds == 120) {
                         finishCapture(owner)
                         return@launch
                     }
                     if (target != null && !camera.aim(target, engine.zoom)) break
+                    // At a stop the target can rest beyond what the head reaches. That is a limit, not a stall.
+                    if (watch.stalled(target.takeIf { engine.limit == null }, live, time)) {
+                        stall = MotionRefusal.NotFollowing
+                        break
+                    }
                 }
             } finally {
                 phone?.stop()
-                if (run === owner && owner.pending == null) finish(owner, result)
+                if (run === owner && owner.pending == null) finish(owner, result, stall)
             }
         }
     }
@@ -254,21 +366,52 @@ class TeachRepeatController(
     }
 
     fun cancel() {
+        if (switching) {
+            following?.cancel()
+            switching = false
+            gate.log("stopped")
+            say(R.string.teach_stopped)
+        }
         val owner = run ?: return
-        finish(owner, 0)
+        finish(owner, R.string.teach_stopped)
         owner.job?.cancel()
     }
 
-    private fun finish(owner: Run, result: Int) {
+    private fun finish(owner: Run, result: Int, stall: MotionRefusal? = null) {
         run = null
         owner.engine.cancel()
         if (owner.pending == null) owner.camera.stop()
         phase = Phase.IDLE
         limitedAxis = null
-        message = result
+        // The camera is free again here, so a gate that is still closed is what ended the run.
+        val reason = stall ?: if (result == R.string.teach_interrupted || result == R.string.teach_not_ready) gate.refusal else null
+        // The stick or a waypoint move took over. The operator did that.
+        val taken = reason == MotionRefusal.OtherMove
+        gate.log("${owner.name} ended: ${reason?.token ?: app.resources.getResourceEntryName(result)}")
+        say(if (taken) R.string.teach_stopped else result, reason.takeUnless { taken })
     }
 
     private fun now() = SystemClock.elapsedRealtimeNanos() / 1e9
+}
+
+/** One sentence with the reason and the way out, in the camera's own mode names: the resource and its arguments. */
+internal fun MotionRefusal.sentence(profile: CameraLabelProfile): Pair<Int, List<String>> {
+    val follow = GimbalMode.FOLLOW.label(profile)
+    return when (this) {
+        MotionRefusal.LiveView -> R.string.motion_refused_live_view to emptyList()
+        is MotionRefusal.Mode -> R.string.motion_refused_mode to listOf(mode.label(profile), follow)
+        MotionRefusal.UnknownMode -> R.string.motion_refused_unknown_mode to listOf(follow)
+        MotionRefusal.ModeUnconfirmed -> R.string.motion_refused_mode_unconfirmed to emptyList()
+        MotionRefusal.FollowNotConfirmed -> R.string.motion_refused_follow to listOf(follow)
+        MotionRefusal.UnknownPose -> R.string.motion_refused_unknown_pose to emptyList()
+        MotionRefusal.NoPose -> R.string.motion_refused_no_pose to emptyList()
+        MotionRefusal.PastReach -> R.string.motion_refused_past_reach to emptyList()
+        MotionRefusal.SubjectTracking -> R.string.motion_tracking_blocked to emptyList()
+        MotionRefusal.OtherMove -> R.string.motion_refused_other_move to emptyList()
+        MotionRefusal.Turning -> R.string.motion_refused_turning to emptyList()
+        MotionRefusal.Zooming -> R.string.motion_refused_zooming to emptyList()
+        MotionRefusal.NotFollowing -> R.string.motion_refused_not_following to emptyList()
+    }
 }
 
 private class PhoneOrientation(context: Context, private val model: GimbalChromeHost) : SensorEventListener {

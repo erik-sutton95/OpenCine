@@ -4189,9 +4189,22 @@ public final class com/opencapture/opencine/cameracontrols/TeachRepeatCamera$Def
 
 public final class com/opencapture/opencine/cameracontrols/TeachRepeatController {
 	public static final field $stable I
-	public fun <init> (Landroid/content/Context;Landroid/content/SharedPreferences;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Landroid/content/Context;Landroid/content/SharedPreferences;Ljava/lang/String;Lcom/opencapture/opencine/cameracontrols/TeachRepeatGate;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Landroid/content/Context;Landroid/content/SharedPreferences;Ljava/lang/String;Lcom/opencapture/opencine/cameracontrols/TeachRepeatGate;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun cancel ()V
 	public final fun getActive ()Z
+}
+
+public abstract interface class com/opencapture/opencine/cameracontrols/TeachRepeatGate {
+	public fun getRefusal ()Lcom/opencapture/opencine/vocabulary/MotionRefusal;
+	public fun log (Ljava/lang/String;)V
+	public fun requestFollow ()Z
+}
+
+public final class com/opencapture/opencine/cameracontrols/TeachRepeatGate$DefaultImpls {
+	public static fun getRefusal (Lcom/opencapture/opencine/cameracontrols/TeachRepeatGate;)Lcom/opencapture/opencine/vocabulary/MotionRefusal;
+	public static fun log (Lcom/opencapture/opencine/cameracontrols/TeachRepeatGate;Ljava/lang/String;)V
+	public static fun requestFollow (Lcom/opencapture/opencine/cameracontrols/TeachRepeatGate;)Z
 }
 
 public abstract interface class com/opencapture/opencine/cameracontrols/WatcherBrowseHost {

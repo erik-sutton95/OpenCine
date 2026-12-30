@@ -2,7 +2,10 @@ package com.opencapture.opencine.cameracontrols
 
 import com.opencapture.monitorui.LiveMonitorLayout
 import com.opencapture.monitorui.MonitorRect
+import com.opencapture.opencine.vocabulary.CameraLabelProfile
+import com.opencapture.opencine.vocabulary.GimbalMode
 import com.opencapture.opencine.vocabulary.GimbalStickMapping
+import com.opencapture.opencine.vocabulary.MotionRefusal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -75,6 +78,36 @@ class MotionControlInteractionTest {
         }
     }
 
+    /** Steering starts only after the camera reports Follow, and a camera that keeps its mode is named. */
+    @Test
+    fun switchingToFollowWaitsForTheCameraAndGivesUpWithAReason() {
+        val fpv = MotionRefusal.Mode(GimbalMode.FPV)
+        for (reported in listOf(fpv, MotionRefusal.ModeUnconfirmed, MotionRefusal.UnknownMode)) {
+            assertEquals(null, followWait(2.95, reported))
+            assertEquals(FollowWait.Ended(MotionRefusal.FollowNotConfirmed), followWait(3.0, reported))
+        }
+        // The mode change itself can move the head.
+        assertEquals(null, followWait(0.45, null))
+        assertEquals(FollowWait.Ready, followWait(0.5, null))
+        // Something else took the gimbal, so the wait ends at once.
+        for (taken in listOf(MotionRefusal.LiveView, MotionRefusal.OtherMove, MotionRefusal.SubjectTracking)) {
+            assertEquals(FollowWait.Ended(taken), followWait(0.05, taken))
+        }
+        assertEquals(null, followWait(1.0, MotionRefusal.NoPose))
+        assertEquals(FollowWait.Ended(MotionRefusal.NoPose), followWait(3.0, MotionRefusal.NoPose))
+    }
+
+    @Test
+    fun everyRefusalHasItsOwnSentence() {
+        val refusals = listOf(MotionRefusal.LiveView, MotionRefusal.Mode(GimbalMode.FPV), MotionRefusal.UnknownMode,
+            MotionRefusal.ModeUnconfirmed, MotionRefusal.FollowNotConfirmed, MotionRefusal.UnknownPose, MotionRefusal.NoPose,
+            MotionRefusal.PastReach, MotionRefusal.SubjectTracking, MotionRefusal.OtherMove, MotionRefusal.Turning,
+            MotionRefusal.Zooming, MotionRefusal.NotFollowing)
+        val copy = refusals.map { it.sentence(CameraLabelProfile.standard) }
+        assertEquals(refusals.size, copy.map { it.first }.toSet().size)
+        assertEquals(listOf("FPV", "Follow"), copy[1].second)
+    }
+
     @Test
     fun defaultPortraitEditorLeavesTheProductionZoomChipVisible() {
         for (safeTop in listOf(0f, 44f, 59f)) {
@@ -93,15 +126,15 @@ class MotionControlInteractionTest {
     }
 
     @Test
-    fun landscapePhoneControlClearsTheRecordingTimerAndKeepsPlaybackOnScreen() {
+    fun landscapeMotionCardClearsTheRecordingTimerWhenThePhoneCanSteer() {
         val layout = LiveMonitorLayout.fieldMonitor(914f, 411f, 32f, 0f, 0f, 0f, showsBottomBars = true)
         val bounds = MonitorRect(32f, 8f, 874f, 395f)
         val zoom = layout.gimbalCluster(true).zoom
-        val editor = layout.motionEditorFrame(bounds, zoom, recordedMove = true)
+        val editor = layout.motionEditorFrame(bounds, zoom, belowTimer = true)
         assertTrue(editor.minY >= layout.topDeck.maxY + 8f)
         assertTrue(editor.maxY <= bounds.maxY)
         assertEquals(motionEditorDefaultFrame(bounds, zoom, portrait = false),
-            layout.motionEditorFrame(bounds, zoom, recordedMove = false))
+            layout.motionEditorFrame(bounds, zoom, belowTimer = false))
     }
 
     @Test
