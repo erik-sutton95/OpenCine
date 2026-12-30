@@ -1186,7 +1186,9 @@ static func MonitorMediaFilterPopupLayout.card(viewportWidth: Swift.Double, view
 static func MonitorMediaGalleryCopy.emptySubtitle(sourceAvailable: Swift.Bool, hasRecords: Swift.Bool, activeFilterCount: Swift.Int, tab: Swift.String) -> Swift.String
 static func MonitorMediaGalleryCopy.emptyTitle(fetching: Swift.Bool, sourceAvailable: Swift.Bool, hasRecords: Swift.Bool, activeFilterCount: Swift.Int) -> Swift.String
 static func MonitorMediaGalleryCopy.filesHeldClip(computer: Swift.Bool) -> Swift.String
-static func MonitorMediaGalleryCopy.filesHeldNotice(device: Swift.String, computer: Swift.Bool) -> Swift.String
+static func MonitorMediaGalleryCopy.filesHeldEmpty(hidden: Swift.Int, computer: Swift.Bool) -> Swift.String
+static func MonitorMediaGalleryCopy.filesHeldEmptyTitle(device: Swift.String, items: Swift.String) -> Swift.String
+static func MonitorMediaGalleryCopy.filesHeldNotice(device: Swift.String, hidden: Swift.Int, computer: Swift.Bool) -> Swift.String
 static func MonitorMediaGalleryCopy.galleryHint(sourceAvailable: Swift.Bool, selecting: Swift.Bool) -> Swift.String
 static func MonitorMediaGalleryLabels.date(_: Swift.String) -> Swift.String
 static func MonitorMediaGalleryLabels.metadata(resolution: Swift.String?, bytes: Swift.String?, duration: Swift.String?, levels: [MonitorMediaResolutionLevel]) -> Swift.String

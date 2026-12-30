@@ -3022,6 +3022,8 @@ public final class com/opencapture/opencine/appkit/MonitorMediaLibraryModel {
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getTransferProgress ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getTransferRates ()Lcom/opencapture/opencine/appkit/MonitorTransferRates;
+	public final fun hiddenCount (Lcom/opencapture/opencine/appkit/MonitorMediaCategoryFilter;)I
+	public static synthetic fun hiddenCount$default (Lcom/opencapture/opencine/appkit/MonitorMediaLibraryModel;Lcom/opencapture/opencine/appkit/MonitorMediaCategoryFilter;ILjava/lang/Object;)I
 	public final fun isCurrent (Lcom/opencapture/opencine/appkit/MonitorMediaLibraryActionToken;)Z
 	public final fun isLocallyFavorite-Qg0SAVU (Ljava/lang/String;)Z
 	public final fun readHostOriginalImage (Lcom/opencapture/opencine/appkit/MonitorMediaLibraryIOAuthority;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -3131,10 +3133,15 @@ public final class com/opencapture/opencine/appkit/MonitorMediaLibraryTransferPr
 public final class com/opencapture/opencine/appkit/MonitorMediaLibraryVisibility : java/lang/Enum {
 	public static final field ALL_RECORDS Lcom/opencapture/opencine/appkit/MonitorMediaLibraryVisibility;
 	public static final field CACHED_ONLY Lcom/opencapture/opencine/appkit/MonitorMediaLibraryVisibility;
+	public static final field Companion Lcom/opencapture/opencine/appkit/MonitorMediaLibraryVisibility$Companion;
 	public static final field SOURCE_AVAILABILITY Lcom/opencapture/opencine/appkit/MonitorMediaLibraryVisibility;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorMediaLibraryVisibility;
 	public static fun values ()[Lcom/opencapture/opencine/appkit/MonitorMediaLibraryVisibility;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorMediaLibraryVisibility$Companion {
+	public final fun gallery (ZZ)Lcom/opencapture/opencine/appkit/MonitorMediaLibraryVisibility;
 }
 
 public final class com/opencapture/opencine/appkit/MonitorMediaOrderedDeletion {

@@ -309,6 +309,61 @@ class MonitorMediaGalleryModelTest {
             f.gallery.retainSelection(window); assertEquals(setOf(MediaAssetID("C")), f.library.state.value.selectedIDs)
         } finally { f.close() }
     }
+    /** The camera is connected but does not hand out its files on this network: only clips that play
+     * from this device are listed (an original or a proxy, never a partial download), and the tabs,
+     * player, selection and Share all follow that list. Same cases in Swift. */
+    @Test fun aCameraThatKeepsItsFilesListsOnlyClipsThatPlayFromThisDevice() = runTest {
+        val f = Fixture(backgroundScope, listOf("A", "B", "C", "D"))
+        try {
+            fun shown() = f.gallery.snapshot().records.map { it.payload }
+            val old = f.library.record(MediaAssetID("B"))!!
+            f.library.applyLocalRecords(MonitorMediaCatalogCapture(resetLibrary = false, upserts = listOf(old.copy(
+                asset = old.asset.copy(representations = old.asset.representations +
+                    MediaRepresentation(MediaRepresentationID("B-proxy"), MediaRepresentationRole.PROXY)),
+                address = MonitorMediaCacheAddress(null, mapOf(MediaRepresentationID("B-original") to "B.mov",
+                    MediaRepresentationID("B-proxy") to "B.lrf"), "B")))), f.library.actionToken)
+            f.directory.write(byteArrayOf(1, 2), "A.mov")
+            f.directory.write(byteArrayOf(1), "B.lrf")
+            f.directory.write(byteArrayOf(1), "D.mov")
+            f.library.refreshLocalCache()
+            f.library.toggleFavorite(MediaAssetID("A")); f.library.toggleFavorite(MediaAssetID("C"))
+            val connected = MonitorMediaGalleryOperations<String>(download = {}, delete = {},
+                access = { MonitorMediaGalleryAccess(share = f.library.state.value.entries[it.asset.id]?.original != null) })
+
+            // Not asked yet: every clip stays.
+            f.library.visibility(MonitorMediaLibraryVisibility.gallery(sourceAvailable = true, holdsFiles = false))
+            assertEquals(listOf("D", "C", "B", "A"), shown())
+            assertEquals(0, f.library.hiddenCount())
+            f.library.select(setOf(MediaAssetID("A"), MediaAssetID("C")))
+
+            f.library.visibility(MonitorMediaLibraryVisibility.gallery(sourceAvailable = true, holdsFiles = true))
+            val held = f.gallery.snapshot()
+            f.gallery.retainSelection(held)
+            assertEquals(listOf("B", "A"), held.records.map { it.payload })
+            assertEquals(setOf(MediaAssetID("A")), f.library.state.value.selectedIDs)
+            assertTrue(f.library.state.value.selecting)
+            assertEquals(listOf("A"), f.gallery.shareSelection(held, connected)?.map { it.payload })
+            assertEquals(listOf(2, 2, 0, 1), MonitorMediaCategoryFilter.entries.map { f.library.records(it).size })
+            assertEquals(listOf(2, 2, 0, 1), MonitorMediaCategoryFilter.entries.map { f.library.hiddenCount(it) })
+            f.gallery.selectAll(held)
+            assertEquals(setOf(MediaAssetID("A"), MediaAssetID("B")), f.library.state.value.selectedIDs)
+            assertNull(f.gallery.shareSelection(held, connected), "A proxy plays but is not the original")
+            f.library.clearSelection()
+            assertNull(f.gallery.open(MediaAssetID("C"), held, connected, sourceAvailable = true))
+            assertEquals(listOf("B", "A"), f.gallery.open(MediaAssetID("B"), held, connected, sourceAvailable = true)
+                ?.playlist?.map { it.payload }, "Next and previous stay on this device")
+
+            // Only hidden clips were selected: selection mode ends with them.
+            f.library.visibility(MonitorMediaLibraryVisibility.gallery(sourceAvailable = true, holdsFiles = false))
+            assertEquals(listOf("D", "C", "B", "A"), shown())
+            f.library.select(setOf(MediaAssetID("C")))
+            f.library.visibility(MonitorMediaLibraryVisibility.gallery(sourceAvailable = true, holdsFiles = true))
+            f.gallery.retainSelection(f.gallery.snapshot())
+            assertFalse(f.library.state.value.selecting); assertTrue(f.library.state.value.selectedIDs.isEmpty())
+            f.library.visibility(MonitorMediaLibraryVisibility.gallery(sourceAvailable = false, holdsFiles = false))
+            assertEquals(listOf("B", "A"), shown(), "Offline is unchanged")
+        } finally { f.close() }
+    }
     @Test fun heldPopupDismissalCannotCloseReplacementFilterDateOrConfirmation() = runTest {
         val f = Fixture(backgroundScope)
         try {
