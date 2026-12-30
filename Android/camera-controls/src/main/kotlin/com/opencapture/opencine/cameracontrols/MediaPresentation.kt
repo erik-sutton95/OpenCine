@@ -80,6 +80,16 @@ object MediaClipPresentation {
     }
 }
 
+/**
+ * One standing fact about the source, shown above the clips while it holds (for example a camera that
+ * keeps its files on this network), with an optional way out of it.
+ */
+class MonitorMediaSourceNotice(
+    val message: String,
+    val actionTitle: String? = null,
+    val action: (() -> Unit)? = null,
+)
+
 /** Operator-facing media-browser copy. Never name a sister app. */
 object MediaLibraryCopy {
     const val FILTER_EMPTY = "Nothing in this tab matches the filters."
@@ -125,6 +135,15 @@ object MediaLibraryCopy {
             !isLive -> NO_CACHED_TITLE
             else -> EMPTY_TITLE
         }
+    /**
+     * The page's standing notice while the camera does not hand out its files on this connection
+     * (Swift `MonitorMediaGalleryCopy.filesHeldNotice`).
+     */
+    const val FILES_HELD_NOTICE = "Clips play, download and share on the camera’s own Wi-Fi. " +
+        "You can still browse here and open clips already on this phone."
+    /** The same reason, given at once when the operator taps a clip that is only on the camera. */
+    const val FILES_HELD_CLIP = "This clip is still on the camera. It plays on the camera’s own Wi-Fi."
+    const val USE_CAMERA_WIFI = "Use Camera Wi-Fi"
     const val PROXY_TAG = "Proxy"
     const val PROXY_HELP = "720p preview. Connect the camera to share the original."
 

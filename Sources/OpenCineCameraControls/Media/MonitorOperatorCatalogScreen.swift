@@ -34,6 +34,17 @@ public struct MonitorMediaGalleryFileFacts {
     public let duration: @MainActor (String) -> Void
 }
 
+/// One standing fact about the source, shown above the clips while it holds (for example a camera
+/// that keeps its files on this network), with an optional way out of it.
+@MainActor public struct MonitorMediaSourceNotice {
+    public let message: String
+    public let actionTitle: String?
+    public let action: (@MainActor () -> Void)?
+    public init(message: String, actionTitle: String? = nil, action: (@MainActor () -> Void)? = nil) {
+        self.message = message; self.actionTitle = actionTitle; self.action = action
+    }
+}
+
 /// Complete catalog/filter/calendar/selection owner; native routing receives admitted records.
 /// Gallery state belongs to one library owner: a replaced owner gets a fresh gallery, so the
 /// grid, counts and actions can never read two owners at once.
@@ -56,14 +67,14 @@ public struct MonitorOperatorCatalogScreen<Payload: Sendable, Thumbnail: View>: 
         close: @escaping @MainActor () -> Void,
         open: @escaping @MainActor (MonitorMediaGalleryOpen<Payload>) -> Void,
         share: (@MainActor ([MonitorMediaRecord<Payload>], MonitorMediaLibraryActionToken) -> Void)? = nil,
-        cachingActive: (@MainActor () -> Bool)? = nil,
+        cachingActive: (@MainActor () -> Bool)? = nil, notice: MonitorMediaSourceNotice? = nil,
         @ViewBuilder thumbnail: @escaping @MainActor (MonitorMediaGalleryThumbnail<Payload>) -> Thumbnail) {
         content = .init(library: library, brand: brand, safeArea: safeArea, sourceAvailable: sourceAvailable,
             operations: operations, presentation: presentation, navigation: navigation,
             sourceFilter: sourceFilter, managesVisibility: managesVisibility, deletionDetail: deletionDetail,
             colorChoices: colorChoices, resolutionLevels: resolutionLevels, facts: facts, cell: cell,
             aspectRatio: aspectRatio, begin: begin, refresh: refresh, close: close, open: open, share: share,
-            cachingActive: cachingActive, thumbnail: thumbnail)
+            cachingActive: cachingActive, notice: notice, thumbnail: thumbnail)
     }
 
     public var body: some View { content.id(content.source) }
@@ -91,6 +102,7 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
     private let open: @MainActor (MonitorMediaGalleryOpen<Payload>) -> Void
     private let share: (@MainActor ([MonitorMediaRecord<Payload>], MonitorMediaLibraryActionToken) -> Void)?
     private let cachingActive: (@MainActor () -> Bool)?
+    private let sourceNotice: MonitorMediaSourceNotice?
     private let thumbnail: @MainActor (MonitorMediaGalleryThumbnail<Payload>) -> Thumbnail
     @State private var gallery: MonitorMediaGalleryModel<Payload>
     @Environment(\.monitorWindowGeometry) private var windowGeometry
@@ -120,7 +132,7 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
         close: @escaping @MainActor () -> Void,
         open: @escaping @MainActor (MonitorMediaGalleryOpen<Payload>) -> Void,
         share: (@MainActor ([MonitorMediaRecord<Payload>], MonitorMediaLibraryActionToken) -> Void)? = nil,
-        cachingActive: (@MainActor () -> Bool)? = nil,
+        cachingActive: (@MainActor () -> Bool)? = nil, notice: MonitorMediaSourceNotice? = nil,
         @ViewBuilder thumbnail: @escaping @MainActor (MonitorMediaGalleryThumbnail<Payload>) -> Thumbnail) {
         self.library = library; self.brand = brand; self.safeArea = safeArea
         self.presentation = presentation; self.navigation = navigation; self.sourceFilter = sourceFilter
@@ -131,7 +143,7 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
         self.aspectRatio = aspectRatio ?? Self.storedAspectRatio
         self.begin = begin ?? { library.begin() }; self.refresh = refresh ?? { library.refresh() }
         self.close = close; self.open = open; self.share = share; self.thumbnail = thumbnail
-        self.cachingActive = cachingActive
+        self.cachingActive = cachingActive; sourceNotice = notice
         _gallery = State(initialValue: MonitorMediaGalleryModel(library: library))
     }
 
@@ -183,6 +195,7 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
                             }
                         }
                     }, accessory: {
+                        if let sourceNotice { MonitorOperatorSourceNoticeRow(notice: sourceNotice) }
                         MonitorOperatorCachingHeader(records: snapshot.records, hidden: library.selecting,
                             active: cachingActive, facts: facts, rates: library.transferRates)
                     })
@@ -414,6 +427,47 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
         case .deleteSelection: gallery.requestDelete(admitted: snapshot, operations: operations)
         case .shareSelection:
             if let records = gallery.shareSelection(admitted: snapshot, operations: operations) { share?(records, snapshot.token) }
+        }
+    }
+}
+
+/// The source's standing notice over the clips.
+private struct MonitorOperatorSourceNoticeRow: View {
+    let notice: MonitorMediaSourceNotice
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                icon
+                message.frame(minWidth: 360, idealWidth: 360, maxWidth: .infinity, alignment: .leading)
+                actionButton
+            }
+            // On a narrow screen the action goes under the message instead of squeezing it.
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                icon.alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                VStack(alignment: .leading, spacing: 4) {
+                    message.frame(maxWidth: .infinity, alignment: .leading)
+                    actionButton
+                }
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .liquidGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous), interactive: false)
+    }
+    private var icon: some View {
+        MonitorIcon.wifiOff.frame(width: 16, height: 16).foregroundStyle(MonitorTheme.accent)
+            .accessibilityHidden(true)
+    }
+    private var message: some View {
+        Text(notice.message).font(MonitorTheme.font(11.5, weight: .medium))
+            .foregroundStyle(MonitorTheme.text).fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("monitor.media.notice")
+    }
+    @ViewBuilder private var actionButton: some View {
+        if let title = notice.actionTitle, let action = notice.action {
+            Button(action: action) {
+                Text(title).font(MonitorTheme.font(11.5, weight: .semibold))
+                    .foregroundStyle(MonitorTheme.accent).lineLimit(1).padding(.vertical, 7)
+            }.buttonStyle(.monitorTapTarget).accessibilityIdentifier("monitor.media.notice.action")
         }
     }
 }

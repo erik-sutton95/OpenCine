@@ -453,6 +453,15 @@ class PocketCameraSession(
     private val cameraPath: CameraNetworkPath
         get() = if (connectionSetup.movesCamera) station else joinerPath
 
+    /**
+     * Binds one file request's socket to the network this connection reaches the camera on, as the
+     * datalink's sockets are. On a Wi-Fi without internet the phone's default network is mobile data,
+     * which never reaches the camera. The camera's own access point keeps the app's existing route.
+     */
+    fun bindFileSocket(socket: java.net.Socket) {
+        if (connectionSetup.movesCamera) station.bindSocket(socket)
+    }
+
     /** iOS `CameraSession.supportsFocusMode`. Unknown camera defaults on. */
     val supportsFocusMode: Boolean
         get() {
