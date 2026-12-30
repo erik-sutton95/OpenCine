@@ -280,7 +280,11 @@ class TeachRepeatController(
                         result = R.string.teach_finished
                         break
                     }
-                    if (phase == Phase.STOPPED) break
+                    if (phase == Phase.STOPPED) {
+                        // The engine gives up on a wide gap first. A gimbal that never moved is the reason then.
+                        if (watch.standsStill(live, time)) stall = MotionRefusal.NotFollowing
+                        break
+                    }
                     if (phase == Phase.TEACHING) owner.lastMeasured = live
                     if (phase == Phase.TEACHING && seconds == 120) {
                         finishCapture(owner)

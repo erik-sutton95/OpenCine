@@ -3286,6 +3286,7 @@ public final class com/opencapture/opencine/motion/MotionFollowWatch {
 	public static final field WINDOW_SECONDS D
 	public fun <init> ()V
 	public final fun stalled (Lcom/opencapture/opencine/motion/GimbalWaypoint;Lcom/opencapture/opencine/motion/GimbalWaypoint;D)Z
+	public final fun standsStill (Lcom/opencapture/opencine/motion/GimbalWaypoint;D)Z
 }
 
 public final class com/opencapture/opencine/motion/MotionFollowWatch$Companion {

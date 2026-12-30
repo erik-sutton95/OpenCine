@@ -8,9 +8,11 @@ package com.opencapture.opencine.motion
 public class MotionFollowWatch {
     private var pose: GimbalWaypoint? = null
     private var since = 0.0
+    private var looked = 0.0
 
     /** True once [live] has not moved for [WINDOW_SECONDS] while [target] stayed away from it. */
     public fun stalled(target: GimbalWaypoint?, live: GimbalWaypoint, time: Double): Boolean {
+        looked = time
         if (target == null || GimbalPath.angularDistance(live, target) < GAP_DEG) {
             pose = null
             return false
@@ -23,6 +25,14 @@ public class MotionFollowWatch {
         }
         return time - since >= WINDOW_SECONDS
     }
+
+    /**
+     * True when [live] has not moved since the gap opened. [TeachRepeat] gives up on a wide gap before
+     * [WINDOW_SECONDS] is over. This tells a gimbal that stands still from one that lags.
+     */
+    public fun standsStill(live: GimbalWaypoint, time: Double): Boolean =
+        pose?.let { GimbalPath.angularDistance(it, live) < TRAVEL_DEG } == true &&
+            time - since >= 0.1 && time - looked <= 0.3
 
     public companion object {
         /** How long the pose may stand still while the target is away from it. */
