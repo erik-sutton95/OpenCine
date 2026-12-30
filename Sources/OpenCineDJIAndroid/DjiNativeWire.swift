@@ -1269,7 +1269,7 @@ public enum DjiNativeWire {
     }
 
     /// One idle-watchdog tick. Action is `none` / `resendLiveViewEnable` /
-    /// `rebuildVTSession` / `reopenDatalink` / `fullSessionRejoin`.
+    /// `requestKeyframe` / `rebuildVTSession` / `reopenDatalink` / `fullSessionRejoin`.
     public static func feedWatchdogAction(snapshotJSON: String) -> String {
         var watchdog = FeedWatchdog()
         return feedWatchdogAction(snapshotJSON: snapshotJSON, watchdog: &watchdog)
@@ -1312,13 +1312,15 @@ public enum DjiNativeWire {
             decoderOutputExpected: jsonBool(json, key: "decoderOutputExpected", default: false),
             referenceRecoveryNeeded: jsonBool(json, key: "referenceRecoveryNeeded", default: false),
             secondsSinceLastIrap: jsonOptionalNumber(json, key: "secondsSinceLastIrap"),
-            repairReady: jsonBool(json, key: "repairReady", default: true)
+            repairReady: jsonBool(json, key: "repairReady", default: true),
+            keyframeFirst: jsonBool(json, key: "keyframeFirst", default: false)
         )
     }
 
     private static func actionName(_ action: FeedWatchdog.Action) -> String {
         switch action {
         case .none: return "none"
+        case .requestKeyframe: return "requestKeyframe"
         case .resendLiveViewEnable: return "resendLiveViewEnable"
         case .rebuildVTSession: return "rebuildVTSession"
         case .reopenDatalink: return "reopenDatalink"

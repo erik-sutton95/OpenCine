@@ -345,6 +345,7 @@ private struct ChaosExperiment {
             if let lastEnable, now - lastEnable < 5_000 { fail("enable_storm") }
             lastEnable = now
             name = "enable"
+        case .requestKeyframe: name = "keyframe"
         case .rebuildVTSession: name = "decoder"
         case .reopenDatalink: name = "endpoint"
         case .fullSessionRejoin: name = "session"

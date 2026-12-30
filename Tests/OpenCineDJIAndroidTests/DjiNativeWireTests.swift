@@ -506,6 +506,36 @@ struct MulticamWireTests {
         #expect(decide("nope", "{}") == "")
     }
 
+    @Test func aLossAsksForAKeyframeWhereTheShellCanTakeOne() {
+        let loss = #"""
+            {"now":100,"lastDecodedFrameAge":0.2,"lastVideoPacketAge":0.01,"lastAccessUnitAge":0.01,"lastStatusAge":0.01,"flowHealthy":true,"pathReady":true,"hasFormat":true,"decoderFailed":false,"live":true,"sawPicture":true,"lastDecoderOutputAge":0.2,"decoderOutputExpected":true,"referenceRecoveryNeeded":true,"secondsSinceLastEnable":60,"secondsSinceLastIrap":59.5
+            """#
+        #expect(
+            DjiNativeWire.feedWatchdogAction(snapshotJSON: loss + #","keyframeFirst":true}"#)
+                == "requestKeyframe")
+        #expect(DjiNativeWire.feedWatchdogAction(snapshotJSON: loss + "}") == "rebuildVTSession")
+    }
+
+    @Test func packetCountsReachTheDiagnosticsLineOncePerWindow() {
+        func packet(_ sequence: UInt16) -> [UInt8] {
+            var bytes = [UInt8](repeating: 0, count: 20)
+            bytes[4] = UInt8(sequence & 255)
+            bytes[5] = UInt8(sequence >> 8)
+            bytes[6] = 2
+            return bytes + [0, 0, 1, 255, 5, 0, 0, 0] + [UInt8](repeating: 0, count: 8)
+                + [0, 0, 1, 0x65, 0xAA]
+        }
+        let box = HevcDepacketizerBox()
+        #expect(box.depacketizer.feed(packet(80)) != nil)
+        #expect(box.takeSequencing() == nil, "nothing to report")
+        #expect(box.depacketizer.feed(packet(96)) != nil)
+        #expect(
+            box.takeSequencing() == "pktLost=1 pktReordered=0 pktLate=0 pktDup=0 pktJump=0")
+        #expect(box.takeSequencing() == nil)
+        box.reset()
+        #expect(box.takeSequencing() == nil)
+    }
+
     @Test func multiviewRecoveryHandleRunsBoundedLadder() {
         let handle = DjiNativeWire.multiviewRecoveryCreate()
         defer { DjiNativeWire.multiviewRecoveryDestroy(handle: handle) }
