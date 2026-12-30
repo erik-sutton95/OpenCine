@@ -846,6 +846,7 @@ class DatalinkDriver(
         }
     }
 
+    @Volatile private var closeLeavesPlayback = false
     private val closeSequence = DatalinkCloseSequence(
         closed = closed,
         fence = {
@@ -871,7 +872,7 @@ class DatalinkDriver(
             onStatusFrame = null
             mediaIngress.capture()?.let(mediaIngress::retire)
         },
-        // This is the sole send admitted after closed=true. The executor is shut
+        // These are the only sends admitted after closed=true. The executor is shut
         // down only by this queued task, after its best-effort STOP has run.
         enqueue = { action -> sendExecutor.execute(action) },
         stop = {
@@ -882,6 +883,9 @@ class DatalinkDriver(
                     CameraCommands.zoomStop(), CameraCommands.FLAG_REQUEST, CameraCommands.RX_CAMERA, CameraCommands.SENDER_APP)
                 if (closeNeedsStickRest) synchronized(sendLock) {
                     sendGimbalStickLocked(CameraCommands.GIMBAL_STICK_CENTER, CameraCommands.GIMBAL_STICK_CENTER)
+                }
+                if (closeLeavesPlayback) {
+                    val _ = sendCommandLocked(DjiNative.CMD_EXIT_PLAYBACK, null)
                 }
             }
         },
@@ -899,7 +903,12 @@ class DatalinkDriver(
 
     internal val commandOwner = DjiCommandOwner()
 
-    fun close() {
+    /**
+     * [leavingPlayback] also asks the camera to leave playback, as the last send on this link: a
+     * command queued before close is dropped by the closed gate.
+     */
+    fun close(leavingPlayback: Boolean = false) {
+        if (leavingPlayback) closeLeavesPlayback = true
         commandOwner.retire()
         closeSequence.close()
     }

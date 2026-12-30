@@ -1020,7 +1020,14 @@ class PocketCameraSession(
         inflight.clear()
         inflightPending.clear()
         commandTimeoutsAt.clear()
-        disposeDatalink()
+        // A camera left in playback would refuse live view to the next session, on any phone.
+        disposeDatalink(
+            leavingPlayback = MediaLiveResume.exitsBeforeDisconnect(
+                browsing = isBrowsingMedia,
+                inPlayback = _status.value.inPlayback,
+                recording = _status.value.isRecording,
+            ),
+        )
         ble.disconnect()
         decoder.reset()
         videoHistory.reset()
@@ -2839,7 +2846,7 @@ class PocketCameraSession(
     }
 
     /** Drop the live UDP session so the next connect cannot inherit a half-closed driver. */
-    private fun disposeDatalink() {
+    private fun disposeDatalink(leavingPlayback: Boolean = false) {
         cancelProgrammedMove()
         val link = datalink
         datalink = null
@@ -2847,7 +2854,7 @@ class PocketCameraSession(
         if (link == null) return
         link.onAccessUnit = null
         link.onStatusFrame = null
-        link.close()
+        link.close(leavingPlayback)
     }
 
     private fun stopLivePipeline(preserveDecoder: Boolean, preserveSoftAP: Boolean = false) {
