@@ -924,6 +924,7 @@ func MonitorTransferRates.record(_: Key, totalBytes: Swift.UInt64)<Key where Key
 func MonitorTransferRates.retain(_: Swift.Set<Key>)<Key where Key : Swift.Hashable, Key : Swift.Sendable> -> ()
 func MultiviewCoordinator.add(_: MultiviewCoordinator<Link>.Camera, slot: Swift.Int, experimental: Swift.Bool)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> async -> ()
 func MultiviewCoordinator.cameraName(slot: Swift.Int)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> Swift.String?
+func MultiviewCoordinator.checkPicture(slot: Swift.Int)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.closeEditors()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.closeLiveView()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> ()
 func MultiviewCoordinator.closeStage()<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> async -> Swift.Bool
@@ -1895,6 +1896,7 @@ static func MonitorTimecodeFormat.widthTemplate(_: Swift.String) -> Swift.String
 static func MonitorVoiceCopy.unavailable(_: Swift.String) -> Swift.String
 static func MultiviewCoordinator.needsDiscovery(running: Swift.Bool, applicationActive: Swift.Bool, hasEmptySlot: Swift.Bool, connecting: Swift.Bool)<Link where Link : OpenCineCore.MultiviewMemberLink, Link.Camera : Swift.Sendable> -> Swift.Bool
 static func MultiviewCopy.finding(attempt: Swift.Int, of: Swift.Int) -> Swift.String
+static func MultiviewCopy.finding(secondsLeft: Swift.Int) -> Swift.String
 static func MultiviewCopy.lastCamerasFound(_: Swift.Int) -> Swift.String
 static func MultiviewCopy.pickerFooter(network: Swift.String, commissioned: Swift.Bool, asksApproval: Swift.Bool) -> Swift.String
 static func MultiviewRecordConfirmation.wait(start: Swift.Bool, sentAt: Foundation.Date, window: Swift.Duration, clock: OpenCineCore.HostClock, current: () -> Swift.Bool, reply: () -> Swift.Bool?, report: () -> OpenCineCore.MultiviewRecordReport?, acknowledged: () -> Swift.Void) -> MultiviewRecordConfirmation.Outcome
@@ -3067,6 +3069,7 @@ var MultiviewCoordinator.lastCamerasFound: Swift.Int
 var MultiviewCoordinator.lutOn: Swift.Bool
 var MultiviewCoordinator.memberSlots: [Swift.Int]
 var MultiviewCoordinator.networkConfigured: Swift.Bool
+var MultiviewCoordinator.networkNotes: [OpenCineCore.CameraNetworkNote]
 var MultiviewCoordinator.networkRestore: MultiviewNetworkRestore
 var MultiviewCoordinator.networkSetupError: Swift.String?
 var MultiviewCoordinator.offersExperimentalJoin: Swift.Bool
@@ -3107,6 +3110,7 @@ var MultiviewMember.recordingAvailable: Swift.Bool
 var MultiviewMember.recordingBusy: Swift.Bool
 var MultiviewMember.recordingNote: Swift.String?
 var MultiviewMember.recovering: Swift.Bool
+var MultiviewMember.restoring: Swift.Bool
 var MultiviewMember.status: Swift.String
 var MultiviewNetworkRestore.closeQuestion: Swift.String
 var MultiviewNetworkRestore.closingProgress: Swift.String

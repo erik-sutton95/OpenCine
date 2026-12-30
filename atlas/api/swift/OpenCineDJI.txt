@@ -105,12 +105,17 @@ case MultiviewFailure.unavailable
 case StationJoin.Failure.hotspotUnavailable
 case StationJoin.Failure.joinRejected
 case StationJoin.Failure.joinSilent
+case StationJoin.Failure.refusedNetwork(Swift.String)
 case StationJoin.Failure.rejected
 case StationJoin.Failure.roleRefused
 case StationJoin.Failure.roleStarting
 case StationJoin.Failure.unsupportedRole
 case StationJoin.Outcome.joined
 case StationJoin.Outcome.verified
+case StrayPlaybackExit.Step.clear
+case StrayPlaybackExit.Step.enableLiveView
+case StrayPlaybackExit.Step.exhausted
+case StrayPlaybackExit.Step.exitPlayback
 case TrackingPoll.idle
 case TrackingPoll.locked(OpenCineCameraVocabulary.TrackingBox?)
 class DJICameraSessionAdapter: CameraSession, Sendable
@@ -126,6 +131,7 @@ enum BlePeerPolicy
 enum CamCapIsoAutoMax
 enum CameraBrand: Equatable, Hashable, Sendable
 enum CameraConnectionSetup: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum CameraLinkRetry
 enum CameraParam: Equatable, Hashable, RawRepresentable, Sendable
 enum CameraReply: Equatable, Sendable
 enum CameraSetMailbox.Ack: Equatable, Hashable, Sendable
@@ -178,8 +184,10 @@ enum MulticamSupport
 enum MulticamWiFiScan
 enum MultiviewFailure: Equatable, Error, LocalizedError, Sendable
 enum MultiviewPairing
+enum StationIdentity
 enum StationJoin.Failure: Equatable, Error, Hashable, LocalizedError, Sendable
 enum StationJoin.Outcome: Equatable, Hashable, Sendable
+enum StrayPlaybackExit.Step: Equatable, Hashable, Sendable
 enum SubscribePush
 enum TrackingPoll: Equatable, Sendable
 extension OpenCineCameraVocabulary.ApertureStrategy
@@ -342,7 +350,9 @@ func GimbalProgramZoom.observe(_: Duml.Frame, at: Foundation.TimeInterval) -> ()
 func GimbalProgramZoom.resetDispatch() -> ()
 func GimbalStickMapping.applyAttitude(_: [Swift.UInt8]) -> ()
 func GimbalWaypoint.clamped() -> OpenCineMotion.GimbalWaypoint
+func HevcDepacketizer.Sequencing.summary(since: HevcDepacketizer.Sequencing) -> Swift.String
 func HevcDepacketizer.feed(_: [Swift.UInt8]) -> [Swift.UInt8]?
+func HevcDepacketizer.next() -> [Swift.UInt8]?
 func HevcDepacketizer.reset() -> ()
 func LevelReading.ingest(_: [Swift.UInt8], now: Foundation.TimeInterval) -> ()
 func MediaChunkAssembler.assembled(counter: Swift.UInt8) -> [Swift.UInt8]
@@ -360,6 +370,9 @@ func MultiviewRecovery.beginRejoin() -> Swift.Bool
 func MultiviewRecovery.fail() -> ()
 func ShootingMode.wireByte(for: OpenCineCameraVocabulary.CameraModel?) -> Swift.UInt8
 func StationJoin.run(isolation: (any _Concurrency.Actor)?, identity: [Swift.UInt8], exchange: (Duml.Frame, Foundation.TimeInterval) async throws -> Duml.Frame, send: (Duml.Frame) -> Swift.Void, next: () -> Swift.UInt16, status: (Swift.String) -> Swift.Void, hotspotReady: () -> Swift.Bool, verifyOnNetwork: () async throws -> Swift.Bool, log: (Swift.String) -> Swift.Void, sleep: ((Foundation.TimeInterval) async throws -> Swift.Void)?) async throws -> StationJoin.Outcome
+func StationWiFiSupport.joinRefusal(camera: Swift.String) -> Swift.String
+func StationWiFiSupport.note(camera: Swift.String) -> OpenCineCore.CameraNetworkNote
+func StrayPlaybackExit.step(inPlayback: Swift.Bool?) -> StrayPlaybackExit.Step
 func VideoFormat.setPayload(shootingMode: OpenCineCameraVocabulary.ShootingMode?) -> [Swift.UInt8]
 func restoreCameraWiFiWithRetry(isolation: (any _Concurrency.Actor)?, waitBetween: () async -> Swift.Void, attempt: () async throws -> Swift.Bool) async -> Swift.Bool
 init CameraAudioAdjustment(raw: Swift.UInt8)
@@ -394,6 +407,7 @@ init GimbalProgramZoom(program: OpenCineMotion.GimbalProgram, model: OpenCineCam
 init GimbalStick.AttitudeLayout(_: [Swift.UInt8])
 init HeadTrackNative()
 init HevcDepacketizer()
+init HevcDepacketizer.Sequencing()
 init MediaBrowsePolicy(listNewestPage: Swift.Bool, listOlderPages: Swift.Bool, keepBrowsing: Swift.Bool)
 init MediaChunkAssembler()
 init MediaPageSliceInfo(declared: Swift.Int, records: Swift.Int, endMarker: Swift.Bool, ended: Swift.Bool)
@@ -401,6 +415,8 @@ init MediaPageStep(fresh: [OpenCineCameraVocabulary.MediaFile], sdCursor: Swift.
 init MonitorAudioMeterLevels(segments: Swift.Int, currentRight: Swift.Int, peakLeft: Swift.Int, peakRight: Swift.Int)
 init MultiviewRecovery()
 init StationJoin(model: OpenCineCameraVocabulary.CameraModel, ssid: Swift.String, password: Swift.String, hotspot: Swift.Bool)
+init StationWiFiSupport(fiveGHzChannels: [Swift.ClosedRange<Swift.Int>], sixGHz: Swift.Bool, wpa3: Swift.Bool?)
+init StrayPlaybackExit()
 let BleAdvert.Decoded.modelId: Swift.Int?
 let BleAdvert.Decoded.newFormat: Swift.Bool
 let BleAdvert.Decoded.rawProductType: Swift.Int?
@@ -446,6 +462,8 @@ static func CameraBodyFamily.ofSSID(_: Swift.String) -> OpenCineCameraVocabulary
 static func CameraBodyFamily.resolve(modelId: Swift.Int?, name: Swift.String?) -> OpenCineCameraVocabulary.CameraBodyFamily
 static func CameraBodyFamily.ssidConflictsWithBody(ssid: Swift.String, modelId: Swift.Int?, advertisedName: Swift.String) -> Swift.Bool
 static func CameraBrand.of(address: Swift.String?, name: Swift.String?, djiCid: Swift.Bool) -> CameraBrand
+static func CameraLinkRetry.progress(retry: Swift.Int, deferred: Swift.Bool) -> Swift.String
+static func CameraLinkRetry.run(isolation: (any _Concurrency.Actor)?, retries: (any Swift.Error) throws -> Swift.Bool, wait: (Swift.Int, any Swift.Error) async throws -> Swift.Void, attempt: () async throws -> Value)<Value> throws -> Value
 static func CameraModel.resolve(modelId: Swift.Int?, name: Swift.String?, brand: CameraBrand) -> OpenCineCameraVocabulary.CameraModel
 static func CameraParam.isSelfieFlipGetReply(set: Swift.UInt8, cmd: Swift.UInt8, payload: [Swift.UInt8]) -> Swift.Bool
 static func CameraParam.parseBlobReply(_: [Swift.UInt8]) -> (pid: Swift.UInt16, value: [Swift.UInt8])?
@@ -652,6 +670,7 @@ static func MediaListCommand.stepPagination(sdCursor: Swift.UInt32, internalCurs
 static func MediaListCommand.storeHasOlderPage(sliceSize: Swift.Int, cursorMoved: Swift.Bool, info: MediaPageSliceInfo?) -> Swift.Bool
 static func MediaListCommand.storeSlice(_: [OpenCineCameraVocabulary.MediaFile], store: Swift.Int) -> [OpenCineCameraVocabulary.MediaFile]
 static func MediaLiveResume.action(attempt: Swift.Int, inPlayback: Swift.Bool, exitAcknowledged: Swift.Bool, pictureFresh: Swift.Bool, enableSent: Swift.Bool, deadlineExpired: Swift.Bool, keyframeResendDue: Swift.Bool) -> MediaLiveResume.Action
+static func MediaLiveResume.exitsBeforeDisconnect(browsing: Swift.Bool, inPlayback: Swift.Bool, recording: Swift.Bool) -> Swift.Bool
 static func MediaLiveResume.isCurrentPictureOwner(generation: Swift.Int, currentGeneration: Swift.Int, browsing: Swift.Bool) -> Swift.Bool
 static func MediaLiveResume.strayPlaybackAction(browsing: Swift.Bool, inPlayback: Swift.Bool) -> MediaLiveResume.Action?
 static func MediaManifest.decode(_: Foundation.Data) -> [OpenCineCameraVocabulary.MediaFile]
@@ -683,6 +702,7 @@ static func MultiviewPairing.acceptsReply(_: Duml.Frame, sequence: Swift.UInt16)
 static func OfficialDJILUT.auto(colorMode: OpenCineCameraVocabulary.ColorMode?, family: OpenCineCameraVocabulary.CameraBodyFamily, cameraName: Swift.String?) -> OpenCineCameraVocabulary.OfficialDJILUT?
 static func OfficialDJILUT.dLogM(cameraName: Swift.String?) -> OpenCineCameraVocabulary.OfficialDJILUT
 static func ShootingMode.photoWireByte(for: OpenCineCameraVocabulary.CameraModel?) -> Swift.UInt8
+static func StationIdentity.read(isolation: (any _Concurrency.Actor)?, next: () -> Swift.UInt16, exchange: (Duml.Frame, Foundation.TimeInterval) async throws -> Duml.Frame, pause: (Swift.Duration) async throws -> Swift.Void, log: (Swift.String) -> Swift.Void) throws -> [Swift.UInt8]
 static func SubscribePush.pack(name: Swift.String, value: [Swift.UInt8], idx: Swift.UInt32) -> [Swift.UInt8]
 static func SubscribePush.parse(_: [Swift.UInt8]) -> (name: Swift.String, value: [Swift.UInt8])?
 static func TrackingBox.parseLivePush(_: [Swift.UInt8]) -> OpenCineCameraVocabulary.TrackingBox?
@@ -713,6 +733,8 @@ static let CamCapIsoAutoMax.subscribeKey: Swift.String
 static let CamCapShutter.subscribeKey: Swift.String
 static let CamCapVideoFormat.subscribeKey: Swift.String
 static let CameraBrand.xtraOUI: Swift.String
+static let CameraLinkRetry.attempts: Swift.Int
+static let CameraLinkRetry.pause: Swift.Duration
 static let CameraModel.byId: [Swift.Int : OpenCineCameraVocabulary.CameraModel]
 static let CameraModel.default: OpenCineCameraVocabulary.CameraModel
 static let CameraPathRecovery.reassociationGrace: Foundation.TimeInterval
@@ -768,7 +790,9 @@ static let MediaListCommand.newestSD: Swift.UInt32
 static let MediaListCommand.pageSize: Swift.Int
 static let MediaListCommand.sdCounter: Swift.UInt8
 static let MediaListCommand.triggerPayload: [Swift.UInt8]
+static let MediaLiveResume.leavingPlaybackText: Swift.String
 static let MediaLiveResume.maxExitAttempts: Swift.Int
+static let MediaLiveResume.stillInPlaybackText: Swift.String
 static let MediaManifest.photoExtensions: Swift.Set<Swift.String>
 static let MediaManifest.videoExtensions: Swift.Set<Swift.String>
 static let MotionCapabilities.pocketGimbal: OpenCineMotion.MotionCapabilities
@@ -803,6 +827,7 @@ struct GimbalParamPoll: Sendable
 struct GimbalPrepRestore.Restore: Equatable, Sendable
 struct GimbalPrepRestore: Equatable, Sendable
 struct GimbalProgramZoom: Sendable
+struct HevcDepacketizer.Sequencing: Equatable, Sendable
 struct HevcDepacketizer: Sendable
 struct MediaBrowsePolicy: Equatable, Sendable
 struct MediaChunkAssembler: Sendable
@@ -810,6 +835,8 @@ struct MediaPageSliceInfo: Equatable, Sendable
 struct MediaPageStep: Equatable, Sendable
 struct MultiviewRecovery
 struct StationJoin
+struct StationWiFiSupport: Equatable, Sendable
+struct StrayPlaybackExit: Equatable, Sendable
 typealias AudioDspAt2 = OpenCineCameraVocabulary.CameraAudioAdjustment
 typealias DJICameraSessionID = OpenCineCore.CameraSessionID
 typealias DJIConnectionRoute = OpenCineCore.RouteKind
@@ -828,6 +855,7 @@ var CameraModel.motion: OpenCineMotion.MotionCapabilities?
 var CameraModel.needsFirstPictureFormatPoke: Swift.Bool
 var CameraModel.pairingToken: Swift.String
 var CameraModel.sendsLiveViewPrepare: Swift.Bool
+var CameraModel.stationWiFi: StationWiFiSupport?
 var CameraModel.usesCapturedLiveEnable: Swift.Bool
 var CameraModel.usesNanoLiveViewGate: Swift.Bool
 var CameraReply.isSuccess: Swift.Bool
@@ -910,7 +938,13 @@ var GimbalProgramZoom.hasSentTarget: Swift.Bool
 var GimbalProgramZoom.liveZoom: Swift.Double?
 var GimbalProgramZoom.usesHighRateTargets: Swift.Bool
 var GimbalStick.AttitudeLayout.nativePitch: GimbalNativePitchWire
+var HevcDepacketizer.Sequencing.duplicate: Swift.Int
+var HevcDepacketizer.Sequencing.jumps: Swift.Int
+var HevcDepacketizer.Sequencing.late: Swift.Int
+var HevcDepacketizer.Sequencing.lost: Swift.Int
+var HevcDepacketizer.Sequencing.reordered: Swift.Int
 var HevcDepacketizer.droppedIncomplete: Swift.Int
+var HevcDepacketizer.sequencing: HevcDepacketizer.Sequencing
 var MediaBrowsePolicy.keepBrowsing: Swift.Bool
 var MediaBrowsePolicy.listNewestPage: Swift.Bool
 var MediaBrowsePolicy.listOlderPages: Swift.Bool
@@ -944,6 +978,9 @@ var StationJoin.model: OpenCineCameraVocabulary.CameraModel
 var StationJoin.password: Swift.String
 var StationJoin.probeExistingStation: Swift.Bool
 var StationJoin.ssid: Swift.String
+var StationWiFiSupport.fiveGHzChannels: [Swift.ClosedRange<Swift.Int>]
+var StationWiFiSupport.sixGHz: Swift.Bool
+var StationWiFiSupport.wpa3: Swift.Bool?
 var VideoFormat.setPayload: [Swift.UInt8]
 var VideoResolution.pocket3ZoomMax: Swift.Double?
 var WhiteBalance.setPayload: [Swift.UInt8]

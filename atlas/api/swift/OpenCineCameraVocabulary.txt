@@ -131,6 +131,7 @@ case FeedWatchdog.Action.fullSessionRejoin
 case FeedWatchdog.Action.none
 case FeedWatchdog.Action.rebuildVTSession
 case FeedWatchdog.Action.reopenDatalink
+case FeedWatchdog.Action.requestKeyframe
 case FeedWatchdog.Action.resendLiveViewEnable
 case FeedWatchdog.DecoderRepairStep.deadline
 case FeedWatchdog.DecoderRepairStep.rebuildEndpoint
@@ -156,6 +157,7 @@ case FeedWatchdog.Stage.fullRejoin
 case FeedWatchdog.Stage.idle
 case FeedWatchdog.Stage.rebuildVT
 case FeedWatchdog.Stage.reopenDatalink
+case FeedWatchdog.Stage.requestKeyframe
 case FeedWatchdog.Stage.resendEnable
 case FocusMode.continuous
 case FocusMode.single
@@ -625,7 +627,7 @@ init FaceDetectResult(faces: [FaceHit], hold: FaceHit?)
 init FaceHit(box: TrackingBox, confidence: Swift.Double, structured: Swift.Bool)
 init FeedDoubleTapTrack()
 init FeedWatchdog()
-init FeedWatchdog.Snapshot(now: Foundation.TimeInterval, lastDecodedFrameAge: Foundation.TimeInterval?, lastVideoPacketAge: Foundation.TimeInterval?, lastAccessUnitAge: Foundation.TimeInterval?, lastStatusAge: Foundation.TimeInterval?, flowHealthy: Swift.Bool, pathReady: Swift.Bool, hasFormat: Swift.Bool, decoderFailed: Swift.Bool, live: Swift.Bool, sawPicture: Swift.Bool, tcpPokeReady: Swift.Bool, displayedImageRemoved: Swift.Bool, lastBleNotifyAge: Foundation.TimeInterval?, secondsSinceLastRebuild: Foundation.TimeInterval?, hadVideo: Swift.Bool, secondsSinceLastEnable: Foundation.TimeInterval?, secondsSinceFocusTrackSet: Foundation.TimeInterval?, secondsSinceZoomSet: Foundation.TimeInterval?, zoomPinchActive: Swift.Bool, secondsSinceGimbalThrow: Foundation.TimeInterval?, gimbalStickHeld: Swift.Bool, secondsSinceCameraSet: Foundation.TimeInterval?, lastDecoderOutputAge: Foundation.TimeInterval?, decoderOutputExpected: Swift.Bool, referenceRecoveryNeeded: Swift.Bool, secondsSinceLastIrap: Foundation.TimeInterval?, repairReady: Swift.Bool)
+init FeedWatchdog.Snapshot(now: Foundation.TimeInterval, lastDecodedFrameAge: Foundation.TimeInterval?, lastVideoPacketAge: Foundation.TimeInterval?, lastAccessUnitAge: Foundation.TimeInterval?, lastStatusAge: Foundation.TimeInterval?, flowHealthy: Swift.Bool, pathReady: Swift.Bool, hasFormat: Swift.Bool, decoderFailed: Swift.Bool, live: Swift.Bool, sawPicture: Swift.Bool, tcpPokeReady: Swift.Bool, displayedImageRemoved: Swift.Bool, lastBleNotifyAge: Foundation.TimeInterval?, secondsSinceLastRebuild: Foundation.TimeInterval?, hadVideo: Swift.Bool, secondsSinceLastEnable: Foundation.TimeInterval?, secondsSinceFocusTrackSet: Foundation.TimeInterval?, secondsSinceZoomSet: Foundation.TimeInterval?, zoomPinchActive: Swift.Bool, secondsSinceGimbalThrow: Foundation.TimeInterval?, gimbalStickHeld: Swift.Bool, secondsSinceCameraSet: Foundation.TimeInterval?, lastDecoderOutputAge: Foundation.TimeInterval?, decoderOutputExpected: Swift.Bool, referenceRecoveryNeeded: Swift.Bool, secondsSinceLastIrap: Foundation.TimeInterval?, repairReady: Swift.Bool, keyframeFirst: Swift.Bool)
 init GimbalLimitWatch()
 init GimbalLimitWatch.Contact(rawValue: Swift.Int)
 init GimbalParamState(tiltLock: GimbalTiltLock, speed: GimbalSpeed?)
@@ -1128,6 +1130,7 @@ static let FeedWatchdog.escalateAfter: Foundation.TimeInterval
 static let FeedWatchdog.keyframeRequestLimit: Swift.Int
 static let FeedWatchdog.keyframeResendInterval: Foundation.TimeInterval
 static let FeedWatchdog.maxHeldRepairCycles: Swift.Int
+static let FeedWatchdog.minimumKeyframeInterval: Foundation.TimeInterval
 static let FeedWatchdog.rebuildBackoff: Foundation.TimeInterval
 static let FeedWatchdog.stallThreshold: Foundation.TimeInterval
 static let FocusResetPolicy.offCenterThreshold: Swift.Double
@@ -1517,6 +1520,7 @@ var FeedWatchdog.Snapshot.flowHealthy: Swift.Bool
 var FeedWatchdog.Snapshot.gimbalStickHeld: Swift.Bool
 var FeedWatchdog.Snapshot.hadVideo: Swift.Bool
 var FeedWatchdog.Snapshot.hasFormat: Swift.Bool
+var FeedWatchdog.Snapshot.keyframeFirst: Swift.Bool
 var FeedWatchdog.Snapshot.lastAccessUnitAge: Foundation.TimeInterval?
 var FeedWatchdog.Snapshot.lastBleNotifyAge: Foundation.TimeInterval?
 var FeedWatchdog.Snapshot.lastDecodedFrameAge: Foundation.TimeInterval?

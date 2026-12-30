@@ -370,6 +370,7 @@ func MonitorEntryDescriptor.validate() throws -> ()
 func MultiviewAutoLUT.caption(enabled: Swift.Bool, conversionLoaded: Swift.Bool) -> Swift.String
 func MultiviewCameraPolicy.hasPreview(_: Camera)<Camera> -> Swift.Bool
 func MultiviewCameraPolicy.hostKey(_: Swift.String)<Camera> -> Swift.String
+func MultiviewCameraPolicy.networkNote(_: Camera)<Camera> -> CameraNetworkNote?
 func MultiviewCameraPolicy.qualification(_: Camera, experimental: Swift.Bool)<Camera> -> MulticamQualification
 func MultiviewCameraPolicy.seenNearby(_: Camera)<Camera> -> Swift.Bool
 func MultiviewMemberLink.close() -> ()
@@ -411,6 +412,7 @@ init CameraHotspotJoinRefusal(code: Swift.Int, network: Swift.String)
 init CameraHotspotJoinRefusal(error: Foundation.NSError, network: Swift.String)
 init CameraHotspotJoinRefusal(reason: CameraHotspotJoinRefusal.Reason, network: Swift.String, rawCode: Swift.Int?)
 init CameraHotspotOperations(apply: (CameraHotspotConfiguration) async throws -> Swift.Void, remove: (Swift.String) -> Swift.Void)
+init CameraNetworkNote(title: Swift.String, detail: Swift.String)
 init CameraNetworkPermissionObservation()
 init CameraProfile(id: Swift.String, title: Swift.String, routes: Swift.Set<RouteKind>, addableRoutes: Swift.Set<RouteKind>)
 init CameraRecordingFormat(dimensions: CameraRecordingFormat.Dimensions?, frameRate: Rational?, profile: Swift.String?, codec: Swift.String?)
@@ -458,7 +460,7 @@ init MonitorLayoutCapabilities(_: CapabilitySnapshot, base: MonitorLayoutCapabil
 init MonitorLayoutCapabilities(gimbal: Swift.Bool, zoom: Swift.Bool, focus: Swift.Bool, iris: Swift.Bool, audio: Swift.Bool, headTracking: Swift.Bool, clipDelete: Swift.Bool, clipStar: Swift.Bool, requiresInternetHop: Swift.Bool, timecode: Swift.Bool)
 init MonotonicInstant(_: Swift.Duration)
 init MultiviewAutoLUT(colorMode: Swift.String?, conversion: Swift.String?)
-init MultiviewCameraPolicy(discoversByProbe: Swift.Bool, hostKey: ((Swift.String) -> Swift.String)?, qualification: (Camera, Swift.Bool) -> MulticamQualification, hasPreview: (Camera) -> Swift.Bool, seenNearby: ((Camera) -> Swift.Bool)?)<Camera>
+init MultiviewCameraPolicy(discoversByProbe: Swift.Bool, hostKey: ((Swift.String) -> Swift.String)?, qualification: (Camera, Swift.Bool) -> MulticamQualification, hasPreview: (Camera) -> Swift.Bool, seenNearby: ((Camera) -> Swift.Bool)?, networkNote: ((Camera) -> CameraNetworkNote?)?)<Camera>
 init MultiviewRecordReport(recording: Swift.Bool, receivedAt: Foundation.Date)
 init MultiviewRepairContext(pathReady: Swift.Bool, running: (() -> Swift.Bool)?, applicationActive: (() -> Swift.Bool)?, foregroundUnchanged: (() -> Swift.Bool)?, pathAvailable: (() -> Swift.Bool)?, beginAttempt: (() -> Swift.Bool)?, observeHealth: ((Swift.Bool) -> Swift.Void)?, bluetoothTurn: (() async -> (() -> Swift.Void)?)?)
 init NearbyCamera(id: Swift.String, savedID: Swift.String?, name: Swift.String, model: Swift.String, routes: Swift.Set<RouteKind>, signalBars: Swift.Int?, availability: Availability, routeKey: Swift.String?)
@@ -581,6 +583,7 @@ struct CameraHotspotConfiguration: Sendable
 struct CameraHotspotHost: Sendable
 struct CameraHotspotJoinRefusal: CustomNSError, Equatable, Error, Hashable, LocalizedError, Sendable
 struct CameraHotspotOperations: Sendable
+struct CameraNetworkNote: Equatable, Hashable, Sendable
 struct CameraNetworkPermissionObservation: Sendable
 struct CameraProfile: Equatable, Hashable, Sendable
 struct CameraRecordingFormat.Dimensions: Decodable, Encodable, Equatable, Hashable, Sendable
@@ -687,6 +690,8 @@ var CameraIntegration.discoveryModes: Swift.Set<DiscoveryMode>
 var CameraIntegration.discoveryRunning: _Concurrency.AsyncStream<Swift.Bool>
 var CameraIntegration.id: IntegrationID
 var CameraIntegration.profiles: [CameraProfile]
+var CameraNetworkNote.detail: Swift.String
+var CameraNetworkNote.title: Swift.String
 var CameraNetworkPermissionObservation.state: CameraNetworkPermissionState
 var CameraProfile.addableRoutes: Swift.Set<RouteKind>
 var CameraProfile.id: Swift.String

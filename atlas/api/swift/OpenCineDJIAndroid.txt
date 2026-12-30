@@ -74,6 +74,8 @@ case DjiNativeWire.CommandKind.tapFocusPrepare
 class HevcDepacketizerBox: Sendable
 enum DjiNativeWire
 enum DjiNativeWire.CommandKind: Equatable, Hashable, RawRepresentable
+func HevcDepacketizerBox.reset() -> ()
+func HevcDepacketizerBox.takeSequencing() -> Swift.String?
 init HevcDepacketizerBox()
 static func DjiNativeWire.camFovChipWrite(currentFactor: Swift.Double) -> Swift.String
 static func DjiNativeWire.cameraModelJSON(modelId: Swift.Int?, name: Swift.String?, address: Swift.String?, djiCid: Swift.Bool) -> Swift.String
