@@ -69,6 +69,19 @@ public enum MonitorMediaGalleryCopy {
         if activeFilterCount > 0 { return filterEmpty }
         return sourceAvailable ? tab : disconnectedEmptyCache
     }
+    /// The page's standing notice while the camera does not hand out its files on this connection.
+    /// `device` is "this iPhone"; a computer cannot join a camera's Wi-Fi, so it is not told to.
+    public static func filesHeldNotice(device: String, computer: Bool = false) -> String {
+        (computer ? "This camera does not share its clips on this network. "
+            : "Clips play, download and share on the camera’s own Wi-Fi. ")
+            + "You can still browse here and open clips already on \(device)."
+    }
+    /// The same reason, given at once when the operator taps a clip that is only on the camera.
+    public static func filesHeldClip(computer: Bool = false) -> String {
+        computer ? "This clip is still on the camera, which does not share its clips on this network."
+            : "This clip is still on the camera. It plays on the camera’s own Wi-Fi."
+    }
+    public static let useCameraWiFi = "Use Camera Wi-Fi"
     public static let proxyTag = "Proxy"
     public static let proxyHelp = "720p preview. Connect the camera to share the original."
 }

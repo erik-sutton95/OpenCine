@@ -29,10 +29,10 @@ open class ShareUIFlowTests: SharedAppUITestCase {
         let destination = app.buttons["monitor.share.destination.nativeShare"]
         XCTAssertTrue(destination.waitForExistence(timeout: 5))
         XCTAssertTrue(destination.isEnabled, "The review clip must use the real local cache seam")
+        XCTAssertTrue(destination.isSelected, "Share is ready without another choice")
         XCTAssertFalse(
             app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "on-camera clip"))
                 .firstMatch.exists)
-        destination.tap()
         let summary = app.staticTexts["monitor.share.summary"]
         XCTAssertTrue(summary.waitForExistence(timeout: 5))
         XCTAssertTrue(summary.label.contains("1 clip"))
@@ -44,7 +44,12 @@ open class ShareUIFlowTests: SharedAppUITestCase {
         capture("share-options-cached-portrait")
 
         let scroll = app.scrollViews["monitor.share.optionsScroll"]
+        let details = app.buttons["monitor.share.details"]
         let mp4 = app.buttons["MP4"]
+        XCTAssertFalse(mp4.exists, "The file's own settings stay closed until they are asked for")
+        for _ in 0..<5 where !details.isHittable && scroll.exists { scroll.swipeUp() }
+        details.tap()
+        XCTAssertTrue(mp4.waitForExistence(timeout: 5))
         for _ in 0..<5 where !mp4.isHittable && scroll.exists { scroll.swipeUp() }
         XCTAssertTrue(mp4.isHittable)
         mp4.tap()
@@ -61,7 +66,7 @@ open class ShareUIFlowTests: SharedAppUITestCase {
         XCTAssertTrue(mp4.isSelected)
         XCTAssertFalse(app.buttons["MOV"].isSelected)
         for text in [
-            "MOV preserves quality; MP4 is more widely compatible.",
+            "MP4 opens in more apps; the picture is the same in both.",
             "Filename, capture date, and size (best-effort JSON sidecar).",
         ] {
             let help = app.staticTexts[text]
@@ -86,19 +91,19 @@ open class ShareUIFlowTests: SharedAppUITestCase {
         expectation(for: settled, evaluatedWith: app)
         waitForExpectations(timeout: 10)
         XCTAssertTrue(close.isHittable)
-        XCTAssertTrue(app.buttons["monitor.share.back"].isHittable)
         XCTAssertTrue(begin.isHittable)
         XCTAssertEqual(summary.label, summaryBeforeRotation)
         XCTAssertTrue(mp4.isSelected, "The typed format choice must survive rotation")
         XCTAssertFalse(app.buttons["MOV"].isSelected)
         capture("share-options-cached-landscape")
 
-        app.buttons["monitor.share.back"].tap()
-        XCTAssertTrue(destination.waitForExistence(timeout: 5))
-        XCTAssertTrue(destination.isEnabled)
+        let photos = app.buttons["monitor.share.destination.saveToPhotos"]
+        for _ in 0..<5 where !photos.isHittable && scroll.exists { scroll.swipeDown() }
+        photos.tap()
+        XCTAssertEqual(begin.label, "Save to Photos")
         destination.tap()
-        XCTAssertTrue(summary.waitForExistence(timeout: 5))
-        XCTAssertTrue(mp4.isSelected, "Back and reselect must preserve export options")
+        XCTAssertEqual(begin.label, "Share")
+        XCTAssertTrue(mp4.isSelected, "Another destination must preserve the export options")
         close.tap()
         XCTAssertFalse(summary.exists)
         XCTAssertTrue(app.buttons["Clip information"].isHittable)

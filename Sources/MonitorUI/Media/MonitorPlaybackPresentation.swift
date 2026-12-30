@@ -58,6 +58,8 @@
         public var verticalPresentationScale: CGFloat
         /// The cache download's speed ("42 MB/s", "Stalled") beside `progress`; nil hides it.
         public var transferRate: String?
+        /// How far the full-quality file is while the clip already plays from its proxy; nil hides it.
+        public var saving: Double?
         public init(
             item: MonitorPlaybackItemToken?, title: String, subtitle: String, source: String?,
             metadata: [MonitorMetadataRow], aspect: Double, mirrorHorizontal: Bool = false,
@@ -73,9 +75,10 @@
             doubleTapResetsZoom: Bool = false, continuousPanBounds: Bool = false,
             zoomBoundary: MonitorPlaybackZoomBoundary = .picture,
             horizontalPresentationScale: CGFloat = 1, verticalPresentationScale: CGFloat = 1,
-            transferRate: String? = nil
+            transferRate: String? = nil, saving: Double? = nil
         ) {
             self.transferRate = transferRate
+            self.saving = saving
             self.item = item
             self.title = title
             self.subtitle = subtitle

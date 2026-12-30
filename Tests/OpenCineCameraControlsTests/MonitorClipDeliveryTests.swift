@@ -81,6 +81,20 @@ import XCTest
         XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
     }
 
+    /// The camera records MP4. It used to be rewrapped as a MOV under the MP4 name.
+    func testAnMP4SharedAsShotIsTheSameBytesUnderTheSameName() async throws {
+        let source = folder.appendingPathComponent("original.MP4")
+        let original = Data([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 9, 8, 7])
+        try original.write(to: source)
+        let file = MediaFile(path: "DCIM/100/SIMULATED_0005.MP4", thumbPath: "", sizeBytes: 11)
+        let configuration = MonitorClipDelivery.defaultConfiguration()
+        XCTAssertEqual(configuration.look, .asShot)
+        let exported = try await export(file, configuration: configuration, library: library(cached: [file.path: source]))
+        let url = try XCTUnwrap(exported)
+        XCTAssertEqual(url.lastPathComponent, "SIMULATED_0005.MP4")
+        XCTAssertEqual(try Data(contentsOf: url), original)
+    }
+
     func testM4VOriginalCopiesToAnMP4WithoutSidecarWhenMetadataIsOff() async throws {
         let source = folder.appendingPathComponent("original.m4v")
         let bytes = Data([0x66, 0x74, 0x79, 0x70, 0, 1, 2])

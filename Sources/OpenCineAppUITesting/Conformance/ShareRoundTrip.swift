@@ -81,7 +81,7 @@ open class ShareRoundTrip: SharedAppUITestCase {
         XCTAssertTrue(destination.waitForExistence(timeout: 5))
         XCTAssertTrue(destination.isEnabled, "A cached staged clip can be shared")
         guard tapWhenReady(destination, in: app, deadline: destinationDeadline) else { return }
-        // The destination opens its options; an app without export options shows no summary line.
+        // Destination, options and the action share one page.
         closeBudget = TransitionBudget(seconds: 5)
         XCTAssertTrue(app.buttons["monitor.share.begin"].waitForExistence(timeout: 5))
         closeBudget.excluding {

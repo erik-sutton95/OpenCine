@@ -3,14 +3,16 @@
     import SwiftUI
     import UIKit
 
-    /// The complete delivery card. Only a destination's small artwork slot is supplied
-    /// by its host; headers, scrolling, options, service picker and footer are shared.
+    /// The complete delivery card, on one page in the order an operator decides: where it goes,
+    /// how it looks, how much of it is kept, and last the file itself. Only a destination's small
+    /// artwork slot is supplied by its host.
     public struct MonitorMediaDeliveryPanel<DestinationIcon: View>: View {
         private let value: MonitorMediaDeliveryValue
         private let maxCardHeight: CGFloat
         private let action: (MonitorMediaDeliveryValue.Action) -> Void
         private let destinationIcon: (String) -> DestinationIcon
         @Environment(\.monitorLargeScreen) private var largeScreen
+        @State private var detailsOpen = false
         public init(
             value: MonitorMediaDeliveryValue, maxCardHeight: CGFloat = 520,
             action: @escaping (MonitorMediaDeliveryValue.Action) -> Void,
@@ -22,12 +24,44 @@
             self.destinationIcon = destinationIcon
         }
         public var body: some View {
-            ViewThatFits(in: .vertical) {
-                card(scrolling: false)
-                card(scrolling: true).frame(maxHeight: maxCardHeight)
+            let column = MonitorHostDevice.isLargeScreen(window: largeScreen) ? 620.0 : 460.0
+            Group {
+                if maxCardHeight < Self.shortCard {
+                    ViewThatFits(in: .horizontal) {
+                        // A phone on its side: the clip's settings beside where it goes, not below it.
+                        wideCard.frame(minWidth: 600, idealWidth: 600, maxWidth: 760)
+                        card(scrolling: true).frame(maxWidth: column)
+                    }
+                } else {
+                    ViewThatFits(in: .vertical) {
+                        card(scrolling: false)
+                        card(scrolling: true)
+                    }
+                    .frame(maxWidth: column)
+                }
             }
-            .frame(maxWidth: MonitorHostDevice.isLargeScreen(window: largeScreen) ? 620 : 460)
             .frame(maxHeight: maxCardHeight, alignment: .bottom)
+        }
+        private static var shortCard: CGFloat { 420 }
+        private var wideCard: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                HStack(alignment: .top, spacing: 20) {
+                    VStack(spacing: 0) {
+                        sections("monitor.share.destinationScroll") { destinationSections; upcomingLine }
+                        if let footer = value.footer { footerView(footer).padding(.top, 12) }
+                    }
+                    if value.export != nil {
+                        sections("monitor.share.optionsScroll") { exportSections }
+                    }
+                }
+            }
+            .padding(16)
+            .monitorGlass(in: RoundedRectangle(cornerRadius: 16), density: .delivery)
+        }
+        private func sections(_ identifier: String, @ViewBuilder _ content: () -> some View) -> some View {
+            ScrollView { VStack(alignment: .leading, spacing: 18, content: content).sectionColumn() }
+                .accessibilityIdentifier(identifier).monitorScrollFade().frame(maxWidth: .infinity)
         }
         private func card(scrolling: Bool) -> some View {
             VStack(alignment: .leading, spacing: 0) {
@@ -45,35 +79,15 @@
         }
         private var header: some View {
             HStack(spacing: 10) {
-                if value.step == .destination {
-                    Label {
-                        Text("Share", bundle: .module)
-                    } icon: {
-                        MonitorIcon.share.frame(width: 13, height: 13)
-                    }
-                    .font(MonitorTheme.font(14, weight: .bold)).kerning(1).textCase(.uppercase)
-                    .foregroundStyle(MonitorTheme.text)
-                } else {
-                    Button {
-                        action(.back)
-                    } label: {
-                        Label {
-                            Text("Back", bundle: .module)
-                        } icon: {
-                            MonitorIcon.chevronLeft.frame(width: 12, height: 12)
-                        }
-                        .font(MonitorTheme.font(13, weight: .semibold)).foregroundStyle(
-                            MonitorTheme.accent)
-                    }
-                    .buttonStyle(MonitorSettingsButtonStyle()).accessibilityIdentifier(
-                        "monitor.share.back")
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(value.title).font(MonitorTheme.font(9, weight: .bold)).tracking(1.8)
-                            .textCase(.uppercase).foregroundStyle(MonitorTheme.text)
-                        Text("Options", bundle: .module).font(MonitorTheme.font(11, weight: .medium))
-                            .foregroundStyle(MonitorTheme.muted)
-                    }
+                Label {
+                    Text("Share", bundle: .module)
+                } icon: {
+                    MonitorIcon.share.frame(width: 13, height: 13)
                 }
+                .font(MonitorTheme.font(14, weight: .bold)).kerning(1).textCase(.uppercase)
+                .foregroundStyle(MonitorTheme.text)
+                Text(value.selectionLabel).font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.muted)
+                    .lineLimit(1)
                 Spacer(minLength: 0)
                 Button {
                     action(.close)
@@ -89,80 +103,65 @@
             }
         }
         private var mainColumn: some View {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(value.selectionLabel).font(MonitorTheme.font(15, weight: .semibold))
-                        .foregroundStyle(MonitorTheme.text)
-                    ForEach(Array(value.notices.enumerated()), id: \.offset) { _, notice in
-                        Text(notice.text).font(MonitorTheme.font(12))
-                            .foregroundStyle(
-                                notice.accented ? MonitorTheme.accent : MonitorTheme.muted)
-                    }
-                }
-                if value.step == .destination {
-                    destinations
-                } else {
-                    VStack(alignment: .leading, spacing: 18) {
-                        if let service = value.service { serviceView(service) }
-                        if let export = value.export { exportView(export) }
-                    }
-                }
-                if let status = value.status {
-                    Text(status).font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.accent)
-                }
+            VStack(alignment: .leading, spacing: 18) {
+                destinationSections
+                exportSections
+                upcomingLine
             }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 12)
+            .sectionColumn()
+        }
+        @ViewBuilder private var destinationSections: some View {
+            ForEach(Array(value.notices.enumerated()), id: \.offset) { _, notice in
+                note(notice.text, accented: notice.accented)
+            }
+            if !value.destinations.isEmpty { destinations }
+            if let service = value.service { serviceView(service) }
+            if let status = value.status {
+                Text(status).font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.accent)
+            }
+        }
+        @ViewBuilder private var exportSections: some View {
+            if let export = value.export { exportView(export) }
+        }
+        @ViewBuilder private var upcomingLine: some View {
+            if !value.upcoming.isEmpty {
+                Text("Coming later: \(value.upcoming.formatted(.list(type: .and)))", bundle: .module)
+                    .font(MonitorTheme.font(10)).foregroundStyle(MonitorTheme.faint)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("monitor.share.upcoming")
+            }
         }
         private var destinations: some View {
             VStack(alignment: .leading, spacing: 8) {
-                sectionHeader(localized("DESTINATION"))
-                LazyVGrid(
-                    columns: Array(
-                        repeating: GridItem(.flexible(), spacing: 7),
-                        count: MonitorHostDevice.isLargeScreen(window: largeScreen) ? 2 : 1), spacing: 7
-                ) {
+                sectionHeader(localized("SEND TO"))
+                HStack(alignment: .top, spacing: 7) {
                     ForEach(value.destinations) { destination in
                         Button {
                             action(.destination(destination.id))
                         } label: {
-                            HStack(spacing: 12) {
-                                destinationIcon(destination.id).frame(width: 24, height: 24)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(destination.title).font(
-                                        MonitorTheme.font(14, weight: .semibold)
-                                    )
+                            VStack(spacing: 7) {
+                                destinationIcon(destination.id).frame(width: 20, height: 20)
+                                Text(destination.title).font(MonitorTheme.font(12, weight: .semibold))
                                     .foregroundStyle(
                                         destination.enabled ? MonitorTheme.text : MonitorTheme.faint
                                     )
-                                    Text(destination.subtitle).font(MonitorTheme.font(11))
-                                        .foregroundStyle(MonitorTheme.muted)
-                                }
-                                Spacer()
-                                MonitorIcon.chevronRight.frame(width: 12, height: 12)
-                                    .foregroundStyle(MonitorTheme.faint)
+                                    .lineLimit(1).minimumScaleFactor(0.8)
                             }
-                            .padding(.horizontal, 12).padding(.vertical, 10).deliveryOptionPlate()
+                            .frame(maxWidth: .infinity).padding(.horizontal, 6).padding(.vertical, 11)
+                            .deliveryOptionPlate(selected: destination.selected)
                         }
                         .buttonStyle(MonitorSettingsButtonStyle()).disabled(!destination.enabled)
+                        .accessibilityLabel(destination.title).accessibilityHint(destination.subtitle)
+                        .accessibilityAddTraits(destination.selected ? [.isSelected] : [])
                         .accessibilityIdentifier("monitor.share.destination.\(destination.id)")
                     }
-                    ForEach(value.upcoming, id: \.self) { title in
-                        HStack(spacing: 12) {
-                            MonitorIcon.folder.frame(width: 24, height: 24)
-                            Text(title).font(MonitorTheme.font(14, weight: .semibold))
-                            Spacer(minLength: 8)
-                            Text("Coming soon", bundle: .module).font(MonitorTheme.font(11))
-                        }
-                        .foregroundStyle(MonitorTheme.muted).padding(.horizontal, 12).padding(
-                            .vertical, 14
-                        )
-                        .background(
-                            MonitorTheme.border.opacity(0.2),
-                            in: RoundedRectangle(cornerRadius: MonitorTheme.radius)
-                        )
-                        .accessibilityElement(children: .combine).accessibilityIdentifier(
-                            "monitor.share.upcoming.\(title)")
-                    }
+                }
+                // A service section right below says more than its destination's own line.
+                if value.service == nil {
+                    ForEach(value.destinations.filter { $0.selected && $0.enabled }) { note($0.subtitle) }
+                }
+                ForEach(value.destinations.filter { !$0.enabled }) { destination in
+                    note("\(destination.title): \(destination.subtitle)")
                 }
             }
         }
@@ -192,10 +191,8 @@
                 case .projects(
                     let heading, let help, let signInNotice, let loading, let error, let choices,
                     let selectedID, let allowsCreation, _):
-                    sectionHeader(heading)
                     HStack(spacing: 4) {
-                        Text("Project", bundle: .module).font(MonitorTheme.font(14, weight: .semibold))
-                            .foregroundStyle(MonitorTheme.text)
+                        sectionHeader(heading)
                         MonitorSettingsHelpBadge(text: help)
                     }
                     if let signInNotice {
@@ -265,31 +262,76 @@
             }
         }
         private func exportView(_ export: MonitorMediaDeliveryValue.Export) -> some View {
-            VStack(alignment: .leading, spacing: 10) {
-                sectionHeader(localized("EXPORT"))
-                if let filename = export.filename {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Filename", bundle: .module).font(MonitorTheme.font(12, weight: .semibold))
-                            .foregroundStyle(MonitorTheme.muted)
-                        Text(filename).font(MonitorTheme.font(13)).monospacedDigit()
-                            .foregroundStyle(MonitorTheme.text)
-                    }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .deliveryOptionPlate()
+            VStack(alignment: .leading, spacing: 18) {
+                if let look = export.look {
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionHeader(localized("LOOK"))
+                        selectionRow(look, selection: .look)
+                        ForEach(export.lookNotes, id: \.self) { note($0) }
+                        if let choices = export.outputCurve {
+                            selectionRow(choices, selection: .outputCurve).padding(12).deliveryOptionPlate()
+                        }
+                        if let toggle = export.bakeExposure { toggleRow(toggle, option: .bakeExposure) }
+                    }
                 }
-                if let toggle = export.convertLog { toggleRow(toggle, option: .convertLog) }
-                if let choices = export.outputCurve {
-                    selectionRow(choices, selection: .outputCurve)
+                if export.quality != nil || export.unchanged != nil {
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionHeader(localized("QUALITY"))
+                        if let quality = export.quality { selectionRow(quality, selection: .quality) }
+                        if let unchanged = export.unchanged {
+                            note(unchanged).accessibilityIdentifier("monitor.share.unchanged")
+                        }
+                    }
                 }
-                if let toggle = export.bakeLUT { toggleRow(toggle, option: .bakeLUT) }
-                if let toggle = export.bakeExposure { toggleRow(toggle, option: .bakeExposure) }
-                if let choices = export.format {
-                    selectionRow(choices, selection: .format).padding(12).deliveryOptionPlate()
-                }
-                if let toggle = export.includeMetadata {
-                    toggleRow(toggle, option: .includeMetadata)
-                }
-                if let toggle = export.reupload { toggleRow(toggle, option: .reupload) }
+                if let details = export.details { detailsView(details) }
             }
+        }
+        private func detailsView(_ details: MonitorMediaDeliveryValue.Details) -> some View {
+            VStack(alignment: .leading, spacing: 8) {
+                Button {
+                    detailsOpen.toggle()
+                } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("File details", bundle: .module).font(MonitorTheme.font(12.5, weight: .semibold))
+                                .foregroundStyle(MonitorTheme.text)
+                            Text(details.summary).font(MonitorTheme.font(10.5)).foregroundStyle(MonitorTheme.muted)
+                                .lineLimit(1).truncationMode(.middle)
+                        }
+                        Spacer(minLength: 8)
+                        (detailsOpen ? MonitorIcon.chevronUp : MonitorIcon.chevronDown)
+                            .frame(width: 12, height: 12).foregroundStyle(MonitorTheme.muted)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 10).contentShape(Rectangle())
+                    .deliveryOptionPlate()
+                }
+                .buttonStyle(MonitorSettingsButtonStyle())
+                .accessibilityValue(detailsOpen ? localized("Expanded") : localized("Collapsed"))
+                .accessibilityIdentifier("monitor.share.details")
+                if detailsOpen {
+                    if let filename = details.filename {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Filename", bundle: .module).font(MonitorTheme.font(12, weight: .semibold))
+                                .foregroundStyle(MonitorTheme.muted)
+                            Text(filename).font(MonitorTheme.font(13)).monospacedDigit()
+                                .foregroundStyle(MonitorTheme.text)
+                        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .deliveryOptionPlate()
+                    }
+                    if let choices = details.format {
+                        selectionRow(choices, selection: .format).padding(12).deliveryOptionPlate()
+                    }
+                    if let toggle = details.includeMetadata {
+                        toggleRow(toggle, option: .includeMetadata)
+                    }
+                    if let toggle = details.reupload { toggleRow(toggle, option: .reupload) }
+                }
+            }
+        }
+        private func note(_ text: String, accented: Bool = false) -> some View {
+            Text(text).font(MonitorTheme.font(11))
+                .foregroundStyle(accented ? MonitorTheme.accent : MonitorTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
         private func toggleRow(
             _ toggle: MonitorMediaDeliveryValue.Toggle, option: MonitorMediaDeliveryValue.Option
@@ -318,13 +360,8 @@
         ) -> some View {
             VStack(alignment: .leading, spacing: 8) {
                 if !choices.title.isEmpty {
-                    Text(choices.title).font(
-                        MonitorTheme.font(selection == .outputCurve ? 14 : 12.5, weight: .semibold)
-                    )
-                    .foregroundStyle(MonitorTheme.text)
-                }
-                if let help = choices.help {
-                    Text(help).font(MonitorTheme.font(10.5)).foregroundStyle(MonitorTheme.muted)
+                    Text(choices.title).font(MonitorTheme.font(12.5, weight: .semibold))
+                        .foregroundStyle(MonitorTheme.text)
                 }
                 MonitorSegmentedControl(
                     options: choices.options.map { Optional($0.id) },
@@ -333,9 +370,11 @@
                         set: {
                             if let id = $0 { action(.selection(selection, id)) }
                         }), stacked: true,
-                    title: { id in choices.options.first { $0.id == id }?.label ?? "" }
+                    title: { id in choices.options.first { $0.id == id }?.label ?? "" },
+                    isEnabled: { id in choices.options.first { $0.id == id }?.enabled ?? true }
                 )
                 .buttonStyle(MonitorSettingsButtonStyle())
+                if let help = choices.help { note(help) }
             }
         }
         private func footerView(_ footer: MonitorMediaDeliveryValue.Footer) -> some View {
@@ -347,7 +386,6 @@
                     .monospacedDigit().foregroundStyle(MonitorTheme.muted).frame(
                         maxWidth: .infinity, alignment: .leading)
                 }
-                if let choices = footer.postExport { selectionRow(choices, selection: .postExport) }
                 Button {
                     action(.begin)
                 } label: {
@@ -370,10 +408,17 @@
     }
 
     extension View {
-        fileprivate func deliveryOptionPlate() -> some View {
+        fileprivate func sectionColumn() -> some View {
+            frame(maxWidth: .infinity, alignment: .leading).padding(.top, 12)
+        }
+        fileprivate func deliveryOptionPlate(selected: Bool = false) -> some View {
             background(
-                MonitorTheme.border.opacity(0.35),
-                in: RoundedRectangle(cornerRadius: MonitorTheme.radius, style: .continuous))
+                selected ? MonitorTheme.accent.opacity(0.18) : MonitorTheme.border.opacity(0.35),
+                in: RoundedRectangle(cornerRadius: MonitorTheme.radius, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: MonitorTheme.radius, style: .continuous)
+                    .strokeBorder(MonitorTheme.accent.opacity(selected ? 0.6 : 0), lineWidth: 1))
         }
         fileprivate func deliveryActionLabel(enabled: Bool) -> some View {
             font(MonitorTheme.font(15, weight: .semibold)).foregroundStyle(

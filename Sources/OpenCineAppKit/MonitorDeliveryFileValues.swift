@@ -1,4 +1,5 @@
 import Foundation
+import OpenCineMedia
 
 /// File naming uses actual typed export settings; native container/curve tags arrive as values.
 public enum MonitorDeliveryFileNaming {
@@ -6,9 +7,29 @@ public enum MonitorDeliveryFileNaming {
         configuration: MonitorDeliveryExportConfiguration<Curve, Format>,
         formatExtension: String, transformToken: String? = nil) -> String {
         let stem = (original as NSString).deletingPathExtension
+        if let quality = configuration.encodedQuality {
+            return leveled(
+                original: original, stem: stem, quality: quality, look: configuration.look,
+                formatExtension: formatExtension, transformToken: transformToken)
+        }
         if configuration.convertLog, let transformToken { return "\(stem).\(transformToken).\(formatExtension)" }
         guard configuration.bakeLUT || configuration.convertLog else { return original }
         return "\(stem).\(formatExtension)"
+    }
+    /// The extension names the container the file really has, and an encoded file never carries the
+    /// camera file's own name.
+    private static func leveled(original: String, stem: String, quality: MediaExportQuality,
+        look: MonitorDeliveryLook, formatExtension: String, transformToken: String?) -> String {
+        if quality == .original {
+            let kept = (original as NSString).pathExtension.lowercased() == formatExtension.lowercased()
+            return kept ? original : "\(stem).\(formatExtension)"
+        }
+        var parts = [stem]
+        if look == .log, let transformToken { parts.append(transformToken) }
+        if quality == .medium || quality == .low { parts.append(quality.rawValue) }
+        let name = (parts + [formatExtension]).joined(separator: ".")
+        guard name.lowercased() == original.lowercased() else { return name }
+        return "\(stem).\(look == .asShot ? quality.rawValue : look.rawValue).\(formatExtension)"
     }
 }
 public struct MonitorDeliveryMetadataFacts: Sendable {

@@ -3815,6 +3815,7 @@ public final class com/opencapture/opencine/media/MonitorPlaybackSourceValues {
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAllowsSignalFallback ()Z
 	public final fun getAvailability ()Lcom/opencapture/opencine/media/MonitorPlaybackAvailability;
+	public final fun getAvailabilityLabel ()Ljava/lang/String;
 	public final fun getBuffered ()Ljava/lang/Double;
 	public final fun getBufferedThroughSeconds ()Ljava/lang/Double;
 	public final fun getClipByte ()Ljava/lang/Integer;
@@ -3831,6 +3832,7 @@ public final class com/opencapture/opencine/media/MonitorPlaybackSourceValues {
 	public final fun headerSubtitle (Ljava/lang/String;)Ljava/lang/String;
 	public final fun loadError (Ljava/lang/String;)Ljava/lang/String;
 	public final fun resolvedTransfer (Lkotlin/jvm/functions/Function0;)Lcom/opencapture/opencine/media/MonitorTransfer;
+	public final fun savingFraction (Z)Ljava/lang/Double;
 	public fun toString ()Ljava/lang/String;
 }
 

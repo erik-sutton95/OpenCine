@@ -54,7 +54,7 @@ public abstract class ShareRoundTrip(subject: ConformanceApp) : ConformanceTest(
         val destination = awaitTag(NATIVE_SHARE, 5_000)
         assertTrue(destination.enabled, "A cached staged clip can be shared")
         tap(destination)
-        // The destination opens its options; an app without export options shows no summary line.
+        // Destination, options and the action share one page.
         awaitTag("monitor.share.begin", 5_000)
         checkpoint("clip-share-summary")
         tap(awaitTag(CLOSE))

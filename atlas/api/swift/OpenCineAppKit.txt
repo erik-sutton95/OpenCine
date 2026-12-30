@@ -35,10 +35,11 @@ case MonitorDeliveryChromeScope.root
 case MonitorDeliveryChromeScope.surface
 case MonitorDeliveryDestination.nativeShare
 case MonitorDeliveryDestination.remoteUpload
+case MonitorDeliveryLook.asShot
+case MonitorDeliveryLook.log
+case MonitorDeliveryLook.lut
 case MonitorDeliveryPostExportAction.saveToPhotos
 case MonitorDeliveryPostExportAction.systemShare
-case MonitorDeliveryPreparationModel.Step.destination
-case MonitorDeliveryPreparationModel.Step.options
 case MonitorDisplayChrome.Section.batteries
 case MonitorDisplayChrome.Section.cameraValues
 case MonitorDisplayChrome.Section.codec
@@ -323,9 +324,9 @@ enum MonitorDeliveryCacheError: Equatable, Error, LocalizedError, Sendable
 enum MonitorDeliveryChromeScope: Equatable, Hashable, Sendable
 enum MonitorDeliveryDestination: CaseIterable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorDeliveryFileNaming
+enum MonitorDeliveryLook: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum MonitorDeliveryMetadataSummary
 enum MonitorDeliveryPostExportAction: Equatable, Hashable, RawRepresentable, Sendable
-enum MonitorDeliveryPreparationModel.Step<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable>: Equatable, Hashable
 enum MonitorDisplayChrome.Section: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorDisplayMode: CaseIterable, Decodable, Encodable, Equatable, Hashable, Identifiable, RawRepresentable, Sendable
 enum MonitorInputAdmission: Equatable, Sendable
@@ -560,6 +561,7 @@ func MonitorDeliveryBatchOutcome.completion()<Artifact where Artifact : Swift.Se
 func MonitorDeliveryBatchProgress.statusLine(uploadCaption: Swift.String?) -> Swift.String
 func MonitorDeliveryDestination.subtitle(remoteDisplayName: Swift.String?) -> Swift.String
 func MonitorDeliveryDestination.title(remoteDisplayName: Swift.String?) -> Swift.String
+func MonitorDeliveryFileFacts.estimatedBytes(_: OpenCineMedia.MediaExportQuality) -> Swift.UInt64?
 func MonitorDeliveryModel.begin(onCancel: (() -> Swift.Void)?, onComplete: ((Outcome) -> Swift.String?)?, operation: (@escaping (Progress) -> Swift.Void) async -> MonitorDeliveryCompletion<Outcome, Share>)<Progress, Outcome, Share where Progress : Swift.Sendable, Outcome : Swift.Sendable, Share : Swift.Sendable> -> ()
 func MonitorDeliveryModel.beginAdmitted(onCancel: (() -> Swift.Void)?, onComplete: ((Outcome) -> Swift.String?)?, operation: (@escaping (Progress) -> Swift.Void, MonitorDeliveryAdmission) async -> MonitorDeliveryCompletion<Outcome, Share>)<Progress, Outcome, Share where Progress : Swift.Sendable, Outcome : Swift.Sendable, Share : Swift.Sendable> -> ()
 func MonitorDeliveryModel.beginCaptured(onCancel: (() -> Swift.Void)?, onComplete: ((Outcome) -> Swift.String?)?, cleanupWhenRetired: Swift.Bool, operation: (@escaping (Progress) -> Swift.Void, MonitorDeliveryAdmission) async -> MonitorDeliveryCompletion<Outcome, Share>)<Progress, Outcome, Share where Progress : Swift.Sendable, Outcome : Swift.Sendable, Share : Swift.Sendable> -> MonitorDeliveryRunHandle?
@@ -574,16 +576,16 @@ func MonitorDeliveryModel.enterLocalOverlayContext()<Progress, Outcome, Share wh
 func MonitorDeliveryModel.exitLocalOverlayContext()<Progress, Outcome, Share where Progress : Swift.Sendable, Outcome : Swift.Sendable, Share : Swift.Sendable> -> ()
 func MonitorDeliveryModel.setExpanded(_: Swift.Bool)<Progress, Outcome, Share where Progress : Swift.Sendable, Outcome : Swift.Sendable, Share : Swift.Sendable> -> ()
 func MonitorDeliveryPreparationModel.adoptInternetLease(_: Lease)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> Swift.Bool
-func MonitorDeliveryPreparationModel.back()<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> ()
 func MonitorDeliveryPreparationModel.close()<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> ()
 func MonitorDeliveryPreparationModel.createProject()<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> ()
 func MonitorDeliveryPreparationModel.destinationEnabled(_: MonitorDeliveryDestination)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> Swift.Bool
 func MonitorDeliveryPreparationModel.hopToInternet()<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> ()
 func MonitorDeliveryPreparationModel.loadProjects()<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> ()
+func MonitorDeliveryPreparationModel.lookAvailable(_: MonitorDeliveryLook)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> Swift.Bool?
 func MonitorDeliveryPreparationModel.selectDestination(_: MonitorDeliveryDestination)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> ()
 func MonitorDeliveryPreparationModel.selectProject(_: Swift.String)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> ()
-func MonitorDeliveryPreparationModel.setBakeLUT(_: Swift.Bool)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> ()
-func MonitorDeliveryPreparationModel.setConvertLog(_: Swift.Bool)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> ()
+func MonitorDeliveryPreparationModel.setLook(_: MonitorDeliveryLook)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> ()
+func MonitorDeliveryPreparationModel.setQuality(_: OpenCineMedia.MediaExportQuality)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> ()
 func MonitorDeliveryPreparationModel.start()<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> ()
 func MonitorDeliveryPreparationModel.takeRequest()<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> MonitorDeliveryPreparationModel<Curve, Format, Project, Context, Lease>.Request?
 func MonitorDeliveryPresentation.beginNative(operation: (@escaping (Progress) -> Swift.Void) async -> Swift.String?)<Progress where Progress : Swift.Sendable> -> ()
@@ -601,6 +603,7 @@ func MonitorDeliveryPresentation.trackExternalDelivery(operation: MonitorDeliver
 func MonitorDeliveryRunHandle.awaitEnteredCleanup() async -> ()
 func MonitorDeliveryRunHandle.cancel() -> ()
 func MonitorDeliveryRunHandle.cancelAndJoin() async -> ()
+func MonitorDeliverySelectionFacts.size(at: OpenCineMedia.MediaExportQuality) -> MonitorDeliverySize?
 func MonitorDeliveryState.progress(in: MonitorDeliveryChromeScope)<Progress, Share where Progress : Swift.Sendable, Share : Swift.Sendable> -> Progress?
 func MonitorDeliveryState.toast(in: MonitorDeliveryChromeScope)<Progress, Share where Progress : Swift.Sendable, Share : Swift.Sendable> -> Swift.String?
 func MonitorDisplayChrome.isVisible(_: MonitorDisplayChrome.Section) -> Swift.Bool
@@ -1155,7 +1158,7 @@ init MonitorDeliveryExportOptions(curves: [MonitorDeliveryChoice<Curve>], format
 init MonitorDeliveryExportService(original: ((Record) -> Artifact?)?, prepare: (Record, @escaping (Swift.Double) -> Swift.Void) async throws -> Artifact?)<Record, Artifact where Record : Swift.Sendable, Artifact : Swift.Sendable>
 init MonitorDeliveryExportService(original: ((Record) -> Artifact?)?, release: (Artifact) async -> Swift.Void, prepare: (Record, @escaping (Swift.Double) -> Swift.Void) async throws -> Artifact?)<Record, Artifact where Record : Swift.Sendable, Artifact : Swift.Sendable>
 init MonitorDeliveryExternalOperation(active: () -> Swift.Bool, cancel: () -> Swift.Void)
-init MonitorDeliveryFileFacts(filename: Swift.String, sizeBytes: Swift.UInt64?, isStill: Swift.Bool?)
+init MonitorDeliveryFileFacts(filename: Swift.String, sizeBytes: Swift.UInt64?, isStill: Swift.Bool?, seconds: Swift.Double?, framesPerSecond: Swift.Double?)
 init MonitorDeliveryInternetService(needsHop: () -> Swift.Bool, begin: () -> Lease?, owns: (Lease) -> Swift.Bool, wait: (Lease) async -> Swift.Bool, restore: (Lease) -> Swift.Void)<Lease where Lease : Swift.Sendable>
 init MonitorDeliveryInternetService(needsHop: () -> Swift.Bool, begin: () -> Lease?, owns: (Lease) -> Swift.Bool, wait: (Lease) async -> Swift.Bool, restoreEntered: (Lease) async -> Swift.Void, restore: (Lease) -> Swift.Void)<Lease where Lease : Swift.Sendable>
 init MonitorDeliveryMetadataFacts(filename: Swift.String, captureDate: Swift.String?, sizeBytes: Swift.UInt64?)
@@ -1164,8 +1167,9 @@ init MonitorDeliveryModel(sleep: (Swift.Duration) async throws -> Swift.Void, re
 init MonitorDeliveryOriginalService(available: (Record) -> Swift.Bool, acquire: (Record) async -> Swift.Void, progress: (Record) -> Swift.Double?, cameraStoppedResponding: (Record) -> Swift.Bool, rate: (Record) -> OpenCineMedia.MediaTransferRate?)<Record where Record : Swift.Sendable>
 init MonitorDeliveryPhotosAuthorizationService(isPending: () -> Swift.Bool, authorize: () async throws -> Swift.Void)
 init MonitorDeliveryPhotosService(save: (Artifact) async throws -> Swift.Bool)<Artifact where Artifact : Swift.Sendable>
-init MonitorDeliveryPreparationModel(selection: () -> MonitorDeliverySelectionFacts, configuration: MonitorDeliveryExportConfiguration<Curve, Format>?, exportOptions: MonitorDeliveryExportOptions<Curve, Format>?, remote: MonitorDeliveryRemoteService<Project, Context, Lease>?, preferredDestination: MonitorDeliveryDestination?, sourceCurrent: () -> Swift.Bool, beforeInternetHop: (() async throws -> Swift.Void)?, sleep: (Swift.Duration) async throws -> Swift.Void)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable>
-init MonitorDeliveryPreparationModel(selection: () -> MonitorDeliverySelectionFacts, configuration: MonitorDeliveryExportConfiguration<Curve, Format>?, exportOptions: MonitorDeliveryExportOptions<Curve, Format>?, remote: MonitorDeliveryRemoteService<Project, Context, Lease>?, preferredDestination: MonitorDeliveryDestination?, sourceCurrent: () -> Swift.Bool, sleep: (Swift.Duration) async throws -> Swift.Void)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable>
+init MonitorDeliveryPreferences(storage: Foundation.UserDefaults, prefix: Swift.String)
+init MonitorDeliveryPreparationModel(selection: () -> MonitorDeliverySelectionFacts, configuration: MonitorDeliveryExportConfiguration<Curve, Format>?, exportOptions: MonitorDeliveryExportOptions<Curve, Format>?, remote: MonitorDeliveryRemoteService<Project, Context, Lease>?, preferredDestination: MonitorDeliveryDestination?, preferences: MonitorDeliveryPreferences?, sourceCurrent: () -> Swift.Bool, beforeInternetHop: (() async throws -> Swift.Void)?, sleep: (Swift.Duration) async throws -> Swift.Void)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable>
+init MonitorDeliveryPreparationModel(selection: () -> MonitorDeliverySelectionFacts, configuration: MonitorDeliveryExportConfiguration<Curve, Format>?, exportOptions: MonitorDeliveryExportOptions<Curve, Format>?, remote: MonitorDeliveryRemoteService<Project, Context, Lease>?, preferredDestination: MonitorDeliveryDestination?, preferences: MonitorDeliveryPreferences?, sourceCurrent: () -> Swift.Bool, sleep: (Swift.Duration) async throws -> Swift.Void)<Curve, Format, Project, Context, Lease where Curve : Swift.Equatable, Curve : Swift.Sendable, Format : Swift.Equatable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable>
 init MonitorDeliveryPresentation(isCaching: (Progress) -> Swift.Bool, isExternalDelivery: (Progress) -> Swift.Bool, sleep: (Swift.Duration) async throws -> Swift.Void)<Progress where Progress : Swift.Sendable>
 init MonitorDeliveryPresentationDisplay(overlay: Progress?, toast: Swift.String?, expanded: Swift.Bool)<Progress where Progress : Swift.Sendable>
 init MonitorDeliveryProject(id: Swift.String, name: Swift.String, uploadable: Swift.Bool?, payload: Payload)<Payload where Payload : Swift.Sendable>
@@ -1175,6 +1179,7 @@ init MonitorDeliveryRemotePresentation(displayName: Swift.String, progressCaptio
 init MonitorDeliveryRemoteService(presentation: MonitorDeliveryRemotePresentation, observe: () -> MonitorDeliveryRemoteFacts, load: () async throws -> MonitorDeliveryProjectListing<Context, Project>, create: (Swift.String, Context) async throws -> MonitorDeliveryProject<Project>, persist: (MonitorDeliveryProject<Project>, Context) -> Swift.Void, internet: MonitorDeliveryInternetService<Lease>, transfer: (Lease) -> Lease?, skipsUploaded: Swift.Bool)<Project, Context, Lease where Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable>
 init MonitorDeliverySelectionFacts(files: [MonitorDeliveryFileFacts], cachedCount: Swift.Int?, connected: Swift.Bool?)
 init MonitorDeliveryShareFiles(urls: [Artifact], metadataText: Swift.String?, cleanup: Artifact?)<Artifact where Artifact : Swift.Sendable>
+init MonitorDeliverySize(bytes: Swift.UInt64, isComplete: Swift.Bool)
 init MonitorDeliveryUploadHistory(wasUploaded: (Record) -> Swift.Bool, recordUploaded: (Record) -> Swift.Void)<Record where Record : Swift.Sendable>
 init MonitorDeliveryUploadService(progressCaption: Swift.String, upload: (Artifact, @escaping (Swift.Double) -> Swift.Void) async throws -> Swift.Void)<Artifact where Artifact : Swift.Sendable>
 init MonitorDiagnosticsShareItem(url: Foundation.URL)
@@ -1423,7 +1428,9 @@ let MonitorDeliveryExportService.release: (Artifact) async -> Swift.Void
 let MonitorDeliveryExternalOperation.active: () -> Swift.Bool
 let MonitorDeliveryExternalOperation.cancel: () -> Swift.Void
 let MonitorDeliveryFileFacts.filename: Swift.String
+let MonitorDeliveryFileFacts.framesPerSecond: Swift.Double?
 let MonitorDeliveryFileFacts.isStill: Swift.Bool?
+let MonitorDeliveryFileFacts.seconds: Swift.Double?
 let MonitorDeliveryFileFacts.sizeBytes: Swift.UInt64?
 let MonitorDeliveryInternetService.begin: () -> Lease?
 let MonitorDeliveryInternetService.needsHop: () -> Swift.Bool
@@ -1447,6 +1454,7 @@ let MonitorDeliveryPhotosAuthorizationService.authorize: () async throws -> Swif
 let MonitorDeliveryPhotosAuthorizationService.isPending: () -> Swift.Bool
 let MonitorDeliveryPhotosService.save: (Artifact) async throws -> Swift.Bool
 let MonitorDeliveryPreparationModel.exportOptions: MonitorDeliveryExportOptions<Curve, Format>?
+let MonitorDeliveryPreparationModel.offersSourceFormat: Swift.Bool
 let MonitorDeliveryPreparedRequest.action: MonitorDeliveryPostExportAction
 let MonitorDeliveryPreparedRequest.configuration: MonitorDeliveryExportConfiguration<Curve, Format>?
 let MonitorDeliveryPreparedRequest.destination: MonitorDeliveryDestination
@@ -1484,6 +1492,8 @@ let MonitorDeliveryShare.payload: Payload
 let MonitorDeliveryShareFiles.cleanup: Artifact?
 let MonitorDeliveryShareFiles.metadataText: Swift.String?
 let MonitorDeliveryShareFiles.urls: [Artifact]
+let MonitorDeliverySize.bytes: Swift.UInt64
+let MonitorDeliverySize.isComplete: Swift.Bool
 let MonitorDeliveryUploadHistory.recordUploaded: (Record) -> Swift.Void
 let MonitorDeliveryUploadHistory.wasUploaded: (Record) -> Swift.Bool
 let MonitorDeliveryUploadService.progressCaption: Swift.String
@@ -2178,6 +2188,7 @@ struct MonitorDeliveryMetadataSelection: Equatable, Sendable
 struct MonitorDeliveryOriginalService<Record where Record : Swift.Sendable>: Sendable
 struct MonitorDeliveryPhotosAuthorizationService: Sendable
 struct MonitorDeliveryPhotosService<Artifact where Artifact : Swift.Sendable>: Sendable
+struct MonitorDeliveryPreferences: Sendable
 struct MonitorDeliveryPreparedRequest<Curve, Format, Project, Context, Lease where Curve : Swift.Sendable, Format : Swift.Sendable, Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable>: Sendable
 struct MonitorDeliveryPresentationDisplay<Progress where Progress : Swift.Sendable>: Sendable
 struct MonitorDeliveryProject<Payload where Payload : Swift.Sendable>: Sendable
@@ -2189,6 +2200,7 @@ struct MonitorDeliveryRunHandle: Sendable
 struct MonitorDeliverySelectionFacts: Sendable
 struct MonitorDeliveryShare<Payload where Payload : Swift.Sendable>: Identifiable, Sendable
 struct MonitorDeliveryShareFiles<Artifact where Artifact : Swift.Sendable>: Sendable
+struct MonitorDeliverySize: Equatable, Sendable
 struct MonitorDeliveryState<Progress, Share where Progress : Swift.Sendable, Share : Swift.Sendable>: Sendable
 struct MonitorDeliveryUploadHistory<Record where Record : Swift.Sendable>: Sendable
 struct MonitorDeliveryUploadService<Artifact where Artifact : Swift.Sendable>: Sendable
@@ -2616,16 +2628,23 @@ var MonitorDeliveryDestination.id: Swift.String
 var MonitorDeliveryExportConfiguration.bakeLUT: Swift.Bool
 var MonitorDeliveryExportConfiguration.bakeLUTExposure: Swift.Bool
 var MonitorDeliveryExportConfiguration.convertLog: Swift.Bool
+var MonitorDeliveryExportConfiguration.encodedQuality: OpenCineMedia.MediaExportQuality?
 var MonitorDeliveryExportConfiguration.exportFormat: Format
 var MonitorDeliveryExportConfiguration.forceReupload: Swift.Bool
 var MonitorDeliveryExportConfiguration.includeMetadata: Swift.Bool
+var MonitorDeliveryExportConfiguration.keepsSourceFormat: Swift.Bool
 var MonitorDeliveryExportConfiguration.logTransform: Curve
+var MonitorDeliveryExportConfiguration.look: MonitorDeliveryLook
+var MonitorDeliveryExportConfiguration.quality: OpenCineMedia.MediaExportQuality?
 var MonitorDeliveryModel.state: MonitorDeliveryState<Progress, Share>
+var MonitorDeliveryPreferences.look: MonitorDeliveryLook?
+var MonitorDeliveryPreferences.quality: OpenCineMedia.MediaExportQuality?
 var MonitorDeliveryPreparationModel.action: MonitorDeliveryPostExportAction
 var MonitorDeliveryPreparationModel.canContinue: Swift.Bool
 var MonitorDeliveryPreparationModel.clipExportOptions: MonitorDeliveryExportOptions<Curve, Format>?
 var MonitorDeliveryPreparationModel.configuration: MonitorDeliveryExportConfiguration<Curve, Format>?
-var MonitorDeliveryPreparationModel.destination: MonitorDeliveryDestination?
+var MonitorDeliveryPreparationModel.deliveredSize: MonitorDeliverySize?
+var MonitorDeliveryPreparationModel.destination: MonitorDeliveryDestination
 var MonitorDeliveryPreparationModel.hopping: Swift.Bool
 var MonitorDeliveryPreparationModel.internetGate: Swift.Bool
 var MonitorDeliveryPreparationModel.listing: MonitorDeliveryProjectListing<Context, Project>?
@@ -2633,6 +2652,7 @@ var MonitorDeliveryPreparationModel.newProjectName: Swift.String
 var MonitorDeliveryPreparationModel.offersReupload: Swift.Bool
 var MonitorDeliveryPreparationModel.projectsError: Swift.String?
 var MonitorDeliveryPreparationModel.projectsLoading: Swift.Bool
+var MonitorDeliveryPreparationModel.qualities: [OpenCineMedia.MediaExportQuality]
 var MonitorDeliveryPreparationModel.remoteFacts: MonitorDeliveryRemoteFacts?
 var MonitorDeliveryPreparationModel.remotePresentation: MonitorDeliveryRemotePresentation?
 var MonitorDeliveryPreparationModel.selectedProject: MonitorDeliveryProject<Project>?
@@ -2640,7 +2660,6 @@ var MonitorDeliveryPreparationModel.selectedProjectID: Swift.String?
 var MonitorDeliveryPreparationModel.selection: MonitorDeliverySelectionFacts
 var MonitorDeliveryPreparationModel.showCreateProject: Swift.Bool
 var MonitorDeliveryPreparationModel.showHopConfirmation: Swift.Bool
-var MonitorDeliveryPreparationModel.step: MonitorDeliveryPreparationModel<Curve, Format, Project, Context, Lease>.Step
 var MonitorDeliveryPreparationModel.uploadableProjects: [MonitorDeliveryProject<Project>]
 var MonitorDeliveryPresentation.completionToast: Swift.String?
 var MonitorDeliveryPresentation.display: MonitorDeliveryPresentationDisplay<Progress>

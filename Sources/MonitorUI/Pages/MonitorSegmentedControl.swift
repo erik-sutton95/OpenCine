@@ -27,11 +27,13 @@
         private let stacked: Bool
         private let title: (Value) -> String
         private let onSelectionFeedback: () -> Void
+        private let isEnabled: (Value) -> Bool
 
         public init(
             options: [Value], selection: Binding<Value>, compact: Bool = false,
             stacked: Bool = false, title: @escaping (Value) -> String,
-            onSelectionFeedback: @escaping () -> Void = {}
+            onSelectionFeedback: @escaping () -> Void = {},
+            isEnabled: @escaping (Value) -> Bool = { _ in true }
         ) {
             self.options = options
             _selection = selection
@@ -39,6 +41,7 @@
             self.stacked = stacked
             self.title = title
             self.onSelectionFeedback = onSelectionFeedback
+            self.isEnabled = isEnabled
         }
 
         /// SwiftUI may materialize ForEach rows on AsyncRenderer. Snapshot all
@@ -50,7 +53,7 @@
             return MonitorSnapshotRows(options, id: \.self) { option in
                 MonitorSegmentButton(
                     title: title(option), active: option == selected,
-                    compact: compact, stacked: stacked, appearance: appearance,
+                    compact: compact, stacked: stacked, appearance: appearance, enabled: isEnabled(option),
                     action: {
                         guard option != selection else { return }
                         onSelectionFeedback()
@@ -80,12 +83,13 @@
         nonisolated let compact: Bool
         nonisolated let stacked: Bool
         nonisolated let appearance: MonitorSegmentedAppearance
+        nonisolated let enabled: Bool
         let action: @MainActor () -> Void
         @Environment(\.monitorHDRChromeGain) private var hdrGain
 
         nonisolated init(
             title: String, active: Bool, compact: Bool, stacked: Bool,
-            appearance: MonitorSegmentedAppearance = .page,
+            appearance: MonitorSegmentedAppearance = .page, enabled: Bool = true,
             action: @escaping @MainActor () -> Void
         ) {
             self.title = title
@@ -93,6 +97,7 @@
             self.compact = compact
             self.stacked = stacked
             self.appearance = appearance
+            self.enabled = enabled
             self.action = action
         }
 
@@ -124,6 +129,7 @@
                     .animation(.easeOut(duration: MonitorMotion.colorDuration), value: active)
             }
             .buttonStyle(MonitorButtonStyle())
+            .disabled(!enabled).opacity(enabled ? 1 : 0.4)
             .accessibilityLabel(title)
             .accessibilityAddTraits(active ? [.isSelected] : [])
         }

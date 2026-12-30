@@ -95,9 +95,25 @@ private func stream(
 
 @Test func playerCacheTagReadsTheDownloadSpeed() {
     var values = MonitorPlaybackSourceValues(availability: .camera, progress: 0.42)
-    #expect(values.sourceLabel == "ON CAMERA · CACHING ORIGINAL 42%")
+    #expect(values.sourceLabel == "ON CAMERA · SAVING FULL QUALITY 42%")
     values.transferRate = "8.4 MB/s"
-    #expect(values.sourceLabel == "ON CAMERA · CACHING ORIGINAL 42% · 8.4 MB/s")
+    #expect(values.sourceLabel == "ON CAMERA · SAVING FULL QUALITY 42% · 8.4 MB/s")
     values.availability = .original
     #expect(values.sourceLabel == "ORIGINAL · ON PHONE")
+}
+
+@Test func theSecondTransferIsNamedOnlyWhileTheClipAlreadyPlays() {
+    var values = MonitorPlaybackSourceValues(availability: .proxy, progress: 0.42, transferRate: "38 MB/s")
+    #expect(values.savingFraction(ready: true) == 0.42)
+    // Before the clip plays the same number is what the player is waiting for.
+    #expect(values.savingFraction(ready: false) == nil)
+    #expect(values.availabilityLabel == "PROXY")
+    values.progress = 1.4
+    #expect(values.savingFraction(ready: true) == 1)
+    values.progress = .nan
+    #expect(values.savingFraction(ready: true) == nil)
+    values.progress = 0.9
+    values.availability = .original
+    #expect(values.savingFraction(ready: true) == nil)
+    #expect(values.availabilityLabel == "ORIGINAL · ON PHONE")
 }

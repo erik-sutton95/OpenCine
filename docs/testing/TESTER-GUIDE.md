@@ -357,7 +357,7 @@ iPad), Android 10+.
 | P6 | HDR display, Photo mode | both | HDR display on; switch to Photo, press the shutter. | Record button acts as shutter; photo lands on the camera | Common control seam |
 | P7 | Multiview | both | Grid icon → network → 2, 3 and 4 cameras; Record all; per-tile record; Camera settings panel (change ISO, shutter, WB, focus per camera); Grid and Center stage. | Each tile shows its own result; the settings drums work per camera (PD-10 for record) | `OpenCineMulticam`, shared stage (`OpenCineAppKit`, `appkit`) |
 | P8 | Share this feed / Watch a feed | iOS | Host with a passcode (QR); a second iPhone watches and requests control. | Watcher sees the feed and assists; control requests reach the host camera | `OpenCineRelay` (wire bytes unchanged), C23 owners |
-| P9 | Media extras | iOS | Bake LUT (+ exposure), Convert log, Frame.io. Android shares originals only. | Same as `main` | `OpenCineApple` exporter |
+| P9 | Media extras | iOS | Share: As shot at Original, High, Medium and Low; LUT baked in (+ exposure); Convert log; Frame.io. Android shares originals only. | Original is the camera file itself; encoded files play, keep 10-bit and audio, and land near the size shown | `OpenCineApple` exporter |
 
 The app's own detailed list: the "Physical device checklist" in OpenPocketCine
 `docs/OPENCINE-INTEGRATION.md`.

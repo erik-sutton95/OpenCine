@@ -1,14 +1,41 @@
 import Foundation
+import OpenCineMedia
 
 public struct MonitorDeliveryFileFacts: Equatable, Sendable {
     public let filename: String
     public let sizeBytes: UInt64?
     /// A still travels as its original; nil when the source does not say.
     public let isStill: Bool?
-    public init(filename: String, sizeBytes: UInt64?, isStill: Bool? = nil) {
+    /// Length and frame rate of a clip, for the size a level would give; nil when unknown.
+    public let seconds: Double?
+    public let framesPerSecond: Double?
+    public init(
+        filename: String, sizeBytes: UInt64?, isStill: Bool? = nil, seconds: Double? = nil,
+        framesPerSecond: Double? = nil
+    ) {
         self.filename = filename
         self.sizeBytes = sizeBytes
         self.isStill = isStill
+        self.seconds = seconds
+        self.framesPerSecond = framesPerSecond
+    }
+    /// About how large this file leaves at `quality`; a still always leaves as it is.
+    public func estimatedBytes(_ quality: MediaExportQuality) -> UInt64? {
+        guard let sizeBytes else { return nil }
+        return isStill == true
+            ? sizeBytes
+            : quality.estimatedBytes(
+                source: sizeBytes, seconds: seconds ?? 0, framesPerSecond: framesPerSecond ?? 0)
+    }
+}
+/// The size of a selection as far as its files say.
+public struct MonitorDeliverySize: Equatable, Sendable {
+    public let bytes: UInt64
+    /// Every file is counted.
+    public let isComplete: Bool
+    public init(bytes: UInt64, isComplete: Bool) {
+        self.bytes = bytes
+        self.isComplete = isComplete
     }
 }
 public struct MonitorDeliverySelectionFacts: Sendable {
@@ -22,6 +49,16 @@ public struct MonitorDeliverySelectionFacts: Sendable {
     }
     public var hasDeliverable: Bool {
         (cachedCount ?? 0) > 0 || (connected == true && !files.isEmpty)
+    }
+    /// What the selection comes to at `quality`; nil when no file says.
+    public func size(at quality: MediaExportQuality) -> MonitorDeliverySize? {
+        let known = files.compactMap { $0.estimatedBytes(quality) }
+        guard !known.isEmpty else { return nil }
+        let bytes = known.reduce(UInt64(0)) { total, value in
+            let sum = total.addingReportingOverflow(value)
+            return sum.overflow ? .max : sum.partialValue
+        }
+        return .init(bytes: bytes, isComplete: known.count == files.count)
     }
     /// Every file is a known still, so clip export (LUT bake, curve, container) does not apply.
     public var allStills: Bool { !files.isEmpty && files.allSatisfy { $0.isStill == true } }

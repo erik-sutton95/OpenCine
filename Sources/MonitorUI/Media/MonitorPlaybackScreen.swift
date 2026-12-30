@@ -324,6 +324,9 @@
                             .padding(.horizontal, 6).padding(.vertical, 4)
                             .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 5))
                         }
+                        if let saving = value.saving {
+                            MonitorPlaybackSavingRow(fraction: saving, rate: value.transferRate)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -1085,6 +1088,26 @@
             .frame(width: visible.width, height: visible.height, alignment: .topLeading)
             .clipped()
             .position(x: visible.midX, y: visible.midY)
+        }
+    }
+
+    /// The full-quality file coming down while the clip already plays from its proxy.
+    private struct MonitorPlaybackSavingRow: View {
+        let fraction: Double
+        let rate: String?
+        var body: some View {
+            let caption = MediaTransferRate.caption(fraction: fraction, rate: rate) ?? ""
+            HStack(spacing: 8) {
+                ProgressView(value: fraction).tint(MonitorTheme.accent).frame(width: 64)
+                    .accessibilityHidden(true)
+                Text("Saving full quality \(caption)", bundle: .module)
+                    .font(MonitorTheme.font(9.5, weight: .medium)).monospacedDigit()
+                    .foregroundStyle(MonitorTheme.text).lineLimit(1)
+            }
+            .padding(.horizontal, 6).padding(.vertical, 4)
+            .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 5))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("monitor.playback.saving")
         }
     }
 

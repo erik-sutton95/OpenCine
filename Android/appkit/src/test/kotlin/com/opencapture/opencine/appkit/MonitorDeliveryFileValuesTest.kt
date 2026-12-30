@@ -5,13 +5,13 @@ import org.junit.Test
 
 class MonitorDeliveryFileValuesTest {
     @Test fun originalNameAndContainerCaseRemainExact() {
-        val configuration = MonitorDeliveryExportConfiguration(1, 1)
+        val configuration = MonitorDeliveryExportConfiguration(1, 1, bakeLUT = true)
         assertEquals("SIMULATED.mov", MonitorDeliveryFileNaming.filename("SIMULATED.MP4", configuration, "mov"))
         assertEquals("SIMULATED.MP4", MonitorDeliveryFileNaming.filename("SIMULATED.MP4", configuration.copy(bakeLUT = false), "mov"))
     }
     @Test fun convertedTagDoesNotRenameAnUnconvertedOriginal() {
         val configuration = MonitorDeliveryExportConfiguration(1, 1)
-        assertEquals("SIMULATED.mov", MonitorDeliveryFileNaming.filename("SIMULATED.MP4", configuration, "mov", "log"))
+        assertEquals("SIMULATED.MP4", MonitorDeliveryFileNaming.filename("SIMULATED.MP4", configuration, "mov", "log"))
         assertEquals("SIMULATED.log.mov", MonitorDeliveryFileNaming.filename("SIMULATED.MP4", configuration.copy(convertLog = true), "mov", "log"))
     }
     @Test fun missingMetadataNeverInvokesAnInventedByteFormatter() {
@@ -28,7 +28,7 @@ class MonitorDeliveryFileValuesTest {
         assertEquals("SIMULATED-A · 2026-10-07 · 123 bytes\nSIMULATED-B · unknown date · unknown size", text)
     }
     @Test fun conversionWinsOverLutMetadataAndDisabledMetadataIncludesNothing() {
-        val configuration = MonitorDeliveryExportConfiguration(1, 1)
+        val configuration = MonitorDeliveryExportConfiguration(1, 1, bakeLUT = true)
         val baked = MonitorDeliveryMetadataSelection(configuration)
         assertTrue(baked.included); assertTrue(baked.bakedLook); assertTrue(baked.bakedExposure); assertFalse(baked.convertedCurve)
         val converted = MonitorDeliveryMetadataSelection(configuration.copy(convertLog = true))

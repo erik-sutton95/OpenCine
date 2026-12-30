@@ -4,6 +4,7 @@
     import MonitorUI
     import OpenCineAppKit
     import OpenCineCameraVocabulary
+    import OpenCineMedia
     import SwiftUI
 
     /// Complete popup and preparation presentation. Native exporter/account/route operations are
@@ -35,8 +36,9 @@
                 id in
                 if id == MonitorDeliveryDestination.remoteUpload.rawValue {
                     remoteArtwork().foregroundStyle(
-                        model.remoteFacts?.configured == true
-                            ? MonitorTheme.text : MonitorTheme.faint)
+                        model.destinationEnabled(.remoteUpload) ? MonitorTheme.text : MonitorTheme.faint)
+                } else if id == MonitorDeliveryPostExportAction.saveToPhotos.rawValue {
+                    MonitorIcon.image.frame(width: 18, height: 18).foregroundStyle(MonitorTheme.text)
                 } else {
                     MonitorIcon.share.frame(width: 18, height: 18).foregroundStyle(
                         MonitorTheme.text)
@@ -70,8 +72,6 @@
             typealias Value = MonitorMediaDeliveryValue
             let selection = model.selection
             let remote = model.remoteFacts
-            let configuration = model.configuration
-            let exportOptions = model.clipExportOptions
             var notices: [Value.Notice] = []
             if let cached = selection.cachedCount, cached < selection.files.count {
                 let missing = selection.files.count - cached
@@ -84,16 +84,6 @@
                             "\(missing) on-camera clip(s) will be skipped; reconnect the camera to cache them."
                         ))
                 }
-            }
-            if model.destination == .remoteUpload, remote?.configured == false {
-                notices.append(
-                    .init(
-                        "\(serviceName) isn't configured; add credentials in Settings → Storage.",
-                        accented: true))
-            } else if model.destination == .remoteUpload, model.step == .options,
-                let name = model.selectedProject?.name ?? remote?.savedProjectName
-            {
-                notices.append(.init("Project: \(name)"))
             }
             let service: Value.Service?
             if model.destination != .remoteUpload {
@@ -117,132 +107,188 @@
                         ? nil : model.uploadableProjects.map { .init(id: $0.id, label: $0.name) },
                     selectedID: model.selectedProjectID, selectedLabel: remote?.savedProjectName)
             }
-            var export: Value.Export?
-            if !model.internetGate, let configuration, let options = exportOptions {
-                let lut = options.lutAvailable()
-                let convert = options.convertLogAvailable()
-                let exposure = options.bakeExposureAvailable()
-                export = .init(
-                    filename: options.filename(configuration),
-                    convertLog: convert.map {
-                        .init(
-                            localized("Convert log"),
-                            help: $0 ? options.convertHelp : options.convertUnavailableHelp,
-                            isOn: configuration.convertLog, enabled: $0)
-                    },
-                    outputCurve: configuration.convertLog
-                        ? .init(
-                            localized("Output curve"),
-                            options: options.curves.map { .init(id: $0.id, label: $0.label) },
-                            selectedID: options.curves.first {
-                                $0.value == configuration.logTransform
-                            }?.id) : nil,
-                    bakeLUT: .init(
-                        localized("Bake LUT"),
-                        help: lut == true
-                            ? options.lutLabel().map { "Apply \($0) to exports." }
-                                ?? "Apply the selected LUT to exports."
-                            : localized("No LUT selected. Pick one in view assists."),
-                        isOn: configuration.bakeLUT, enabled: lut == true),
-                    bakeExposure: configuration.bakeLUT && exposure != nil
-                        ? .init(
-                            localized("Bake exposure"),
-                            help:
-                                localized("Write the LUT exposure pull into the file so it matches the monitor. Off bakes the cube at 0.0."),
-                            isOn: configuration.bakeLUTExposure,
-                            enabled: lut == true && exposure == true) : nil,
-                    format: (configuration.bakeLUT || configuration.convertLog
-                        || model.destination == .nativeShare)
-                        && (model.destination != .remoteUpload
-                            || options.formatsForRemoteUpload == true)
-                        ? .init(
-                            "Format", help: localized("MOV preserves quality; MP4 is more widely compatible."),
-                            options: options.formats.map { .init(id: $0.id, label: $0.label) },
-                            selectedID: options.formats.first {
-                                $0.value == configuration.exportFormat
-                            }?.id) : nil,
+            let footer: Value.Footer? =
+                model.internetGate
+                ? nil
+                : .init(
+                    summary: summary,
+                    actionTitle: model.destination == .nativeShare && model.action == .saveToPhotos
+                        ? localized("Save to Photos") : model.destination.actionTitle,
+                    enabled: model.canContinue)
+            return .init(
+                selectionLabel:
+                    localized("\(selection.files.count) clip\(selection.files.count == 1 ? "" : "s")"),
+                notices: notices, destinations: destinations,
+                upcoming: [
+                    "Google Drive", "Dropbox", "NAS (SMB)", "LucidLink", "Backblaze B2",
+                    "Vimeo Review",
+                ],
+                service: service, export: model.internetGate ? nil : export, footer: footer)
+        }
+        private var destinations: [MonitorMediaDeliveryValue.Destination] {
+            let native = model.destination == .nativeShare
+            let share = MonitorDeliveryDestination.nativeShare
+            var result: [MonitorMediaDeliveryValue.Destination] = [
+                .init(
+                    id: share.rawValue, title: share.title(remoteDisplayName: nil),
+                    subtitle: share.subtitle(remoteDisplayName: nil), enabled: model.destinationEnabled(share),
+                    selected: native && model.action == .systemShare),
+                .init(
+                    id: MonitorDeliveryPostExportAction.saveToPhotos.rawValue, title: localized("Save to Photos"),
+                    subtitle: localized("Into this device's photo library"), enabled: model.destinationEnabled(share),
+                    selected: native && model.action == .saveToPhotos),
+            ]
+            if let remote = model.remoteFacts {
+                let upload = MonitorDeliveryDestination.remoteUpload
+                let enabled = model.destinationEnabled(upload)
+                result.append(
+                    .init(
+                        id: upload.rawValue, title: serviceName,
+                        subtitle: enabled || !model.selection.hasDeliverable
+                            ? upload.subtitle(remoteDisplayName: serviceName)
+                            : remote.configured == true
+                                ? localized("Sign in from Settings → Storage first.")
+                                : localized("Add credentials in Settings → Storage first."),
+                        enabled: enabled, selected: !native))
+            }
+            return result
+        }
+        private var export: MonitorMediaDeliveryValue.Export? {
+            let files = model.selection.files
+            guard let configuration = model.configuration, let options = model.clipExportOptions else {
+                // No exporter, or only stills: every file leaves exactly as recorded.
+                return .init(
+                    unchanged: model.selection.allStills
+                        ? localized("Photos leave as the camera took them.")
+                        : localized("Original: the camera file, unchanged."),
+                    details: files.count == 1
+                        ? files.first.map { .init(summary: $0.filename, filename: $0.filename) } : nil)
+            }
+            let look = configuration.look
+            let offered = MonitorDeliveryLook.allCases.filter { model.lookAvailable($0) != nil }
+            let filename = options.filename(configuration)
+            return .init(
+                look: offered.count > 1
+                    ? .init(
+                        "", help: lookHelp(look, options: options),
+                        options: offered.map {
+                            .init(id: $0.rawValue, label: lookLabel($0), enabled: model.lookAvailable($0) == true)
+                        }, selectedID: look.rawValue) : nil,
+                lookNotes: [
+                    model.lookAvailable(.lut) == false ? localized("Pick a LUT in view assists to bake it in.") : nil,
+                    model.lookAvailable(.log) == false ? options.convertUnavailableHelp : nil,
+                ].compactMap { $0 },
+                outputCurve: look == .log
+                    ? .init(
+                        localized("Output curve"),
+                        options: options.curves.map { .init(id: $0.id, label: $0.label) },
+                        selectedID: options.curves.first { $0.value == configuration.logTransform }?.id) : nil,
+                bakeExposure: look == .lut && options.bakeExposureAvailable() != nil
+                    ? .init(
+                        localized("Bake exposure"),
+                        help:
+                            localized("Write the LUT exposure pull into the file so it matches the monitor. Off bakes the cube at 0.0."),
+                        isOn: configuration.bakeLUTExposure,
+                        enabled: options.bakeExposureAvailable() == true) : nil,
+                quality: qualityChoices,
+                details: .init(
+                    summary: filename ?? localized("Names, format and metadata"), filename: filename,
+                    format: formatChoices(configuration, options: options),
                     includeMetadata: .init(
                         localized("Include metadata"),
                         help: localized("Filename, capture date, and size (best-effort JSON sidecar)."),
                         isOn: configuration.includeMetadata),
                     reupload: model.offersReupload
                         ? .init(
-                            "Re-upload already uploaded",
+                            localized("Re-upload already uploaded"),
                             help: localized("Skip clips already on \(serviceName) unless enabled."),
-                            isOn: configuration.forceReupload) : nil)
-            } else if !model.internetGate, model.step == .options, selection.files.count == 1 {
-                export = .init(filename: selection.files.first?.filename)
-            }
-            let footer: Value.Footer? =
-                model.step == .options && !model.internetGate
-                ? .init(
-                    summary: configuration.map { _ in summary },
-                    postExport: model.destination == .nativeShare
-                        ? .init(
-                            "",
-                            options: [
-                                .init(
-                                    id: MonitorDeliveryPostExportAction.systemShare.rawValue,
-                                    label: localized("Share")),
-                                .init(
-                                    id: MonitorDeliveryPostExportAction.saveToPhotos.rawValue,
-                                    label: localized("Save to Photos")),
-                            ], selectedID: model.action.rawValue) : nil,
-                    actionTitle: model.destination == .nativeShare && model.action == .saveToPhotos
-                        ? localized("Save to Photos") : model.destination?.actionTitle ?? localized("Continue"),
-                    enabled: model.canContinue) : nil
-            return .init(
-                step: model.step == .destination ? .destination : .options,
-                title: model.destination?.title(
-                    remoteDisplayName: model.remotePresentation?.displayName) ?? localized("Share"),
-                selectionLabel:
-                    localized("\(selection.files.count) clip\(selection.files.count == 1 ? "" : "s")"),
-                notices: notices,
-                destinations: [MonitorDeliveryDestination.nativeShare, .remoteUpload].compactMap {
-                    candidate in
-                    if candidate == .remoteUpload && remote == nil { return nil }
-                    return .init(
-                        id: candidate.rawValue,
-                        title: candidate.title(
-                            remoteDisplayName: model.remotePresentation?.displayName),
-                        subtitle: candidate == .remoteUpload && remote?.configured == true
-                            && remote?.connected == false
-                            ? localized("Sign in from Settings → Storage first.")
-                            : candidate.subtitle(
-                                remoteDisplayName: model.remotePresentation?.displayName),
-                        enabled: model.destinationEnabled(candidate))
-                },
-                upcoming: [
-                    "Google Drive", "Dropbox", "NAS (SMB)", "LucidLink", "Backblaze B2",
-                    "Vimeo Review",
-                ],
-                service: service, export: export, footer: footer)
+                            isOn: configuration.forceReupload) : nil))
         }
-        private var summary: String {
-            let files = model.selection.files
-            let known = files.compactMap(\.sizeBytes)
-            let bytes = known.reduce(UInt64(0)) { total, value in
-                let sum = total.addingReportingOverflow(value)
-                return sum.overflow ? UInt64.max : sum.partialValue
+        private func lookLabel(_ look: MonitorDeliveryLook) -> String {
+            switch look {
+            case .asShot: localized("As shot")
+            case .lut: localized("LUT baked in")
+            case .log: localized("Convert log")
             }
-            let size = bytes == 0 ? localized("0 B") : MediaClipFormatting.byteLabel(bytes)
-            let label =
-                known.isEmpty
-                ? localized("Size unavailable") : known.count == files.count ? size : "At least \(size)"
-            let config = model.configuration
-            let mode =
-                config?.convertLog == true
-                ? model.exportOptions?.curves.first { $0.value == config?.logTransform }?.label
-                    ?? localized("Converted log")
-                : config?.bakeLUT == true ? localized("LUT baked") : localized("Camera original")
-            return "\(files.count) \(files.count == 1 ? "clip" : "clips") · \(label) · \(mode)"
+        }
+        private func lookHelp(
+            _ look: MonitorDeliveryLook, options: MonitorDeliveryExportOptions<Curve, Format>
+        ) -> String? {
+            switch look {
+            case .asShot: nil
+            case .lut:
+                options.lutLabel().map { localized("Writes \($0) into the picture.") }
+                    ?? localized("Writes the selected LUT into the picture.")
+            case .log: options.convertHelp
+            }
+        }
+        private var qualityChoices: MonitorMediaDeliveryValue.Choices? {
+            let levels = model.qualities
+            guard !levels.isEmpty, let selected = model.configuration?.encodedQuality else { return nil }
+            return .init(
+                "", help: [qualityHelp(selected), sizeLabel].compactMap { $0 }.joined(separator: " · "),
+                options: levels.map { .init(id: $0.rawValue, label: qualityLabel($0)) },
+                selectedID: selected.rawValue)
+        }
+        private func qualityLabel(_ quality: MediaExportQuality) -> String {
+            switch quality {
+            case .original: localized("Original")
+            case .high: localized("High")
+            case .medium: localized("Medium")
+            case .low: localized("Low")
+            }
+        }
+        private func qualityHelp(_ quality: MediaExportQuality) -> String {
+            switch quality {
+            case .original:
+                model.configuration?.keepsSourceFormat == true
+                    ? localized("The camera file, unchanged")
+                    : localized("The camera's picture and sound, not encoded again")
+            case .high: localized("Full size, about the clip's own bit rate")
+            case .medium: localized("Full size, about half the bit rate")
+            case .low: localized("1080p, for sending and review")
+            }
+        }
+        /// The size as it leaves: exact for untouched files, an estimate for encoded ones.
+        private var sizeLabel: String? {
+            guard let size = model.deliveredSize else { return nil }
+            let bytes = size.bytes == 0 ? localized("0 B") : MediaClipFormatting.byteLabel(size.bytes)
+            if !size.isComplete { return localized("At least \(bytes)") }
+            let exact = model.clipExportOptions == nil || model.configuration?.encodedQuality ?? .original == .original
+            return exact ? bytes : localized("About \(bytes)")
+        }
+        private func formatChoices(
+            _ configuration: MonitorDeliveryExportConfiguration<Curve, Format>,
+            options: MonitorDeliveryExportOptions<Curve, Format>
+        ) -> MonitorMediaDeliveryValue.Choices? {
+            guard configuration.look != .asShot || model.destination == .nativeShare,
+                model.destination != .remoteUpload || options.formatsForRemoteUpload == true
+            else { return nil }
+            let source: [MonitorMediaDeliveryValue.Choice] =
+                model.offersSourceFormat ? [.init(id: Self.sourceFormat, label: localized("Same as clip"))] : []
+            return .init(
+                localized("Format"), help: localized("MP4 opens in more apps; the picture is the same in both."),
+                options: source + options.formats.map { .init(id: $0.id, label: $0.label) },
+                selectedID: configuration.keepsSourceFormat
+                    ? Self.sourceFormat : options.formats.first { $0.value == configuration.exportFormat }?.id)
+        }
+        private static var sourceFormat: String { "source" }
+        private var summary: String {
+            let count = model.selection.files.count
+            let look = model.clipExportOptions == nil ? .asShot : model.configuration?.look ?? .asShot
+            let curve =
+                look == .log
+                ? model.exportOptions?.curves.first { $0.value == model.configuration?.logTransform }?.label : nil
+            return [
+                localized("\(count) clip\(count == 1 ? "" : "s")"),
+                sizeLabel ?? (look == .asShot ? localized("Size unavailable") : nil), curve ?? lookLabel(look),
+            ].compactMap { $0 }.joined(separator: " · ")
         }
         private func handle(_ action: MonitorMediaDeliveryValue.Action) {
             switch action {
             case .close:
                 model.close()
                 onClose()
-            case .back: model.back()
             case .begin:
                 if let request = model.takeRequest() {
                     onClose()
@@ -254,32 +300,32 @@
                 model.newProjectName = ""
                 model.showCreateProject = true
             case .destination(let id):
-                if let value = MonitorDeliveryDestination(rawValue: id) {
-                    model.selectDestination(value)
-                }
+                // Save to Photos is the native share with another ending.
+                let photos = id == MonitorDeliveryPostExportAction.saveToPhotos.rawValue
+                guard let value = photos ? .nativeShare : MonitorDeliveryDestination(rawValue: id) else { return }
+                model.selectDestination(value)
+                if value == .nativeShare { model.action = photos ? .saveToPhotos : .systemShare }
             case .option(let option, let on):
                 switch option {
-                case .convertLog: model.setConvertLog(on)
-                case .bakeLUT: model.setBakeLUT(on)
                 case .bakeExposure: model.configuration?.bakeLUTExposure = on
                 case .includeMetadata: model.configuration?.includeMetadata = on
                 case .reupload: model.configuration?.forceReupload = on
                 }
             case .selection(let selection, let id):
                 switch selection {
+                case .look: if let look = MonitorDeliveryLook(rawValue: id) { model.setLook(look) }
+                case .quality: if let quality = MediaExportQuality(rawValue: id) { model.setQuality(quality) }
                 case .outputCurve:
                     if let value = model.exportOptions?.curves.first(where: { $0.id == id })?.value
                     {
                         model.configuration?.logTransform = value
                     }
                 case .format:
-                    if let value = model.exportOptions?.formats.first(where: { $0.id == id })?.value
+                    if id == Self.sourceFormat {
+                        model.configuration?.keepsSourceFormat = true
+                    } else if let value = model.exportOptions?.formats.first(where: { $0.id == id })?.value
                     {
                         model.configuration?.exportFormat = value
-                    }
-                case .postExport:
-                    if let value = MonitorDeliveryPostExportAction(rawValue: id) {
-                        model.action = value
                     }
                 case .project: model.selectProject(id)
                 }

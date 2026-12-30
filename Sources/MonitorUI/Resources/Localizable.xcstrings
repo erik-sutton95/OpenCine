@@ -205,7 +205,7 @@
     "Colour" : {
 
     },
-    "Coming soon" : {
+    "Coming later: %@" : {
 
     },
     "Connect %@" : {
@@ -255,9 +255,6 @@
 
     },
     "DATE" : {
-
-    },
-    "DESTINATION" : {
 
     },
     "DISP" : {
@@ -320,9 +317,6 @@
     "EV Meter" : {
 
     },
-    "EXPORT" : {
-
-    },
     "Edit view" : {
 
     },
@@ -366,6 +360,9 @@
 
     },
     "File" : {
+
+    },
+    "File details" : {
 
     },
     "Filename" : {
@@ -462,6 +459,9 @@
 
     },
     "LOG" : {
+
+    },
+    "LOOK" : {
 
     },
     "LUT" : {
@@ -696,13 +696,13 @@
     "Progress" : {
 
     },
-    "Project" : {
-
-    },
     "Project & Legal" : {
 
     },
     "Protocol Implementation" : {
+
+    },
+    "QUALITY" : {
 
     },
     "Queued report" : {
@@ -802,6 +802,9 @@
     "SCANNING" : {
 
     },
+    "SEND TO" : {
+
+    },
     "SESSION" : {
 
     },
@@ -852,6 +855,9 @@
 
     },
     "Saves the current zoom." : {
+
+    },
+    "Saving full quality %@" : {
 
     },
     "Scale" : {

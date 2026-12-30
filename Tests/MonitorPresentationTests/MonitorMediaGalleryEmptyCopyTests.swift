@@ -40,4 +40,14 @@ struct MonitorMediaGalleryEmptyCopyTests {
         #expect(MonitorMediaGalleryCopy.galleryHint(sourceAvailable: true, selecting: false) == MonitorMediaGalleryCopy.browseHint)
         #expect(MonitorMediaGalleryCopy.galleryHint(sourceAvailable: false, selecting: true) == MonitorMediaGalleryCopy.selectingHint)
     }
+    /// On a network where the camera keeps its files, the page says where clips play and what
+    /// still works; a computer is never told to join a camera's Wi-Fi.
+    @Test func heldFilesNoticeSaysWhereClipsPlayAndWhatStillWorks() {
+        #expect(MonitorMediaGalleryCopy.filesHeldNotice(device: "this iPhone")
+            == "Clips play, download and share on the camera’s own Wi-Fi. You can still browse here and open clips already on this iPhone.")
+        #expect(MonitorMediaGalleryCopy.filesHeldNotice(device: "this Mac", computer: true)
+            == "This camera does not share its clips on this network. You can still browse here and open clips already on this Mac.")
+        #expect(MonitorMediaGalleryCopy.filesHeldClip().contains("camera’s own Wi-Fi"))
+        #expect(!MonitorMediaGalleryCopy.filesHeldClip(computer: true).contains("own Wi-Fi"))
+    }
 }

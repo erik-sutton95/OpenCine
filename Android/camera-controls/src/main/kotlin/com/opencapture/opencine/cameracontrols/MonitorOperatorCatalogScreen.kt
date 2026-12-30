@@ -84,6 +84,7 @@ public fun <P> MonitorOperatorCatalogScreen(
     share: ((List<MonitorMediaRecord<P>>, MonitorMediaLibraryActionToken) -> Unit)? = null,
     handlesBack: Boolean = true,
     aspectRatio: (MonitorMediaRecord<P>) -> Double? = ::monitorStoredAspectRatio,
+    notice: MonitorMediaSourceNotice? = null,
     thumbnail: @Composable BoxScope.(MonitorMediaGalleryThumbnail<P>) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -140,6 +141,7 @@ public fun <P> MonitorOperatorCatalogScreen(
         caching = { cachingProgress(library, ticks, records, facts) },
         cachingRate = { cachingRate(library, rates, ticks, records, facts) },
         shareEnabled = share != null && selected.isNotEmpty() && selected.all { gallery.canShare(it, operations) },
+        notice = notice,
     )
     val filterID = state.filterRequestID
     fun filter(action: MonitorMediaGalleryFilterAction, popup: Boolean = true) = admitted {
@@ -221,7 +223,7 @@ public fun <P> MonitorOperatorCatalogScreen(
                 aspectRatio = aspectRatio)
         }, overlays = {
             library.deletionProgress?.let { progress -> MonitorMediaDeletionOverlay(progress, deletionDetail?.invoke(progress)) }
-            state.notice?.let { Text(it, Modifier.align(Alignment.BottomCenter).padding(24.dp), color = LiveDesign.text) }
+            state.notice?.let { MediaTapNotice(it, Modifier.align(Alignment.BottomCenter).padding(24.dp)) }
         }, storageCards = presentation?.storage.orEmpty(),
             selectStorage = { filter(MonitorMediaGalleryFilterAction.Storage(it), popup = false) },
             close = { gallery.leave(); close() })

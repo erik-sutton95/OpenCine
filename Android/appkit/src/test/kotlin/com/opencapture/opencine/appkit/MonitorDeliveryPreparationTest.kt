@@ -70,7 +70,7 @@ class MonitorDeliveryPreparationTest {
         model.start(); runCurrent()
         assertNull(model.clipExportOptions)
         assertFalse(model.state.value.configuration!!.bakeLUT)
-        model.setBakeLUT(true); assertFalse(model.state.value.configuration!!.bakeLUT)
+        model.setLook(MonitorDeliveryLook.LUT); assertFalse(model.state.value.configuration!!.bakeLUT)
         assertTrue(model.canContinue)
         fixture.files = listOf(MonitorDeliveryFileFacts("DSC_0001.JPG", null, isStill = true), MonitorDeliveryFileFacts("DSC_0002.MOV", null, isStill = false))
         val mixed = fixture.model(backgroundScope, MonitorDeliveryDestination.NATIVE_SHARE)
@@ -78,12 +78,41 @@ class MonitorDeliveryPreparationTest {
         assertNotNull(mixed.clipExportOptions); assertTrue(mixed.state.value.configuration!!.bakeLUT)
         fixture.finish(mixed); fixture.finish(model); runCurrent()
     }
+    /** Nothing is chosen before the panel opens: the native share is selected, the clip as shot. */
+    @Test fun aFirstShareIsTheUntouchedOriginal() = runTest {
+        val fixture = Fixture()
+        val model = fixture.model(backgroundScope, preferred = null)
+        model.start(); runCurrent()
+        assertEquals(MonitorDeliveryDestination.NATIVE_SHARE, model.state.value.destination); assertTrue(model.canContinue)
+        assertEquals(MonitorDeliveryLook.AS_SHOT, MonitorDeliveryExportConfiguration(1, 1).look)
+        fixture.finish(model); runCurrent()
+    }
+    @Test fun oneLookIsChosenAtATime() = runTest {
+        val fixture = Fixture()
+        val model = fixture.model(backgroundScope, MonitorDeliveryDestination.NATIVE_SHARE)
+        model.start(); runCurrent()
+        for (look in listOf(MonitorDeliveryLook.LUT, MonitorDeliveryLook.LOG, MonitorDeliveryLook.AS_SHOT)) {
+            model.setLook(look); assertEquals(look, model.state.value.configuration!!.look)
+        }
+        fixture.finish(model); runCurrent()
+    }
+    @Test fun choosingTheShareAgainRetiresTheProjectListing() = runTest {
+        val fixture = Fixture()
+        val model = fixture.model(backgroundScope, MonitorDeliveryDestination.NATIVE_SHARE)
+        model.start(); runCurrent()
+        model.selectDestination(MonitorDeliveryDestination.REMOTE_UPLOAD); runCurrent()
+        assertEquals(1, fixture.loads.count)
+        model.selectDestination(MonitorDeliveryDestination.NATIVE_SHARE)
+        fixture.loads.release(listing("late")); runCurrent()
+        assertNull(model.state.value.listing); assertFalse(model.state.value.projectsLoading)
+        fixture.finish(model); runCurrent()
+    }
     @Test fun unknownExportFactsCannotEnableInventedOptions() = runTest {
         val fixture = Fixture(); fixture.lut = null; fixture.convert = null
         val model = fixture.model(backgroundScope, MonitorDeliveryDestination.NATIVE_SHARE)
         model.start(); runCurrent()
         assertNull(model.state.value.selection.files.first().sizeBytes); assertNull(model.state.value.selection.connected)
-        model.setBakeLUT(true); model.setConvertLog(true)
+        model.setLook(MonitorDeliveryLook.LUT); model.setLook(MonitorDeliveryLook.LOG)
         assertFalse(model.state.value.configuration!!.bakeLUT); assertFalse(model.state.value.configuration!!.convertLog)
         assertTrue(model.canContinue)
         val missing = fixture.model(backgroundScope, MonitorDeliveryDestination.NATIVE_SHARE, missingConfiguration = true)

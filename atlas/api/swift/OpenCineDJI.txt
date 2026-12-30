@@ -54,6 +54,9 @@ case DJILinkState.recovering
 case DJIMediaHTTPError.badResponse
 case DJIMediaHTTPError.httpStatus(Swift.Int)
 case DJIMediaHTTPError.timeout
+case DJIMediaRouteAnswer.noAnswer
+case DJIMediaRouteAnswer.refused(Swift.Int)
+case DJIMediaRouteAnswer.served
 case DJISetup.cameraWiFi
 case DJISetup.phoneHotspot(Swift.String, Swift.String?)
 case DJISetup.wifi(Swift.String, Swift.String?)
@@ -145,6 +148,7 @@ enum DJIConnectionStage: Equatable, Hashable, Sendable
 enum DJILinkState: Equatable, Sendable
 enum DJILook
 enum DJIMediaHTTPError: Error, Sendable
+enum DJIMediaRouteAnswer: Equatable, Sendable
 enum DJIMonitorColorProfile
 enum DJISetup: Equatable, Sendable
 enum DJIStreamPublishing
@@ -309,12 +313,14 @@ func DJIControlSessionBinding.retire(_: OpenCineCore.SessionCloseReason) -> ()
 func DJIIntegration.connect(_: OpenCineCore.ConnectTarget) -> _Concurrency.AsyncStream<OpenCineCore.ConnectionEvent>
 func DJIIntegration.discover(_: OpenCineCore.DiscoveryMode) -> _Concurrency.AsyncStream<[OpenCineCore.NearbyCamera]>
 func DJIIntegration.forget(_: OpenCineCore.SavedCamera) async -> ()
+func DJIMediaHTTPSource.askWhetherServed(files: [OpenCineCameraVocabulary.MediaFile], listed: Swift.Bool, singleSDStorage: Swift.Bool, ifCurrent: () -> Swift.Bool, status: (DJIMediaHTTPResource) async throws -> Swift.Int) async -> DJIMediaRouteAnswer?
 func DJIMediaHTTPSource.read(file: OpenCineCameraVocabulary.MediaFile, path: Swift.String, singleSDStorage: Swift.Bool, ifCurrent: () -> Swift.Bool, get: (DJIMediaHTTPResource) async throws -> DJIMediaHTTPPayload) async throws -> Foundation.Data
 func DJIMediaHTTPSource.rememberStorage(_: Swift.Int, path: Swift.String) -> ()
 func DJIMediaHTTPSource.reset() -> ()
 func DJIMediaHTTPSource.resolvedStorage(for: OpenCineCameraVocabulary.MediaFile, singleSDStorage: Swift.Bool) -> Swift.Int
 func DJIMediaHTTPSource.resources(path: Swift.String, firstStorage: Swift.Int) -> [DJIMediaHTTPResource]
 func DJIMediaHTTPSource.transferPlan(file: OpenCineCameraVocabulary.MediaFile, path: Swift.String, singleSDStorage: Swift.Bool, read: (DJIMediaHTTPResource, Swift.UInt64?, any OpenCineMedia.MediaByteSink) async throws -> OpenCineMedia.MediaTransferReceipt) -> OpenCineMedia.MediaTransferPlan
+func DJIMediaHTTPSource.url(storage: Swift.Int, path: Swift.String) -> Foundation.URL?
 func DatalinkHandshakeAdmission.receive(_: [Swift.UInt8], epoch: Swift.Int) -> ()
 func DatalinkHandshakeAdmission.reset(epoch: Swift.Int) -> ()
 func DumlNotificationAssembler.append(_: [Swift.UInt8]) -> [Duml.Frame]
@@ -378,7 +384,7 @@ init DJIConnection(session: any OpenCineCore.CameraSession, joinedNetwork: Swift
 init DJIControlSessionBinding(port: any DJIControlPort, onClose: (OpenCineCore.SessionCloseReason) -> Swift.Void, now: () -> OpenCineCore.MonotonicInstant)
 init DJIIntegration(port: any DJIConnectPort, now: () -> Foundation.Date)
 init DJIMediaHTTPPayload(data: Foundation.Data, status: Swift.Int)
-init DJIMediaHTTPSource()
+init DJIMediaHTTPSource(route: () -> OpenCineCameraVocabulary.MediaHTTP.Route)
 init DJIMediaSourcePolicy(model: OpenCineCameraVocabulary.CameraModel?, inPlayback: Swift.Bool, internalTotalMB: Swift.Int)
 init DJIScopeExposureCeiling()
 init DJISighting(id: Swift.String, name: Swift.String, model: OpenCineCameraVocabulary.CameraModel, modelId: Swift.Int?)
@@ -876,6 +882,7 @@ var DJIControlSessionBinding.session: DJICameraSessionAdapter
 var DJIIntegration.id: OpenCineCore.IntegrationID
 var DJIIntegration.saveRecord: (OpenCineCore.SavedCamera) -> Swift.Void
 var DJIIntegration.savedCameras: () -> [OpenCineCore.SavedCamera]
+var DJIMediaHTTPSource.answer: DJIMediaRouteAnswer?
 var DJISighting.id: Swift.String
 var DJISighting.model: OpenCineCameraVocabulary.CameraModel
 var DJISighting.modelId: Swift.Int?

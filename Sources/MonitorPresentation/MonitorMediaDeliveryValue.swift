@@ -3,13 +3,10 @@ import Foundation
 /// A delivery screen projects host values and returns typed actions. It owns no files,
 /// credentials, network route, export task or destination implementation.
 public struct MonitorMediaDeliveryValue: Equatable, Sendable {
-    public enum Step: Equatable, Sendable { case destination, options }
-    public enum Option: Equatable, Sendable {
-        case convertLog, bakeLUT, bakeExposure, includeMetadata, reupload
-    }
-    public enum Selection: Equatable, Sendable { case outputCurve, format, postExport, project }
+    public enum Option: Equatable, Sendable { case bakeExposure, includeMetadata, reupload }
+    public enum Selection: Equatable, Sendable { case look, outputCurve, quality, format, project }
     public enum Action: Equatable, Sendable {
-        case close, back, begin, hopToInternet, retryProjects, createProject
+        case close, begin, hopToInternet, retryProjects, createProject
         case destination(String)
         case option(Option, Bool)
         case selection(Selection, String)
@@ -17,9 +14,11 @@ public struct MonitorMediaDeliveryValue: Equatable, Sendable {
     public struct Choice: Identifiable, Equatable, Sendable {
         public let id: String
         public let label: String
-        public init(id: String, label: String) {
+        public let enabled: Bool
+        public init(id: String, label: String, enabled: Bool = true) {
             self.id = id
             self.label = label
+            self.enabled = enabled
         }
     }
     public struct Notice: Equatable, Sendable {
@@ -33,13 +32,16 @@ public struct MonitorMediaDeliveryValue: Equatable, Sendable {
     public struct Destination: Identifiable, Equatable, Sendable {
         public let id: String
         public let title: String
+        /// What this destination does, or why it cannot be used now.
         public let subtitle: String
         public let enabled: Bool
-        public init(id: String, title: String, subtitle: String, enabled: Bool) {
+        public let selected: Bool
+        public init(id: String, title: String, subtitle: String, enabled: Bool, selected: Bool = false) {
             self.id = id
             self.title = title
             self.subtitle = subtitle
             self.enabled = enabled
+            self.selected = selected
         }
     }
     public struct Toggle: Equatable, Sendable {
@@ -66,25 +68,44 @@ public struct MonitorMediaDeliveryValue: Equatable, Sendable {
             self.selectedID = selectedID
         }
     }
+    /// What is made of the clips: the picture, then how much of it is kept, then the file itself.
     public struct Export: Equatable, Sendable {
-        public let filename: String?
-        public let convertLog: Toggle?
+        public let look: Choices?
+        /// Why a look that is shown cannot be picked for this selection.
+        public let lookNotes: [String]
         public let outputCurve: Choices?
-        public let bakeLUT: Toggle?
         public let bakeExposure: Toggle?
+        public let quality: Choices?
+        /// Said in place of quality choices where every file leaves exactly as recorded.
+        public let unchanged: String?
+        public let details: Details?
+        public init(
+            look: Choices? = nil, lookNotes: [String] = [], outputCurve: Choices? = nil,
+            bakeExposure: Toggle? = nil, quality: Choices? = nil, unchanged: String? = nil,
+            details: Details? = nil
+        ) {
+            self.look = look
+            self.lookNotes = lookNotes
+            self.outputCurve = outputCurve
+            self.bakeExposure = bakeExposure
+            self.quality = quality
+            self.unchanged = unchanged
+            self.details = details
+        }
+    }
+    /// The settings most shares never touch, behind one row that says how they stand.
+    public struct Details: Equatable, Sendable {
+        public let summary: String
+        public let filename: String?
         public let format: Choices?
         public let includeMetadata: Toggle?
         public let reupload: Toggle?
         public init(
-            filename: String? = nil, convertLog: Toggle? = nil, outputCurve: Choices? = nil,
-            bakeLUT: Toggle? = nil, bakeExposure: Toggle? = nil, format: Choices? = nil,
+            summary: String, filename: String? = nil, format: Choices? = nil,
             includeMetadata: Toggle? = nil, reupload: Toggle? = nil
         ) {
+            self.summary = summary
             self.filename = filename
-            self.convertLog = convertLog
-            self.outputCurve = outputCurve
-            self.bakeLUT = bakeLUT
-            self.bakeExposure = bakeExposure
             self.format = format
             self.includeMetadata = includeMetadata
             self.reupload = reupload
@@ -113,36 +134,28 @@ public struct MonitorMediaDeliveryValue: Equatable, Sendable {
     }
     public struct Footer: Equatable, Sendable {
         public let summary: String?
-        public let postExport: Choices?
         public let actionTitle: String
         public let enabled: Bool
-        public init(
-            summary: String? = nil, postExport: Choices? = nil,
-            actionTitle: String, enabled: Bool
-        ) {
+        public init(summary: String? = nil, actionTitle: String, enabled: Bool) {
             self.summary = summary
-            self.postExport = postExport
             self.actionTitle = actionTitle
             self.enabled = enabled
         }
     }
-    public let step: Step
-    public let title: String
     public let selectionLabel: String
     public let notices: [Notice]
     public let destinations: [Destination]
+    /// Services that come later, named together in one line.
     public let upcoming: [String]
     public let service: Service?
     public let export: Export?
     public let footer: Footer?
     public let status: String?
     public init(
-        step: Step, title: String = "Share", selectionLabel: String,
+        selectionLabel: String,
         notices: [Notice] = [], destinations: [Destination] = [], upcoming: [String] = [],
         service: Service? = nil, export: Export? = nil, footer: Footer? = nil, status: String? = nil
     ) {
-        self.step = step
-        self.title = title
         self.selectionLabel = selectionLabel
         self.notices = notices
         self.destinations = destinations

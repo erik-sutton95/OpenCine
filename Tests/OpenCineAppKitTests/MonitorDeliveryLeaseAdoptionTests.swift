@@ -64,7 +64,7 @@ import Testing
         let facts = AdoptedDeliveryFacts()
         let model = make(facts)
         let adopted = model.adoptInternetLease(1)
-        #expect(adopted && model.destination == .remoteUpload && model.step == .options)
+        #expect(adopted && model.destination == .remoteUpload)
         #expect(facts.calls.isEmpty && facts.owned == 1)
         model.close()
         #expect(facts.calls == ["restore 1"])
