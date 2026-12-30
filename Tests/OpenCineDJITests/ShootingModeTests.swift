@@ -81,7 +81,7 @@ import Testing
         #expect(ShootingMode(rawValue: 0x17) == .photo)
     }
 
-    @Test func captureCommandRoutesPhotoVideoAndPocket3Timelapse() {
+    @Test func captureCommandRoutesPhotoVideoAndTimelapse() {
         let pocket3 = CameraModel.resolve(modelId: 0x0020, name: "Osmo Pocket 3")
         let pro = CameraModel.resolve(modelId: 0x0022, name: "Osmo Pocket 4 Pro")
         #expect(
@@ -107,9 +107,16 @@ import Testing
             CaptureCommand.frame(mode: .timeLapse, model: pocket3, isRecording: true).payload == [
                 0x00
             ])
-        let proLapse = CaptureCommand.frame(mode: .timeLapse, model: pro, isRecording: false)
-        #expect(proLapse.cmdId == 0x02)
-        #expect(proLapse.payload == [0x01])
+        // TimeLapse did not start on these with the Video opcode (hardware, 2026-12-30).
+        let nano = CameraModel.resolve(modelId: 0x0019, name: "Osmo Nano")
+        for body in [pro, nano] {
+            let start = CaptureCommand.frame(mode: .timeLapse, model: body, isRecording: false)
+            #expect(start.cmdId == 0x01 && start.payload == [0x01])
+            let stop = CaptureCommand.frame(mode: .timeLapse, model: body, isRecording: true)
+            #expect(stop.cmdId == 0x01 && stop.payload == [0x00])
+            let hyper = CaptureCommand.frame(mode: .hyperLapse, model: body, isRecording: false)
+            #expect(hyper.cmdId == 0x02 && hyper.payload == [0x01])
+        }
         #expect(Commands.shutterTrigger(start: false).payload == [0x00])
     }
 

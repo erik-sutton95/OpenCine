@@ -1728,7 +1728,7 @@ var SettingOffer.semantics: OpenCineCore.SettingSemantics
 var ShootingMode.isPhoto: Swift.Bool
 var ShootingMode.label: Swift.String
 var ShootingMode.offersVideoFormat: Swift.Bool
-var ShootingMode.usesShutterTriggerOnPocket3: Swift.Bool
+var ShootingMode.usesShutterTrigger: Swift.Bool
 var TrackingBox.area: Swift.Double
 var TrackingBox.centerX: Swift.Double
 var TrackingBox.centerY: Swift.Double

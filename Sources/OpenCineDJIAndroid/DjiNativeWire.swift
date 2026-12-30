@@ -629,7 +629,7 @@ public enum DjiNativeWire {
             }
             return Commands.tapFocusCommit(x, y, seq: seq)
         case .shootPhoto:
-            // Empty retains the original Photo trigger. Pocket 3 TimeLapse also
+            // Empty retains the original Photo trigger. TimeLapse also
             // uses this opcode, with an explicit stop byte.
             switch extra {
             case nil, "", "1": return Commands.shutterTrigger(start: true, seq: seq)

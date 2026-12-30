@@ -60,8 +60,8 @@ public enum ShootingMode: UInt8, CaseIterable, Sendable {
     /// Video FORMAT / fps apply. Photo has no `0x02/0x18` pair.
     public var offersVideoFormat: Bool { !isPhoto }
 
-    /// Pocket 3 TimeLapse start/stop is `0x02/0x01`, not Video `0x02/0x02`.
-    public var usesShutterTriggerOnPocket3: Bool { self == .timeLapse }
+    /// TimeLapse starts and stops on the shutter command, not the video record command.
+    public var usesShutterTrigger: Bool { self == .timeLapse }
 
     /// Map a reported `0x02/0x80` / SET byte onto the tabled case. `0x05` is Photo.
     public static func fromWire(_ raw: UInt8) -> ShootingMode? {

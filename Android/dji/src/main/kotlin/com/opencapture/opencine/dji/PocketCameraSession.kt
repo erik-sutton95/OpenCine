@@ -3307,7 +3307,7 @@ class PocketCameraSession(
 
     /**
      * Explicit start or stop; callers go through `control`, which checks the reported state
-     * first. Pocket 3 TimeLapse `0x02/0x01`; else video record `0x02/0x02`.
+     * first. TimeLapse sends `0x02/0x01`; every other video mode sends `0x02/0x02`.
      */
     override fun setRecording(start: Boolean, onStage: ((ControlWireEvent) -> Unit)?) =
         setRecordingAdmitted(start, null, onStage)
@@ -3316,14 +3316,12 @@ class PocketCameraSession(
         setRecordingAdmitted(start, admission, onStage)
 
     private fun setRecordingAdmitted(start: Boolean, admission: DjiCommandAdmission?, onStage: ((ControlWireEvent) -> Unit)?) {
-        val trigger =
-            CaptureShutterPolicy.captureKind(_status.value.shootingMode, connectedCamera?.model?.name) ==
-                CaptureShutterPolicy.CaptureKind.SHUTTER_TRIGGER
+        val command = RecordCommand.of(start, _status.value.shootingMode)
         _controlBusy.value = true
         fireKind(
-            if (trigger) DjiNative.CMD_SHOOT_PHOTO else if (start) DjiNative.CMD_RECORD_START else DjiNative.CMD_RECORD_STOP,
-            if (trigger) CaptureShutterPolicy.shootPhotoExtra(start = start) else null,
-            if (trigger) (if (start) "TimeLapse" else "Stop") else if (start) "Record" else "Stop",
+            command.kind,
+            command.extra,
+            if (!start) "Stop" else if (command.kind == DjiNative.CMD_SHOOT_PHOTO) "TimeLapse" else "Record",
             onStage = onStage,
             expect = { reportedRecording == start },
             admission = admission,

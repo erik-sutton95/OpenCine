@@ -158,7 +158,7 @@ public final class com/opencapture/opencine/dji/CameraCommandsWireKt {
 	public static final fun tapPoint (Lcom/opencapture/opencine/vocabulary/CameraCommands;FF)[B
 	public static final fun tapPrepare (Lcom/opencapture/opencine/vocabulary/CameraCommands;)[B
 	public static final fun trackingBox (Lcom/opencapture/opencine/vocabulary/CameraCommands;IFFFF)[B
-	public static final fun usesShutterTriggerOnPocket3 (Lcom/opencapture/opencine/vocabulary/CaptureShutterPolicy;ILjava/lang/String;)Z
+	public static final fun usesShutterTrigger (Lcom/opencapture/opencine/vocabulary/CaptureShutterPolicy;I)Z
 	public static final fun windFrom (Lcom/opencapture/opencine/vocabulary/CameraCommands;I)I
 	public static final fun wireColorMode (Lcom/opencapture/opencine/vocabulary/CameraCommands;ILjava/lang/String;Ljava/lang/String;)I
 	public static synthetic fun wireColorMode$default (Lcom/opencapture/opencine/vocabulary/CameraCommands;ILjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)I
@@ -2254,6 +2254,25 @@ public abstract interface class com/opencapture/opencine/dji/PocketSessionHost {
 public final class com/opencapture/opencine/dji/PocketSessionHost$DefaultImpls {
 	public static fun incidentSessionContext (Lcom/opencapture/opencine/dji/PocketSessionHost;Ljava/lang/String;Ljava/lang/String;II)Lcom/opencapture/opencine/media/FeedIncidentSessionContext;
 	public static synthetic fun incidentSessionContext$default (Lcom/opencapture/opencine/dji/PocketSessionHost;Ljava/lang/String;Ljava/lang/String;IIILjava/lang/Object;)Lcom/opencapture/opencine/media/FeedIncidentSessionContext;
+}
+
+public final class com/opencapture/opencine/dji/RecordCommand {
+	public static final field Companion Lcom/opencapture/opencine/dji/RecordCommand$Companion;
+	public fun <init> (ILjava/lang/String;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (ILjava/lang/String;)Lcom/opencapture/opencine/dji/RecordCommand;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/dji/RecordCommand;ILjava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/dji/RecordCommand;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExtra ()Ljava/lang/String;
+	public final fun getKind ()I
+	public final fun getReplyKey ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/dji/RecordCommand$Companion {
+	public final fun of (ZI)Lcom/opencapture/opencine/dji/RecordCommand;
 }
 
 public final class com/opencapture/opencine/dji/ReportedWhiteBalance {
