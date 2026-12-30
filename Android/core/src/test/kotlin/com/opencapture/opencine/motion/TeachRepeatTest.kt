@@ -49,6 +49,43 @@ class TeachRepeatTest {
         assertEquals(2.0, run.tick(121.125, a)?.yawDeg)
     }
 
+    /** A quick turn arrives when the phone does. The gimbal takes its own time to follow and that never ends the run. */
+    @Test fun aQuickTurnReachesTheGimbalAtOnce() {
+        val run = TeachRepeat(limits)
+        assertTrue(run.steer(0.0, a, PhoneLook(0.0, 0.0, 0.0)))
+        for (i in 1..16) {
+            val target = run.tick(i / 32.0, a, PhoneLook(i * 6.0, -i.toDouble(), i / 32.0))
+            assertEquals(i * 6.0, target?.yawDeg)
+            assertEquals(-i.toDouble(), target?.pitchDeg)
+        }
+        assertEquals(Phase.STEERING, run.phase)
+    }
+
+    /** The camera turns the short way to a target, so a target never gets near half a turn ahead. */
+    @Test fun aTargetStaysWithinReachOfTheMeasuredHead() {
+        val run = TeachRepeat(limits)
+        assertTrue(run.steer(0.0, a, PhoneLook(0.0, 0.0, 0.0)))
+        assertEquals(120.0, run.tick(0.125, a, PhoneLook(120.0, 0.0, 0.125))?.yawDeg)
+        assertEquals(120.0, run.tick(0.25, a, PhoneLook(-150.0, 0.0, 0.25))?.yawDeg)
+        assertEquals(210.0, run.tick(0.375, a.copy(yawDeg = 100.0), PhoneLook(-150.0, 0.0, 0.375))?.yawDeg)
+    }
+
+    /** Two readings of one report can differ by a hair. A still phone keeps asking for one angle. */
+    @Test fun aStillPhoneKeepsOneTiltTargetThroughReadingNoise() {
+        val run = TeachRepeat(limits)
+        assertTrue(run.steer(0.0, a, phone(0.0)))
+        for (i in 1..40) {
+            val noisy = a.copy(pitchDeg = if (i % 2 == 0) 0.2 else -0.2)
+            assertEquals(175.0, run.tick(i / 32.0, noisy, phone(i / 32.0))?.nativePitchDeg)
+        }
+        // A grip that really changed the reference is followed.
+        var native = 175.0
+        for (i in 41..200) {
+            native = assertNotNull(run.tick(i / 32.0, a.copy(nativePitchDeg = 165.0), phone(i / 32.0))?.nativePitchDeg)
+        }
+        assertTrue(kotlin.math.abs(native - 165) < 1, "$native")
+    }
+
     @Test fun steeringCannotResumeOrStartATakeAfterFeedbackLoss() {
         val run = TeachRepeat(limits)
         assertTrue(run.steer(0.0, a, phone(0.0)))

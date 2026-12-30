@@ -68,12 +68,21 @@ public struct TeachRepeat: Sendable {
     private var neutral: PhoneLook?
     private var turn = 0.0
     private var previous: GimbalWaypoint?
+    /// Recenter drives to a pose the operator did not turn to, so it goes there at `slewRate`.
+    private var recentering = false
     private var nativeReference: Double?
+    /// Native plus display pitch while the phone steers.
+    private var pitchSum: Double?
     private var lensIndex = 0
     private var last = 0.0
     private var start = 0.0
     private var index = 0
     private var requiredZoom: Double?
+
+    /// The speed toward a pose the operator did not turn to: a saved path's start, or the center.
+    private static let slewRate = 45.0
+    /// The camera turns the short way to a target, so a target never gets near half a turn ahead.
+    private static let maxLead = 120.0
 
     public init(capabilities: MotionCapabilities) { self.capabilities = capabilities }
 
@@ -116,6 +125,7 @@ public struct TeachRepeat: Sendable {
         let bounds = capabilities.bounds
         center(live: live, phone: phone, origin: .init(
             yawDeg: bounds.clampPan(selfie ? 180 : 0), pitchDeg: bounds.clampTilt(0), zoom: live.zoom))
+        recentering = true
     }
 
     private mutating func center(live: GimbalWaypoint, phone: PhoneLook, origin: GimbalWaypoint) {
@@ -124,6 +134,8 @@ public struct TeachRepeat: Sendable {
         previous = live
         neutral = phone
         turn = 0
+        recentering = false
+        pitchSum = measuredPitchSum(live)
     }
 
     public mutating func save(at now: Double, live: GimbalWaypoint?) -> TaughtMove? {
@@ -257,27 +269,51 @@ public struct TeachRepeat: Sendable {
             if requiredZoom != nil { zoom = target.zoom }
         }
 
-        // Bound both the scheduled slew and the lead over the physical head. Never take a shortcut
-        // through the gap in the pan arc, even when approaching from the opposite end of the range.
-        let rate = min(45, capabilities.maxRateDegPerSec ?? 45)
+        // The phone and a saved path set their own speed, as the head does in head tracking. Never
+        // take a shortcut through the gap in the pan arc, even from the opposite end of the range.
+        let slewing = phase == .approach || recentering
         let from = previous ?? live
         let distance = hypot(from.yawDeg - target.yawDeg, from.pitchDeg - target.pitchDeg)
-        let fraction = distance > 0 ? min(1, rate * dt / distance) : 1
+        var fraction = 1.0
+        if distance > 0, let rate = slewing ? min(Self.slewRate, capabilities.maxRateDegPerSec ?? Self.slewRate)
+            : capabilities.maxRateDegPerSec
+        {
+            fraction = min(1, rate * dt / distance)
+        }
         var next = fraction == 1 ? target : GimbalPath.lerp(from, target, u: fraction)
-        // The approach has its own deadline. Let the head catch up before advancing again.
-        if phase == .approach && hypot(next.yawDeg - live.yawDeg, next.pitchDeg - live.pitchDeg) > 15 {
-            next = from
+        let lead = hypot(next.yawDeg - live.yawDeg, next.pitchDeg - live.pitchDeg)
+        if slewing {
+            // Let the head catch up before advancing again. The approach has its own deadline.
+            if lead > 15 { next = from } else if fraction == 1 { recentering = false }
+        } else if lead > Self.maxLead {
+            next = GimbalPath.lerp(live, next, u: Self.maxLead / lead)
         }
         next.zoom = zoom ?? live.zoom
-        guard hypot(next.yawDeg - live.yawDeg, next.pitchDeg - live.pitchDeg) <= 15,
-            capabilities.bounds.contains(next) else { cancel(); return nil }
-        // Keep a continuous pitch even if a later camera reading crosses +/-180.
-        if nativeReference == nil { nativeReference = live.nativePitchDeg }
-        if let reference = nativeReference, let native = live.nativePitchDeg {
-            next.nativePitchDeg = reference + GimbalPath.wrapAngle(native - reference) - (next.pitchDeg - live.pitchDeg)
+        guard capabilities.bounds.contains(next) else { cancel(); return nil }
+        if let measured = measuredPitchSum(live) {
+            let steered = phase == .steering || phase == .teaching
+            next.nativePitchDeg = (steered ? heldPitchSum(measured, dt: dt) : measured) - next.pitchDeg
         }
         previous = next
         return next
+    }
+
+    /// Native plus display pitch, continuous even if a later camera reading crosses +/-180.
+    private mutating func measuredPitchSum(_ live: GimbalWaypoint) -> Double? {
+        guard let native = live.nativePitchDeg else { return nil }
+        let reference = nativeReference ?? native
+        nativeReference = reference
+        return reference + GimbalPath.wrapAngle(native - reference) + live.pitchDeg
+    }
+
+    /// The two pitches of one report differ by a hair from report to report. Passing that on would
+    /// give a still phone a new target every time, so only a real change is followed, gently.
+    private mutating func heldPitchSum(_ measured: Double, dt: Double) -> Double {
+        let held = pitchSum ?? measured
+        let drift = measured - held
+        let sum = abs(drift) > 0.5 ? held + drift * min(1, dt / 0.5) : held
+        pitchSum = sum
+        return sum
     }
 
     private func arrived(_ live: GimbalWaypoint, _ target: GimbalWaypoint) -> Bool {

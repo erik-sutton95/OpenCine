@@ -35,16 +35,4 @@ import Testing
             ((time < 1 || time >= 1.5) ? pose(12) : pose(1), pose(0))
         } == 3)
     }
-
-    @Test func aWideGapTellsAGimbalThatStandsFromOneThatLags() {
-        var watch = MotionFollowWatch()
-        #expect(!watch.standsStill(pose(0), at: 0))
-        let early = watch.stalled(target: pose(12), live: pose(0), at: 1)
-        #expect(!early)
-        #expect(watch.standsStill(pose(0), at: 1.125))
-        #expect(!watch.standsStill(pose(2), at: 1.125))
-        // Too early to tell, and a pause in the reports says nothing about the gimbal.
-        #expect(!watch.standsStill(pose(0), at: 1.05))
-        #expect(!watch.standsStill(pose(0), at: 1.5))
-    }
 }

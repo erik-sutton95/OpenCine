@@ -40,6 +40,52 @@ import Testing
         #expect(run.tick(at: 121.125, live: a)?.yawDeg == 2)
     }
 
+    /// A quick turn arrives when the phone does. The gimbal takes its own time to follow and that
+    /// never ends the run.
+    @Test func aQuickTurnReachesTheGimbalAtOnce() throws {
+        var run = TeachRepeat(capabilities: .testGimbal)
+        try #require(run.steer(at: 0, live: a, phone: .init(yaw: 0, pitch: 0, at: 0)) == true)
+        for i in 1...16 {
+            let time = Double(i) / 32
+            let turn = PhoneLook(yaw: Double(i) * 6, pitch: Double(-i), at: time)
+            let target = run.tick(at: time, live: a, phone: turn)
+            #expect(target?.yawDeg == Double(i) * 6 && target?.pitchDeg == Double(-i))
+        }
+        #expect(run.phase == .steering)
+    }
+
+    /// The camera turns the short way to a target, so a target never gets near half a turn ahead.
+    @Test func aTargetStaysWithinReachOfTheMeasuredHead() throws {
+        var run = TeachRepeat(capabilities: .testGimbal)
+        try #require(run.steer(at: 0, live: a, phone: .init(yaw: 0, pitch: 0, at: 0)) == true)
+        #expect(run.tick(at: 0.125, live: a, phone: .init(yaw: 120, pitch: 0, at: 0.125))?.yawDeg == 120)
+        #expect(run.tick(at: 0.25, live: a, phone: .init(yaw: -150, pitch: 0, at: 0.25))?.yawDeg == 120)
+        var following = a
+        following.yawDeg = 100
+        #expect(run.tick(at: 0.375, live: following, phone: .init(yaw: -150, pitch: 0, at: 0.375))?.yawDeg == 210)
+    }
+
+    /// Two readings of one report can differ by a hair. A still phone keeps asking for one angle.
+    @Test func aStillPhoneKeepsOneTiltTargetThroughReadingNoise() throws {
+        var run = TeachRepeat(capabilities: .testGimbal)
+        try #require(run.steer(at: 0, live: a, phone: phone(0)) == true)
+        for i in 1...40 {
+            let time = Double(i) / 32
+            var noisy = a
+            noisy.pitchDeg = i.isMultiple(of: 2) ? 0.2 : -0.2
+            #expect(run.tick(at: time, live: noisy, phone: phone(time))?.nativePitchDeg == 175)
+        }
+        // A grip that really changed the reference is followed.
+        var regripped = a
+        regripped.nativePitchDeg = 165
+        var native = 175.0
+        for i in 41...200 {
+            let time = Double(i) / 32
+            native = try #require(run.tick(at: time, live: regripped, phone: phone(time))?.nativePitchDeg)
+        }
+        #expect(abs(native - 165) < 1)
+    }
+
     @Test func steeringCannotResumeOrStartATakeAfterFeedbackLoss() throws {
         var run = TeachRepeat(capabilities: .testGimbal)
         try #require(run.steer(at: 0, live: a, phone: phone(0)) == true)

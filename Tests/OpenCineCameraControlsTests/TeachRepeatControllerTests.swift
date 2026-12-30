@@ -96,11 +96,16 @@
             /// Moves the clock an eighth of a second at a time, with the phone turned `yaw` degrees.
             func run(_ seconds: Double, yaw: Double = 0) {
                 for _ in 0..<Int(seconds * 8) {
-                    clock.time += 0.125
-                    let angle = yaw * .pi / 180
-                    aim?(.init(x: sin(angle), y: cos(angle), z: 0), clock.time)
+                    sample(after: 0.125, yaw: yaw)
                     control.tick()
                 }
+            }
+
+            /// One reading of the phone's sensor, without the pump.
+            func sample(after seconds: Double, yaw: Double) {
+                clock.time += seconds
+                let angle = yaw * .pi / 180
+                aim?(.init(x: sin(angle), y: cos(angle), z: 0), clock.time)
             }
         }
 
@@ -191,23 +196,37 @@
             #expect(steering.host.log.last == "steer stopped: notFollowing")
         }
 
-        /// A larger turn opens the gap that ends any run. It names the gimbal only when that never moved.
-        @Test func aWideGapNamesAGimbalThatNeverMoved() {
+        /// A gimbal takes its time over a large turn. Only one that never moved ends the run.
+        @Test func aWideGapEndsOnlyARunWhoseGimbalNeverMoved() {
             let steering = Steering()
             steering.start()
             // The first look is the grip the turn counts from.
             steering.run(0.125)
-            steering.run(1, yaw: 40)
+            steering.run(3, yaw: 40)
             #expect(!steering.control.active && steering.control.refusal == .notFollowing)
 
             steering.start()
             steering.run(0.125)
-            for _ in 0..<8 {
+            for _ in 0..<16 {
                 steering.run(0.125, yaw: 40)
                 steering.host.teachFeedback?.yawDeg += 1.5
             }
-            #expect(!steering.control.active && steering.control.refusal == nil)
-            #expect(steering.control.status == "Motion limit or timing gap")
+            #expect(steering.control.steering && steering.host.driving)
+        }
+
+        /// The gimbal gets the sample that just arrived, at the pace the host asked for.
+        @Test func aSampleSteersWithoutWaitingForThePump() throws {
+            let steering = Steering()
+            steering.start()
+            steering.run(0.125)
+            let sent = steering.host.targets.count
+            steering.sample(after: 0.035, yaw: 1)
+            #expect(steering.host.targets.count == sent + 1)
+            #expect(try #require(steering.host.targets.last).yawDeg > 0)
+            steering.sample(after: 0.0167, yaw: 1.5)
+            #expect(steering.host.targets.count == sent + 1)
+            steering.sample(after: 0.0167, yaw: 2)
+            #expect(steering.host.targets.count == sent + 2)
         }
 
         @Test func aGimbalThatFollowsKeepsSteering() throws {

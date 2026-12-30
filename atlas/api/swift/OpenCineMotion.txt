@@ -103,7 +103,6 @@ func MotionCapabilities.feedback(_: OpenCineCore.ObservedValue<GimbalWaypoint>, 
 func MotionCapabilities.hasArrived(_: GimbalWaypoint, at: MotionTarget) -> Swift.Bool
 func MotionCapabilities.target(_: GimbalWaypoint) -> MotionTarget?
 func MotionFollowWatch.stalled(target: GimbalWaypoint?, live: GimbalWaypoint, at: Foundation.TimeInterval) -> Swift.Bool
-func MotionFollowWatch.standsStill(_: GimbalWaypoint, at: Foundation.TimeInterval) -> Swift.Bool
 func MotionProgramSession.cancel() -> ()
 func MotionProgramSession.pause() -> Swift.Bool
 func MotionProgramSession.resume() -> Swift.Bool

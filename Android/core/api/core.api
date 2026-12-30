@@ -3300,7 +3300,6 @@ public final class com/opencapture/opencine/motion/MotionFollowWatch {
 	public static final field WINDOW_SECONDS D
 	public fun <init> ()V
 	public final fun stalled (Lcom/opencapture/opencine/motion/GimbalWaypoint;Lcom/opencapture/opencine/motion/GimbalWaypoint;D)Z
-	public final fun standsStill (Lcom/opencapture/opencine/motion/GimbalWaypoint;D)Z
 }
 
 public final class com/opencapture/opencine/motion/MotionFollowWatch$Companion {
@@ -3416,6 +3415,11 @@ public final class com/opencapture/opencine/motion/PhoneLook {
 	public final fun getYaw ()D
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/motion/PhoneLookFilter {
+	public fun <init> ()V
+	public final fun smooth (Lcom/opencapture/opencine/motion/PhoneLook;)Lcom/opencapture/opencine/motion/PhoneLook;
 }
 
 public abstract interface class com/opencapture/opencine/motion/SnapOutcome {
