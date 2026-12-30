@@ -42,10 +42,16 @@
     "%@ ratios" : {
 
     },
+    "%@ s" : {
+
+    },
     "%@ s after REC" : {
 
     },
     "%@ s before REC" : {
+
+    },
+    "%@ s with zoom" : {
 
     },
     "%@ takes the monitor as it is now." : {
@@ -122,7 +128,7 @@
     "0 Hz" : {
 
     },
-    "120 s reached. Save or cancel this move." : {
+    "120 s reached. Save or cancel this path." : {
 
     },
     "5600K" : {
@@ -182,7 +188,7 @@
     "Arm R3" : {
 
     },
-    "Arm, then click the right stick to start. Click again to stop." : {
+    "Arm R3, then click the right stick to start. Click again to stop." : {
 
     },
     "Armed · Click R3 to start" : {
@@ -324,9 +330,6 @@
     "Check the live view, gimbal feedback and zoom. Turn off head tracking." : {
 
     },
-    "Check the saved move against current camera limits." : {
-
-    },
     "Checking…" : {
 
     },
@@ -401,9 +404,6 @@
 
     },
     "Connect a camera with gimbal feedback." : {
-
-    },
-    "Connect a gamepad with a right stick button for remote start." : {
 
     },
     "Connect to arrange this on the monitor." : {
@@ -716,6 +716,9 @@
     "Get started" : {
 
     },
+    "Getting ready" : {
+
+    },
     "Gimbal control unavailable" : {
 
     },
@@ -788,7 +791,7 @@
     "Hold the phone steady" : {
 
     },
-    "Hold the phone steady, then turn or tilt to steer. Record Move saves the path. Start video REC separately." : {
+    "Hold the phone still, then tap Steer." : {
 
     },
     "Hop" : {
@@ -986,21 +989,6 @@
     "Mount this phone firmly to the camera. Synchronize exported logs in Gyroflow." : {
 
     },
-    "Move + zoom · %@ / 120 s" : {
-
-    },
-    "Move captured. Save or cancel this move." : {
-
-    },
-    "Move complete" : {
-
-    },
-    "Move saved" : {
-
-    },
-    "Move · %@ / 120 s" : {
-
-    },
     "Moving to the start" : {
 
     },
@@ -1040,7 +1028,7 @@
     "No media service is available for this camera." : {
 
     },
-    "No move saved. Try a longer move with live feedback." : {
+    "No path saved. Steer a little longer with the live view running." : {
 
     },
     "No shooting data in this file" : {
@@ -1115,16 +1103,28 @@
     "Passcode" : {
 
     },
+    "Path finished" : {
+
+    },
+    "Path ready. Save or cancel it." : {
+
+    },
+    "Path saved" : {
+
+    },
     "Path smoothness" : {
 
     },
     "Pause" : {
 
     },
-    "Phone Control" : {
+    "Phone" : {
 
     },
     "Phone and camera battery cluster." : {
+
+    },
+    "Phone and waypoints · Experimental" : {
 
     },
     "Phone battery" : {
@@ -1154,16 +1154,13 @@
     "Picture direction changed" : {
 
     },
-    "Play Move" : {
+    "Play path" : {
 
     },
     "Playing · %@ s" : {
 
     },
     "Preparing image…" : {
-
-    },
-    "Preparing move" : {
 
     },
     "Preparing…" : {
@@ -1251,19 +1248,10 @@
         }
       }
     },
-    "Record Move" : {
-
-    },
-    "Recorded Move" : {
-
-    },
     "Recording codec chip on the status bar." : {
 
     },
     "Recording format" : {
-
-    },
-    "Recording move" : {
 
     },
     "Recording options" : {
@@ -1395,6 +1383,9 @@
     "Save over preset?" : {
 
     },
+    "Save path" : {
+
+    },
     "Save preset" : {
 
     },
@@ -1404,16 +1395,25 @@
     "Saved motion logs" : {
 
     },
-    "Saved · %@ s" : {
-
-    },
-    "Saved · %@ s with zoom" : {
+    "Saved path" : {
 
     },
     "Saves the camera's current exposure and white balance." : {
 
     },
     "Saves the monitor as it is now. The camera is unchanged." : {
+
+    },
+    "Saving a new path replaces this one." : {
+
+    },
+    "Saving path" : {
+
+    },
+    "Saving path and zoom · %@ / 120 s" : {
+
+    },
+    "Saving path · %@ / 120 s" : {
 
     },
     "Select" : {
@@ -1578,6 +1578,9 @@
     "Steer" : {
 
     },
+    "Steering. Turn or tilt the phone." : {
+
+    },
     "Step %@ done" : {
 
     },
@@ -1591,9 +1594,6 @@
 
     },
     "Stop & Save" : {
-
-    },
-    "Stop & Save replaces this move." : {
 
     },
     "Stop REC" : {
@@ -1727,6 +1727,9 @@
 
     },
     "The gyro log could not be saved." : {
+
+    },
+    "The saved path does not fit the camera's current zoom or range." : {
 
     },
     "The view-assist strip under the feed." : {

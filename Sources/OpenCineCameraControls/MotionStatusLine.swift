@@ -6,25 +6,34 @@
     /// sentence after another tap still reads as an answer.
     struct MotionStatusLine<Palette: LiveChromePalette>: View {
         let controller: TeachRepeatController
+        let blocked: String?
         let hapticsEnabled: Bool
 
         private var busy: Bool { controller.active || controller.switching }
+        private var warns: Bool { !busy && (blocked != nil || controller.refusal != nil) }
+        private var text: String {
+            if !busy, let blocked { return blocked }
+            return controller.status.isEmpty
+                ? localized("Hold the phone still, then tap Steer.") : controller.status
+        }
 
         var body: some View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if controller.refusal != nil {
+                if warns {
                     MonitorIcon.triangleAlert
                         .frame(width: 14, height: 14)
                         .foregroundStyle(Palette.amber)
                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                         .accessibilityHidden(true)
                 }
-                Text(controller.status)
-                    .foregroundStyle(busy ? Palette.accent : Palette.text)
+                Text(text)
+                    .font(MonitorTheme.font(12, weight: .semibold))
+                    .foregroundStyle(busy ? Palette.accent : controller.status.isEmpty && !warns ? Palette.muted : Palette.text)
                     .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("motion.teach.status")
             }
+            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .phaseAnimator([false, true], trigger: controller.notice) { content, lit in
                 content.background(

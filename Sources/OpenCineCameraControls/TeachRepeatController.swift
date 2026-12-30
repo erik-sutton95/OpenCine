@@ -66,7 +66,10 @@
         private(set) var switching = false
         public private(set) var active = false
         public private(set) var teaching = false
+        /// The card's selected tab. It stays while the app runs, so the card reopens where it was.
         var showsPhoneControls = false
+        /// Seconds between Play path, or the armed click, and the approach.
+        var delay = 0
         public private(set) var steering = false
         private var pending: TaughtMove?
         var awaitingSave: Bool { pending != nil }
@@ -225,10 +228,10 @@
                     remote: remote, maxZoom: host.teachZoomLimit) == true
                 else {
                     host.logTeach("play refused: camera limits")
-                    say(localized("Check the saved move against current camera limits."))
+                    say(localized("The saved path does not fit the camera's current zoom or range."))
                     return
                 }
-                say(remote ? localized("Armed · Click R3 to start") : localized("Preparing move"))
+                say(remote ? localized("Armed · Click R3 to start") : localized("Getting ready"))
             }
             savedFacing = mode == .play ? saved?.startFacing : selfie
             teaching = mode == .teach
@@ -329,7 +332,7 @@
             steering = false
             teaching = true
             lastUpdate = 0
-            status = localized("Recording move")
+            status = localized("Saving path")
         }
 
         func center() {
@@ -349,13 +352,13 @@
             let live = feedback
             let time = now
             guard var take = engine?.save(at: time, live: live) else {
-                return interrupted(localized("No move saved. Try a longer move with live feedback."))
+                return interrupted(localized("No path saved. Steer a little longer with the live view running."))
             }
             take.selfie = savedFacing
             pending = take
             release()
-            status = take.duration == 120 ? localized("120 s reached. Save or cancel this move.")
-                : localized("Move captured. Save or cancel this move.")
+            status = take.duration == 120 ? localized("120 s reached. Save or cancel this path.")
+                : localized("Path ready. Save or cancel it.")
         }
 
         func save() {
@@ -365,12 +368,12 @@
             host?.logTeach("path captured")
             end()
             guard let data = try? JSONEncoder().encode(move) else {
-                say(localized("No move saved. Try a longer move with live feedback."))
+                say(localized("No path saved. Steer a little longer with the live view running."))
                 return
             }
             storage.set(data, forKey: key(cameraID))
             saved = move
-            say(localized("Move saved"))
+            say(localized("Path saved"))
         }
 
         public func manualZoom() {
@@ -410,6 +413,12 @@
             host?.logTeach("stopped")
             end()
             say(localized("Stopped"))
+        }
+
+        /// Ends whatever runs and forgets what the card said, so it opens fresh.
+        func closeCard() {
+            cancel()
+            clear()
         }
 
         private func end() {
@@ -518,7 +527,7 @@
             if engine.phase == .finished {
                 host.logTeach("play finished")
                 end()
-                say(localized("Move complete"))
+                say(localized("Path finished"))
                 return
             }
             let warning: String?
@@ -528,7 +537,7 @@
             default: warning = nil
             }
             if steering {
-                let message = warning ?? LiveGimbalCopy.phoneControl
+                let message = warning ?? localized("Steering. Turn or tilt the phone.")
                 if status != message { status = message }
                 return
             }
@@ -541,8 +550,8 @@
                     status = "\(warning) · \(elapsed) / 120 s"
                     return
                 }
-                status = withZoom ? localized("Move + zoom · \(elapsed) / 120 s")
-                    : localized("Move · \(elapsed) / 120 s")
+                status = withZoom ? localized("Saving path and zoom · \(elapsed) / 120 s")
+                    : localized("Saving path · \(elapsed) / 120 s")
             case .armed: status = localized("Armed · Click R3 to start")
             case .countdown: status = localized("Starting in \(engine.remaining) s")
             case .approach: status = localized("Moving to the start")
@@ -551,4 +560,35 @@
             }
         }
     }
+
+    #if DEBUG
+        extension TeachRepeatController {
+            /// The states of the Phone tab for a presentation review.
+            public enum Review: String, Sendable { case idle, steering, saving, saved, refusal, switching }
+
+            /// Shows `state` without a camera, a sensor or a run. SIMULATED: only Stop and the tabs act.
+            public func review(_ state: Review) {
+                cancel()
+                clear()
+                showsPhoneControls = true
+                let path = #"{"samples":[{"time":0,"yaw":0,"pitch":0,"zoom":1},{"time":12.4,"yaw":40,"pitch":5,"zoom":1}]}"#
+                saved = state == .saved ? try? JSONDecoder().decode(TaughtMove.self, from: Data(path.utf8)) : nil
+                switch state {
+                case .idle, .saved: break
+                case .steering:
+                    active = true
+                    steering = true
+                    say(localized("Steering. Turn or tilt the phone."))
+                case .saving:
+                    active = true
+                    teaching = true
+                    say(localized("Saving path · \("4.2") / 120 s"))
+                case .refusal: say(message(.mode(.fpv)), refusal: .mode(.fpv))
+                case .switching:
+                    switching = true
+                    say(localized("Switching mode…"))
+                }
+            }
+        }
+    #endif
 #endif

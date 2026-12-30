@@ -97,16 +97,7 @@
                     }
                 }
             } footer: {
-                HStack(spacing: 8) {
-                    if let host = model as? any TeachRepeatHost, let controller = host.teachController,
-                        !model.gimbalMoveRunning {
-                        editorButton(LiveGimbalCopy.phoneControl, id: "motion.phone") {
-                            controller.showsPhoneControls = true
-                            controller.start(host, mode: .steer)
-                        }
-                    }
-                    editorButton(LiveGimbalCopy.programmedMove, id: "motion.openEditor") {}
-                }
+                editorButton
             }
             .onAppear { appeared = true }
             .onDisappear {
@@ -119,18 +110,19 @@
             .onChange(of: canApply) { _, _ in interactionRevision &+= 1 }
         }
 
-        private func editorButton(_ title: String, id: String, start: @escaping () -> Void) -> some View {
-            Button {
+        /// Opens the motion card. Nothing moves until a button in the card is tapped.
+        private var editorButton: some View {
+            let phone = (model as? any TeachRepeatHost)?.teachController != nil
+            return Button {
                 guard canPresentEditor else { return }
                 model.liveGimbalPanel = .editor
-                start()
             } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(title).font(
+                        Text(LiveGimbalCopy.programmedMove).font(
                             MonitorTheme.font(11, weight: .semibold))
-                        Text("Experimental", bundle: .module).font(MonitorTheme.font(9)).foregroundStyle(
-                            MonitorTheme.muted)
+                        Text(phone ? localized("Phone and waypoints · Experimental") : localized("Experimental"))
+                            .font(MonitorTheme.font(9)).foregroundStyle(MonitorTheme.muted)
                     }
                     Spacer(minLength: 2)
                     MonitorIcon.chevronRight.frame(width: 11, height: 11)
@@ -138,7 +130,7 @@
                 .foregroundStyle(MonitorTheme.secondary).padding(12)
                 .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
             }.buttonStyle(MonitorButtonStyle())
-                .accessibilityIdentifier(id)
+                .accessibilityIdentifier("motion.openEditor")
         }
 
         private func drum<T: Equatable>(

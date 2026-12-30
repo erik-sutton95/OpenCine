@@ -213,6 +213,8 @@
         @Test func aGimbalThatFollowsKeepsSteering() throws {
             let steering = Steering()
             steering.start()
+            // The first look is the grip the turn counts from.
+            steering.run(0.125)
             for _ in 0..<40 {
                 steering.run(0.125, yaw: 30)
                 let target = try #require(steering.host.targets.last)
@@ -220,6 +222,19 @@
                 steering.host.teachFeedback?.yawDeg += (target.yawDeg - live.yawDeg) / 2
             }
             #expect(steering.control.steering && steering.host.driving)
+            #expect(try #require(steering.host.teachFeedback).yawDeg > 25)
+        }
+
+        @Test func closingTheCardEndsTheRunAndForgetsWhatItSaid() {
+            let steering = Steering()
+            steering.start()
+            steering.run(0.25)
+            steering.control.closeCard()
+            #expect(!steering.control.active && !steering.host.driving && steering.control.status.isEmpty)
+            steering.host.refuse(.mode(.fpv))
+            steering.start()
+            steering.control.closeCard()
+            #expect(steering.control.refusal == nil && steering.control.status.isEmpty)
         }
 
         @Test func aRunThatEndsByItselfNamesTheGate() {

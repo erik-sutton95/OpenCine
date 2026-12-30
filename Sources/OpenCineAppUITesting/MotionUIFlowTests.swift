@@ -407,6 +407,88 @@ open class MotionUIFlowTests: SharedAppUITestCase {
         attachScreenshot("motion-compact-empty-settings-end")
     }
 
+    /// The Phone tab in the states an operator meets. Every state keeps its buttons inside the
+    /// screen and under a finger in both orientations, and the tabs hold still while the phone steers.
+    func testPhoneTabKeepsItsButtonsInReachInBothOrientations() throws {
+        try checkPhoneTab(largestType: false)
+    }
+
+    func testPhoneTabFitsTheLargestTypeSize() throws {
+        try checkPhoneTab(largestType: true)
+    }
+
+    private func checkPhoneTab(largestType: Bool) throws {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let states: [(name: String, buttons: [String])] = [
+            ("idle", ["steer"]), ("steering", ["center", "start", "stop"]), ("saving", ["center", "save", "stop"]),
+            ("saved", ["play", "steer"]), ("refusal", ["steer", "follow"]),
+        ]
+        for state in states {
+            XCUIDevice.shared.orientation = .portrait
+            let app = XCUIApplication()
+            app.launchEnvironment["OPV_UI_REVIEW_SCREEN"] = "live"
+            app.launchEnvironment["OPV_UI_REVIEW_COMMON_CONTROLS"] = "1"
+            app.launchEnvironment["OPV_UI_REVIEW_MOTION_PHONE"] = state.name
+            if largestType {
+                app.launchArguments += [
+                    "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+                ]
+            }
+            app.launch()
+            defer { app.terminate() }
+            let sheet = app.buttons["monitor.system.gimbalControls"]
+            XCTAssertTrue(sheet.waitForExistence(timeout: 10))
+            sheet.tap()
+            let open = app.buttons["motion.openEditor"]
+            XCTAssertTrue(open.waitForExistence(timeout: 5))
+            open.tap()
+            let status = app.descendants(matching: .any)["motion.teach.status"].firstMatch
+            guard status.waitForExistence(timeout: 5) else { throw XCTSkip("The app does not stage phone steering") }
+
+            for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+                XCUIDevice.shared.orientation = orientation
+                let settled = NSPredicate { _, _ in
+                    (app.frame.width > app.frame.height) == orientation.isLandscape
+                        && state.buttons.allSatisfy { app.buttons["motion.teach.\($0)"].isHittable }
+                }
+                expectation(for: settled, evaluatedWith: app)
+                waitForExpectations(timeout: 10)
+                attachScreenshot(
+                    "motion-phone-\(state.name)-\(orientation.isLandscape ? "landscape" : "portrait")\(largestType ? "-largest" : "")")
+                XCTAssertTrue(status.exists)
+                XCTAssertTrue(app.frame.contains(status.frame))
+                for id in state.buttons {
+                    let frame = app.buttons["motion.teach.\(id)"].frame
+                    XCTAssertTrue(app.frame.contains(frame), "\(id) leaves the screen: \(frame)")
+                    XCTAssertGreaterThanOrEqual(frame.height, 44)
+                    XCTAssertGreaterThanOrEqual(frame.minY, status.frame.maxY - 1, "\(id) covers the status line")
+                }
+                // A low screen gives the header's room to the picture while the phone steers.
+                let waypoints = app.buttons["motion.tab.waypoints"]
+                if waypoints.exists { XCTAssertEqual(waypoints.isEnabled, !state.buttons.contains("stop")) }
+            }
+            if state.name == "steering" {
+                app.buttons["motion.teach.stop"].tap()
+                XCTAssertTrue(app.buttons["motion.teach.steer"].waitForExistence(timeout: 5))
+                XCTAssertEqual(status.label, "Stopped")
+            }
+            if state.name == "saved" {
+                app.buttons["motion.tab.waypoints"].tap()
+                XCTAssertTrue(app.buttons["motion.startStop"].waitForExistence(timeout: 5))
+                XCTAssertFalse(app.buttons["motion.teach.steer"].exists)
+                attachScreenshot("motion-waypoints-landscape\(largestType ? "-largest" : "")")
+                XCUIDevice.shared.orientation = .portrait
+                let portrait = NSPredicate { _, _ in
+                    app.frame.width < app.frame.height && app.buttons["motion.startStop"].isHittable
+                }
+                expectation(for: portrait, evaluatedWith: app)
+                waitForExpectations(timeout: 10)
+                attachScreenshot("motion-waypoints-portrait\(largestType ? "-largest" : "")")
+            }
+        }
+    }
+
     private func scrollSettingsToBottom(_ scroll: XCUIElement) {
         for _ in 0..<5 {
             if (scroll.value as? String) == "End of settings" { return }
