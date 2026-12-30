@@ -738,6 +738,13 @@ internal fun PhoneMotionZoomControls(controller: TeachRepeatController, safeLead
     }
 }
 
+/** What the panel says while nothing runs: the named reason, or the last plain message. */
+@Composable
+private fun TeachRepeatController.idleNotice(profile: CameraLabelProfile): String? {
+    val (text, arguments) = refusal?.sentence(profile) ?: (message.takeIf { it != 0 } ?: return null) to emptyList()
+    return stringResource(text, *arguments.toTypedArray())
+}
+
 @Composable
 private fun RecordedMoveEditor(controller: TeachRepeatController, model: GimbalChromeHost,
     maxWidthDp: Float, maxHeightDp: Float, stopTracking: (() -> Unit)?) {
@@ -808,8 +815,18 @@ private fun RecordedMoveEditor(controller: TeachRepeatController, model: GimbalC
                 return@Column
             }
             Text(stringResource(R.string.teach_help), color = LiveDesign.secondary, style = LiveType.ui(12f))
-            if (controller.message != 0) Text(stringResource(controller.message),
-                color = LiveDesign.accent, style = LiveType.ui(12f))
+            controller.idleNotice(model.labelProfile)?.let { text ->
+                MotionStatusLine(text, controller.refusal != null, controller.switching, controller.notice)
+            }
+            if (controller.switching) {
+                Chip(stringResource(R.string.controls_stop), true, Modifier.fillMaxWidth().height(44.dp),
+                    onClick = controller::cancel)
+                return@Column
+            }
+            if (controller.refusal?.offersFollow == true) {
+                Chip(stringResource(R.string.motion_switch_mode, GimbalMode.FOLLOW.label(model.labelProfile)), true,
+                    Modifier.fillMaxWidth().height(44.dp).testTag("motion.teach.follow")) { controller.switchToFollow(model) }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip(stringResource(R.string.motion_waypoints), false, Modifier.weight(1.2f).height(44.dp), onClick = controller::closeEditor)
                 Chip(stringResource(R.string.phone_steer), true, Modifier.weight(1f).height(44.dp)) {

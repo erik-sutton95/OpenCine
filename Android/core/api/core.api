@@ -3279,6 +3279,18 @@ public final class com/opencapture/opencine/motion/MotionCapabilities {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/motion/MotionFollowWatch {
+	public static final field Companion Lcom/opencapture/opencine/motion/MotionFollowWatch$Companion;
+	public static final field GAP_DEG D
+	public static final field TRAVEL_DEG D
+	public static final field WINDOW_SECONDS D
+	public fun <init> ()V
+	public final fun stalled (Lcom/opencapture/opencine/motion/GimbalWaypoint;Lcom/opencapture/opencine/motion/GimbalWaypoint;D)Z
+}
+
+public final class com/opencapture/opencine/motion/MotionFollowWatch$Companion {
+}
+
 public final class com/opencapture/opencine/motion/MotionKt {
 	public static final fun MonitorLayoutCapabilities (Lcom/opencapture/opencine/core/CapabilitySnapshot;Lcom/opencapture/opencine/motion/MotionCapabilities;Lcom/opencapture/opencine/core/MonitorLayoutCapabilities;)Lcom/opencapture/opencine/core/MonitorLayoutCapabilities;
 	public static synthetic fun MonitorLayoutCapabilities$default (Lcom/opencapture/opencine/core/CapabilitySnapshot;Lcom/opencapture/opencine/motion/MotionCapabilities;Lcom/opencapture/opencine/core/MonitorLayoutCapabilities;ILjava/lang/Object;)Lcom/opencapture/opencine/core/MonitorLayoutCapabilities;

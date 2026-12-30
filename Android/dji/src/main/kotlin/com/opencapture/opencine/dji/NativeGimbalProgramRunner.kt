@@ -9,6 +9,7 @@ import com.opencapture.opencine.vocabulary.CameraCommands
 import com.opencapture.opencine.vocabulary.CameraModel
 import com.opencapture.opencine.vocabulary.CameraStatus
 import com.opencapture.opencine.vocabulary.GimbalMode
+import com.opencapture.opencine.vocabulary.MotionRefusal
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
@@ -126,6 +127,58 @@ internal fun NativeProgramZoomObservation.teachZoomLimit(model: CameraModel, now
 // Match HeadTrackStop.drivenModes. Absolute targets can jump in FPV (#638).
 internal val GimbalMode.supportsPhoneMotion: Boolean
     get() = this == GimbalMode.FOLLOW || this == GimbalMode.TILT_LOCKED
+
+/** What decides whether the phone may drive the gimbal. [attitude] is the last gimbal report. */
+internal class PhoneMotionGates(
+    val live: Boolean,
+    val tracking: Boolean = false,
+    val moving: Boolean = false,
+    val turning: Boolean = false,
+    val zooming: Boolean = false,
+    val mode: GimbalMode = GimbalMode.FOLLOW,
+    val followConfirmed: Boolean = false,
+    val attitude: ByteArray? = null,
+    val feedback: NativeGimbalFeedback? = null,
+    val now: Double = 0.0,
+) {
+    /** The mode bits of the full report. The compact one has no known mode field. */
+    private val family: Int? = attitude?.takeIf { it.size == AttitudeLayout.FULL.length }?.let { modeFamilyBits(it) }
+
+    /** The gate that refuses the run, null when the phone can steer. An unreadable gimbal report is
+     * named as such instead of being guessed at. */
+    val refusal: MotionRefusal?
+        get() {
+            val pose = feedback?.takeIf { now - it.receivedAt in 0.0..0.3 }
+            return when {
+                !live -> MotionRefusal.LiveView
+                tracking -> MotionRefusal.SubjectTracking
+                moving -> MotionRefusal.OtherMove
+                !mode.supportsPhoneMotion -> MotionRefusal.Mode(mode)
+                attitude != null && AttitudeLayout.of(attitude) == null -> MotionRefusal.UnknownPose
+                family == UNKNOWN_MODE_FAMILY -> MotionRefusal.UnknownMode
+                pose == null -> MotionRefusal.NoPose
+                pose.nativePitch == NativePitchWire.WRAPPED && !followConfirmed -> MotionRefusal.ModeUnconfirmed
+                turning -> MotionRefusal.Turning
+                zooming -> MotionRefusal.Zooming
+                pose.phonePose(now) == null -> MotionRefusal.PastReach
+                else -> null
+            }
+        }
+
+    /** For the diagnostics log. A layout the app does not know yet can be mapped from this line. */
+    val diagnostics: String
+        get() = "mode=${mode.label} modeFrom=${if (family == null || family == UNKNOWN_MODE_FAMILY) "app" else "attitude"} " +
+            "follow=${if (followConfirmed) 1 else 0} attitude=${attitude?.size ?: "-"} " +
+            "family=${attitude?.takeIf { it.size > 6 }?.let { modeFamilyBits(it) } ?: "-"} " +
+            "age=${feedback?.let { String.format(java.util.Locale.US, "%.2f", now - it.receivedAt) } ?: "-"} " +
+            "bytes=${attitude?.take(64)?.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) } ?: "-"}"
+
+    companion object {
+        /** Direction Lock 0, FPV 1, Follow 2. */
+        const val UNKNOWN_MODE_FAMILY = 3
+        fun modeFamilyBits(attitude: ByteArray): Int = (attitude[6].toInt() and 0xFF) ushr 6
+    }
+}
 
 /** The head can report just beyond a physical stop. Keep the handle and native pitch
  * consistent at that stop. Never relax the bounds on targets or programmed moves. */
