@@ -799,28 +799,21 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                 safeLeading = safeLeading, safeTrailing = safeTrailing, safeTop = safeTop, safeBottom = safeBottom) { key, frame, top ->
                 cameraPanel(key, frame, top, state)
             }
-            // System controls stay above the inspector. Keep its header and options out of their rail.
-            val inspectorFrame = MonitorInspectorPolicy.frame(layout.viewport.width, layout.viewport.height, trailing = true)
-            val railPadding = MonitorInspectorPolicy.railInset(inspectorFrame, layout.viewport.width, layout.viewport.height,
-                layout.record.x, layout.record.y, layout.record.maxY,
-                MonitorInspectorPolicy.edgeInset(inspectorFrame.portrait, true, safeLeading, safeTrailing))
+            // In portrait the record row stays above the inspector, so the options end where it starts.
+            val inspectorBottom = if (layout.portrait) maxOf(safeBottom, layout.viewport.height - layout.system.y) else safeBottom
             if (assistInspectorPresented && inspectingAction && action != null) {
                 // A tap on the picture closes the inspector; only the divider stays draggable.
                 MonitorInspector(action.item.title, layout.viewport.width, layout.viewport.height, closeInspector,
-                    trailing = true, safeLeading = safeLeading, safeTrailing = safeTrailing + railPadding,
-                    safeTop = safeTop, safeBottom = safeBottom, hasNavigation = false,
-                    backgroundControls = { referenceHandle?.invoke(this) }) {
-                    Box(Modifier.fillMaxWidth().padding(end = if (inspectorFrame.portrait) railPadding.dp else 0.dp)) {
-                        action.options()
-                    }
-                }
+                    safeLeading = safeLeading, safeTrailing = safeTrailing,
+                    safeTop = safeTop, safeBottom = inspectorBottom, hasNavigation = false,
+                    backgroundControls = { referenceHandle?.invoke(this) }) { action.options() }
             } else if (assistInspectorPresented) {
                 val configured = assist.configureTool
                 val preview: (@Composable () -> Unit)? =
                     if (configured == null || configured == MonitorAssistTool.PROMPT) null else assists?.preview?.let { render -> { render(configured) } }
                 AssistInspectorFrame(configured, assist, layout.viewport.width, layout.viewport.height,
-                    safeLeading, safeTop, safeBottom, closeInspector, safeTrailing = safeTrailing + railPadding,
-                    trailing = true, tabs = inspectorTools, review = reviewItem,
+                    safeLeading, safeTop, inspectorBottom, closeInspector, safeTrailing = safeTrailing,
+                    tabs = inspectorTools, review = reviewItem,
                     onSelect = { assist.configureTool = it; reviewing = it == null }) { maximum ->
                     if (configured == null) signalOptions.instantReview?.let { menu -> MonitorOptionGroup { menu() } }
                     else if (configured == MonitorAssistTool.PROMPT && teleprompter != null) {

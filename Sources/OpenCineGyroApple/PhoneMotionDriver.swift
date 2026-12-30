@@ -53,6 +53,10 @@ public final class PhoneMotionDriver: GyroMotionDriving {
     private var motionConsumers: [UUID: (GyroDriftReading) -> Void] = [:]
     private var levelConsumers: [UUID: (Double, Double, Double) -> Void] = [:]
     private var aimConsumers: [UUID: (GyroVector3, TimeInterval) -> Void] = [:]
+    /// The period of the readings and levels, and of the aim. An aim steers a motor, so it is fresher.
+    private static let motionInterval: TimeInterval = 1.0 / 30.0
+    public static let aimInterval: TimeInterval = 1.0 / 60.0
+    private var lastMotionAt = -Double.infinity
 
     private init() {}
 
@@ -110,12 +114,14 @@ public final class PhoneMotionDriver: GyroMotionDriving {
         guard manager.isDeviceMotionAvailable else { throw PhoneMotionError.motionUnavailable }
         let id = UUID()
         aimConsumers[id] = receive
+        manager.deviceMotionUpdateInterval = Self.aimInterval
         startDeviceMotionIfNeeded()
         return id
     }
 
     public func stopAim(_ id: UUID) {
         aimConsumers.removeValue(forKey: id)
+        if aimConsumers.isEmpty { manager.deviceMotionUpdateInterval = Self.motionInterval }
         stopDeviceMotionIfIdle()
     }
 
@@ -144,7 +150,7 @@ public final class PhoneMotionDriver: GyroMotionDriving {
     /// Starts the one device-motion subscription on the first consumer.
     private func startDeviceMotionIfNeeded() {
         guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
-        manager.deviceMotionUpdateInterval = 1.0 / 30.0
+        manager.deviceMotionUpdateInterval = aimConsumers.isEmpty ? Self.motionInterval : Self.aimInterval
         manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
             guard let motion else { return }
             let gravity = (motion.gravity.x, motion.gravity.y, motion.gravity.z)
@@ -160,6 +166,11 @@ public final class PhoneMotionDriver: GyroMotionDriving {
                 for receive in Array(self.aimConsumers.values) {
                     receive(GyroVector3(x: -matrix.m31, y: -matrix.m32, z: -matrix.m33), timestamp)
                 }
+                // The other consumers keep their own rate while an aim runs the sensor faster.
+                guard self.aimConsumers.isEmpty
+                    || timestamp - self.lastMotionAt >= Self.motionInterval - Self.aimInterval / 2
+                else { return }
+                self.lastMotionAt = timestamp
                 let reading = Self.reading(
                     gravity: gravity, userAcceleration: userAcceleration,
                     rotationRate: rotationRate, timestamp: timestamp)

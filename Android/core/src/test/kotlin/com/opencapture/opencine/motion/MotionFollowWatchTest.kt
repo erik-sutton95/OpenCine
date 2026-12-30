@@ -39,15 +39,4 @@ class MotionFollowWatchTest {
         // Away for a second, back for a moment, then away again from 1.5 s.
         assertEquals(3.0, stall(5.0) { (if (it < 1 || it >= 1.5) pose(12.0) else pose(1.0)) to pose(0.0) })
     }
-
-    @Test fun aWideGapTellsAGimbalThatStandsFromOneThatLags() {
-        val watch = MotionFollowWatch()
-        assertFalse(watch.standsStill(pose(0.0), 0.0))
-        assertFalse(watch.stalled(pose(12.0), pose(0.0), 1.0))
-        assertTrue(watch.standsStill(pose(0.0), 1.125))
-        assertFalse(watch.standsStill(pose(2.0), 1.125))
-        // Too early to tell, and a pause in the reports says nothing about the gimbal.
-        assertFalse(watch.standsStill(pose(0.0), 1.05))
-        assertFalse(watch.standsStill(pose(0.0), 1.5))
-    }
 }

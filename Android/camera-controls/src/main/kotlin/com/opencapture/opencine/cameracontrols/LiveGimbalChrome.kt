@@ -382,7 +382,14 @@ internal fun LiveGimbalOverlay(
                 },
                 onDismiss = { model.liveGimbalPanel = LiveGimbalPanel.RUN_PILL },
             )
-            GimbalFloatMove(
+            if (phoneTab && controller != null && (controller.active || controller.switching)) {
+                // Clear of the exposure meter at the picture's edge.
+                val center = controller.stackCenter ?: Offset(feed.minX + 42f + STEER_STACK_WIDTH / 2f, feed.midY)
+                FloatMove(center, { controller.stackCenter = it }, STEER_STACK_WIDTH, STEER_STACK_HEIGHT, bounds,
+                    immediateDrag = true, identity = Triple(panel, cameraId, phase)) {
+                    MotionSteerStack(controller, model.labelProfile, statusTrailing = center.x < layout.viewportWidth / 2f)
+                }
+            } else GimbalFloatMove(
                 model = model,
                 sizeHintW = min(EDITOR_WIDTH_DP, bounds.width),
                 sizeHintH = editorHeight,
@@ -502,17 +509,34 @@ fun GimbalFloatMove(
     identity: Any? = null,
     content: @Composable () -> Unit,
 ) {
+    var height by remember { mutableFloatStateOf(sizeHintH) }
+    // Opening, minimizing and rotating do not turn a default into a manual
+    // position. Only a real drag stores a center; defaults follow the viewport.
+    FloatMove(model.gimbalFloatCenter ?: defaultTopCenter.copy(y = defaultTopCenter.y + height / 2f),
+        { model.gimbalFloatCenter = it }, sizeHintW, sizeHintH, bounds, immediateDrag, identity, { height = it }, content)
+}
+
+@Composable
+private fun FloatMove(
+    raw: Offset,
+    onMoved: (Offset) -> Unit,
+    sizeHintW: Float,
+    sizeHintH: Float,
+    bounds: MonitorRect,
+    immediateDrag: Boolean,
+    identity: Any?,
+    onHeight: (Float) -> Unit = {},
+    content: @Composable () -> Unit,
+) {
     val density = LocalDensity.current
     val haptics = LocalOperatorHaptics.current
     var measuredW by remember { mutableFloatStateOf(sizeHintW) }
     var measuredH by remember { mutableFloatStateOf(sizeHintH) }
     val placement = remember { MonitorFloatingDrag<Offset>() }
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    // Opening, minimizing and rotating do not turn a default into a manual
-    // position. Only a real drag stores a center; defaults follow the viewport.
-    val raw = model.gimbalFloatCenter ?: defaultTopCenter.copy(y = defaultTopCenter.y + measuredH / 2f)
     val center = clampCenter(raw, measuredW, measuredH, bounds)
     val currentCenter by rememberUpdatedState(center)
+    val currentMoved by rememberUpdatedState(onMoved)
     DisposableEffect(identity) {
         onDispose { placement.cancel() }
     }
@@ -539,7 +563,7 @@ fun GimbalFloatMove(
                             )
                         placement.move(next)
                     },
-                    onEnd = { placement.end { model.gimbalFloatCenter = it } },
+                    onEnd = { placement.end(currentMoved) },
                     onCancel = { placement.cancel() },
                     toRoot = { local -> coords?.localToRoot(local) ?: local },
                 )
@@ -555,6 +579,7 @@ fun GimbalFloatMove(
             .onSizeChanged {
                 measuredW = it.width / density.density
                 measuredH = it.height / density.density
+                onHeight(measuredH)
             }
             .onGloballyPositioned { coords = it }
             .then(dragModifier)
@@ -593,7 +618,6 @@ private const val CARD_FONT_SCALE = 1.65f
 @Composable
 private fun MotionCard(model: GimbalChromeHost, program: GimbalProgram, running: Boolean, controller: TeachRepeatController?,
     phoneTab: Boolean, maxWidthDp: Float, maxHeightDp: Float, stopTracking: (() -> Unit)?) {
-    val busy = controller != null && (controller.active || controller.switching)
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, min(density.fontScale, CARD_FONT_SCALE))) {
         Column(
@@ -603,9 +627,8 @@ private fun MotionCard(model: GimbalChromeHost, program: GimbalProgram, running:
                 .testTag("motion.editor")
                 .monitorMaterial(MonitorMaterial.Expanded, RoundedCornerShape(16.dp)),
         ) {
-            // On a low screen the picture needs the room while the phone steers it.
-            if (!busy || maxHeightDp >= 400f) MotionCardHeader(model, controller, phoneTab, running, busy)
-            if (phoneTab && controller != null) MotionPhoneTab(model, controller, busy, stopTracking)
+            MotionCardHeader(model, controller, phoneTab, running)
+            if (phoneTab && controller != null) MotionPhoneTab(model, controller, stopTracking)
             else MotionWaypointsTab(model, program, running)
         }
     }
@@ -613,7 +636,7 @@ private fun MotionCard(model: GimbalChromeHost, program: GimbalProgram, running:
 
 @Composable
 private fun MotionCardHeader(model: GimbalChromeHost, controller: TeachRepeatController?, phoneTab: Boolean,
-    running: Boolean, busy: Boolean) {
+    running: Boolean) {
     // Minimize and Close sit level with the title, above the tabs.
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("motion.header"),
         verticalAlignment = if (controller != null) Alignment.Top else Alignment.CenterVertically) {
@@ -621,11 +644,11 @@ private fun MotionCardHeader(model: GimbalChromeHost, controller: TeachRepeatCon
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.controls_motion_control_caps), color = LiveDesign.text,
                 style = LiveType.ui(9f, FontWeight.SemiBold).copy(letterSpacing = 1.6.sp))
-            // Whatever moves the gimbal keeps its own tab, with its Stop.
+            // A running move keeps its own tab, with its Stop.
             if (controller != null) MonitorDrawerTabs(
                 tabs = listOf(stringResource(R.string.motion_phone), stringResource(R.string.motion_waypoints)),
                 selected = if (phoneTab) 0 else 1, onSelect = { controller.phoneTab = it == 0 },
-                enabled = !busy && !running, modifier = Modifier.alpha(if (busy || running) .45f else 1f),
+                enabled = !running, modifier = Modifier.alpha(if (running) .45f else 1f),
                 testTags = listOf("motion.tab.phone", "motion.tab.waypoints"))
         }
         if (!phoneTab) Box(
@@ -765,7 +788,7 @@ internal fun PhoneMotionZoomControls(controller: TeachRepeatController, safeLead
 
 /** One sentence: what runs, why the last run ended or could not start, or what to do first. */
 @Composable
-private fun TeachRepeatController.statusText(profile: CameraLabelProfile): String {
+internal fun TeachRepeatController.statusText(profile: CameraLabelProfile): String {
     if (!active) {
         val (text, arguments) = refusal?.sentence(profile) ?: ((message.takeIf { it != 0 } ?: R.string.teach_help) to emptyList())
         return stringResource(text, *arguments.toTypedArray())
@@ -792,38 +815,21 @@ private fun TeachRepeatController.statusText(profile: CameraLabelProfile): Strin
 }
 
 @Composable
-private fun ColumnScope.MotionPhoneTab(model: GimbalChromeHost, controller: TeachRepeatController, busy: Boolean,
+private fun ColumnScope.MotionPhoneTab(model: GimbalChromeHost, controller: TeachRepeatController,
     stopTracking: (() -> Unit)?) {
-    val phase = controller.phase
     val take = controller.saved
-    val blocked = !busy && stopTracking != null
+    val blocked = stopTracking != null
     val hasRemote = (model as? GamepadHost)?.gamepadConnected == true && GimbalGamepad.remoteId() != null
-    if (!busy && !blocked && take != null) MotionCardSettings { MotionSavedPath(controller, take, hasRemote) }
+    if (!blocked && take != null) MotionCardSettings { MotionSavedPath(controller, take, hasRemote) }
     MotionStatusLine(
         if (blocked) stringResource(R.string.motion_tracking_blocked) else controller.statusText(model.labelProfile),
-        warning = blocked || (!busy && controller.refusal != null), busy = busy, notice = controller.notice,
-        quiet = !busy && !blocked && controller.message == 0 && controller.refusal == null,
+        warning = blocked || controller.refusal != null, notice = controller.notice,
+        quiet = !blocked && controller.message == 0 && controller.refusal == null,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp))
     MotionCardActions {
         val button = Modifier.weight(1f).height(44.dp)
-        if (controller.active) {
-            val teaching = phase == Phase.TEACHING
-            if (phase == Phase.STEERING || (teaching && !controller.awaitingSave)) {
-                Chip(stringResource(R.string.teach_center), false, button.testTag("motion.teach.center"), onClick = controller::center)
-            }
-            if (phase == Phase.STEERING) {
-                Chip(stringResource(R.string.motion_save_path), true, button.testTag("motion.teach.start"),
-                    onClick = controller::recordSteering)
-            } else if (teaching) {
-                Chip(stringResource(if (controller.awaitingSave) R.string.controls_save else R.string.teach_stop_save), true,
-                    button.testTag("motion.teach.save"), onClick = controller::save)
-            }
-            Chip(stringResource(if (teaching) R.string.controls_cancel else R.string.controls_stop), !teaching,
-                button.testTag("motion.teach.stop"), stops = !teaching, onClick = controller::cancel)
-        } else if (controller.switching) {
-            Chip(stringResource(R.string.controls_stop), true, button.testTag("motion.teach.stop"), stops = true,
-                onClick = controller::cancel)
-        } else if (stopTracking != null) {
+        // While something runs, MotionSteerStack has the buttons.
+        if (stopTracking != null) {
             Chip(stringResource(R.string.motion_stop_tracking), true, button.testTag("motion.teach.stopTracking")) {
                 if (model.liveGimbalPanel == LiveGimbalPanel.EDITOR &&
                     model.connectedCameraId == controller.editorCamera) stopTracking()

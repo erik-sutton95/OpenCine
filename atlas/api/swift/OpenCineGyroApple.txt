@@ -60,6 +60,7 @@ let GyroHostConfiguration.preferenceKeys: OpenCineGyro.GyroPreferenceKeys
 protocol GyroMotionDriving<Self : AnyObject>
 static func PhoneMotionDriver.gyroHandler(into: GyroSampleBuffer) -> (CoreMotion.CMGyroData?, (any Swift.Error)?) -> Swift.Void
 static func PhoneMotionDriver.reading(gravity: (Swift.Double, Swift.Double, Swift.Double), userAcceleration: (Swift.Double, Swift.Double, Swift.Double), rotationRate: (Swift.Double, Swift.Double, Swift.Double), timestamp: Swift.Double) -> OpenCineGyro.GyroDriftReading
+static let PhoneMotionDriver.aimInterval: Foundation.TimeInterval
 static let PhoneMotionDriver.shared: PhoneMotionDriver
 struct GyroHostConfiguration: Sendable
 var GyroCaptureCoordinator.camera: OpenCineGyro.GyroCameraIdentity?

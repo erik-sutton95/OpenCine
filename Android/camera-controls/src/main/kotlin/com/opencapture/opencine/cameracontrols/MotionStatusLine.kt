@@ -30,7 +30,7 @@ import com.opencapture.opencine.appkit.LocalOperatorHaptics
 /** The motion panel's one status line. Every notice lights up once, with a light tap, so the same
  * message after another tap still reads as an answer. */
 @Composable
-internal fun MotionStatusLine(text: String, warning: Boolean, busy: Boolean, notice: Int, quiet: Boolean = false,
+internal fun MotionStatusLine(text: String, warning: Boolean, notice: Int, quiet: Boolean = false,
     modifier: Modifier = Modifier) {
     val haptics = LocalOperatorHaptics.current
     val light = remember { Animatable(0f) }
@@ -38,7 +38,6 @@ internal fun MotionStatusLine(text: String, warning: Boolean, busy: Boolean, not
     LaunchedEffect(notice) {
         if (shown == notice) return@LaunchedEffect
         shown = notice
-        if (busy) return@LaunchedEffect
         haptics.selection()
         light.animateTo(0.35f, tween(80))
         light.animateTo(0f, tween(600))
@@ -52,7 +51,7 @@ internal fun MotionStatusLine(text: String, warning: Boolean, busy: Boolean, not
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (warning) MonitorIcon(MonitorIcon.TRIANGLE_ALERT, null, Modifier.size(14.dp), LiveDesign.aeLock)
-        Text(text, color = if (busy) LiveDesign.accent else if (quiet) LiveDesign.secondary else LiveDesign.text,
+        Text(text, color = if (quiet) LiveDesign.secondary else LiveDesign.text,
             style = LiveType.ui(12f, FontWeight.SemiBold))
     }
 }

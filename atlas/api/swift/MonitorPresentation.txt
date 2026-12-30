@@ -1676,6 +1676,7 @@ static let StartupContentLayout.minimumColumnSpacing: Swift.Double
 static let StartupContentLayout.minimumIntroColumnWidth: Swift.Double
 static let StartupSideCutoutAvoidance.minimumCutoutInset: Swift.Double
 static let StartupSideCutoutAvoidance.none: StartupSideCutoutAvoidance
+static let TeleprompterPlayback.speedRange: Swift.ClosedRange<Swift.Double>
 static let TeleprompterScriptImport.maximumBytes: Swift.Int
 static var MonitorAssistSelection.allCases: [MonitorAssistSelection]
 static var MonitorPlaybackLayout.actionsWidth: Swift.Double

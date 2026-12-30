@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.core.content.edit
 import com.opencapture.opencine.motion.GimbalPath
 import com.opencapture.opencine.motion.GimbalWaypoint
@@ -18,6 +19,7 @@ import com.opencapture.opencine.motion.MotionAxis
 import com.opencapture.opencine.motion.MotionCapabilities
 import com.opencapture.opencine.motion.MotionFollowWatch
 import com.opencapture.opencine.motion.PhoneLook
+import com.opencapture.opencine.motion.PhoneLookFilter
 import com.opencapture.opencine.motion.TaughtMove
 import com.opencapture.opencine.motion.TeachRepeat
 import com.opencapture.opencine.motion.TeachRepeat.Phase
@@ -31,15 +33,18 @@ import kotlin.math.hypot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** One run on a single live connection. Only measured, fresh poses may enter a take. */
 interface TeachRepeatCamera {
     val key: String
     val current: Boolean
     val capabilities: MotionCapabilities
+    /** The time between two targets. */
     val intervalMs: Long get() = 40L
     val maxZoom: Double? get() = null
     val zoomReceivedAt: Double? get() = null
@@ -99,6 +104,8 @@ class TeachRepeatController(
         private set
     /** The card's selected tab. It stays while the app runs, so the card reopens where it was. */
     internal var phoneTab by mutableStateOf(false)
+    /** Where the operator dragged the steering buttons. They start at the left of the picture. */
+    internal var stackCenter by mutableStateOf<Offset?>(null)
     /** Seconds between Play path, or the armed click, and the approach. */
     internal var startDelay by mutableIntStateOf(0)
     /** Why the last start or run ended, when it has a name. It replaces [message]. */
@@ -245,8 +252,11 @@ class TeachRepeatController(
                 result = R.string.teach_interrupted
                 phase = engine.phase
                 seconds = engine.remaining
+                var last = now()
                 while (isActive && run === owner && camera.current) {
-                    delay(camera.intervalMs)
+                    // A phone that steers sets the pace: its newest sample goes out at once.
+                    if (phone == null) delay(camera.intervalMs) else phone.awaitSample(last, camera.intervalMs)
+                    last = now()
                     if (!camera.current) break
                     val pose = camera.feedback() ?: break
                     if (!isActive || run !== owner || !camera.current || model.liveGimbalPanel != LiveGimbalPanel.EDITOR) break
@@ -284,11 +294,7 @@ class TeachRepeatController(
                         result = R.string.teach_finished
                         break
                     }
-                    if (phase == Phase.STOPPED) {
-                        // The engine gives up on a wide gap first. A gimbal that never moved is the reason then.
-                        if (watch.standsStill(live, time)) stall = MotionRefusal.NotFollowing
-                        break
-                    }
+                    if (phase == Phase.STOPPED) break
                     if (phase == Phase.TEACHING) owner.lastMeasured = live
                     if (phase == Phase.TEACHING && seconds == 120) {
                         finishCapture(owner)
@@ -420,11 +426,23 @@ private class PhoneOrientation(context: Context, private val model: GimbalChrome
     private val manager = context.getSystemService(SensorManager::class.java)
     private val matrix = FloatArray(9)
     private val heading = PhoneHeading(poseInvertPan, mirrored)
+    private val filter = PhoneLookFilter()
+    private val samples = Channel<Unit>(Channel.CONFLATED)
+    private var smoothed: PhoneLook? = null
     // A changed picture reference invalidates neutral. Missing input stops the engine.
     val look: PhoneLook?
-        get() = heading.look?.takeIf { model.gimbalPoseInvertPan.value == poseInvertPan && model.mirrorsHorizontally == mirrored }
+        get() = smoothed?.takeIf { model.gimbalPoseInvertPan.value == poseInvertPan && model.mirrorsHorizontally == mirrored }
 
     fun calibrate(): PhoneLook? = look?.also { heading.activate() }
+
+    /** Returns with the sample nearest [intervalMs] after [last]. A phone that stopped reporting returns
+     * too, so the engine can notice it. */
+    suspend fun awaitSample(last: Double, intervalMs: Long) {
+        val due = last + (intervalMs - SAMPLE_MS / 2) / 1e3
+        do {
+            withTimeoutOrNull(intervalMs) { samples.receive() }
+        } while (SystemClock.elapsedRealtimeNanos() / 1e9 < due)
+    }
 
     fun start(): Boolean {
         val service = manager ?: return false
@@ -439,9 +457,16 @@ private class PhoneOrientation(context: Context, private val model: GimbalChrome
         SensorManager.getRotationMatrixFromVector(matrix, event.values)
         // The rear camera points down local -Z in either screen orientation.
         heading.update(-matrix[2].toDouble(), -matrix[5].toDouble(), -matrix[8].toDouble(), event.timestamp / 1e9)
+        smoothed = heading.look?.let(filter::smooth)
+        samples.trySend(Unit)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    private companion object {
+        /** The period of SENSOR_DELAY_GAME. */
+        const val SAMPLE_MS = 20L
+    }
 }
 
 /** One run. At the pole only elevation is observable. Rebase on exit so crossing it

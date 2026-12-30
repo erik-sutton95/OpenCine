@@ -34,6 +34,9 @@
         func requestFollowMode() -> Bool
         /// One line for each start, refusal and stop. The host adds what the camera last reported.
         func logTeach(_ event: String)
+        /// The shortest time between two targets from the phone. A host whose link only sends the
+        /// latest target can ask for more, so what it sends is fresher.
+        var teachTargetInterval: TimeInterval { get }
     }
 
     extension TeachRepeatHost {
@@ -41,6 +44,7 @@
         public func stopHeadTracking() {}
         public func requestFollowMode() -> Bool { false }
         public func logTeach(_ event: String) {}
+        public var teachTargetInterval: TimeInterval { 0.04 }
         public var teachZoomReceivedAt: Double? { nil }
         public var motionSubjectTracking: Bool { false }
         public func stopMotionSubjectTracking() {}
@@ -74,7 +78,12 @@
         private var pending: TaughtMove?
         var awaitingSave: Bool { pending != nil }
         var saveTitle: String { awaitingSave ? localized("Save") : localized("Stop & Save") }
+        /// Steering with nothing to report beyond what the operator sees.
+        var steady: Bool { steering && engine?.limit == nil }
         var showsCancel: Bool { teaching || engine?.phase == .armed || engine?.phase == .countdown }
+
+        /// Where the operator dragged the steering buttons. They start at the left of the picture.
+        var stackCenter: CGPoint?
 
         @ObservationIgnored private weak var host: (any TeachRepeatHost)?
         @ObservationIgnored private var owner: ObjectIdentifier?
@@ -85,6 +94,7 @@
         @ObservationIgnored private var pump: Task<Void, Never>?
         @ObservationIgnored private var started = 0.0
         @ObservationIgnored private var lastUpdate = 0.0
+        @ObservationIgnored private var lastTick = -Double.infinity
         @ObservationIgnored private var remote = false
         @ObservationIgnored private var r3Down = false
         @ObservationIgnored private var withZoom = false
@@ -212,10 +222,16 @@
                 invertPan = pictureInvertsPan
                 do {
                     var aim = PhoneAim()
+                    var filter = PhoneLookFilter()
                     aimID = try startAim { [weak self, invertPan] axis, timestamp in
                         guard let self, timestamp >= self.started else { return }
-                        if self.engine?.phase == .idle { aim = PhoneAim() }
+                        if self.engine?.phase == .idle {
+                            aim = PhoneAim()
+                            filter = PhoneLookFilter()
+                        }
                         self.phone = aim.look(x: axis.x, y: axis.y, z: axis.z, at: timestamp, invertPan: invertPan)
+                            .map { filter.smooth($0) }
+                        self.phoneMoved()
                     }
                 } catch {
                     host.logTeach("\(mode.rawValue) refused: no phone motion")
@@ -241,14 +257,25 @@
             startPump()
         }
 
+        /// Paces a path and a wait, and notices a phone that stopped reporting. A phone that steers
+        /// sets its own pace in `phoneMoved`.
         private func startPump() {
             pump = Task { @MainActor [weak self] in
                 while !Task.isCancelled {
                     guard let self, self.active || self.switching else { return }
-                    self.tick()
-                    do { try await Task.sleep(for: .milliseconds(40)) } catch { return }
+                    if self.now - self.lastTick >= Self.pumpInterval { self.tick() }
+                    do { try await Task.sleep(for: .seconds(Self.pumpInterval)) } catch { return }
                 }
             }
+        }
+
+        private static let pumpInterval: TimeInterval = 0.04
+
+        /// Steers with the sample that just arrived. Waiting for the pump would add its period.
+        private func phoneMoved() {
+            guard steering || teaching, pump != nil, let host else { return }
+            // Samples come at their own period. Take the one nearest the interval.
+            if now - lastTick >= host.teachTargetInterval - PhoneMotionDriver.aimInterval / 2 { tick() }
         }
 
         /// Asks the camera for Follow and repeats the refused start once the camera reports it.
@@ -462,9 +489,10 @@
         }
 
         func tick() {
+            let time = now
+            lastTick = time
             if switching { return waitForFollow() }
             guard active else { return }
-            let time = now
             guard let host, let live = feedback else { return feedbackLost() }
             if steering || teaching {
                 guard pictureInvertsPan == invertPan else { return interrupted(localized("Picture direction changed")) }
@@ -495,9 +523,7 @@
             let target = engine?.tick(at: time, live: live, phone: phone, maxZoom: withZoom ? host.teachZoomLimit : nil,
                 zoomReceivedAt: teaching && withZoom ? host.teachZoomReceivedAt : nil)
             guard let engine, engine.phase != .stopped else {
-                // The engine gives up on a wide gap first. A gimbal that never moved is the reason then.
-                return watch.standsStill(live, at: time) ? stop(.notFollowing, otherwise: "")
-                    : interrupted(localized("Motion limit or timing gap"))
+                return interrupted(localized("Motion limit or timing gap"))
             }
             if let target {
                 if token == nil {

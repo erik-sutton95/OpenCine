@@ -57,28 +57,14 @@
         }
     }
 
-    /// The Phone tab's buttons. At most three, and Stop is always the last one.
+    /// The Phone tab's buttons. While something runs, `MotionSteerStack` has them.
     struct MotionPhoneActions<Palette: LiveChromePalette>: View {
         let controller: TeachRepeatController
         let host: any TeachRepeatHost
         @Environment(\.scenePhase) private var scenePhase
 
         var body: some View {
-            if controller.active {
-                if controller.steering || (controller.teaching && !controller.awaitingSave) {
-                    action(localized("Recenter"), "center", perform: controller.center)
-                }
-                if controller.steering {
-                    action(localized("Save path"), "start", .primary, perform: controller.recordSteering)
-                } else if controller.teaching {
-                    action(controller.saveTitle, "save", .primary, perform: controller.save)
-                }
-                action(
-                    controller.showsCancel ? localized("Cancel") : localized("Stop"), "stop",
-                    controller.showsCancel ? .plain : .stop, perform: controller.cancel)
-            } else if controller.switching {
-                action(localized("Stop"), "stop", .stop, perform: controller.cancel)
-            } else if host.motionSubjectTracking {
+            if host.motionSubjectTracking {
                 action(localized("Stop Tracking"), "stopTracking", .primary, perform: host.stopMotionSubjectTracking)
             } else if controller.refusal?.offersFollow == true {
                 action(localized("Steer"), "steer") { controller.start(host, mode: .steer) }

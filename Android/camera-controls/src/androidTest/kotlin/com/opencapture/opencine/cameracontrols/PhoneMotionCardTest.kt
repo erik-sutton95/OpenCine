@@ -51,7 +51,7 @@ import org.junit.runner.RunWith
 /**
  * The real motion card over a SIMULATED gimbal and the device's own rotation sensor. Its buttons stay
  * on the screen, below the status line and at full touch height, in both orientations and at the
- * largest type. With the instrumentation argument `motionCardSnapshots=true`, each state is captured to
+ * largest type. While the phone steers, the card is away and one column at the left has the buttons. With the instrumentation argument `motionCardSnapshots=true`, each state is captured to
  * `/data/local/tmp/motion-card/<state>-<orientation>.png` on the device, for review.
  */
 @RunWith(AndroidJUnit4::class)
@@ -73,12 +73,12 @@ class PhoneMotionCardTest {
         card.snapshot("refusal-$name")
 
         card.tap("motion.teach.follow")
-        card.awaitButtons("center", "start", "stop")
-        assertFalse("The tabs hold still while the phone steers", card.find("motion.tab.waypoints")?.isEnabled == true)
+        card.awaitColumn("center", "start", "stop")
+        assertNull("The card is away while the phone steers", card.find("motion.editor"))
         card.snapshot("steering-$name")
 
         card.tap("motion.teach.start")
-        card.awaitButtons("center", "save", "stop")
+        card.awaitColumn("center", "save", "stop")
         SystemClock.sleep(1_500)
         card.snapshot("saving-$name")
         card.tap("motion.teach.save")
@@ -186,6 +186,19 @@ class PhoneMotionCardTest {
                 assertTrue("$id is a full touch target: $frame", frame.height() >= 44 * density - 1)
                 assertTrue("$id covers the status line", frame.top >= status.bottom - 1)
             }
+        }
+
+        /** One column at the left of the picture, every button at full touch height. */
+        fun awaitColumn(vararg ids: String) {
+            val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+            val frames = ids.map { id -> Rect().also(await("motion.teach.$id")::getBoundsInScreen) }
+            val screen = Rect().also { checkNotNull(automation.rootInActiveWindow).getBoundsInScreen(it) }
+            for ((id, frame) in ids.zip(frames)) {
+                assertTrue("$id leaves the screen: $frame", screen.contains(frame))
+                assertTrue("$id is a full touch target: $frame", frame.height() >= 44 * density - 1)
+                assertTrue("$id stands in the picture: $frame", frame.right < screen.width() * .3f)
+            }
+            assertTrue("The buttons stack: $frames", frames.zipWithNext().all { (upper, lower) -> upper.bottom <= lower.top })
         }
 
         fun awaitTurned(landscape: Boolean) = until("the requested orientation") {
