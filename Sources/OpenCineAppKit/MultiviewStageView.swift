@@ -732,23 +732,44 @@
             drop(slot, on: order[position])
         }
 
-        /// Long press, then drag onto another tile.
+        private func drag(_ slot: Int, by translation: CGSize) {
+            if tileDrag == nil { closePopups() }
+            tileDrag = (slot, translation)
+        }
+
+        /// Ends a drag; nil translation leaves the order alone.
+        private func endDrag(_ slot: Int, at translation: CGSize?) {
+            defer { tileDrag = nil }
+            guard let translation, let target = dropTarget(slot, translation: translation)
+            else { return }
+            drop(slot, on: target)
+        }
+
+        /// Long press, then drag onto another tile, before iOS 18.
         private func reorder(_ slot: Int) -> some Gesture {
-            LongPressGesture(minimumDuration: 0.4)
+            LongPressGesture(minimumDuration: MultiviewTileHold.duration)
                 .sequenced(before: DragGesture(minimumDistance: 0))
                 .onChanged { value in
-                    if case .second(true, let drag) = value {
-                        if tileDrag == nil { closePopups() }
-                        tileDrag = (slot, drag?.translation ?? .zero)
+                    if case .second(true, let held) = value {
+                        drag(slot, by: held?.translation ?? .zero)
                     }
                 }
                 .onEnded { value in
-                    defer { tileDrag = nil }
-                    guard case .second(true, let drag?) = value,
-                        let target = dropTarget(slot, translation: drag.translation)
-                    else { return }
-                    drop(slot, on: target)
+                    guard case .second(true, let held?) = value else { return endDrag(slot, at: nil) }
+                    endDrag(slot, at: held.translation)
                 }
+        }
+
+        /// A tile's hit surface with its hold-and-drag, which never keeps the strip of other
+        /// cameras from scrolling.
+        @ViewBuilder private func reorderable(_ slot: Int, _ surface: some View) -> some View {
+            if #available(iOS 18.0, *) {
+                surface.gesture(
+                    MultiviewTileHoldGesture(
+                        moved: { drag(slot, by: $0) }, ended: { endDrag(slot, at: $0) }))
+            } else {
+                surface.simultaneousGesture(reorder(slot))
+            }
         }
 
         private func tileView(
@@ -773,25 +794,27 @@
                     }
                     // This hit surface stays beneath the options button. Neither selecting a
                     // camera nor rearranging the stage replaces its picture host.
-                    Color.clear.contentShape(Rectangle())
-                        .gesture(
-                            TapGesture(count: 2).exclusively(before: TapGesture()).onEnded { tap in
-                                switch tap {
-                                case .first: openLiveView(index)
-                                case .second: selected = index
+                    // Long press and drag onto another tile to trade places.
+                    reorderable(
+                        index,
+                        Color.clear.contentShape(Rectangle())
+                            .gesture(
+                                TapGesture(count: 2).exclusively(before: TapGesture()).onEnded { tap in
+                                    switch tap {
+                                    case .first: openLiveView(index)
+                                    case .second: selected = index
+                                    }
                                 }
-                            }
-                        )
-                        // Long press and drag onto another tile to trade places.
-                        .simultaneousGesture(reorder(index))
-                        .accessibilityElement()
-                        .accessibilityLabel(localized("Select camera ") + letter)
-                        .accessibilityValue((isSelected ? localized("Selected; ") : "") + tile.accessibilityValue)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction { selected = index }
-                        .accessibilityAction(named: localized("Move earlier")) { step(index, by: -1) }
-                        .accessibilityAction(named: localized("Move later")) { step(index, by: 1) }
-                        .accessibilityIdentifier("multiview.tile.\(index)")
+                            )
+                    )
+                    .accessibilityElement()
+                    .accessibilityLabel(localized("Select camera ") + letter)
+                    .accessibilityValue((isSelected ? localized("Selected; ") : "") + tile.accessibilityValue)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { selected = index }
+                    .accessibilityAction(named: localized("Move earlier")) { step(index, by: -1) }
+                    .accessibilityAction(named: localized("Move later")) { step(index, by: 1) }
+                    .accessibilityIdentifier("multiview.tile.\(index)")
                     if !clean {
                         MultiviewTileChrome(
                             tile: tile, index: index, selected: isSelected, compact: compact,
@@ -1658,6 +1681,47 @@
             .accessibilityValue(
                 localized(
                     "Left \(MonitorAudioReadout.label(levels.left.level)) dBFS, right \(MonitorAudioReadout.label(levels.right.level)) dBFS"))
+        }
+    }
+
+    private enum MultiviewTileHold {
+        static let duration = 0.4
+    }
+
+    /// Hold, then drag. A SwiftUI drag on a tile stops the scroll view around it from scrolling
+    /// from iOS 18 on; UIKit's own hold fails as soon as the finger moves early, so a swipe scrolls.
+    @available(iOS 18.0, *)
+    private struct MultiviewTileHoldGesture: UIGestureRecognizerRepresentable {
+        let moved: (CGSize) -> Void
+        /// nil when the system took the touch away.
+        let ended: (CGSize?) -> Void
+
+        final class Coordinator {
+            var start = CGPoint.zero
+        }
+
+        func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+        func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+            let hold = UILongPressGestureRecognizer()
+            hold.minimumPressDuration = MultiviewTileHold.duration
+            return hold
+        }
+
+        func handleUIGestureRecognizerAction(
+            _ hold: UILongPressGestureRecognizer, context: Context
+        ) {
+            // The view turns with the interface; the bare window does not.
+            let point = hold.location(in: hold.view)
+            if hold.state == .began { context.coordinator.start = point }
+            let start = context.coordinator.start
+            let translation = CGSize(width: point.x - start.x, height: point.y - start.y)
+            switch hold.state {
+            case .began, .changed: moved(translation)
+            case .ended: ended(translation)
+            case .cancelled, .failed: ended(nil)
+            default: break
+            }
         }
     }
 #endif
