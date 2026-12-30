@@ -24,6 +24,29 @@ struct DJIAppleDatalinkLifetimeTests {
         catch { #expect(error is CancellationError) }
     }
 
+    /// Cancelling the socket right behind a send lost nearly every one, so a camera stayed in
+    /// playback and refused live view to its next session.
+    @Test func aClosingLinkStillDeliversItsLastCommand() async throws {
+        for _ in 0..<5 {
+            let peer = try SimulatedDjiApplePeer()
+            let driver = DjiAppleDatalink.loopbackForTesting(port: try await peer.start())
+            defer { driver.close(); peer.close() }
+            try await driver.open()
+            driver.exitPlayback()
+            driver.close()
+            #expect(driver.isClosed)
+            let exit = Commands.exitPlayback(seq: 0)
+            var delivered = false
+            for _ in 0..<200 where !delivered {
+                delivered = peer.snapshot.commandFrames.contains {
+                    $0.cmdSet == exit.cmdSet && $0.cmdId == exit.cmdId && $0.payload == exit.payload
+                }
+                if !delivered { try await Task.sleep(for: .milliseconds(20)) }
+            }
+            #expect(delivered)
+        }
+    }
+
     @Test func simulatedControlExchangeUsesActualQueueAndCameraReply() async throws {
         let peer = try SimulatedDjiApplePeer(echoControls: true)
         let driver = DjiAppleDatalink.loopbackForTesting(port: try await peer.start())
