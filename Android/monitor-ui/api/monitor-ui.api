@@ -2330,6 +2330,7 @@ public final class com/opencapture/monitorui/MonitorIcon : java/lang/Enum {
 	public static final field LAYOUT_LIST Lcom/opencapture/monitorui/MonitorIcon;
 	public static final field LINK_2_OFF Lcom/opencapture/monitorui/MonitorIcon;
 	public static final field LIST_FILTER Lcom/opencapture/monitorui/MonitorIcon;
+	public static final field LOCATE_FIXED Lcom/opencapture/monitorui/MonitorIcon;
 	public static final field LOCK Lcom/opencapture/monitorui/MonitorIcon;
 	public static final field LOCK_OPEN Lcom/opencapture/monitorui/MonitorIcon;
 	public static final field MAXIMIZE Lcom/opencapture/monitorui/MonitorIcon;
@@ -2347,6 +2348,7 @@ public final class com/opencapture/monitorui/MonitorIcon : java/lang/Enum {
 	public static final field REFRESH_CW Lcom/opencapture/monitorui/MonitorIcon;
 	public static final field REPEAT Lcom/opencapture/monitorui/MonitorIcon;
 	public static final field ROTATE_CW Lcom/opencapture/monitorui/MonitorIcon;
+	public static final field ROUTE Lcom/opencapture/monitorui/MonitorIcon;
 	public static final field SCAN Lcom/opencapture/monitorui/MonitorIcon;
 	public static final field SETTINGS Lcom/opencapture/monitorui/MonitorIcon;
 	public static final field SHARE Lcom/opencapture/monitorui/MonitorIcon;
@@ -2408,7 +2410,6 @@ public final class com/opencapture/monitorui/MonitorInspectorKt {
 public final class com/opencapture/monitorui/MonitorInspectorPolicy {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/opencapture/monitorui/MonitorInspectorPolicy;
-	public static final field LANDSCAPE_RAIL_FRACTION F
 	public static final field NAV_WIDTH F
 	public static final field PORTRAIT_TRAILING_FRACTION F
 	public static final field PORTRAIT_TRAILING_MAX F
@@ -2417,9 +2418,7 @@ public final class com/opencapture/monitorui/MonitorInspectorPolicy {
 	public final fun edgeInset (ZZFF)F
 	public final fun frame (FFZ)Lcom/opencapture/monitorui/MonitorInspectorPolicy$Frame;
 	public final fun height (FZZ)F
-	public final fun railInset (Lcom/opencapture/monitorui/MonitorInspectorPolicy$Frame;FFFFFF)F
 	public final fun width (F)F
-	public final fun widthClearingRail (Lcom/opencapture/monitorui/MonitorInspectorPolicy$Frame;FF)F
 }
 
 public final class com/opencapture/monitorui/MonitorInspectorPolicy$Frame {

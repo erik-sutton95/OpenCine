@@ -495,6 +495,12 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         .init(top: live.safeArea.top, leading: live.safeArea.leading,
             bottom: live.safeArea.bottom, trailing: live.safeArea.trailing)
     }
+    /// In portrait the record row stays above an inspector, so the options end where it starts.
+    private var inspectorSafeArea: MonitorSafeArea {
+        var insets = safeArea
+        if layout.portrait { insets.bottom = max(insets.bottom, layout.viewport.height - layout.system.y) }
+        return insets
+    }
     private var usesCompactTelemetry: Bool { layout.portrait && !layout.tablet }
     private var resolvedTelemetryMetrics: MonitorTelemetryMetrics {
         telemetryMetrics ?? (layout.tablet ? .tablet : .phone)
@@ -1400,10 +1406,11 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         }
     }
     @ViewBuilder private var panelsChrome: some View {
+        let insets = inspectorSafeArea
         if referenceOptionsPresented, let reference = cameraViews.reference {
             MonitorInspector(title: MonitorReferenceCopy.title,
                 viewport: CGSize(width: layout.viewport.width, height: layout.viewport.height),
-                safeArea: .init(top: safeArea.top, leading: safeArea.leading, bottom: safeArea.bottom, trailing: safeArea.trailing),
+                safeArea: .init(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing),
                 hasNavigation: false,
                 preferredWidth: layout.portrait ? .assist : .init(preferred: 420, fraction: 0.46),
                 closeIdentifier: "monitor.reference.close",
@@ -1412,7 +1419,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 onClose: { referenceOptions = false },
                 navigation: { EmptyView() }, content: { reference }, footer: { EmptyView() })
         } else if assist.configureTool == .teleprompter, assistInspectorPresented, let prompter = assist.teleprompter {
-            MonitorTeleprompterInspector(model: prompter, assist: assist, viewport: live.viewport, safeArea: safeArea,
+            MonitorTeleprompterInspector(model: prompter, assist: assist, viewport: live.viewport, safeArea: insets,
                 tools: tools, onDismiss: { assist.configureTool = nil })
         } else if let tool = assist.configureTool, assistInspectorPresented, let assistSource, let stores {
             let transfer = assistSource.readTransfer()
@@ -1421,7 +1428,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 sourceTransfer: assistSource.readBundle().levelAxis?.supportsCalibratedReferences == false ? nil : transfer,
                 clipByte: assistSource.readClipByte(transfer),
                 viewport: CGSize(width: layout.viewport.width, height: layout.viewport.height),
-                safeArea: .init(top: safeArea.top, leading: safeArea.leading, bottom: safeArea.bottom, trailing: safeArea.trailing),
+                safeArea: .init(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing),
                 available: Set(tools), signalOptions: assists.signalOptions, audioAvailable: assistSource.audioAvailable,
                 onDismiss: { assist.configureTool = nil }, preview: preview, lookMenu: lookMenu)
                 .environment(\.audioInspectorLevels, facts.audio?.levels)
