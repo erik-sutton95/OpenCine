@@ -1025,6 +1025,9 @@
     "No gaps" : {
 
     },
+    "No gimbal position from the camera. Try again." : {
+
+    },
     "No live path." : {
 
     },
@@ -1629,7 +1632,13 @@
     "Subject tracking is controlling the gimbal." : {
 
     },
+    "Switch to %@" : {
+
+    },
     "Switches between Matrix and Face Priority metering" : {
+
+    },
+    "Switching mode…" : {
 
     },
     "Switching networks…" : {
@@ -1674,13 +1683,44 @@
     "The camera changed. Let's start over." : {
 
     },
+    "The camera did not switch to %@. Set it on the camera, or try again." : {
+
+    },
     "The camera didn't accept the change. IBIS is still on." : {
 
     },
     "The camera disconnected. Calibrate again when it's back." : {
 
     },
+    "The camera has not confirmed its gimbal mode yet. Try again." : {
+
+    },
+    "The camera is in %@. Phone Control needs %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The camera is in %1$@. Phone Control needs %2$@."
+          }
+        }
+      }
+    },
+    "The camera reports a gimbal mode this app does not know. Switch to %@." : {
+
+    },
     "The camera this monitor shows." : {
+
+    },
+    "The gimbal did not follow. Make sure it can move, then try again." : {
+
+    },
+    "The gimbal is already moving. Stop it, then try again." : {
+
+    },
+    "The gimbal is past its range. Recenter it, then try again." : {
+
+    },
+    "The gimbal is still turning. Try again." : {
 
     },
     "The gyro log could not be deleted." : {
@@ -1690,6 +1730,9 @@
 
     },
     "The view-assist strip under the feed." : {
+
+    },
+    "This app cannot read the gimbal position from this camera firmware yet." : {
 
     },
     "This clip is not cached on the phone." : {
@@ -1791,6 +1834,9 @@
     "WHITE BALANCE" : {
 
     },
+    "Wait for the live view, then try again." : {
+
+    },
     "Waiting for audio" : {
 
     },
@@ -1861,6 +1907,9 @@
 
     },
     "Zoom %@, digital crop" : {
+
+    },
+    "Zoom is still moving. Try again." : {
 
     },
     "calibrated mount" : {

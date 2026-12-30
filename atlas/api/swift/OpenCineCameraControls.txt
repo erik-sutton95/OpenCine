@@ -369,11 +369,15 @@ func SessionRecoveryHost.exitMonitorToOperatorMenu() -> ()
 func SessionRecoveryHost.retrySessionRecovery() -> ()
 func StartupFilledButtonStyle.makeBody(configuration: StartupFilledButtonStyle.Configuration) -> some SwiftUI.View
 func TeachRepeatController.cancel() -> ()
+func TeachRepeatController.interrupt() -> ()
 func TeachRepeatController.manualZoom() -> ()
 func TeachRepeatHost.beginTeachTargets(zoom: Swift.Bool) -> Swift.UInt64?
 func TeachRepeatHost.endTeachTargets(token: Swift.UInt64) -> ()
+func TeachRepeatHost.logTeach(_: Swift.String) -> ()
 func TeachRepeatHost.preparePhoneFacing(selfie: Swift.Bool, send: Swift.Bool) -> Swift.Bool?
+func TeachRepeatHost.requestFollowMode() -> Swift.Bool
 func TeachRepeatHost.sendTeachTarget(_: OpenCineMotion.GimbalWaypoint, zoom: Swift.Double?, token: Swift.UInt64) -> Swift.Bool
+func TeachRepeatHost.stopHeadTracking() -> ()
 func TeachRepeatHost.stopMotionSubjectTracking() -> ()
 func View.gyroFeature(_: OpenCineGyroApple.GyroCaptureCoordinator, haptics: OperatorHaptics) -> some SwiftUI.View
 func View.monitorOperatorInteraction(host: Host, interaction: MonitorOperatorInteraction, covered: Swift.Bool, motion: SwiftUI.Binding<LiveGimbalPanel>, orientation: MonitorPresentation.MonitorDeviceOrientation, onInputAdmission: (OpenCineAppKit.MonitorInputAdmission) -> Swift.Void)<Self, Host where Self : SwiftUI.View, Host : LiveChromeHost> -> some SwiftUI.View
@@ -2474,6 +2478,7 @@ var TeachRepeatHost.motionCapabilities: OpenCineMotion.MotionCapabilities?
 var TeachRepeatHost.motionSubjectTracking: Swift.Bool
 var TeachRepeatHost.teachController: TeachRepeatController?
 var TeachRepeatHost.teachFeedback: OpenCineMotion.GimbalWaypoint?
+var TeachRepeatHost.teachRefusal: OpenCineCameraVocabulary.MotionRefusal?
 var TeachRepeatHost.teachSessionID: Swift.ObjectIdentifier?
 var TeachRepeatHost.teachZoomLimit: Swift.Double?
 var TeachRepeatHost.teachZoomReceivedAt: Swift.Double?

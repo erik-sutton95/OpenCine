@@ -288,6 +288,19 @@ case MediaLibraryTab.photos
 case MediaLibraryTab.videos
 case MonitorHeaderAccent.codec
 case MonitorHeaderAccent.shootingMode
+case MotionRefusal.followNotConfirmed
+case MotionRefusal.liveView
+case MotionRefusal.mode(GimbalMode)
+case MotionRefusal.modeUnconfirmed
+case MotionRefusal.noPose
+case MotionRefusal.notFollowing
+case MotionRefusal.otherMove
+case MotionRefusal.pastReach
+case MotionRefusal.subjectTracking
+case MotionRefusal.turning
+case MotionRefusal.unknownMode
+case MotionRefusal.unknownPose
+case MotionRefusal.zooming
 case NoticeSeverity.failure
 case NoticeSeverity.neutral
 case NoticeSeverity.warning
@@ -471,6 +484,7 @@ enum MediaLibraryTab: CaseIterable, Equatable, Hashable, RawRepresentable, Senda
 enum MediaListCommand
 enum MonitorFeedEffectsWire
 enum MonitorHeaderAccent: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MotionRefusal: Equatable, Hashable, Sendable
 enum NoticeSeverity: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum OfficialDJILUT: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum OfficialPocketLUT: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
@@ -1659,6 +1673,8 @@ var MonitorLinkMeter.label: Swift.String
 var MonitorLinkMeter.measuredFPS: Swift.Double
 var MonitorLinkMeter.rollingIntervals: Swift.Int
 var MonitorTransfer.lutExposureTransfer: OpenCineMedia.MonitorTransfer
+var MotionRefusal.offersFollow: Swift.Bool
+var MotionRefusal.token: Swift.String
 var OfficialDJILUT.fileName: Swift.String
 var OfficialDJILUT.resourceName: Swift.String
 var OfficialDJILUT.selection: LUTSelection

@@ -867,6 +867,8 @@ var DjiAppleGimbalControl.lastThrowAt: Foundation.Date?
 var DjiAppleGimbalControl.levelReading: OpenCineMotion.LevelReading
 var DjiAppleGimbalControl.liveWaypoint: OpenCineMotion.GimbalWaypoint?
 var DjiAppleGimbalControl.overlayWaypoint: OpenCineMotion.GimbalWaypoint?
+var DjiAppleGimbalControl.phoneMotionDiagnostics: Swift.String
+var DjiAppleGimbalControl.phoneMotionRefusal: OpenCineCameraVocabulary.MotionRefusal?
 var DjiAppleGimbalControl.phoneMotionWaypoint: OpenCineMotion.GimbalWaypoint?
 var DjiAppleGimbalControl.programmedZoomUnavailableReason: Swift.String?
 var DjiAppleGimbalControl.stickHeld: Swift.Bool

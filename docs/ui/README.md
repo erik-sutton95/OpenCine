@@ -337,6 +337,10 @@ REC confirmation stops motion, keeps a valid take for Save or Cancel,
 and leaves the saved move and selected delay available for Play Move.
 A paired gamepad with a clickable right stick can start one armed run.
 Closing the panel or losing the session disarms it.
+The host can name what keeps a run from starting (`MotionRefusal`), send Follow and take a log line
+per start, refusal and stop. All three have defaults, so a host that cannot tell keeps the general
+message. The controller stops a run whose measured pose does not follow its targets
+(`MotionFollowWatch`).
 
 `MonitorDisplaySections` owns typed Display cards, editor admission, visibility controls and
 clean-view pins, including hosts without a separate capture-layout picker. `MonitorDisplaySettings`

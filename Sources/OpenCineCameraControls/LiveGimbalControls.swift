@@ -492,7 +492,8 @@
         var body: some View {
             if let host = model as? any TeachRepeatHost, let controller = host.teachController, controller.showsPhoneControls {
                 TeachRepeatEditor<Palette>(
-                    controller: controller, host: host, maximumHeight: maximumHeight,
+                    controller: controller, host: host, hapticsEnabled: model.hapticsEnabled,
+                    maximumHeight: maximumHeight,
                     back: { controller.showsPhoneControls = false }, close: { model.liveGimbalPanel = .none })
             } else {
                 waypointEditor

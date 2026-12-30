@@ -8,6 +8,7 @@
     struct TeachRepeatEditor<Palette: LiveChromePalette>: View {
         let controller: TeachRepeatController
         let host: any TeachRepeatHost
+        let hapticsEnabled: Bool
         let maximumHeight: CGFloat
         let back: () -> Void
         let close: () -> Void
@@ -41,10 +42,7 @@
                 if host.motionSubjectTracking && !controller.active {
                     Text("Subject tracking is controlling the gimbal.", bundle: .module)
                 } else if !controller.status.isEmpty {
-                    Text(controller.status)
-                        .foregroundStyle(controller.active ? Palette.accent : Palette.text)
-                        .monospacedDigit()
-                        .accessibilityIdentifier("motion.teach.status")
+                    MotionStatusLine<Palette>(controller: controller, hapticsEnabled: hapticsEnabled)
                 }
                 HStack(spacing: 8) {
                     if controller.active {
@@ -56,8 +54,13 @@
                             action(controller.saveTitle, "save", controller.save, primary: true)
                         }
                         action(controller.showsCancel ? localized("Cancel") : localized("Stop"), "stop", controller.cancel)
+                    } else if controller.switching {
+                        action(localized("Stop"), "stop", controller.cancel)
                     } else if host.motionSubjectTracking {
                         action(localized("Stop Tracking"), "stopTracking", host.stopMotionSubjectTracking, primary: true)
+                    } else if controller.refusal?.offersFollow == true {
+                        action(localized("Steer"), "steer", { controller.start(host, mode: .steer) })
+                        action(controller.followTitle, "follow", { controller.switchToFollow(host) }, primary: true)
                     } else {
                         action(localized("Steer"), "steer", { controller.start(host, mode: .steer) }, primary: true)
                         action(LiveGimbalCopy.recordMove, "start", { controller.start(host, mode: .teach) })

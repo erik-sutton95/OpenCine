@@ -1,6 +1,7 @@
 #if os(iOS)
     import Foundation
     import OpenCineCameraVocabulary
+    import OpenCineGyro
     import OpenCineMotion
     import Testing
 
@@ -26,6 +27,29 @@
             var turnReady = true
             var turns = [Bool]()
 
+            var teachRefusal: MotionRefusal?
+            var headTracking = false
+            /// What the camera does with a Follow request: nothing, or report it on the next tick.
+            var takesFollow = true
+            var followRequests = 0
+            var log = [String]()
+
+            func stopHeadTracking() { headTracking = false }
+            func requestFollowMode() -> Bool {
+                followRequests += 1
+                teachRefusal = .modeUnconfirmed
+                return takesFollow
+            }
+            func logTeach(_ event: String) { log.append(event) }
+            func refuse(_ refusal: MotionRefusal) {
+                teachRefusal = refusal
+                teachFeedback = nil
+            }
+            func ready() {
+                teachRefusal = nil
+                teachFeedback = .init(yawDeg: 0, pitchDeg: 0, zoom: 1)
+            }
+
             func preparePhoneFacing(selfie: Bool, send: Bool) -> Bool? {
                 if turnReady { return true }
                 if send { turns.append(selfie) }
@@ -41,6 +65,183 @@
                 return true
             }
             func endTeachTargets(token: UInt64) { driving = false }
+        }
+
+        /// A steering run with a phone the test turns and a clock the test moves.
+        @MainActor private final class Steering {
+            let host = Host()
+            let control: TeachRepeatController
+            private var aim: ((GyroVector3, TimeInterval) -> Void)?
+            private let clock: Clock
+
+            @MainActor final class Clock { var time = 0.0 }
+
+            init() {
+                let clock = Clock()
+                self.clock = clock
+                control = TeachRepeatController(
+                    storage: UserDefaults(suiteName: "SIMULATED.steer") ?? .standard, keyPrefix: "steer.",
+                    uptime: { clock.time })
+                host.teachController = control
+            }
+
+            func start() { control.start(host, mode: .steer, startAim: startAim) }
+            func switchToFollow() { control.switchToFollow(host, startAim: startAim) }
+            private func startAim(_ receive: @escaping (GyroVector3, TimeInterval) -> Void) -> UUID? {
+                aim = receive
+                receive(.init(x: 0, y: 1, z: 0), clock.time)
+                return nil
+            }
+
+            /// Moves the clock an eighth of a second at a time, with the phone turned `yaw` degrees.
+            func run(_ seconds: Double, yaw: Double = 0) {
+                for _ in 0..<Int(seconds * 8) {
+                    clock.time += 0.125
+                    let angle = yaw * .pi / 180
+                    aim?(.init(x: sin(angle), y: cos(angle), z: 0), clock.time)
+                    control.tick()
+                }
+            }
+        }
+
+        @Test func aRefusedStartNamesTheReasonAndARepeatedTapIsANewNotice() {
+            let steering = Steering()
+            steering.host.refuse(.mode(.fpv))
+            steering.start()
+            #expect(!steering.control.active && steering.control.refusal == .mode(.fpv))
+            #expect(steering.control.status == "The camera is in FPV. Phone Control needs Follow.")
+            let first = steering.control.notice
+            steering.start()
+            #expect(steering.control.notice == first + 1 && steering.control.refusal == .mode(.fpv))
+            #expect(steering.host.log == ["steer refused: mode=FPV", "steer refused: mode=FPV"])
+            // A host that cannot name the gate keeps the general sentence.
+            steering.host.teachRefusal = nil
+            steering.start()
+            #expect(steering.control.refusal == nil)
+            #expect(steering.control.status == "Check the live view, gimbal feedback and zoom. Turn off head tracking.")
+        }
+
+        @Test func switchToFollowSteersOnlyAfterTheCameraReportsIt() {
+            let steering = Steering()
+            steering.host.refuse(.mode(.fpv))
+            steering.start()
+            steering.switchToFollow()
+            #expect(steering.host.followRequests == 1 && steering.control.switching && !steering.control.active)
+            // Reports of the old mode end other runs on the way. They must not end the wait.
+            steering.control.interrupt()
+            steering.run(1)
+            #expect(steering.control.switching && !steering.host.driving)
+            steering.host.ready()
+            steering.run(0.25)
+            #expect(steering.control.active && steering.control.steering && !steering.control.switching)
+            #expect(steering.host.driving && steering.control.refusal == nil)
+            #expect(steering.host.log == ["steer refused: mode=FPV", "follow requested", "follow confirmed", "steer started"])
+        }
+
+        @Test func aCameraThatDoesNotReportFollowIsNamedAfterTheWait() {
+            let steering = Steering()
+            steering.host.refuse(.mode(.directionLock))
+            steering.start()
+            steering.switchToFollow()
+            steering.run(2.875)
+            #expect(steering.control.switching)
+            steering.run(0.25)
+            #expect(!steering.control.switching && !steering.host.driving)
+            #expect(steering.control.refusal == .followNotConfirmed)
+            // The offer stays, and the operator can also stop the wait.
+            steering.switchToFollow()
+            #expect(steering.control.switching && steering.host.followRequests == 2)
+            steering.control.cancel()
+            steering.host.ready()
+            steering.run(1)
+            #expect(!steering.control.switching && !steering.control.active && !steering.host.driving)
+        }
+
+        @Test func anotherMoveEndsTheWaitForFollow() {
+            let steering = Steering()
+            steering.host.refuse(.mode(.fpv))
+            steering.start()
+            steering.switchToFollow()
+            steering.host.teachRefusal = .otherMove
+            steering.run(0.125)
+            #expect(!steering.control.switching && steering.control.refusal == .otherMove)
+            steering.host.ready()
+            steering.run(1)
+            #expect(!steering.control.active && !steering.host.driving)
+        }
+
+        @Test func startingTurnsHeadTrackingOff() {
+            let steering = Steering()
+            steering.host.headTracking = true
+            steering.start()
+            #expect(!steering.host.headTracking && steering.control.active)
+        }
+
+        @Test func aGimbalThatDoesNotFollowStopsTheRunAndSaysSo() {
+            let steering = Steering()
+            steering.start()
+            // A still phone never counts against the gimbal.
+            steering.run(4)
+            #expect(steering.control.steering && steering.host.driving)
+            steering.run(1.25, yaw: 12)
+            #expect(steering.control.steering)
+            steering.run(1, yaw: 12)
+            #expect(!steering.control.active && !steering.host.driving)
+            #expect(steering.control.refusal == .notFollowing)
+            #expect(steering.host.log.last == "steer stopped: notFollowing")
+        }
+
+        /// A larger turn opens the gap that ends any run. It names the gimbal only when that never moved.
+        @Test func aWideGapNamesAGimbalThatNeverMoved() {
+            let steering = Steering()
+            steering.start()
+            // The first look is the grip the turn counts from.
+            steering.run(0.125)
+            steering.run(1, yaw: 40)
+            #expect(!steering.control.active && steering.control.refusal == .notFollowing)
+
+            steering.start()
+            steering.run(0.125)
+            for _ in 0..<8 {
+                steering.run(0.125, yaw: 40)
+                steering.host.teachFeedback?.yawDeg += 1.5
+            }
+            #expect(!steering.control.active && steering.control.refusal == nil)
+            #expect(steering.control.status == "Motion limit or timing gap")
+        }
+
+        @Test func aGimbalThatFollowsKeepsSteering() throws {
+            let steering = Steering()
+            steering.start()
+            for _ in 0..<40 {
+                steering.run(0.125, yaw: 30)
+                let target = try #require(steering.host.targets.last)
+                let live = try #require(steering.host.teachFeedback)
+                steering.host.teachFeedback?.yawDeg += (target.yawDeg - live.yawDeg) / 2
+            }
+            #expect(steering.control.steering && steering.host.driving)
+        }
+
+        @Test func aRunThatEndsByItselfNamesTheGate() {
+            let steering = Steering()
+            steering.start()
+            steering.run(0.25)
+            steering.host.refuse(.mode(.directionLock))
+            steering.run(0.125)
+            #expect(!steering.control.active && steering.control.refusal == .mode(.directionLock))
+            // The host ends the run itself when the camera reports the mode first.
+            steering.host.ready()
+            steering.start()
+            steering.run(0.25)
+            steering.host.refuse(.mode(.fpv))
+            steering.control.interrupt()
+            #expect(!steering.control.active && steering.control.refusal == .mode(.fpv))
+            // The operator's own Stop says Stopped.
+            steering.host.ready()
+            steering.start()
+            steering.run(0.25)
+            steering.control.cancel()
+            #expect(steering.control.status == "Stopped" && steering.control.refusal == nil)
         }
 
         @Test func selfieAndPreviewMirrorOnlyReversePhonePan() throws {
