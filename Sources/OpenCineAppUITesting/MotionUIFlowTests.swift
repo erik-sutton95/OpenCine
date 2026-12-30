@@ -408,7 +408,8 @@ open class MotionUIFlowTests: SharedAppUITestCase {
     }
 
     /// The Phone tab in the states an operator meets. Every state keeps its buttons inside the
-    /// screen and under a finger in both orientations, and the tabs hold still while the phone steers.
+    /// screen and under a finger in both orientations. While the phone steers, the card is away and
+    /// its buttons stand in one column at the left of the picture.
     func testPhoneTabKeepsItsButtonsInReachInBothOrientations() throws {
         try checkPhoneTab(largestType: false)
     }
@@ -456,20 +457,36 @@ open class MotionUIFlowTests: SharedAppUITestCase {
                 waitForExpectations(timeout: 10)
                 attachScreenshot(
                     "motion-phone-\(state.name)-\(orientation.isLandscape ? "landscape" : "portrait")\(largestType ? "-largest" : "")")
-                XCTAssertTrue(status.exists)
-                XCTAssertTrue(app.frame.contains(status.frame))
-                for id in state.buttons {
-                    let frame = app.buttons["motion.teach.\(id)"].frame
+                let steering = state.buttons.contains("stop")
+                // The steering hint leaves by itself. Every other sentence stays.
+                if state.name != "steering" {
+                    XCTAssertTrue(status.exists)
+                    XCTAssertTrue(app.frame.contains(status.frame))
+                }
+                let frames = state.buttons.map { app.buttons["motion.teach.\($0)"].frame }
+                for (id, frame) in zip(state.buttons, frames) {
                     XCTAssertTrue(app.frame.contains(frame), "\(id) leaves the screen: \(frame)")
                     XCTAssertGreaterThanOrEqual(frame.height, 44)
-                    XCTAssertGreaterThanOrEqual(frame.minY, status.frame.maxY - 1, "\(id) covers the status line")
+                    if steering {
+                        XCTAssertLessThan(frame.maxX, app.frame.width * 0.3, "\(id) stands in the picture")
+                        XCTAssertEqual(frame.midX, frames[0].midX, accuracy: 1)
+                    } else {
+                        XCTAssertGreaterThanOrEqual(frame.minY, status.frame.maxY - 1, "\(id) covers the status line")
+                    }
                 }
-                // A low screen gives the header's room to the picture while the phone steers.
-                let waypoints = app.buttons["motion.tab.waypoints"]
-                if waypoints.exists { XCTAssertEqual(waypoints.isEnabled, !state.buttons.contains("stop")) }
+                XCTAssertTrue(zip(frames, frames.dropFirst()).allSatisfy { !steering || $0.maxY <= $1.minY })
+                XCTAssertEqual(app.buttons["motion.tab.waypoints"].exists, !steering)
             }
             if state.name == "steering" {
-                app.buttons["motion.teach.stop"].tap()
+                // A drag moves the column and presses nothing. It stays where it was put.
+                let stop = app.buttons["motion.teach.stop"]
+                let before = stop.frame
+                let grip = stop.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                grip.press(forDuration: 0.05, thenDragTo: grip.withOffset(CGVector(dx: 180, dy: -20)))
+                let moved = NSPredicate { _, _ in stop.exists && stop.frame.minX > before.minX + 100 }
+                expectation(for: moved, evaluatedWith: app)
+                waitForExpectations(timeout: 5)
+                stop.tap()
                 XCTAssertTrue(app.buttons["motion.teach.steer"].waitForExistence(timeout: 5))
                 XCTAssertEqual(status.label, "Stopped")
             }

@@ -232,6 +232,11 @@
             return CGFloat(center.y) - height / 2
         }
 
+        /// The steering buttons start at the left of the picture, clear of the exposure meter.
+        private var defaultStack: CGPoint {
+            CGPoint(x: layout.onFeed.minX + 42 + 34, y: layout.onFeed.midY)
+        }
+
         private var editorMaximumHeight: CGFloat {
             // Keep the card's height stable through a first drag and its commit.
             defaultEditorBounds.height
@@ -258,6 +263,24 @@
                     .accessibilityHidden(true)
                     .zIndex(0.5)
 
+                    if let teach { MotionPhoneLifecycle(controller: teach, cameraID: model.connectedCameraID) }
+                }
+                if model.liveGimbalPanel == .editor, let teach, teach.active || teach.switching {
+                    let center = teach.stackCenter ?? defaultStack
+                    MotionSteerStack<Palette>(
+                        controller: teach, statusTrailing: center.x < layout.viewport.width / 2
+                    )
+                    .fixedSize()
+                    .accessibilityElement(children: .contain)
+                    .accessibilityHidden(coveredByZoom)
+                    .modifier(
+                        LiveGimbalFloatMove(
+                            stored: .init(get: { center }, set: { teach.stackCenter = $0 }),
+                            sizeHint: CGSize(width: 68, height: 174), bounds: bounds, viewport: layout.viewport,
+                            immediateDrag: true)
+                    )
+                    .zIndex(1)
+                } else if model.liveGimbalPanel == .editor {
                     LiveGimbalMoveEditor<Host, Palette>(maximumHeight: editorMaximumHeight)
                         .frame(width: Self.editorWidth)
                         .fixedSize(horizontal: false, vertical: true)
@@ -484,7 +507,6 @@
         @Environment(Host.self) private var model
 
         @Environment(\.motionControlCanInteract) private var canInteract
-        @Environment(\.scenePhase) private var scenePhase
         @State private var scrollHeight: CGFloat = 0
         @State private var canScrollFurther = false
 
@@ -499,9 +521,6 @@
         var body: some View {
             if let host = phoneHost, let controller = host.teachController {
                 card(host, controller)
-                    .onChange(of: host.connectedCameraID, initial: true) { _, id in controller.selectCamera(id) }
-                    .onChange(of: scenePhase) { _, phase in if phase != .active { controller.cancel() } }
-                    .onDisappear { controller.closeCard() }
             } else {
                 card(nil, nil)
             }
@@ -509,16 +528,12 @@
 
         private func card(_ host: (any TeachRepeatHost)?, _ controller: TeachRepeatController?) -> some View {
             let phone = controller?.showsPhoneControls == true && !model.gimbalMoveRunning
-            let busy = controller.map { $0.active || $0.switching } ?? false
             return MotionCardLayout(maximumHeight: min(maximumHeight, MotionCardLayout.fullHeight)) {
-                // On a low screen the picture needs the room while the phone steers it.
-                if !busy || maximumHeight >= 400 {
-                    header(controller, phone: phone, busy: busy)
-                        .padding(.horizontal, 14)
-                        .padding(.bottom, 2)
-                }
+                header(controller, phone: phone)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 2)
                 if phone, let host, let controller {
-                    if !busy, controller.saved != nil, !host.motionSubjectTracking {
+                    if controller.saved != nil, !host.motionSubjectTracking {
                         scrolling { MotionSavedPath(controller: controller, host: host) }
                     }
                     MotionStatusLine<Palette>(
@@ -600,7 +615,7 @@
 
         /// The title row is the drag handle. The tabs keep a row of their own, so they never move and
         /// a drag from the title cannot press one.
-        private func header(_ controller: TeachRepeatController?, phone: Bool, busy: Bool) -> some View {
+        private func header(_ controller: TeachRepeatController?, phone: Bool) -> some View {
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
                     Text(LiveGimbalCopy.programmedMove)
@@ -642,9 +657,9 @@
                     ) { tab in
                         if canInteract() { controller.showsPhoneControls = tab == .phone }
                     }
-                    // Whatever moves the gimbal keeps its own tab, with its Stop.
-                    .disabled(busy || model.gimbalMoveRunning)
-                    .opacity(busy || model.gimbalMoveRunning ? 0.45 : 1)
+                    // A running move keeps its own tab, with its Stop.
+                    .disabled(model.gimbalMoveRunning)
+                    .opacity(model.gimbalMoveRunning ? 0.45 : 1)
                 }
             }
             .padding(.top, 8)

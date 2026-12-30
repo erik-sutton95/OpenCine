@@ -47,6 +47,7 @@
         case layoutList = "layout-list"
         case link2Off = "link-2-off"
         case listFilter = "list-filter"
+        case locateFixed = "locate-fixed"
         case lock
         case lockOpen = "lock-open"
         case maximize
@@ -64,6 +65,7 @@
         case refreshCw = "refresh-cw"
         case `repeat`
         case rotateCw = "rotate-cw"
+        case route
         case scan
         case cardSim = "card-sim"
         case settings

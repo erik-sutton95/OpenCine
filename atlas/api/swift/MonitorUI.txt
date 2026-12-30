@@ -62,6 +62,7 @@ case MonitorIcon.layoutGrid
 case MonitorIcon.layoutList
 case MonitorIcon.link2Off
 case MonitorIcon.listFilter
+case MonitorIcon.locateFixed
 case MonitorIcon.lock
 case MonitorIcon.lockOpen
 case MonitorIcon.maximize
@@ -79,6 +80,7 @@ case MonitorIcon.radio
 case MonitorIcon.refreshCw
 case MonitorIcon.repeat
 case MonitorIcon.rotateCw
+case MonitorIcon.route
 case MonitorIcon.scan
 case MonitorIcon.settings
 case MonitorIcon.share
