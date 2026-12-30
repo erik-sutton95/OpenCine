@@ -12,17 +12,20 @@
         private let backgroundOpacity: Double
         private let resetID: Int
         private let interactive: Bool
+        private let onSpeed: ((Double) -> Void)?
         private let onSettings: (() -> Void)?
         @Binding private var playing: Bool
         @Binding private var position: Double
         @Environment(\.scenePhase) private var scenePhase
         @State private var localReset = 0
 
-        /// Native scrolling updates only these bindings. `onSettings` opens the host's settings after pausing.
+        /// Native scrolling updates only these bindings. `onSpeed` adds the speed steps beside Play and
+        /// never pauses. `onSettings` opens the host's settings after pausing.
         public init(
             text: String, fontSize: Double, speed: Double, mirrored: Bool,
             backgroundOpacity: Double, playing: Binding<Bool>, position: Binding<Double>,
-            resetID: Int, interactive: Bool = true, onSettings: (() -> Void)? = nil
+            resetID: Int, interactive: Bool = true, onSpeed: ((Double) -> Void)? = nil,
+            onSettings: (() -> Void)? = nil
         ) {
             self.text = text
             self.fontSize = fontSize
@@ -31,6 +34,7 @@
             self.backgroundOpacity = backgroundOpacity
             self.resetID = resetID
             self.interactive = interactive
+            self.onSpeed = onSpeed
             self.onSettings = onSettings
             _playing = playing
             _position = position
@@ -44,48 +48,102 @@
                 )
                 .accessibilityIdentifier("teleprompter.script")
                 .disabled(!interactive)
-                HStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    MonitorChromeButton(
-                        playing ? MonitorTeleprompterCopy.pause : MonitorTeleprompterCopy.play, size: CGSize(width: 44, height: 44),
-                        action: { playing.toggle() },
-                        label: {
-                            (playing ? MonitorIcon.pause : MonitorIcon.play).frame(
-                                width: 18, height: 18)
-                        }
-                    )
-                    .accessibilityIdentifier("teleprompter.play")
-                    MonitorChromeButton(
-                        MonitorTeleprompterCopy.reset, size: CGSize(width: 44, height: 44),
-                        action: {
-                            playing = false
-                            position = 0
-                            localReset += 1
-                        }, label: { MonitorIcon.rotateCw.frame(width: 18, height: 18) }
-                    )
-                    .accessibilityIdentifier("teleprompter.reset")
-                    if let onSettings {
-                        MonitorChromeButton(
-                            MonitorTeleprompterCopy.settings, size: CGSize(width: 44, height: 44),
-                            action: {
-                                playing = false
-                                onSettings()
-                            },
-                            label: { MonitorIcon.settings.frame(width: 18, height: 18) }
-                        )
-                        .accessibilityIdentifier("teleprompter.settings")
+                // The resting first line sits below the top band, so only moving lines fade.
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 28)
                     }
                 }
-                .padding(.horizontal, 12).frame(minHeight: 44)
-                .padding(.bottom, 6)
-                .disabled(!interactive)
+                ViewThatFits(in: .horizontal) {
+                    controlBar(showsSpeed: onSpeed != nil)
+                    controlBar(showsSpeed: false)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .trailing)
+                .padding(.horizontal, 10).padding(.bottom, 10)
+                .disabled(!interactive).opacity(interactive ? 1 : 0.4)
             }
             .background(Color.black.opacity(backgroundOpacity))
             .foregroundStyle(MonitorTheme.text).tint(MonitorTheme.accent)
             .clipShape(RoundedRectangle(cornerRadius: MonitorTheme.radius))
+            .overlay {
+                if backgroundOpacity > 0 {
+                    RoundedRectangle(cornerRadius: MonitorTheme.radius).strokeBorder(MonitorTheme.border)
+                        .allowsHitTesting(false)
+                }
+            }
             .allowsHitTesting(interactive)
             .onChange(of: scenePhase) { _, value in if value != .active { playing = false } }
             .onDisappear { playing = false }
+        }
+
+        /// One control: speed, then Play, Reset and Settings under the right thumb.
+        private func controlBar(showsSpeed: Bool) -> some View {
+            HStack(spacing: 0) {
+                if showsSpeed {
+                    speedStep(-1, sign: "\u{2212}", label: MonitorTeleprompterCopy.slower, id: "teleprompter.slower")
+                    VStack(spacing: 1) {
+                        Text(String(Int(speed))).font(MonitorTheme.font(13, weight: .semibold)).monospacedDigit()
+                        Text(MonitorTeleprompterCopy.speedShort.uppercased()).font(MonitorTheme.font(7.5, weight: .semibold))
+                            .kerning(0.6).foregroundStyle(MonitorTheme.muted)
+                    }
+                    .frame(width: 40)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(MonitorTeleprompterCopy.speed).accessibilityValue(String(Int(speed)))
+                    .accessibilityIdentifier("teleprompter.speed.value")
+                    speedStep(1, sign: "+", label: MonitorTeleprompterCopy.faster, id: "teleprompter.faster")
+                    Rectangle().fill(MonitorTheme.border).frame(width: 1, height: 24).padding(.horizontal, 4)
+                }
+                control(
+                    playing ? MonitorTeleprompterCopy.pause : MonitorTeleprompterCopy.play,
+                    id: "teleprompter.play", width: 56, accented: true, action: { playing.toggle() }
+                ) { (playing ? MonitorIcon.pause : MonitorIcon.play).frame(width: 18, height: 18) }
+                control(
+                    MonitorTeleprompterCopy.reset, id: "teleprompter.reset",
+                    action: {
+                        playing = false
+                        position = 0
+                        localReset += 1
+                    }
+                ) { MonitorIcon.rotateCw.frame(width: 17, height: 17) }
+                if let onSettings {
+                    control(
+                        MonitorTeleprompterCopy.settings, id: "teleprompter.settings",
+                        action: {
+                            playing = false
+                            onSettings()
+                        }
+                    ) { MonitorIcon.settings.frame(width: 17, height: 17) }
+                }
+            }
+            .padding(.horizontal, 4)
+            .monitorGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+
+        private func speedStep(_ direction: Int, sign: String, label: String, id: String) -> some View {
+            let next = TeleprompterPlayback.steppedSpeed(speed, by: direction)
+            return control(label, id: id, action: { onSpeed?(next) }) {
+                Text(sign).font(MonitorTheme.font(20, weight: .medium))
+            }
+            .disabled(next == speed).opacity(next == speed ? 0.4 : 1)
+        }
+
+        private func control<Icon: View>(
+            _ title: String, id: String, width: CGFloat = 44, accented: Bool = false,
+            action: @escaping () -> Void, @ViewBuilder icon: () -> Icon
+        ) -> some View {
+            let icon = icon()
+            return Button(action: action) {
+                icon.foregroundStyle(accented ? MonitorTheme.accent : MonitorTheme.text.opacity(0.86))
+                    .frame(width: width, height: accented ? 36 : 44)
+                    .background(
+                        accented ? MonitorTheme.accent.opacity(0.16) : .clear,
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(MonitorButtonStyle())
+            .accessibilityLabel(title).accessibilityIdentifier(id)
         }
     }
 
@@ -227,7 +285,7 @@
                         ?? .systemFont(ofSize: scriptFontSize, weight: .medium)
                 }
             }
-            let insets = UIEdgeInsets(top: 16, left: 16, bottom: 16 + bounds.height * 0.6, right: 16)
+            let insets = UIEdgeInsets(top: 16, left: 20, bottom: 16 + bounds.height * 0.6, right: 20)
             if textContainerInset != insets { textContainerInset = insets }
             super.layoutSubviews()
             guard bounds.height > 0, bounds.width > 0, script != nil, let restoredPosition else { return }

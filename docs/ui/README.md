@@ -405,16 +405,24 @@ With a model, PROMPT participates in normal assist usage ranking and can be
 pinned in clean view. Tapping PROMPT with an empty script opens the script sheet.
 With a saved script, a tap toggles the reader and a hold opens its inspector.
 
-Under **Settings → Controls → Teleprompter**, paste text, pick a TXT or Markdown
-file, or import a direct HTTPS link. New imports are limited to 256 KiB. Preview
+The script page under **Settings → Controls → Teleprompter** uses the Settings
+header and cards: the saved script with a short excerpt, then **Copied text**,
+**File** and **Web link**, then **Text** and **Background**. A wide screen shows
+the script and the options side by side. New text comes from the clipboard, a TXT
+or Markdown file, or a direct HTTPS link. New imports are limited to 256 KiB. Preview
 the candidate and choose **Use script** to replace the saved copy. Refresh also
 produces a candidate. Cancelling or failing to load leaves the accepted script
 available offline. The host supplies the private file, preference keys and
 network action. On iOS the operator can approve an internet handoff and
 the app rejoins the camera afterward. Android keeps the camera connection.
 When camera Wi-Fi has no internet, links require another validated network,
-such as mobile data. Explain this before download and offer **Paste** and
-**Import file** when offline. The source label shows only the link's host.
+such as mobile data. Explain this before download and offer the clipboard and
+file rows when offline. The source label shows only the link's host.
+
+One glass bar holds every reader control: speed steps of 5, Play, Reset and
+Settings. Changing the speed never pauses the reader. A frame too narrow for the
+whole bar drops the speed steps, which stay in the inspector. The text fades at
+the top and bottom edges.
 
 Standalone **Read** fills the screen. In portrait live view the reader spans
 the width between the side margins wherever it can fit the playback buttons

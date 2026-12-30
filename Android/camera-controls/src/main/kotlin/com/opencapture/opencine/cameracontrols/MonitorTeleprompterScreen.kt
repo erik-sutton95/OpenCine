@@ -11,8 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,24 +39,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.findViewTreeLifecycleOwner
+import com.opencapture.monitorui.MonitorIcon
 import com.opencapture.monitorui.MonitorPalette
 import com.opencapture.monitorui.MonitorTeleprompterCopy as Copy
 import com.opencapture.monitorui.MonitorTypography
 import com.opencapture.monitorui.TeleprompterReader
 import com.opencapture.monitorui.TeleprompterScript
+import com.opencapture.monitorui.monitorScrollFade
 import com.opencapture.monitorui.settings.MonitorSettingsActionPill
+import com.opencapture.monitorui.settings.MonitorSettingsInlineRow
 import com.opencapture.monitorui.settings.MonitorSettingsRowCard
 import com.opencapture.monitorui.settings.MonitorSettingsSwitchInlineRow
 import com.opencapture.monitorui.settings.MonitorSettingsValueSlider
@@ -97,103 +103,158 @@ public fun MonitorTeleprompterScreen(model: MonitorTeleprompterModel, onClose: (
         Box(Modifier.fillMaxSize().background(MonitorPalette.backgroundDeep).testTag("teleprompter.reader").safeDrawingPadding()) {
             TeleprompterReader(script.text, model.fontSize, model.speed, model.mirrored, 1f,
                 model.playing, model.position, model::seek, model::pause, model::togglePlayback, model::reset,
-                Modifier.fillMaxSize(), onSettings = { model.pause(); reading = false })
+                Modifier.fillMaxSize(), onSettings = { model.pause(); reading = false }, onSpeed = model::updateSpeed)
         }
         return
     }
 
-    Column(Modifier.fillMaxSize().background(MonitorPalette.background).safeDrawingPadding().imePadding().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val candidate = model.candidate
+    Column(Modifier.fillMaxSize().background(MonitorPalette.background).safeDrawingPadding().imePadding()
+        .padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The Settings page's own shape: back at the leading edge, title and subtitle, then actions.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (editing) Copy.editScript else Copy.title, modifier = Modifier.weight(1f),
-                style = MonitorTypography.text(20f, FontWeight.Bold), color = MonitorPalette.text)
-            if (editing) {
-                MonitorSettingsActionPill(Copy.cancel) { model.cancelImport(); editing = false }
-                MonitorSettingsActionPill(Copy.done, enabled = !model.busy) {
-                    scope.launch {
-                        model.previewText(draft, edited = true)
-                        if (model.useCandidate()) editing = false
-                    }
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MonitorChromeButton(MonitorIcon.CHEVRON_LEFT, if (editing) Copy.cancel else Copy.close,
+                Modifier.testTag(if (editing) "teleprompter.edit.cancel" else "teleprompter.close")) {
+                model.cancelImport()
+                if (editing) editing = false else { model.pause(); onClose() }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(if (editing) Copy.editScript else Copy.title, maxLines = 1,
+                    style = MonitorTypography.text(17f, FontWeight.SemiBold), color = MonitorPalette.text)
+                if (!editing) Text(Copy.subtitle, maxLines = 2,
+                    style = MonitorTypography.text(10.5f, FontWeight.Normal), color = MonitorPalette.muted)
+            }
+            if (editing) PrimaryPill(Copy.done, enabled = !model.busy) {
+                scope.launch {
+                    model.previewText(draft, edited = true)
+                    if (model.useCandidate()) editing = false
                 }
-            } else {
-                if (script != null) MonitorSettingsActionPill(Copy.read, modifier = Modifier.testTag("teleprompter.read")) {
-                    model.pause(); reading = true
-                }
-                MonitorSettingsActionPill(Copy.close, modifier = Modifier.testTag("teleprompter.close"), onClick = onClose)
+            } else if (script != null && candidate == null) {
+                PrimaryPill(Copy.read, Modifier.testTag("teleprompter.read"), MonitorIcon.PLAY) { model.pause(); reading = true }
             }
         }
         if (editing) {
             ScriptField(draft, { draft = it }, Copy.script, false,
-                Modifier.weight(1f).fillMaxWidth().testTag("teleprompter.script.editor"))
-            model.error?.let { ScriptNote(it, error = true) }
+                Modifier.weight(1f).fillMaxWidth().testTag("teleprompter.script.editor"), fontSize = 20f)
+            model.error?.let { ScriptError(it) }
+        } else if (candidate != null) {
+            ImportPreview(candidate, replaces = script != null, error = model.error, modifier = Modifier.weight(1f),
+                onCancel = model::cancelImport) { if (model.useCandidate()) onUseScript?.invoke() }
         } else {
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .testTag("teleprompter.manager.controls"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (script != null && model.candidate == null) MonitorSettingsRowCard(script.sourceLabel) {
-                    ScriptNote(Copy.saved)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MonitorSettingsActionPill(Copy.edit, modifier = Modifier.testTag("teleprompter.edit")) {
-                            model.cancelImport(); model.pause(); draft = script.text; editing = true
-                        }
-                        script.sourceUrl?.let { source ->
-                            MonitorSettingsActionPill(Copy.refresh, enabled = !model.busy,
-                                modifier = Modifier.testTag("teleprompter.import.refresh")) {
-                                scope.launch { model.previewLink(source) }
+            val scripts = @Composable {
+                if (script != null) SavedScriptCard(script, model.busy,
+                    onRefresh = { source -> scope.launch { model.previewLink(source) } },
+                    onEdit = { model.cancelImport(); model.pause(); draft = script.text; editing = true })
+                MonitorSettingsRowCard(if (script == null) Copy.add else Copy.replace) {
+                    Column {
+                        MonitorSettingsInlineRow(Copy.clipboardRow, showTopDivider = false) {
+                            MonitorSettingsActionPill(Copy.paste, enabled = !model.busy,
+                                modifier = Modifier.testTag("teleprompter.import.paste")) {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val text = clipboard.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                                scope.launch { model.previewText(text) }
                             }
                         }
-                    }
-                }
-                MonitorSettingsRowCard(Copy.add) {
-                    if (script == null) ScriptNote(Copy.emptyHelp)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MonitorSettingsActionPill(Copy.paste, enabled = !model.busy, modifier = Modifier.testTag("teleprompter.import.paste")) {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            val text = clipboard.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-                            scope.launch { model.previewText(text) }
-                        }
-                        MonitorSettingsActionPill(Copy.file, enabled = !model.busy,
-                            modifier = Modifier.testTag("teleprompter.import.file")) {
-                            importer.launch(arrayOf("text/*", "application/octet-stream"))
-                        }
-                        MonitorSettingsActionPill(Copy.link, enabled = !model.busy, modifier = Modifier.testTag("teleprompter.import.link")) {
-                            showLink = !showLink
-                        }
-                    }
-                    if (showLink) {
-                        ScriptNote(Copy.linkHelp)
-                        ScriptField(link, { link = it }, Copy.link, true, Modifier.fillMaxWidth().testTag("teleprompter.import.url"))
-                        MonitorSettingsActionPill(Copy.preview, enabled = !model.busy, modifier = Modifier.testTag("teleprompter.import.load")) {
-                            val submitted = link
-                            showLink = false
-                            link = ""
-                            scope.launch { model.previewLink(submitted) }
-                        }
-                    }
-                    if (model.busy) {
-                        ScriptNote(Copy.loading)
-                        MonitorSettingsActionPill(Copy.cancel, onClick = model::cancelImport)
-                    }
-                    model.error?.let { ScriptNote(it, error = true) }
-                }
-                model.candidate?.let { preview ->
-                    MonitorSettingsRowCard(Copy.preview) {
-                        ScriptNote(preview.sourceLabel)
-                        Text(preview.text.take(4000), style = MonitorTypography.text(15f, FontWeight.Normal),
-                            color = MonitorPalette.text, modifier = Modifier.testTag("teleprompter.import.preview"))
-                        ScriptNote(if (preview.text.length > 4000) Copy.previewLimit else Copy.replaceHelp)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MonitorSettingsActionPill(Copy.use, modifier = Modifier.testTag("teleprompter.import.use")) {
-                                if (model.useCandidate()) onUseScript?.invoke()
+                        MonitorSettingsInlineRow(Copy.fileRow, help = Copy.fileHelp) {
+                            MonitorSettingsActionPill(Copy.choose, enabled = !model.busy,
+                                modifier = Modifier.testTag("teleprompter.import.file").semantics { contentDescription = Copy.file }) {
+                                importer.launch(arrayOf("text/*", "application/octet-stream"))
                             }
-                            MonitorSettingsActionPill(Copy.cancel, onClick = model::cancelImport)
                         }
+                        MonitorSettingsInlineRow(Copy.linkRow, help = Copy.linkHelp) {
+                            MonitorSettingsActionPill(if (showLink) Copy.cancel else Copy.enterLink, enabled = !model.busy,
+                                modifier = Modifier.testTag("teleprompter.import.link").semantics {
+                                    contentDescription = if (showLink) Copy.cancel else Copy.link
+                                }) { showLink = !showLink }
+                        }
+                        if (showLink) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScriptField(link, { link = it }, Copy.link, true, Modifier.weight(1f).testTag("teleprompter.import.url"),
+                                placeholder = Copy.placeholder)
+                            PrimaryPill(Copy.preview, Modifier.testTag("teleprompter.import.load"), enabled = !model.busy) {
+                                val submitted = link
+                                showLink = false
+                                link = ""
+                                scope.launch { model.previewLink(submitted) }
+                            }
+                        }
+                        if (model.busy) MonitorSettingsInlineRow(Copy.loading) {
+                            QuietPill(Copy.cancel, onClick = model::cancelImport)
+                        }
+                        model.error?.let { ScriptError(it, Modifier.padding(vertical = 10.dp)) }
                     }
                 }
-                MonitorSettingsRowCard(Copy.settings) { MonitorTeleprompterOptions(model) }
+            }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val scroll = rememberScrollState()
+                val body = Modifier.fillMaxSize().monitorScrollFade(scroll).verticalScroll(scroll)
+                    .testTag("teleprompter.manager.controls").padding(bottom = 12.dp)
+                if (maxWidth >= 640.dp) Row(body, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) { scripts() }
+                    Box(Modifier.weight(1f)) { MonitorTeleprompterOptions(model) }
+                } else Column(body, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    scripts()
+                    MonitorTeleprompterOptions(model)
+                }
             }
         }
     }
+}
+
+@Composable
+private fun SavedScriptCard(script: TeleprompterScript, busy: Boolean, onRefresh: (String) -> Unit, onEdit: () -> Unit) {
+    MonitorSettingsRowCard(script.sourceLabel) {
+        val excerpt = remember(script.text) { script.text.take(400).lineSequence().filter(String::isNotBlank).joinToString("\n") }
+        Text(excerpt, style = MonitorTypography.text(13f, FontWeight.Normal).copy(lineHeight = 19.sp),
+            color = MonitorPalette.secondary, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(Copy.saved, style = MonitorTypography.text(10.5f, FontWeight.Normal), color = MonitorPalette.muted,
+                modifier = Modifier.weight(1f))
+            script.sourceUrl?.let { source ->
+                MonitorSettingsActionPill(Copy.refresh, enabled = !busy,
+                    modifier = Modifier.testTag("teleprompter.import.refresh")) { onRefresh(source) }
+            }
+            MonitorSettingsActionPill(Copy.edit, MonitorIcon.PENCIL, modifier = Modifier.testTag("teleprompter.edit"), onClick = onEdit)
+        }
+    }
+}
+
+@Composable
+private fun ImportPreview(candidate: TeleprompterScript, replaces: Boolean, error: String?, modifier: Modifier,
+    onCancel: () -> Unit, onUse: () -> Unit) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.weight(1f)) {
+            MonitorSettingsRowCard(candidate.sourceLabel) {
+                val scroll = rememberScrollState()
+                Text(candidate.text.take(4000), style = MonitorTypography.text(16f, FontWeight.Normal).copy(lineHeight = 23.sp),
+                    color = MonitorPalette.secondary, modifier = Modifier.fillMaxSize().monitorScrollFade(scroll)
+                        .verticalScroll(scroll).testTag("teleprompter.import.preview").padding(bottom = 12.dp))
+            }
+        }
+        error?.let { ScriptError(it) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (candidate.text.length > 4000) Copy.previewLimit else if (replaces) Copy.replaceHelp else "",
+                style = MonitorTypography.text(11f, FontWeight.Normal), color = MonitorPalette.muted, modifier = Modifier.weight(1f))
+            QuietPill(Copy.cancel, onClick = onCancel)
+            PrimaryPill(Copy.use, Modifier.testTag("teleprompter.import.use"), onClick = onUse)
+        }
+    }
+}
+
+@Composable
+private fun PrimaryPill(title: String, modifier: Modifier = Modifier, icon: MonitorIcon? = null, enabled: Boolean = true,
+    onClick: () -> Unit) {
+    // Dark ink on a light brand accent, white on a dark one, like the filled buttons on iOS.
+    val ink = if (MonitorPalette.accent.luminance() > 0.5f) MonitorPalette.background else MonitorPalette.text
+    MonitorSettingsActionPill(title, icon, ink, MonitorPalette.accent, modifier, enabled, onClick = onClick)
+}
+
+@Composable
+private fun QuietPill(title: String, onClick: () -> Unit) {
+    MonitorSettingsActionPill(title, tint = MonitorPalette.secondary, background = MonitorPalette.surface, onClick = onClick)
 }
 
 internal val TeleprompterScript.sourceLabel: String
@@ -203,20 +264,27 @@ internal val TeleprompterScript.sourceLabel: String
     }
 
 @Composable
-private fun ScriptField(value: String, onChange: (String) -> Unit, label: String, singleLine: Boolean, modifier: Modifier) {
+private fun ScriptField(value: String, onChange: (String) -> Unit, label: String, singleLine: Boolean, modifier: Modifier,
+    fontSize: Float = 15f, placeholder: String? = null) {
     val shape = RoundedCornerShape(12.dp)
     BasicTextField(value, onChange, modifier.clip(shape).background(MonitorPalette.surface)
         .border(1.dp, MonitorPalette.border, shape).heightIn(min = 44.dp).padding(12.dp)
         .semantics { contentDescription = label },
-        singleLine = singleLine, textStyle = MonitorTypography.text(15f, FontWeight.Normal).copy(color = MonitorPalette.text),
-        cursorBrush = SolidColor(MonitorPalette.accent))
+        singleLine = singleLine, textStyle = MonitorTypography.text(fontSize, FontWeight.Normal)
+            .copy(color = MonitorPalette.text, lineHeight = (fontSize * 1.35f).sp),
+        cursorBrush = SolidColor(MonitorPalette.accent)) { field ->
+        Box {
+            if (value.isEmpty() && placeholder != null) Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MonitorTypography.text(fontSize, FontWeight.Normal), color = MonitorPalette.faint)
+            field()
+        }
+    }
 }
 
 @Composable
-private fun ScriptNote(text: String, error: Boolean = false) {
-    Text(text, style = MonitorTypography.text(13f, FontWeight.Normal),
-        color = if (error) MonitorPalette.recording else MonitorPalette.secondary,
-        modifier = if (error) Modifier.testTag("teleprompter.error") else Modifier)
+private fun ScriptError(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MonitorTypography.text(12.5f, FontWeight.Normal), color = MonitorPalette.recording,
+        modifier = modifier.fillMaxWidth().testTag("teleprompter.error"))
 }
 
 /** Keeps playback paused across background transitions without changing any camera state. */
@@ -230,34 +298,64 @@ internal fun MonitorTeleprompterLifetime(model: MonitorTeleprompterModel) {
     }
 }
 
-/** The ordinary assist inspector's options, also available before connecting a camera. */
+/** The assist inspector's own cards: the saved script, the reader options and the clean view switch. */
 @Composable
-internal fun MonitorTeleprompterOptions(model: MonitorTeleprompterModel, onManage: (() -> Unit)? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        onManage?.let { open ->
-            MonitorSettingsActionPill(Copy.manage, modifier = Modifier.testTag("teleprompter.manage")) {
-                model.pause(); open()
+internal fun MonitorTeleprompterInspector(model: MonitorTeleprompterModel, keepsInClean: Boolean, onKeepInClean: () -> Unit,
+    onManage: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val script = model.script
+        MonitorSettingsRowCard {
+            MonitorSettingsInlineRow(script?.sourceLabel ?: Copy.noScript, showTopDivider = false) {
+                MonitorSettingsActionPill(if (script == null) Copy.addShort else Copy.edit,
+                    if (script == null) MonitorIcon.PLUS else MonitorIcon.PENCIL,
+                    modifier = Modifier.testTag("teleprompter.manage").semantics { contentDescription = Copy.manage }) {
+                    model.pause(); onManage()
+                }
             }
         }
-        ScriptSlider(Copy.textSize, model.fontSize.roundToInt(), 24..72, "teleprompter.fontSize") { model.updateFontSize(it.toFloat()) }
-        ScriptSlider(Copy.speed, model.speed.roundToInt(), 10..300, "teleprompter.speed") { model.updateSpeed(it.toFloat()) }
-        ScriptSlider(Copy.opacity, (model.backgroundOpacity * 100).roundToInt(), 0..100, "teleprompter.opacity", "%") {
-            model.updateBackgroundOpacity(it / 100f)
+        MonitorTeleprompterOptions(model)
+        MonitorSettingsRowCard {
+            MonitorSettingsSwitchInlineRow(Copy.keepInClean, keepsInClean, showTopDivider = false,
+                testTag = "teleprompter.clean", onToggle = onKeepInClean)
         }
-        MonitorSettingsSwitchInlineRow(Copy.livePreview, model.showsPreview, testTag = "teleprompter.preview") {
-            model.updateShowsPreview(!model.showsPreview)
+    }
+}
+
+/** The inspector and the script page expose the same reader controls and labels. */
+@Composable
+internal fun MonitorTeleprompterOptions(model: MonitorTeleprompterModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        MonitorSettingsRowCard(Copy.textSection) {
+            Column {
+                ScriptSlider(Copy.textSize, Copy.textSize, model.fontSize.roundToInt(), 24..72, "teleprompter.fontSize", divider = false) {
+                    model.updateFontSize(it.toFloat())
+                }
+                ScriptSlider(Copy.speedShort, Copy.speed, model.speed.roundToInt(), 10..300, "teleprompter.speed") {
+                    model.updateSpeed(it.toFloat())
+                }
+                MonitorSettingsSwitchInlineRow(Copy.mirror, model.mirrored, testTag = "teleprompter.mirror") {
+                    model.updateMirrored(!model.mirrored)
+                }
+            }
         }
-        MonitorSettingsSwitchInlineRow(Copy.mirror, model.mirrored, testTag = "teleprompter.mirror") {
-            model.updateMirrored(!model.mirrored)
+        MonitorSettingsRowCard(Copy.backgroundSection) {
+            Column {
+                MonitorSettingsSwitchInlineRow(Copy.livePreview, model.showsPreview, showTopDivider = false,
+                    testTag = "teleprompter.preview") { model.updateShowsPreview(!model.showsPreview) }
+                ScriptSlider(Copy.opacityShort, Copy.opacity, (model.backgroundOpacity * 100).roundToInt(), 0..100,
+                    "teleprompter.opacity", "%") { model.updateBackgroundOpacity(it / 100f) }
+            }
         }
     }
 }
 
 @Composable
-private fun ScriptSlider(title: String, value: Int, range: IntRange, tag: String, suffix: String = "", change: (Int) -> Unit) {
-    ScriptNote(title)
-    MonitorSettingsValueSlider(value, range, value.toString() + suffix, change,
-        modifier = Modifier.testTag(tag).semantics { contentDescription = title })
+private fun ScriptSlider(title: String, label: String, value: Int, range: IntRange, tag: String, suffix: String = "",
+    divider: Boolean = true, change: (Int) -> Unit) {
+    MonitorSettingsInlineRow(title, showTopDivider = divider) {
+        MonitorSettingsValueSlider(value, range, value.toString() + suffix, change,
+            modifier = Modifier.testTag(tag).semantics { contentDescription = label })
+    }
 }
 
 /** Shared modal presenter for Settings and the live monitor, with the host's screen-awake policy. */
@@ -293,5 +391,6 @@ internal fun MonitorTeleprompterOverlay(model: MonitorTeleprompterModel, modifie
     val script = model.script ?: return
     TeleprompterReader(script.text, model.fontSize, model.speed, model.mirrored,
         if (model.showsPreview) model.backgroundOpacity else 1f,
-        model.playing, model.position, model::seek, model::pause, model::togglePlayback, model::reset, modifier, enabled, onSettings)
+        model.playing, model.position, model::seek, model::pause, model::togglePlayback, model::reset, modifier, enabled, onSettings,
+        model::updateSpeed)
 }

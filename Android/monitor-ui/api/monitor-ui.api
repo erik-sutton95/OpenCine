@@ -5140,15 +5140,22 @@ public final class com/opencapture/monitorui/MonitorTeleprompterCopy {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/opencapture/monitorui/MonitorTeleprompterCopy;
 	public static final field add Ljava/lang/String;
+	public static final field addShort Ljava/lang/String;
+	public static final field backgroundSection Ljava/lang/String;
 	public static final field cancel Ljava/lang/String;
+	public static final field choose Ljava/lang/String;
+	public static final field clipboardRow Ljava/lang/String;
 	public static final field close Ljava/lang/String;
 	public static final field continueLoad Ljava/lang/String;
 	public static final field done Ljava/lang/String;
 	public static final field edit Ljava/lang/String;
 	public static final field editScript Ljava/lang/String;
 	public static final field empty Ljava/lang/String;
-	public static final field emptyHelp Ljava/lang/String;
+	public static final field enterLink Ljava/lang/String;
+	public static final field faster Ljava/lang/String;
 	public static final field file Ljava/lang/String;
+	public static final field fileHelp Ljava/lang/String;
+	public static final field fileRow Ljava/lang/String;
 	public static final field invalidEncoding Ljava/lang/String;
 	public static final field invalidLink Ljava/lang/String;
 	public static final field keepInClean Ljava/lang/String;
@@ -5156,6 +5163,7 @@ public final class com/opencapture/monitorui/MonitorTeleprompterCopy {
 	public static final field leaveHelp Ljava/lang/String;
 	public static final field link Ljava/lang/String;
 	public static final field linkHelp Ljava/lang/String;
+	public static final field linkRow Ljava/lang/String;
 	public static final field livePreview Ljava/lang/String;
 	public static final field loadFailed Ljava/lang/String;
 	public static final field loading Ljava/lang/String;
@@ -5164,6 +5172,7 @@ public final class com/opencapture/monitorui/MonitorTeleprompterCopy {
 	public static final field networkUnavailable Ljava/lang/String;
 	public static final field noScript Ljava/lang/String;
 	public static final field opacity Ljava/lang/String;
+	public static final field opacityShort Ljava/lang/String;
 	public static final field open Ljava/lang/String;
 	public static final field paste Ljava/lang/String;
 	public static final field pasted Ljava/lang/String;
@@ -5175,6 +5184,7 @@ public final class com/opencapture/monitorui/MonitorTeleprompterCopy {
 	public static final field read Ljava/lang/String;
 	public static final field readScript Ljava/lang/String;
 	public static final field refresh Ljava/lang/String;
+	public static final field replace Ljava/lang/String;
 	public static final field replaceHelp Ljava/lang/String;
 	public static final field reset Ljava/lang/String;
 	public static final field response Ljava/lang/String;
@@ -5183,7 +5193,11 @@ public final class com/opencapture/monitorui/MonitorTeleprompterCopy {
 	public static final field script Ljava/lang/String;
 	public static final field settings Ljava/lang/String;
 	public static final field settingsHelp Ljava/lang/String;
+	public static final field slower Ljava/lang/String;
 	public static final field speed Ljava/lang/String;
+	public static final field speedShort Ljava/lang/String;
+	public static final field subtitle Ljava/lang/String;
+	public static final field textSection Ljava/lang/String;
 	public static final field textSize Ljava/lang/String;
 	public static final field title Ljava/lang/String;
 	public static final field tooLarge Ljava/lang/String;
@@ -6302,7 +6316,7 @@ public final class com/opencapture/monitorui/TeleprompterOverlayLayout {
 }
 
 public final class com/opencapture/monitorui/TeleprompterScreenKt {
-	public static final fun TeleprompterReader (Ljava/lang/String;FFZFZDLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;III)V
+	public static final fun TeleprompterReader (Ljava/lang/String;FFZFZDLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class com/opencapture/monitorui/TeleprompterScript {

@@ -1271,6 +1271,7 @@ static func StartupLayoutMargins.content(for: MonitorEdgeInsets, compact: Swift.
 static func StartupReadyLiveViewPolicy.canEnterMonitor(isConnected: Swift.Bool, hasActiveSession: Swift.Bool, isBusy: Swift.Bool) -> Swift.Bool
 static func StartupSideCutoutAvoidance.resolve(for: MonitorEdgeInsets) -> StartupSideCutoutAvoidance
 static func TeleprompterOverlayLayout.frame(layout: FieldMonitorLayout, safeArea: MonitorSafeArea, shown: MonitorScopeChrome, motionCluster: Swift.Bool, extraObstacles: [MonitorRect]) -> MonitorRect
+static func TeleprompterPlayback.steppedSpeed(_: Swift.Double, by: Swift.Int) -> Swift.Double
 static func TeleprompterScriptImport.decode(_: Foundation.Data, name: Swift.String, sourceURL: Foundation.URL?, contentType: Swift.String?) throws -> TeleprompterScript
 static func TeleprompterScriptImport.link(_: Swift.String) throws -> Foundation.URL
 static func TeleprompterScriptImport.paste(_: Swift.String) throws -> TeleprompterScript
@@ -1566,15 +1567,22 @@ static let MonitorSideRailControlLayout.recordButtonSize: Swift.Double
 static let MonitorStatusCorner.leadingGap: Swift.Double
 static let MonitorStatusCorner.tileSpacing: Swift.Double
 static let MonitorTeleprompterCopy.add: Swift.String
+static let MonitorTeleprompterCopy.addShort: Swift.String
+static let MonitorTeleprompterCopy.backgroundSection: Swift.String
 static let MonitorTeleprompterCopy.cancel: Swift.String
+static let MonitorTeleprompterCopy.choose: Swift.String
+static let MonitorTeleprompterCopy.clipboardRow: Swift.String
 static let MonitorTeleprompterCopy.close: Swift.String
 static let MonitorTeleprompterCopy.continueLoad: Swift.String
 static let MonitorTeleprompterCopy.done: Swift.String
 static let MonitorTeleprompterCopy.edit: Swift.String
 static let MonitorTeleprompterCopy.editScript: Swift.String
 static let MonitorTeleprompterCopy.empty: Swift.String
-static let MonitorTeleprompterCopy.emptyHelp: Swift.String
+static let MonitorTeleprompterCopy.enterLink: Swift.String
+static let MonitorTeleprompterCopy.faster: Swift.String
 static let MonitorTeleprompterCopy.file: Swift.String
+static let MonitorTeleprompterCopy.fileHelp: Swift.String
+static let MonitorTeleprompterCopy.fileRow: Swift.String
 static let MonitorTeleprompterCopy.invalidEncoding: Swift.String
 static let MonitorTeleprompterCopy.invalidLink: Swift.String
 static let MonitorTeleprompterCopy.keepInClean: Swift.String
@@ -1582,6 +1590,7 @@ static let MonitorTeleprompterCopy.leaveCamera: Swift.String
 static let MonitorTeleprompterCopy.leaveHelp: Swift.String
 static let MonitorTeleprompterCopy.link: Swift.String
 static let MonitorTeleprompterCopy.linkHelp: Swift.String
+static let MonitorTeleprompterCopy.linkRow: Swift.String
 static let MonitorTeleprompterCopy.livePreview: Swift.String
 static let MonitorTeleprompterCopy.loadFailed: Swift.String
 static let MonitorTeleprompterCopy.loading: Swift.String
@@ -1590,6 +1599,7 @@ static let MonitorTeleprompterCopy.mirror: Swift.String
 static let MonitorTeleprompterCopy.networkUnavailable: Swift.String
 static let MonitorTeleprompterCopy.noScript: Swift.String
 static let MonitorTeleprompterCopy.opacity: Swift.String
+static let MonitorTeleprompterCopy.opacityShort: Swift.String
 static let MonitorTeleprompterCopy.open: Swift.String
 static let MonitorTeleprompterCopy.paste: Swift.String
 static let MonitorTeleprompterCopy.pasted: Swift.String
@@ -1601,6 +1611,7 @@ static let MonitorTeleprompterCopy.previewLimit: Swift.String
 static let MonitorTeleprompterCopy.read: Swift.String
 static let MonitorTeleprompterCopy.readScript: Swift.String
 static let MonitorTeleprompterCopy.refresh: Swift.String
+static let MonitorTeleprompterCopy.replace: Swift.String
 static let MonitorTeleprompterCopy.replaceHelp: Swift.String
 static let MonitorTeleprompterCopy.reset: Swift.String
 static let MonitorTeleprompterCopy.response: Swift.String
@@ -1609,7 +1620,11 @@ static let MonitorTeleprompterCopy.saved: Swift.String
 static let MonitorTeleprompterCopy.script: Swift.String
 static let MonitorTeleprompterCopy.settings: Swift.String
 static let MonitorTeleprompterCopy.settingsHelp: Swift.String
+static let MonitorTeleprompterCopy.slower: Swift.String
 static let MonitorTeleprompterCopy.speed: Swift.String
+static let MonitorTeleprompterCopy.speedShort: Swift.String
+static let MonitorTeleprompterCopy.subtitle: Swift.String
+static let MonitorTeleprompterCopy.textSection: Swift.String
 static let MonitorTeleprompterCopy.textSize: Swift.String
 static let MonitorTeleprompterCopy.title: Swift.String
 static let MonitorTeleprompterCopy.tooLarge: Swift.String

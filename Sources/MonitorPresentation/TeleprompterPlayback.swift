@@ -7,6 +7,16 @@ public struct TeleprompterPlayback: Equatable, Sendable {
     /// Whether elapsed time should advance the script.
     public private(set) var isPlaying: Bool = false
 
+    /// The scroll speeds the reader offers, in display points per second.
+    public static let speedRange: ClosedRange<Double> = 10...300
+
+    /// The next multiple of 5 in `direction`, kept inside `speedRange`.
+    public static func steppedSpeed(_ speed: Double, by direction: Int) -> Double {
+        let step = 5.0
+        let next = direction < 0 ? (speed / step).rounded(.up) * step - step : (speed / step).rounded(.down) * step + step
+        return min(speedRange.upperBound, max(speedRange.lowerBound, next))
+    }
+
     /// Creates a paused script at its beginning.
     public init() {}
 

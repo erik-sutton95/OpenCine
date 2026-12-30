@@ -517,7 +517,7 @@ init MultiviewStageCanvas(slots: Swift.Int, layout: MonitorPresentation.Multivie
 init MultiviewStageGeometry()
 init PairCameraPage(presentation: MonitorPresentation.CameraPairingPresentation, safeArea: SwiftUI.EdgeInsets, onSelect: (Swift.String) -> Swift.Void, onPrimary: () -> Swift.Void, onBack: () -> Swift.Void, onDiagnostics: () -> Swift.Void, onReportProblem: () -> Swift.Void, onWatchFeed: (() -> Swift.Void)?)<Extra where Extra == SwiftUI.EmptyView>
 init PairCameraPage(presentation: MonitorPresentation.CameraPairingPresentation, safeArea: SwiftUI.EdgeInsets, onSelect: (Swift.String) -> Swift.Void, onPrimary: () -> Swift.Void, onBack: () -> Swift.Void, onDiagnostics: () -> Swift.Void, onReportProblem: () -> Swift.Void, onWatchFeed: (() -> Swift.Void)?, extra: () -> Extra)<Extra where Extra : SwiftUI.View>
-init TeleprompterReader(text: Swift.String, fontSize: Swift.Double, speed: Swift.Double, mirrored: Swift.Bool, backgroundOpacity: Swift.Double, playing: SwiftUI.Binding<Swift.Bool>, position: SwiftUI.Binding<Swift.Double>, resetID: Swift.Int, interactive: Swift.Bool, onSettings: (() -> Swift.Void)?)
+init TeleprompterReader(text: Swift.String, fontSize: Swift.Double, speed: Swift.Double, mirrored: Swift.Bool, backgroundOpacity: Swift.Double, playing: SwiftUI.Binding<Swift.Bool>, position: SwiftUI.Binding<Swift.Double>, resetID: Swift.Int, interactive: Swift.Bool, onSpeed: ((Swift.Double) -> Swift.Void)?, onSettings: (() -> Swift.Void)?)
 let MonitorAssistSettingsSection.tool: MonitorAssistTool
 let MonitorAssistToolGlyph.size: CoreGraphics.CGFloat?
 let MonitorAssistToolGlyph.tool: MonitorAssistTool
