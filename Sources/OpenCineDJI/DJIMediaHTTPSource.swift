@@ -47,7 +47,8 @@ public enum DJIMediaRouteAnswer: Equatable, Sendable {
         return kept?.route == route ? kept?.answer : nil
     }
     /// Asks the camera for one of `files`, once per connection. `status` is the host's bounded
-    /// request (a few seconds, headers only). A server refusal or silence is final; a missing file
+    /// request (a few seconds, headers only). A server refusal is final. Silence is asked once more after
+    /// a second, because one lost answer on a busy network would hold every clip; then it is final. A missing file
     /// is asked for on the other storage, then the next one is. `listed` says the camera finished
     /// listing these files: only then does "missing everywhere" mean it does not serve them (a
     /// saved index can still name clips that are gone). Nil when the connection ended meanwhile.
@@ -64,9 +65,15 @@ public enum DJIMediaRouteAnswer: Equatable, Sendable {
             for file in files {
                 for resource in self.resources(path: file.path,
                     firstStorage: self.resolvedStorage(for: file, singleSDStorage: singleSDStorage)) {
-                    let code: Int?
+                    var code: Int?
                     do { code = try await status(resource) } catch { code = nil }
                     guard ifCurrent(), !Task.isCancelled else { return nil }
+                    if code == nil {
+                        try? await Task.sleep(for: .seconds(1))
+                        guard ifCurrent(), !Task.isCancelled else { return nil }
+                        do { code = try await status(resource) } catch { code = nil }
+                        guard ifCurrent(), !Task.isCancelled else { return nil }
+                    }
                     guard let code else { return self.keep(.noAnswer, for: route) }
                     // 416: the server refused only the range, not the file.
                     if (200...299).contains(code) || code == 416 {

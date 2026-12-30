@@ -7,6 +7,7 @@ import com.opencapture.opencine.vocabulary.MediaRoute
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -52,10 +53,11 @@ public class DJIMediaHTTPSource(private val route: () -> MediaRoute) {
         }
     /**
      * Asks the camera for one of [files], once per connection. [status] is the host's bounded request
-     * (a few seconds, headers only). A server refusal or silence is final; a missing file is asked for
-     * on the other storage, then the next one is. [listed] says the camera finished listing these
-     * files: only then does "missing everywhere" mean it does not serve them (a saved index can still
-     * name clips that are gone). Null when the connection ended meanwhile.
+     * (a few seconds, headers only). A server refusal is final. Silence is asked once more after a
+     * second, because one lost answer on a busy network would hold every clip; then it is final. A
+     * missing file is asked for on the other storage, then the next one is. [listed] says the camera
+     * finished listing these files: only then does "missing everywhere" mean it does not serve them (a
+     * saved index can still name clips that are gone). Null when the connection ended meanwhile.
      */
     public suspend fun askWhetherServed(files: List<MediaFile>, listed: Boolean, singleSDStorage: Boolean,
         ifCurrent: () -> Boolean, status: suspend (DJIMediaHTTPResource) -> Int): DJIMediaRouteAnswer? {
@@ -66,9 +68,17 @@ public class DJIMediaHTTPSource(private val route: () -> MediaRoute) {
             val asked = route()
             fun keep(value: DJIMediaRouteAnswer): DJIMediaRouteAnswer { kept = asked to value; return value }
             for (file in files) for (resource in resources(file.path, resolvedStorage(file, singleSDStorage))) {
-                val code = try { status(resource) } catch (_: IOException) { null }
+                var code = try { status(resource) } catch (_: IOException) { null }
                 currentCoroutineContext().ensureActive()
                 if (!ifCurrent()) return@withLock null
+                if (code == null) {
+                    // One lost answer on a busy network would hold every clip: ask once more.
+                    delay(1_000)
+                    if (!ifCurrent()) return@withLock null
+                    code = try { status(resource) } catch (_: IOException) { null }
+                    currentCoroutineContext().ensureActive()
+                    if (!ifCurrent()) return@withLock null
+                }
                 if (code == null) return@withLock keep(DJIMediaRouteAnswer.NoAnswer)
                 // 416: the server refused only the range, not the file.
                 if (code in 200..299 || code == 416) {

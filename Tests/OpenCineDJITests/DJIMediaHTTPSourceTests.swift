@@ -108,7 +108,19 @@ import Testing
         #expect(source.answer == nil)
         let silent = await source.askWhetherServed(files: [file, file], listed: true, singleSDStorage: false,
             ifCurrent: { true }) { _ in asked += 1; throw URLError(.timedOut) }
-        #expect(silent == .noAnswer && asked == 2, "Silence costs one deadline, not one per storage and file")
+        #expect(silent == .noAnswer && asked == 3, "Silence is asked twice, not once per storage and file")
+    }
+
+    @Test func oneLostAnswerDoesNotHoldTheFiles() async {
+        let source = DJIMediaHTTPSource(route: { station })
+        var asked = 0
+        let answer = await source.askWhetherServed(files: [file], listed: true, singleSDStorage: false,
+            ifCurrent: { true }) { _ in
+                asked += 1
+                if asked == 1 { throw URLError(.timedOut) }
+                return 206
+            }
+        #expect(answer == .served && source.answer == .served && asked == 2)
     }
 
     @Test func missingEverywhereIsARefusalOnlyForAFinishedListing() async {

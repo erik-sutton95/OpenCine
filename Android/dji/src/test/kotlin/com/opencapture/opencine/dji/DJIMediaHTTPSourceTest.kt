@@ -91,7 +91,14 @@ class DJIMediaHTTPSourceTest {
         assertEquals(DJIMediaRouteAnswer.NoAnswer, source.askWhetherServed(files, true, false, { true }) {
             asked += 1; throw java.net.SocketTimeoutException()
         })
-        assertEquals(2, asked)
+        assertEquals(3, asked)
+    }
+    @Test fun oneLostAnswerDoesNotHoldTheFiles() = runTest {
+        val source = DJIMediaHTTPSource { station }; var asked = 0
+        assertEquals(DJIMediaRouteAnswer.Served, source.askWhetherServed(listOf(file), true, false, { true }) {
+            asked += 1; if (asked == 1) throw java.net.SocketTimeoutException() else 206
+        })
+        assertEquals(2, asked); assertEquals(DJIMediaRouteAnswer.Served, source.answer)
     }
     @Test fun missingEverywhereIsARefusalOnlyForAFinishedListing() = runTest {
         val source = DJIMediaHTTPSource { station }
