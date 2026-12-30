@@ -469,8 +469,17 @@ public final class DjiAppleControlExchange {
     private func finish(_ send: Send, key: UInt16, reply: Duml.Frame, late: Bool) {
         inflight[key] = nil
         self.late[key] = nil
-        event(.reply(reply, request: send.request, late: late))
         let parsed = CameraReply.parse(reply.payload)
+        // A record start sent again because its reply was late meets a camera that already
+        // records, and that answers `df`. Not a refusal: the record report decides.
+        if send.retransmitted, parsed == .badParameter, case .recording? = send.request.expectation {
+            journal("control: \(send.request.name) \(opcode(send.request.frame)) repeat already taken")
+            send.event(.stage(.acknowledged))
+            send.event(.settled(true))
+            launchPending(key)
+            return
+        }
+        event(.reply(reply, request: send.request, late: late))
         let legacy =
             send.request.expectation?.matchesLegacySettlement(by: context().legacySettlement)
             == true

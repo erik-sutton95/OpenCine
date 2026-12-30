@@ -6145,7 +6145,7 @@ class PocketCameraSession(
         if (inflight[key] !== send) return
         inflight.remove(key)
         val parsed = CameraReply.parse(reply.payload)
-        val ok = parsed.isSuccess
+        val ok = parsed.isSuccess || parsed.alreadyTaken(send.retransmitted, send.recordCommand)
         if (appHost.debugBuild) debugCameraSetResult?.invoke(key, ok)
         if (!ok) {
             send.onFail?.invoke()
@@ -6335,7 +6335,12 @@ class PocketCameraSession(
         /** The camera reports the requested value. */
         val expect: (() -> Boolean)? = null,
         val admission: DjiCommandAdmission? = null,
-    )
+    ) {
+        /** Start or stop of a take. Photo shares the shutter opcode and is never repeated. */
+        val recordCommand: Boolean
+            get() = kind == DjiNative.CMD_RECORD_START || kind == DjiNative.CMD_RECORD_STOP ||
+                (kind == DjiNative.CMD_SHOOT_PHOTO && expect != null)
+    }
 
     private class FrameWaiter(
         val keys: Set<Int>,

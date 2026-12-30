@@ -98,6 +98,26 @@ struct DJIAppleControlExchangeTests {
         peer.exchange.receive(frame(seq: 0))
         #expect(stages.last == .acknowledged)
     }
+    /// The first start landed but its reply was lost: the repeat meets a camera that already
+    /// records and answers `df`. The take runs, so the record report decides, not that reply.
+    @Test func simulatedRepeatedRecordStartIsNotARefusal() {
+        for (start, repeats) in [(true, true), (false, true), (true, false)] {
+            let peer = Peer()
+            var stages: [ControlWireEvent] = [], settlements: [Bool] = []
+            let command = start ? Commands.recordStart() : Commands.recordStop()
+            peer.exchange.submit(.init(command, name: "Record", expectation: .recording(start))) {
+                if case .stage(let stage) = $0 { stages.append(stage) }
+                if case .settled(let result) = $0 { settlements.append(result) }
+            }
+            if repeats { peer.advance(to: 0.3) }
+            peer.exchange.receive(frame(2, seq: repeats ? 1 : 0, payload: [0xDF]))
+            let refused = peer.effects.contains { if case .refused = $0 { true } else { false } }
+            #expect(peer.writes.count == (repeats ? 2 : 1))
+            #expect(stages == [.sent, repeats ? .acknowledged : .refused])
+            #expect(settlements == [repeats])
+            #expect(refused == !repeats)
+        }
+    }
     @Test func simulatedPhotoNeverRetransmitsAndRetirementSendsNoCommand() {
         let peer = Peer()
         peer.exchange.submit(.init(frame(), name: "Photo", retransmits: false))

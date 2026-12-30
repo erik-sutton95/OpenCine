@@ -20,6 +20,13 @@ sealed class CameraReply {
                 is Other -> "camera reply 0x%02X".format(code)
             }
 
+    /**
+     * A record start sent again because its reply was late meets a camera that already records,
+     * and that answers `df`. Not a refusal: the camera's record report decides.
+     */
+    internal fun alreadyTaken(repeated: Boolean, recordCommand: Boolean): Boolean =
+        repeated && recordCommand && this is BadParameter
+
     companion object {
         fun parse(payload: ByteArray): CameraReply {
             val b = payload.firstOrNull()?.toInt()?.and(0xFF) ?: return Other(0xFF)
