@@ -220,7 +220,7 @@
         /// Only the unset position avoids the zoom chip. Dragging still uses the
         /// whole viewport, and the compact pill keeps the editor's default top edge.
         private var defaultTop: CGFloat {
-            let height = min(defaultEditorBounds.height, 420)
+            let height = min(defaultEditorBounds.height, MotionCardLayout.fullHeight)
             let center = MonitorMotionPlacement.center(
                 preferred: nil,
                 size: .init(width: Double(Self.editorWidth), height: Double(height)),
@@ -267,7 +267,7 @@
                             LiveGimbalFloatMove(
                                 stored: Bindable(model).gimbalFloatCenter,
                                 sizeHint: CGSize(
-                                    width: Self.editorWidth, height: min(editorMaximumHeight, 420)),
+                                    width: Self.editorWidth, height: min(editorMaximumHeight, MotionCardLayout.fullHeight)),
                                 bounds: bounds,
                                 viewport: layout.viewport,
                                 defaultTop: defaultTop
@@ -510,12 +510,12 @@
         private func card(_ host: (any TeachRepeatHost)?, _ controller: TeachRepeatController?) -> some View {
             let phone = controller?.showsPhoneControls == true && !model.gimbalMoveRunning
             let busy = controller.map { $0.active || $0.switching } ?? false
-            return MotionCardLayout(maximumHeight: min(maximumHeight, 420)) {
+            return MotionCardLayout(maximumHeight: min(maximumHeight, MotionCardLayout.fullHeight)) {
                 // On a low screen the picture needs the room while the phone steers it.
                 if !busy || maximumHeight >= 400 {
                     header(controller, phone: phone, busy: busy)
                         .padding(.horizontal, 14)
-                        .padding(.bottom, 6)
+                        .padding(.bottom, 2)
                 }
                 if phone, let host, let controller {
                     if !busy, controller.saved != nil, !host.motionSubjectTracking {
@@ -566,7 +566,7 @@
             ScrollView {
                 content()
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 7)
                     .modifier(MotionSettingsBottomReporter())
             }
             .coordinateSpace(name: "motion.settings")
@@ -651,7 +651,7 @@
         }
 
         private var settings: some View {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 waypointRow(.a, duration: nil, floor: nil)
                 waypointRow(
                     .b, duration: model.gimbalProgram.durationAB,

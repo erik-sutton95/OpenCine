@@ -6,6 +6,10 @@
     /// takes what is left and scrolls only when it needs more, so a short tab leaves no blank area
     /// and a long one never pushes the buttons out of the card.
     struct MotionCardLayout: Layout {
+        /// The tallest card. In portrait it fits between the timecode and the zoom chip, and three
+        /// empty points with Loop need no scrolling.
+        static let fullHeight: CGFloat = 420
+
         var maximumHeight: CGFloat
 
         private struct SettingsRow: LayoutValueKey { static let defaultValue = false }
