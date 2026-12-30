@@ -316,6 +316,25 @@ struct MulticamSupportTests {
                 next: { 1 }, status: { _ in }, hotspotReady: { false },
                 verifyOnNetwork: { false }, sleep: { _ in })
         }
+        // A camera whose Wi-Fi limits are known says what to check; never on the phone's hotspot.
+        let nano = CameraModel.resolve(modelId: 0x0019, name: nil)
+        for hotspot in [false, true] {
+            let refusing = StationScript([0x39: [[0, 1]], 0x47: [[1, 0xff], [1, 0xff], [1, 0xff]]])
+            let expected =
+                hotspot
+                ? StationJoin.Failure.joinRejected
+                : .refusedNetwork(
+                    "Osmo Nano could not join this Wi-Fi. It needs 2.4 GHz, or 5 GHz on channels 149 to 165 with WPA2. It cannot join 6 GHz or WPA3-only networks. Check the router, the range and the password."
+                )
+            await #expect(throws: expected) {
+                _ = try await StationJoin(
+                    model: nano, ssid: "Rig Phone", password: "p", hotspot: hotspot
+                ).run(
+                    identity: [0, 4, 0x41, 0x42], exchange: refusing.exchange, send: { _ in },
+                    next: { 1 }, status: { _ in }, hotspotReady: { true },
+                    verifyOnNetwork: { false }, sleep: { _ in })
+            }
+        }
         await #expect(throws: StationJoin.Failure.rejected) {
             _ = try await StationJoin(
                 model: pocket4(), ssid: "Rig Phone", password: "p", hotspot: false
@@ -324,6 +343,34 @@ struct MulticamSupportTests {
                 status: { _ in }, hotspotReady: { false }, verifyOnNetwork: { false },
                 sleep: { _ in })
         }
+    }
+
+    /// Only bodies with a published specification or a test of their own have Wi-Fi limits.
+    @Test func wifiLimitsAreRecordedOnlyWithEvidence() {
+        let nano = CameraModel.resolve(modelId: 0x0019, name: nil)
+        #expect(
+            nano.stationWiFi
+                == StationWiFiSupport(fiveGHzChannels: [149...165], sixGHz: false, wpa3: false))
+        #expect(
+            nano.stationWiFi?.note(camera: nano.name)
+                == CameraNetworkNote(
+                    title: "Osmo Nano needs 2.4 GHz with WPA2",
+                    detail:
+                        "5 GHz works on channels 149 to 165 only. It cannot join 6 GHz or WPA3-only networks."
+                ))
+        let action6 = CameraModel.resolve(modelId: 0x0018, name: nil)
+        #expect(action6.stationWiFi?.wpa3 == nil && action6.stationWiFi?.sixGHz == false)
+        #expect(
+            action6.stationWiFi?.note(camera: action6.name)
+                == CameraNetworkNote(
+                    title: "Osmo Action 6 needs 2.4 GHz",
+                    detail:
+                        "5 GHz works on channels 36 to 48 and 149 to 165 only. It cannot join 6 GHz networks."
+                ))
+        for id in [0x0020, 0x0021, 0x0022, 0x0015, 0x0017] {
+            #expect(CameraModel.resolve(modelId: id, name: nil).stationWiFi == nil)
+        }
+        #expect(CameraModel.resolve(modelId: 0x0019, name: nil, brand: .xtra).stationWiFi == nil)
     }
 
     @MainActor @Test func aFinalVerifyEndsTheJoinWhenItsReplyIsLost() async {

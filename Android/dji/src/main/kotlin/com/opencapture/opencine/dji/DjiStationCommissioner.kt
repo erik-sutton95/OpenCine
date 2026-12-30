@@ -133,6 +133,7 @@ class DjiStationCommissioner(
                 hasPreview = camera.hasMultiviewPreview,
                 missingRoleQueryE0 = camera.multicamSupport().missingRoleQueryE0,
                 experimental = experimental,
+                joinRefusal = camera.multicamSupport().joinRefusal,
                 policy = joinPolicy,
             ).run(
                 identity,

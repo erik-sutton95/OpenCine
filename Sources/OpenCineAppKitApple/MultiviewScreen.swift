@@ -355,6 +355,7 @@
                 context: .multiview, brand: host.stationBrand, services: host.stationServices,
                 cameraSSIDs: host.cameraSSIDs,
                 scan: scan, cameraScansNetworks: coordinator.scansNetworks,
+                cameraNotes: coordinator.networkNotes,
                 save: { network in
                     coordinator.selectNetworkSource(hotspot: network.hotspot)
                     coordinator.selectNetwork(network.ssid)

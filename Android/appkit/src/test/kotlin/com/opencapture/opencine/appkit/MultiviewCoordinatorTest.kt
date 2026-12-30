@@ -1,5 +1,6 @@
 package com.opencapture.opencine.appkit
 
+import com.opencapture.opencine.core.CameraNetworkNote
 import com.opencapture.opencine.core.AudioLevels
 import com.opencapture.opencine.core.MonotonicInstant
 import com.opencapture.opencine.core.MulticamQualification
@@ -424,6 +425,23 @@ class MultiviewCoordinatorTest {
         assertEquals("192.168.1.13", c.members[0].controlHost)
         assertNull(c.members[0].failureMessage)
         assertEquals(camera, c.members[0].camera)
+        c.stop()
+    }
+
+    /** The network setup's checklist says once what the cameras nearby need. */
+    @Test
+    fun theNetworkSetupKnowsWhatNearbyCamerasNeed() = runTest {
+        val stage = Fixture(this)
+        stage.configure()
+        val c = stage.coordinator
+        runCurrent()
+        stage.scanner.see(FakeStationCamera("Camera A"))
+        runCurrent()
+        assertTrue(c.networkNotes.isEmpty())
+        stage.scanner.see(FakeStationCamera("Limited B"))
+        stage.scanner.see(FakeStationCamera("Limited C"))
+        runCurrent()
+        assertEquals(listOf(CameraNetworkNote("Limited needs 2.4 GHz", "No 6 GHz")), c.networkNotes)
         c.stop()
     }
 
@@ -1684,6 +1702,9 @@ private class Fixture(
             },
             hasPreview = { !it.name.startsWith("NoPreview") },
             seenNearby = { !it.name.startsWith("Saved") },
+            networkNote = {
+                if (it.name.startsWith("Limited")) CameraNetworkNote("Limited needs 2.4 GHz", "No 6 GHz") else null
+            },
         ),
         commissioner = if (commissioner) this.commissioner else null,
         scanner = scanner,

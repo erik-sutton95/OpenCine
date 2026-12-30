@@ -37,6 +37,11 @@ class StationNetworkCredentialsTest {
         kotlin.test.assertNull(stationPasswordNote("", secured = false))
     }
 
+    @Test fun aPhoneOnSixGigahertzWarnsBeforeCamerasJoin() {
+        for (lower in listOf(null, 2_437, 5_180, 5_885)) kotlin.test.assertNull(stationBandNote(lower))
+        for (six in listOf(5_955, 7_115)) assertTrue(stationBandNote(six)!!.contains("6 GHz"))
+    }
+
     @Test fun aSetupSavedWithAPasswordMarksItsNetworkSecured() {
         val saved = listOf(StationNetwork("Studio", "synthetic1", false))
         kotlin.test.assertEquals(true, stationNetworkSecurity("Studio", saved, current = null))

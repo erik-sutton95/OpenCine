@@ -91,18 +91,19 @@ public enum DjiNativeWire {
             """
     }
 
+    private static func quote(_ s: String?) -> String {
+        guard let s else { return "null" }
+        let escaped =
+            s
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        return "\"\(escaped)\""
+    }
+
     public static func statusJSON(_ status: CameraStatus) -> String {
         // Unknown meters travel as the floor, as before (Kotlin's status has no unknown meter yet).
         let meters = status.audioMeters ?? .silent
         func bool(_ v: Bool) -> String { v ? "true" : "false" }
-        func quote(_ s: String?) -> String {
-            guard let s else { return "null" }
-            let escaped =
-                s
-                .replacingOccurrences(of: "\\", with: "\\\\")
-                .replacingOccurrences(of: "\"", with: "\\\"")
-            return "\"\(escaped)\""
-        }
         let blob = status.audioDspBlob.flatMap { $0.isEmpty ? nil : hex($0) }
         func ints(_ xs: [Int]) -> String {
             "[\(xs.map(String.init).joined(separator: ","))]"
@@ -1147,11 +1148,19 @@ public enum DjiNativeWire {
             else { return "unsupported" }
             return hosts.joined(separator: ",")
         case "support":
-            let model = CameraModel.resolve(
-                modelId: jsonOptionalNumber(json, key: "modelId").map { Int($0) },
-                name: jsonString(json, key: "name"))
+            let modelId = jsonOptionalNumber(json, key: "modelId").map { Int($0) }
+            let name = jsonString(json, key: "name")
+            let model = CameraModel.resolve(modelId: modelId, name: name)
+            // A rebranded body shares the model id, not the evidence about its Wi-Fi.
+            let branded = CameraModel.resolve(
+                modelId: modelId, name: name, brand: .of(address: nil, name: name))
+            let wifi = branded.stationWiFi.map { support in
+                let note = support.note(camera: branded.name)
+                return ",\"joinRefusal\":\(quote(support.joinRefusal(camera: branded.name))),"
+                    + "\"networkNoteTitle\":\(quote(note.title)),\"networkNoteDetail\":\(quote(note.detail))"
+            }
             return """
-                {"appears":\(flag(MulticamSupport.appears(model))),"preview":\(flag(MulticamSupport.hasPreview(model))),"missingRoleQueryE0":\(flag(MulticamSupport.acceptsMissingRoleQuery(model, reply: [0xe0])))}
+                {"appears":\(flag(MulticamSupport.appears(model))),"preview":\(flag(MulticamSupport.hasPreview(model))),"missingRoleQueryE0":\(flag(MulticamSupport.acceptsMissingRoleQuery(model, reply: [0xe0])))\(wifi ?? "")}
                 """
         case "joinPolicy":
             return """

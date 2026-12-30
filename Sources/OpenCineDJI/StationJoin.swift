@@ -13,9 +13,11 @@ public struct StationJoin {
         case verified
     }
 
-    public enum Failure: LocalizedError, Equatable {
+    public enum Failure: LocalizedError, Hashable {
         case rejected, unsupportedRole, roleRefused, roleStarting, joinSilent, joinRejected
         case hotspotUnavailable
+        /// The camera refused the network, and its known Wi-Fi limits say what to check.
+        case refusedNetwork(String)
 
         public var errorDescription: String? {
             switch self {
@@ -30,6 +32,7 @@ public struct StationJoin {
                 "The camera could not join the Wi-Fi. Check the password and that the network is in range. WPA3-only networks refuse some cameras: use WPA2/WPA3 with PMF optional."
             case .hotspotUnavailable:
                 "Enable Personal Hotspot and Allow Others to Join, then retry. The hotspot network is not available yet."
+            case .refusedNetwork(let text): text
             }
         }
     }
@@ -163,7 +166,10 @@ public struct StationJoin {
                 status("Retrying Wi-Fi connection")
                 try await sleep(TimeInterval(MulticamJoinPolicy.retryDelaySeconds))
                 continue
-            case .rejected: throw Failure.joinRejected
+            case .rejected:
+                // The phone's own hotspot is set to a band every camera has.
+                guard !hotspot, let wifi = model.stationWiFi else { throw Failure.joinRejected }
+                throw Failure.refusedNetwork(wifi.joinRefusal(camera: model.name))
             }
             break
         }

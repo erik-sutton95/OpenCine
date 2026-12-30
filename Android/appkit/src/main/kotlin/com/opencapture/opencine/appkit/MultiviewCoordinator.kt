@@ -3,6 +3,7 @@ package com.opencapture.opencine.appkit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.opencapture.opencine.core.CameraNetworkNote
 import com.opencapture.opencine.core.MonitorEntryID
 import com.opencapture.opencine.core.MonotonicInstant
 import com.opencapture.opencine.core.MultiviewCameraPolicy
@@ -681,6 +682,9 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
     }
 
     // Nearby discovery
+
+    /** What the cameras found nearby need from the shared network, one line per kind of camera. */
+    public val networkNotes: List<CameraNetworkNote> get() = found.mapNotNull(policy::networkNote).distinct()
 
     private val discoveryNeeded: Boolean
         get() = needsDiscovery(

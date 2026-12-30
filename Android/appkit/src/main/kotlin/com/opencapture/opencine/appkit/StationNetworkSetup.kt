@@ -1,6 +1,7 @@
 package com.opencapture.opencine.appkit
 
 import androidx.compose.ui.res.stringResource
+import com.opencapture.opencine.core.CameraNetworkNote
 import com.opencapture.opencine.core.RouteKind
 import com.opencapture.opencine.core.SavedCamera
 import com.opencapture.opencine.core.StationNetwork
@@ -208,7 +209,8 @@ private enum class SetupSide { LEADING, TRAILING }
  * [cameraScansNetworks] is false for a camera that cannot list networks at all: Nearby says so
  * instead of asking for the camera to be turned on. [networkSecured] says whether a network needs
  * a password (null when unknown); without it the phone's current network decides
- * ([currentNetworkSecured]), as every app does.
+ * ([currentNetworkSecured]), as every app does. [cameraNotes] is what the cameras being set up need
+ * from the network, first on the checklist.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -229,6 +231,7 @@ public fun StationNetworkSetup(
     startPage: StationSetupPage? = null,
     cameraScansNetworks: Boolean = true,
     networkSecured: ((String) -> Boolean?)? = null,
+    cameraNotes: List<CameraNetworkNote> = emptyList(),
 ) {
     val context = LocalContext.current
     // The keyboard must not replace the focused field by changing the form layout.
@@ -243,6 +246,7 @@ public fun StationNetworkSetup(
     var password by remember { mutableStateOf("") }
     /** The password page's network and its security (null: unknown). */
     var security by remember { mutableStateOf<Pair<String, Boolean?>?>(null) }
+    var bandNote by remember { mutableStateOf<String?>(null) }
     fun securedFor(ssid: String): Boolean? = security?.takeIf { it.first == ssid }?.second
     var hotspotName by remember { mutableStateOf("") }
     var hotspotPassword by remember { mutableStateOf("") }
@@ -515,6 +519,9 @@ public fun StationNetworkSetup(
                             color = MonitorPalette.muted, style = setupFont(11.5f))
                     }
                 }
+                bandNote?.let {
+                    Text(it, Modifier.testTag("stationSetup.bandNote"), color = warningColor, style = setupFont(11.5f))
+                }
             }
         }
         val checklist: @Composable () -> Unit = {
@@ -523,6 +530,7 @@ public fun StationNetworkSetup(
                 verticalArrangement = Arrangement.spacedBy(13.dp),
             ) {
                 SetupSection(stringResource(R.string.appkit_before_you_connect))
+                cameraNotes.forEach { SetupCheck(it.title, if (landscape) null else it.detail) }
                 SetupCheck(stringResource(R.string.appkit_wpa2_or_wpa2_wpa3_mixed), if (landscape) null else stringResource(R.string.appkit_wpa3_only_networks_can_refuse_some))
                 SetupCheck(stringResource(R.string.appkit_devices_can_see_each_other), if (landscape) null else stringResource(R.string.appkit_guest_networks_with_client_isolation_block))
                 SetupCheck(stringResource(R.string.appkit_camera_within_range), if (landscape) null else stringResource(R.string.appkit_the_camera_leaves_its_own_wi))
@@ -531,6 +539,7 @@ public fun StationNetworkSetup(
         LaunchedEffect(ssid) {
             val current = (networkSecured ?: { name -> currentNetworkSecured(context, name) })(ssid)
             security = ssid to stationNetworkSecurity(ssid, savedNetworks, current)
+            bandNote = stationBandNote(currentNetworkFrequency(context, ssid))
         }
         val field: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -869,6 +878,24 @@ public fun currentNetworkSecured(context: android.content.Context, ssid: String)
         else -> true
     }
 }
+
+/** The band [ssid] uses on this phone, in MHz, when it is the phone's current Wi-Fi; else null. */
+@Suppress("DEPRECATION")
+private fun currentNetworkFrequency(context: android.content.Context, ssid: String): Int? {
+    val info = runCatching { context.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)?.connectionInfo }
+        .getOrNull() ?: return null
+    return info.frequency.takeIf { info.ssid?.removeSurrounding("\"") == ssid }
+}
+
+/**
+ * A warning before cameras are sent to a network this phone uses on 6 GHz: a camera reaches it only
+ * on a lower band. iOS does not tell an app its band, so only Android says this.
+ */
+public fun stationBandNote(frequencyMhz: Int?): String? =
+    if (frequencyMhz == null || frequencyMhz < SIX_GHZ_START_MHZ) null
+    else "This phone is on this network’s 6 GHz band, which many cameras cannot use. Turn on its 2.4 GHz band too."
+
+private const val SIX_GHZ_START_MHZ = 5_925
 
 /** iOS pins the dark elevated system background so portrait and landscape keep one page. */
 private val SETUP_PAGE_BACKGROUND = Color(0xFF1C1C1E)

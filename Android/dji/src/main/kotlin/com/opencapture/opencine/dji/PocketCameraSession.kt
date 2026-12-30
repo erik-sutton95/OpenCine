@@ -1456,7 +1456,7 @@ class PocketCameraSession(
             val support = camera.multicamSupport()
             val outcome = StationJoin(
                 ssid = network.ssid, password = network.password, hotspot = hotspot,
-                hasPreview = support.preview, missingRoleQueryE0 = support.missingRoleQueryE0,
+                hasPreview = support.preview, missingRoleQueryE0 = support.missingRoleQueryE0, joinRefusal = support.joinRefusal,
                 // Bodies without a captured preview profile (Action, 360) take Multiview's
                 // bounded experimental path: no Pocket video-mode route, missing role getter allowed.
                 experimental = !camera.hasMultiviewPreview,

@@ -371,6 +371,22 @@ import Testing
         c.stop()
     }
 
+    /// The network setup's checklist says once what the cameras nearby need.
+    @available(macOS 14, *)
+    @Test func theNetworkSetupKnowsWhatNearbyCamerasNeed() async {
+        let stage = Fixture()
+        let c = stage.coordinator
+        c.start()
+        await until { stage.scanner.scanning }
+        stage.scanner.see(FakeStationCamera(name: "Camera A"))
+        #expect(c.networkNotes.isEmpty)
+        stage.scanner.see(FakeStationCamera(name: "Limited B"))
+        stage.scanner.see(FakeStationCamera(name: "Limited C"))
+        await until { c.found.count == 3 }
+        #expect(c.networkNotes == [.init(title: "Limited needs 2.4 GHz", detail: "No 6 GHz")])
+        c.stop()
+    }
+
     @available(macOS 14, *)
     @Test func aPendingRecordingCommandKeepsItsLinkUntilConfirmation() async throws {
         let stage = Fixture()
@@ -1597,7 +1613,11 @@ private final class Fixture {
                 camera.name.hasPrefix("Unqualified") ? .refused(.unsupportedConfiguration) : .qualified
             },
             hasPreview: { !$0.name.hasPrefix("NoPreview") },
-            seenNearby: { !$0.name.hasPrefix("Saved") })
+            seenNearby: { !$0.name.hasPrefix("Saved") },
+            networkNote: {
+                $0.name.hasPrefix("Limited")
+                    ? CameraNetworkNote(title: "Limited needs 2.4 GHz", detail: "No 6 GHz") : nil
+            })
         let commissioning: (any StationCommissioner<FakeStationCamera>)? =
             withCommissioner ? commissioner : nil
         let describe: @MainActor (FakeStationCamera) -> StationCameraRecord = { $0.record }

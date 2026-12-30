@@ -27,9 +27,9 @@ class StationJoinTest {
         }
     }
 
-    private fun join(hotspot: Boolean = false, probe: Boolean = false) = StationJoin(
+    private fun join(hotspot: Boolean = false, probe: Boolean = false, joinRefusal: String? = null) = StationJoin(
         ssid = "Studio", password = "password", hotspot = hotspot, hasPreview = true,
-        missingRoleQueryE0 = false, probeExistingStation = probe,
+        missingRoleQueryE0 = false, probeExistingStation = probe, joinRefusal = joinRefusal,
         policy = StationJoin.Policy(maximumAttempts = 3, prepareSettleMs = 0, replyTimeoutMs = 1, retryDelayMs = 0),
         decide = decide,
     )
@@ -203,6 +203,21 @@ class StationJoinTest {
                 join().run(identity, exchange = { k, e, _ -> camera.exchange(k, e) }, send = {}, status = {},
                     hotspotReady = { false }, verifyOnNetwork = { false }, sleep = {})
             }
+        }
+    }
+
+    /** A camera whose Wi-Fi limits are known says what to check; never on the phone's hotspot. */
+    @Test
+    fun aRefusedNetworkNamesTheCamerasLimits() = runBlocking {
+        for (hotspot in listOf(false, true)) {
+            val camera = Camera(joinReplies = mutableListOf("01ff"))
+            val failure = assertFailsWith<StationJoin.Failure.JoinRejected> {
+                join(hotspot = hotspot, joinRefusal = "It needs 2.4 GHz").run(
+                    identity, exchange = { kind, extra, _ -> camera.exchange(kind, extra) }, send = {},
+                    status = {}, hotspotReady = { true }, verifyOnNetwork = { false }, sleep = {},
+                )
+            }
+            assertEquals(!hotspot, failure.message == "It needs 2.4 GHz")
         }
     }
 }

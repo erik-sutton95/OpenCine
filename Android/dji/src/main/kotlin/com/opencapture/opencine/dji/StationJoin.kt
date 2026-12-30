@@ -26,6 +26,8 @@ class StationJoin(
      * always re-joins; a saved setup reconnect probes first.
      */
     private val probeExistingStation: Boolean = false,
+    /** What to check when this camera refuses the network ([MulticamSupportInfo.joinRefusal]). */
+    private val joinRefusal: String? = null,
     private val policy: Policy = Policy.fromCore(),
     private val decide: (String, String) -> String? = DjiNative::multicamDecision,
 ) {
@@ -43,9 +45,9 @@ class StationJoin(
         class RoleRefused : Failure("The camera did not accept shared Wi-Fi mode.")
         class RoleStarting : Failure("Camera Wi-Fi is still starting. Retry with the camera nearby.")
         class JoinSilent : Failure("Camera Wi-Fi did not respond. Retry setup with the camera nearby.")
-        class JoinRejected : Failure(
-            "The camera could not join the Wi-Fi. Check the password and that the network is in range. " +
-                "WPA3-only networks refuse some cameras: use WPA2/WPA3 with PMF optional.")
+        class JoinRejected(message: String? = null) : Failure(
+            message ?: ("The camera could not join the Wi-Fi. Check the password and that the network is in range. " +
+                "WPA3-only networks refuse some cameras: use WPA2/WPA3 with PMF optional."))
         class HotspotUnavailable : Failure(
             "Turn on the hotspot and let other devices join, then retry. The hotspot network is not available yet.")
     }
@@ -182,7 +184,8 @@ class StationJoin(
                     sleep(policy.retryDelayMs)
                     attempt += 1
                 }
-                else -> throw Failure.JoinRejected()
+                // The phone's own hotspot is set to a band every camera has.
+                else -> throw Failure.JoinRejected(joinRefusal.takeUnless { hotspot })
             }
         }
         if (hotspot) {

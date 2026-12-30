@@ -392,6 +392,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewNetworkSetup(
         hotspotActive = { coordinator.hostPath.address(true) != null },
         scan = scan.scan,
         cameraScansNetworks = scan.cameraScansNetworks,
+        cameraNotes = coordinator.networkNotes,
         connect = { network ->
             coordinator.selectNetworkSource(network.hotspot)
             sourceChosen(coordinator.usePhoneHotspot)

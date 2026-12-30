@@ -487,6 +487,12 @@ struct MulticamWireTests {
         #expect(
             decide("support", #"{"name":"OsmoPocket3 \/ A"}"#)
                 == #"{"appears":true,"preview":true,"missingRoleQueryE0":true}"#)
+        // A camera whose Wi-Fi limits are known carries its own copy; a rebranded body does not.
+        let nano = decide("support", #"{"modelId":25,"name":"Osmo Nano"}"#)
+        #expect(nano.hasPrefix(#"{"appears":true,"preview":true,"#))
+        #expect(nano.contains(#""joinRefusal":"Osmo Nano could not join this Wi-Fi."#))
+        #expect(nano.contains(#""networkNoteTitle":"Osmo Nano needs 2.4 GHz with WPA2""#))
+        #expect(!decide("support", #"{"modelId":25,"name":"Xtra Atto"}"#).contains("networkNote"))
         #expect(
             decide("support", #"{"modelId":23,"name":"Osmo 360"}"#)
                 == #"{"appears":true,"preview":false,"missingRoleQueryE0":false}"#)

@@ -12,7 +12,8 @@ extension MultiviewCameraPolicy where Camera == DjiAppleSighting {
             qualification: { camera, experimental in
                 MulticamSupport.qualification(camera.model, experimental: experimental)
             },
-            hasPreview: { MulticamSupport.hasPreview($0.model) })
+            hasPreview: { MulticamSupport.hasPreview($0.model) },
+            networkNote: { $0.model.stationWiFi?.note(camera: $0.model.name) })
     }
 }
 #endif

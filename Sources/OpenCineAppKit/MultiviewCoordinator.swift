@@ -610,6 +610,13 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
 
     // MARK: Nearby discovery
 
+    /// What the cameras found nearby need from the shared network, one line per kind of camera.
+    public var networkNotes: [CameraNetworkNote] {
+        found.compactMap(policy.networkNote).reduce(into: []) { notes, note in
+            if !notes.contains(note) { notes.append(note) }
+        }
+    }
+
     /// Nearby discovery feeds the Add list and network setup, and stays up while a camera
     /// connects. A full stage, or an inactive app with nothing connecting, has no consumer for it.
     public static func needsDiscovery(
