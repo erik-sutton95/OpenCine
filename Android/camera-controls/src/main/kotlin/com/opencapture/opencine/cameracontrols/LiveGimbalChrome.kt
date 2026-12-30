@@ -7,7 +7,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,10 +24,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -65,6 +69,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -96,6 +101,7 @@ import com.opencapture.opencine.motion.GimbalProgramCurve
 import com.opencapture.opencine.motion.GimbalWaypoint
 import com.opencapture.opencine.motion.GimbalWaypointOverlay
 import com.opencapture.opencine.motion.GimbalWaypointSlot
+import com.opencapture.opencine.motion.TaughtMove
 import com.opencapture.opencine.vocabulary.CameraLabelProfile
 import com.opencapture.opencine.vocabulary.CameraStatus
 import com.opencapture.opencine.vocabulary.GimbalDoubleTap
@@ -207,8 +213,6 @@ fun LiveGimbalSheetHost(
     val mode by model.gimbalMode.collectAsState()
     val speed by model.gimbalSpeed.collectAsState()
     val program by model.gimbalProgram.collectAsState()
-    val running by model.gimbalMoveRunning.collectAsState()
-    val controller = model.teachRepeat
     val phase by model.phaseFlow.collectAsState()
     val cameraId = model.connectedCameraId
     var revision by remember { mutableIntStateOf(0) }
@@ -238,17 +242,7 @@ fun LiveGimbalSheetHost(
         footer = {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (controller != null && cameraId != null && !running) {
-                    Chip(stringResource(R.string.phone_control), false,
-                        Modifier.weight(1f).height(48.dp).testTag("motion.phoneControl")) {
-                        applyIfCurrent {
-                            model.liveGimbalPanel = LiveGimbalPanel.EDITOR
-                            controller.open(cameraId)
-                            controller.start(model, steer = true)
-                        }
-                    }
-                }
-                Row(Modifier.weight(1f).heightIn(min = 48.dp)
+                Row(Modifier.weight(1f).heightIn(min = 48.dp).testTag("motion.openEditor")
                     .background(LiveDesign.accentDim, RoundedCornerShape(10.dp))
                     .chromeClickable { applyIfCurrent { model.liveGimbalPanel = LiveGimbalPanel.EDITOR } }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -344,15 +338,15 @@ internal fun LiveGimbalOverlay(
     val phase by model.phaseFlow.collectAsState()
     val cameraId = model.connectedCameraId
     val controller = model.teachRepeat
-    val recordedMove = panel == LiveGimbalPanel.EDITOR && !running && cameraId != null &&
-        controller?.editorCamera == cameraId
-    if (recordedMove && controller != null) {
+    val phoneTab = panel == LiveGimbalPanel.EDITOR && !running && cameraId != null && controller?.phoneTab == true
+    if (phoneTab && controller != null && cameraId != null) {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         DisposableEffect(controller, cameraId, phase, lifecycle) {
             val observer = LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_PAUSE) controller.cancel()
             }
             lifecycle.addObserver(observer)
+            controller.open(cameraId)
             onDispose {
                 lifecycle.removeObserver(observer)
                 controller.closeEditor()
@@ -372,16 +366,16 @@ internal fun LiveGimbalOverlay(
                 layout.viewportHeight - max(8f, layout.safeTop) - max(8f, layout.safeBottom),
             ),
         )
-    val defaultEditor = layout.motionEditorFrame(bounds, zoomBounds, recordedMove)
+    val defaultEditor = layout.motionEditorFrame(bounds, zoomBounds, belowTimer = controller != null)
     val editorMaximumHeight = defaultEditor.height
     val editorHeight = min(EDITOR_HEIGHT_DP, editorMaximumHeight)
     val defaultTopCenter = Offset(defaultEditor.midX, defaultEditor.minY)
     Box(Modifier.fillMaxSize().zIndex(if (panel == LiveGimbalPanel.EDITOR) 1f else 0f)) {
-        if (!recordedMove && (panel == LiveGimbalPanel.EDITOR || panel == LiveGimbalPanel.RUN_PILL || running)) {
+        if (!phoneTab && (panel == LiveGimbalPanel.EDITOR || panel == LiveGimbalPanel.RUN_PILL || running)) {
             LiveGimbalWaypointMarks(model, feed, program)
         }
         if (panel == LiveGimbalPanel.EDITOR) {
-            if (!recordedMove) MonitorMotionDismissBackdrop(
+            if (!phoneTab) MonitorMotionDismissBackdrop(
                 viewport = Rect(0f, 0f, layout.viewportWidth, layout.viewportHeight),
                 excluding = listOf(joystickBounds, zoomBounds).map { rect ->
                     Rect(rect.minX, rect.minY, rect.minX + rect.width, rect.minY + rect.height)
@@ -396,13 +390,8 @@ internal fun LiveGimbalOverlay(
                 defaultTopCenter = defaultTopCenter,
                 identity = Triple(panel, cameraId, phase),
             ) {
-                if (recordedMove && controller != null) {
-                    RecordedMoveEditor(controller, model, bounds.width, editorMaximumHeight, stopTracking)
-                } else {
-                    LiveGimbalEditor(model, program, running, bounds.width, editorMaximumHeight,
-                        onRecordedMove = if (controller != null && cameraId != null && !running)
-                            ({ controller.open(cameraId) }) else null)
-                }
+                MotionCard(model, program, running, controller.takeIf { cameraId != null }, phoneTab,
+                    bounds.width, editorMaximumHeight, stopTracking)
             }
         }
         if (panel == LiveGimbalPanel.RUN_PILL) {
@@ -421,10 +410,11 @@ internal fun LiveGimbalOverlay(
     }
 }
 
-/** Phone Control shares the live view with the recording timer. Keep the full drag bounds. */
-internal fun LiveMonitorLayout.motionEditorFrame(bounds: MonitorRect, zoom: MonitorRect, recordedMove: Boolean): MonitorRect {
+/** Phone steering needs the recording timer in view, and both tabs share one place, so the tabs stay
+ * under the finger. Keep the full drag bounds. */
+internal fun LiveMonitorLayout.motionEditorFrame(bounds: MonitorRect, zoom: MonitorRect, belowTimer: Boolean): MonitorRect {
     val portrait = viewportHeight > viewportWidth
-    if (!recordedMove || portrait) return motionEditorDefaultFrame(bounds, zoom, portrait)
+    if (!belowTimer || portrait) return motionEditorDefaultFrame(bounds, zoom, portrait)
     val top = max(bounds.minY, topDeck.maxY + 8f)
     return motionEditorDefaultFrame(bounds.copy(y = top, height = max(1f, bounds.maxY - top)), zoom, portrait)
 }
@@ -595,15 +585,74 @@ private data class GimbalInteractionContext(
     }
 }
 
+/** The card's text stops growing here (iOS: the first accessibility size). Its settings scroll. */
+private const val CARD_FONT_SCALE = 1.65f
+
+/** One motion card with a Phone and a Waypoints tab. Header, status and buttons keep their height. The
+ * settings take what is left and scroll only when they need more. Nothing moves until a button is tapped. */
 @Composable
-private fun LiveGimbalEditor(model: GimbalChromeHost, program: GimbalProgram, running: Boolean,
-    maxWidthDp: Float, maxHeightDp: Float, onRecordedMove: (() -> Unit)?) {
-    val countdown by model.gimbalMoveCountdown.collectAsState()
-    val paused by model.gimbalMovePaused.collectAsState()
-    val phase by model.phaseFlow.collectAsState()
-    val status by model.chromeStatus.collectAsState()
-    val zoomNote = model.programmedZoomUnavailableReason(status)
-    val cameraId = model.connectedCameraId
+private fun MotionCard(model: GimbalChromeHost, program: GimbalProgram, running: Boolean, controller: TeachRepeatController?,
+    phoneTab: Boolean, maxWidthDp: Float, maxHeightDp: Float, stopTracking: (() -> Unit)?) {
+    val busy = controller != null && (controller.active || controller.switching)
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, min(density.fontScale, CARD_FONT_SCALE))) {
+        Column(
+            Modifier
+                .width(min(EDITOR_WIDTH_DP, maxWidthDp).dp)
+                .heightIn(max = min(EDITOR_HEIGHT_DP, maxHeightDp).dp)
+                .testTag("motion.editor")
+                .monitorMaterial(MonitorMaterial.Expanded, RoundedCornerShape(16.dp)),
+        ) {
+            // On a low screen the picture needs the room while the phone steers it.
+            if (!busy || maxHeightDp >= 400f) MotionCardHeader(model, controller, phoneTab, running, busy)
+            if (phoneTab && controller != null) MotionPhoneTab(model, controller, busy, stopTracking)
+            else MotionWaypointsTab(model, program, running)
+        }
+    }
+}
+
+@Composable
+private fun MotionCardHeader(model: GimbalChromeHost, controller: TeachRepeatController?, phoneTab: Boolean,
+    running: Boolean, busy: Boolean) {
+    // Minimize and Close sit level with the title, above the tabs.
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("motion.header"),
+        verticalAlignment = if (controller != null) Alignment.Top else Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(top = if (controller != null) 10.dp else 0.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.controls_motion_control_caps), color = LiveDesign.text,
+                style = LiveType.ui(9f, FontWeight.SemiBold).copy(letterSpacing = 1.6.sp))
+            // Whatever moves the gimbal keeps its own tab, with its Stop.
+            if (controller != null) MonitorDrawerTabs(
+                tabs = listOf(stringResource(R.string.motion_phone), stringResource(R.string.motion_waypoints)),
+                selected = if (phoneTab) 0 else 1, onSelect = { controller.phoneTab = it == 0 },
+                enabled = !busy && !running, modifier = Modifier.alpha(if (busy || running) .45f else 1f),
+                testTags = listOf("motion.tab.phone", "motion.tab.waypoints"))
+        }
+        if (!phoneTab) Box(
+            Modifier
+                .size(30.dp)
+                .chromeClickable(onClick = { model.liveGimbalPanel = LiveGimbalPanel.RUN_PILL }),
+            contentAlignment = Alignment.Center,
+        ) {
+            MonitorIcon(
+                MonitorIcon.MINIMIZE,
+                contentDescription = stringResource(R.string.controls_minimize),
+                modifier = Modifier.size(16.dp),
+                tint = LiveDesign.text,
+            )
+        }
+        LivePopupCloseButton(
+            onClick = {
+                model.liveGimbalPanel = if (running) LiveGimbalPanel.RUN_PILL else LiveGimbalPanel.NONE
+            },
+            size = 30.dp,
+            modifier = Modifier.testTag("motion.close"),
+        )
+    }
+}
+
+@Composable
+private fun ColumnScope.MotionCardSettings(content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     val remainingThreshold = with(density) { 2.dp.roundToPx() }
@@ -611,108 +660,84 @@ private fun LiveGimbalEditor(model: GimbalChromeHost, program: GimbalProgram, ru
         derivedStateOf { scroll.canScrollForward && scroll.maxValue - scroll.value > remainingThreshold }
     }
     Column(
-        Modifier
-            .width(min(EDITOR_WIDTH_DP, maxWidthDp).dp)
-            .height(min(EDITOR_HEIGHT_DP, maxHeightDp).dp)
-            .testTag("motion.editor")
-            .monitorMaterial(MonitorMaterial.Expanded, RoundedCornerShape(16.dp)),
-    ) {
-        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp).testTag("motion.header"),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.controls_motion_control_caps), color = LiveDesign.text,
-                style = LiveType.ui(9f, FontWeight.SemiBold).copy(letterSpacing = 1.6.sp),
-                modifier = Modifier.weight(1f))
-            Box(
-                Modifier
-                    .size(30.dp)
-                    .chromeClickable(onClick = { model.liveGimbalPanel = LiveGimbalPanel.RUN_PILL }),
-                contentAlignment = Alignment.Center,
-            ) {
-                MonitorIcon(
-                    MonitorIcon.MINIMIZE,
-                    contentDescription = stringResource(R.string.controls_minimize),
-                    modifier = Modifier.size(16.dp),
-                    tint = LiveDesign.text,
-                )
-            }
-            LivePopupCloseButton(
-                onClick = {
-                    model.liveGimbalPanel = if (running) LiveGimbalPanel.RUN_PILL else LiveGimbalPanel.NONE
-                },
-                size = 30.dp,
-                modifier = Modifier.testTag("motion.close"),
-            )
+        Modifier.weight(1f, fill = false).fillMaxWidth()
+            .testTag("motion.settings")
+            .semantics { if (moreBelow) stateDescription = "More settings below" }
+            .monitorScrollFade(scroll)
+            .verticalScroll(scroll)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+}
+
+@Composable
+private fun MotionCardActions(buttons: @Composable RowScope.() -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).testTag("motion.actions"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), content = buttons)
+
+@Composable
+private fun ColumnScope.MotionWaypointsTab(model: GimbalChromeHost, program: GimbalProgram, running: Boolean) {
+    val countdown by model.gimbalMoveCountdown.collectAsState()
+    val paused by model.gimbalMovePaused.collectAsState()
+    val phase by model.phaseFlow.collectAsState()
+    val status by model.chromeStatus.collectAsState()
+    val zoomNote = model.programmedZoomUnavailableReason(status)
+    val cameraId = model.connectedCameraId
+    MotionCardSettings {
+        waypointRow(model, program, GimbalWaypointSlot.A, duration = null, floor = null, running, cameraId, phase)
+        waypointRow(model, program, GimbalWaypointSlot.B, duration = program.durationAB,
+            floor = GimbalProgram.minTravelDuration(program.a, program.b), running, cameraId, phase)
+        waypointRow(model, program, GimbalWaypointSlot.C, duration = program.durationBC,
+            floor = GimbalProgram.minTravelDuration(program.b, program.c), running, cameraId, phase)
+        if (program.b != null && program.c != null) {
+            Text(String.format(java.util.Locale.US, "Smoothness %.2f", program.smoothness),
+                color = LiveDesign.text, style = LiveType.ui(13f, FontWeight.SemiBold))
+            Slider(value = program.smoothness.toFloat(),
+                onValueChange = { model.setGimbalSmoothness(it.toDouble()) },
+                valueRange = 0f..1f, steps = 19)
         }
-        Column(
-            Modifier.weight(1f).fillMaxWidth()
-                .testTag("motion.settings")
-                .semantics { if (moreBelow) stateDescription = "More settings below" }
-                .monitorScrollFade(scroll)
-                .verticalScroll(scroll)
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                .testTag("motion.loop")
+                .toggleable(value = program.loop, enabled = !running, role = Role.Switch,
+                    onValueChange = model::setGimbalLoop)
+                .alpha(if (running) .45f else 1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (onRecordedMove != null) {
-                Chip(stringResource(R.string.recorded_move), false,
-                    Modifier.fillMaxWidth().height(44.dp).testTag("motion.recordedMove"), onClick = onRecordedMove)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.controls_loop), color = LiveDesign.text, style = LiveType.ui(13f, FontWeight.SemiBold))
+                Text(stringResource(R.string.controls_repeat_back_and_forth_until_stop), color = LiveDesign.secondary, style = LiveType.ui(9.5f))
             }
-            waypointRow(model, program, GimbalWaypointSlot.A, duration = null, floor = null, running, cameraId, phase)
-            waypointRow(model, program, GimbalWaypointSlot.B, duration = program.durationAB,
-                floor = GimbalProgram.minTravelDuration(program.a, program.b), running, cameraId, phase)
-            waypointRow(model, program, GimbalWaypointSlot.C, duration = program.durationBC,
-                floor = GimbalProgram.minTravelDuration(program.b, program.c), running, cameraId, phase)
-            if (program.b != null && program.c != null) {
-                Text(String.format(java.util.Locale.US, "Smoothness %.2f", program.smoothness),
-                    color = LiveDesign.text, style = LiveType.ui(13f, FontWeight.SemiBold))
-                Slider(value = program.smoothness.toFloat(),
-                    onValueChange = { model.setGimbalSmoothness(it.toDouble()) },
-                    valueRange = 0f..1f, steps = 19)
-            }
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                    .testTag("motion.loop")
-                    .toggleable(value = program.loop, enabled = !running, role = Role.Switch,
-                        onValueChange = model::setGimbalLoop)
-                    .alpha(if (running) .45f else 1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.controls_loop), color = LiveDesign.text, style = LiveType.ui(13f, FontWeight.SemiBold))
-                    Text(stringResource(R.string.controls_repeat_back_and_forth_until_stop), color = LiveDesign.secondary, style = LiveType.ui(9.5f))
-                }
-                MonitorSwitchGraphic(program.loop)
-            }
+            MonitorSwitchGraphic(program.loop)
         }
-        zoomNote?.let {
-            Text(it, color = LiveDesign.muted, style = LiveType.ui(10f),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("motion.zoomNote"))
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).testTag("motion.actions"),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!running) {
-                Chip(stringResource(R.string.controls_clear), selected = false, modifier = Modifier.weight(1f).height(44.dp).testTag("motion.clear")) {
-                    model.clearGimbalProgram()
-                }
-                Chip(GimbalHudCopy.RUN, selected = model.canRunProgrammedMove,
-                    modifier = Modifier.weight(1f).height(44.dp).testTag("motion.startStop"),
-                    enabled = model.canRunProgrammedMove) { model.runProgrammedMove() }
-            } else {
-                if (countdown == null) {
-                    if (paused) {
-                        Chip(stringResource(R.string.controls_restart), selected = false,
-                            modifier = Modifier.weight(1f).height(44.dp).testTag("motion.restart")) {
-                            model.restartProgrammedMove()
-                        }
-                    }
-                    Chip(if (paused) stringResource(R.string.controls_resume) else stringResource(R.string.controls_pause), selected = true,
-                        modifier = Modifier.weight(1f).height(44.dp).testTag("motion.pauseResume")) {
-                        if (paused) model.resumeProgrammedMove() else model.pauseProgrammedMove()
+    }
+    zoomNote?.let {
+        Text(it, color = LiveDesign.muted, style = LiveType.ui(10f),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("motion.zoomNote"))
+    }
+    MotionCardActions {
+        if (!running) {
+            Chip(stringResource(R.string.controls_clear), selected = false, modifier = Modifier.weight(1f).height(44.dp).testTag("motion.clear")) {
+                model.clearGimbalProgram()
+            }
+            Chip(GimbalHudCopy.RUN, selected = model.canRunProgrammedMove,
+                modifier = Modifier.weight(1f).height(44.dp).testTag("motion.startStop"),
+                enabled = model.canRunProgrammedMove) { model.runProgrammedMove() }
+        } else {
+            if (countdown == null) {
+                if (paused) {
+                    Chip(stringResource(R.string.controls_restart), selected = false,
+                        modifier = Modifier.weight(1f).height(44.dp).testTag("motion.restart")) {
+                        model.restartProgrammedMove()
                     }
                 }
-                Chip(countdown?.let { "Stop · $it" } ?: stringResource(R.string.controls_stop), selected = true,
-                    modifier = Modifier.weight(1f).height(44.dp).testTag("motion.startStop")) { model.cancelProgrammedMove() }
+                Chip(if (paused) stringResource(R.string.controls_resume) else stringResource(R.string.controls_pause), selected = true,
+                    modifier = Modifier.weight(1f).height(44.dp).testTag("motion.pauseResume")) {
+                    if (paused) model.resumeProgrammedMove() else model.pauseProgrammedMove()
+                }
             }
+            Chip(countdown?.let { "Stop · $it" } ?: stringResource(R.string.controls_stop), selected = true, stops = true,
+                modifier = Modifier.weight(1f).height(44.dp).testTag("motion.startStop")) { model.cancelProgrammedMove() }
         }
     }
 }
@@ -738,124 +763,109 @@ internal fun PhoneMotionZoomControls(controller: TeachRepeatController, safeLead
     }
 }
 
-/** What the panel says while nothing runs: the named reason, or the last plain message. */
+/** One sentence: what runs, why the last run ended or could not start, or what to do first. */
 @Composable
-private fun TeachRepeatController.idleNotice(profile: CameraLabelProfile): String? {
-    val (text, arguments) = refusal?.sentence(profile) ?: (message.takeIf { it != 0 } ?: return null) to emptyList()
-    return stringResource(text, *arguments.toTypedArray())
+private fun TeachRepeatController.statusText(profile: CameraLabelProfile): String {
+    if (!active) {
+        val (text, arguments) = refusal?.sentence(profile) ?: ((message.takeIf { it != 0 } ?: R.string.teach_help) to emptyList())
+        return stringResource(text, *arguments.toTypedArray())
+    }
+    val status = when (phase) {
+        Phase.STEERING -> stringResource(R.string.phone_control_hint)
+        Phase.TEACHING -> when {
+            seconds == 120 -> return stringResource(R.string.teach_limit)
+            awaitingSave -> stringResource(R.string.teach_awaiting_save)
+            else -> stringResource(if (includesZoom) R.string.teach_with_zoom else R.string.teach_without_zoom, seconds)
+        }
+        Phase.ARMED -> stringResource(R.string.teach_armed, startDelay)
+        Phase.COUNTDOWN -> stringResource(R.string.teach_countdown, seconds)
+        Phase.APPROACH -> stringResource(R.string.teach_approach)
+        Phase.PLAYING -> stringResource(R.string.teach_playing, seconds)
+        else -> stringResource(R.string.teach_preparing)
+    }
+    val limit = when (limitedAxis) {
+        MotionAxis.TILT -> stringResource(R.string.phone_tilt_limit)
+        MotionAxis.PAN -> stringResource(R.string.phone_pan_limit)
+        else -> return status
+    }
+    return if (phase == Phase.STEERING) limit else "$status · $limit"
 }
 
 @Composable
-private fun RecordedMoveEditor(controller: TeachRepeatController, model: GimbalChromeHost,
-    maxWidthDp: Float, maxHeightDp: Float, stopTracking: (() -> Unit)?) {
-    var wait by remember { mutableIntStateOf(0) }
+private fun ColumnScope.MotionPhoneTab(model: GimbalChromeHost, controller: TeachRepeatController, busy: Boolean,
+    stopTracking: (() -> Unit)?) {
     val phase = controller.phase
     val take = controller.saved
-    Column(
-        Modifier.width(min(EDITOR_WIDTH_DP, maxWidthDp).dp).heightIn(max = maxHeightDp.dp)
-            .testTag("motion.recordedMove.editor").monitorMaterial(MonitorMaterial.Expanded, RoundedCornerShape(16.dp))
-            .verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val blocked = !busy && stopTracking != null
+    val hasRemote = (model as? GamepadHost)?.gamepadConnected == true && GimbalGamepad.remoteId() != null
+    if (!busy && !blocked && take != null) MotionCardSettings { MotionSavedPath(controller, take, hasRemote) }
+    MotionStatusLine(
+        if (blocked) stringResource(R.string.motion_tracking_blocked) else controller.statusText(model.labelProfile),
+        warning = blocked || (!busy && controller.refusal != null), busy = busy, notice = controller.notice,
+        quiet = !busy && !blocked && controller.message == 0 && controller.refusal == null,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp))
+    MotionCardActions {
+        val button = Modifier.weight(1f).height(44.dp)
         if (controller.active) {
-            val status = when (phase) {
-                Phase.STEERING -> stringResource(R.string.phone_control_hint)
-                Phase.TEACHING -> when {
-                    controller.seconds == 120 -> stringResource(R.string.teach_limit)
-                    controller.awaitingSave -> stringResource(R.string.teach_awaiting_save)
-                    else -> stringResource(if (controller.includesZoom) R.string.teach_with_zoom
-                        else R.string.teach_without_zoom, controller.seconds)
-                }
-                Phase.ARMED -> stringResource(R.string.teach_armed, wait)
-                Phase.COUNTDOWN -> stringResource(R.string.teach_countdown, controller.seconds)
-                Phase.APPROACH -> stringResource(R.string.teach_approach)
-                Phase.PLAYING -> stringResource(R.string.teach_playing, controller.seconds)
-                else -> stringResource(R.string.teach_preparing)
+            val teaching = phase == Phase.TEACHING
+            if (phase == Phase.STEERING || (teaching && !controller.awaitingSave)) {
+                Chip(stringResource(R.string.teach_center), false, button.testTag("motion.teach.center"), onClick = controller::center)
             }
-            val limit = when (controller.limitedAxis) {
-                MotionAxis.TILT -> stringResource(R.string.phone_tilt_limit)
-                MotionAxis.PAN -> stringResource(R.string.phone_pan_limit)
-                else -> null
+            if (phase == Phase.STEERING) {
+                Chip(stringResource(R.string.motion_save_path), true, button.testTag("motion.teach.start"),
+                    onClick = controller::recordSteering)
+            } else if (teaching) {
+                Chip(stringResource(if (controller.awaitingSave) R.string.controls_save else R.string.teach_stop_save), true,
+                    button.testTag("motion.teach.save"), onClick = controller::save)
             }
-            val label = when {
-                limit == null || controller.seconds == 120 -> status
-                phase == Phase.STEERING -> limit
-                else -> "$status · $limit"
-            }
-            Text(label, color = LiveDesign.text, style = LiveType.ui(13f, FontWeight.SemiBold))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (phase == Phase.STEERING || (phase == Phase.TEACHING && !controller.awaitingSave)) {
-                    Chip(stringResource(R.string.teach_center), false, Modifier.weight(1f).height(44.dp),
-                        onClick = controller::center)
-                }
-                if (phase == Phase.STEERING) {
-                    Chip(stringResource(R.string.record_move), true, Modifier.weight(1.3f).height(44.dp),
-                        onClick = controller::recordSteering)
-                } else if (phase == Phase.TEACHING) {
-                    Chip(stringResource(if (controller.awaitingSave) R.string.controls_save else R.string.teach_stop_save),
-                        true, Modifier.weight(1.3f).height(44.dp),
-                        onClick = controller::save)
-                }
-                val stopping = phase != Phase.TEACHING
-                Chip(stringResource(if (stopping) R.string.controls_stop else R.string.controls_cancel),
-                    stopping && phase != Phase.STEERING, Modifier.weight(1f).height(44.dp), onClick = controller::cancel)
+            Chip(stringResource(if (teaching) R.string.controls_cancel else R.string.controls_stop), !teaching,
+                button.testTag("motion.teach.stop"), stops = !teaching, onClick = controller::cancel)
+        } else if (controller.switching) {
+            Chip(stringResource(R.string.controls_stop), true, button.testTag("motion.teach.stop"), stops = true,
+                onClick = controller::cancel)
+        } else if (stopTracking != null) {
+            Chip(stringResource(R.string.motion_stop_tracking), true, button.testTag("motion.teach.stopTracking")) {
+                if (model.liveGimbalPanel == LiveGimbalPanel.EDITOR &&
+                    model.connectedCameraId == controller.editorCamera) stopTracking()
             }
         } else {
+            val follow = controller.refusal?.offersFollow == true
+            if (take != null && !follow) {
+                if (hasRemote) Chip(stringResource(R.string.teach_arm), false, button.testTag("motion.teach.arm")) {
+                    controller.start(model, take, controller.startDelay, remote = true)
+                }
+                Chip(stringResource(R.string.teach_play), false, button.testTag("motion.teach.play")) {
+                    controller.start(model, take, controller.startDelay)
+                }
+            }
+            Chip(stringResource(R.string.phone_steer), !follow, button.testTag("motion.teach.steer")) {
+                controller.start(model, steer = true)
+            }
+            if (follow) Chip(stringResource(R.string.motion_switch_mode, GimbalMode.FOLLOW.label(model.labelProfile)), true,
+                button.testTag("motion.teach.follow")) { controller.switchToFollow(model) }
+        }
+    }
+}
+
+/** The saved path and when it starts. Nothing here moves the gimbal. */
+@Composable
+private fun MotionSavedPath(controller: TeachRepeatController, take: TaughtMove, hasRemote: Boolean) {
+    MonitorOptionGroup {
+        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.phone_control), color = LiveDesign.text,
-                    style = LiveType.ui(14f, FontWeight.SemiBold), modifier = Modifier.weight(1f))
-                LivePopupCloseButton(onClick = { model.liveGimbalPanel = LiveGimbalPanel.NONE }, size = 30.dp)
+                Text(stringResource(R.string.motion_saved_path), color = LiveDesign.text,
+                    style = LiveType.ui(13f, FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                Text(stringResource(if (take.changesZoom) R.string.teach_saved_zoom else R.string.teach_saved_path, take.duration),
+                    color = LiveDesign.text, style = LiveType.mono(13f), modifier = Modifier.testTag("motion.teach.saved"))
             }
-            if (stopTracking != null) {
-                Text(stringResource(R.string.motion_tracking_blocked), color = LiveDesign.text, style = LiveType.ui(13f))
-                Chip(stringResource(R.string.motion_stop_tracking), true, Modifier.fillMaxWidth().height(44.dp)) {
-                    if (model.liveGimbalPanel == LiveGimbalPanel.EDITOR &&
-                        model.connectedCameraId == controller.editorCamera) stopTracking()
-                }
-                return@Column
-            }
-            Text(stringResource(R.string.teach_help), color = LiveDesign.secondary, style = LiveType.ui(12f))
-            controller.idleNotice(model.labelProfile)?.let { text ->
-                MotionStatusLine(text, controller.refusal != null, controller.switching, controller.notice)
-            }
-            if (controller.switching) {
-                Chip(stringResource(R.string.controls_stop), true, Modifier.fillMaxWidth().height(44.dp),
-                    onClick = controller::cancel)
-                return@Column
-            }
-            if (controller.refusal?.offersFollow == true) {
-                Chip(stringResource(R.string.motion_switch_mode, GimbalMode.FOLLOW.label(model.labelProfile)), true,
-                    Modifier.fillMaxWidth().height(44.dp).testTag("motion.teach.follow")) { controller.switchToFollow(model) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip(stringResource(R.string.motion_waypoints), false, Modifier.weight(1.2f).height(44.dp), onClick = controller::closeEditor)
-                Chip(stringResource(R.string.phone_steer), true, Modifier.weight(1f).height(44.dp)) {
-                    controller.start(model, steer = true)
-                }
-                Chip(stringResource(R.string.record_move), false, Modifier.weight(1.5f).height(44.dp)) { controller.start(model) }
-            }
-            if (take != null) {
-                val hasRemote = (model as? GamepadHost)?.gamepadConnected == true && GimbalGamepad.remoteId() != null
-                Text(stringResource(if (take.changesZoom) R.string.teach_saved_zoom else R.string.teach_saved_path,
-                    take.duration), color = LiveDesign.text, style = LiveType.ui(12f))
-                Text(stringResource(R.string.teach_replaces), color = LiveDesign.secondary, style = LiveType.ui(12f))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    for (seconds in listOf(0, 3, 5, 10, 20)) {
-                        Chip(if (seconds == 0) stringResource(R.string.teach_now) else "${seconds}s",
-                            wait == seconds, Modifier.weight(1f).height(44.dp)) { wait = seconds }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip(stringResource(R.string.teach_play), true, Modifier.weight(1f).height(44.dp)) {
-                        controller.start(model, take, wait)
-                    }
-                    if (hasRemote) Chip(stringResource(R.string.teach_arm), false, Modifier.weight(1f).height(44.dp)) {
-                        controller.start(model, take, wait, remote = true)
-                    }
-                }
-                Text(stringResource(if (hasRemote) R.string.teach_remote else R.string.teach_no_remote),
-                    color = LiveDesign.secondary, style = LiveType.ui(11f))
-            }
+            Text(stringResource(R.string.motion_start_delay), color = LiveDesign.secondary, style = LiveType.ui(11f))
+            val delays = listOf(0, 3, 5, 10, 20)
+            MonitorDrawerTabs(
+                tabs = delays.map { if (it == 0) stringResource(R.string.teach_now) else "$it s" },
+                selected = delays.indexOf(controller.startDelay), onSelect = { controller.startDelay = delays[it] },
+                testTags = delays.map { "motion.teach.delay.$it" })
+            if (hasRemote) Text(stringResource(R.string.teach_remote), color = LiveDesign.secondary, style = LiveType.ui(11f))
+            Text(stringResource(R.string.teach_replaces), color = LiveDesign.secondary, style = LiveType.ui(11f))
         }
     }
 }
@@ -1000,22 +1010,28 @@ private fun Chip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     compact: Boolean = false,
+    stops: Boolean = false,
     onClick: () -> Unit,
 ) {
     Box(
         modifier
+            .alpha(if (enabled) 1f else .45f)
             .background(
-                if (selected) LiveDesign.accent else LiveDesign.glassBright,
+                if (stops) MonitorPalette.recording else if (selected) LiveDesign.accent else LiveDesign.glassBright,
                 RoundedCornerShape(50),
             )
             .chromeClickable(enabled = enabled, onClick = onClick)
             .padding(vertical = if (compact) 7.dp else 8.dp, horizontal = if (compact) 12.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
+        val size = if (compact) 12f else 13f
         Text(
             title,
-            color = if (selected) LiveDesign.background else LiveDesign.text,
-            style = LiveType.ui(if (compact) 12f else 13f, FontWeight.SemiBold),
+            color = if (selected && !stops) LiveDesign.background else LiveDesign.text,
+            style = LiveType.ui(size, FontWeight.SemiBold),
+            maxLines = 1, softWrap = false,
+            autoSize = TextAutoSize.StepBased(8.sp, size.sp, .5.sp),
+            modifier = Modifier.padding(horizontal = 6.dp),
         )
     }
 }

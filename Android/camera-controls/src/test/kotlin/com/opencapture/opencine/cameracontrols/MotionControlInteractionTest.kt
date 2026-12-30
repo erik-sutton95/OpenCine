@@ -126,15 +126,15 @@ class MotionControlInteractionTest {
     }
 
     @Test
-    fun landscapePhoneControlClearsTheRecordingTimerAndKeepsPlaybackOnScreen() {
+    fun landscapeMotionCardClearsTheRecordingTimerWhenThePhoneCanSteer() {
         val layout = LiveMonitorLayout.fieldMonitor(914f, 411f, 32f, 0f, 0f, 0f, showsBottomBars = true)
         val bounds = MonitorRect(32f, 8f, 874f, 395f)
         val zoom = layout.gimbalCluster(true).zoom
-        val editor = layout.motionEditorFrame(bounds, zoom, recordedMove = true)
+        val editor = layout.motionEditorFrame(bounds, zoom, belowTimer = true)
         assertTrue(editor.minY >= layout.topDeck.maxY + 8f)
         assertTrue(editor.maxY <= bounds.maxY)
         assertEquals(motionEditorDefaultFrame(bounds, zoom, portrait = false),
-            layout.motionEditorFrame(bounds, zoom, recordedMove = false))
+            layout.motionEditorFrame(bounds, zoom, belowTimer = false))
     }
 
     @Test

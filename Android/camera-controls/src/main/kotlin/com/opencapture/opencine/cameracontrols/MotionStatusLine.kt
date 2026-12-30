@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +30,8 @@ import com.opencapture.opencine.appkit.LocalOperatorHaptics
 /** The motion panel's one status line. Every notice lights up once, with a light tap, so the same
  * message after another tap still reads as an answer. */
 @Composable
-internal fun MotionStatusLine(text: String, warning: Boolean, busy: Boolean, notice: Int, modifier: Modifier = Modifier) {
+internal fun MotionStatusLine(text: String, warning: Boolean, busy: Boolean, notice: Int, quiet: Boolean = false,
+    modifier: Modifier = Modifier) {
     val haptics = LocalOperatorHaptics.current
     val light = remember { Animatable(0f) }
     var shown by remember { mutableIntStateOf(notice) }
@@ -44,11 +46,13 @@ internal fun MotionStatusLine(text: String, warning: Boolean, busy: Boolean, not
     Row(
         modifier.testTag("motion.teach.status")
             .background(LiveDesign.aeLock.copy(alpha = light.value), RoundedCornerShape(8.dp))
+            .heightIn(min = 32.dp)
             .padding(horizontal = 8.dp, vertical = 4.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (warning) MonitorIcon(MonitorIcon.TRIANGLE_ALERT, null, Modifier.size(14.dp), LiveDesign.aeLock)
-        Text(text, color = if (busy) LiveDesign.accent else LiveDesign.text, style = LiveType.ui(13f, FontWeight.SemiBold))
+        Text(text, color = if (busy) LiveDesign.accent else if (quiet) LiveDesign.secondary else LiveDesign.text,
+            style = LiveType.ui(12f, FontWeight.SemiBold))
     }
 }

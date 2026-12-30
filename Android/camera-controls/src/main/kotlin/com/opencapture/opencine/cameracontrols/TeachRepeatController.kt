@@ -97,6 +97,10 @@ class TeachRepeatController(
         private set
     internal var message by mutableIntStateOf(0)
         private set
+    /** The card's selected tab. It stays while the app runs, so the card reopens where it was. */
+    internal var phoneTab by mutableStateOf(false)
+    /** Seconds between Play path, or the armed click, and the approach. */
+    internal var startDelay by mutableIntStateOf(0)
     /** Why the last start or run ended, when it has a name. It replaces [message]. */
     internal var refusal by mutableStateOf<MotionRefusal?>(null)
         private set
