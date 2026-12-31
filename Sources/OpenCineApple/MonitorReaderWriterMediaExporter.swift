@@ -62,15 +62,30 @@
                 if truncated {
                     trace("source mdat extends past EOF; exporting readable media only")
                 }
-                let passthrough =
-                    cube == nil
-                    && !truncated
-                    && canPassthroughCopy(
-                        sourceURL: sourceURL, outputURL: outputURL, format: format)
-                if passthrough {
+                // Without a look the clip keeps the camera's own picture and sound, never encoded.
+                let asShot = cube == nil && !truncated && Self.isMovie(sourceURL)
+                var outputURL = outputURL
+                var copied = false
+                if asShot,
+                    canPassthroughCopy(sourceURL: sourceURL, outputURL: outputURL, format: format)
+                {
                     trace("export path=passthrough-copy")
                     try FileManager.default.copyItem(at: sourceURL, to: outputURL)
+                    copied = true
                     progress(0.9)
+                } else if asShot {
+                    trace("export path=rewrap")
+                    if try await !rewrap(
+                        sourceURL: sourceURL, outputURL: outputURL, format: format,
+                        progress: progress)
+                    {
+                        trace("\(format.rawValue) cannot hold this clip; delivering the original")
+                        outputURL = outputURL.deletingPathExtension()
+                            .appendingPathExtension(sourceURL.pathExtension)
+                        try FileManager.default.copyItem(at: sourceURL, to: outputURL)
+                        copied = true
+                    }
+                    progress(0.95)
                 } else {
                     trace("export path=reader-writer")
                     do {
@@ -89,7 +104,7 @@
                     throw ExportError.failed("export file is incomplete")
                 }
 
-                if !passthrough {
+                if !copied {
                     await MonitorMovieTimecode.copySourceTimecodeTrack(
                         from: sourceURL, to: outputURL, as: format.avFileType,
                         diagnostics: { diagnostic in
@@ -115,15 +130,85 @@
                 return ExportResult(videoURL: outputURL, metadataURL: metadataURL)
             }
 
+            private static func isMovie(_ url: URL) -> Bool {
+                MonitorMediaShareStaging.videoExtensions.contains(url.pathExtension.lowercased())
+            }
+
+            /// A destination that keeps the clip's own extension asks for the clip itself, whatever
+            /// the format preset says.
             private func canPassthroughCopy(
                 sourceURL: URL, outputURL: URL, format: Format
             ) -> Bool {
                 let sourceExt = sourceURL.pathExtension.lowercased()
                 let targetExt = format.rawValue
-                guard sourceExt == targetExt || (sourceExt == "m4v" && targetExt == "mp4") else {
+                return sourceExt == outputURL.pathExtension.lowercased() || sourceExt == targetExt
+                    || (sourceExt == "m4v" && targetExt == "mp4")
+            }
+
+            /// The clip's own streams in another container. False, with nothing left behind, when
+            /// that container cannot hold all of them (MP4 takes no ProRes).
+            private func rewrap(
+                sourceURL: URL, outputURL: URL, format: Format,
+                progress: @escaping @Sendable (Double) -> Void
+            ) async throws -> Bool {
+                do {
+                    let source = AVURLAsset(
+                        url: sourceURL,
+                        options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+                    guard
+                        let session = AVAssetExportSession(
+                            asset: try await audioVisualExportAsset(from: source),
+                            presetName: AVAssetExportPresetPassthrough)
+                    else { return false }
+                    session.metadata = try await source.load(.metadata)
+                    try await run(session, to: outputURL, as: format.avFileType, progress: progress)
+                    let made = AVURLAsset(url: outputURL)
+                    for type in [AVMediaType.video, .audio] {
+                        let kept = try await made.loadTracks(withMediaType: type).count
+                        guard try await source.loadTracks(withMediaType: type).count == kept else {
+                            throw ExportError.failed("a stream was left out")
+                        }
+                    }
+                    return true
+                } catch {
+                    try? FileManager.default.removeItem(at: outputURL)
+                    try Task.checkCancellation()
+                    trace("rewrap failed \(describe(error))")
                     return false
                 }
-                return sourceURL.standardizedFileURL != outputURL.standardizedFileURL
+            }
+
+            private func run(
+                _ session: AVAssetExportSession, to url: URL, as type: AVFileType,
+                progress: @escaping @Sendable (Double) -> Void
+            ) async throws {
+                nonisolated(unsafe) let session = session
+                let ticks = Task {
+                    while !Task.isCancelled {
+                        progress(MonitorMediaExporter.mappedExportProgress(session.progress))
+                        try? await Task.sleep(for: .milliseconds(180))
+                    }
+                }
+                defer { ticks.cancel() }
+                if #available(iOS 18, macOS 15, *) {
+                    try await session.export(to: url, as: type)
+                } else {
+                    session.outputURL = url
+                    session.outputFileType = type
+                    try await withTaskCancellationHandler {
+                        try await withCheckedThrowingContinuation {
+                            (done: CheckedContinuation<Void, Error>) in
+                            session.exportAsynchronously {
+                                done.resume(
+                                    with: session.status == .completed
+                                        ? .success(())
+                                        : .failure(session.error ?? ExportError.failed("export")))
+                            }
+                        }
+                    } onCancel: {
+                        session.cancelExport()
+                    }
+                }
             }
 
             /// Video+audio composition of `asset`, dropping `tmcd` and other data tracks.
