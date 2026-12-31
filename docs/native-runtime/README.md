@@ -276,6 +276,9 @@ whose readable media may end before their declared duration. It keeps native cod
 the preferred transform, caller-prepared cubes, separate video/audio readers and atomic metadata
 sidecars. A source with no decoded video is refused as `.failed`, whether its reader stops at a
 missing sample or at undecodable data; a byte fraction alone does not establish readability.
+A complete movie exported without a cube is never encoded: it leaves as the source file when the
+output keeps its extension, otherwise as its own streams in the requested container, or as the
+source file again when that container cannot hold them (the result then carries its extension).
 `MonitorMovieFile` supplies container facts and progress-duration scaling, and
 `MonitorMovieTimecode` copies existing timecode as a best-effort post-export operation. A partial
 source skips timecode embedding. Apps retain destination storage, cube sampling and metadata policy.
