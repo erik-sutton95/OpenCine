@@ -295,6 +295,59 @@ private struct GalleryGrouping: MonitorMediaProjectionPolicy {
         gallery.retainSelection(admitted: window)
         #expect(library.selectedIDs == [.init("C")])
     }
+    /// The camera is connected but does not hand out its files on this network: only clips that
+    /// play from this device are listed (an original or a proxy, never a partial download), and the
+    /// tabs, player, selection and Share all follow that list. Same cases in Kotlin.
+    @Test func aCameraThatKeepsItsFilesListsOnlyClipsThatPlayFromThisDevice() throws {
+        guard #available(macOS 14, *) else { return }
+        let (root, library, gallery) = try fixture(ids: ["A", "B", "C", "D"])
+        defer { gallery.retire(); library.close(); try? FileManager.default.removeItem(at: root) }
+        let old = try #require(library.record(.init("B")))
+        let proxied = MonitorMediaRecord(asset: MediaAsset(id: old.asset.id, filename: old.asset.filename, kind: .video,
+            representations: old.asset.representations + [.init(id: .init("B-proxy"), role: .proxy)], deletable: true),
+            payload: old.payload, address: .init(thumbnail: nil,
+                representations: [.init("B-original"): "B.mov", .init("B-proxy"): "B.lrf"], favoriteKey: "B"), facts: old.facts)
+        try library.applyLocalRecords(.init(resetLibrary: false, upserts: [proxied]), token: library.actionToken)
+        try library.cache.directory.write(Data([1, 2]), at: "A.mov")
+        try library.cache.directory.write(Data([1]), at: "B.lrf")
+        try library.cache.directory.write(Data([1]), at: "D.mov")
+        library.refreshLocalCache()
+        library.toggleFavorite(.init("A")); library.toggleFavorite(.init("C"))
+        let connected = MonitorMediaGalleryOperations<String>(download: { _ in }, delete: { _ in },
+            access: { record in .init(share: library.entries[record.asset.id]?.originalURL != nil) })
+
+        // Not asked yet: every clip stays.
+        library.visibility = .gallery(sourceAvailable: true, holdsFiles: false)
+        #expect(gallery.snapshot().records.map(\.payload) == ["D", "C", "B", "A"])
+        #expect(library.hiddenCount() == 0)
+        library.select([.init("A"), .init("C")])
+
+        library.visibility = .gallery(sourceAvailable: true, holdsFiles: true)
+        let held = gallery.snapshot()
+        gallery.retainSelection(admitted: held)
+        #expect(held.records.map(\.payload) == ["B", "A"])
+        #expect(library.selectedIDs == [.init("A")] && library.selecting)
+        #expect(gallery.shareSelection(admitted: held, operations: connected)?.map(\.payload) == ["A"])
+        #expect(MonitorMediaCategoryFilter.allCases.map { library.records(in: $0).count } == [2, 2, 0, 1])
+        #expect(MonitorMediaCategoryFilter.allCases.map { library.hiddenCount(in: $0) } == [2, 2, 0, 1])
+        gallery.selectAll(admitted: held)
+        #expect(library.selectedIDs == [.init("A"), .init("B")])
+        #expect(gallery.shareSelection(admitted: held, operations: connected) == nil, "A proxy plays but is not the original")
+        library.clearSelection()
+        #expect(gallery.open(.init("C"), admitted: held, operations: connected, sourceAvailable: true) == nil)
+        let opened = gallery.open(.init("B"), admitted: held, operations: connected, sourceAvailable: true)
+        #expect(opened?.playlist.map(\.payload) == ["B", "A"], "Next and previous stay on this device")
+
+        // Only hidden clips were selected: selection mode ends with them.
+        library.visibility = .gallery(sourceAvailable: true, holdsFiles: false)
+        #expect(gallery.snapshot().records.map(\.payload) == ["D", "C", "B", "A"])
+        library.select([.init("C")])
+        library.visibility = .gallery(sourceAvailable: true, holdsFiles: true)
+        gallery.retainSelection(admitted: gallery.snapshot())
+        #expect(!library.selecting && library.selectedIDs.isEmpty)
+        library.visibility = .gallery(sourceAvailable: false, holdsFiles: false)
+        #expect(gallery.snapshot().records.map(\.payload) == ["B", "A"], "Offline is unchanged")
+    }
     @Test func heldPopupDismissalCannotCloseReplacementFilterDateOrConfirmation() throws {
         guard #available(macOS 14, *) else { return }
         let (root, library, gallery) = try fixture()

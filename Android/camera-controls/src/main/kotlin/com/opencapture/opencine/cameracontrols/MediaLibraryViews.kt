@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.opencapture.monitorui.MonitorIcon
@@ -234,14 +235,27 @@ internal fun MediaSourceNoticeRow(notice: MonitorMediaSourceNotice) {
 }
 
 @Composable
-private fun MediaSourceNoticeAction(notice: MonitorMediaSourceNotice) {
+private fun MediaSourceNoticeAction(notice: MonitorMediaSourceNotice, size: TextUnit = 11.5.sp) {
     val title = notice.actionTitle ?: return
     val action = notice.action ?: return
     val haptics = LocalOperatorHaptics.current
     Text(title, Modifier.testTag("monitor.media.notice.action")
         .clickable(role = Role.Button) { haptics.selection(); action() }.padding(vertical = 12.dp),
-        color = LiveDesign.accent, fontSize = 11.5.sp, maxLines = 1,
+        color = LiveDesign.accent, fontSize = size, maxLines = 1,
         fontFamily = MonitorTypography.fontFamily, fontWeight = FontWeight.SemiBold)
+}
+
+/** Every clip of this tab is on a camera that keeps its files here: where they are, and the way there. */
+@Composable
+internal fun MediaHeldState(category: MediaLibraryTab, hidden: Int, notice: MonitorMediaSourceNotice) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        MonitorIcon(MonitorIcon.WIFI_OFF, null, Modifier.size(40.dp), LiveDesign.faint)
+        Text(MediaLibraryCopy.filesHeldEmptyTitle(category), color = LiveDesign.muted,
+            style = LiveType.ui(15f, FontWeight.Medium), modifier = Modifier.padding(top = 12.dp))
+        Text(MediaLibraryCopy.filesHeldEmpty(hidden), color = LiveDesign.faint, style = LiveType.ui(12f),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp).testTag("monitor.media.held"))
+        MediaSourceNoticeAction(notice, 13.sp)
+    }
 }
 
 @Composable

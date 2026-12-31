@@ -738,6 +738,7 @@ func MonitorMediaLibraryModel.dispose()<Payload where Payload : Swift.Sendable> 
 func MonitorMediaLibraryModel.ensureHostThumbnail(_: MonitorMediaLibraryIOAuthority, at: Swift.String, read: () async throws -> Foundation.Data)<Payload where Payload : Swift.Sendable> async throws -> ()
 func MonitorMediaLibraryModel.ensureThumbnail(_: OpenCineMedia.MediaAssetID)<Payload where Payload : Swift.Sendable> -> ()
 func MonitorMediaLibraryModel.ensureThumbnailAndWait(_: OpenCineMedia.MediaAssetID)<Payload where Payload : Swift.Sendable> async -> ()
+func MonitorMediaLibraryModel.hiddenCount(in: MonitorMediaCategoryFilter)<Payload where Payload : Swift.Sendable> -> Swift.Int
 func MonitorMediaLibraryModel.isCurrent(_: MonitorMediaLibraryActionToken)<Payload where Payload : Swift.Sendable> -> Swift.Bool
 func MonitorMediaLibraryModel.isLocallyFavorite(_: OpenCineMedia.MediaAssetID)<Payload where Payload : Swift.Sendable> -> Swift.Bool
 func MonitorMediaLibraryModel.readHostOriginalImage(_: MonitorMediaLibraryIOAuthority, read: () async throws -> Foundation.Data)<Payload where Payload : Swift.Sendable> async throws -> Foundation.Data?
@@ -1880,6 +1881,7 @@ static func MonitorDisplaySession.next(in: [Mode], after: Mode)<Mode where Mode 
 static func MonitorInterfaceLayout.steppedSize(_: Swift.Int) -> Swift.Int
 static func MonitorInterfaceLayoutCopy.sizeLabel(_: Swift.Int) -> Swift.String
 static func MonitorInternetPath.satisfied() -> Swift.Bool
+static func MonitorMediaLibraryVisibility.gallery(sourceAvailable: Swift.Bool, holdsFiles: Swift.Bool) -> MonitorMediaLibraryVisibility
 static func MonitorMediaOrderedDeletion.run(_: [MonitorMediaDeletionTarget<Value, Location>], selectedCount: Swift.Int, ifCurrent: () -> Swift.Bool, port: MonitorMediaDeletionPort<Value, Location>, progress: (MonitorMediaDeletionProgress) -> Swift.Void)<Value, Location where Value : Swift.Sendable, Location : Swift.Sendable> -> Swift.Int
 static func MonitorPlaybackRemovalAdmission.accepts(removed: OpenCineMedia.MediaAssetID?, captured: OpenCineMedia.MediaAssetID, token: OpenCineMedia.MonitorPlaybackItemToken, current: OpenCineMedia.MonitorPlaybackItemToken, active: OpenCineMedia.MediaAssetID?, closed: Swift.Bool, sameComposition: Swift.Bool, sameGallery: Swift.Bool, sameContent: Swift.Bool) -> Swift.Bool
 static func MonitorRemoteShutterPolicy.anchor(forCurrentVolume: Swift.Float) -> Swift.Float

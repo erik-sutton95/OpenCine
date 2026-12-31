@@ -88,6 +88,11 @@ class MonitorMediaSourceNotice(
     val message: String,
     val actionTitle: String? = null,
     val action: (() -> Unit)? = null,
+    /**
+     * The source keeps its files on this network: while the notice stands, the gallery lists only
+     * clips that play from this device ([com.opencapture.opencine.appkit.MonitorMediaLibraryVisibility.gallery]).
+     */
+    val holdsFiles: Boolean = false,
 )
 
 /** Operator-facing media-browser copy. Never name a sister app. */
@@ -136,11 +141,18 @@ object MediaLibraryCopy {
             else -> EMPTY_TITLE
         }
     /**
-     * The page's standing notice while the camera does not hand out its files on this connection
+     * The page's standing notice while the camera does not hand out its files on this connection and
+     * the gallery lists only what plays from this phone; [hidden] clips are left out
      * (Swift `MonitorMediaGalleryCopy.filesHeldNotice`).
      */
-    const val FILES_HELD_NOTICE = "Clips play, download and share on the camera’s own Wi-Fi. " +
-        "You can still browse here and open clips already on this phone."
+    fun filesHeldNotice(hidden: Int): String = "Only clips on this phone are shown. " +
+        if (hidden > 0) filesOnCamera("$hidden more", one = hidden == 1) else "New clips open on the camera’s own Wi-Fi."
+    /** The heading and line of a tab whose clips are all on the camera meanwhile. */
+    fun filesHeldEmptyTitle(category: MediaLibraryTab): String =
+        "No ${if (category == MediaLibraryTab.ALL) "clips" else category.name.lowercase()} on this phone"
+    fun filesHeldEmpty(hidden: Int): String = filesOnCamera("$hidden", one = hidden == 1)
+    private fun filesOnCamera(count: String, one: Boolean): String =
+        "$count ${if (one) "is on the camera and opens" else "are on the camera and open"} on its own Wi-Fi."
     /** The same reason, given at once when the operator taps a clip that is only on the camera. */
     const val FILES_HELD_CLIP = "This clip is still on the camera. It plays on the camera’s own Wi-Fi."
     const val USE_CAMERA_WIFI = "Use Camera Wi-Fi"

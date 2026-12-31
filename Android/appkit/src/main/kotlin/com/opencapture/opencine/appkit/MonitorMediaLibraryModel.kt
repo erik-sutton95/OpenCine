@@ -46,7 +46,17 @@ public enum class MonitorMediaCatalogPersistence {
 /** A fresh refresh base is unpublished until an actual source page is admitted. */
 public enum class MonitorMediaCatalogBase { RETAIN_OBSERVED, FRESH_LISTING }
 public enum class MonitorMediaCacheScanning { IMMEDIATE, BACKGROUND }
-public enum class MonitorMediaLibraryVisibility { SOURCE_AVAILABILITY, ALL_RECORDS, CACHED_ONLY }
+public enum class MonitorMediaLibraryVisibility {
+    SOURCE_AVAILABILITY, ALL_RECORDS, CACHED_ONLY;
+
+    public companion object {
+        /** A camera gallery's rule: every listed clip while the source is connected, and only clips
+         * that play from this device while it is away or keeps its files on this network
+         * ([holdsFiles] stays false until the source has answered). */
+        public fun gallery(sourceAvailable: Boolean, holdsFiles: Boolean): MonitorMediaLibraryVisibility =
+            if (sourceAvailable && !holdsFiles) ALL_RECORDS else CACHED_ONLY
+    }
+}
 public enum class MonitorMediaSort { NEWEST, OLDEST, NAME, RATING }
 public interface MonitorMediaFavoritesStore {
     public fun favorites(): Set<String>
@@ -240,16 +250,21 @@ public class MonitorMediaLibraryModel<P>(
     public fun records(category: MonitorMediaCategoryFilter): List<MonitorMediaRecord<P>> {
         val state = state.value; val offline = usesEntries(state)
         categoryMemo[category]?.let { if (it.reusable(state, offline) { true }) return it.value }
-        val records = libraryRecords.filter {
-            when (category) {
-                MonitorMediaCategoryFilter.ALL -> true
-                MonitorMediaCategoryFilter.VIDEOS -> (it.facts.presentationKind ?: it.asset.kind) == MediaAssetKind.VIDEO
-                MonitorMediaCategoryFilter.PHOTOS -> (it.facts.presentationKind ?: it.asset.kind) == MediaAssetKind.PHOTO
-                MonitorMediaCategoryFilter.FAVORITES -> it.favorite
-            }
-        }
+        val records = libraryRecords.filter { matches(it, category) }
         categoryMemo[category] = Derived(state, offline, records)
         return records
+    }
+    private fun matches(record: MonitorMediaRecord<P>, category: MonitorMediaCategoryFilter): Boolean = when (category) {
+        MonitorMediaCategoryFilter.ALL -> true
+        MonitorMediaCategoryFilter.VIDEOS -> (record.facts.presentationKind ?: record.asset.kind) == MediaAssetKind.VIDEO
+        MonitorMediaCategoryFilter.PHOTOS -> (record.facts.presentationKind ?: record.asset.kind) == MediaAssetKind.PHOTO
+        MonitorMediaCategoryFilter.FAVORITES -> record.favorite
+    }
+    /** Listed clips of [category] that the current visibility leaves out. */
+    public fun hiddenCount(category: MonitorMediaCategoryFilter = MonitorMediaCategoryFilter.ALL): Int {
+        val all = state.value.records
+        if (libraryRecords.size == all.size) return 0
+        return (if (category == MonitorMediaCategoryFilter.ALL) all.size else all.count { matches(it, category) }) - records(category).size
     }
     public val displayedRecords: List<MonitorMediaRecord<P>> get() {
         val state = state.value; val offline = usesEntries(state)

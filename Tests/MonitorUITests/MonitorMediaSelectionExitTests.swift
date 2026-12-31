@@ -85,6 +85,57 @@
                 await fixture.snapshot(device.name)
             }
         }
+
+        /// The share page over the gallery: nothing under it can be reached, and everything returns
+        /// with the selection as it was. XCUITest cannot tell, it lists hidden elements too.
+        func testASharePageLeavesNothingOfTheGalleryInReach() async throws {
+            let fixture = try SelectionFixture(size: Self.sizes[1].size, safe: Self.sizes[1].safe)
+            defer { fixture.close() }
+            fixture.library.select([MediaAssetID("SIMULATED-02")])
+            _ = try await fixture.element(Copy.exitIdentifier)
+            fixture.cover(true)
+            let covered = await fixture.wait { fixture.identifiers == ["SIMULATED.share"] }
+            XCTAssertTrue(covered, "Still in reach: \(fixture.identifiers)")
+            fixture.cover(false)
+            let back = await fixture.wait {
+                fixture.identifiers.contains(Copy.exitIdentifier) && fixture.labels.contains("1 selected")
+            }
+            XCTAssertTrue(back, "The gallery returns; saw \(fixture.identifiers)")
+        }
+
+        /// A connected camera keeps its files on this network: the page lists what plays on this
+        /// device and says so once with the way out, a hidden clip leaves the selection, and every
+        /// clip is listed again when the notice goes. A window without a scene builds no scroll
+        /// content, so the list is read from the library and the empty page is proven in the app.
+        func testACameraThatKeepsItsFilesListsOnlyClipsOnThisDeviceAndOffersTheWayOut() async throws {
+            for cached in [2, 0] {
+                let fixture = try SelectionFixture(size: Self.sizes[1].size, safe: Self.sizes[1].safe, cached: cached)
+                defer { fixture.close() }
+                fixture.library.select([MediaAssetID("SIMULATED-08"), MediaAssetID("SIMULATED-01")])
+                _ = try await fixture.element(label: "2 selected")
+                XCTAssertEqual(fixture.library.hiddenCount(), 0)
+                var left = false
+                fixture.show(
+                    .init(message: "SIMULATED", actionTitle: "Use Camera Wi-Fi", holdsFiles: true) { left = true })
+                let hidden = await fixture.wait { fixture.library.hiddenCount() == 8 - cached }
+                XCTAssertTrue(hidden, "Only clips on this device stay listed")
+                let settled = await fixture.wait { fixture.library.selecting == (cached > 0) }
+                XCTAssertTrue(settled, "Selection ends when nothing selected is listed any more")
+                XCTAssertEqual(fixture.library.selectedIDs, cached == 0 ? [] : [MediaAssetID("SIMULATED-01")])
+                if cached == 0 {
+                    XCTAssertFalse(fixture.identifiers.contains("monitor.media.notice"), "The empty page says it")
+                } else {
+                    let action = try await fixture.element("monitor.media.notice.action")
+                    XCTAssertTrue(action.accessibilityActivate())
+                    XCTAssertTrue(left)
+                }
+                fixture.show(nil)
+                let back = await fixture.wait {
+                    fixture.library.hiddenCount() == 0 && !fixture.identifiers.contains("monitor.media.notice")
+                }
+                XCTAssertTrue(back, "Every clip returns by itself")
+            }
+        }
     }
 
     @MainActor private final class SelectionCodec: MonitorMediaCatalogCodec {
@@ -110,12 +161,19 @@
         let library: MonitorMediaLibraryModel<String>
         let window: UIWindow
         let host: UIViewController
+        /// The same page with another standing notice.
+        let show: (MonitorMediaSourceNotice?) -> Void
+        /// The same page under a share page, or without one.
+        let cover: (Bool) -> Void
 
-        init(size: CGSize, safe: EdgeInsets) throws {
+        init(size: CGSize, safe: EdgeInsets, cached: Int = 0) throws {
             root = FileManager.default.temporaryDirectory.appendingPathComponent(
                 "SIMULATED.selection." + UUID().uuidString)
             let directory = MonitorMediaCacheDirectory(root: root)
             try directory.write(Data([1]), at: "index.json")
+            for index in 1..<(cached + 1) {
+                try directory.write(Data([1]), at: String(format: "SIMULATED-%02d.MOV", index))
+            }
             let records = (1...8).map { index in
                 let id = String(format: "SIMULATED-%02d", index)
                 return MonitorMediaRecord<String>(
@@ -129,28 +187,38 @@
                         favoriteKey: id),
                     facts: .init(format: "4K", dateKey: "20261029", orderKey: id))
             }
-            library = MonitorMediaLibraryModel(
+            let library = MonitorMediaLibraryModel(
                 cache: .init(
                     directory: directory, codec: SelectionCodec(records), eligibility: .exactSize,
                     catalogAddress: "index.json", preservedMetadata: ["index.json"]),
                 favorites: SelectionFavorites())
             library.visibility = .allRecords
             library.begin()
-            let screen = MonitorOperatorCatalogScreen(
-                library: library, brand: "SIMULATED", safeArea: safe, sourceAvailable: true,
-                operations: .init(download: { _ in }, delete: { _ in }),
-                facts: { _ in
-                    .init(
-                        resolution: "3840x2160", byteCount: nil, durationSeconds: 12,
-                        dateKey: nil, colorLabel: nil)
-                }, begin: {}, refresh: {}, close: {}, open: { _ in }, share: { _, _ in },
-                thumbnail: { thumbnail in
-                    let hue = Double(abs(thumbnail.record.asset.id.rawValue.hashValue) % 360) / 360
-                    LinearGradient(
-                        colors: [Color(hue: hue, saturation: 0.35, brightness: 0.45), .black],
-                        startPoint: .topLeading, endPoint: .bottomTrailing)
-                })
-            host = UIHostingController(rootView: screen)
+            self.library = library
+            func screen(_ notice: MonitorMediaSourceNotice?, covered: Bool = false) -> some View {
+                MonitorOperatorCatalogScreen(
+                    library: library, brand: "SIMULATED", safeArea: safe, sourceAvailable: true,
+                    operations: .init(download: { _ in }, delete: { _ in }),
+                    facts: { _ in
+                        .init(
+                            resolution: "3840x2160", byteCount: nil, durationSeconds: 12,
+                            dateKey: nil, colorLabel: nil)
+                    }, begin: {}, refresh: {}, close: {}, open: { _ in }, share: { _, _ in }, notice: notice,
+                    thumbnail: { thumbnail in
+                        let hue = Double(abs(thumbnail.record.asset.id.rawValue.hashValue) % 360) / 360
+                        LinearGradient(
+                            colors: [Color(hue: hue, saturation: 0.35, brightness: 0.45), .black],
+                            startPoint: .topLeading, endPoint: .bottomTrailing)
+                    })
+                .coveredBySharePopup(covered)
+                .overlay {
+                    if covered { Button("SIMULATED share") {}.accessibilityIdentifier("SIMULATED.share") }
+                }
+            }
+            let hosting = UIHostingController(rootView: screen(nil))
+            show = { hosting.rootView = screen($0) }
+            cover = { hosting.rootView = screen(nil, covered: $0) }
+            host = hosting
             window = UIWindow(frame: CGRect(origin: .zero, size: size))
             window.rootViewController = host
             window.makeKeyAndVisible()

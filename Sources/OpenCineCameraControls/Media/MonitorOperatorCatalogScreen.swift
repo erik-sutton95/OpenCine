@@ -40,8 +40,12 @@ public struct MonitorMediaGalleryFileFacts {
     public let message: String
     public let actionTitle: String?
     public let action: (@MainActor () -> Void)?
-    public init(message: String, actionTitle: String? = nil, action: (@MainActor () -> Void)? = nil) {
-        self.message = message; self.actionTitle = actionTitle; self.action = action
+    /// The source keeps its files on this network: while the notice stands, the gallery lists only
+    /// clips that play from this device.
+    public let holdsFiles: Bool
+    public init(message: String, actionTitle: String? = nil, holdsFiles: Bool = false,
+        action: (@MainActor () -> Void)? = nil) {
+        self.message = message; self.actionTitle = actionTitle; self.holdsFiles = holdsFiles; self.action = action
     }
 }
 
@@ -151,6 +155,8 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
         let snapshot = gallery.snapshot(projection: presentation?.projection)
         let deleteID = gallery.deleteRequestID
         let dateID = gallery.pickingDate?.id
+        let heldEmpty = holdsFiles && library.records(in: library.category).isEmpty
+            && library.hiddenCount(in: library.category) > 0
         GeometryReader { proxy in
             ZStack(alignment: .topLeading) {
                 MonitorTheme.canvas
@@ -168,7 +174,7 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
                     layout: presentation?.layout ?? library.layout,
                     thumbnailSize: presentation?.thumbnailSize ?? library.thumbnailSize,
                     sortTitle: presentation?.sortTitle ?? library.sort.rawValue.capitalized,
-                    status: presentation?.status ?? (sourceAvailable ? localized("Camera + local cache") : localized("Available on this phone")),
+                    status: presentation?.status ?? (sourceAvailable && !holdsFiles ? localized("Camera + local cache") : localized("Available on this phone")),
                     selectedIDs: Set(library.selectedIDs.map(\.rawValue)), selecting: library.selecting,
                     refreshing: library.fetching, canRefresh: sourceAvailable,
                     tablet: FieldMonitorLayout.isLargeScreen(width: proxy.size.width, height: proxy.size.height),
@@ -182,7 +188,7 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
                                 duration: { gallery.duration($0, for: record.asset.id, admitted: snapshot) }))
                                 .onAppear { library.ensureThumbnail(record.asset.id) }
                         }
-                    }, empty: { empty }, filters: {
+                    }, empty: { if heldEmpty { filesHeldEmpty } else { empty } }, filters: {
                         MonitorCatalogFilterButton(activeCount: presentation?.activeFilterCount ?? library.activeFilterCount, open: gallery.filterPopupPresented) {
                             if gallery.isCurrent(snapshot) { gallery.filterPopupPresented.toggle() }
                         }
@@ -195,7 +201,8 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
                             }
                         }
                     }, accessory: {
-                        if let sourceNotice { MonitorOperatorSourceNoticeRow(notice: sourceNotice) }
+                        // The empty page says the same, with the same way out.
+                        if let sourceNotice, !heldEmpty { MonitorOperatorSourceNoticeRow(notice: sourceNotice) }
                         MonitorOperatorCachingHeader(records: snapshot.records, hidden: library.selecting,
                             active: cachingActive, facts: facts, rates: library.transferRates)
                     })
@@ -222,7 +229,13 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
         .onChange(of: presentation?.projection.displayIDs, initial: true) { _, _ in
             if presentation?.retainsVisibleSelection == true { gallery.retainSelection(admitted: snapshot) }
         }
-        .onChange(of: sourceAvailable, initial: true) { _, live in if managesVisibility { library.visibility = live ? .allRecords : .cachedOnly } }
+        .onChange(of: MonitorMediaLibraryVisibility.gallery(sourceAvailable: sourceAvailable, holdsFiles: holdsFiles), initial: true) { _, value in
+            if managesVisibility { library.visibility = value }
+        }
+        // Clips that leave the page leave the selection; a projection prunes its own above.
+        .onChange(of: library.visibility) { _, _ in
+            if presentation == nil { gallery.retainSelection(admitted: gallery.snapshot()) }
+        }
         .confirmationDialog(gallery.deletionMessage ?? localized("Delete \(gallery.deleteCount) items from the camera?"),
             isPresented: Binding(get: { gallery.confirmationPresented }, set: { if !$0 { gallery.cancelDelete(admitted: deleteID) } }),
             titleVisibility: .visible) {
@@ -386,6 +399,22 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
         default: String(localized: "\(library.fetchedCount) clips found so far", bundle: .module)
         }
     }
+    private var holdsFiles: Bool { sourceAvailable && presentation == nil && sourceNotice?.holdsFiles == true }
+    /// Every clip of this tab is on a camera that keeps its files here: where they are, and the way there.
+    private var filesHeldEmpty: some View {
+        let device = HostDevice.current
+        return VStack(spacing: 12) {
+            MonitorIcon.wifiOff.frame(width: 40, height: 40).foregroundStyle(MonitorTheme.faint).accessibilityHidden(true)
+            Text(MonitorMediaGalleryCopy.filesHeldEmptyTitle(device: device.thisDevice,
+                items: library.category == .all ? "clips" : library.category.rawValue))
+                .font(MonitorTheme.font(15, weight: .medium)).foregroundStyle(MonitorTheme.muted)
+            Text(MonitorMediaGalleryCopy.filesHeldEmpty(hidden: library.hiddenCount(in: library.category), computer: device.isComputer))
+                .font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.faint)
+                .multilineTextAlignment(.center).padding(.horizontal, 24)
+                .accessibilityIdentifier("monitor.media.held")
+            if let sourceNotice { MonitorOperatorSourceNoticeAction(notice: sourceNotice, size: 13) }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
     private var emptySubtitle: String {
         let tab: String
         switch library.category {
@@ -444,14 +473,14 @@ private struct MonitorOperatorSourceNoticeRow: View {
             HStack(spacing: 10) {
                 icon
                 message.frame(minWidth: 360, idealWidth: 360, maxWidth: .infinity, alignment: .leading)
-                actionButton
+                MonitorOperatorSourceNoticeAction(notice: notice)
             }
             // On a narrow screen the action goes under the message instead of squeezing it.
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 icon.alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
                 VStack(alignment: .leading, spacing: 4) {
                     message.frame(maxWidth: .infinity, alignment: .leading)
-                    actionButton
+                    MonitorOperatorSourceNoticeAction(notice: notice)
                 }
             }
         }
@@ -467,10 +496,15 @@ private struct MonitorOperatorSourceNoticeRow: View {
             .foregroundStyle(MonitorTheme.text).fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("monitor.media.notice")
     }
-    @ViewBuilder private var actionButton: some View {
+}
+
+private struct MonitorOperatorSourceNoticeAction: View {
+    let notice: MonitorMediaSourceNotice
+    var size: CGFloat = 11.5
+    var body: some View {
         if let title = notice.actionTitle, let action = notice.action {
             Button(action: action) {
-                Text(title).font(MonitorTheme.font(11.5, weight: .semibold))
+                Text(title).font(MonitorTheme.font(size, weight: .semibold))
                     .foregroundStyle(MonitorTheme.accent).lineLimit(1).padding(.vertical, 7)
             }.buttonStyle(.monitorTapTarget).accessibilityIdentifier("monitor.media.notice.action")
         }
