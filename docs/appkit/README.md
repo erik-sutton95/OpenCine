@@ -30,6 +30,24 @@ resumes only if Voice was armed, at least one command is enabled and the same ca
 session, connection epoch and mode are still eligible. Commands remain blocked while
 Settings is open.
 
+A command acts at the first hearing that is exactly a command, not at the recognizer's final
+result. `VoiceUtteranceGate` (Swift and Kotlin twins, same cases) decides when: once per
+utterance, never while the sentence still grows, and a command heard while another one runs
+waits for that one's result. Presets change settings, so they wait for the final words.
+
+- iOS: interim results come about once a second and a phrase closes about two seconds after its
+  end. `VoicePauseDetector` finds the pause in the microphone level and the adapter closes the
+  phrase there with `SpeechAnalyzer.finalize(through:)`, but never before the first interim words:
+  closed too early, a phrase comes back as punctuation and the command is lost. In noise that
+  hides the pause, Start and Stop act when the next interim result repeats them.
+- Android: the recognizer cannot be told to close a phrase, but sends interim results while the
+  operator speaks. Start and Stop act once they stand unchanged for 0.3 s.
+
+While Voice listens, `MonitorVoiceTool.note` always has something to read at the monitor's one
+note placement: what to say now (start when idle, stop while recording, only commands that are on
+in Settings), the words as they are heard, the taken command with a check and a
+haptic, then the camera's answer.
+
 On iOS, pass the same `MonitorVoiceControl` to the `voice:` parameter of
 `MonitorRemoteShutter` or `monitorRemoteShutter`. When Voice stops or pauses, the
 Bluetooth shutter keeps its playback session while it is still enabled on the live

@@ -28,8 +28,8 @@ public final class MonitorVoiceControl {
         }
     }
 
-    public private(set) var message: String?
-    public private(set) var recognizedPhrase: String?
+    /// What to show now; `MonitorVoiceTool.note` adds what to say while nothing is heard.
+    public private(set) var note: MonitorVoiceNote?
     public private(set) var listening = false
     public var armed: Bool { session.armed }
     public let preferences: MonitorVoicePreferences
@@ -39,8 +39,9 @@ public final class MonitorVoiceControl {
     @ObservationIgnored private var speechTask: Task<Void, Never>?
     @ObservationIgnored private var commandTask: Task<Void, Never>?
     @ObservationIgnored private var phraseTask: Task<Void, Never>?
-    @ObservationIgnored private var recognitionFeedbackTask: Task<Void, Never>?
-    @ObservationIgnored private var messageFeedbackTask: Task<Void, Never>?
+    @ObservationIgnored private var noteTask: Task<Void, Never>?
+    @ObservationIgnored private var gate = VoiceUtteranceGate()
+    @ObservationIgnored private var running: VoiceCommand?
     @ObservationIgnored private var stopInput: (() -> Void)?
     private let feedbackClock: HostClock
 
@@ -66,18 +67,12 @@ public final class MonitorVoiceControl {
         let arm = VoiceCommandPermit(while: { true })
         lifetime = arm
         session.arm(target)
-        showMessage(MonitorVoiceCopy.preparingMessage)
+        show(.init(.hint, MonitorVoiceCopy.preparingMessage))
         speechTask = Task { [weak self] in
             guard let self else { return }
             var stage = Stage.model
             do {
-                try await recognize(arm: arm, stage: &stage) { command, phrase in
-                    guard self.preferences.allows(command) else {
-                        return MonitorVoiceCopy.disabled
-                    }
-                    self.showRecognizedPhrase(phrase)
-                    return await execute(command, arm, target)
-                }
+                try await recognize(arm: arm, stage: &stage) { await execute($0, arm, target) }
                 if arm.isCurrent { disarm(message: MonitorVoiceCopy.ended) }
             } catch {
                 guard arm.isCurrent else { return }
@@ -97,7 +92,7 @@ public final class MonitorVoiceControl {
     private func disarm(message: String?) {
         session.disarm()
         stopListening()
-        if let message { showMessage(message) }
+        if let message { show(.init(.message, message)) }
     }
 
     private func stopListening() {
@@ -107,52 +102,80 @@ public final class MonitorVoiceControl {
         speechTask = nil
         commandTask?.cancel()
         commandTask = nil
+        running = nil
         phraseTask?.cancel()
         phraseTask = nil
-        recognitionFeedbackTask?.cancel()
-        recognitionFeedbackTask = nil
-        cancelMessageFeedback()
+        show(nil)
         stopInput?()
         stopInput = nil
         try? monitorAudio.stopVoice()
         listening = false
-        recognizedPhrase = nil
-        message = nil
     }
 
-    func showRecognizedPhrase(_ phrase: String) {
-        recognitionFeedbackTask?.cancel()
-        cancelMessageFeedback()
-        message = nil
-        recognizedPhrase = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
-        recognitionFeedbackTask = Task { [weak self, feedbackClock] in
-            do { try await feedbackClock.sleep(.seconds(1)) } catch { return }
+    func show(_ note: MonitorVoiceNote?) {
+        noteTask?.cancel()
+        noteTask = nil
+        self.note = note
+        guard let hold = note?.holdSeconds else { return }
+        noteTask = Task { [weak self, feedbackClock] in
+            do { try await feedbackClock.sleep(.seconds(hold)) } catch { return }
             guard !Task.isCancelled else { return }
-            self?.recognizedPhrase = nil
-            self?.recognitionFeedbackTask = nil
+            self?.show(nil)
         }
     }
 
-    func showMessage(_ text: String) {
-        cancelMessageFeedback()
-        message = text
-        messageFeedbackTask = Task { [weak self, feedbackClock] in
-            do { try await feedbackClock.sleep(.seconds(2)) } catch { return }
-            guard !Task.isCancelled else { return }
-            self?.message = nil
-            self?.messageFeedbackTask = nil
+    #if DEBUG
+        /// The listening screen without a microphone, for review launches.
+        public func review(_ note: MonitorVoiceNote?, target: VoiceControlTarget) {
+            session.arm(target)
+            listening = true
+            self.note = note
         }
+    #endif
+
+    /// Live words never cover a command that was taken or the camera's answer to it.
+    func showHeard(_ phrase: String) {
+        guard note?.kind != .accepted, note?.kind != .message else { return }
+        show(.heard(phrase))
     }
 
-    private func cancelMessageFeedback() {
-        messageFeedbackTask?.cancel()
-        messageFeedbackTask = nil
+    /// Runs what the gate releases now, or looks again when a waiting command is due. `clock` is
+    /// the recognizer's timeline.
+    private func act(
+        arm: VoiceCommandPermit, clock: @escaping @MainActor () -> Double,
+        execute: @escaping @MainActor (VoiceCommand) async -> String
+    ) {
+        phraseTask?.cancel()
+        phraseTask = nil
+        guard arm.isCurrent else { return }
+        guard let heard = gate.take(now: clock(), running: running, allows: preferences.allows) else {
+            guard let due = gate.dueAt else { return }
+            phraseTask = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(due - clock())) } catch { return }
+                self?.act(arm: arm, clock: clock, execute: execute)
+            }
+            return
+        }
+        guard heard.allowed else {
+            show(.init(.message, MonitorVoiceCopy.disabled))
+            return
+        }
+        running = heard.command
+        show(.init(.accepted, heard.command.spoken))
+        commandTask = Task { [weak self] in
+            guard arm.isCurrent, !Task.isCancelled else { return }
+            let result = await execute(heard.command)
+            guard let self, arm.isCurrent else { return }
+            running = nil
+            show(.init(.message, result))
+            act(arm: arm, clock: clock, execute: execute)
+        }
     }
 
     @available(iOS 26, *)
     private func recognize(
         arm: VoiceCommandPermit, stage: inout Stage,
-        execute: @escaping @MainActor (VoiceCommand, String) async -> String
+        execute: @escaping @MainActor (VoiceCommand) async -> String
     ) async throws {
         guard await AVAudioApplication.requestRecordPermission() else {
             if arm.isCurrent { disarm(message: MonitorVoiceCopy.permissionDenied) }
@@ -166,7 +189,7 @@ public final class MonitorVoiceControl {
         let transcriber = SpeechTranscriber(locale: locale, preset: .timeIndexedProgressiveTranscription)
         if await AssetInventory.status(forModules: [transcriber]) != .installed {
             try Task.checkCancellation()
-            showMessage(MonitorVoiceCopy.downloading)
+            show(.init(.hint, MonitorVoiceCopy.downloading))
             if let installation = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
                 try await installation.downloadAndInstall()
             }
@@ -206,7 +229,10 @@ public final class MonitorVoiceControl {
             disarm(message: MonitorVoiceCopy.inputChanged)
             return
         }
-        let microphone = MonitorVoiceMicrophoneInput(converter: converter, output: format, continuation: continuation) {
+        // Left alone, the recognizer answers about once a second and closes a phrase about two
+        // seconds after its end. Closing it at the pause gives the words right away.
+        let microphone = MonitorVoiceMicrophoneInput(converter: converter, output: format, continuation: continuation,
+            speechEnded: { Task { try? await analyzer.finalize(through: nil) } }) {
             guard arm.isCurrent else { return }
             arm.revoke()
             Task { @MainActor [weak self] in
@@ -230,84 +256,23 @@ public final class MonitorVoiceControl {
         try Task.checkCancellation()
         stage = .recognizer
         listening = true
-        showMessage(MonitorVoiceCopy.listeningMessage)
+        show(nil)
 
-        var gate = VoiceUtteranceGate()
-        var phrase: MonitorVoicePhrase?
-        var tentative: MonitorVoicePhrase?
+        gate = VoiceUtteranceGate(settle: Self.interimInterval)
+        let clock = { @MainActor in ProcessInfo.processInfo.systemUptime - start }
         for try await result in transcriber.results {
             guard arm.isCurrent, !Task.isCancelled else { return }
-            let begin = result.range.start.seconds, end = result.range.end.seconds
-            guard begin.isFinite, end.isFinite, end > begin else { continue }
-            let segment = MonitorVoicePhrase(text: String(result.text.characters), start: begin, end: end)
-            if !result.isFinal {
-                tentative = segment
-                if phrase?.isContinued(by: segment) == true {
-                    phraseTask?.cancel()
-                }
-                continue
-            }
-            let waitForContinuation: Double
-            if let previous = phrase, let joined = previous.joining(segment, dispatchPending: phraseTask != nil) {
-                phrase = joined
-                waitForContinuation = MonitorVoicePhrase.joinWindow
-            } else {
-                phrase = segment
-                waitForContinuation = segment.waitForContinuation(after: tentative)
-            }
-            tentative = nil
-            phraseTask?.cancel()
-            phraseTask = nil
-            // A separately finalized wake word has no command yet. Its adjacent audio
-            // can still arrive later without consuming the wake word's range first.
-            guard let candidate = phrase, !candidate.isWakeWord else { continue }
-            phraseTask = Task { [weak self] in
-                do { try await Task.sleep(for: .seconds(waitForContinuation)) } catch { return }
-                guard let self, arm.isCurrent, !Task.isCancelled else { return }
-                self.phraseTask = nil
-                let now = ProcessInfo.processInfo.systemUptime - start
-                guard let command = gate.accept(candidate.text, start: candidate.start, end: candidate.end, now: now),
-                    self.commandTask == nil
-                else { return }
-                self.commandTask = Task { [weak self] in
-                    guard let self, arm.isCurrent, !Task.isCancelled else { return }
-                    let result = await execute(command, candidate.text)
-                    guard arm.isCurrent else { return }
-                    self.showMessage(result)
-                    self.commandTask = nil
-                }
-            }
+            let text = String(result.text.characters), end = result.range.end.seconds
+            gate.hear(text, start: result.range.start.seconds, end: end, isFinal: result.isFinal,
+                speechEnded: microphone.heard(text, end: end, isFinal: result.isFinal), now: clock())
+            if let phrase = gate.phrase { showHeard(phrase) }
+            act(arm: arm, clock: clock, execute: execute)
         }
     }
-}
 
-struct MonitorVoicePhrase {
-    static let joinWindow = 0.45
-
-    let text: String
-    let start: Double
-    let end: Double
-
-    var isWakeWord: Bool { VoiceCommand.isWakeWord(text) }
-
-    func joining(_ segment: Self, dispatchPending: Bool) -> Self? {
-        guard segment.start >= end, isContinued(by: segment), dispatchPending || isWakeWord else { return nil }
-        return Self(text: text + " " + segment.text, start: start, end: segment.end)
-    }
-
-    func isContinued(by segment: Self) -> Bool {
-        segment.start < end + Self.joinWindow && segment.end > end
-    }
-
-    func waitForContinuation(after tentative: Self?) -> Double {
-        guard let tentative, tentative.start <= start, tentative.end >= end + Self.joinWindow,
-            let command = VoiceCommand.parse(text), !command.changesSettings,
-            VoiceCommand.parse(tentative.text) == command
-        else { return Self.joinWindow }
-        // Speech can split a sentence and publish the continuation in the next result.
-        // Allow that result to arrive even when the tentative range covers the trailing audio.
-        return 0.15
-    }
+    /// Interim results come about a second apart. When noise hides the pause, the next one tells
+    /// whether the sentence went on.
+    private static let interimInterval = 1.1
 }
 
 /// The audio engine calls its input tap serially and the converter belongs to that tap.
@@ -316,15 +281,27 @@ final class MonitorVoiceMicrophoneInput: @unchecked Sendable {
     private let converter: AVAudioConverter
     private let output: AVAudioFormat
     private let continuation: AsyncStream<AnalyzerInput>.Continuation
+    private let pause = OSAllocatedUnfairLock(initialState: VoicePauseDetector())
+    private let speechEnded: @Sendable () -> Void
     private let interrupted: @Sendable () -> Void
 
     init(converter: AVAudioConverter, output: AVAudioFormat,
-        continuation: AsyncStream<AnalyzerInput>.Continuation, interrupted: @escaping @Sendable () -> Void
+        continuation: AsyncStream<AnalyzerInput>.Continuation, speechEnded: @escaping @Sendable () -> Void = {},
+        interrupted: @escaping @Sendable () -> Void
     ) {
         self.converter = converter
         self.output = output
         self.continuation = continuation
+        self.speechEnded = speechEnded
         self.interrupted = interrupted
+    }
+
+    /// Whether the operator had stopped talking by the end of these words.
+    func heard(_ text: String, end: Double, isFinal: Bool) -> Bool {
+        pause.withLock {
+            $0.hear(text, isFinal: isFinal)
+            return $0.speechEnded(by: end)
+        }
     }
 
     func append(_ buffer: AVAudioPCMBuffer) {
@@ -348,6 +325,22 @@ final class MonitorVoiceMicrophoneInput: @unchecked Sendable {
         // by each converted buffer's actual duration.
         let yielded = continuation.yield(AnalyzerInput(buffer: converted))
         if case .dropped = yielded { interrupted() }
+        if pauseBegan(in: buffer) { speechEnded() }
+    }
+
+    /// Reads the level in 20 ms steps: a tap buffer can hold a tenth of a second or more.
+    private func pauseBegan(in buffer: AVAudioPCMBuffer) -> Bool {
+        guard let samples = buffer.floatChannelData?.pointee else { return false }
+        let frames = Int(buffer.frameLength), rate = buffer.format.sampleRate
+        let step = max(1, Int(rate / 50))
+        let levels = stride(from: 0, to: frames, by: step).map { first in
+            let count = min(step, frames - first)
+            let power = (first..<first + count).reduce(0.0) { $0 + Double(samples[$1] * samples[$1]) }
+            return (level: (power / Double(count)).squareRoot(), duration: Double(count) / rate)
+        }
+        return pause.withLock { pause in
+            levels.reduce(false) { pause.append(level: $1.level, duration: $1.duration) || $0 }
+        }
     }
 }
 
@@ -370,6 +363,12 @@ public struct MonitorVoiceTool {
 
     public var isAvailable: Bool {
         MonitorVoiceControl.supported && (target != nil || control.armed)
+    }
+
+    /// While listening there is always something to read: what is heard, else what to say.
+    public var note: MonitorVoiceNote? {
+        control.note ?? (control.listening
+            ? .hint(recording: target?.recording, allows: control.preferences.allows) : nil)
     }
 
     public var canToggle: Bool {

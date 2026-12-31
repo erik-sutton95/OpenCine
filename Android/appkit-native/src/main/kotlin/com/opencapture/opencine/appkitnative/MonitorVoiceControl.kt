@@ -30,27 +30,33 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.opencapture.opencine.appkit.MonitorVoiceCopy
+import com.opencapture.opencine.appkit.MonitorVoiceNote
 import com.opencapture.opencine.appkit.MonitorVoicePreferences
 import com.opencapture.opencine.appkit.MonitorVoiceTool
 import com.opencapture.opencine.appkit.VoiceCommand
 import com.opencapture.opencine.appkit.VoiceControlTarget
+import com.opencapture.opencine.appkit.VoiceUtteranceGate
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.ceil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The current foreground, on-device listening session. Only complete results can act. */
+/** The current foreground, on-device listening session. [VoiceUtteranceGate] decides what acts. */
 private class VoiceRecognition(private val context: Context, private val scope: CoroutineScope) {
     private var service: SpeechRecognizer? = null
     private var audio: MonitorVoiceAudio? = null
     private var alive: AtomicBoolean? = null
     private var action: Job? = null
+    private var due: Job? = null
     var state by mutableStateOf(MonitorVoiceTool.State.OFF)
         private set
     val armed get() = state != MonitorVoiceTool.State.OFF
-    var message by mutableStateOf<String?>(null)
+    var note by mutableStateOf<MonitorVoiceNote?>(null)
         private set
+
+    private fun say(text: String) { note = MonitorVoiceNote(MonitorVoiceNote.Kind.MESSAGE, text) }
 
     fun start(
         canListen: () -> Boolean,
@@ -59,7 +65,7 @@ private class VoiceRecognition(private val context: Context, private val scope: 
     ) {
         if (armed || Build.VERSION.SDK_INT < 31 || !canListen()) return
         val recognizer = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }
-            .getOrElse { message = MonitorVoiceCopy.UNAVAILABLE; return }
+            .getOrElse { say(MonitorVoiceCopy.UNAVAILABLE); return }
         val current = AtomicBoolean(true)
         service = recognizer
         alive = current
@@ -67,7 +73,7 @@ private class VoiceRecognition(private val context: Context, private val scope: 
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -86,56 +92,86 @@ private class VoiceRecognition(private val context: Context, private val scope: 
             }
         }
         state = MonitorVoiceTool.State.PREPARING
-        message = MonitorVoiceCopy.PREPARING_NOTE
+        note = MonitorVoiceNote(MonitorVoiceNote.Kind.HINT, MonitorVoiceCopy.PREPARING_NOTE)
+        // The recognizer names no audio times: results count from the last final one to their arrival.
+        // It has no way to close a phrase early either, but sends interim results several times a second.
+        val gate = VoiceUtteranceGate()
         var speechBegan = false
-        var receivedTerminalResult = false
-        var lastCommand: VoiceCommand? = null
-        var lastCommandAt = 0L
+        var lastFinal = seconds()
+        var running: VoiceCommand? = null
+        var ended = false
 
         fun listening() {
             if (current.get() && state == MonitorVoiceTool.State.PREPARING) {
                 state = MonitorVoiceTool.State.LISTENING
-                message = MonitorVoiceCopy.LISTENING_NOTE
+                note = null
             }
         }
 
-        fun complete(results: Bundle?, terminal: Boolean) {
-            if (!current.get() || receivedTerminalResult) return
+        /** The recognizer ended. A command that already runs still gets its answer. */
+        fun end(note: String) {
+            if (!current.get()) return
+            ended = true
+            due?.cancel()
+            if (running == null) stop(note)
+        }
+
+        /** Runs what the gate releases now, or looks again when a waiting command is due. */
+        fun act() {
+            due?.cancel()
+            if (!current.get() || !canListen()) return
+            val now = seconds()
+            val heard = gate.take(now, running, accepts)
+            if (heard == null) {
+                due = gate.dueAt?.let { at ->
+                    scope.launch {
+                        delay(ceil((at - now) * 1_000).toLong())
+                        act()
+                    }
+                }
+                return
+            }
+            if (!heard.allowed) return say(MonitorVoiceCopy.DISABLED)
+            running = heard.command
+            note = MonitorVoiceNote(MonitorVoiceNote.Kind.ACCEPTED, heard.command.spoken)
+            action = scope.launch {
+                val result = run(heard.command) { current.get() && accepts(heard.command) }
+                if (!current.get()) return@launch
+                running = null
+                if (ended) return@launch stop(result)
+                say(result)
+                act()
+            }
+        }
+
+        fun hear(results: Bundle?, isFinal: Boolean) {
+            if (!current.get() || ended) return
             if (!canListen()) {
                 stop()
                 return
             }
-            if (!terminal) listening()
-            receivedTerminalResult = terminal
-            val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-            val command = if (!terminal || speechBegan) text?.let { VoiceCommand.parse(it) } else null
-            val now = SystemClock.elapsedRealtime()
-            if (command == null || !accepts(command) || action?.isActive == true ||
-                (command == lastCommand && now - lastCommandAt < 750)
-            ) {
-                if (terminal) stop(MonitorVoiceCopy.ENDED)
-                return
+            listening()
+            val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            val now = seconds()
+            gate.hear(text, start = lastFinal, end = now, isFinal, speechEnded = isFinal, now)
+            if (isFinal) lastFinal = now
+            // Live words never cover a command that was taken or the camera's answer to it.
+            if (note?.kind != MonitorVoiceNote.Kind.ACCEPTED && note?.kind != MonitorVoiceNote.Kind.MESSAGE) {
+                gate.phrase?.let { note = MonitorVoiceNote.heard(it) }
             }
-            lastCommand = command
-            lastCommandAt = now
-            action = scope.launch {
-                val result = run(command) { current.get() && accepts(command) }
-                if (current.get()) {
-                    if (terminal) stop(result) else message = result
-                }
-            }
+            act()
         }
 
         try {
             recognizer.setRecognitionListener(object : RecognitionListener {
-                override fun onSegmentResults(segmentResults: Bundle) = complete(segmentResults, terminal = false)
-                override fun onResults(results: Bundle?) = complete(results, terminal = true)
-                override fun onEndOfSegmentedSession() {
-                    if (current.get()) stop(MonitorVoiceCopy.ENDED)
+                override fun onSegmentResults(segmentResults: Bundle) = hear(segmentResults, isFinal = true)
+                override fun onResults(results: Bundle?) {
+                    if (speechBegan) hear(results, isFinal = true)
+                    end(MonitorVoiceCopy.ENDED)
                 }
+                override fun onEndOfSegmentedSession() = end(MonitorVoiceCopy.ENDED)
 
                 override fun onError(error: Int) {
-                    if (!current.get()) return
                     val note = when (error) {
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                             MonitorVoiceCopy.ENDED
@@ -143,7 +179,7 @@ private class VoiceRecognition(private val context: Context, private val scope: 
                         SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> MonitorVoiceCopy.MODEL_MISSING
                         else -> MonitorVoiceCopy.RECOGNIZER_FAILURE
                     }
-                    stop(note)
+                    end(note)
                 }
 
                 override fun onReadyForSpeech(params: Bundle?) = listening()
@@ -151,7 +187,7 @@ private class VoiceRecognition(private val context: Context, private val scope: 
                 override fun onEndOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onPartialResults(partialResults: Bundle?) = hear(partialResults, isFinal = false)
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
             recognizer.startListening(intent)
@@ -160,9 +196,11 @@ private class VoiceRecognition(private val context: Context, private val scope: 
         }
     }
 
-    fun stop(note: String? = null) {
+    fun stop(message: String? = null) {
         alive?.set(false)
         alive = null
+        due?.cancel()
+        due = null
         action?.cancel()
         action = null
         audio?.close()
@@ -171,12 +209,15 @@ private class VoiceRecognition(private val context: Context, private val scope: 
         service?.destroy()
         service = null
         state = MonitorVoiceTool.State.OFF
-        message = note
+        note = null
+        message?.let(::say)
     }
 
-    fun permissionDenied() { message = MonitorVoiceCopy.PERMISSION }
+    fun permissionDenied() = say(MonitorVoiceCopy.PERMISSION)
 
-    fun clearMessage(shown: String) { if (message == shown) message = null }
+    fun clear(shown: MonitorVoiceNote) { if (note == shown) note = null }
+
+    private fun seconds(): Double = SystemClock.elapsedRealtime() / 1_000.0
 }
 
 /** The monitor and Settings offer Voice only on devices with on-device speech recognition. */
@@ -247,10 +288,10 @@ public fun rememberMonitorVoiceTool(
             expected?.let { arm(it) }
         }
     }
-    LaunchedEffect(recognition.message) {
-        val message = recognition.message ?: return@LaunchedEffect
-        delay(2_000)
-        recognition.clearMessage(message)
+    LaunchedEffect(recognition.note) {
+        val note = recognition.note ?: return@LaunchedEffect
+        delay(note.kind.holdMillis ?: return@LaunchedEffect)
+        recognition.clear(note)
     }
     DisposableEffect(lifecycle, stream) {
         val observer = LifecycleEventObserver { _, event ->
@@ -277,7 +318,9 @@ public fun rememberMonitorVoiceTool(
         }
     }
     if (target == null || settingsOpen) return null
-    return MonitorVoiceTool(recognition.state, recognition.armed || preferences.canArm, recognition.message, toggle = {
+    val note = recognition.note ?: MonitorVoiceNote.hint(target.recording, preferences::allows)
+        .takeIf { recognition.state == MonitorVoiceTool.State.LISTENING }
+    return MonitorVoiceTool(recognition.state, recognition.armed || preferences.canArm, note, toggle = {
         if (recognition.armed) disarm()
         else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
             == PackageManager.PERMISSION_GRANTED
