@@ -124,6 +124,10 @@ case MediaDeleteOutcome.accepted
 case MediaDeleteOutcome.refused
 case MediaDeleteOutcome.unknown
 case MediaDeleteOutcome.unsupported
+case MediaExportQuality.high
+case MediaExportQuality.low
+case MediaExportQuality.medium
+case MediaExportQuality.original
 case MediaLinkClass.constrainedWiFi
 case MediaLinkClass.fastWiFi
 case MediaLinkClass.typicalWiFi
@@ -346,6 +350,7 @@ enum Log3G10
 enum MediaAssetKind: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MediaCacheEviction
 enum MediaDeleteOutcome: Equatable, Hashable, Sendable
+enum MediaExportQuality: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 enum MediaLinkClass: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum MediaLinkSpeedTest
 enum MediaRepresentationRole: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
@@ -471,6 +476,10 @@ func MediaByteSink.write(_: Foundation.Data) async throws -> ()
 func MediaCatalog.applying(_: MediaCatalogDelta) -> MediaCatalog
 func MediaCatalogCursor.close() -> ()
 func MediaCatalogCursor.next() async throws -> MediaCatalogDelta?
+func MediaExportQuality.encoding(changesPicture: Swift.Bool) -> MediaExportQuality
+func MediaExportQuality.estimatedBytes(source: Swift.UInt64, seconds: Swift.Double, framesPerSecond: Swift.Double) -> Swift.UInt64?
+func MediaExportQuality.rasterSize(width: Swift.Int, height: Swift.Int) -> (width: Swift.Int, height: Swift.Int)
+func MediaExportQuality.videoBitRate(source: Swift.Double, framesPerSecond: Swift.Double) -> Swift.Double
 func MediaReadSpeedLog.record(bytes: Swift.UInt64, seconds: Swift.Double, overUSB: Swift.Bool) -> Swift.UInt64?
 func MediaReadSpeedLog.reset() -> ()
 func MediaTransferProgressSink.expectedByteCount(_: Swift.UInt64?) async throws -> ()
@@ -520,6 +529,7 @@ func MonitorPlaybackSourceValues.bufferedTemporalFraction(nativeDuration: Swift.
 func MonitorPlaybackSourceValues.headerSubtitle(facts: Swift.String) -> Swift.String
 func MonitorPlaybackSourceValues.loadError(player: Swift.String?) -> Swift.String?
 func MonitorPlaybackSourceValues.resolvedTransfer(fallback: () -> MonitorTransfer?) -> MonitorTransfer?
+func MonitorPlaybackSourceValues.savingFraction(ready: Swift.Bool) -> Swift.Double?
 func MonitorPreviewAdmission.acquire(owner: Foundation.UUID, nowNanoseconds: Swift.UInt64, minimumIntervalNanoseconds: Swift.UInt64) -> MonitorPreviewAdmission.Ticket?
 func MonitorPreviewAdmission.activate(owner: Foundation.UUID) -> ()
 func MonitorPreviewAdmission.complete(_: MonitorPreviewAdmission.Ticket) -> ()
@@ -1864,6 +1874,7 @@ var MonitorPlaybackMetadata.width: Swift.Double?
 var MonitorPlaybackPort.onEvent: ((MonitorPlaybackItemToken, MonitorPlaybackEvent) -> Swift.Void)?
 var MonitorPlaybackSourceValues.allowsSignalFallback: Swift.Bool
 var MonitorPlaybackSourceValues.availability: MonitorPlaybackAvailability?
+var MonitorPlaybackSourceValues.availabilityLabel: Swift.String?
 var MonitorPlaybackSourceValues.buffered: Swift.Double?
 var MonitorPlaybackSourceValues.bufferedThroughSeconds: Swift.Double?
 var MonitorPlaybackSourceValues.clipByte: Swift.Int?

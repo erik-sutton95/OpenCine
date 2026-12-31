@@ -110,6 +110,8 @@ data class MonitorPlaybackPresentation(
     val horizontalPresentationScale: Float = 1f, val verticalPresentationScale: Float = 1f,
     /** The cache download's speed ("42 MB/s", "Stalled") beside [progress]; null hides it. */
     val transferRate: String? = null,
+    /** How far the full-quality file is while the clip already plays from its proxy; null hides it. */
+    val saving: Double? = null,
 )
 
 class MonitorPlaybackDeletionActions(
@@ -577,6 +579,7 @@ fun MonitorPlaybackScreen(value: MonitorPlaybackPresentation, actions: MonitorPl
                     title = value.title,
                     subtitle = value.subtitle,
                     source = value.source.orEmpty(), portrait = portraitPlayback,
+                    saving = value.saving, savingRate = value.transferRate,
                     modifier = Modifier.align(Alignment.TopCenter)
                         .onGloballyPositioned { headerBottomPx = it.boundsInRoot().bottom }
                         .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))

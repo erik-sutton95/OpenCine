@@ -223,7 +223,7 @@ extension MultiviewCoordinator {
         var actions = [
             MultiviewCameraAction(
                 MultiviewCameraAction.liveView, OpenCineAppKitLocalization.text("Live View"),
-                enabled: member.controlHost != nil && !member.recovering),
+                enabled: member.controlHost != nil && !member.restoring),
             MultiviewCameraAction(
                 MultiviewCameraAction.record,
                 recording == true ? localized("Stop recording") : localized("Start recording"), kind: .record,
@@ -236,7 +236,8 @@ extension MultiviewCoordinator {
         if preview || member.failureMessage != nil {
             actions.append(
                 MultiviewCameraAction(
-                    MultiviewCameraAction.reconnect, OpenCineAppKitLocalization.text("Reconnect"), enabled: settled, closes: true))
+                    MultiviewCameraAction.reconnect, OpenCineAppKitLocalization.text("Reconnect"), enabled: canReconnect(member),
+                    closes: true))
         }
         if offersExperimentalJoin, member.failureMessage != nil, !member.experimental,
             member.identity == nil
@@ -249,26 +250,25 @@ extension MultiviewCoordinator {
         actions.append(
             MultiviewCameraAction(
                 MultiviewCameraAction.remove, OpenCineAppKitLocalization.text("Remove camera"), kind: .destructive,
-                enabled: !(busy || member.connecting || groupRecordingBusy || member.recordingBusy
-                    || closing)))
+                enabled: !(busy || groupRecordingBusy || member.recordingBusy || closing)))
         let note = member.recordingNote
-        let showsStatus = !readings.hasPicture || member.failureMessage != nil || member.recovering
+        let showsStatus = !readings.hasPicture || member.failureMessage != nil || member.restoring
         return MultiviewTile(
             name: readings.name, model: readings.model, format: readings.format,
             storage: readings.storage, timecode: readings.timecode,
             tally: MultiviewTally.text(
                 recording: recording, seconds: readings.recordingSeconds,
-                waiting: member.recordingBusy, holding: member.recovering,
+                waiting: member.recordingBusy, holding: member.restoring,
                 failed: member.failureMessage != nil),
             recording: recording == true, lut: member.lutEnabled, note: note,
             tileNote: MultiviewTile.tileNote(note), readouts: readings.readouts,
             status: showsStatus
                 ? MultiviewTileStatus(
-                    text: member.recovering
+                    text: member.restoring
                         ? OpenCineAppKitLocalization.text("Restoring picture…")
                         : member.failureMessage == nil ? member.status : OpenCineAppKitLocalization.text("Connection failed · Options"),
                     detail: member.failureMessage ?? member.status,
-                    inProgress: member.recovering
+                    inProgress: member.restoring
                         || (member.failureMessage == nil && !member.networkVerified))
                 : nil,
             detail: member.status, failure: member.failureMessage,

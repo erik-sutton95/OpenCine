@@ -126,6 +126,71 @@ import Testing
         #expect(dog.tick(snap) == .rebuildVTSession)
     }
 
+    /// A lost packet needs a keyframe, not a new decoder: the shell that asks for one first keeps
+    /// its decoder, and an unanswered request still ends in the decoder repair.
+    @Test func aLossAsksForAKeyframeBeforeTheDecoderRepair() {
+        var dog = FeedWatchdog()
+        #expect(dog.tick(Self.keyframeFirst()) == .requestKeyframe)
+        #expect(!dog.isRecovering, "The last picture stays up while the keyframe is on its way")
+        for elapsed in [0.1, 1, 1.9] {
+            #expect(dog.tick(Self.keyframeFirst(elapsed: elapsed, enableAge: elapsed)) == .none)
+        }
+        #expect(dog.tick(Self.keyframeFirst(elapsed: 2, enableAge: 2)) == .rebuildVTSession)
+        #expect(dog.tick(Self.keyframeFirst(elapsed: 17.9, enableAge: 15.9)) == .none)
+        #expect(dog.tick(Self.keyframeFirst(elapsed: 18, enableAge: 16)) == .fullSessionRejoin)
+    }
+
+    @Test func anAnsweredKeyframeRequestReturnsToIdle() {
+        var dog = FeedWatchdog()
+        #expect(dog.tick(Self.keyframeFirst()) == .requestKeyframe)
+        var restored = Self.keyframeFirst(elapsed: 0.4, enableAge: 0.4)
+        restored.referenceRecoveryNeeded = false
+        restored.secondsSinceLastIrap = 0.1
+        #expect(dog.tick(restored) == .none)
+        #expect(dog.stage == .idle)
+    }
+
+    @Test func lossesInARowAskForOneKeyframeASecond() {
+        var dog = FeedWatchdog()
+        #expect(dog.tick(Self.keyframeFirst()) == .requestKeyframe)
+        // The keyframe landed 0.3 s after the request, and the next packet was lost.
+        #expect(dog.tick(Self.keyframeFirst(elapsed: 0.5, enableAge: 0.5, irapAge: 0.2)) == .none)
+        #expect(
+            dog.tick(Self.keyframeFirst(elapsed: 1, enableAge: 1, irapAge: 0.7))
+                == .requestKeyframe)
+    }
+
+    @Test func aBrokenOrSilentDecoderStillGetsItsRepairAtOnce() {
+        var failed = Self.keyframeFirst()
+        failed.decoderFailed = true
+        var dog = FeedWatchdog()
+        #expect(dog.tick(failed) == .rebuildVTSession)
+        var silent = Self.keyframeFirst()
+        silent.lastDecoderOutputAge = 2
+        dog = FeedWatchdog()
+        #expect(dog.tick(silent) == .rebuildVTSession)
+    }
+
+    @Test func aKeyframeRequestKeepsEveryGrace() {
+        for gate in 0..<9 {
+            var dog = FeedWatchdog()
+            var snap = Self.keyframeFirst()
+            switch gate {
+            case 0: snap.repairReady = false
+            case 1: snap.pathReady = false
+            case 2: snap.zoomPinchActive = true
+            case 3: snap.gimbalStickHeld = true
+            case 4: snap.secondsSinceCameraSet = 0.1
+            case 5: snap.secondsSinceFocusTrackSet = 0.1
+            case 6: snap.secondsSinceZoomSet = 0.1
+            case 7: snap.secondsSinceGimbalThrow = 0.1
+            default: snap.secondsSinceLastEnable = 1
+            }
+            #expect(dog.tick(snap) == .none)
+            #expect(dog.stage == .idle)
+        }
+    }
+
     /// Field 1f04a311 (PI-2E): -12903 with referenceRecoveryNeeded, yet the
     /// watchdog stayed idle for 33 s. Incidents must say which gate held it.
     @Test func everyQuietTickNamesTheGateThatHeldTheLadder() {
@@ -148,6 +213,16 @@ import Testing
         #expect(dog.tick(Self.snapshot()) == .rebuildVTSession && dog.lastHold == .fired)
         #expect(dog.tick(Self.snapshot(elapsed: 1)) == .none && dog.lastHold == .repairDeadline)
         #expect(dog.stage == .rebuildVT, "Recording the gate does not move the ladder")
+    }
+
+    private static func keyframeFirst(
+        elapsed: Double = 0, enableAge: Double = 60, irapAge: Double? = nil
+    ) -> FeedWatchdog.Snapshot {
+        var snap = snapshot(elapsed: elapsed)
+        snap.keyframeFirst = true
+        snap.secondsSinceLastEnable = enableAge
+        snap.secondsSinceLastIrap = irapAge ?? 59 + elapsed
+        return snap
     }
 
     private static func snapshot(elapsed: Double = 0) -> FeedWatchdog.Snapshot {

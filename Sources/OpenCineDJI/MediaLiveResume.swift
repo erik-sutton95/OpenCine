@@ -54,6 +54,54 @@ public enum MediaLiveResume: Sendable {
     }
 }
 
+extension MediaLiveResume {
+    /// Whether an ending session asks the camera to leave playback before its link closes. A
+    /// camera left there refuses every later live view enable, on any phone. Nothing is sent
+    /// while the camera reports a take.
+    public static func exitsBeforeDisconnect(
+        browsing: Bool, inPlayback: Bool, recording: Bool
+    ) -> Bool {
+        (browsing || inPlayback) && !recording
+    }
+
+    public static let leavingPlaybackText = "Leaving playback on the camera"
+    public static let stillInPlaybackText =
+        "The camera is still in playback. Leave playback on the camera, then tap Reconnect."
+}
+
+/// The way out for a link that only shows live view (a Multiview tile) when its camera reports
+/// playback: a bounded number of exits, then one enable once the playback bit clears. Step it
+/// once a second. Every step but `clear` holds the link's own enables and repairs, because an
+/// enable in playback is refused and a repair cannot bring a picture back. Kotlin twin:
+/// `StrayPlaybackExit`.
+public struct StrayPlaybackExit: Equatable, Sendable {
+    public enum Step: Equatable, Sendable {
+        /// Not in playback (or no fresh report): the link's own repair ladder runs.
+        case clear
+        case exitPlayback
+        case enableLiveView
+        /// The camera kept playback through every exit: the operator has to leave it there.
+        case exhausted
+    }
+
+    private var attempts = 0
+
+    public init() {}
+
+    /// `inPlayback` is the camera's latest report, nil when that is not fresh.
+    public mutating func step(inPlayback: Bool?) -> Step {
+        guard let inPlayback else { return .clear }
+        if MediaLiveResume.strayPlaybackAction(browsing: false, inPlayback: inPlayback) != nil {
+            guard attempts < MediaLiveResume.maxExitAttempts else { return .exhausted }
+            attempts += 1
+            return .exitPlayback
+        }
+        guard attempts > 0 else { return .clear }
+        attempts = 0
+        return .enableLiveView
+    }
+}
+
 /// What to do after `0x02/0x0c` enter-playback. Newest list page needs no playback.
 public struct MediaBrowsePolicy: Equatable, Sendable {
     public var listNewestPage: Bool

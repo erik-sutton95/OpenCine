@@ -340,7 +340,8 @@ extension View {
     /// VoiceOver could reach them and XCUITest found them hittable. While the popup is up the
     /// page takes no touch and leaves accessibility; it stays drawn under the dim, and a
     /// delivery run (no popup) keeps it operable. The delivery chrome is mounted outside.
-    fileprivate func coveredBySharePopup(_ covered: Bool) -> some View {
+    /// The host of a gallery that shows the popup over itself calls it too.
+    public func coveredBySharePopup(_ covered: Bool) -> some View {
         modifier(SharePopupCover(covered: covered))
     }
 }

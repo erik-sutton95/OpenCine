@@ -3,6 +3,7 @@ package com.opencapture.opencine.dji
 import com.opencapture.opencine.media.*
 import com.opencapture.opencine.vocabulary.MediaFile
 import com.opencapture.opencine.vocabulary.MediaHTTP
+import com.opencapture.opencine.vocabulary.MediaRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
@@ -53,5 +54,62 @@ class DJIMediaHTTPSourceTest {
         } }
         assertIs<MediaServiceException>(result.exceptionOrNull())
         assertEquals(1, requests); assertEquals(0, source.resolvedStorage(file, false))
+    }
+
+    // Where this connection's camera serves its files (Swift twin: DJIMediaHTTPSourceTests).
+    private val station = MediaRoute("192.0.2.50") // TEST-NET
+
+    @Test fun everyRequestGoesToTheConnectedCamerasAddress() {
+        var route = MediaRoute.CAMERA_SOFT_AP
+        val source = DJIMediaHTTPSource { route }
+        assertEquals("http://192.168.2.1/v2?storage=1&path=a.scr", source.url(1, "a.scr"))
+        route = station
+        assertEquals(listOf("http://192.0.2.50/v2?storage=0&path=a.scr", "http://192.0.2.50/v2?storage=1&path=a.scr"),
+            source.resources("a.scr", 0).map { it.url })
+        assertEquals("http://192.0.2.50/v2?storage=1&path=a.scr", source.url(1, "a.scr"))
+    }
+    @Test fun theCamerasOwnWiFiIsNeverAsked() = runTest {
+        val source = DJIMediaHTTPSource(); var requests = 0
+        assertEquals(DJIMediaRouteAnswer.Served, source.askWhetherServed(listOf(file), true, false, { true }) { requests += 1; 503 })
+        assertEquals(0, requests); assertEquals(DJIMediaRouteAnswer.Served, source.answer)
+    }
+    @Test fun aStationThatServesAListedFileIsAskedOnce() = runTest {
+        val source = DJIMediaHTTPSource { station }; val asked = mutableListOf<Int>()
+        repeat(2) {
+            assertEquals(DJIMediaRouteAnswer.Served, source.askWhetherServed(listOf(file), true, false, { true }) { resource ->
+                asked += resource.storage; if (resource.storage == 1) 206 else 404
+            })
+        }
+        assertEquals(listOf(0, 1), asked)
+        assertEquals(1, source.resolvedStorage(file, false))
+    }
+    @Test fun aRefusalOrSilenceHoldsFilesUntilTheNextConnection() = runTest {
+        val source = DJIMediaHTTPSource { station }; var asked = 0; val files = listOf(file, file)
+        assertEquals(DJIMediaRouteAnswer.Refused(503), source.askWhetherServed(files, true, false, { true }) { asked += 1; 503 })
+        assertEquals(1, asked); assertEquals(DJIMediaRouteAnswer.Refused(503), source.answer)
+        source.reset(); assertNull(source.answer)
+        assertEquals(DJIMediaRouteAnswer.NoAnswer, source.askWhetherServed(files, true, false, { true }) {
+            asked += 1; throw java.net.SocketTimeoutException()
+        })
+        assertEquals(3, asked)
+    }
+    @Test fun oneLostAnswerDoesNotHoldTheFiles() = runTest {
+        val source = DJIMediaHTTPSource { station }; var asked = 0
+        assertEquals(DJIMediaRouteAnswer.Served, source.askWhetherServed(listOf(file), true, false, { true }) {
+            asked += 1; if (asked == 1) throw java.net.SocketTimeoutException() else 206
+        })
+        assertEquals(2, asked); assertEquals(DJIMediaRouteAnswer.Served, source.answer)
+    }
+    @Test fun missingEverywhereIsARefusalOnlyForAFinishedListing() = runTest {
+        val source = DJIMediaHTTPSource { station }
+        assertEquals(DJIMediaRouteAnswer.Served, source.askWhetherServed(listOf(file), false, false, { true }) { 404 })
+        assertNull(source.answer)
+        assertEquals(DJIMediaRouteAnswer.Refused(404), source.askWhetherServed(listOf(file), true, false, { true }) { 404 })
+        assertEquals(DJIMediaRouteAnswer.Refused(404), source.answer)
+    }
+    @Test fun anAnswerFromARetiredConnectionIsNotKept() = runTest {
+        val source = DJIMediaHTTPSource { station }; var current = true
+        assertNull(source.askWhetherServed(listOf(file), true, false, { current }) { current = false; 503 })
+        assertNull(source.answer)
     }
 }

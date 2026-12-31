@@ -48,7 +48,9 @@ fun MonitorSettingsSegmented(
     accentSelection: Boolean = false,
     testTag: String? = null,
     onSelect: (String) -> Unit,
-) = MonitorSettingsChoices(options, selected, compact, fillWidth, accentSelection, testTag, { it }, onSelect)
+) = MonitorSettingsChoices(
+    options, selected, compact, fillWidth, accentSelection, testTag, title = { it }, onSelect = onSelect,
+)
 
 /** Typed choices keep presentation labels separate from the selected value. */
 @Composable
@@ -59,6 +61,7 @@ fun <Value> MonitorSettingsChoices(
     fillWidth: Boolean = compact,
     accentSelection: Boolean = false,
     testTag: String? = null,
+    enabled: (Value) -> Boolean = { true },
     title: (Value) -> String,
     onSelect: (Value) -> Unit,
 ) {
@@ -86,6 +89,7 @@ fun <Value> MonitorSettingsChoices(
                         )
                         .selectable(
                             selected = active,
+                            enabled = enabled(option),
                             role = Role.RadioButton,
                             onClick = { if (!active) onSelect(option) },
                         )
@@ -95,7 +99,8 @@ fun <Value> MonitorSettingsChoices(
                     Text(
                         title(option),
                         style = tuningTextStyle(labelSize, if (active) FontWeight.SemiBold else FontWeight.Medium),
-                        color = if (active) { if (accentSelection) Color(0xFF08191F) else MonitorPalette.text } else MonitorPalette.muted,
+                        color = if (active) { if (accentSelection) Color(0xFF08191F) else MonitorPalette.text }
+                            else if (enabled(option)) MonitorPalette.muted else MonitorPalette.faint.copy(alpha = 0.5f),
                         maxLines = 1,
                     )
                 }

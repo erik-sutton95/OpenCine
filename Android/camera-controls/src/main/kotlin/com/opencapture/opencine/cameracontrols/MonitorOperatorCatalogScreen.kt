@@ -84,6 +84,7 @@ public fun <P> MonitorOperatorCatalogScreen(
     share: ((List<MonitorMediaRecord<P>>, MonitorMediaLibraryActionToken) -> Unit)? = null,
     handlesBack: Boolean = true,
     aspectRatio: (MonitorMediaRecord<P>) -> Double? = ::monitorStoredAspectRatio,
+    notice: MonitorMediaSourceNotice? = null,
     thumbnail: @Composable BoxScope.(MonitorMediaGalleryThumbnail<P>) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -106,6 +107,12 @@ public fun <P> MonitorOperatorCatalogScreen(
     LaunchedEffect(presentation?.projection?.displayIDs) {
         if (presentation?.retainsVisibleSelection == true) gallery.retainSelection(snapshot)
     }
+    // Clips that leave the page leave the selection; a projection prunes its own above.
+    LaunchedEffect(value.visibility) {
+        if (presentation == null && value.selectedIDs.isNotEmpty()) gallery.retainSelection(gallery.snapshot())
+    }
+    val heldNotice = notice?.takeIf { it.holdsFiles && sourceAvailable && presentation == null &&
+        library.records(value.category).isEmpty() && library.hiddenCount(value.category) > 0 }
     fun admitted(action: () -> Unit) { if (gallery.isCurrent(presented)) action() }
     fun select(ids: Set<MediaAssetID>, selecting: Boolean = true) {
         if (gallery.select(ids, presented, selecting)) haptics.longPress()
@@ -140,6 +147,8 @@ public fun <P> MonitorOperatorCatalogScreen(
         caching = { cachingProgress(library, ticks, records, facts) },
         cachingRate = { cachingRate(library, rates, ticks, records, facts) },
         shareEnabled = share != null && selected.isNotEmpty() && selected.all { gallery.canShare(it, operations) },
+        // The empty page says the same, with the same way out.
+        notice = notice.takeIf { heldNotice == null },
     )
     val filterID = state.filterRequestID
     fun filter(action: MonitorMediaGalleryFilterAction, popup: Boolean = true) = admitted {
@@ -218,10 +227,10 @@ public fun <P> MonitorOperatorCatalogScreen(
             MonitorOperatorCatalogGallery(gallery, snapshot, state.presentationRevision, facts, operations, sourceAvailable, refresh,
                 open = open, select = ::select, thumbnail = thumbnail, presentation = presentation,
                 cell = cell, selectionConfiguration = selectionConfiguration, selectionChanged = selectionChanged,
-                aspectRatio = aspectRatio)
+                aspectRatio = aspectRatio, heldNotice = heldNotice)
         }, overlays = {
             library.deletionProgress?.let { progress -> MonitorMediaDeletionOverlay(progress, deletionDetail?.invoke(progress)) }
-            state.notice?.let { Text(it, Modifier.align(Alignment.BottomCenter).padding(24.dp), color = LiveDesign.text) }
+            state.notice?.let { MediaTapNotice(it, Modifier.align(Alignment.BottomCenter).padding(24.dp)) }
         }, storageCards = presentation?.storage.orEmpty(),
             selectStorage = { filter(MonitorMediaGalleryFilterAction.Storage(it), popup = false) },
             close = { gallery.leave(); close() })
@@ -255,6 +264,8 @@ private fun <P> MonitorOperatorCatalogGallery(
     selectionConfiguration: MonitorMediaSelectionConfiguration,
     selectionChanged: (() -> Unit)?,
     aspectRatio: (MonitorMediaRecord<P>) -> Double?,
+    /** Set while every clip of this tab is on a camera that keeps its files here. */
+    heldNotice: MonitorMediaSourceNotice?,
 ) {
     val library = owner.library
     val value by library.content.collectAsState()
@@ -321,6 +332,9 @@ private fun <P> MonitorOperatorCatalogGallery(
             }
             Box(Modifier.fillMaxSize()) {
                 when {
+                    heldNotice != null -> MediaScrollablePlaceholder {
+                        MediaHeldState(MediaLibraryTab.valueOf(value.category.name), library.hiddenCount(value.category), heldNotice)
+                    }
                     records.isEmpty() && empty != null -> MediaScrollablePlaceholder {
                         MediaEmptyState(empty.loading, empty.detail, empty.title,
                             retry = if (empty.retry) ({ if (owner.isCurrent(snapshot)) refresh() }) else null)

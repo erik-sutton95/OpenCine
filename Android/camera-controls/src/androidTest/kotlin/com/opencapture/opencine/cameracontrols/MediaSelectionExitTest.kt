@@ -14,6 +14,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.test.core.app.ActivityScenario
@@ -138,12 +141,36 @@ class MediaSelectionExitTest {
         }
     }
 
-    private fun withCatalog(landscape: Boolean,
+    /** A connected camera keeps its files on this network: the page lists what plays on this phone,
+     * says so once with the way out, and lists every clip again when the camera hands them out. */
+    @Test fun aCameraThatKeepsItsFilesShowsOnlyClipsOnThisPhoneAndTheWayOut() {
+        for (landscape in listOf(false, true)) for (cached in listOf(2, 0)) withCatalog(landscape, cached) { fixture, scenario ->
+            awaitNode("the newest clip") { tag(it) == "monitor.media.clip.SIMULATED-08" }
+            scenario.onActivity {
+                fixture.library.select(setOf(MediaAssetID("SIMULATED-08"), MediaAssetID("SIMULATED-01")))
+                fixture.hold(true)
+            }
+            val action = awaitNode("the way out") { tag(it) == "monitor.media.notice.action" }
+            assertTrue("Clips only on the camera are hidden", awaitGone { tag(it) == "monitor.media.clip.SIMULATED-08" })
+            if (cached > 0) awaitNode("a clip on this phone") { tag(it) == "monitor.media.clip.SIMULATED-01" }
+            awaitNode("the reason") { tag(it) == if (cached > 0) "monitor.media.notice" else "monitor.media.held" }
+            assertTrue("Said once", awaitGone { tag(it) == if (cached > 0) "monitor.media.held" else "monitor.media.notice" })
+            snapshot("held-$cached-${if (landscape) "landscape" else "portrait"}")
+            scenario.onActivity {
+                assertEquals(if (cached > 0) setOf(MediaAssetID("SIMULATED-01")) else emptySet<MediaAssetID>(),
+                    fixture.library.state.value.selectedIDs)
+            }
+            assertTrue(action.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            awaitNode("every clip again") { tag(it) == "monitor.media.clip.SIMULATED-08" }
+        }
+    }
+
+    private fun withCatalog(landscape: Boolean, cached: Int = 0,
         body: (Fixture, ActivityScenario<MediaSelectionTestActivity>) -> Unit) {
         ActivityScenario.launch(MediaSelectionTestActivity::class.java).use { scenario ->
             lateinit var fixture: Fixture
             scenario.onActivity { activity ->
-                fixture = Fixture()
+                fixture = Fixture(cached)
                 activity.setContent { fixture.catalog() }
                 // The activity handles its own rotation (manifest), so the content stays mounted.
                 activity.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -164,7 +191,7 @@ class MediaSelectionExitTest {
         }
     }
 
-    private class Fixture {
+    private class Fixture(cached: Int) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val root: File = Files.createTempDirectory("SIMULATED-selection-").toFile()
         val records = (1..8).map { index ->
@@ -187,7 +214,10 @@ class MediaSelectionExitTest {
             override fun saveFavorites(keys: Set<String>) = Unit
         }
         val library = MonitorMediaLibraryModel(
-            MonitorMediaCache(MonitorMediaCacheDirectory(root).also { it.write("SIMULATED".toByteArray(), "index.json") },
+            MonitorMediaCache(MonitorMediaCacheDirectory(root).also {
+                it.write("SIMULATED".toByteArray(), "index.json")
+                for (index in 1..cached) it.write(byteArrayOf(1), "SIMULATED-%02d.MOV".format(index))
+            },
                 codec, MonitorMediaOriginalEligibility.ExactSize, "index.json", listOf("index.json")),
             favorites, scope = scope, cacheScanning = MonitorMediaCacheScanning.IMMEDIATE, initialRecords = records)
 
@@ -196,11 +226,19 @@ class MediaSelectionExitTest {
             library.visibility(MonitorMediaLibraryVisibility.ALL_RECORDS)
         }
 
+        private var held by mutableStateOf(false)
+        fun hold(value: Boolean) {
+            held = value
+            library.visibility(MonitorMediaLibraryVisibility.gallery(sourceAvailable = true, holdsFiles = value))
+        }
+
         @androidx.compose.runtime.Composable fun catalog() {
             MonitorOperatorCatalogScreen(library, "SIMULATED", sourceAvailable = true,
                 operations = MonitorMediaGalleryOperations(download = {}, delete = {}),
                 facts = { MonitorMediaGalleryFileFacts("4K · 25p", "00:12") }, begin = {}, refresh = {},
                 close = {}, open = {}, share = { _, _ -> },
+                notice = if (held) MonitorMediaSourceNotice(MediaLibraryCopy.filesHeldNotice(library.hiddenCount()),
+                    MediaLibraryCopy.USE_CAMERA_WIFI, { hold(false) }, holdsFiles = true) else null,
                 thumbnail = { Box(Modifier.fillMaxSize().background(Color(0xFF3A4652))) })
         }
     }

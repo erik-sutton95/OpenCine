@@ -82,6 +82,8 @@ and the `interfaceLocked` environment value). The Compose twin is `MonitorLiveLa
 Live app composition uses `MonitorOperatorLiveSurface` in `OpenCineCameraControls` /
 `camera-controls`, fed by a typed source, the vocabulary adapter or the generated-app Scene. One
 owner places the canvas, status, system rail, palette, inspector and capture popup.
+The tool and reference inspectors open at the leading edge on both platforms, away from the system
+rail. In portrait the record row stays above them, so their options end where it starts.
 The lower UI primitives continue to take values and actions; app-specific native content enters
 bounded typed slots. See [monitor composition and capture](../appkit/README.md#monitor-composition-and-capture)
 for adapter boundaries, capture ownership and regression guards.
@@ -328,15 +330,20 @@ bindings or current values/actions, supported ranges, optional head-tracking con
 status text and feedback policy. Storage keys, stick command cancellation and integration
 curve/size mapping remain in the app. No motion setting starts a camera command by itself.
 
-Phone Control appears in the gimbal drawer when the host supplies a motion
-controller for the connected camera. Record Move captures measured positions
-without changing video REC. Motion Control keeps its waypoint editor and
-opens the saved path from Recorded Move. The host supplies storage, camera
+The gimbal drawer has one Motion Control entry. It opens a card with a Waypoints
+tab, and a Phone tab when the host supplies a motion controller for the connected
+camera. The tabs hold still while anything runs, and nothing moves until Steer, Play
+path or Start is tapped. Save path captures measured positions
+without changing video REC. The host supplies storage, camera
 identity, live feedback and supported axes. Stop stays available during zoom.
 REC confirmation stops motion, keeps a valid take for Save or Cancel,
-and leaves the saved move and selected delay available for Play Move.
+and leaves the saved path and selected delay available for Play path.
 A paired gamepad with a clickable right stick can start one armed run.
 Closing the panel or losing the session disarms it.
+The host can name what keeps a run from starting (`MotionRefusal`), send Follow and take a log line
+per start, refusal and stop. All three have defaults, so a host that cannot tell keeps the general
+message. The controller stops a run whose measured pose does not follow its targets
+(`MotionFollowWatch`).
 
 `MonitorDisplaySections` owns typed Display cards, editor admission, visibility controls and
 clean-view pins, including hosts without a separate capture-layout picker. `MonitorDisplaySettings`
@@ -402,16 +409,24 @@ With a model, PROMPT participates in normal assist usage ranking and can be
 pinned in clean view. Tapping PROMPT with an empty script opens the script sheet.
 With a saved script, a tap toggles the reader and a hold opens its inspector.
 
-Under **Settings → Controls → Teleprompter**, paste text, pick a TXT or Markdown
-file, or import a direct HTTPS link. New imports are limited to 256 KiB. Preview
+The script page under **Settings → Controls → Teleprompter** uses the Settings
+header and cards: the saved script with a short excerpt, then **Copied text**,
+**File** and **Web link**, then **Text** and **Background**. A wide screen shows
+the script and the options side by side. New text comes from the clipboard, a TXT
+or Markdown file, or a direct HTTPS link. New imports are limited to 256 KiB. Preview
 the candidate and choose **Use script** to replace the saved copy. Refresh also
 produces a candidate. Cancelling or failing to load leaves the accepted script
 available offline. The host supplies the private file, preference keys and
 network action. On iOS the operator can approve an internet handoff and
 the app rejoins the camera afterward. Android keeps the camera connection.
 When camera Wi-Fi has no internet, links require another validated network,
-such as mobile data. Explain this before download and offer **Paste** and
-**Import file** when offline. The source label shows only the link's host.
+such as mobile data. Explain this before download and offer the clipboard and
+file rows when offline. The source label shows only the link's host.
+
+One glass bar holds every reader control: speed steps of 5, Play, Reset and
+Settings. Changing the speed never pauses the reader. A frame too narrow for the
+whole bar drops the speed steps, which stay in the inspector. The text fades at
+the top and bottom edges.
 
 Standalone **Read** fills the screen. In portrait live view the reader spans
 the width between the side margins wherever it can fit the playback buttons

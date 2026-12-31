@@ -235,12 +235,12 @@ open class PhysicalNavigationTests: SharedAppUITestCase {
         app.buttons["Close LUT"].tap()
         app.buttons["Share clip"].tap()
         let scroll = app.scrollViews["monitor.share.optionsScroll"]
+        let upcoming = app.staticTexts["monitor.share.upcoming"]
+        for _ in 0..<5 where !upcoming.isHittable && scroll.exists { scroll.swipeUp() }
         for name in [
             "Google Drive", "Dropbox", "NAS (SMB)", "LucidLink", "Backblaze B2", "Vimeo Review",
         ] {
-            let row = app.descendants(matching: .any)["monitor.share.upcoming.\(name)"].firstMatch
-            for _ in 0..<5 where !row.isHittable { scroll.swipeUp() }
-            XCTAssertTrue(row.exists, name)
+            XCTAssertTrue(upcoming.label.contains(name), name)
         }
         attach(app, "playback-share-upcoming")
         app.buttons["monitor.share.close"].tap()

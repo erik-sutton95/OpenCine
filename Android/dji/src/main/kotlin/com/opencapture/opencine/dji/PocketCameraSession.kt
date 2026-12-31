@@ -75,6 +75,7 @@ import com.opencapture.opencine.vocabulary.GimbalMode
 import com.opencapture.opencine.vocabulary.GimbalRamp
 import com.opencapture.opencine.vocabulary.GimbalSpeed
 import com.opencapture.opencine.vocabulary.GimbalStickMapping
+import com.opencapture.opencine.vocabulary.MotionRefusal
 import com.opencapture.opencine.vocabulary.IsoLimitPin
 import com.opencapture.opencine.vocabulary.LiveChromeThrottle
 import com.opencapture.opencine.vocabulary.LiveFeedTapPolicy
@@ -379,6 +380,7 @@ class PocketCameraSession(
     private var lastMoveReadout: GimbalMoveEngine.Readout? = null
     private val gimbalOverlayMotion = GimbalOverlayMotion()
     @Volatile private var lastValidGimbalAttitudeAt = 0L
+    private var lastAttitudePayload: ByteArray? = null
     @Volatile private var lastNativeGimbalPose: GimbalWaypoint? = null
     /** Native pitch convention of the attitude layout [lastNativeGimbalPose] came from. */
     @Volatile private var lastNativePitchWire: NativePitchWire? = null
@@ -452,6 +454,15 @@ class PocketCameraSession(
     override val setupProgress: StateFlow<String?> = _setupProgress.asStateFlow()
     private val cameraPath: CameraNetworkPath
         get() = if (connectionSetup.movesCamera) station else joinerPath
+
+    /**
+     * Binds one file request's socket to the network this connection reaches the camera on, as the
+     * datalink's sockets are. On a Wi-Fi without internet the phone's default network is mobile data,
+     * which never reaches the camera. The camera's own access point keeps the app's existing route.
+     */
+    fun bindFileSocket(socket: java.net.Socket) {
+        if (connectionSetup.movesCamera) station.bindSocket(socket)
+    }
 
     /** iOS `CameraSession.supportsFocusMode`. Unknown camera defaults on. */
     val supportsFocusMode: Boolean
@@ -1020,7 +1031,14 @@ class PocketCameraSession(
         inflight.clear()
         inflightPending.clear()
         commandTimeoutsAt.clear()
-        disposeDatalink()
+        // A camera left in playback would refuse live view to the next session, on any phone.
+        disposeDatalink(
+            leavingPlayback = MediaLiveResume.exitsBeforeDisconnect(
+                browsing = isBrowsingMedia,
+                inPlayback = _status.value.inPlayback,
+                recording = _status.value.isRecording,
+            ),
+        )
         ble.disconnect()
         decoder.reset()
         videoHistory.reset()
@@ -1449,7 +1467,7 @@ class PocketCameraSession(
             val support = camera.multicamSupport()
             val outcome = StationJoin(
                 ssid = network.ssid, password = network.password, hotspot = hotspot,
-                hasPreview = support.preview, missingRoleQueryE0 = support.missingRoleQueryE0,
+                hasPreview = support.preview, missingRoleQueryE0 = support.missingRoleQueryE0, joinRefusal = support.joinRefusal,
                 // Bodies without a captured preview profile (Action, 360) take Multiview's
                 // bounded experimental path: no Pocket video-mode route, missing role getter allowed.
                 experimental = !camera.hasMultiviewPreview,
@@ -1700,6 +1718,7 @@ class PocketCameraSession(
                             withContext(Dispatchers.IO) {
                                 DjiLog.log("info", "feed", "cadence",
                                     "${cadence.format(lineWindow)} incomplete=${datalink?.droppedIncomplete ?: 0} " +
+                                        (datalink?.takePacketSequencing()?.let { "$it " } ?: "") +
                                         "errors=${decoder.decoderErrors.get()} phase=${_phase.value.name.lowercase()} " +
                                         "irap=${datalink?.admissionIrapSeen ?: 0} ps=${datalink?.admissionParameterSetsSeen ?: 0} " +
                                         "gate=${if (datalink?.admissionAwaitingRandomAccess == true) "await" else "open"} " +
@@ -2839,7 +2858,7 @@ class PocketCameraSession(
     }
 
     /** Drop the live UDP session so the next connect cannot inherit a half-closed driver. */
-    private fun disposeDatalink() {
+    private fun disposeDatalink(leavingPlayback: Boolean = false) {
         cancelProgrammedMove()
         val link = datalink
         datalink = null
@@ -2847,7 +2866,7 @@ class PocketCameraSession(
         if (link == null) return
         link.onAccessUnit = null
         link.onStatusFrame = null
-        link.close()
+        link.close(leavingPlayback)
     }
 
     private fun stopLivePipeline(preserveDecoder: Boolean, preserveSoftAP: Boolean = false) {
@@ -3102,7 +3121,12 @@ class PocketCameraSession(
         }
         if (frame.cmdSet == 0x04 && frame.cmdId == 0x05) {
             requestGimbalParams()
-            if (frame.payload.size == 50 && next.gimbalModeFamily >= 0) {
+            lastAttitudePayload = frame.payload
+            // Mode bits the app does not know confirm nothing.
+            if (frame.payload.size == 50 &&
+                PhoneMotionGates.modeFamilyBits(frame.payload) == PhoneMotionGates.UNKNOWN_MODE_FAMILY) {
+                gimbalFollowFamilyConfirmed = false
+            } else if (frame.payload.size == 50 && next.gimbalModeFamily >= 0) {
                 gimbalFollowFamilyConfirmed = next.gimbalModeFamily == 2
                 val resolved = GimbalControl.modeFromFamily(next.gimbalModeFamily, _gimbalMode.value)
                 if (!resolved.supportsPhoneMotion) phoneMotion?.stop()
@@ -3307,7 +3331,7 @@ class PocketCameraSession(
 
     /**
      * Explicit start or stop; callers go through `control`, which checks the reported state
-     * first. Pocket 3 TimeLapse `0x02/0x01`; else video record `0x02/0x02`.
+     * first. TimeLapse sends `0x02/0x01`; every other video mode sends `0x02/0x02`.
      */
     override fun setRecording(start: Boolean, onStage: ((ControlWireEvent) -> Unit)?) =
         setRecordingAdmitted(start, null, onStage)
@@ -3316,14 +3340,12 @@ class PocketCameraSession(
         setRecordingAdmitted(start, admission, onStage)
 
     private fun setRecordingAdmitted(start: Boolean, admission: DjiCommandAdmission?, onStage: ((ControlWireEvent) -> Unit)?) {
-        val trigger =
-            CaptureShutterPolicy.captureKind(_status.value.shootingMode, connectedCamera?.model?.name) ==
-                CaptureShutterPolicy.CaptureKind.SHUTTER_TRIGGER
+        val command = RecordCommand.of(start, _status.value.shootingMode)
         _controlBusy.value = true
         fireKind(
-            if (trigger) DjiNative.CMD_SHOOT_PHOTO else if (start) DjiNative.CMD_RECORD_START else DjiNative.CMD_RECORD_STOP,
-            if (trigger) CaptureShutterPolicy.shootPhotoExtra(start = start) else null,
-            if (trigger) (if (start) "TimeLapse" else "Stop") else if (start) "Record" else "Stop",
+            command.kind,
+            command.extra,
+            if (!start) "Stop" else if (command.kind == DjiNative.CMD_SHOOT_PHOTO) "TimeLapse" else "Record",
             onStage = onStage,
             expect = { reportedRecording == start },
             admission = admission,
@@ -5347,13 +5369,37 @@ class PocketCameraSession(
     private var phoneMotion: PhoneMotion? = null
     private var abandonedPhoneTurn: Boolean? = null
 
+    private fun phoneMotionGates() = PhoneMotionGates(
+        live = datalink != null && !isMultiviewBorrowed && canChangeGimbalSettings() && controlLeaseAllows(),
+        tracking = isTrackingActive,
+        moving = phoneMotion != null || _gimbalMoveRunning.value || gimbalStickHeld,
+        turning = worldLevelSnap != null || !gimbalStickMapping.poseSeeded || gimbalStickMapping.pendingWant180.isNotEmpty(),
+        zooming = zoomPinchPreview != null || zoomColorHopPending || pendingZoomPayload != null,
+        mode = _gimbalMode.value,
+        followConfirmed = gimbalFollowFamilyConfirmed,
+        attitude = lastAttitudePayload,
+        feedback = datalink?.latestNativeProgramFeedback,
+        now = SystemClock.elapsedRealtimeNanos() / 1e9,
+    )
+
+    /** The gate that keeps the phone from steering, null when [beginPhoneMotion] can start. */
+    val phoneMotionRefusal: MotionRefusal? get() = phoneMotionGates().refusal
+
+    /** One line per start, refusal and stop, with what the camera last reported. */
+    fun logPhoneMotion(event: String) =
+        DjiLog.log("info", "session", "gimbal", "phone-control: $event ${phoneMotionGates().diagnostics}")
+
+    /** Sends Follow. The stream opens once the camera reports it. */
+    fun requestFollowMode(): Boolean {
+        if (!canChangeGimbalSettings()) return false
+        setGimbalMode(GimbalMode.FOLLOW)
+        return true
+    }
+
     /** Acquire only a live, idle gimbal. Arming and countdown do not change camera settings. */
     fun beginPhoneMotion(teaching: Boolean): PhoneMotion? {
         val link = datalink ?: return null
-        if (isMultiviewBorrowed || phoneMotion != null || _gimbalMoveRunning.value || gimbalStickHeld || isTrackingActive ||
-            worldLevelSnap != null || !gimbalStickMapping.poseSeeded || gimbalStickMapping.pendingWant180.isNotEmpty() ||
-            zoomPinchPreview != null || zoomColorHopPending || pendingZoomPayload != null ||
-            !canChangeGimbalSettings() || !controlLeaseAllows()) return null
+        if (phoneMotionRefusal != null) return null
         val initial = link.latestNativeProgramFeedback ?: return null
         val stream = link.PhoneMotionStream(initial) {
             // The compact layout carries no mode field. Use the app mode there.
@@ -5615,6 +5661,7 @@ class PocketCameraSession(
         restoreGimbalPrep(gimbalPrep.restoreNow())
         cancelProgrammedMove()
         lastValidGimbalAttitudeAt = 0L
+        lastAttitudePayload = null
         lastNativeGimbalPose = null
         lastNativePitchWire = null
         gimbalOverlayMotion.reset()
@@ -6147,7 +6194,7 @@ class PocketCameraSession(
         if (inflight[key] !== send) return
         inflight.remove(key)
         val parsed = CameraReply.parse(reply.payload)
-        val ok = parsed.isSuccess
+        val ok = parsed.isSuccess || parsed.alreadyTaken(send.retransmitted, send.recordCommand)
         if (appHost.debugBuild) debugCameraSetResult?.invoke(key, ok)
         if (!ok) {
             send.onFail?.invoke()
@@ -6337,7 +6384,12 @@ class PocketCameraSession(
         /** The camera reports the requested value. */
         val expect: (() -> Boolean)? = null,
         val admission: DjiCommandAdmission? = null,
-    )
+    ) {
+        /** Start or stop of a take. Photo shares the shutter opcode and is never repeated. */
+        val recordCommand: Boolean
+            get() = kind == DjiNative.CMD_RECORD_START || kind == DjiNative.CMD_RECORD_STOP ||
+                (kind == DjiNative.CMD_SHOOT_PHOTO && expect != null)
+    }
 
     private class FrameWaiter(
         val keys: Set<Int>,

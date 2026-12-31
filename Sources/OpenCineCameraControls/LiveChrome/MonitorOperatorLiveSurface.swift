@@ -495,6 +495,12 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         .init(top: live.safeArea.top, leading: live.safeArea.leading,
             bottom: live.safeArea.bottom, trailing: live.safeArea.trailing)
     }
+    /// In portrait the record row stays above an inspector, so the options end where it starts.
+    private var inspectorSafeArea: MonitorSafeArea {
+        var insets = safeArea
+        if layout.portrait { insets.bottom = max(insets.bottom, layout.viewport.height - layout.system.y) }
+        return insets
+    }
     private var usesCompactTelemetry: Bool { layout.portrait && !layout.tablet }
     private var resolvedTelemetryMetrics: MonitorTelemetryMetrics {
         telemetryMetrics ?? (layout.tablet ? .tablet : .phone)
@@ -1147,6 +1153,11 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
     private var teleprompterObstacles: [MonitorRect] {
         var result = cameraViews.teleprompterObstacles()
         if let frame = focusAccessoryLayout?.frame { result.append(frame) }
+        // Voice keeps a note up while it listens. The whole row, so changing words never move the script.
+        if assists.voice?.control.armed == true {
+            let y = MonitorOperatorLiveBanners<Host.Palette>.centerY(live, showsStatus: mounts(.statusBar))
+            result.append(.init(x: layout.picture.x, y: Double(y) - 14, width: layout.picture.width, height: 28))
+        }
         if !locked, editing == nil {
             if cameraViews.comparison != nil {
                 result.append(.init(x: focusResetFrame.midX - 22, y: focusResetFrame.midY - 65, width: 44, height: 30))
@@ -1186,8 +1197,11 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             if !command { instruments }
             MonitorOperatorLiveBanners<Host.Palette>(layout: live, camera: identity.camera,
                 recovering: facts.picture.reconnecting, note: source.note,
-                voiceNote: assists.voice?.control.message ?? assists.voice?.control.recognizedPhrase,
+                voiceNote: assists.voice?.note,
                 showsStatus: mounts(.statusBar))
+                .onChange(of: assists.voice?.note) { _, note in
+                    if note?.kind == .accepted { assistSource?.haptics.confirm() }
+                }
             // A desktop window: the take across the picture's top, where a phone shows it.
             if desktop { desktopTake }
             if let motion = cameraViews.motion { motion.controls.allowsHitTesting(admitted && !transient) }
@@ -1400,10 +1414,11 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         }
     }
     @ViewBuilder private var panelsChrome: some View {
+        let insets = inspectorSafeArea
         if referenceOptionsPresented, let reference = cameraViews.reference {
             MonitorInspector(title: MonitorReferenceCopy.title,
                 viewport: CGSize(width: layout.viewport.width, height: layout.viewport.height),
-                safeArea: .init(top: safeArea.top, leading: safeArea.leading, bottom: safeArea.bottom, trailing: safeArea.trailing),
+                safeArea: .init(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing),
                 hasNavigation: false,
                 preferredWidth: layout.portrait ? .assist : .init(preferred: 420, fraction: 0.46),
                 closeIdentifier: "monitor.reference.close",
@@ -1412,7 +1427,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 onClose: { referenceOptions = false },
                 navigation: { EmptyView() }, content: { reference }, footer: { EmptyView() })
         } else if assist.configureTool == .teleprompter, assistInspectorPresented, let prompter = assist.teleprompter {
-            MonitorTeleprompterInspector(model: prompter, assist: assist, viewport: live.viewport, safeArea: safeArea,
+            MonitorTeleprompterInspector(model: prompter, assist: assist, viewport: live.viewport, safeArea: insets,
                 tools: tools, onDismiss: { assist.configureTool = nil })
         } else if let tool = assist.configureTool, assistInspectorPresented, let assistSource, let stores {
             let transfer = assistSource.readTransfer()
@@ -1421,7 +1436,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
                 sourceTransfer: assistSource.readBundle().levelAxis?.supportsCalibratedReferences == false ? nil : transfer,
                 clipByte: assistSource.readClipByte(transfer),
                 viewport: CGSize(width: layout.viewport.width, height: layout.viewport.height),
-                safeArea: .init(top: safeArea.top, leading: safeArea.leading, bottom: safeArea.bottom, trailing: safeArea.trailing),
+                safeArea: .init(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing),
                 available: Set(tools), signalOptions: assists.signalOptions, audioAvailable: assistSource.audioAvailable,
                 onDismiss: { assist.configureTool = nil }, preview: preview, lookMenu: lookMenu)
                 .environment(\.audioInspectorLevels, facts.audio?.levels)
@@ -1455,7 +1470,7 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
     let camera: CameraSessionID?
     let recovering: Bool
     @Binding var note: String?
-    let voiceNote: String?
+    let voiceNote: MonitorVoiceNote?
     let showsStatus: Bool
     private struct Context: Equatable {
         let camera: CameraSessionID?
@@ -1463,13 +1478,14 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
         let recovering: Bool
     }
     var body: some View {
-        let displayedNote = note ?? voiceNote
-        let chromeBottom = showsStatus && layout.topDeck.height > 1 ? Double(layout.topDeck.maxY) : nil
-        let y = CGFloat(ControlHud.toastCenterY(feedMinY: Double(layout.onFeed.minY), chromeBottomY: chromeBottom))
+        let displayedNote = note ?? voiceNote?.text
+        let y = Self.centerY(layout, showsStatus: showsStatus)
         Group {
             if recovering { capsule(localized("Reconnecting"), size: 11).position(x: layout.onFeed.midX, y: y) }
             if let note = displayedNote, !note.isEmpty, !recovering {
-                capsule(note, size: 12, tint: Self.tint(NoticeSeverity(notice: note)))
+                let voice = self.note == nil ? voiceNote?.kind : nil
+                capsule(note, size: 12, tint: voice == .accepted ? Palette.good : Self.tint(NoticeSeverity(notice: note)),
+                    icon: Self.icon(voice))
                     .opacity(ControlHud.toastOpacity).position(x: layout.onFeed.midX, y: y)
                     .transition(.opacity).accessibilityIdentifier("monitor.note")
             }
@@ -1482,6 +1498,10 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
                 note = nil
             }
     }
+    static func centerY(_ layout: LiveMonitorLayout, showsStatus: Bool) -> CGFloat {
+        let chromeBottom = showsStatus && layout.topDeck.height > 1 ? Double(layout.topDeck.maxY) : nil
+        return CGFloat(ControlHud.toastCenterY(feedMinY: Double(layout.onFeed.minY), chromeBottomY: chromeBottom))
+    }
     /// A refused setting reads amber and a start that failed or a take that stopped red, so the
     /// operator tells them apart without reading (Kotlin `OperatorToast`).
     private static func tint(_ severity: NoticeSeverity) -> Color? {
@@ -1491,9 +1511,19 @@ private struct MonitorOperatorLiveBanners<Palette: LiveChromePalette>: View {
         case .failure: Palette.rec
         }
     }
-    private func capsule(_ text: String, size: CGFloat, tint: Color? = nil) -> some View {
-        Text(CameraControlsLocalization.controlNote(text))
-            .font(MonitorTheme.font(size, weight: .semibold)).foregroundStyle(Palette.text.opacity(0.92))
+    /// The microphone marks everything Voice shows while it listens, the check a taken command.
+    private static func icon(_ kind: MonitorVoiceNote.Kind?) -> MonitorIcon? {
+        switch kind {
+        case .hint, .heard: .mic
+        case .accepted: .check
+        case .message, nil: nil
+        }
+    }
+    private func capsule(_ text: String, size: CGFloat, tint: Color? = nil, icon: MonitorIcon? = nil) -> some View {
+        HStack(spacing: 6) {
+            if let icon { icon.frame(width: size + 1, height: size + 1) }
+            Text(CameraControlsLocalization.controlNote(text))
+        }.font(MonitorTheme.font(size, weight: .semibold)).foregroundStyle(Palette.text.opacity(0.92))
             .padding(.horizontal, size == 11 ? 10 : 12).padding(.vertical, size == 11 ? 4 : 6)
             .background { if let tint { Capsule().fill(tint.opacity(0.32)) } }
             .liveChromeGlass(in: Capsule())

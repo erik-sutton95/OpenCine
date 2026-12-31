@@ -10,24 +10,66 @@ public enum MonitorDeliveryDestination: String, CaseIterable, Identifiable, Send
     public var actionTitle: String { self == .nativeShare ? localized("Share") : localized("Upload") }
     public func subtitle(remoteDisplayName: String?) -> String {
         self == .nativeShare
-            ? localized("Convert log, Bake LUT, AirDrop, Files")
+            ? localized("AirDrop, Files and other apps")
             : localized("Upload to your \(remoteDisplayName ?? "remote") project")
     }
 }
 public enum MonitorDeliveryPostExportAction: String, Sendable { case systemShare, saveToPhotos }
 
+/// The one picture choice of an export.
+public enum MonitorDeliveryLook: String, CaseIterable, Sendable {
+    case asShot, lut, log
+}
+
 /// Native curve and container choices remain typed source values.
 public struct MonitorDeliveryExportConfiguration<Curve: Sendable, Format: Sendable>: Sendable {
-    public var bakeLUT = true
+    /// Off until the operator asks for it: a clip leaves as it was shot.
+    public var bakeLUT = false
     public var bakeLUTExposure = true
     public var convertLog = false
     public var logTransform: Curve
-    public var exportFormat: Format
+    /// The container a changed file is written in. Naming one stops following each clip's own.
+    public var exportFormat: Format { didSet { keepsSourceFormat = false } }
+    /// Each clip keeps the container it was recorded in, so an untouched share is a byte copy.
+    /// A host whose exporter can do this starts with it on; the popup then offers it.
+    public var keepsSourceFormat = false
+    /// The chosen level. Nil where the host's exporter has no levels; the popup then offers none.
+    public var quality: MediaExportQuality?
     public var includeMetadata = true
     public var forceReupload = false
     public init(logTransform: Curve, exportFormat: Format) {
         self.logTransform = logTransform
         self.exportFormat = exportFormat
+    }
+    public var look: MonitorDeliveryLook {
+        get { convertLog ? .log : bakeLUT ? .lut : .asShot }
+        set {
+            bakeLUT = newValue == .lut
+            convertLog = newValue == .log
+        }
+    }
+    /// The level the export runs at: a changed picture is never the original.
+    public var encodedQuality: MediaExportQuality? { quality?.encoding(changesPicture: look != .asShot) }
+}
+
+/// The operator's last look and level, stored by the app. Nothing is written until a choice is made.
+public struct MonitorDeliveryPreferences: @unchecked Sendable {
+    // UserDefaults synchronizes its individual reads and writes.
+    private let storage: UserDefaults
+    private let lookKey: String
+    private let qualityKey: String
+    public init(storage: UserDefaults = .standard, prefix: String = "MonitorDelivery") {
+        self.storage = storage
+        lookKey = "\(prefix).Look"
+        qualityKey = "\(prefix).Quality"
+    }
+    public var look: MonitorDeliveryLook? {
+        get { storage.string(forKey: lookKey).flatMap(MonitorDeliveryLook.init) }
+        nonmutating set { storage.set(newValue?.rawValue, forKey: lookKey) }
+    }
+    public var quality: MediaExportQuality? {
+        get { storage.string(forKey: qualityKey).flatMap(MediaExportQuality.init) }
+        nonmutating set { storage.set(newValue?.rawValue, forKey: qualityKey) }
     }
 }
 

@@ -69,6 +69,30 @@ public enum MonitorMediaGalleryCopy {
         if activeFilterCount > 0 { return filterEmpty }
         return sourceAvailable ? tab : disconnectedEmptyCache
     }
+    /// The page's standing notice while the camera does not hand out its files on this connection
+    /// and the gallery lists only what plays from this device; `hidden` clips are left out.
+    /// `device` is "this iPhone"; a computer cannot join a camera's Wi-Fi, so it is not told to.
+    public static func filesHeldNotice(device: String, hidden: Int, computer: Bool = false) -> String {
+        "Only clips on \(device) are shown. " + (hidden > 0
+            ? filesOnCamera("\(hidden) more", one: hidden == 1, computer: computer)
+            : computer ? "This camera does not share its clips on this network."
+                : "New clips open on the camera’s own Wi-Fi.")
+    }
+    /// The heading and line of a tab whose clips are all on the camera meanwhile.
+    public static func filesHeldEmptyTitle(device: String, items: String) -> String { "No \(items) on \(device)" }
+    public static func filesHeldEmpty(hidden: Int, computer: Bool = false) -> String {
+        filesOnCamera("\(hidden)", one: hidden == 1, computer: computer)
+    }
+    private static func filesOnCamera(_ count: String, one: Bool, computer: Bool) -> String {
+        "\(count) \(one ? "is" : "are") on the camera" + (computer ? ", which does not share its clips on this network."
+            : " and \(one ? "opens" : "open") on its own Wi-Fi.")
+    }
+    /// The same reason, given at once when the operator taps a clip that is only on the camera.
+    public static func filesHeldClip(computer: Bool = false) -> String {
+        computer ? "This clip is still on the camera, which does not share its clips on this network."
+            : "This clip is still on the camera. It plays on the camera’s own Wi-Fi."
+    }
+    public static let useCameraWiFi = "Use Camera Wi-Fi"
     public static let proxyTag = "Proxy"
     public static let proxyHelp = "720p preview. Connect the camera to share the original."
 }

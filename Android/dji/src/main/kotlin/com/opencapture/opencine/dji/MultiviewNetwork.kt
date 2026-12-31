@@ -155,7 +155,7 @@ class MultiviewProvisioner(context: Context) {
             throw error
         } catch (error: Exception) {
             android.util.Log.i("Multiview", "multiview: BLE connect failed ${error.javaClass.simpleName}: ${error.message}")
-            throw MultiviewFailure.Unavailable()
+            throw if (error is CameraDroppedLink) MultiviewFailure.LinkDropped() else MultiviewFailure.Unavailable()
         }
         if (closed) throw kotlinx.coroutines.CancellationException("provisioner closed")
         router = scope.launch {
@@ -255,6 +255,7 @@ class MultiviewProvisioner(context: Context) {
 sealed class MultiviewFailure(message: String) : Exception(message) {
     class Timeout : MultiviewFailure("Camera did not respond. Close other camera apps and try again.")
     class Unavailable : MultiviewFailure("Camera is not nearby. Check that it is powered on.")
+    class LinkDropped : MultiviewFailure("Camera is not nearby. Check that it is powered on.")
     class PairingDeferred : MultiviewFailure("Camera is not ready to pair again. Please try again.")
     class Rejected : MultiviewFailure("Camera could not complete this step. Check the Wi-Fi details and try again.")
     class Network : MultiviewFailure("Join the shared Wi-Fi network on this device first.")
@@ -276,22 +277,80 @@ internal object MultiviewPairing {
     }
 }
 
+/**
+ * How a camera link is opened again after a failure that another try can clear: a pairing the camera
+ * deferred (`00 06`), or a Bluetooth link it dropped. One rule for Multiview's setup and the return
+ * to the camera's own Wi-Fi: three attempts, three seconds apart. Everything else ends at once with
+ * its own error. Swift twin: `CameraLinkRetry`.
+ */
+internal object CameraLinkRetry {
+    const val ATTEMPTS = 3
+    const val PAUSE_MS = 3_000L
+
+    /**
+     * Runs [attempt] until it succeeds, fails with an error [retries] turns down, or the attempts
+     * are used. [wait] gets the retry it waits for (1 or 2) and the error before it.
+     */
+    suspend fun <T> run(
+        retries: (Exception) -> Boolean,
+        wait: suspend (retry: Int, error: Exception) -> Unit,
+        attempt: suspend () -> T,
+    ): T {
+        for (retry in 1 until ATTEMPTS) {
+            try {
+                return attempt()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (!retries(error)) throw error
+                wait(retry, error)
+            }
+        }
+        return attempt()
+    }
+
+    /** What a tile shows while it waits for [retry]. */
+    fun progress(retry: Int, deferred: Boolean): String =
+        (if (deferred) "Camera is not ready to pair" else "Camera dropped Bluetooth") +
+            " · trying again (${retry + 1} of $ATTEMPTS)"
+}
+
+/** The camera's `07/07` Wi-Fi name reply, its identity on the shared network. Swift twin: `StationIdentity`. */
+internal object StationIdentity {
+    /**
+     * A Pocket just returned to its own AP ignored this query until the `53/10` Wi-Fi wake that
+     * single-camera pairing always sends (Pocket 4 Pro, Android, 2026-09-23). One wake and one
+     * retry; any other failure still stops setup.
+     */
+    suspend fun read(
+        exchange: suspend (kind: Int, timeoutMs: Long) -> ByteArray,
+        log: (String) -> Unit,
+    ): ByteArray {
+        val identity = try {
+            exchange(DjiNative.CMD_GET_WIFI_SSID, 12_000)
+        } catch (_: MultiviewFailure.Timeout) {
+            log("multiview: identity reply missing; sending Wi-Fi wake once")
+            try {
+                exchange(DjiNative.CMD_SESSION_5310, 2_000)
+            } catch (_: MultiviewFailure) {
+            }
+            delay(600)
+            exchange(DjiNative.CMD_GET_WIFI_SSID, 12_000)
+        }
+        if (identity.size <= 2 || identity[0].toInt() != 0) throw MultiviewFailure.Rejected()
+        return identity
+    }
+}
+
 /** One Exit handles the captured post-session 00 06 reply, at most three attempts. */
 suspend fun restoreCameraWiFiWithRetry(
-    waitBetween: suspend () -> Unit = { delay(3_000) },
+    waitBetween: suspend () -> Unit = { delay(CameraLinkRetry.PAUSE_MS) },
     attempt: suspend () -> Boolean,
-): Boolean {
-    repeat(3) { index ->
-        try {
-            return attempt()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: MultiviewFailure.PairingDeferred) {
-            if (index == 2) return false
-            waitBetween()
-        } catch (_: Exception) {
-            return false
-        }
+): Boolean =
+    try {
+        CameraLinkRetry.run({ it is MultiviewFailure.PairingDeferred }, { _, _ -> waitBetween() }, attempt)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        false
     }
-    return false
-}

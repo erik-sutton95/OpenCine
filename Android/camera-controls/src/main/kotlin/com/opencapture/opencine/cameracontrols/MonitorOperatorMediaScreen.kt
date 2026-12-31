@@ -153,6 +153,7 @@ public fun <P> MonitorOperatorMediaScreen(
     presentationChanged: ((Boolean) -> Unit)? = null,
     host: MonitorOperatorMediaHost<P> = remember(library) { MonitorOperatorMediaHost(library) },
     aspectRatio: (MonitorMediaRecord<P>) -> Double? = ::monitorStoredAspectRatio,
+    notice: MonitorMediaSourceNotice? = null,
     overlays: @Composable BoxScope.() -> Unit = {},
 ) {
     require(host.library === library) { "The media host presents over its own library" }
@@ -169,7 +170,8 @@ public fun <P> MonitorOperatorMediaScreen(
         MonitorOperatorCatalogScreen(library, title, sourceAvailable, operations, presentation, navigation, sourceFilter,
             cell, deletionDetail, colorChoices = colorChoices, facts = facts, begin = begin, refresh = refresh,
             close = close, open = { host.open(it) }, share = delivery?.share,
-            handlesBack = !presenting && !deliveryPresented, aspectRatio = aspectRatio, thumbnail = thumbnail)
+            handlesBack = !presenting && !deliveryPresented, aspectRatio = aspectRatio, notice = notice,
+            thumbnail = thumbnail)
         shown?.let { current ->
             key(current.request.id) {
                 val page = MonitorOperatorMediaPresentation(host, current, deliveryPresented, delivery?.share)

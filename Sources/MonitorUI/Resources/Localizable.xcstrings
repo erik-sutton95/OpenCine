@@ -134,6 +134,12 @@
         }
       }
     },
+    "A TXT or Markdown file, up to 256 KiB." : {
+      "extractionState" : "manual"
+    },
+    "Add" : {
+      "extractionState" : "manual"
+    },
     "AE-L" : {
       "localizations" : {
         "zh-Hans" : {
@@ -304,6 +310,9 @@
         }
       }
     },
+    "Background" : {
+      "extractionState" : "manual"
+    },
     "Brightness" : {
       "localizations" : {
         "zh-Hans" : {
@@ -343,6 +352,9 @@
           }
         }
       }
+    },
+    "Choose" : {
+      "extractionState" : "manual"
     },
     "COLOUR" : {
       "localizations" : {
@@ -584,6 +596,7 @@
         }
       }
     },
+    "Coming later: %@" : {},
     "Coming soon" : {
       "localizations" : {
         "zh-Hans" : {
@@ -669,6 +682,9 @@
           }
         }
       }
+    },
+    "Copied text" : {
+      "extractionState" : "manual"
     },
     "Create new project" : {
       "localizations" : {
@@ -930,6 +946,9 @@
         }
       }
     },
+    "Enter link" : {
+      "extractionState" : "manual"
+    },
     "EV" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1050,6 +1069,10 @@
         }
       }
     },
+    "Faster" : {
+      "extractionState" : "manual"
+    },
+    "File details" : {},
     "FOLLOW LATEST" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1430,6 +1453,7 @@
         }
       }
     },
+    "LOOK" : {},
     "LUT" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2246,6 +2270,12 @@
         }
       }
     },
+    "Read a saved script over the live picture." : {
+      "extractionState" : "manual"
+    },
+    "Replace script" : {
+      "extractionState" : "manual"
+    },
     "RESOLUTION" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2512,6 +2542,7 @@
         }
       }
     },
+    "Saving full quality %@" : {},
     "SCANNING" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2522,6 +2553,7 @@
         }
       }
     },
+    "SEND TO" : {},
     "SESSION" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2542,6 +2574,9 @@
         }
       }
     },
+    "Show live picture" : {
+      "extractionState" : "manual"
+    },
     "SIZE" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2551,6 +2586,9 @@
           }
         }
       }
+    },
+    "Slower" : {
+      "extractionState" : "manual"
     },
     "STABLE" : {
       "localizations" : {
@@ -3084,6 +3122,9 @@
         }
       }
     },
+    "Text" : {
+      "extractionState" : "manual"
+    },
     "The app uses the new language the next time it opens." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3283,6 +3324,9 @@
           }
         }
       }
+    },
+    "Web link" : {
+      "extractionState" : "manual"
     },
     "What reports contain, retention, and how to request deletion." : {
       "localizations" : {

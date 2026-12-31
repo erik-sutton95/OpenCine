@@ -72,6 +72,53 @@ final class NanoFrameQueueTests: XCTestCase {
         XCTAssertTrue(delivery.awaitingRandomAccess)
     }
 
+    /// One late packet can finish its picture and the next: both reach the decoder, in order.
+    func testAPacketThatFillsAGapDeliversEveryPictureItCompletes() {
+        let assembler = SoftAPVideoAssembler()
+        let key = start + [0x26, 1] + [UInt8](repeating: 0xAA, count: 40)
+        let first = start + [0x02, 1]
+        let second = start + [0x02, 2]
+        _ = assembler.ingest(sized(key, sequence: 80))
+        let split = sized(first, sequence: 88)
+        _ = assembler.ingest(Array(split.dropLast(2)))
+        _ = assembler.ingest(sized(second, sequence: 104))
+        XCTAssertEqual(assembler.takePending(), [key])
+        _ = assembler.ingest(sequenced(96) + split.suffix(2))
+        let delivery = assembler.takeDelivery()
+        XCTAssertEqual(delivery.accessUnits, [first, second])
+        XCTAssertFalse(delivery.discontinuity)
+    }
+
+    func testDeliveryDiagnosticsTellLossFromReorderingPerWindow() {
+        let assembler = SoftAPVideoAssembler()
+        let key = start + [0x26, 1]
+        let split = sized(key, sequence: 80)
+        _ = assembler.ingest(Array(split.dropLast(2)))
+        _ = assembler.ingest(sized(key, sequence: 96))
+        _ = assembler.ingest(sequenced(88) + split.suffix(2))
+        XCTAssertTrue(
+            assembler.takeDeliveryWindow(at: 1).hasSuffix(
+                "incompleteDrop=0 pktLost=0 pktReordered=1 pktLate=0 pktDup=0 pktJump=0"))
+        _ = assembler.ingest(sized(key, sequence: 112))
+        XCTAssertTrue(
+            assembler.takeDeliveryWindow(at: 2).hasSuffix(
+                "incompleteDrop=0 pktLost=1 pktReordered=0 pktLate=0 pktDup=0 pktJump=0"))
+    }
+
+    /// A datagram whose picture declares its size, as the cameras send it.
+    private func sized(_ picture: [UInt8], sequence: UInt16) -> [UInt8] {
+        sequenced(sequence) + [0, 0, 1, 255, UInt8(picture.count), 0, 0, 0]
+            + [UInt8](repeating: 0, count: 8) + picture
+    }
+
+    private func sequenced(_ sequence: UInt16) -> [UInt8] {
+        var bytes = [UInt8](repeating: 0, count: 20)
+        bytes[4] = UInt8(sequence & 255)
+        bytes[5] = UInt8(sequence >> 8)
+        bytes[6] = 2
+        return bytes
+    }
+
     private let start: [UInt8] = [0, 0, 0, 1]
 
     private func packet(_ frame: UInt8, _ nal: [UInt8], position: Int = 0) -> [UInt8] {

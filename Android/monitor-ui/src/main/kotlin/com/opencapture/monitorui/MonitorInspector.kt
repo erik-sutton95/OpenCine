@@ -79,7 +79,6 @@ object MonitorInspectorPolicy {
         val safe = if (trailing) safeTrailing else safeLeading
         return max(0f, safe)
     }
-
 }
 
 /**

@@ -91,9 +91,23 @@ class MediaTransferRateTest {
 
     @Test fun playerCacheTagReadsTheDownloadSpeed() {
         val values = MonitorPlaybackSourceValues(availability = MonitorPlaybackAvailability.CAMERA, progress = 0.42)
-        assertEquals("ON CAMERA · CACHING ORIGINAL 42%", values.sourceLabel)
-        assertEquals("ON CAMERA · CACHING ORIGINAL 42% · 8.4 MB/s", values.copy(transferRate = "8.4 MB/s").sourceLabel)
+        assertEquals("ON CAMERA · SAVING FULL QUALITY 42%", values.sourceLabel)
+        assertEquals("ON CAMERA · SAVING FULL QUALITY 42% · 8.4 MB/s", values.copy(transferRate = "8.4 MB/s").sourceLabel)
         assertEquals("ORIGINAL · ON PHONE",
             values.copy(transferRate = "8.4 MB/s", availability = MonitorPlaybackAvailability.ORIGINAL).sourceLabel)
+    }
+
+    @Test fun theSecondTransferIsNamedOnlyWhileTheClipAlreadyPlays() {
+        val values = MonitorPlaybackSourceValues(availability = MonitorPlaybackAvailability.PROXY,
+            progress = 0.42, transferRate = "38 MB/s")
+        assertEquals(0.42, values.savingFraction(ready = true)!!, 0.0)
+        // Before the clip plays the same number is what the player is waiting for.
+        assertNull(values.savingFraction(ready = false))
+        assertEquals("PROXY", values.availabilityLabel)
+        assertEquals(1.0, values.copy(progress = 1.4).savingFraction(ready = true)!!, 0.0)
+        assertNull(values.copy(progress = Double.NaN).savingFraction(ready = true))
+        val original = values.copy(availability = MonitorPlaybackAvailability.ORIGINAL)
+        assertNull(original.savingFraction(ready = true))
+        assertEquals("ORIGINAL · ON PHONE", original.availabilityLabel)
     }
 }

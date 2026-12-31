@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import com.opencapture.monitorui.settings.MonitorSettingsSwitchInlineRow
 import com.opencapture.monitorui.MonitorTeleprompterCopy
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -800,43 +799,28 @@ internal fun <K, S, M, N> MonitorOperatorLiveComposition(
                 safeLeading = safeLeading, safeTrailing = safeTrailing, safeTop = safeTop, safeBottom = safeBottom) { key, frame, top ->
                 cameraPanel(key, frame, top, state)
             }
+            // In portrait the record row stays above the inspector, so the options end where it starts.
+            val inspectorBottom = if (layout.portrait) maxOf(safeBottom, layout.viewport.height - layout.system.y) else safeBottom
             if (assistInspectorPresented && inspectingAction && action != null) {
-                val frame = MonitorInspectorPolicy.frame(layout.viewport.width, layout.viewport.height, trailing = true)
-                val top = if (frame.portrait) (layout.viewport.height - frame.height) / 2f else 0f
-                val overlapsRecordRow = layout.record.maxY > top && layout.record.y < top + frame.height
-                val inset = MonitorInspectorPolicy.edgeInset(frame.portrait, true, safeLeading, safeTrailing)
-                // System controls stay above the inspector. Keep its header and options out of their rail.
-                val railPadding = if (overlapsRecordRow) {
-                    (layout.viewport.width - layout.record.x - inset).coerceAtLeast(0f)
-                } else 0f
                 // A tap on the picture closes the inspector; only the divider stays draggable.
                 MonitorInspector(action.item.title, layout.viewport.width, layout.viewport.height, closeInspector,
-                    trailing = true, safeLeading = safeLeading, safeTrailing = safeTrailing + railPadding,
-                    safeTop = safeTop, safeBottom = safeBottom, hasNavigation = false,
-                    backgroundControls = { referenceHandle?.invoke(this) }) {
-                    Box(Modifier.fillMaxWidth().padding(end = if (frame.portrait) railPadding.dp else 0.dp)) {
-                        action.options()
-                    }
-                }
+                    safeLeading = safeLeading, safeTrailing = safeTrailing,
+                    safeTop = safeTop, safeBottom = inspectorBottom, hasNavigation = false,
+                    backgroundControls = { referenceHandle?.invoke(this) }) { action.options() }
             } else if (assistInspectorPresented) {
                 val configured = assist.configureTool
                 val preview: (@Composable () -> Unit)? =
                     if (configured == null || configured == MonitorAssistTool.PROMPT) null else assists?.preview?.let { render -> { render(configured) } }
                 AssistInspectorFrame(configured, assist, layout.viewport.width, layout.viewport.height,
-                    safeLeading, safeTop, safeBottom, closeInspector, safeTrailing = safeTrailing,
-                    trailing = true, tabs = inspectorTools, review = reviewItem,
+                    safeLeading, safeTop, inspectorBottom, closeInspector, safeTrailing = safeTrailing,
+                    tabs = inspectorTools, review = reviewItem,
                     onSelect = { assist.configureTool = it; reviewing = it == null }) { maximum ->
                     if (configured == null) signalOptions.instantReview?.let { menu -> MonitorOptionGroup { menu() } }
                     else if (configured == MonitorAssistTool.PROMPT && teleprompter != null) {
-                        MonitorOptionGroup {
-                            MonitorTeleprompterOptions(teleprompter) {
-                                closeInspector()
-                                managesTeleprompter = true
-                            }
-                            MonitorSettingsSwitchInlineRow(MonitorTeleprompterCopy.keepInClean,
-                                MonitorAssistTool.PROMPT in assist.pinned, testTag = "teleprompter.clean") {
-                                assist.togglePin(MonitorAssistTool.PROMPT)
-                            }
+                        MonitorTeleprompterInspector(teleprompter, MonitorAssistTool.PROMPT in assist.pinned,
+                            onKeepInClean = { assist.togglePin(MonitorAssistTool.PROMPT) }) {
+                            closeInspector()
+                            managesTeleprompter = true
                         }
                     } else AssistOptionsPanel(configured, assist, closeInspector, assistHost, lookOptions,
                         maxHeightDp = maximum, transfer = if (assist.scopeBundle.levelAxis?.supportsCalibratedReferences == false) null else scopeTransfer ?: assist.scopeBundle.transfer,

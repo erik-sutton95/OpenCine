@@ -35,4 +35,14 @@ struct TeleprompterPlaybackTests {
         #expect(playback.position == 0)
         #expect(!playback.isPlaying)
     }
+
+    @Test func speedStepsLandOnFivesAndStayInRange() {
+        #expect(TeleprompterPlayback.steppedSpeed(36, by: 1) == 40)
+        #expect(TeleprompterPlayback.steppedSpeed(36, by: -1) == 35)
+        #expect(TeleprompterPlayback.steppedSpeed(40, by: 1) == 45)
+        #expect(TeleprompterPlayback.steppedSpeed(40, by: -1) == 35)
+        #expect(TeleprompterPlayback.steppedSpeed(10, by: -1) == 10)
+        #expect(TeleprompterPlayback.steppedSpeed(298, by: 1) == 300)
+        #expect(TeleprompterPlayback.steppedSpeed(300, by: 1) == 300)
+    }
 }

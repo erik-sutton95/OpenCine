@@ -131,6 +131,7 @@ case FeedWatchdog.Action.fullSessionRejoin
 case FeedWatchdog.Action.none
 case FeedWatchdog.Action.rebuildVTSession
 case FeedWatchdog.Action.reopenDatalink
+case FeedWatchdog.Action.requestKeyframe
 case FeedWatchdog.Action.resendLiveViewEnable
 case FeedWatchdog.DecoderRepairStep.deadline
 case FeedWatchdog.DecoderRepairStep.rebuildEndpoint
@@ -156,6 +157,7 @@ case FeedWatchdog.Stage.fullRejoin
 case FeedWatchdog.Stage.idle
 case FeedWatchdog.Stage.rebuildVT
 case FeedWatchdog.Stage.reopenDatalink
+case FeedWatchdog.Stage.requestKeyframe
 case FeedWatchdog.Stage.resendEnable
 case FocusMode.continuous
 case FocusMode.single
@@ -288,6 +290,19 @@ case MediaLibraryTab.photos
 case MediaLibraryTab.videos
 case MonitorHeaderAccent.codec
 case MonitorHeaderAccent.shootingMode
+case MotionRefusal.followNotConfirmed
+case MotionRefusal.liveView
+case MotionRefusal.mode(GimbalMode)
+case MotionRefusal.modeUnconfirmed
+case MotionRefusal.noPose
+case MotionRefusal.notFollowing
+case MotionRefusal.otherMove
+case MotionRefusal.pastReach
+case MotionRefusal.subjectTracking
+case MotionRefusal.turning
+case MotionRefusal.unknownMode
+case MotionRefusal.unknownPose
+case MotionRefusal.zooming
 case NoticeSeverity.failure
 case NoticeSeverity.neutral
 case NoticeSeverity.warning
@@ -471,6 +486,7 @@ enum MediaLibraryTab: CaseIterable, Equatable, Hashable, RawRepresentable, Senda
 enum MediaListCommand
 enum MonitorFeedEffectsWire
 enum MonitorHeaderAccent: CaseIterable, Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
+enum MotionRefusal: Equatable, Hashable, Sendable
 enum NoticeSeverity: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum OfficialDJILUT: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
 enum OfficialPocketLUT: CaseIterable, Equatable, Hashable, RawRepresentable, Sendable
@@ -625,7 +641,7 @@ init FaceDetectResult(faces: [FaceHit], hold: FaceHit?)
 init FaceHit(box: TrackingBox, confidence: Swift.Double, structured: Swift.Bool)
 init FeedDoubleTapTrack()
 init FeedWatchdog()
-init FeedWatchdog.Snapshot(now: Foundation.TimeInterval, lastDecodedFrameAge: Foundation.TimeInterval?, lastVideoPacketAge: Foundation.TimeInterval?, lastAccessUnitAge: Foundation.TimeInterval?, lastStatusAge: Foundation.TimeInterval?, flowHealthy: Swift.Bool, pathReady: Swift.Bool, hasFormat: Swift.Bool, decoderFailed: Swift.Bool, live: Swift.Bool, sawPicture: Swift.Bool, tcpPokeReady: Swift.Bool, displayedImageRemoved: Swift.Bool, lastBleNotifyAge: Foundation.TimeInterval?, secondsSinceLastRebuild: Foundation.TimeInterval?, hadVideo: Swift.Bool, secondsSinceLastEnable: Foundation.TimeInterval?, secondsSinceFocusTrackSet: Foundation.TimeInterval?, secondsSinceZoomSet: Foundation.TimeInterval?, zoomPinchActive: Swift.Bool, secondsSinceGimbalThrow: Foundation.TimeInterval?, gimbalStickHeld: Swift.Bool, secondsSinceCameraSet: Foundation.TimeInterval?, lastDecoderOutputAge: Foundation.TimeInterval?, decoderOutputExpected: Swift.Bool, referenceRecoveryNeeded: Swift.Bool, secondsSinceLastIrap: Foundation.TimeInterval?, repairReady: Swift.Bool)
+init FeedWatchdog.Snapshot(now: Foundation.TimeInterval, lastDecodedFrameAge: Foundation.TimeInterval?, lastVideoPacketAge: Foundation.TimeInterval?, lastAccessUnitAge: Foundation.TimeInterval?, lastStatusAge: Foundation.TimeInterval?, flowHealthy: Swift.Bool, pathReady: Swift.Bool, hasFormat: Swift.Bool, decoderFailed: Swift.Bool, live: Swift.Bool, sawPicture: Swift.Bool, tcpPokeReady: Swift.Bool, displayedImageRemoved: Swift.Bool, lastBleNotifyAge: Foundation.TimeInterval?, secondsSinceLastRebuild: Foundation.TimeInterval?, hadVideo: Swift.Bool, secondsSinceLastEnable: Foundation.TimeInterval?, secondsSinceFocusTrackSet: Foundation.TimeInterval?, secondsSinceZoomSet: Foundation.TimeInterval?, zoomPinchActive: Swift.Bool, secondsSinceGimbalThrow: Foundation.TimeInterval?, gimbalStickHeld: Swift.Bool, secondsSinceCameraSet: Foundation.TimeInterval?, lastDecoderOutputAge: Foundation.TimeInterval?, decoderOutputExpected: Swift.Bool, referenceRecoveryNeeded: Swift.Bool, secondsSinceLastIrap: Foundation.TimeInterval?, repairReady: Swift.Bool, keyframeFirst: Swift.Bool)
 init GimbalLimitWatch()
 init GimbalLimitWatch.Contact(rawValue: Swift.Int)
 init GimbalParamState(tiltLock: GimbalTiltLock, speed: GimbalSpeed?)
@@ -1128,6 +1144,7 @@ static let FeedWatchdog.escalateAfter: Foundation.TimeInterval
 static let FeedWatchdog.keyframeRequestLimit: Swift.Int
 static let FeedWatchdog.keyframeResendInterval: Foundation.TimeInterval
 static let FeedWatchdog.maxHeldRepairCycles: Swift.Int
+static let FeedWatchdog.minimumKeyframeInterval: Foundation.TimeInterval
 static let FeedWatchdog.rebuildBackoff: Foundation.TimeInterval
 static let FeedWatchdog.stallThreshold: Foundation.TimeInterval
 static let FocusResetPolicy.offCenterThreshold: Swift.Double
@@ -1517,6 +1534,7 @@ var FeedWatchdog.Snapshot.flowHealthy: Swift.Bool
 var FeedWatchdog.Snapshot.gimbalStickHeld: Swift.Bool
 var FeedWatchdog.Snapshot.hadVideo: Swift.Bool
 var FeedWatchdog.Snapshot.hasFormat: Swift.Bool
+var FeedWatchdog.Snapshot.keyframeFirst: Swift.Bool
 var FeedWatchdog.Snapshot.lastAccessUnitAge: Foundation.TimeInterval?
 var FeedWatchdog.Snapshot.lastBleNotifyAge: Foundation.TimeInterval?
 var FeedWatchdog.Snapshot.lastDecodedFrameAge: Foundation.TimeInterval?
@@ -1660,6 +1678,8 @@ var MonitorLinkMeter.label: Swift.String
 var MonitorLinkMeter.measuredFPS: Swift.Double
 var MonitorLinkMeter.rollingIntervals: Swift.Int
 var MonitorTransfer.lutExposureTransfer: OpenCineMedia.MonitorTransfer
+var MotionRefusal.offersFollow: Swift.Bool
+var MotionRefusal.token: Swift.String
 var OfficialDJILUT.fileName: Swift.String
 var OfficialDJILUT.resourceName: Swift.String
 var OfficialDJILUT.selection: LUTSelection
@@ -1729,7 +1749,7 @@ var SettingOffer.semantics: OpenCineCore.SettingSemantics
 var ShootingMode.isPhoto: Swift.Bool
 var ShootingMode.label: Swift.String
 var ShootingMode.offersVideoFormat: Swift.Bool
-var ShootingMode.usesShutterTriggerOnPocket3: Swift.Bool
+var ShootingMode.usesShutterTrigger: Swift.Bool
 var TrackingBox.area: Swift.Double
 var TrackingBox.centerX: Swift.Double
 var TrackingBox.centerY: Swift.Double

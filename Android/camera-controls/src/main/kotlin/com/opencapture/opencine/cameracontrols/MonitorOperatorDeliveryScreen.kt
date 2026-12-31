@@ -9,7 +9,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -215,9 +214,7 @@ fun <C, F, P, X, H> MonitorOperatorDeliveryPopupOverlay(
     var name by remember(model) { mutableStateOf("") }
     var showHop by remember(model) { mutableStateOf(false) }
     fun close() { model.close(); onClose() }
-    Dialog(onDismissRequest = {
-        when { busy -> Unit; state.step == MonitorDeliveryPreparationModel.Step.OPTIONS -> model.back(); else -> close() }
-    }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = { if (!busy) close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         DisposableEffect(view) {
             (view.parent as? DialogWindowProvider)?.window?.let { it.setDimAmount(0f); applyMonitorSystemBars(it) }
@@ -229,28 +226,38 @@ fun <C, F, P, X, H> MonitorOperatorDeliveryPopupOverlay(
             MonitorMediaDeliveryPanel(value = deliveryPanelValue(model, state, busy),
                 onAction = { action -> when (action) {
                     MonitorMediaDeliveryValue.Action.Close -> if (!busy) close()
-                    MonitorMediaDeliveryValue.Action.Back -> if (!busy) model.back()
                     MonitorMediaDeliveryValue.Action.Begin -> if (!busy) model.takeRequest()?.let { onClose(); onBegin(it) }
                     MonitorMediaDeliveryValue.Action.HopToInternet -> showHop = true
                     MonitorMediaDeliveryValue.Action.RetryProjects -> model.loadProjects()
                     MonitorMediaDeliveryValue.Action.CreateProject -> { name = ""; showCreate = true }
-                    is MonitorMediaDeliveryValue.Action.Destination -> MonitorDeliveryDestination.entries.firstOrNull { it.name == action.id }?.let(model::selectDestination)
+                    is MonitorMediaDeliveryValue.Action.Destination -> {
+                        // Save to Photos is the native share with another ending.
+                        val photos = action.id == MonitorDeliveryPostExportAction.SAVE_TO_PHOTOS.name
+                        val destination = if (photos) MonitorDeliveryDestination.NATIVE_SHARE
+                            else MonitorDeliveryDestination.entries.firstOrNull { it.name == action.id }
+                        destination?.let(model::selectDestination)
+                        if (destination == MonitorDeliveryDestination.NATIVE_SHARE) model.setAction(
+                            if (photos) MonitorDeliveryPostExportAction.SAVE_TO_PHOTOS else MonitorDeliveryPostExportAction.SYSTEM_SHARE)
+                    }
                     is MonitorMediaDeliveryValue.Action.Option -> when (action.option) {
-                        MonitorMediaDeliveryValue.Option.CONVERT_LOG -> model.setConvertLog(action.on)
-                        MonitorMediaDeliveryValue.Option.BAKE_LUT -> model.setBakeLUT(action.on)
                         MonitorMediaDeliveryValue.Option.BAKE_EXPOSURE -> model.updateConfiguration { it.copy(bakeLUTExposure = action.on) }
                         MonitorMediaDeliveryValue.Option.INCLUDE_METADATA -> model.updateConfiguration { it.copy(includeMetadata = action.on) }
                         MonitorMediaDeliveryValue.Option.REUPLOAD -> model.updateConfiguration { it.copy(forceReupload = action.on) }
                     }
                     is MonitorMediaDeliveryValue.Action.Selection -> when (action.selection) {
+                        MonitorMediaDeliveryValue.Selection.LOOK -> MonitorDeliveryLook.entries.firstOrNull { it.name == action.id }?.let(model::setLook)
+                        // No exporter on this platform has levels yet, so none is offered.
+                        MonitorMediaDeliveryValue.Selection.QUALITY -> Unit
                         MonitorMediaDeliveryValue.Selection.OUTPUT_CURVE -> model.exportOptions?.curves?.firstOrNull { it.id == action.id }?.let { choice -> model.updateConfiguration { it.copy(logTransform = choice.value) } }
                         MonitorMediaDeliveryValue.Selection.FORMAT -> model.exportOptions?.formats?.firstOrNull { it.id == action.id }?.let { choice -> model.updateConfiguration { it.copy(exportFormat = choice.value) } }
-                        MonitorMediaDeliveryValue.Selection.POST_EXPORT -> MonitorDeliveryPostExportAction.entries.firstOrNull { it.name == action.id }?.let(model::setAction)
                         MonitorMediaDeliveryValue.Selection.PROJECT -> model.selectProject(action.id)
                     }
-                } }, modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).widthIn(max = 620.dp).fillMaxWidth(),
-                destinationIcon = { id -> if (id == MonitorDeliveryDestination.REMOTE_UPLOAD.name) remoteArtwork()
-                    else MonitorIcon(MonitorIcon.SHARE, null, Modifier.size(18.dp), MonitorPalette.text) })
+                } }, modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
+                destinationIcon = { id -> when (id) {
+                    MonitorDeliveryDestination.REMOTE_UPLOAD.name -> remoteArtwork()
+                    MonitorDeliveryPostExportAction.SAVE_TO_PHOTOS.name -> MonitorIcon(MonitorIcon.IMAGE, null, Modifier.size(18.dp), MonitorPalette.text)
+                    else -> MonitorIcon(MonitorIcon.SHARE, null, Modifier.size(18.dp), MonitorPalette.text)
+                } })
         }
     }
     if (showCreate) AlertDialog(onDismissRequest = { showCreate = false }, title = { Text(stringResource(R.string.controls_new_x_project, serviceName)) },
@@ -275,10 +282,6 @@ private fun <C, F, P, X, H> deliveryPanelValue(model: MonitorDeliveryPreparation
             if (selection.connected == true) add(MonitorMediaDeliveryValue.Notice("${selection.files.size - cached} on-camera clip(s) will be cached from the camera first."))
             else if (selection.connected == false) add(MonitorMediaDeliveryValue.Notice("${selection.files.size - cached} on-camera clip(s) will be skipped; reconnect to cache them."))
         } }
-        if (state.destination == MonitorDeliveryDestination.REMOTE_UPLOAD && remote?.configured == false)
-            add(MonitorMediaDeliveryValue.Notice("$serviceName isn't configured; add credentials in Settings → Storage.", true))
-        else if (state.destination == MonitorDeliveryDestination.REMOTE_UPLOAD && state.step == MonitorDeliveryPreparationModel.Step.OPTIONS)
-            (model.selectedProject?.name ?: remote?.savedProjectName)?.let { add(MonitorMediaDeliveryValue.Notice("Project: $it")) }
     }
     val service = if (state.destination != MonitorDeliveryDestination.REMOTE_UPLOAD) null else if (model.internetGate) {
         val message = remote?.savedProjectName?.let { "$serviceName needs the internet. Hop off the camera's Wi-Fi to pick a project (currently “$it”) and upload; the camera reconnects automatically when you're done." }
@@ -288,44 +291,89 @@ private fun <C, F, P, X, H> deliveryPanelValue(model: MonitorDeliveryPreparation
         if (remote?.connected == false) "Sign in to $serviceName from Settings → Storage to upload." else null,
         state.projectsLoading, state.projectsError, if (state.listing == null) null else model.uploadableProjects.map { MonitorMediaDeliveryValue.Choice(it.id, it.name) },
         state.selectedProjectID, selectedLabel = remote?.savedProjectName)
-    val export = if (!model.internetGate && config != null && options != null) {
-        val lut = options.lutAvailable(); val convert = options.convertLogAvailable(); val exposure = options.bakeExposureAvailable()
-        MonitorMediaDeliveryValue.Export(options.filename(config),
-            convertLog = convert?.let { MonitorMediaDeliveryValue.Toggle("Convert log", if (it) options.convertHelp else options.convertUnavailableHelp, config.convertLog, it) },
-            outputCurve = if (config.convertLog) MonitorMediaDeliveryValue.Choices("Output curve", options = options.curves.map { MonitorMediaDeliveryValue.Choice(it.id, it.label) }, selectedID = options.curves.firstOrNull { it.value == config.logTransform }?.id) else null,
-            bakeLUT = MonitorMediaDeliveryValue.Toggle("Bake LUT", if (lut == true) options.lutLabel()?.let { "Apply $it to exports." } ?: "Apply the selected LUT to exports." else "No LUT selected. Pick one in view assists.", config.bakeLUT, lut == true),
-            bakeExposure = if (config.bakeLUT && exposure != null) MonitorMediaDeliveryValue.Toggle("Bake exposure", "Write the LUT exposure pull into the file so it matches the monitor. Off bakes the cube at 0.0.", config.bakeLUTExposure, lut == true && exposure) else null,
-            format = if ((config.bakeLUT || config.convertLog || state.destination == MonitorDeliveryDestination.NATIVE_SHARE) &&
-                (state.destination != MonitorDeliveryDestination.REMOTE_UPLOAD || options.formatsForRemoteUpload == true)) MonitorMediaDeliveryValue.Choices("Format", "MOV preserves quality; MP4 is more widely compatible.", options.formats.map { MonitorMediaDeliveryValue.Choice(it.id, it.label) }, options.formats.firstOrNull { it.value == config.exportFormat }?.id) else null,
-            includeMetadata = MonitorMediaDeliveryValue.Toggle("Include metadata", "Filename, capture date, and size (best-effort JSON sidecar).", config.includeMetadata),
-            reupload = if (model.offersReupload) MonitorMediaDeliveryValue.Toggle("Re-upload already uploaded", "Skip clips already on $serviceName unless enabled.", config.forceReupload) else null)
-    } else if (!model.internetGate && state.step == MonitorDeliveryPreparationModel.Step.OPTIONS && selection.files.size == 1) MonitorMediaDeliveryValue.Export(filename = selection.files.first().filename) else null
-    return MonitorMediaDeliveryValue(if (state.step == MonitorDeliveryPreparationModel.Step.DESTINATION) MonitorMediaDeliveryValue.Step.DESTINATION else MonitorMediaDeliveryValue.Step.OPTIONS,
-        title = state.destination?.title(model.remotePresentation?.displayName) ?: "Share", selectionLabel = "${selection.files.size} clip${if (selection.files.size == 1) "" else "s"}", notices = notices,
-        destinations = listOfNotNull(MonitorMediaDeliveryValue.Destination(MonitorDeliveryDestination.NATIVE_SHARE.name, "Share", "Nearby Share, Files, and other apps", model.destinationEnabled(MonitorDeliveryDestination.NATIVE_SHARE)),
-            if (remote != null) MonitorMediaDeliveryValue.Destination(MonitorDeliveryDestination.REMOTE_UPLOAD.name, MonitorDeliveryDestination.REMOTE_UPLOAD.title(model.remotePresentation?.displayName), MonitorDeliveryDestination.REMOTE_UPLOAD.subtitle(model.remotePresentation?.displayName), model.destinationEnabled(MonitorDeliveryDestination.REMOTE_UPLOAD)) else null),
-        upcoming = MediaDeliveryUpcoming.titles, service = service, export = export,
-        footer = if (state.step == MonitorDeliveryPreparationModel.Step.OPTIONS && !model.internetGate) MonitorMediaDeliveryValue.Footer(
-            summary = config?.let { deliverySummary(selection, it, options) },
-            postExport = if (state.destination == MonitorDeliveryDestination.NATIVE_SHARE) MonitorMediaDeliveryValue.Choices("", options = listOf(
-                MonitorMediaDeliveryValue.Choice(MonitorDeliveryPostExportAction.SYSTEM_SHARE.name, "Share"), MonitorMediaDeliveryValue.Choice(MonitorDeliveryPostExportAction.SAVE_TO_PHOTOS.name, "Save to Photos")), selectedID = state.action.name) else null,
-            actionTitle = if (state.destination == MonitorDeliveryDestination.REMOTE_UPLOAD) "Upload" else if (state.action == MonitorDeliveryPostExportAction.SAVE_TO_PHOTOS) "Save to Photos" else "Share", enabled = model.canContinue && !busy) else null)
+    val native = state.destination == MonitorDeliveryDestination.NATIVE_SHARE
+    val shares = model.destinationEnabled(MonitorDeliveryDestination.NATIVE_SHARE)
+    val destinations = listOfNotNull(
+        MonitorMediaDeliveryValue.Destination(MonitorDeliveryDestination.NATIVE_SHARE.name, "Share", "Nearby Share, Files, and other apps", shares,
+            native && state.action == MonitorDeliveryPostExportAction.SYSTEM_SHARE),
+        MonitorMediaDeliveryValue.Destination(MonitorDeliveryPostExportAction.SAVE_TO_PHOTOS.name, "Save to Photos", "Into this device's photo library", shares,
+            native && state.action == MonitorDeliveryPostExportAction.SAVE_TO_PHOTOS),
+        remote?.let { facts ->
+            val upload = MonitorDeliveryDestination.REMOTE_UPLOAD; val enabled = model.destinationEnabled(upload)
+            MonitorMediaDeliveryValue.Destination(upload.name, serviceName, when {
+                enabled || !selection.hasDeliverable -> upload.subtitle(serviceName)
+                facts.configured == true -> "Sign in from Settings → Storage first."
+                else -> "Add credentials in Settings → Storage first."
+            }, enabled, !native)
+        })
+    return MonitorMediaDeliveryValue(selectionLabel = clipCount(selection), notices = notices, destinations = destinations,
+        upcoming = MediaDeliveryUpcoming.titles, service = service,
+        export = if (model.internetGate) null else deliveryExport(model, state, serviceName),
+        footer = if (model.internetGate) null else MonitorMediaDeliveryValue.Footer(
+            summary = deliverySummary(selection, config, options),
+            actionTitle = if (!native) "Upload" else if (state.action == MonitorDeliveryPostExportAction.SAVE_TO_PHOTOS) "Save to Photos" else "Share",
+            enabled = model.canContinue && !busy))
 }
 
+private fun <C, F, P, X, H> deliveryExport(model: MonitorDeliveryPreparationModel<C, F, P, X, H>,
+    state: MonitorDeliveryPreparationModel.State<C, F, P, X>, serviceName: String): MonitorMediaDeliveryValue.Export {
+    val files = state.selection.files; val config = state.configuration; val options = model.clipExportOptions
+    // No exporter, or only stills: every file leaves exactly as recorded.
+    if (config == null || options == null) return MonitorMediaDeliveryValue.Export(
+        unchanged = if (state.selection.allStills) "Photos leave as the camera took them." else "Original: the camera file, unchanged.",
+        details = files.singleOrNull()?.let { MonitorMediaDeliveryValue.Details(it.filename, it.filename) })
+    val look = config.look
+    val offered = MonitorDeliveryLook.entries.filter { model.lookAvailable(it) != null }
+    val filename = options.filename(config); val exposure = options.bakeExposureAvailable()
+    return MonitorMediaDeliveryValue.Export(
+        look = if (offered.size < 2) null else MonitorMediaDeliveryValue.Choices("", when (look) {
+            MonitorDeliveryLook.AS_SHOT -> null
+            MonitorDeliveryLook.LUT -> "Writes ${options.lutLabel() ?: "the selected LUT"} into the picture."
+            MonitorDeliveryLook.LOG -> options.convertHelp
+        }, offered.map { MonitorMediaDeliveryValue.Choice(it.name, it.label, model.lookAvailable(it) == true) }, look.name),
+        lookNotes = listOfNotNull(
+            if (model.lookAvailable(MonitorDeliveryLook.LUT) == false) "Pick a LUT in view assists to bake it in." else null,
+            if (model.lookAvailable(MonitorDeliveryLook.LOG) == false) options.convertUnavailableHelp else null),
+        outputCurve = if (look == MonitorDeliveryLook.LOG) MonitorMediaDeliveryValue.Choices("Output curve", options = options.curves.map { MonitorMediaDeliveryValue.Choice(it.id, it.label) },
+            selectedID = options.curves.firstOrNull { it.value == config.logTransform }?.id) else null,
+        bakeExposure = if (look == MonitorDeliveryLook.LUT && exposure != null) MonitorMediaDeliveryValue.Toggle("Bake exposure",
+            "Write the LUT exposure pull into the file so it matches the monitor. Off bakes the cube at 0.0.", config.bakeLUTExposure, exposure) else null,
+        details = MonitorMediaDeliveryValue.Details(filename ?: "Names, format and metadata", filename,
+            format = if ((look != MonitorDeliveryLook.AS_SHOT || state.destination == MonitorDeliveryDestination.NATIVE_SHARE) &&
+                (state.destination != MonitorDeliveryDestination.REMOTE_UPLOAD || options.formatsForRemoteUpload == true)) MonitorMediaDeliveryValue.Choices("Format",
+                "MP4 opens in more apps; the picture is the same in both.", options.formats.map { MonitorMediaDeliveryValue.Choice(it.id, it.label) },
+                options.formats.firstOrNull { it.value == config.exportFormat }?.id) else null,
+            includeMetadata = MonitorMediaDeliveryValue.Toggle("Include metadata", "Filename, capture date, and size (best-effort JSON sidecar).", config.includeMetadata),
+            reupload = if (model.offersReupload) MonitorMediaDeliveryValue.Toggle("Re-upload already uploaded", "Skip clips already on $serviceName unless enabled.", config.forceReupload) else null))
+}
+
+private val MonitorDeliveryLook.label: String get() = when (this) {
+    MonitorDeliveryLook.AS_SHOT -> "As shot"
+    MonitorDeliveryLook.LUT -> "LUT baked in"
+    MonitorDeliveryLook.LOG -> "Convert log"
+}
+
+private fun clipCount(selection: MonitorDeliverySelectionFacts): String =
+    "${selection.files.size} ${if (selection.files.size == 1) "clip" else "clips"}"
+
 /**
- * The options footer's line: clip count, total size and what is delivered
- * (Swift `MonitorOperatorDeliveryScreen.summary`).
+ * The footer's line: clip count, the size as it leaves and the look
+ * (Swift `MonitorOperatorDeliveryScreen.summary`). A changed picture's size is not known here.
  */
-internal fun <C, F> deliverySummary(selection: MonitorDeliverySelectionFacts, config: MonitorDeliveryExportConfiguration<C, F>,
+internal fun <C, F> deliverySummary(selection: MonitorDeliverySelectionFacts, config: MonitorDeliveryExportConfiguration<C, F>?,
     options: MonitorDeliveryExportOptions<C, F>?): String {
-    val files = selection.files
-    val known = files.mapNotNull { it.sizeBytes }
+    val look = config?.look ?: MonitorDeliveryLook.AS_SHOT
+    val curve = if (look == MonitorDeliveryLook.LOG) options?.curves?.firstOrNull { it.value == config?.logTransform }?.label else null
+    val known = selection.files.mapNotNull { it.sizeBytes }
     val bytes = known.fold(0L) { total, value -> if (value > Long.MAX_VALUE - total) Long.MAX_VALUE else total + value }
     val size = if (bytes == 0L) "0 B" else MediaClipFormatting.byteLabel(bytes)
-    val label = if (known.isEmpty()) "Size unavailable" else if (known.size == files.size) size else "At least $size"
-    val mode = if (config.convertLog) options?.curves?.firstOrNull { it.value == config.logTransform }?.label ?: "Converted log"
-        else if (config.bakeLUT) "LUT baked" else "Camera original"
-    return "${files.size} ${if (files.size == 1) "clip" else "clips"} · $label · $mode"
+    val label = when {
+        look != MonitorDeliveryLook.AS_SHOT -> null
+        known.isEmpty() -> "Size unavailable"
+        known.size == selection.files.size -> size
+        else -> "At least $size"
+    }
+    return listOfNotNull(clipCount(selection), label, curve ?: look.label).joinToString(" · ")
 }
 
 /** What the delivery chrome shows for one progress value. */

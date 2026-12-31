@@ -86,12 +86,26 @@ public struct MonitorPlaybackSourceValues: Sendable {
     public func resolvedTransfer(fallback: @autoclosure () -> MonitorTransfer?) -> MonitorTransfer? {
         transfer ?? (allowsSignalFallback ? fallback() : nil)
     }
+    /// What the player shows now, without the transfer that may run beside it.
+    public var availabilityLabel: String? {
+        switch availability {
+        case .original: "ORIGINAL · ON PHONE"
+        case .proxy: "PROXY"
+        case .camera: "ON CAMERA"
+        case nil: nil
+        }
+    }
+    /// How far the full-quality file is while the clip already plays from something smaller. Nil
+    /// before the clip plays: the same number is then what the player is waiting for.
+    public func savingFraction(ready: Bool) -> Double? {
+        guard ready, availability != .original, let progress, progress.isFinite else { return nil }
+        return min(1, max(0, progress))
+    }
     public var sourceLabel: String? {
-        guard let availability else { return nil }
-        if availability == .original { return "ORIGINAL · ON PHONE" }
-        let label = availability == .proxy ? "PROXY" : "ON CAMERA"
-        guard let progress, progress.isFinite else { return label }
-        let caption = MediaTransferRate.caption(fraction: progress, rate: transferRate) ?? ""
-        return "\(label) · CACHING ORIGINAL \(caption)"
+        guard let label = availabilityLabel else { return nil }
+        guard availability != .original,
+            let caption = MediaTransferRate.caption(fraction: progress, rate: transferRate)
+        else { return label }
+        return "\(label) · SAVING FULL QUALITY \(caption)"
     }
 }

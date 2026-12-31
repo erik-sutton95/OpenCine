@@ -22,6 +22,7 @@ case MonitorFrameBakeUnavailableTarget.drop
 case MonitorFrameBakeUnavailableTarget.retainLatest
 case MonitorFrameBakeWorkingSpace.encodedSRGB
 case MonitorFrameBakeWorkingSpace.unmanagedEncodedCodes
+case MonitorMediaExporter.ExportError.cannotRewrap(Swift.String)
 case MonitorMediaExporter.ExportError.failed(Swift.String)
 case MonitorMediaExporter.ExportError.sessionSetupFailed
 case MonitorMediaExporter.Format.mov
@@ -672,12 +673,12 @@ static func MonitorImageCompositor.place(_: CoreImage.CIImage, over: CoreImage.C
 static func MonitorImageSampling.rgbaBuffer(from: CoreVideo.CVPixelBuffer, maxWidth: Swift.Int) -> (data: [Swift.UInt8], width: Swift.Int, height: Swift.Int, bytesPerRow: Swift.Int)?
 static func MonitorImageSampling.rgbaBuffer(from: UIKit.UIImage, maxWidth: Swift.Int) -> (data: [Swift.UInt8], width: Swift.Int, height: Swift.Int, bytesPerRow: Swift.Int)?
 static func MonitorLiveVideoRuntime.shouldRebuildSession(status: Darwin.OSStatus) -> Swift.Bool
+static func MonitorMediaExporter.Format.matching(_: Swift.String) -> MonitorMediaExporter.Format
 static func MonitorMediaExporter.colorContext(preservingEncodedValues: Swift.Bool) -> CoreImage.CIContext
-static func MonitorMediaExporter.export(sourceURL: Foundation.URL, outputURL: Foundation.URL, format: MonitorMediaExporter.Format, look: MonitorMediaExporter.Look?, metadata: Metadata?, progress: (Swift.Double) -> Swift.Void)<Metadata where Metadata : Swift.Encodable, Metadata : Swift.Sendable> throws -> MonitorMediaExporter.ExportResult
+static func MonitorMediaExporter.export(sourceURL: Foundation.URL, outputURL: Foundation.URL, format: MonitorMediaExporter.Format?, look: MonitorMediaExporter.Look?, quality: OpenCineMedia.MediaExportQuality, metadata: Metadata?, progress: (Swift.Double) -> Swift.Void)<Metadata where Metadata : Swift.Encodable, Metadata : Swift.Sendable> throws -> MonitorMediaExporter.ExportResult
 static func MonitorMediaExporter.exportPreset(bakingLUT: Swift.Bool, compatible: [Swift.String]) -> Swift.String
 static func MonitorMediaExporter.mappedExportProgress(_: Swift.Float) -> Swift.Double
 static func MonitorMediaExporter.transformFitting(_: CoreFoundation.CGRect, to: CoreFoundation.CGRect) -> CoreFoundation.CGAffineTransform
-static func MonitorMediaExporter.videoComposition(for: AVFoundation.AVAsset, cube: OpenCineMedia.CubeLUT, renderSize: CoreFoundation.CGSize?, preservingEncodedValues: Swift.Bool) -> AVFoundation.AVVideoComposition
 static func MonitorMovieFile.mdatAvailableFraction(at: Foundation.URL) -> Swift.Double?
 static func MonitorMovieFile.mediaDataExtendsPastEndOfFile(at: Foundation.URL) -> Swift.Bool
 static func MonitorMovieFile.movieHasFinishedHeader(at: Foundation.URL) -> Swift.Bool

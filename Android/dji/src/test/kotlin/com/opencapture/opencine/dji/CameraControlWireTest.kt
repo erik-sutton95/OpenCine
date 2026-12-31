@@ -888,6 +888,17 @@ class CameraControlWireTest {
         assertEquals("camera reply 0x42", CameraReply.parse(byteArrayOf(0x42)).message)
     }
 
+    /** The first start landed but its reply was lost; the repeat meets a camera that already records. */
+    @Test
+    fun repeatedRecordCommandIsNotARefusal() {
+        val busy = CameraReply.parse(byteArrayOf(0xDF.toByte()))
+        assertTrue(busy.alreadyTaken(repeated = true, recordCommand = true))
+        assertTrue(!busy.alreadyTaken(repeated = false, recordCommand = true))
+        assertTrue(!busy.alreadyTaken(repeated = true, recordCommand = false))
+        val wrongMode = CameraReply.parse(byteArrayOf(0xD9.toByte()))
+        assertTrue(!wrongMode.alreadyTaken(repeated = true, recordCommand = true))
+    }
+
     @Test
     fun dumlHoldMatchesIosLiveCameraControl() {
         assertTrue(DumlHold.shouldHoldReply(0x02, 0x42))

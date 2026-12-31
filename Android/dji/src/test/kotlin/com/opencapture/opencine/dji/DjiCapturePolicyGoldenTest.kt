@@ -11,38 +11,41 @@ class DjiCapturePolicyGoldenTest {
             CaptureShutterPolicy.CaptureKind.SHUTTER_TRIGGER,
             CaptureShutterPolicy.captureKind(CameraCommands.SHOOT_TIMELAPSE, action6),
         )
-        assertEquals(
-            CaptureShutterPolicy.CaptureKind.VIDEO_RECORD,
-            CaptureShutterPolicy.captureKind(CameraCommands.SHOOT_TIMELAPSE, "Osmo Pocket 4"),
-        )
     }
 
+    /** TimeLapse did not start on Pocket 4 Pro or Nano with the Video opcode (hardware, 2026-12-30). */
+    @Test fun timeLapseUsesTheShutterOnEveryBody() {
+        for (name in listOf("Osmo Pocket 3", "Osmo Pocket 4", "Osmo Pocket 4 Pro", "Osmo Nano", action6)) {
+            assertEquals(
+                CaptureShutterPolicy.CaptureKind.SHUTTER_TRIGGER,
+                CaptureShutterPolicy.captureKind(CameraCommands.SHOOT_TIMELAPSE, name), name,
+            )
+            assertEquals(
+                CaptureShutterPolicy.CaptureKind.VIDEO_RECORD,
+                CaptureShutterPolicy.captureKind(CameraCommands.SHOOT_HYPERLAPSE, name), name,
+            )
+        }
+    }
 
-    @Test fun shutterTriggerKeepsQualifiedModelsAndOriginalBytes() {
-        assertTrue(
-            CaptureShutterPolicy.usesShutterTriggerOnPocket3(
-                CameraCommands.SHOOT_TIMELAPSE, "Osmo Pocket 3",
-            ),
-        )
-        assertFalse(
-            CaptureShutterPolicy.usesShutterTriggerOnPocket3(
-                CameraCommands.SHOOT_TIMELAPSE, "Osmo Pocket 4 Pro",
-            ),
-        )
-        assertFalse(
-            CaptureShutterPolicy.usesShutterTriggerOnPocket3(
-                CameraCommands.SHOOT_HYPERLAPSE, "Osmo Pocket 3",
-            ),
-        )
+    @Test fun recordCommandFollowsTheShootingMode() {
+        val lapse = CameraCommands.SHOOT_TIMELAPSE
+        assertEquals(RecordCommand(DjiNative.CMD_SHOOT_PHOTO, "1"), RecordCommand.of(start = true, shootingMode = lapse))
+        assertEquals(RecordCommand(DjiNative.CMD_SHOOT_PHOTO, "0"), RecordCommand.of(start = false, shootingMode = lapse))
+        // The reply arrives on the opcode that was sent, so a refusal is seen in both modes.
+        assertEquals(0x0201, RecordCommand.of(start = true, shootingMode = lapse).replyKey)
+        for (mode in listOf(CameraCommands.SHOOT_VIDEO, CameraCommands.SHOOT_SUPER_NIGHT, CameraCommands.SHOOT_SLOWMO, -1)) {
+            assertEquals(RecordCommand(DjiNative.CMD_RECORD_START, null), RecordCommand.of(start = true, shootingMode = mode))
+            assertEquals(RecordCommand(DjiNative.CMD_RECORD_STOP, null), RecordCommand.of(start = false, shootingMode = mode))
+        }
+        assertEquals(0x0202, RecordCommand.of(start = true, shootingMode = CameraCommands.SHOOT_VIDEO).replyKey)
+    }
+
+    @Test fun shutterTriggerKeepsOriginalBytes() {
         assertEquals("1", CaptureShutterPolicy.shootPhotoExtra(start = true))
         assertEquals("0", CaptureShutterPolicy.shootPhotoExtra(start = false))
         assertEquals(
             CaptureShutterPolicy.CaptureKind.SHUTTER_TRIGGER,
             CaptureShutterPolicy.captureKind(CameraCommands.SHOOT_TIMELAPSE, "Osmo Pocket 3"),
-        )
-        assertEquals(
-            CaptureShutterPolicy.CaptureKind.VIDEO_RECORD,
-            CaptureShutterPolicy.captureKind(CameraCommands.SHOOT_TIMELAPSE, "Osmo Pocket 4 Pro"),
         )
         assertEquals(
             CaptureShutterPolicy.CaptureKind.VIDEO_RECORD,

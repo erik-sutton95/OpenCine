@@ -175,6 +175,13 @@ public enum MonitorMediaCatalogBase: Equatable, Sendable { case retainObserved, 
 public enum MonitorMediaCacheScanning: Sendable { case immediate, background }
 public enum MonitorMediaLibraryVisibility: Sendable {
     case sourceAvailability, allRecords, cachedOnly
+
+    /// A camera gallery's rule: every listed clip while the source is connected, and only clips
+    /// that play from this device while it is away or keeps its files on this network
+    /// (`holdsFiles` stays false until the source has answered).
+    public static func gallery(sourceAvailable: Bool, holdsFiles: Bool) -> Self {
+        sourceAvailable && !holdsFiles ? .allRecords : .cachedOnly
+    }
 }
 
 /// One actual gallery owner. It keeps its browse lease through nested covers and rotation.
@@ -559,6 +566,12 @@ public final class MonitorMediaLibraryModel<Payload: Sendable> {
     }
     public func records(in category: MonitorMediaCategoryFilter) -> [MonitorMediaRecord<Payload>] {
         derived(.category(category)) { self.libraryRecords.filter { Self.matches($0, category) } }
+    }
+    /// Listed clips of this category that the current visibility leaves out.
+    public func hiddenCount(in category: MonitorMediaCategoryFilter = .all) -> Int {
+        let shown = records(in: category).count
+        guard libraryRecords.count < records.count else { return 0 }
+        return (category == .all ? records.count : records.count(where: { Self.matches($0, category) })) - shown
     }
     public var displayedRecords: [MonitorMediaRecord<Payload>] {
         derived(.displayed) { self.displayedRecordsUncached() }

@@ -113,6 +113,12 @@ case MonitorOperatorPicturePlate.waiting
 case MonitorSettingsDocument.licenses
 case MonitorSettingsDocument.notice
 case MonitorSettingsDocument.privacy
+case TeachRepeatController.Review.idle
+case TeachRepeatController.Review.refusal
+case TeachRepeatController.Review.saved
+case TeachRepeatController.Review.saving
+case TeachRepeatController.Review.steering
+case TeachRepeatController.Review.switching
 case ZebraAssist.Unit.ire
 case ZebraAssist.Unit.native
 class AssistPanelStores: Sendable
@@ -184,6 +190,7 @@ enum OperatorSettingsHaptics
 enum ParadeAssist
 enum PeakingAssist
 enum StartupColors
+enum TeachRepeatController.Review: Equatable, Hashable, RawRepresentable, Sendable
 enum TrafficLightsAssist
 enum VectorscopeAssist
 enum WaveformAssist
@@ -369,12 +376,18 @@ func SessionRecoveryHost.exitMonitorToOperatorMenu() -> ()
 func SessionRecoveryHost.retrySessionRecovery() -> ()
 func StartupFilledButtonStyle.makeBody(configuration: StartupFilledButtonStyle.Configuration) -> some SwiftUI.View
 func TeachRepeatController.cancel() -> ()
+func TeachRepeatController.interrupt() -> ()
 func TeachRepeatController.manualZoom() -> ()
+func TeachRepeatController.review(_: TeachRepeatController.Review) -> ()
 func TeachRepeatHost.beginTeachTargets(zoom: Swift.Bool) -> Swift.UInt64?
 func TeachRepeatHost.endTeachTargets(token: Swift.UInt64) -> ()
+func TeachRepeatHost.logTeach(_: Swift.String) -> ()
 func TeachRepeatHost.preparePhoneFacing(selfie: Swift.Bool, send: Swift.Bool) -> Swift.Bool?
+func TeachRepeatHost.requestFollowMode() -> Swift.Bool
 func TeachRepeatHost.sendTeachTarget(_: OpenCineMotion.GimbalWaypoint, zoom: Swift.Double?, token: Swift.UInt64) -> Swift.Bool
+func TeachRepeatHost.stopHeadTracking() -> ()
 func TeachRepeatHost.stopMotionSubjectTracking() -> ()
+func View.coveredBySharePopup(_: Swift.Bool) -> some SwiftUI.View
 func View.gyroFeature(_: OpenCineGyroApple.GyroCaptureCoordinator, haptics: OperatorHaptics) -> some SwiftUI.View
 func View.monitorOperatorInteraction(host: Host, interaction: MonitorOperatorInteraction, covered: Swift.Bool, motion: SwiftUI.Binding<LiveGimbalPanel>, orientation: MonitorPresentation.MonitorDeviceOrientation, onInputAdmission: (OpenCineAppKit.MonitorInputAdmission) -> Swift.Void)<Self, Host where Self : SwiftUI.View, Host : LiveChromeHost> -> some SwiftUI.View
 func View.monitorRelayControlRequest(_: MonitorUI.MonitorSettingsWatchersSource.Request?) -> some SwiftUI.View
@@ -527,6 +540,7 @@ init MonitorMediaGalleryPresentation(projection: OpenCineMedia.MonitorMediaProje
 init MonitorMediaGallerySessionFilter(choices: [MonitorUI.MonitorMediaFilterChoice], scope: Swift.String?, followsLatest: Swift.Bool, offersNewSession: Swift.Bool)
 init MonitorMediaGalleryStorage(id: Swift.String, title: Swift.String, summary: Swift.String, selected: Swift.Bool)
 init MonitorMediaPageValues(stores: AssistPanelStores, looks: FalseColorLooks, palette: Palette.Type, haptics: OperatorHaptics, cacheOriginal: () -> Swift.Bool, configureDisplay: (MetalKit.MTKView) -> MonitorUI.MonitorScopeDisplayOptions, remoteDisplayName: Swift.String?, makePictureHost: () -> OpenCineApple.MonitorPlaybackFeedHost)<Palette where Palette : LiveChromePalette>
+init MonitorMediaSourceNotice(message: Swift.String, actionTitle: Swift.String?, holdsFiles: Swift.Bool, action: (() -> Swift.Void)?)
 init MonitorOperatorAssistInspector(tool: MonitorPresentation.MonitorAssistSelection, assist: OpenCineAppKit.MonitorAssistState<Looks>, stores: AssistPanelStores?, looks: FalseColorLooks, palette: Palette.Type, haptics: OperatorHaptics, sourceTransfer: OpenCineMedia.MonitorTransfer?, clipByte: Swift.Int, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, available: Swift.Set<MonitorPresentation.MonitorAssistSelection>, signalOptions: MonitorOperatorSignalOptions, audioAvailable: Swift.Bool?, onDismiss: () -> Swift.Void, preview: (MonitorPresentation.MonitorAssistSelection) -> Preview, lookMenu: () -> LookMenu)<Looks, Palette, Preview, LookMenu where Looks : OpenCineAppKit.MonitorLookProvider, Palette : LiveChromePalette, Preview : SwiftUI.View, LookMenu : SwiftUI.View>
 init MonitorOperatorAssistInspector(tool: MonitorPresentation.MonitorAssistSelection, assist: OpenCineAppKit.MonitorAssistState<Looks>, stores: AssistPanelStores?, looks: FalseColorLooks, palette: Palette.Type, haptics: OperatorHaptics, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int, viewport: CoreFoundation.CGSize, safeArea: SwiftUI.EdgeInsets, available: Swift.Set<MonitorPresentation.MonitorAssistSelection>, signalOptions: MonitorOperatorSignalOptions, audioAvailable: Swift.Bool?, onDismiss: () -> Swift.Void, preview: (MonitorPresentation.MonitorAssistSelection) -> Preview, lookMenu: () -> LookMenu)<Looks, Palette, Preview, LookMenu where Looks : OpenCineAppKit.MonitorLookProvider, Palette : LiveChromePalette, Preview : SwiftUI.View, LookMenu : SwiftUI.View>
 init MonitorOperatorAssistMenu(tool: MonitorPresentation.MonitorAssistSelection, assist: OpenCineAppKit.MonitorAssistState<Looks>, stores: AssistPanelStores?, looks: FalseColorLooks, palette: Palette.Type, haptics: OperatorHaptics, sourceTransfer: OpenCineMedia.MonitorTransfer?, clipByte: Swift.Int, signalOptions: MonitorOperatorSignalOptions, lookMenu: () -> LookMenu)<Looks, Palette, LookMenu where Looks : OpenCineAppKit.MonitorLookProvider, Palette : LiveChromePalette, LookMenu : SwiftUI.View>
@@ -535,7 +549,7 @@ init MonitorOperatorAssistSettings(assist: OpenCineAppKit.MonitorAssistState<Loo
 init MonitorOperatorBodyViews(focusDrive: SwiftUI.AnyView?, dashboard: SwiftUI.AnyView?, connection: SwiftUI.AnyView?, comparison: SwiftUI.AnyView?, reference: MonitorReferenceControls?, resetFocus: (() -> Swift.Void)?, feedMarks: SwiftUI.AnyView?, feedGestures: SwiftUI.AnyView?, focusControls: SwiftUI.AnyView?, motion: MonitorOperatorMotionViews?, waiting: SwiftUI.AnyView?, focusAccessory: MonitorOperatorFocusAccessoryViews?, teleprompterObstacles: () -> [MonitorPresentation.MonitorRect])
 init MonitorOperatorCacheSettings(library: OpenCineAppKit.MonitorMediaLibraryModel<Payload>, cacheOriginals: SwiftUI.Binding<Swift.Bool>)<Payload where Payload : Swift.Sendable>
 init MonitorOperatorCaptureOverlays(layout: MonitorUI.LiveMonitorLayout, interaction: MonitorOperatorInteraction, topFrames: [LiveTopMenu : CoreFoundation.CGRect], captureFrames: [CaptureSheet : CoreFoundation.CGRect])<Host where Host : LiveChromeHost>
-init MonitorOperatorCatalogScreen(library: OpenCineAppKit.MonitorMediaLibraryModel<Payload>, brand: Swift.String, safeArea: SwiftUI.EdgeInsets, sourceAvailable: Swift.Bool, operations: OpenCineAppKit.MonitorMediaGalleryOperations<Payload>, presentation: MonitorMediaGalleryPresentation?, navigation: ((MonitorMediaGalleryNavigation) -> Swift.Void)?, sourceFilter: ((MonitorMediaGalleryFilterAction) -> Swift.Void)?, managesVisibility: Swift.Bool, deletionDetail: ((OpenCineAppKit.MonitorMediaDeletionProgress) -> Swift.String?)?, colorChoices: [MonitorUI.MonitorMediaFilterChoice], resolutionLevels: [MonitorPresentation.MonitorMediaResolutionLevel], facts: (OpenCineAppKit.MonitorMediaRecord<Payload>) -> MonitorMediaGalleryFileFacts, cell: ((OpenCineAppKit.MonitorMediaRecord<Payload>, MonitorMediaGalleryCellContext) -> MonitorPresentation.MonitorMediaItem)?, aspectRatio: ((OpenCineAppKit.MonitorMediaRecord<Payload>) -> Swift.Double?)?, begin: (() -> Swift.Void)?, refresh: (() -> Swift.Void)?, close: () -> Swift.Void, open: (OpenCineAppKit.MonitorMediaGalleryOpen<Payload>) -> Swift.Void, share: (([OpenCineAppKit.MonitorMediaRecord<Payload>], OpenCineAppKit.MonitorMediaLibraryActionToken) -> Swift.Void)?, cachingActive: (() -> Swift.Bool)?, thumbnail: (MonitorMediaGalleryThumbnail<Payload>) -> Thumbnail)<Payload, Thumbnail where Payload : Swift.Sendable, Thumbnail : SwiftUI.View>
+init MonitorOperatorCatalogScreen(library: OpenCineAppKit.MonitorMediaLibraryModel<Payload>, brand: Swift.String, safeArea: SwiftUI.EdgeInsets, sourceAvailable: Swift.Bool, operations: OpenCineAppKit.MonitorMediaGalleryOperations<Payload>, presentation: MonitorMediaGalleryPresentation?, navigation: ((MonitorMediaGalleryNavigation) -> Swift.Void)?, sourceFilter: ((MonitorMediaGalleryFilterAction) -> Swift.Void)?, managesVisibility: Swift.Bool, deletionDetail: ((OpenCineAppKit.MonitorMediaDeletionProgress) -> Swift.String?)?, colorChoices: [MonitorUI.MonitorMediaFilterChoice], resolutionLevels: [MonitorPresentation.MonitorMediaResolutionLevel], facts: (OpenCineAppKit.MonitorMediaRecord<Payload>) -> MonitorMediaGalleryFileFacts, cell: ((OpenCineAppKit.MonitorMediaRecord<Payload>, MonitorMediaGalleryCellContext) -> MonitorPresentation.MonitorMediaItem)?, aspectRatio: ((OpenCineAppKit.MonitorMediaRecord<Payload>) -> Swift.Double?)?, begin: (() -> Swift.Void)?, refresh: (() -> Swift.Void)?, close: () -> Swift.Void, open: (OpenCineAppKit.MonitorMediaGalleryOpen<Payload>) -> Swift.Void, share: (([OpenCineAppKit.MonitorMediaRecord<Payload>], OpenCineAppKit.MonitorMediaLibraryActionToken) -> Swift.Void)?, cachingActive: (() -> Swift.Bool)?, notice: MonitorMediaSourceNotice?, thumbnail: (MonitorMediaGalleryThumbnail<Payload>) -> Thumbnail)<Payload, Thumbnail where Payload : Swift.Sendable, Thumbnail : SwiftUI.View>
 init MonitorOperatorDeliveryChrome(model: OpenCineAppKit.MonitorDeliveryModel<Progress, Outcome, Share>, scope: MonitorOperatorDeliveryChrome<Progress, Outcome, Share>.Scope, facts: (Progress) -> MonitorOperatorDeliveryFacts)<Progress, Outcome, Share where Progress : Swift.Sendable, Outcome : Swift.Sendable, Share : Swift.Sendable>
 init MonitorOperatorDeliveryChrome(model: OpenCineAppKit.MonitorDeliveryModel<Progress, Outcome, Share>, scope: MonitorOperatorDeliveryChrome<Progress, Outcome, Share>.Scope, remoteDisplayName: Swift.String?)<Progress, Outcome, Share where Progress == OpenCineAppKit.MonitorDeliveryBatchProgress, Outcome : Swift.Sendable, Share : Swift.Sendable>
 init MonitorOperatorDeliveryFacts(value: MonitorPresentation.MonitorMediaDeliveryProgressValue, destination: OpenCineAppKit.MonitorDeliveryDestination, details: MonitorPresentation.MonitorMediaDeliveryProgressDetailsValue)
@@ -923,6 +937,10 @@ let MonitorMediaPageValues.makePictureHost: () -> OpenCineApple.MonitorPlaybackF
 let MonitorMediaPageValues.palette: Palette.Type
 let MonitorMediaPageValues.remoteDisplayName: Swift.String?
 let MonitorMediaPageValues.stores: AssistPanelStores
+let MonitorMediaSourceNotice.action: (() -> Swift.Void)?
+let MonitorMediaSourceNotice.actionTitle: Swift.String?
+let MonitorMediaSourceNotice.holdsFiles: Swift.Bool
+let MonitorMediaSourceNotice.message: Swift.String
 let MonitorOperatorBodyViews.comparison: SwiftUI.AnyView?
 let MonitorOperatorBodyViews.connection: SwiftUI.AnyView?
 let MonitorOperatorBodyViews.dashboard: SwiftUI.AnyView?
@@ -1272,7 +1290,7 @@ static func MonitorClipDelivery.defaultConfiguration() -> MonitorClipDelivery.Co
 static func MonitorClipDelivery.filename(for: OpenCineCameraVocabulary.MediaFile, configuration: MonitorClipDelivery.Configuration, transform: OpenCineCameraVocabulary.LogColorTransform?) -> Swift.String
 static func MonitorClipDelivery.metadata(for: OpenCineCameraVocabulary.MediaFile, configuration: MonitorClipDelivery.Configuration, lutName: Swift.String?, cameraName: Swift.String?, lutExposureStops: Swift.Double, convertLog: OpenCineCameraVocabulary.LogColorTransform?) -> MonitorClipDeliveryMetadata?
 static func MonitorClipDelivery.metadataSummary(for: [OpenCineCameraVocabulary.MediaFile]) -> Swift.String
-static func MonitorClipDelivery.popup(files: [OpenCineCameraVocabulary.MediaFile], library: MonitorClipLibrary, assist: () -> MonitorClipDelivery.Assist, copy: MonitorClipDeliveryCopy, coordinator: OpenCineAppKitApple.MonitorDeliveryCoordinator, remote: OpenCineAppKit.MonitorDeliveryRemoteService<Project, Context, Lease>?, remoteRun: (MonitorClipDelivery.Request<Project, Context, Lease>, OpenCineAppKit.MonitorDeliveryAdmission) -> OpenCineAppKitApple.MonitorDeliveryRemoteRun<OpenCineCameraVocabulary.MediaFile>?, preferredDestination: OpenCineAppKit.MonitorDeliveryDestination?)<Project, Context, Lease where Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> (model: MonitorClipDelivery.Preparation<Project, Context, Lease>, begin: (MonitorClipDelivery.Request<Project, Context, Lease>) -> Swift.Void)
+static func MonitorClipDelivery.popup(files: [OpenCineCameraVocabulary.MediaFile], library: MonitorClipLibrary, assist: () -> MonitorClipDelivery.Assist, copy: MonitorClipDeliveryCopy, coordinator: OpenCineAppKitApple.MonitorDeliveryCoordinator, remote: OpenCineAppKit.MonitorDeliveryRemoteService<Project, Context, Lease>?, remoteRun: (MonitorClipDelivery.Request<Project, Context, Lease>, OpenCineAppKit.MonitorDeliveryAdmission) -> OpenCineAppKitApple.MonitorDeliveryRemoteRun<OpenCineCameraVocabulary.MediaFile>?, preferredDestination: OpenCineAppKit.MonitorDeliveryDestination?, preferences: OpenCineAppKit.MonitorDeliveryPreferences)<Project, Context, Lease where Project : Swift.Sendable, Context : Swift.Sendable, Lease : Swift.Sendable> -> (model: MonitorClipDelivery.Preparation<Project, Context, Lease>, begin: (MonitorClipDelivery.Request<Project, Context, Lease>) -> Swift.Void)
 static func MonitorClipDelivery.selectionFile(_: OpenCineCameraVocabulary.MediaFile) -> OpenCineAppKit.MonitorDeliveryFileFacts
 static func MonitorDefaultLivePalette.chromeColor(red: CoreGraphics.CGFloat, green: CoreGraphics.CGFloat, blue: CoreGraphics.CGFloat) -> SwiftUI.Color
 static func MonitorHeaderReadoutPolicy.plan(format: [MonitorOperatorLiveReadout<Key, Section>], color: MonitorOperatorLiveReadout<Key, Section>?, mode: MonitorOperatorLiveReadout<Key, Section>?, accent: OpenCineCameraVocabulary.MonitorHeaderAccent, portrait: Swift.Bool, photo: Swift.Bool, isMounted: (Section) -> Swift.Bool, codecSection: Section)<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable> -> MonitorHeaderReadoutPlan<Key, Section>
@@ -1781,6 +1799,7 @@ struct MonitorMediaGallerySessionFilter: Sendable
 struct MonitorMediaGalleryStorage: Identifiable, Sendable
 struct MonitorMediaGalleryThumbnail<Payload where Payload : Swift.Sendable>: Sendable
 struct MonitorMediaPageValues<Palette where Palette : LiveChromePalette>
+struct MonitorMediaSourceNotice: Sendable
 struct MonitorOperatorAssistInspector<Looks, Palette, Preview, LookMenu where Looks : OpenCineAppKit.MonitorLookProvider, Palette : LiveChromePalette, Preview : SwiftUI.View, LookMenu : SwiftUI.View>: Sendable, View
 struct MonitorOperatorAssistMenu<Looks, Palette, LookMenu where Looks : OpenCineAppKit.MonitorLookProvider, Palette : LiveChromePalette, LookMenu : SwiftUI.View>: Sendable, View
 struct MonitorOperatorAssistSettings<Looks, Palette where Looks : OpenCineAppKit.MonitorLookProvider, Palette : LiveChromePalette>: Sendable, View
@@ -2474,7 +2493,9 @@ var TeachRepeatHost.motionCapabilities: OpenCineMotion.MotionCapabilities?
 var TeachRepeatHost.motionSubjectTracking: Swift.Bool
 var TeachRepeatHost.teachController: TeachRepeatController?
 var TeachRepeatHost.teachFeedback: OpenCineMotion.GimbalWaypoint?
+var TeachRepeatHost.teachRefusal: OpenCineCameraVocabulary.MotionRefusal?
 var TeachRepeatHost.teachSessionID: Swift.ObjectIdentifier?
+var TeachRepeatHost.teachTargetInterval: Foundation.TimeInterval
 var TeachRepeatHost.teachZoomLimit: Swift.Double?
 var TeachRepeatHost.teachZoomReceivedAt: Swift.Double?
 var TrafficLightsLongPressMenu.assist: OpenCineAppKit.MonitorAssistState<Looks>

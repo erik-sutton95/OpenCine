@@ -52,9 +52,9 @@ extension ShootingMode {
 
 /// Choose record vs shutter from the documented mode, not a photo/video boolean.
 ///
-/// Pocket 3 TimeLapse start/stop is `0x02/0x01` `01`/`00` (accepted survey). That
-/// mapping is Pocket 3 only — Pocket 4 / 4 Pro TimeLapse stays Video `0x02/0x02`
-/// until a later survey. Motionlapse `0x18` is not tabled.
+/// TimeLapse start/stop is `0x02/0x01` `01`/`00` on every body: captured on Pocket 3 and
+/// Action 6. With Video `0x02/0x02` it did not start on Pocket 4 Pro or Nano (2026-12-30).
+/// Motionlapse `0x18` is not tabled.
 public enum CaptureCommand: Sendable {
     public static func frame(
         mode: ShootingMode?,
@@ -64,10 +64,7 @@ public enum CaptureCommand: Sendable {
         if mode?.isPhoto == true {
             return Commands.shootPhoto()
         }
-        // Action 6 TimeLapse is the same `0x02/0x01` pair (survey 2026-09-21).
-        if model?.isPocket3 == true || model?.isAction6 == true,
-            mode?.usesShutterTriggerOnPocket3 == true
-        {
+        if mode?.usesShutterTrigger == true {
             return Commands.shutterTrigger(start: !isRecording)
         }
         return isRecording ? Commands.recordStop() : Commands.recordStart()

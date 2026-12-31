@@ -113,6 +113,7 @@
         nonisolated private let ingressMetrics = OSAllocatedUnfairLock(initialState: FeedIngressMetrics())
         /// Session/socket snapshot for the 40 Hz ACK pump (UDP queue, not MainActor).
         nonisolated private let wire = OSAllocatedUnfairLock(initialState: WireState())
+        nonisolated private let pendingWrites = PendingWrites()
         /// Last pid `0x38` GET write / reply. Keepalive BLE fallback reads these; UDP queue stamps reply.
         public private(set) var lastSelfieFlipSendAt: Date?
         nonisolated private let lastSelfieFlipReply = OSAllocatedUnfairLock(
@@ -316,7 +317,7 @@
                 }
                 if !keepBind {
                     Self.prepareHandshakeBind(
-                        existingSocket: conn, discard: discardUDP, reset: resetHandshakeSession)
+                        existingSocket: conn, discard: { discardUDP() }, reset: resetHandshakeSession)
                     try await openUDP()
                     try throwIfClosed()
                     syncWire()
@@ -919,7 +920,10 @@
                 return (conn, bytes, frame.seq)
             }
             guard let (conn, bytes, seq) = packet, case .ready = conn.state else { return false }
-            conn.send(content: Data(bytes), completion: .idempotent)
+            pendingWrites.begin()
+            conn.send(
+                content: Data(bytes),
+                completion: .contentProcessed { [pendingWrites] _ in pendingWrites.end() })
             if frame.cmdSet == 0x02, frame.cmdId == 0xB8 {
                 wire.withLock { $0.nativeZoomSentAt = ProcessInfo.processInfo.systemUptime }
             }
@@ -1099,7 +1103,7 @@
             pathMonitor = nil
             // Bump `udpGeneration` so in-flight receive/write completions cannot
             // still ingest leftover GOP or mark the next session's socket dead.
-            discardUDP()
+            discardUDP(finishingWrites: true)
             pokeConn?.cancel()
             pokeConn = nil
             videoAssembler.reset()
@@ -1139,7 +1143,9 @@
         }
 
         /// Drop the live UDP socket only. TCP 7001 stays up for the session.
-        private func discardUDP() {
+        /// `finishingWrites` lets a closing link deliver its last commands: leave playback,
+        /// restore the gimbal, stop a move.
+        private func discardUDP(finishingWrites: Bool = false) {
             commandOwner.replaceSource()
             udpGeneration += 1
             let handshakeEpoch = udpGeneration
@@ -1164,8 +1170,12 @@
                 $0.conn = nil
                 $0.nativeTargetStream.cancel()
             }
-            old?.stateUpdateHandler = nil
-            old?.cancel()
+            guard let old else { return }
+            old.stateUpdateHandler = nil
+            guard finishingWrites, case .ready = old.state else { return old.cancel() }
+            pendingWrites.whenEmpty { old.cancel() }
+            // A path that is gone may never finish its writes.
+            q.asyncAfter(deadline: .now() + .milliseconds(250)) { old.cancel() }
         }
 
         // ---- registration ----------------------------------------------------------------------------
@@ -1340,13 +1350,15 @@
             let generation = udpGeneration
             let socket = conn
             if let admission = suppliedAdmission, !admission.admits(commandOwner) { return false }
+            pendingWrites.begin()
             if !trackCommand {
                 conn.send(content: Data(bytes), completion: noteSendError(on: conn))
                 return true
             }
             conn.send(
                 content: Data(bytes),
-                completion: .contentProcessed { [weak self] error in
+                completion: .contentProcessed { [weak self, pendingWrites] error in
+                    pendingWrites.end()
                     guard let self else { return }
                     if let error {
                         Task { @MainActor in
@@ -2264,6 +2276,38 @@
                     "Local Network access is denied. Enable Local Network access in Settings, then try again."
                 }
             }
+        }
+    }
+
+    /// Commands a socket has accepted and not written yet. Cancelling an `NWConnection` fails
+    /// those: on loopback, a cancel right behind a send lost 141 of 150 datagrams.
+    private final class PendingWrites: Sendable {
+        private struct State {
+            var count = 0
+            var emptied: (@Sendable () -> Void)?
+        }
+
+        private let state = OSAllocatedUnfairLock(initialState: State())
+
+        func begin() { state.withLock { $0.count += 1 } }
+
+        func end() {
+            let emptied = state.withLock { state -> (@Sendable () -> Void)? in
+                state.count -= 1
+                guard state.count == 0 else { return nil }
+                defer { state.emptied = nil }
+                return state.emptied
+            }
+            emptied?()
+        }
+
+        /// Calls back once, at once when nothing is waiting.
+        func whenEmpty(_ body: @escaping @Sendable () -> Void) {
+            let empty = state.withLock { state in
+                if state.count > 0 { state.emptied = body }
+                return state.count == 0
+            }
+            if empty { body() }
         }
     }
 

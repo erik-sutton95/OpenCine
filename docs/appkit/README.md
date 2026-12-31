@@ -30,6 +30,24 @@ resumes only if Voice was armed, at least one command is enabled and the same ca
 session, connection epoch and mode are still eligible. Commands remain blocked while
 Settings is open.
 
+A command acts at the first hearing that is exactly a command, not at the recognizer's final
+result. `VoiceUtteranceGate` (Swift and Kotlin twins, same cases) decides when: once per
+utterance, never while the sentence still grows, and a command heard while another one runs
+waits for that one's result. Presets change settings, so they wait for the final words.
+
+- iOS: interim results come about once a second and a phrase closes about two seconds after its
+  end. `VoicePauseDetector` finds the pause in the microphone level and the adapter closes the
+  phrase there with `SpeechAnalyzer.finalize(through:)`, but never before the first interim words:
+  closed too early, a phrase comes back as punctuation and the command is lost. In noise that
+  hides the pause, Start and Stop act when the next interim result repeats them.
+- Android: the recognizer cannot be told to close a phrase, but sends interim results while the
+  operator speaks. Start and Stop act once they stand unchanged for 0.3 s.
+
+While Voice listens, `MonitorVoiceTool.note` always has something to read at the monitor's one
+note placement: what to say now (start when idle, stop while recording, only commands that are on
+in Settings), the words as they are heard, the taken command with a check and a
+haptic, then the camera's answer.
+
 On iOS, pass the same `MonitorVoiceControl` to the `voice:` parameter of
 `MonitorRemoteShutter` or `monitorRemoteShutter`. When Voice stops or pauses, the
 Bluetooth shutter keeps its playback session while it is still enabled on the live
@@ -495,10 +513,18 @@ Plan 4's screen and tile picture can grow it without breaking an adopter).
   was seen and keeps the proof it gives), joins, and finds the camera on the network: the known
   address first, then two passes over the subnet (`probeWidth` probes at a time, at most eight
   candidates, other members' hosts excluded by their host key, each address reserved while it is
-  tried) when the policy discovers by probe. A camera already in the stage is refused, finally,
-  also when the commissioner's join found it (`StationVerifyFinal`). `reconnect` tries the known
-  camera, then sets it up again; `remove` sends no camera command and forgets the member's address
-  except for the same camera added again.
+  tried; an address another member is still checking is waited for) when the policy discovers by
+  probe. A camera that just accepted the network is searched for up to 60 s instead, a pass every
+  2 s until it answers. A camera already in the stage is refused, finally, also when the
+  commissioner's join found it (`StationVerifyFinal`), and a link's own refusal ends the search
+  after the second pass. `reconnect` tries the known camera, then sets it up again, and replaces a
+  repair that is still running. `remove` ends a connect or a repair at once, sends no camera
+  command and forgets the member's address except for the same camera added again. A slot has one
+  connection: the next one starts when the one it replaces has closed its links.
+- Network needs: `networkNotes` lists what the cameras found nearby need from the shared network
+  (`MultiviewCameraPolicy.networkNote`, one line per kind of camera); the network setup shows them
+  first on its checklist (`cameraNotes`). An integration gives a note only for a camera whose
+  limits it knows.
 - Discovery: nearby discovery runs while a slot is empty (or a camera connects) and the app is
   active, and stops while every slot is full. A scanner that reports its cameras again every pass
   names a `sightingLifetime` (Nikon: 20 s, about three passes); a found camera it has not reported
@@ -515,7 +541,11 @@ Plan 4's screen and tile picture can grow it without breaking an adopter).
 - Recovery: each member's link judges its picture once a second; the coordinator owns when it may
   (foreground, 3 s after a return, no network scan, the app shows the picture), the 45 s
   path-loss rule, the race against the link's deadline, and a bounded rejoin (`RecoveryBudget`:
-  two, restored after 30 s healthy, attempts or not) before waiting for the operator. Repairs that
+  two, restored after 30 s healthy, attempts or not) before waiting for the operator. A rejoin that
+  does not find its camera uses the budget's next attempt; a duplicate or a refusal does not.
+  `recovering` is the repair itself; `restoring` follows once it has run 1.5 s, and is what the
+  tile shows and what closes the member's editors. `checkPicture(slot:)` runs one member's check
+  now, under the same rules, for a link that just saw a fault. Repairs that
   need Bluetooth take turns behind adds, reconnects and scans (`bluetoothTurn`); the queue moves on
   when any of them ends. Kotlin seams may throw: a keepalive, probe or scan that throws is logged,
   a repair that throws fails its member, and the monitor keeps running.
@@ -630,7 +660,7 @@ unless `startsSession` is false).
 | `ReviewScreens.reviewRootAndCoverFixturesRender` (iOS only: cameras, cover, pair, monitor slot, cover over it, revealed, closed) | not ported |
 | `MultiviewValuesTests` (tally copy never guesses, record refusals) | `MultiviewValuesTest`, same names |
 | `MultiviewStageTests` (SIMULATED two and four cameras over `FakeIntegration` and the shared engine: admission to the app's budget, unknown until reported, one confirmed group start, removing and closing sends nothing) | `MultiviewStageTest`, same names |
-| `MultiviewCoordinatorTests` (SIMULATED over Core's Multiview fakes on a manual clock: network choice and lock, journal and cleanup, deferred returns, discovery demand, status copy and control host, add by probe and by sighting, known address then two passes, duplicate refusal is final, reconnect, rejoin budget, healthy transport, 45 s path loss, foreground grace, Bluetooth turns, record freshness and outcomes, confirmation window, Live View, remove, tile values, host keys, a closed link and a replaced repair change nothing, the Add list, the experimental join and the approval copy follow the commissioner, the screen starts the stage and opens the wizard first, a stage without a commissioner uses this phone's network without the wizard, the wizard's scan follows the commissioner, a Remove queued before a repair's verdict, LUT toggles, stage tiles from the host's readings, controls the app admits) | `MultiviewCoordinatorTest`, same names (virtual time) |
+| `MultiviewCoordinatorTests` (SIMULATED over Core's Multiview fakes on a manual clock: network choice and lock, journal and cleanup, deferred returns, discovery demand, status copy and control host, add by probe and by sighting, known address then two passes, a minute for a camera that joined, a reserved address is waited for, duplicate and link refusals are final, reconnect, remove during a connect, a stuck repair replaced, rejoin budget, the 1.5 s notice, network notes, healthy transport, 45 s path loss, foreground grace, Bluetooth turns, record freshness and outcomes, confirmation window, Live View, remove, tile values, host keys, a closed link and a replaced repair change nothing, the Add list, the experimental join and the approval copy follow the commissioner, the screen starts the stage and opens the wizard first, a stage without a commissioner uses this phone's network without the wizard, the wizard's scan follows the commissioner, a Remove queued before a repair's verdict, LUT toggles, stage tiles from the host's readings, controls the app admits) | `MultiviewCoordinatorTest`, same names (virtual time) |
 | `MultiviewValuesTests` screen values (settings categories in iOS order from capabilities, the recording lock, close copy) | `MultiviewValuesTest`, same names |
 | `MultiviewScreenTests` in `OpenCineAppKitAppleTests` (iOS simulator, hosted: Add opens the camera list; the popup shows a tab per camera with its state and opens the chosen camera's editor; the list's rows and footer, the rail in order and the unavailable note are checked where the runner has an application scene, because scroll views vend their content only there) | not ported (no Compose host renderer here; Pocket's instrumentation tests drive the Compose screen) |
 | `ReliabilityReportingNetworkTests` (envelope event ID from plain and gzip headers, bounded reads, body stream copy, redirects off the DSN host, camera gate, camera path lease fenced per owner, host isolation, backoff, receipts refuse IDs that leave their directory) | `ReliabilityReportingTest`: `cameraGateBlocksEvenWithInternetAndCancelsPending`, `cameraPathLeaseIsFencedPerOwner`, `hostIsolationRejectsNonDsnHosts`, `backoffGrowsWithJitterBound`, `receiptsRefuseIdsThatLeaveTheReceiptsDirectory`; the envelope cases are Swift only |

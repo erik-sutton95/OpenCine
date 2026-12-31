@@ -79,6 +79,7 @@
         }
       }
     },
+    "%@ s" : {},
     "%@ s after REC" : {
       "localizations" : {
         "zh-Hans" : {
@@ -99,6 +100,7 @@
         }
       }
     },
+    "%@ s with zoom" : {},
     "%@ takes the monitor as it is now." : {
       "localizations" : {
         "zh-Hans" : {
@@ -215,6 +217,8 @@
         }
       }
     },
+    "1080p, for sending and review" : {},
+    "120 s reached. Save or cancel this path." : {},
     "5600K" : {},
     "A to B duration" : {
       "localizations" : {
@@ -236,6 +240,8 @@
         }
       }
     },
+    "About %@" : {},
+    "Add credentials in Settings → Storage first." : {},
     "AF Box" : {
       "localizations" : {
         "zh-Hans" : {
@@ -266,6 +272,8 @@
         }
       }
     },
+    "Arm R3, then click the right stick to start. Click again to stop." : {},
+    "As shot" : {},
     "AUDIO" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1975,6 +1983,9 @@
         }
       }
     },
+    "Full size, about half the bit rate" : {},
+    "Full size, about the clip's own bit rate" : {},
+    "Getting ready" : {},
     "GIMBAL" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2205,6 +2216,7 @@
         }
       }
     },
+    "High" : {},
     "HLG" : {},
     "Hidden" : {
       "localizations" : {
@@ -2286,6 +2298,7 @@
         }
       }
     },
+    "Hold the phone still, then tap Steer." : {},
     "Hop" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2317,6 +2330,7 @@
       }
     },
     "IMU" : {},
+    "Into this device's photo library" : {},
     "IRE" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2489,6 +2503,7 @@
         }
       }
     },
+    "Low" : {},
     "LUT" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2699,6 +2714,7 @@
         }
       }
     },
+    "LUT baked in" : {},
     "METER" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2929,6 +2945,8 @@
         }
       }
     },
+    "MP4 opens in more apps; the picture is the same in both." : {},
+    "Names, format and metadata" : {},
     "ND Suggestion" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2969,6 +2987,7 @@
         }
       }
     },
+    "No gimbal position from the camera. Try again." : {},
     "No LUT selected. Pick one in view assists." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3039,6 +3058,7 @@
         }
       }
     },
+    "No path saved. Steer a little longer with the live view running." : {},
     "No shooting data in this file" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3199,6 +3219,8 @@
         }
       }
     },
+    "Original" : {},
+    "Original: the camera file, unchanged." : {},
     "Originals and playback proxies downloaded from the camera." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3239,6 +3261,13 @@
         }
       }
     },
+    "Path finished" : {},
+    "Path ready. Save or cancel it." : {},
+    "Path saved" : {},
+    "Phone" : {},
+    "Phone and waypoints · Experimental" : {},
+    "Photos leave as the camera took them." : {},
+    "Pick a LUT in view assists to bake it in." : {},
     "PITCH" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3249,6 +3278,7 @@
         }
       }
     },
+    "Play path" : {},
     "PROJECT" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3439,6 +3469,7 @@
         }
       }
     },
+    "Re-upload already uploaded" : {},
     "REC" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4025,6 +4056,23 @@
         }
       }
     },
+    "Same as clip" : {},
+    "Save path" : {},
+    "Saved path" : {},
+    "Saving a new path replaces this one." : {},
+    "Saving full quality: %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saving full quality: %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "Saving path" : {},
+    "Saving path and zoom · %@ / 120 s" : {},
+    "Saving path · %@ / 120 s" : {},
     "SET" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4685,6 +4733,7 @@
         }
       }
     },
+    "Steering. Turn or tilt the phone." : {},
     "Step %@ done" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4825,6 +4874,7 @@
         }
       }
     },
+    "Switch to %@" : {},
     "Switches between Matrix and Face Priority metering" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4835,6 +4885,7 @@
         }
       }
     },
+    "Switching mode…" : {},
     "Switching networks…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4955,6 +5006,25 @@
         }
       }
     },
+    "The camera did not switch to %@. Set it on the camera, or try again." : {},
+    "The camera file, unchanged" : {},
+    "The camera has not confirmed its gimbal mode yet. Try again." : {},
+    "The camera is in %@. Phone Control needs %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The camera is in %1$@. Phone Control needs %2$@."
+          }
+        }
+      }
+    },
+    "The camera reports a gimbal mode this app does not know. Switch to %@." : {},
+    "The camera's picture and sound, not encoded again" : {},
+    "The gimbal did not follow. Make sure it can move, then try again." : {},
+    "The gimbal is already moving. Stop it, then try again." : {},
+    "The gimbal is past its range. Recenter it, then try again." : {},
+    "The gimbal is still turning. Try again." : {},
     "The LUT could not be deleted." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5025,6 +5095,7 @@
         }
       }
     },
+    "The saved path does not fit the camera's current zoom or range." : {},
     "The view-assist strip under the feed." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5035,6 +5106,7 @@
         }
       }
     },
+    "This app cannot read the gimbal position from this camera firmware yet." : {},
     "This clip is not cached on the phone." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5325,6 +5397,7 @@
         }
       }
     },
+    "Wait for the live view, then try again." : {},
     "WAITING FOR LIVE VIEW" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5505,6 +5578,8 @@
         }
       }
     },
+    "Writes %@ into the picture." : {},
+    "Writes the selected LUT into the picture." : {},
     "YAW" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6905,6 +6980,7 @@
         }
       }
     },
+    "Zoom is still moving. Try again." : {},
     "Zoom locked" : {
       "extractionState" : "manual",
       "localizations" : {

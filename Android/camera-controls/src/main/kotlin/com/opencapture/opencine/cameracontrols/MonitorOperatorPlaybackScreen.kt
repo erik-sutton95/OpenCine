@@ -231,7 +231,7 @@ public fun <P, L> MonitorOperatorPlaybackScreen(
         zoomBoundary = if (interaction.zoomAgainstCanvas) MonitorPlaybackZoomBoundary.CANVAS else MonitorPlaybackZoomBoundary.PICTURE,
         horizontalPresentationScale = interaction.horizontalPresentationScale,
         verticalPresentationScale = interaction.verticalPresentationScale,
-        transferRate = facts.transferRate)
+        transferRate = facts.transferRate, saving = facts.savingFraction(value.ready))
     LaunchedEffect(player, value.token) { assist?.configureTool = null }
     LaunchedEffect(player, value.token, value.nativeItemInstalled, value.ready, value.lookResolution, cacheOriginal) {
         model.synchronizePlayback(cacheOriginal, operations, MonitorPlaybackStartTiming.AFTER_NATIVE_ITEM_INSTALLATION)

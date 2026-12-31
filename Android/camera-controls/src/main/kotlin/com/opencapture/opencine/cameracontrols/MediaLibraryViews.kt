@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.opencapture.monitorui.MonitorIcon
@@ -194,13 +195,66 @@ fun MediaCacheBar(filename: String, progress: Double, rate: String? = null) {
         com.opencapture.monitorui.MonitorMediaProgressTrack(progress.toFloat(), trackWidth = 120.dp,
             modifier = Modifier.semantics { stateDescription = caption })
         Text(
-            stringResource(R.string.controls_caching_x_x, filename, caption),
+            stringResource(R.string.controls_saving_full_quality_x_x, filename, caption),
             color = LiveDesign.muted,
             fontSize = 10.sp,
             fontFamily = MonitorTypography.fontFamily,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
         )
+    }
+}
+
+/** What a tap could not do, over the pictures for a moment (Swift: the catalog's glass capsule). */
+@Composable
+internal fun MediaTapNotice(text: String, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(18.dp)
+    Text(text, modifier.clip(shape).mediaPanelGlass(shape).padding(horizontal = 14.dp, vertical = 9.dp),
+        color = LiveDesign.text, fontSize = 13.sp, fontFamily = MonitorTypography.fontFamily, fontWeight = FontWeight.Medium)
+}
+
+/** The source's standing notice over the clips. */
+@Composable
+internal fun MediaSourceNoticeRow(notice: MonitorMediaSourceNotice) {
+    val shape = RoundedCornerShape(14.dp)
+    BoxWithConstraints(Modifier.padding(top = 8.dp).fillMaxWidth().clip(shape).mediaPanelGlass(shape)
+        .padding(horizontal = 14.dp, vertical = 10.dp)) {
+        // On a narrow screen the action goes under the message instead of squeezing it.
+        val beside = maxWidth >= 536.dp
+        Row(verticalAlignment = if (beside) Alignment.CenterVertically else Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MonitorIcon(MonitorIcon.WIFI_OFF, null, Modifier.size(16.dp), LiveDesign.accent)
+            Column(Modifier.weight(1f)) {
+                Text(notice.message, Modifier.testTag("monitor.media.notice"), color = LiveDesign.text,
+                    fontSize = 11.5.sp, fontFamily = MonitorTypography.fontFamily, fontWeight = FontWeight.Medium)
+                if (!beside) MediaSourceNoticeAction(notice)
+            }
+            if (beside) MediaSourceNoticeAction(notice)
+        }
+    }
+}
+
+@Composable
+private fun MediaSourceNoticeAction(notice: MonitorMediaSourceNotice, size: TextUnit = 11.5.sp) {
+    val title = notice.actionTitle ?: return
+    val action = notice.action ?: return
+    val haptics = LocalOperatorHaptics.current
+    Text(title, Modifier.testTag("monitor.media.notice.action")
+        .clickable(role = Role.Button) { haptics.selection(); action() }.padding(vertical = 12.dp),
+        color = LiveDesign.accent, fontSize = size, maxLines = 1,
+        fontFamily = MonitorTypography.fontFamily, fontWeight = FontWeight.SemiBold)
+}
+
+/** Every clip of this tab is on a camera that keeps its files here: where they are, and the way there. */
+@Composable
+internal fun MediaHeldState(category: MediaLibraryTab, hidden: Int, notice: MonitorMediaSourceNotice) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        MonitorIcon(MonitorIcon.WIFI_OFF, null, Modifier.size(40.dp), LiveDesign.faint)
+        Text(MediaLibraryCopy.filesHeldEmptyTitle(category), color = LiveDesign.muted,
+            style = LiveType.ui(15f, FontWeight.Medium), modifier = Modifier.padding(top = 12.dp))
+        Text(MediaLibraryCopy.filesHeldEmpty(hidden), color = LiveDesign.faint, style = LiveType.ui(12f),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp).testTag("monitor.media.held"))
+        MediaSourceNoticeAction(notice, 13.sp)
     }
 }
 
@@ -505,6 +559,7 @@ class MediaLibraryPageState(
     val shareEnabled: Boolean = true,
     /** The cached clip's download speed ("42 MB/s", "Stalled"), read with [caching]. */
     val cachingRate: () -> String? = { null },
+    val notice: MonitorMediaSourceNotice? = null,
 )
 
 /** The filter popup's choices and selection. */
@@ -627,6 +682,7 @@ fun MediaLibraryPage(
                         compact = portrait,
                         onFilter = actions::toggleFilter, onSort = actions::cycleSort,
                     )
+                    state.notice?.let { MediaSourceNoticeRow(it) }
                     state.caching()?.let { (name, progress) -> MediaCacheBar(name, progress, state.cachingRate()) }
                     Box(Modifier.weight(1f).fillMaxWidth()) { gallery() }
                     if (state.isSelecting) MediaSelectionTray(state.selectedCount,

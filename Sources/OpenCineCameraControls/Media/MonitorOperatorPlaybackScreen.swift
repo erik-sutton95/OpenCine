@@ -323,7 +323,7 @@ public struct MonitorOperatorPlaybackScreen<Payload: Sendable, Look: Sendable,
         }
         if let label = values.sourceLabel { metadata.append(.init(localized("Availability"), MonitorPlaybackSourceCopy.localized(label))) }
         metadata.append(contentsOf: values.metadata.map { .init($0.title, $0.value) })
-        return .init(item: player.token, title: asset.filename, subtitle: subtitle, source: values.sourceLabel,
+        return .init(item: player.token, title: asset.filename, subtitle: subtitle, source: values.availabilityLabel,
             metadata: metadata, aspect: Double(rect.width / max(1, rect.height)),
             mirrorHorizontal: effects.mirror, mirrorVertical: effects.mirrorVertical,
             ready: player.ready, error: values.loadError(player: player.error) ?? (player.closed ? localized("This clip is not cached on the phone.") : nil), progress: values.progress,
@@ -339,7 +339,8 @@ public struct MonitorOperatorPlaybackScreen<Payload: Sendable, Look: Sendable,
             doubleTapResetsZoom: interaction.doubleTapResetsZoom, continuousPanBounds: interaction.continuousPanBounds,
             zoomBoundary: interaction.zoomAgainstCanvas ? .canvas : .picture,
             horizontalPresentationScale: interaction.horizontalPresentationScale,
-            verticalPresentationScale: interaction.verticalPresentationScale, transferRate: values.transferRate)
+            verticalPresentationScale: interaction.verticalPresentationScale, transferRate: values.transferRate,
+            saving: values.savingFraction(ready: player.ready))
     }
     private func time(_ seconds: Double, player: MonitorMediaPlaybackModel<Payload, Look>,
         values: MonitorPlaybackSourceValues) -> String {

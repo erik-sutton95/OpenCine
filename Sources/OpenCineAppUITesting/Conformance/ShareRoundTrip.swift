@@ -40,7 +40,10 @@ open class ShareRoundTrip: SharedAppUITestCase {
         // The share's transition budget counts the app's time, not the checkpoint's own reads.
         var closeBudget = TransitionBudget(seconds: 5)
         XCTAssertTrue(close.waitForExistence(timeout: 5), "The selection share must open")
-        closeBudget.excluding { checkpoint("selection-share") }
+        // The page makes the gallery under it inert. XCUITest still lists what is hidden from
+        // accessibility, so the checkpoint names the page's own controls;
+        // MonitorMediaSelectionExitTests holds that the covered gallery is out of reach.
+        closeBudget.excluding { checkpoint("selection-share", operable: "monitor.share.") }
         guard tapWhenReady(close, in: app, deadline: closeBudget.deadline) else { return }
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         XCTAssertEqual(
@@ -81,7 +84,7 @@ open class ShareRoundTrip: SharedAppUITestCase {
         XCTAssertTrue(destination.waitForExistence(timeout: 5))
         XCTAssertTrue(destination.isEnabled, "A cached staged clip can be shared")
         guard tapWhenReady(destination, in: app, deadline: destinationDeadline) else { return }
-        // The destination opens its options; an app without export options shows no summary line.
+        // Destination, options and the action share one page.
         closeBudget = TransitionBudget(seconds: 5)
         XCTAssertTrue(app.buttons["monitor.share.begin"].waitForExistence(timeout: 5))
         closeBudget.excluding {

@@ -74,7 +74,11 @@ public class TeachRepeat(private val capabilities: MotionCapabilities) {
     private lateinit var neutral: PhoneLook
     private var turn = 0.0
     private var previous: GimbalWaypoint? = null
+    /** Recenter drives to a pose the operator did not turn to, so it goes there at [SLEW_RATE]. */
+    private var recentering = false
     private var nativeReference: Double? = null
+    /** Native plus display pitch while the phone steers. */
+    private var pitchSum: Double? = null
     private var lensIndex = 0
     private var last = 0.0
     private var start = 0.0
@@ -119,6 +123,8 @@ public class TeachRepeat(private val capabilities: MotionCapabilities) {
         neutral = phone
         turn = 0.0
         limit = null
+        recentering = false
+        pitchSum = measuredPitchSum(live)
     }
 
     /** Put level at the current grip, letting the regular rate limiter drive there from the measured pose. */
@@ -128,6 +134,7 @@ public class TeachRepeat(private val capabilities: MotionCapabilities) {
         if (!valid(live) || !valid(level) || !phone.fresh(maxOf(last, phone.at))) return
         center(live, phone)
         origin = level
+        recentering = true
     }
 
     public fun save(now: Double, live: GimbalWaypoint?): TaughtMove? {
@@ -277,26 +284,50 @@ public class TeachRepeat(private val capabilities: MotionCapabilities) {
             if (requiredZoom != null) zoom = target.zoom
         }
 
-        // Stay on the reachable arc. Bound both slew and lead over the physical head.
-        val rate = min(45.0, capabilities.maxRateDegPerSec ?: 45.0)
+        // The phone and a saved path set their own speed, as the head does in head tracking. Stay on the
+        // reachable arc.
+        val slewing = phase == Phase.APPROACH || recentering
+        val declared = capabilities.maxRateDegPerSec
+        val rate = if (slewing) min(SLEW_RATE, declared ?: SLEW_RATE) else declared
         val from = previous ?: live
         val distance = hypot(from.yawDeg - target.yawDeg, from.pitchDeg - target.pitchDeg)
-        val fraction = if (distance > 0) min(1.0, rate * dt / distance) else 1.0
+        val fraction = if (distance > 0 && rate != null) min(1.0, rate * dt / distance) else 1.0
         var next = if (fraction == 1.0) target else GimbalPath.lerp(from, target, fraction)
-        if (phase == Phase.APPROACH && hypot(next.yawDeg - live.yawDeg, next.pitchDeg - live.pitchDeg) > 15) {
-            // Give the head time to catch up without advancing the recorded clock.
-            next = from
-        }
         val lead = hypot(next.yawDeg - live.yawDeg, next.pitchDeg - live.pitchDeg)
-        if (lead > 15 || next !in capabilities.bounds) return stop()
-        // Match the native pitch to this run's initial turn even after a wrapped reading.
-        if (nativeReference == null) nativeReference = live.nativePitchDeg
-        val reference = nativeReference
-        val pitch = if (reference != null && live.nativePitchDeg != null)
-            reference + GimbalPath.wrapAngle(live.nativePitchDeg - reference) - (next.pitchDeg - live.pitchDeg)
-        else null
+        if (slewing) {
+            // Give the head time to catch up without advancing the recorded clock.
+            if (lead > 15) next = from else if (fraction == 1.0) recentering = false
+        } else if (lead > MAX_LEAD) {
+            next = GimbalPath.lerp(live, next, MAX_LEAD / lead)
+        }
+        if (next !in capabilities.bounds) return stop()
+        val steered = phase == Phase.STEERING || phase == Phase.TEACHING
+        val pitch = measuredPitchSum(live)?.let { if (steered) heldPitchSum(it, dt) else it }?.minus(next.pitchDeg)
         return next.copy(zoom = zoom ?: live.zoom, nativePitchDeg = pitch)
             .also { previous = it }
+    }
+
+    /** Native plus display pitch, continuous even if a later camera reading crosses +/-180. */
+    private fun measuredPitchSum(live: GimbalWaypoint): Double? {
+        val native = live.nativePitchDeg ?: return null
+        val reference = nativeReference ?: native
+        nativeReference = reference
+        return reference + GimbalPath.wrapAngle(native - reference) + live.pitchDeg
+    }
+
+    /** The two pitches of one report differ by a hair from report to report. Passing that on would give a
+     * still phone a new target every time, so only a real change is followed, gently. */
+    private fun heldPitchSum(measured: Double, dt: Double): Double {
+        val held = pitchSum ?: measured
+        val drift = measured - held
+        return (if (abs(drift) > 0.5) held + drift * min(1.0, dt / 0.5) else held).also { pitchSum = it }
+    }
+
+    private companion object {
+        /** The speed toward a pose the operator did not turn to: a saved path's start, or the center. */
+        const val SLEW_RATE = 45.0
+        /** The camera turns the short way to a target, so a target never gets near half a turn ahead. */
+        const val MAX_LEAD = 120.0
     }
 
     private fun arrived(live: GimbalWaypoint, target: GimbalWaypoint): Boolean =

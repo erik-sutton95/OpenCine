@@ -112,7 +112,8 @@ fun formatAppVersion(versionName: String, versionCode: Long): String = "$version
 @Suppress("PropertyName")
 open class OperatorHelpCopy(appName: String) {
     val CURRENT_TRANSPORT =
-        "Pocket uses Bluetooth to pair, then the camera's own Wi-Fi for HEVC. USB-C, hotspot, and HDMI capture are not in this build."
+        "Pocket uses Bluetooth to pair, then Wi-Fi for the picture: the camera's own Wi-Fi, a Wi-Fi network you both join, " +
+            "or this phone's hotspot. USB-C and HDMI capture are not in this build."
     val PHASE = "Where the BLE → Wi-Fi → datalink handshake is right now."
     val CAMERA_WIFI =
         "SSID joined for this session. The password stays in the Android Keystore on this phone."

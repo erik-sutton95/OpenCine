@@ -99,7 +99,11 @@ struct DJIAppleGimbalControlTests {
         func retireZoomForProgrammedMove() -> Bool { true }
         var phoneSteeringOrTeaching = false
         var repeatArmed = false
-        func cancelTeachRepeat() { repeatArmed = false }
+        var refusalAtCancel: MotionRefusal?
+        func cancelTeachRepeat() {
+            repeatArmed = false
+            refusalAtCancel = gimbal.phoneMotionRefusal
+        }
 
         /// A captured `0x04/0x05` push (2026-09-12 reliability logs).
         func attitude() {
@@ -525,6 +529,78 @@ struct DJIAppleGimbalControlTests {
             #expect(host.gimbal.headTrackStop == nil)
             #expect(host.gimbal.beginNativeHeadTrack() != nil)
         }
+    }
+
+    /// Every gate that keeps the phone from steering has its own name, and the target stream opens
+    /// exactly when there is none.
+    @Test func phoneMotionNamesTheGateThatRefusesIt() throws {
+        func expect(_ refusal: MotionRefusal?, _ host: Host) {
+            #expect(host.gimbal.phoneMotionRefusal == refusal)
+            #expect((host.gimbal.beginPhoneTargets() == nil) == (refusal != nil))
+        }
+        expect(.noPose, Host())
+        for (byte, refusal) in [
+            (UInt8(0x46), MotionRefusal.mode(.fpv)), (0x06, .mode(.directionLock)), (0xC6, .unknownMode),
+        ] {
+            let host = Host()
+            host.attitude(modeByte: byte)
+            expect(refusal, host)
+            #expect(refusal.offersFollow)
+        }
+        let host = Host()
+        host.attitude(modeByte: 0x86)
+        expect(nil, host)
+        host.uptime += 0.31
+        expect(.noPose, host)
+        host.attitude(nativeTenth: 1049, pitchTenth: 751, count: 50)
+        expect(.pastReach, host)
+        host.attitude(modeByte: 0x86)
+        host.gimbal.updateStick(x: 0.5, y: 0)
+        expect(.otherMove, host)
+        host.gimbal.endStick()
+        host.isFeedWarming = true
+        expect(.liveView, host)
+        let compact = Host()
+        compact.attitude(nativeTenth: 1744, pitchTenth: 56, count: 49)
+        expect(nil, compact)
+    }
+
+    /// A report of another length is never read as a position. The log line carries what a new
+    /// layout needs: its length, mode bits and bytes.
+    @Test func anUnknownGimbalReportIsNamedAndLoggedWithItsBytes() {
+        let host = Host()
+        host.ingestAttitude([0x08, 0x07, 0, 0, 0, 0, 0x86, 0xAB] + [UInt8](repeating: 0, count: 44))
+        #expect(host.gimbal.phoneMotionRefusal == .unknownPose)
+        #expect(host.gimbal.phoneMotionWaypoint == nil && host.gimbal.beginPhoneTargets() == nil)
+        let line = host.gimbal.phoneMotionDiagnostics
+        #expect(line.hasPrefix("mode=Follow modeFrom=app follow=0 attitude=52 family=2 age=- bytes=08 07 00 00 00 00 86 AB"))
+    }
+
+    /// Follow opens the stream only once the camera reports it. The app's own choice is not enough:
+    /// absolute targets jumped the gimbal in FPV (OpenPocketCine#638).
+    @Test func switchingToFollowWaitsForTheCameraToReportIt() {
+        let host = Host()
+        host.attitude(modeByte: 0x46)
+        host.gimbal.setMode(.follow)
+        #expect(host.gimbal.phoneMotionRefusal == .modeUnconfirmed)
+        host.attitude(modeByte: 0x46)
+        #expect(host.gimbal.phoneMotionRefusal == .modeUnconfirmed && host.gimbal.beginPhoneTargets() == nil)
+        host.attitude(modeByte: 0x86)
+        #expect(host.gimbal.phoneMotionRefusal == nil && host.gimbal.beginPhoneTargets() != nil)
+        // A camera that keeps FPV is named again after the app's choice expires.
+        host.gimbal.setMode(.follow)
+        host.wall += 3
+        host.attitude(modeByte: 0x46)
+        #expect(host.gimbal.phoneMotionRefusal == .mode(.fpv))
+    }
+
+    /// The host sees the new mode when it ends the run, so it can say why.
+    @Test func aModeChangeEndsPhoneSteeringWithTheNewModeKnown() {
+        let host = Host()
+        host.attitude(modeByte: 0x86)
+        host.repeatArmed = true
+        host.attitude(modeByte: 0x46)
+        #expect(!host.repeatArmed && host.refusalAtCancel == .mode(.fpv))
     }
 
     @Test func headTrackEndsItsRunWhenTheGimbalSwitchesToFPV() throws {

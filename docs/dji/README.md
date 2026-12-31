@@ -371,6 +371,11 @@ point on every camera; the 50-byte wire folds them back to ±180°. Three real 4
 `@24...@39`, bytes 40-48 are zero and unread. Its world tilt reads about 2° below the display
 pitch on that capture. Sending continuous targets is untested on hardware.
 
+Phone steering opens the same target stream. `DjiAppleGimbalControl.phoneMotionRefusal` (Kotlin
+`PhoneMotionGates`) names the first closed gate: the live view, another move, the mode, unknown mode
+bits, an unknown report length, no recent pose or a pose past the reach. `phoneMotionDiagnostics`
+carries the report's length, mode bits, age and bytes for the log.
+
 Head tracking drives the gimbal in Follow and Tilt locked only (`HeadTrackStop.drivenModes`). In
 FPV the first absolute targets jumped the gimbal 73 to 124 degrees (OpenPocketCine#638);
 Direction Lock has never been checked with absolute targets. `DjiAppleGimbalControl.headTrackStop`

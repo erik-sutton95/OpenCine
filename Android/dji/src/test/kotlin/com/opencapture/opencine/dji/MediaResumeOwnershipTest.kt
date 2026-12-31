@@ -165,6 +165,35 @@ class MediaResumeOwnershipTest {
     }
 
     @Test
+    fun aTileLeavesPlaybackThenEnablesOnce() {
+        val exit = StrayPlaybackExit()
+        assertEquals(StrayPlaybackExit.Step.CLEAR, exit.step(false), "a live camera is left alone")
+        assertEquals(StrayPlaybackExit.Step.EXIT_PLAYBACK, exit.step(true))
+        assertEquals(StrayPlaybackExit.Step.EXIT_PLAYBACK, exit.step(true), "an exit can be lost: ask again")
+        assertEquals(StrayPlaybackExit.Step.CLEAR, exit.step(null), "no fresh report: the link repairs itself")
+        assertEquals(StrayPlaybackExit.Step.ENABLE_LIVE_VIEW, exit.step(false), "the exit still owes its enable")
+        assertEquals(StrayPlaybackExit.Step.CLEAR, exit.step(false), "one enable, then the watchdog's")
+    }
+
+    @Test
+    fun aCameraThatKeepsPlaybackStopsBeingAsked() {
+        val exit = StrayPlaybackExit()
+        repeat(MediaLiveResume.MAX_EXIT_ATTEMPTS) {
+            assertEquals(StrayPlaybackExit.Step.EXIT_PLAYBACK, exit.step(true))
+        }
+        assertEquals(StrayPlaybackExit.Step.EXHAUSTED, exit.step(true))
+        assertEquals(StrayPlaybackExit.Step.ENABLE_LIVE_VIEW, exit.step(false), "the operator left it on the body")
+    }
+
+    @Test
+    fun aDisconnectLeavesPlaybackTheAppOpenedButNeverTouchesATake() {
+        assertTrue(MediaLiveResume.exitsBeforeDisconnect(browsing = true, inPlayback = false, recording = false))
+        assertTrue(MediaLiveResume.exitsBeforeDisconnect(browsing = false, inPlayback = true, recording = false))
+        assertEquals(false, MediaLiveResume.exitsBeforeDisconnect(browsing = false, inPlayback = false, recording = false))
+        assertEquals(false, MediaLiveResume.exitsBeforeDisconnect(browsing = true, inPlayback = true, recording = true))
+    }
+
+    @Test
     fun lostMediaOwnerWhileWaitingNeverClaimsThePictureBudget() = runBlocking {
         var current = true
         val ownsSlot = MediaLiveResumeRunner.awaitRepairSlot(

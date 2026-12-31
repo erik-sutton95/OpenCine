@@ -487,6 +487,12 @@ struct MulticamWireTests {
         #expect(
             decide("support", #"{"name":"OsmoPocket3 \/ A"}"#)
                 == #"{"appears":true,"preview":true,"missingRoleQueryE0":true}"#)
+        // A camera whose Wi-Fi limits are known carries its own copy; a rebranded body does not.
+        let nano = decide("support", #"{"modelId":25,"name":"Osmo Nano"}"#)
+        #expect(nano.hasPrefix(#"{"appears":true,"preview":true,"#))
+        #expect(nano.contains(#""joinRefusal":"Osmo Nano could not join this Wi-Fi."#))
+        #expect(nano.contains(#""networkNoteTitle":"Osmo Nano needs 2.4 GHz with WPA2""#))
+        #expect(!decide("support", #"{"modelId":25,"name":"Xtra Atto"}"#).contains("networkNote"))
         #expect(
             decide("support", #"{"modelId":23,"name":"Osmo 360"}"#)
                 == #"{"appears":true,"preview":false,"missingRoleQueryE0":false}"#)
@@ -498,6 +504,36 @@ struct MulticamWireTests {
                 == #"{"maximumAttempts":3,"prepareSettleSeconds":10,"replyTimeoutSeconds":45,"retryDelaySeconds":5}"#
         )
         #expect(decide("nope", "{}") == "")
+    }
+
+    @Test func aLossAsksForAKeyframeWhereTheShellCanTakeOne() {
+        let loss = #"""
+            {"now":100,"lastDecodedFrameAge":0.2,"lastVideoPacketAge":0.01,"lastAccessUnitAge":0.01,"lastStatusAge":0.01,"flowHealthy":true,"pathReady":true,"hasFormat":true,"decoderFailed":false,"live":true,"sawPicture":true,"lastDecoderOutputAge":0.2,"decoderOutputExpected":true,"referenceRecoveryNeeded":true,"secondsSinceLastEnable":60,"secondsSinceLastIrap":59.5
+            """#
+        #expect(
+            DjiNativeWire.feedWatchdogAction(snapshotJSON: loss + #","keyframeFirst":true}"#)
+                == "requestKeyframe")
+        #expect(DjiNativeWire.feedWatchdogAction(snapshotJSON: loss + "}") == "rebuildVTSession")
+    }
+
+    @Test func packetCountsReachTheDiagnosticsLineOncePerWindow() {
+        func packet(_ sequence: UInt16) -> [UInt8] {
+            var bytes = [UInt8](repeating: 0, count: 20)
+            bytes[4] = UInt8(sequence & 255)
+            bytes[5] = UInt8(sequence >> 8)
+            bytes[6] = 2
+            return bytes + [0, 0, 1, 255, 5, 0, 0, 0] + [UInt8](repeating: 0, count: 8)
+                + [0, 0, 1, 0x65, 0xAA]
+        }
+        let box = HevcDepacketizerBox()
+        #expect(box.depacketizer.feed(packet(80)) != nil)
+        #expect(box.takeSequencing() == nil, "nothing to report")
+        #expect(box.depacketizer.feed(packet(96)) != nil)
+        #expect(
+            box.takeSequencing() == "pktLost=1 pktReordered=0 pktLate=0 pktDup=0 pktJump=0")
+        #expect(box.takeSequencing() == nil)
+        box.reset()
+        #expect(box.takeSequencing() == nil)
     }
 
     @Test func multiviewRecoveryHandleRunsBoundedLadder() {

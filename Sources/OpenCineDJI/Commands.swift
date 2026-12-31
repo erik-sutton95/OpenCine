@@ -231,12 +231,12 @@ public enum Commands {
     public static func recordStop(seq: UInt16 = 0) -> Duml.Frame { camera(0x02, [0x00], seq: seq) }
 
     /// `0x02/0x01` shutter trigger. Payload `[01]`. In Video mode the camera answers `d9`.
-    /// Pocket 3 TimeLapse uses this opcode for start (`01`) and stop (`00`).
+    /// TimeLapse uses this opcode for start (`01`) and stop (`00`).
     public static func shootPhoto(seq: UInt16 = 0) -> Duml.Frame {
         shutterTrigger(start: true, seq: seq)
     }
 
-    /// `0x02/0x01` start (`01`) or stop (`00`). Photo fires `01`. Pocket 3 TimeLapse uses both.
+    /// `0x02/0x01` start (`01`) or stop (`00`). Photo fires `01`. TimeLapse uses both.
     public static func shutterTrigger(start: Bool, seq: UInt16 = 0) -> Duml.Frame {
         camera(0x01, [start ? 0x01 : 0x00], seq: seq)
     }

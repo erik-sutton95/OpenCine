@@ -56,6 +56,8 @@
         /// False for a camera that cannot list networks at all: Nearby says so instead of asking
         /// for the camera to be turned on.
         var cameraScansNetworks = true
+        /// What the cameras being set up need from the network, first on the checklist.
+        var cameraNotes: [CameraNetworkNote] = []
         /// Saves the confirmed network as this route kind; true closes the wizard.
         var save: @MainActor (StationNetwork) async -> Bool
         var errorMessage: String? = nil
@@ -72,7 +74,7 @@
             context: Context, brand: StationNetworkBrand, services: StationNetworkServices,
             cameraSSIDs: Set<String> = [],
             scan: (@MainActor (@escaping @MainActor (String) -> Void) async throws -> Void)?,
-            cameraScansNetworks: Bool = true,
+            cameraScansNetworks: Bool = true, cameraNotes: [CameraNetworkNote] = [],
             save: @escaping @MainActor (StationNetwork) async -> Bool, errorMessage: String? = nil,
             close: @escaping () -> Void, path: [Page] = [], lockedNetwork: StationNetwork? = nil,
             complete: @escaping () -> Void
@@ -80,7 +82,7 @@
             self.init(
                 host: .current, context: context, brand: brand, services: services,
                 cameraSSIDs: cameraSSIDs, scan: scan, cameraScansNetworks: cameraScansNetworks,
-                save: save, errorMessage: errorMessage, close: close, path: path,
+                cameraNotes: cameraNotes, save: save, errorMessage: errorMessage, close: close, path: path,
                 lockedNetwork: lockedNetwork, complete: complete)
         }
 
@@ -89,7 +91,7 @@
             host: HostDevice, context: Context, brand: StationNetworkBrand,
             services: StationNetworkServices, cameraSSIDs: Set<String> = [],
             scan: (@MainActor (@escaping @MainActor (String) -> Void) async throws -> Void)?,
-            cameraScansNetworks: Bool = true,
+            cameraScansNetworks: Bool = true, cameraNotes: [CameraNetworkNote] = [],
             save: @escaping @MainActor (StationNetwork) async -> Bool, errorMessage: String? = nil,
             close: @escaping () -> Void, path: [Page] = [], lockedNetwork: StationNetwork? = nil,
             complete: @escaping () -> Void
@@ -101,6 +103,7 @@
             self.cameraSSIDs = cameraSSIDs
             self.scan = scan
             self.cameraScansNetworks = cameraScansNetworks
+            self.cameraNotes = cameraNotes
             self.save = save
             self.errorMessage = errorMessage
             self.close = close
@@ -752,6 +755,7 @@
             }
             let checklist = VStack(alignment: .leading, spacing: 13) {
                 sectionLabel(localized("BEFORE YOU CONNECT"))
+                ForEach(cameraNotes, id: \.self) { check($0.title, landscape ? nil : $0.detail) }
                 check(
                     localized("WPA2 or WPA2/WPA3 mixed"),
                     landscape ? nil : localized("WPA3-only networks can refuse some cameras."))

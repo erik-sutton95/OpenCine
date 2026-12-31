@@ -27,11 +27,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.opencapture.opencine.media.MediaTransferRate
 import kotlin.math.max
 import kotlin.math.min
 
@@ -86,10 +88,29 @@ object MonitorPlaybackLayout {
 
 }
 
+/** The full-quality file coming down while the clip already plays from its proxy. */
+@Composable
+private fun MonitorPlaybackSavingRow(fraction: Double, rate: String?) {
+    Row(
+        Modifier.background(Color.Black.copy(alpha = .5f), RoundedCornerShape(MonitorPlaybackLayout.SOURCE_CORNER.dp))
+            .padding(horizontal = 6.dp, vertical = 4.dp).testTag("monitor.playback.saving"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        MonitorMediaProgressTrack(fraction.toFloat(), trackWidth = 64.dp)
+        Text(
+            stringResource(R.string.monitor_saving_full_quality, MediaTransferRate.caption(fraction, rate).orEmpty()),
+            style = MonitorTypography.text(MonitorPlaybackLayout.SUBTITLE_SIZE, FontWeight.Medium),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /** File metadata comes from the media adapter; the monitor never infers a source. */
 @Composable
 fun MonitorPlaybackHeader(title: String, subtitle: String, source: String, portrait: Boolean,
-    modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit) {
+    modifier: Modifier = Modifier, saving: Double? = null, savingRate: String? = null,
+    actions: @Composable RowScope.() -> Unit) {
     val identity: @Composable RowScope.() -> Unit = {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MonitorPlaybackLayout.IDENTITY_SPACING.dp)) {
             Text(
@@ -119,6 +140,7 @@ fun MonitorPlaybackHeader(title: String, subtitle: String, source: String, portr
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 )
             }
+            if (saving != null) MonitorPlaybackSavingRow(saving, savingRate)
         }
     }
     if (portrait) {

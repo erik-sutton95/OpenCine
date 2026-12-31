@@ -37,4 +37,12 @@ class TeleprompterPlaybackTest {
         assertEquals(0.0, playback.position)
         assertFalse(playback.isPlaying)
     }
+
+    @Test fun speedStepsLandOnFivesAndStayInRange() {
+        assertEquals(40f, TeleprompterPlayback.steppedSpeed(36f, 1))
+        assertEquals(35f, TeleprompterPlayback.steppedSpeed(36f, -1))
+        assertEquals(45f, TeleprompterPlayback.steppedSpeed(40f, 1))
+        assertEquals(10f, TeleprompterPlayback.steppedSpeed(10f, -1))
+        assertEquals(300f, TeleprompterPlayback.steppedSpeed(298f, 1))
+    }
 }

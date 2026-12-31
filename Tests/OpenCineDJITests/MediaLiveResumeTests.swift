@@ -76,6 +76,40 @@ import Testing
         #expect(MediaLiveResume.strayPlaybackAction(browsing: false, inPlayback: false) == nil)
     }
 
+    @Test func aTileLeavesPlaybackThenEnablesOnce() {
+        var exit = StrayPlaybackExit()
+        #expect(exit.step(inPlayback: false) == .clear, "a live camera is left alone")
+        #expect(exit.step(inPlayback: true) == .exitPlayback)
+        #expect(exit.step(inPlayback: true) == .exitPlayback, "an exit can be lost: ask again")
+        #expect(exit.step(inPlayback: false) == .enableLiveView)
+        #expect(exit.step(inPlayback: false) == .clear, "one enable, then the watchdog's")
+        #expect(exit.step(inPlayback: true) == .exitPlayback, "a later visit gets its own exits")
+    }
+
+    @Test func aCameraThatKeepsPlaybackStopsBeingAsked() {
+        var exit = StrayPlaybackExit()
+        for _ in 1...MediaLiveResume.maxExitAttempts {
+            #expect(exit.step(inPlayback: true) == .exitPlayback)
+        }
+        #expect(exit.step(inPlayback: true) == .exhausted)
+        #expect(exit.step(inPlayback: true) == .exhausted)
+        #expect(exit.step(inPlayback: false) == .enableLiveView, "the operator left it on the body")
+    }
+
+    @Test func aSilentCameraIsTheWatchdogsNotAPlaybackExit() {
+        var exit = StrayPlaybackExit()
+        #expect(exit.step(inPlayback: true) == .exitPlayback)
+        #expect(exit.step(inPlayback: nil) == .clear, "no fresh report: the link repairs itself")
+        #expect(exit.step(inPlayback: false) == .enableLiveView, "the exit still owes its enable")
+    }
+
+    @Test func aDisconnectLeavesPlaybackTheAppOpenedButNeverTouchesATake() {
+        #expect(MediaLiveResume.exitsBeforeDisconnect(browsing: true, inPlayback: false, recording: false))
+        #expect(MediaLiveResume.exitsBeforeDisconnect(browsing: false, inPlayback: true, recording: false))
+        #expect(!MediaLiveResume.exitsBeforeDisconnect(browsing: false, inPlayback: false, recording: false))
+        #expect(!MediaLiveResume.exitsBeforeDisconnect(browsing: true, inPlayback: true, recording: true))
+    }
+
     @Test func newestPageListsWhenEnterPlaybackFails() {
         // Handbook: newest `0x00/0x26` needs no playback. Pocket 3 often ACKs
         // `0x02/0x0c` with E0 after a take; aborting the browse drops the new

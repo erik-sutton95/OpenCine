@@ -188,7 +188,14 @@ private struct ChaosExperiment {
         // A replacement endpoint at 7s retires commands while old replies remain queued.
         for now in stride(from: 0, through: 16_000, by: 10) {
             let active = (2_000..<10_000).contains(now) ? profile : .baseline
-            if now == 7_000 { replaceEndpoint() }
+            if now == 7_000 {
+                // Jitter reorders packets inside the reorder window and loses none. Checked before
+                // the replacement, which retires the packets still on their way.
+                if profile == .jitter && assembler.droppedIncomplete > 0 {
+                    fail("reordered_frame_loss")
+                }
+                replaceEndpoint()
+            }
             if now.isMultiple(of: 100) {
                 var status = [UInt8](repeating: 0, count: 34)
                 status[6] = DumlTransport.PktType.telemetry.rawValue
@@ -300,7 +307,9 @@ private struct ChaosExperiment {
             return
         }
         lastPacket = now
-        if let frame = assembler.feed(packet.bytes) {
+        var next = assembler.feed(packet.bytes)
+        while let frame = next {
+            next = assembler.next()
             guard expectedFrames.contains(frame) else {
                 fail("assembly_emitted_unknown_frame")
                 return
@@ -336,6 +345,7 @@ private struct ChaosExperiment {
             if let lastEnable, now - lastEnable < 5_000 { fail("enable_storm") }
             lastEnable = now
             name = "enable"
+        case .requestKeyframe: name = "keyframe"
         case .rebuildVTSession: name = "decoder"
         case .reopenDatalink: name = "endpoint"
         case .fullSessionRejoin: name = "session"

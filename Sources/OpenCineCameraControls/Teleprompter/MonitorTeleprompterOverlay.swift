@@ -65,7 +65,8 @@ extension FieldMonitorLayout {
                     mirrored: model.mirrored, backgroundOpacity: model.backgroundOpacity,
                     playing: $model.playing,
                     position: Binding(get: { model.position }, set: { model.position = $0 }),
-                    resetID: model.resetID, interactive: interactive, onSettings: onSettings
+                    resetID: model.resetID, interactive: interactive,
+                    onSpeed: { model.speed = $0 }, onSettings: onSettings
                 )
                 .frame(width: frame.width, height: frame.height).position(
                     x: frame.midX, y: frame.midY
@@ -109,10 +110,15 @@ extension FieldMonitorLayout {
                         MonitorSettingsRowCard {
                             MonitorSettingsInlineRow(title: model.script?.sourceURL?.host ?? model.script?.name
                                 ?? MonitorLocalization.text(MonitorTeleprompterCopy.noScript), showTopDivider: false) {
-                                MonitorSettingsActionPill(title: MonitorLocalization.text(MonitorTeleprompterCopy.manage)) {
+                                MonitorSettingsActionPill(
+                                    title: model.script == nil ? MonitorLocalization.text(MonitorTeleprompterCopy.addShort) : MonitorLocalization.text(MonitorTeleprompterCopy.edit),
+                                    icon: model.script == nil ? .plus : .pencil
+                                ) {
                                     onDismiss()
                                     model.requestEditor()
-                                }.accessibilityIdentifier("teleprompter.manage")
+                                }
+                                .accessibilityLabel(MonitorLocalization.text(MonitorTeleprompterCopy.manage))
+                                .accessibilityIdentifier("teleprompter.manage")
                             }
                         }
                         MonitorTeleprompterOptions(model: model)

@@ -180,6 +180,32 @@ extension DjiAppleGimbalHost {
         return freshWaypoint?.streamFeedback
     }
 
+    /// The gate that keeps `phoneMotionWaypoint` empty or refuses the target stream, `nil` when the
+    /// phone can steer. Follow-family bits confirm a mode; an unreadable gimbal report is named as
+    /// such instead of being guessed at.
+    public var phoneMotionRefusal: MotionRefusal? {
+        guard let host, canSetConfiguration, !host.isBrowsingMedia else { return .liveView }
+        if stickHeld || host.gimbalMoveRunning { return .otherMove }
+        if HeadTrackStop.gimbalMode(host.gimbalMode) != nil { return .mode(host.gimbalMode) }
+        if lastAttitudePayload != nil, lastAttitudeLayout == nil { return .unknownPose }
+        if lastNativePitchWire == .wrapped {
+            if !modeFromAttitude { return .unknownMode }
+            if !followFamilyConfirmed { return .modeUnconfirmed }
+        }
+        guard let live = freshWaypoint else { return .noPose }
+        return live.streamFeedback == nil ? .pastReach : nil
+    }
+
+    /// What the gates above read, for the diagnostics log: the mode and its source, then the last
+    /// gimbal report's length, mode family bits, age and bytes. A layout the app does not know yet
+    /// can be mapped from this line.
+    public var phoneMotionDiagnostics: String {
+        let payload = lastAttitudePayload
+        let family = payload.flatMap { $0.count > 6 ? String($0[6] >> 6) : nil } ?? "-"
+        let age = lastMoveAttitudeAt.map { String(format: "%.2f", uptime() - $0) } ?? "-"
+        return "mode=\(host?.gimbalMode.label ?? "-") modeFrom=\(modeFromAttitude ? "attitude" : "app") follow=\(followFamilyConfirmed ? 1 : 0) attitude=\(payload.map { String($0.count) } ?? "-") family=\(family) age=\(age) bytes=\(payload.map { Duml.hex($0, limit: 64) } ?? "-")"
+    }
+
     public var overlayWaypoint: GimbalWaypoint? {
         guard let host, !host.isLiveVideoStale, var pose = overlayMotion.pose(at: uptime())
         else { return nil }
@@ -902,7 +928,6 @@ extension DjiAppleGimbalHost {
             modeFromAttitude = frame.payload.count == 50 && s.gimbalModeFamily != nil
             if frame.payload.count == 50, let family = s.gimbalModeFamily {
                 followFamilyConfirmed = family == .follow
-                if !followFamilyConfirmed { host.cancelTeachRepeat() }
                 let resolved = GimbalControl.modeFromFamily(family, current: host.gimbalMode)
                 // Follow-family alone cannot confirm the tilt-lock choice.
                 let reportedMode: GimbalMode? = family == .follow ? nil : resolved
@@ -913,6 +938,8 @@ extension DjiAppleGimbalHost {
                         &modePin, reported: reportedMode, now: wall().timeIntervalSinceReferenceDate)
                     ?? resolved
                 if mode != host.gimbalMode { host.gimbalMode = mode }
+                // After the mode, so the run that ends here can name it.
+                if !followFamilyConfirmed { host.cancelTeachRepeat() }
             }
             lastAttitudePayload = frame.payload
             levelReading.ingest(frame.payload, now: uptime())

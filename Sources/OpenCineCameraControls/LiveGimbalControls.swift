@@ -118,9 +118,6 @@
         public static let speed = localized("Speed")
         public static let ramp = localized("Ramp")
         public static let programmedMove = localized("Motion Control")
-        static let phoneControl = localized("Phone Control")
-        static let recordedMove = localized("Recorded Move")
-        static let recordMove = localized("Record Move")
         public static let runMove = localized("Start")
         public static let stopMove = localized("Stop")
         public static let set = localized("Set")
@@ -171,9 +168,8 @@
 
     public struct LiveGimbalOverlay<Host: GimbalPanelHost, Palette: LiveChromePalette>: View {
         @Environment(Host.self) private var model
-        private var showTeach: Bool {
-            (model as? any TeachRepeatHost)?.teachController?.showsPhoneControls == true
-        }
+        private var teach: TeachRepeatController? { (model as? any TeachRepeatHost)?.teachController }
+        private var showTeach: Bool { teach?.showsPhoneControls == true && !model.gimbalMoveRunning }
         var layout: LiveMonitorLayout
         var feed: CGRect
         var joystickBounds: CGRect = .zero
@@ -211,7 +207,9 @@
 
         private var defaultEditorBounds: CGRect {
             let portrait = layout.viewport.height > layout.viewport.width
-            guard portrait || showTeach else { return bounds }
+            // Both tabs share one place, so the tabs stay under the finger. Phone steering needs the
+            // recording timer in view.
+            guard portrait || teach != nil else { return bounds }
             let top = max(bounds.minY, portrait ? 44 : layout.topDeck.maxY + 8)
             let bottom = portrait && !zoomBounds.isEmpty ? min(bounds.maxY, zoomBounds.minY - 8) : bounds.maxY
             return CGRect(
@@ -222,7 +220,7 @@
         /// Only the unset position avoids the zoom chip. Dragging still uses the
         /// whole viewport, and the compact pill keeps the editor's default top edge.
         private var defaultTop: CGFloat {
-            let height = min(defaultEditorBounds.height, 420)
+            let height = min(defaultEditorBounds.height, MotionCardLayout.fullHeight)
             let center = MonitorMotionPlacement.center(
                 preferred: nil,
                 size: .init(width: Double(Self.editorWidth), height: Double(height)),
@@ -232,6 +230,11 @@
                     x: defaultEditorBounds.minX, y: defaultEditorBounds.minY,
                     width: defaultEditorBounds.width, height: defaultEditorBounds.height))
             return CGFloat(center.y) - height / 2
+        }
+
+        /// The steering buttons start at the left of the picture, clear of the exposure meter.
+        private var defaultStack: CGPoint {
+            CGPoint(x: layout.onFeed.minX + 42 + MotionSteerStack<Palette>.width / 2, y: layout.onFeed.midY)
         }
 
         private var editorMaximumHeight: CGFloat {
@@ -260,6 +263,24 @@
                     .accessibilityHidden(true)
                     .zIndex(0.5)
 
+                    if let teach { MotionPhoneLifecycle(controller: teach, cameraID: model.connectedCameraID) }
+                }
+                if model.liveGimbalPanel == .editor, let teach, teach.active || teach.switching {
+                    let center = teach.stackCenter ?? defaultStack
+                    MotionSteerStack<Palette>(
+                        controller: teach, statusTrailing: center.x < layout.viewport.width / 2
+                    )
+                    .fixedSize()
+                    .accessibilityElement(children: .contain)
+                    .accessibilityHidden(coveredByZoom)
+                    .modifier(
+                        LiveGimbalFloatMove(
+                            stored: .init(get: { center }, set: { teach.stackCenter = $0 }),
+                            sizeHint: CGSize(width: MotionSteerStack<Palette>.width, height: 174), bounds: bounds, viewport: layout.viewport,
+                            immediateDrag: true)
+                    )
+                    .zIndex(1)
+                } else if model.liveGimbalPanel == .editor {
                     LiveGimbalMoveEditor<Host, Palette>(maximumHeight: editorMaximumHeight)
                         .frame(width: Self.editorWidth)
                         .fixedSize(horizontal: false, vertical: true)
@@ -269,7 +290,7 @@
                             LiveGimbalFloatMove(
                                 stored: Bindable(model).gimbalFloatCenter,
                                 sizeHint: CGSize(
-                                    width: Self.editorWidth, height: min(editorMaximumHeight, 420)),
+                                    width: Self.editorWidth, height: min(editorMaximumHeight, MotionCardLayout.fullHeight)),
                                 bounds: bounds,
                                 viewport: layout.viewport,
                                 defaultTop: defaultTop
@@ -489,121 +510,163 @@
         @State private var scrollHeight: CGFloat = 0
         @State private var canScrollFurther = false
 
+        private enum Tab: Hashable { case phone, waypoints }
+
+        /// Only a host whose camera can be steered by phone has a second tab.
+        private var phoneHost: (any TeachRepeatHost)? {
+            guard let host = model as? any TeachRepeatHost, host.teachController != nil else { return nil }
+            return host
+        }
+
         var body: some View {
-            if let host = model as? any TeachRepeatHost, let controller = host.teachController, controller.showsPhoneControls {
-                TeachRepeatEditor<Palette>(
-                    controller: controller, host: host, maximumHeight: maximumHeight,
-                    back: { controller.showsPhoneControls = false }, close: { model.liveGimbalPanel = .none })
+            if let host = phoneHost, let controller = host.teachController {
+                card(host, controller)
             } else {
-                waypointEditor
+                card(nil, nil)
             }
         }
 
-        private var waypointEditor: some View {
-            VStack(spacing: 0) {
-                header
+        private func card(_ host: (any TeachRepeatHost)?, _ controller: TeachRepeatController?) -> some View {
+            let phone = controller?.showsPhoneControls == true && !model.gimbalMoveRunning
+            return MotionCardLayout(maximumHeight: min(maximumHeight, MotionCardLayout.fullHeight)) {
+                header(controller, phone: phone)
                     .padding(.horizontal, 14)
-                    .padding(.top, 10)
-                    .padding(.bottom, 8)
-
-                ScrollView {
-                    settings
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .modifier(MotionSettingsBottomReporter())
-                }
-                .coordinateSpace(name: "motion.settings")
-                .scrollIndicators(.hidden)
-                .background {
-                    GeometryReader { proxy in
-                        Color.clear
-                            .onAppear { scrollHeight = proxy.size.height }
-                            .onChange(of: proxy.size.height) { _, height in scrollHeight = height }
+                    .padding(.bottom, 2)
+                if phone, let host, let controller {
+                    if controller.saved != nil, !host.motionSubjectTracking {
+                        scrolling { MotionSavedPath(controller: controller, host: host) }
                     }
-                }
-                .modifier(
-                    MotionSettingsOverflowReporter(
-                        canScrollFurther: $canScrollFurther, viewportHeight: scrollHeight)
-                )
-                .mask {
-                    VStack(spacing: 0) {
-                        Color.black
-                        LinearGradient(
-                            colors: [.black, canScrollFurther ? .clear : .black],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                        .frame(height: min(24, scrollHeight))
+                    MotionStatusLine<Palette>(
+                        controller: controller,
+                        blocked: host.motionSubjectTracking
+                            ? localized("Subject tracking is controlling the gimbal.") : nil,
+                        hapticsEnabled: model.hapticsEnabled
+                    )
+                    .padding(.horizontal, 6).padding(.vertical, 6)
+                    bar { MotionPhoneActions<Palette>(controller: controller, host: host) }
+                } else {
+                    scrolling { settings }
+                    if let reason = model.programmedZoomUnavailableReason {
+                        Text(CameraControlsLocalization.controlNote(reason))
+                            .font(MonitorTheme.font(11, weight: .regular))
+                            .foregroundStyle(Palette.muted)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("motion.zoomUnavailable")
                     }
+                    bar { actions }
                 }
-                .accessibilityIdentifier("motion.editor.scroll")
-                .accessibilityValue(canScrollFurther ? localized("More settings below") : localized("End of settings"))
-
-                if let reason = model.programmedZoomUnavailableReason {
-                    Text(CameraControlsLocalization.controlNote(reason))
-                        .font(MonitorTheme.font(11, weight: .regular))
-                        .foregroundStyle(Palette.muted)
-                        .padding(.horizontal, 14)
-                        .padding(.top, 6)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("motion.zoomUnavailable")
-                }
-
-                actions
-                    .padding(.horizontal, 14)
-                    .padding(.top, 10)
-                    .padding(.bottom, 14)
-                    .overlay(alignment: .top) {
-                        Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1)
-                    }
             }
-            .frame(height: min(maximumHeight, 420))
+            // The card keeps the camera picture in view, so it stops growing at the first
+            // accessibility size. Its settings scroll.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .monitorGlass(in: RoundedRectangle(cornerRadius: 16), density: .expanded)
             .clipShape(RoundedRectangle(cornerRadius: 16))
             .contentShape(Rectangle())
         }
 
-        private var header: some View {
-            HStack {
-                Text(LiveGimbalCopy.programmedMove)
-                    .font(MonitorTheme.font(9, weight: .semibold))
-                    .textCase(.uppercase).tracking(1.8)
-                    .foregroundStyle(Palette.text)
-                    .accessibilityIdentifier("motion.editor.title")
-                Spacer()
-                if let controller = (model as? any TeachRepeatHost)?.teachController, !model.gimbalMoveRunning {
-                    Button(LiveGimbalCopy.recordedMove) {
-                        if canInteract() { controller.showsPhoneControls = true }
-                    }
-                    .font(MonitorTheme.font(11, weight: .semibold))
-                    .frame(minHeight: 44)
-                    .foregroundStyle(Palette.accent)
-                    .buttonStyle(.monitorTapTarget)
-                    .accessibilityIdentifier("motion.teach.open")
+        private func bar(@ViewBuilder _ buttons: () -> some View) -> some View {
+            HStack(spacing: 8) { buttons() }
+                .font(MonitorTheme.font(14, weight: .semibold))
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 14)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1)
                 }
-                Button {
-                    guard canInteract() else { return }
-                    model.liveGimbalPanel = .runPill
-                } label: {
-                    MonitorIcon.minimize
-                        .frame(width: 16, height: 16)
-                        .foregroundStyle(Palette.text)
-                        .frame(width: 30, height: 30)
-                }
-                .buttonStyle(.monitorTapTarget)
-                .accessibilityLabel(localized("Minimize"))
-                .accessibilityIdentifier("motion.minimize")
-                LiveCloseButton<Palette>(
-                    action: {
-                        guard canInteract() else { return }
-                        model.liveGimbalPanel = model.gimbalMoveRunning ? .runPill : .none
-                    }, size: 30
-                )
-                .accessibilityIdentifier("motion.close")
+        }
+
+        private func scrolling(@ViewBuilder _ content: () -> some View) -> some View {
+            ScrollView {
+                content()
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .modifier(MotionSettingsBottomReporter())
             }
+            .coordinateSpace(name: "motion.settings")
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+            .background {
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { scrollHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { _, height in scrollHeight = height }
+                }
+            }
+            .modifier(
+                MotionSettingsOverflowReporter(
+                    canScrollFurther: $canScrollFurther, viewportHeight: scrollHeight)
+            )
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(
+                        colors: [.black, canScrollFurther ? .clear : .black],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                    .frame(height: min(24, scrollHeight))
+                }
+            }
+            .accessibilityIdentifier("motion.editor.scroll")
+            .accessibilityValue(canScrollFurther ? localized("More settings below") : localized("End of settings"))
+            .motionCardSettings()
+        }
+
+        /// The title row is the drag handle. The tabs keep a row of their own, so they never move and
+        /// a drag from the title cannot press one.
+        private func header(_ controller: TeachRepeatController?, phone: Bool) -> some View {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Text(LiveGimbalCopy.programmedMove)
+                        .font(MonitorTheme.font(9, weight: .semibold))
+                        .textCase(.uppercase).tracking(1.8)
+                        .foregroundStyle(Palette.text)
+                        .accessibilityIdentifier("motion.editor.title")
+                        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+                        .contentShape(Rectangle())
+                        // Without a gesture of its own the row passes a near touch on to the tab below.
+                        .onTapGesture {}
+                    if !phone {
+                        Button {
+                            guard canInteract() else { return }
+                            model.liveGimbalPanel = .runPill
+                        } label: {
+                            MonitorIcon.minimize
+                                .frame(width: 16, height: 16)
+                                .foregroundStyle(Palette.text)
+                                .frame(width: 30, height: 30)
+                        }
+                        .buttonStyle(.monitorTapTarget)
+                        .accessibilityLabel(localized("Minimize"))
+                        .accessibilityIdentifier("motion.minimize")
+                    }
+                    LiveCloseButton<Palette>(
+                        action: {
+                            guard canInteract() else { return }
+                            model.liveGimbalPanel = model.gimbalMoveRunning ? .runPill : .none
+                        }, size: 30
+                    )
+                    .accessibilityIdentifier("motion.close")
+                }
+                if let controller {
+                    MonitorCaptureTabs(
+                        options: [Tab.phone, .waypoints], selection: phone ? .phone : .waypoints,
+                        title: { $0 == .phone ? localized("Phone") : localized("Waypoints") },
+                        identifier: { $0 == .phone ? "motion.tab.phone" : "motion.tab.waypoints" }
+                    ) { tab in
+                        if canInteract() { controller.showsPhoneControls = tab == .phone }
+                    }
+                    // A running move keeps its own tab, with its Stop.
+                    .disabled(model.gimbalMoveRunning)
+                    .opacity(model.gimbalMoveRunning ? 0.45 : 1)
+                }
+            }
+            .padding(.top, 8)
         }
 
         private var settings: some View {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 waypointRow(.a, duration: nil, floor: nil)
                 waypointRow(
                     .b, duration: model.gimbalProgram.durationAB,
@@ -648,60 +711,25 @@
             }
         }
 
-        private var actions: some View {
-            HStack(spacing: 8) {
-                Button {
-                    guard canInteract() else { return }
-                    if model.gimbalMovePaused {
-                        model.restartProgrammedMove()
-                    } else {
-                        model.clearGimbalProgram()
-                    }
-                } label: {
-                    Text(model.gimbalMovePaused ? localized("Restart") : LiveGimbalCopy.clear)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.monitorTapTarget)
-                .accessibilityIdentifier(model.gimbalMovePaused ? "motion.restart" : "motion.clear")
-                .foregroundStyle(Palette.muted)
-                .background(Palette.glassBright, in: Capsule())
-
-                if model.gimbalMoveCanPause {
-                    Button(model.gimbalMovePaused ? localized("Resume") : localized("Pause")) {
-                        guard canInteract() else { return }
-                        model.pauseOrResumeProgrammedMove()
-                    }
-                    .buttonStyle(.monitorTapTarget)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .foregroundStyle(Palette.background)
-                    .background(Palette.accent, in: Capsule())
-                    .accessibilityIdentifier("motion.pauseResume")
-                }
-
-                Button {
-                    guard canInteract() else { return }
-                    model.runProgrammedMove()
-                } label: {
-                    Text(
-                        model.gimbalMoveRunning
-                            ? (model.gimbalStartCountdown.map { localized("Stop · \($0)") }
-                                ?? LiveGimbalCopy.stopMove) : LiveGimbalCopy.runMove
-                    )
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.monitorTapTarget)
-                .foregroundStyle(runEnabled ? Palette.background : Palette.muted)
-                .background(
-                    (model.gimbalMoveRunning
-                        ? Palette.rec
-                        : runEnabled ? Palette.accent : Palette.glassBright),
-                    in: Capsule()
-                )
-                .accessibilityIdentifier("motion.startStop")
-                .disabled(!runEnabled && !model.gimbalMoveRunning)
-                .opacity(runEnabled || model.gimbalMoveRunning ? 1 : 0.45)
+        @ViewBuilder private var actions: some View {
+            if model.gimbalMovePaused {
+                MotionActionButton<Palette>(
+                    title: localized("Restart"), id: "motion.restart", perform: model.restartProgrammedMove)
+            } else {
+                MotionActionButton<Palette>(
+                    title: LiveGimbalCopy.clear, id: "motion.clear", perform: model.clearGimbalProgram)
             }
-            .font(MonitorTheme.font(14, weight: .semibold))
+            if model.gimbalMoveCanPause {
+                MotionActionButton<Palette>(
+                    title: model.gimbalMovePaused ? localized("Resume") : localized("Pause"), id: "motion.pauseResume",
+                    kind: .primary, perform: model.pauseOrResumeProgrammedMove)
+            }
+            MotionActionButton<Palette>(
+                title: model.gimbalMoveRunning
+                    ? (model.gimbalStartCountdown.map { localized("Stop · \($0)") } ?? LiveGimbalCopy.stopMove)
+                    : LiveGimbalCopy.runMove,
+                id: "motion.startStop", kind: model.gimbalMoveRunning ? .stop : .primary,
+                enabled: runEnabled, perform: model.runProgrammedMove)
         }
 
         private var runEnabled: Bool {

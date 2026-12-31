@@ -158,7 +158,7 @@ public final class com/opencapture/opencine/dji/CameraCommandsWireKt {
 	public static final fun tapPoint (Lcom/opencapture/opencine/vocabulary/CameraCommands;FF)[B
 	public static final fun tapPrepare (Lcom/opencapture/opencine/vocabulary/CameraCommands;)[B
 	public static final fun trackingBox (Lcom/opencapture/opencine/vocabulary/CameraCommands;IFFFF)[B
-	public static final fun usesShutterTriggerOnPocket3 (Lcom/opencapture/opencine/vocabulary/CaptureShutterPolicy;ILjava/lang/String;)Z
+	public static final fun usesShutterTrigger (Lcom/opencapture/opencine/vocabulary/CaptureShutterPolicy;I)Z
 	public static final fun windFrom (Lcom/opencapture/opencine/vocabulary/CameraCommands;I)I
 	public static final fun wireColorMode (Lcom/opencapture/opencine/vocabulary/CameraCommands;ILjava/lang/String;Ljava/lang/String;)I
 	public static synthetic fun wireColorMode$default (Lcom/opencapture/opencine/vocabulary/CameraCommands;ILjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)I
@@ -368,17 +368,49 @@ public final class com/opencapture/opencine/dji/DJIMediaHTTPResource {
 public final class com/opencapture/opencine/dji/DJIMediaHTTPSource {
 	public static final field Companion Lcom/opencapture/opencine/dji/DJIMediaHTTPSource$Companion;
 	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public final fun askWhetherServed (Ljava/util/List;ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getAnswer ()Lcom/opencapture/opencine/dji/DJIMediaRouteAnswer;
 	public final fun read (Ljava/lang/String;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun rememberStorage (ILjava/lang/String;)V
 	public final fun reset ()V
 	public final fun resolvedStorage (Lcom/opencapture/opencine/vocabulary/MediaFile;Z)I
 	public final fun resources (Ljava/lang/String;I)Ljava/util/List;
 	public final fun transferPlan (Lcom/opencapture/opencine/vocabulary/MediaFile;Ljava/lang/String;ZLkotlin/jvm/functions/Function4;)Lcom/opencapture/opencine/media/MediaTransferPlan;
+	public final fun url (ILjava/lang/String;)Ljava/lang/String;
 }
 
 public final class com/opencapture/opencine/dji/DJIMediaHTTPSource$Companion {
 	public final fun retryDownload (Ljava/lang/Throwable;)Z
 	public final fun storageOrder (I)Ljava/util/List;
+}
+
+public abstract class com/opencapture/opencine/dji/DJIMediaRouteAnswer {
+}
+
+public final class com/opencapture/opencine/dji/DJIMediaRouteAnswer$NoAnswer : com/opencapture/opencine/dji/DJIMediaRouteAnswer {
+	public static final field INSTANCE Lcom/opencapture/opencine/dji/DJIMediaRouteAnswer$NoAnswer;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/dji/DJIMediaRouteAnswer$Refused : com/opencapture/opencine/dji/DJIMediaRouteAnswer {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lcom/opencapture/opencine/dji/DJIMediaRouteAnswer$Refused;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/dji/DJIMediaRouteAnswer$Refused;IILjava/lang/Object;)Lcom/opencapture/opencine/dji/DJIMediaRouteAnswer$Refused;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getStatus ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/dji/DJIMediaRouteAnswer$Served : com/opencapture/opencine/dji/DJIMediaRouteAnswer {
+	public static final field INSTANCE Lcom/opencapture/opencine/dji/DJIMediaRouteAnswer$Served;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/opencapture/opencine/dji/DJIMediaSourcePolicy {
@@ -408,7 +440,8 @@ public final class com/opencapture/opencine/dji/DatalinkDriver {
 	public final fun armLiveVideo ()V
 	public final fun cancelNativeProgram (J)Z
 	public final fun clearNativeCurveTargets ()V
-	public final fun close ()V
+	public final fun close (Z)V
+	public static synthetic fun close$default (Lcom/opencapture/opencine/dji/DatalinkDriver;ZILjava/lang/Object;)V
 	public final fun completeRegistration ()V
 	public final fun exitPlayback ()V
 	public final fun getAdmissionAwaitingRandomAccess ()Z
@@ -460,6 +493,7 @@ public final class com/opencapture/opencine/dji/DatalinkDriver {
 	public final fun startLiveView (I)V
 	public static synthetic fun startLiveView$default (Lcom/opencapture/opencine/dji/DatalinkDriver;IILjava/lang/Object;)V
 	public final fun startNativeProgram (Lcom/opencapture/opencine/motion/GimbalProgram;Lkotlin/jvm/functions/Function1;)J
+	public final fun takePacketSequencing ()Ljava/lang/String;
 }
 
 public final class com/opencapture/opencine/dji/DatalinkDriver$Companion {
@@ -974,7 +1008,9 @@ public final class com/opencapture/opencine/dji/DjiNative {
 	public final fun depacketizerDestroy (J)V
 	public final fun depacketizerDropped (J)I
 	public final fun depacketizerFeed (J[B)[B
+	public final fun depacketizerNext (J)[B
 	public final fun depacketizerReset (J)V
+	public final fun depacketizerTakeSequencing (J)Ljava/lang/String;
 	public final fun encodeCommand (IILjava/lang/String;)[B
 	public final fun encodeDuml (IIIIII[B)[B
 	public final fun exposureLockDecision (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -1575,9 +1611,12 @@ public final class com/opencapture/opencine/dji/MediaListCommand {
 
 public final class com/opencapture/opencine/dji/MediaLiveResume {
 	public static final field INSTANCE Lcom/opencapture/opencine/dji/MediaLiveResume;
+	public static final field LEAVING_PLAYBACK_TEXT Ljava/lang/String;
 	public static final field MAX_EXIT_ATTEMPTS I
+	public static final field STILL_IN_PLAYBACK_TEXT Ljava/lang/String;
 	public final fun action (IZZZZZZ)Lcom/opencapture/opencine/dji/MediaLiveResume$Action;
 	public static synthetic fun action$default (Lcom/opencapture/opencine/dji/MediaLiveResume;IZZZZZZILjava/lang/Object;)Lcom/opencapture/opencine/dji/MediaLiveResume$Action;
+	public final fun exitsBeforeDisconnect (ZZZ)Z
 	public final fun isCurrentPictureOwner (JJZ)Z
 	public final fun strayPlaybackAction (ZZ)Lcom/opencapture/opencine/dji/MediaLiveResume$Action;
 }
@@ -1662,18 +1701,22 @@ public final class com/opencapture/opencine/dji/MotionStartCountdownKt {
 }
 
 public final class com/opencapture/opencine/dji/MulticamSupportInfo {
-	public fun <init> (ZZZZ)V
-	public synthetic fun <init> (ZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZZZZLjava/lang/String;Lcom/opencapture/opencine/core/CameraNetworkNote;)V
+	public synthetic fun <init> (ZZZZLjava/lang/String;Lcom/opencapture/opencine/core/CameraNetworkNote;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
 	public final fun component2 ()Z
 	public final fun component3 ()Z
 	public final fun component4 ()Z
-	public final fun copy (ZZZZ)Lcom/opencapture/opencine/dji/MulticamSupportInfo;
-	public static synthetic fun copy$default (Lcom/opencapture/opencine/dji/MulticamSupportInfo;ZZZZILjava/lang/Object;)Lcom/opencapture/opencine/dji/MulticamSupportInfo;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Lcom/opencapture/opencine/core/CameraNetworkNote;
+	public final fun copy (ZZZZLjava/lang/String;Lcom/opencapture/opencine/core/CameraNetworkNote;)Lcom/opencapture/opencine/dji/MulticamSupportInfo;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/dji/MulticamSupportInfo;ZZZZLjava/lang/String;Lcom/opencapture/opencine/core/CameraNetworkNote;ILjava/lang/Object;)Lcom/opencapture/opencine/dji/MulticamSupportInfo;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAppears ()Z
+	public final fun getJoinRefusal ()Ljava/lang/String;
 	public final fun getKnown ()Z
 	public final fun getMissingRoleQueryE0 ()Z
+	public final fun getNetworkNote ()Lcom/opencapture/opencine/core/CameraNetworkNote;
 	public final fun getPreview ()Z
 	public fun hashCode ()I
 	public final fun qualification (Z)Lcom/opencapture/opencine/core/MulticamQualification;
@@ -1686,6 +1729,8 @@ public final class com/opencapture/opencine/dji/MulticamSupportKt {
 	public static final fun getDji (Lcom/opencapture/opencine/core/MultiviewCameraPolicy$Companion;)Lcom/opencapture/opencine/core/MultiviewCameraPolicy;
 	public static final fun getHasMultiviewPreview (Lcom/opencapture/opencine/vocabulary/FoundCamera;)Z
 	public static final fun multicamSupport (Lcom/opencapture/opencine/vocabulary/FoundCamera;)Lcom/opencapture/opencine/dji/MulticamSupportInfo;
+	public static final fun multicamSupport (Ljava/lang/String;Ljava/lang/Integer;)Lcom/opencapture/opencine/dji/MulticamSupportInfo;
+	public static synthetic fun multicamSupport$default (Ljava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/opencapture/opencine/dji/MulticamSupportInfo;
 }
 
 public final class com/opencapture/opencine/dji/MultiviewControlLease {
@@ -1708,6 +1753,10 @@ public final class com/opencapture/opencine/dji/MultiviewDiscovery$UnsupportedSu
 
 public abstract class com/opencapture/opencine/dji/MultiviewFailure : java/lang/Exception {
 	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class com/opencapture/opencine/dji/MultiviewFailure$LinkDropped : com/opencapture/opencine/dji/MultiviewFailure {
+	public fun <init> ()V
 }
 
 public final class com/opencapture/opencine/dji/MultiviewFailure$Message : com/opencapture/opencine/dji/MultiviewFailure {
@@ -1879,6 +1928,7 @@ public final class com/opencapture/opencine/dji/PocketCameraSession : com/openca
 	public static synthetic fun autoWhiteBalanceLock$default (Lcom/opencapture/opencine/dji/PocketCameraSession;Lcom/opencapture/opencine/vocabulary/CameraStatus;ILjava/lang/Object;)Lkotlin/Pair;
 	public final fun beginMediaBrowse ()V
 	public final fun beginPhoneMotion (Z)Lcom/opencapture/opencine/dji/PocketCameraSession$PhoneMotion;
+	public final fun bindFileSocket (Ljava/net/Socket;)V
 	public final fun cancelProgrammedMove ()V
 	public final fun cancelSubjectTracking ()V
 	public final fun cancelTracking ()V
@@ -1958,6 +2008,7 @@ public final class com/opencapture/opencine/dji/PocketCameraSession : com/openca
 	public final fun getPendingCameraSetCount ()I
 	public final fun getPhase ()Lcom/opencapture/opencine/vocabulary/ConnectionPhase;
 	public fun getPhaseFlow ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getPhoneMotionRefusal ()Lcom/opencapture/opencine/vocabulary/MotionRefusal;
 	public final fun getRadioOn ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getRecoveryState ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getServices ()Lcom/opencapture/opencine/core/CameraServices;
@@ -1993,6 +2044,7 @@ public final class com/opencapture/opencine/dji/PocketCameraSession : com/openca
 	public final fun listMedia ()V
 	public final fun lockAutoExposure ()Z
 	public final fun lockAutoWhiteBalance ()V
+	public final fun logPhoneMotion (Ljava/lang/String;)V
 	public final fun markBrowsingMedia (ZZ)J
 	public static synthetic fun markBrowsingMedia$default (Lcom/opencapture/opencine/dji/PocketCameraSession;ZZILjava/lang/Object;)J
 	public final fun mediaLiveResumeExhausted (J)V
@@ -2015,6 +2067,7 @@ public final class com/opencapture/opencine/dji/PocketCameraSession : com/openca
 	public final fun refreshFocusTrack ()V
 	public final fun refreshIsoLimit (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun releaseMultiview ()V
+	public final fun requestFollowMode ()Z
 	public final fun resetFocusPoint ()V
 	public final fun restartLiveViewAfterMedia ()Z
 	public final fun restartProgrammedMove ()V
@@ -2256,6 +2309,25 @@ public final class com/opencapture/opencine/dji/PocketSessionHost$DefaultImpls {
 	public static synthetic fun incidentSessionContext$default (Lcom/opencapture/opencine/dji/PocketSessionHost;Ljava/lang/String;Ljava/lang/String;IIILjava/lang/Object;)Lcom/opencapture/opencine/media/FeedIncidentSessionContext;
 }
 
+public final class com/opencapture/opencine/dji/RecordCommand {
+	public static final field Companion Lcom/opencapture/opencine/dji/RecordCommand$Companion;
+	public fun <init> (ILjava/lang/String;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (ILjava/lang/String;)Lcom/opencapture/opencine/dji/RecordCommand;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/dji/RecordCommand;ILjava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/dji/RecordCommand;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExtra ()Ljava/lang/String;
+	public final fun getKind ()I
+	public final fun getReplyKey ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/dji/RecordCommand$Companion {
+	public final fun of (ZI)Lcom/opencapture/opencine/dji/RecordCommand;
+}
+
 public final class com/opencapture/opencine/dji/ReportedWhiteBalance {
 	public fun <init> (III)V
 	public final fun component1 ()I
@@ -2282,8 +2354,8 @@ public final class com/opencapture/opencine/dji/SharedWiFi$Companion {
 }
 
 public final class com/opencapture/opencine/dji/StationJoin {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZZZZZLcom/opencapture/opencine/dji/StationJoin$Policy;Lkotlin/jvm/functions/Function2;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZZZZZLcom/opencapture/opencine/dji/StationJoin$Policy;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZZZZZLjava/lang/String;Lcom/opencapture/opencine/dji/StationJoin$Policy;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZZZZZLjava/lang/String;Lcom/opencapture/opencine/dji/StationJoin$Policy;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun run ([BLkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun run$default (Lcom/opencapture/opencine/dji/StationJoin;[BLkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
@@ -2298,6 +2370,8 @@ public final class com/opencapture/opencine/dji/StationJoin$Failure$HotspotUnava
 
 public final class com/opencapture/opencine/dji/StationJoin$Failure$JoinRejected : com/opencapture/opencine/dji/StationJoin$Failure {
 	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
 public final class com/opencapture/opencine/dji/StationJoin$Failure$JoinSilent : com/opencapture/opencine/dji/StationJoin$Failure {
@@ -2391,6 +2465,21 @@ public final class com/opencapture/opencine/dji/StatusExtras$SubscribeItem {
 	public final fun getValue ()[B
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/dji/StrayPlaybackExit {
+	public fun <init> ()V
+	public final fun step (Ljava/lang/Boolean;)Lcom/opencapture/opencine/dji/StrayPlaybackExit$Step;
+}
+
+public final class com/opencapture/opencine/dji/StrayPlaybackExit$Step : java/lang/Enum {
+	public static final field CLEAR Lcom/opencapture/opencine/dji/StrayPlaybackExit$Step;
+	public static final field ENABLE_LIVE_VIEW Lcom/opencapture/opencine/dji/StrayPlaybackExit$Step;
+	public static final field EXHAUSTED Lcom/opencapture/opencine/dji/StrayPlaybackExit$Step;
+	public static final field EXIT_PLAYBACK Lcom/opencapture/opencine/dji/StrayPlaybackExit$Step;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/dji/StrayPlaybackExit$Step;
+	public static fun values ()[Lcom/opencapture/opencine/dji/StrayPlaybackExit$Step;
 }
 
 public final class com/opencapture/opencine/dji/TrackingBoxWireKt {

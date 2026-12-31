@@ -126,7 +126,7 @@
                         }
                     } else {
                         Text(
-                            selected.map { coordinator.members[$0].recovering } == true
+                            selected.map { coordinator.members[$0].restoring } == true
                                 ? OpenCineAppKitAppleLocalization.text(MultiviewCopy.reconnectBeforeSettings)
                                 : OpenCineAppKitAppleLocalization.text(MultiviewCopy.waitingForControls)
                         )
@@ -174,7 +174,7 @@
                     guard let slot = slot(of: id), coordinator.members[slot].camera != nil else {
                         return localized("Unavailable")
                     }
-                    return coordinator.members[slot].recovering
+                    return coordinator.members[slot].restoring
                         ? localized("Reconnecting")
                         : coordinator.controlsAvailable(slot: slot) ? localized("Ready") : localized("Unavailable")
                 },

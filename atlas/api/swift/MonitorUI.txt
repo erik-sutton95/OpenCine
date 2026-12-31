@@ -62,6 +62,7 @@ case MonitorIcon.layoutGrid
 case MonitorIcon.layoutList
 case MonitorIcon.link2Off
 case MonitorIcon.listFilter
+case MonitorIcon.locateFixed
 case MonitorIcon.lock
 case MonitorIcon.lockOpen
 case MonitorIcon.maximize
@@ -79,6 +80,7 @@ case MonitorIcon.radio
 case MonitorIcon.refreshCw
 case MonitorIcon.repeat
 case MonitorIcon.rotateCw
+case MonitorIcon.route
 case MonitorIcon.scan
 case MonitorIcon.settings
 case MonitorIcon.share
@@ -415,7 +417,7 @@ init MonitorPlaybackActions(back: () -> Swift.Void, play: (OpenCineMedia.Monitor
 init MonitorPlaybackChip(title: Swift.String?, active: Swift.Bool, destructive: Swift.Bool, enabled: Swift.Bool, icon: () -> Icon)<Icon where Icon : SwiftUI.View>
 init MonitorPlaybackDeletionActions(capture: (OpenCineMedia.MonitorPlaybackItemToken) -> OpenCineMedia.MonitorPlaybackDeletionConfirmation?, isCurrent: (Foundation.UUID) -> Swift.Bool, confirm: (Foundation.UUID) -> Swift.Void, cancel: (Foundation.UUID) -> Swift.Void)
 init MonitorPlaybackPageSlots(headerAccessory: () -> SwiftUI.AnyView, canvasDetails: (MonitorPlaybackCanvasContext) -> SwiftUI.AnyView, onShareButtonFrame: (CoreFoundation.CGRect) -> Swift.Void, onChromeVisibilityChanged: (Swift.Bool) -> Swift.Void, headerActionAccessory: () -> SwiftUI.AnyView, onAssistExpansionChanged: (Swift.Bool) -> Swift.Void)
-init MonitorPlaybackPresentation(item: OpenCineMedia.MonitorPlaybackItemToken?, title: Swift.String, subtitle: Swift.String, source: Swift.String?, metadata: [MonitorMetadataRow], aspect: Swift.Double, mirrorHorizontal: Swift.Bool, mirrorVertical: Swift.Bool, ready: Swift.Bool, error: Swift.String?, progress: Swift.Double?, position: Swift.Double, duration: Swift.Double, buffered: Swift.Double, positionLabel: Swift.String, durationLabel: Swift.String, playing: Swift.Bool, reachedEnd: Swift.Bool, scrubbing: Swift.Bool, muted: Swift.Bool, looping: Swift.Bool, previous: Swift.Bool, next: Swift.Bool, favorite: Swift.Bool, conform: OpenCineMedia.MonitorConformPreview.Source, conformTarget: Swift.Double?, haptics: Swift.Bool, toast: Swift.String?, initialChromeVisible: Swift.Bool, loopAvailable: Swift.Bool, shareEnabled: Swift.Bool, doubleTapResetsZoom: Swift.Bool, continuousPanBounds: Swift.Bool, zoomBoundary: MonitorPlaybackZoomBoundary, horizontalPresentationScale: CoreGraphics.CGFloat, verticalPresentationScale: CoreGraphics.CGFloat, transferRate: Swift.String?)
+init MonitorPlaybackPresentation(item: OpenCineMedia.MonitorPlaybackItemToken?, title: Swift.String, subtitle: Swift.String, source: Swift.String?, metadata: [MonitorMetadataRow], aspect: Swift.Double, mirrorHorizontal: Swift.Bool, mirrorVertical: Swift.Bool, ready: Swift.Bool, error: Swift.String?, progress: Swift.Double?, position: Swift.Double, duration: Swift.Double, buffered: Swift.Double, positionLabel: Swift.String, durationLabel: Swift.String, playing: Swift.Bool, reachedEnd: Swift.Bool, scrubbing: Swift.Bool, muted: Swift.Bool, looping: Swift.Bool, previous: Swift.Bool, next: Swift.Bool, favorite: Swift.Bool, conform: OpenCineMedia.MonitorConformPreview.Source, conformTarget: Swift.Double?, haptics: Swift.Bool, toast: Swift.String?, initialChromeVisible: Swift.Bool, loopAvailable: Swift.Bool, shareEnabled: Swift.Bool, doubleTapResetsZoom: Swift.Bool, continuousPanBounds: Swift.Bool, zoomBoundary: MonitorPlaybackZoomBoundary, horizontalPresentationScale: CoreGraphics.CGFloat, verticalPresentationScale: CoreGraphics.CGFloat, transferRate: Swift.String?, saving: Swift.Double?)
 init MonitorPlaybackRatingAnchor(stars: Swift.Int?, expanded: SwiftUI.Binding<Swift.Bool>)
 init MonitorPlaybackRatingDetails(stars: Swift.Int?, levels: [Swift.Int], enabled: Swift.Bool, notice: Swift.String?, expanded: Swift.Bool, select: (Swift.Int) -> Swift.Void)
 init MonitorPlaybackRatingShade(stars: Swift.Int?, levels: [Swift.Int], enabled: Swift.Bool, notice: Swift.String?, expanded: SwiftUI.Binding<Swift.Bool>, select: (Swift.Int) -> Swift.Void)
@@ -449,7 +451,7 @@ init MonitorScopeTraceMetal.Vertex(position: Swift.SIMD2<Swift.Float>, size: Swi
 init MonitorScopeTraceMetalView(samples: OpenCineMedia.ScopeSamples, trail: OpenCineMedia.ScopeSamples, mode: MonitorScopeTraceMetal.Mode, axis: OpenCineMedia.ScopeLevelAxis, revision: Swift.UInt64, opacity: Swift.Double, layoutSize: CoreFoundation.CGSize, configureDisplay: (MetalKit.MTKView) -> MonitorScopeDisplayOptions)
 init MonitorScopeTraceMetalView(samples: OpenCineMedia.ScopeSamples, trail: OpenCineMedia.ScopeSamples, mode: MonitorScopeTraceMetal.Mode, transfer: OpenCineMedia.MonitorTransfer, clipByte: Swift.Int, revision: Swift.UInt64, opacity: Swift.Double, layoutSize: CoreFoundation.CGSize, configureDisplay: (MetalKit.MTKView) -> MonitorScopeDisplayOptions)
 init MonitorSectionHeader(_: Swift.String, detail: Swift.String?)
-init MonitorSegmentedControl(options: [Value], selection: SwiftUI.Binding<Value>, compact: Swift.Bool, stacked: Swift.Bool, title: (Value) -> Swift.String, onSelectionFeedback: () -> Swift.Void)<Value where Value : Swift.Hashable>
+init MonitorSegmentedControl(options: [Value], selection: SwiftUI.Binding<Value>, compact: Swift.Bool, stacked: Swift.Bool, title: (Value) -> Swift.String, onSelectionFeedback: () -> Swift.Void, isEnabled: (Value) -> Swift.Bool)<Value where Value : Swift.Hashable>
 init MonitorSettingsActionPill(title: Swift.String, icon: MonitorIcon?, tint: SwiftUI.Color, background: SwiftUI.Color, fillsHeight: Swift.Bool, action: () -> Swift.Void)
 init MonitorSettingsAutoRotate(enabled: SwiftUI.Binding<Swift.Bool>, help: Swift.String)
 init MonitorSettingsButtonStyle()
@@ -519,7 +521,7 @@ init MultiviewStageCanvas(slots: Swift.Int, layout: MonitorPresentation.Multivie
 init MultiviewStageGeometry()
 init PairCameraPage(presentation: MonitorPresentation.CameraPairingPresentation, safeArea: SwiftUI.EdgeInsets, onSelect: (Swift.String) -> Swift.Void, onPrimary: () -> Swift.Void, onBack: () -> Swift.Void, onDiagnostics: () -> Swift.Void, onReportProblem: () -> Swift.Void, onWatchFeed: (() -> Swift.Void)?)<Extra where Extra == SwiftUI.EmptyView>
 init PairCameraPage(presentation: MonitorPresentation.CameraPairingPresentation, safeArea: SwiftUI.EdgeInsets, onSelect: (Swift.String) -> Swift.Void, onPrimary: () -> Swift.Void, onBack: () -> Swift.Void, onDiagnostics: () -> Swift.Void, onReportProblem: () -> Swift.Void, onWatchFeed: (() -> Swift.Void)?, extra: () -> Extra)<Extra where Extra : SwiftUI.View>
-init TeleprompterReader(text: Swift.String, fontSize: Swift.Double, speed: Swift.Double, mirrored: Swift.Bool, backgroundOpacity: Swift.Double, playing: SwiftUI.Binding<Swift.Bool>, position: SwiftUI.Binding<Swift.Double>, resetID: Swift.Int, interactive: Swift.Bool, onSettings: (() -> Swift.Void)?)
+init TeleprompterReader(text: Swift.String, fontSize: Swift.Double, speed: Swift.Double, mirrored: Swift.Bool, backgroundOpacity: Swift.Double, playing: SwiftUI.Binding<Swift.Bool>, position: SwiftUI.Binding<Swift.Double>, resetID: Swift.Int, interactive: Swift.Bool, onSpeed: ((Swift.Double) -> Swift.Void)?, onSettings: (() -> Swift.Void)?)
 let MonitorAssistSettingsSection.tool: MonitorAssistTool
 let MonitorAssistToolGlyph.size: CoreGraphics.CGFloat?
 let MonitorAssistToolGlyph.tool: MonitorAssistTool
@@ -1556,6 +1558,7 @@ var MonitorPlaybackPresentation.previous: Swift.Bool
 var MonitorPlaybackPresentation.progress: Swift.Double?
 var MonitorPlaybackPresentation.reachedEnd: Swift.Bool
 var MonitorPlaybackPresentation.ready: Swift.Bool
+var MonitorPlaybackPresentation.saving: Swift.Double?
 var MonitorPlaybackPresentation.scrubbing: Swift.Bool
 var MonitorPlaybackPresentation.shareEnabled: Swift.Bool
 var MonitorPlaybackPresentation.source: Swift.String?

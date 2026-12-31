@@ -691,20 +691,37 @@ fun FocusTrackMode.Companion.parseReply(payload: ByteArray): FocusTrackMode? {
 
 
     /**
-     * Pocket 3 and Action 6 TimeLapse start/stop is `0x02/0x01` `01`/`00`, not Video `0x02/0x02`.
-     * Pocket 4 / 4 Pro TimeLapse stays Video record until a later survey.
+     * TimeLapse start/stop is `0x02/0x01` `01`/`00`, not Video `0x02/0x02`: captured on Pocket 3
+     * and Action 6. With the Video opcode it did not start on Pocket 4 Pro or Nano (2026-12-30).
      */
-    fun CaptureShutterPolicy.usesShutterTriggerOnPocket3(shootingMode: Int, cameraName: String?): Boolean =
-        shootingMode == CameraCommands.SHOOT_TIMELAPSE &&
-            (CameraModel.looksLikePocket3(cameraName.orEmpty()) ||
-                CameraModel.looksLikeAction6(cameraName.orEmpty()))
+    fun CaptureShutterPolicy.usesShutterTrigger(shootingMode: Int): Boolean =
+        shootingMode == CameraCommands.SHOOT_TIMELAPSE
 
     /** JNI extra for command 36. Empty stays start `01` in the facade. */
     fun CaptureShutterPolicy.shootPhotoExtra(start: Boolean): String = if (start) "1" else "0"
 
+    /** No surveyed body differs today; [cameraName] stays so one that does needs no caller change. */
+    @Suppress("UNUSED_PARAMETER")
     fun CaptureShutterPolicy.captureKind(shootingMode: Int, cameraName: String?): CaptureShutterPolicy.CaptureKind =
         when {
             isStillCapture(shootingMode) -> CaptureShutterPolicy.CaptureKind.PHOTO
-            usesShutterTriggerOnPocket3(shootingMode, cameraName) -> CaptureShutterPolicy.CaptureKind.SHUTTER_TRIGGER
+            usesShutterTrigger(shootingMode) -> CaptureShutterPolicy.CaptureKind.SHUTTER_TRIGGER
             else -> CaptureShutterPolicy.CaptureKind.VIDEO_RECORD
         }
+
+/**
+ * The record start or stop for the camera's current mode, and the key its reply arrives on.
+ * The single monitor and every Multiview tile send this one command (iOS `CaptureCommand.frame`).
+ */
+data class RecordCommand(val kind: Int, val extra: String?) {
+    val replyKey: Int get() = DjiNative.waitKey(kind)
+
+    companion object {
+        fun of(start: Boolean, shootingMode: Int): RecordCommand =
+            if (CaptureShutterPolicy.usesShutterTrigger(shootingMode)) {
+                RecordCommand(DjiNative.CMD_SHOOT_PHOTO, CaptureShutterPolicy.shootPhotoExtra(start))
+            } else {
+                RecordCommand(if (start) DjiNative.CMD_RECORD_START else DjiNative.CMD_RECORD_STOP, null)
+            }
+    }
+}
