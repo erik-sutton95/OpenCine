@@ -822,6 +822,9 @@
     "Saving to Photos…" : {
 
     },
+    "Say “%@”" : {
+      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases."
+    },
     "Scales the camera values along the bottom, 70 to 160%. The record button keeps its size." : {
 
     },

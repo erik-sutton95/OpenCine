@@ -13,9 +13,11 @@
             try audio.startVoice()
             try audio.startShutter()
             #expect(device.category == .playAndRecord)
+            #expect(device.hapticsWhileRecording, "the operator feels the tap that confirms a command")
 
             try audio.stopVoice()
             try audio.stopVoice()
+            #expect(!device.hapticsWhileRecording)
             #expect(device.category == .playback)
             #expect(device.categoryOptions == [.mixWithOthers])
             #expect(device.active && !device.wasDeactivated)
@@ -88,6 +90,7 @@
             var refuseInput = false
             var active = false
             var wasDeactivated = false
+            var hapticsWhileRecording = false
 
             func setCategory(
                 _ category: AVAudioSession.Category, mode: AVAudioSession.Mode,
@@ -96,6 +99,10 @@
                 self.category = category
                 self.mode = mode
                 categoryOptions = options
+            }
+
+            func setAllowHapticsAndSystemSoundsDuringRecording(_ inValue: Bool) throws {
+                hapticsWhileRecording = inValue
             }
 
             func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws {

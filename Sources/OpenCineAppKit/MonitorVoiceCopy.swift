@@ -1,3 +1,53 @@
+import OpenCineCore
+
+/// What the monitor's Voice capsule says while the microphone is on. Kotlin twin: `MonitorVoiceNote`.
+public struct MonitorVoiceNote: Equatable, Sendable {
+    public enum Kind: Sendable {
+        /// What to say now, or that listening is about to start.
+        case hint
+        /// The words as they are heard.
+        case heard
+        /// A command was taken; the camera has not answered yet.
+        case accepted
+        /// The camera's answer, or why Voice cannot act.
+        case message
+    }
+
+    public let kind: Kind
+    public let text: String
+
+    public init(_ kind: Kind, _ text: String) {
+        self.kind = kind
+        self.text = text
+    }
+
+    /// How long the note stays; nil until another replaces it.
+    package var holdSeconds: Double? {
+        switch kind {
+        case .hint, .accepted: nil
+        case .heard: 1.5
+        case .message: 2
+        }
+    }
+
+    /// The last words heard, in quotes.
+    package static func heard(_ phrase: String) -> Self {
+        let words = phrase.split(whereSeparator: \.isWhitespace)
+        return .init(.heard, "“\(words.count > 5 ? "…" : "")\(words.suffix(5).joined(separator: " "))”")
+    }
+
+    /// The command that fits the camera's state and is on in Settings.
+    package static func hint(recording: RecordingState?, allows: (VoiceCommand) -> Bool) -> Self {
+        let fitting: [VoiceCommand] = switch recording {
+        case .idle: [.start, .nextPreset]
+        case .recording: [.stop]
+        case .transitioning, .error, nil: []
+        }
+        return .init(.hint, fitting.first(where: allows).map { MonitorVoiceCopy.say($0.spoken) }
+            ?? MonitorVoiceCopy.listeningMessage)
+    }
+}
+
 /// Operator copy for on-device voice commands. Kotlin twin: `MonitorVoiceCopy`.
 package enum MonitorVoiceCopy {
     package static let title = localized("Voice control")
@@ -15,6 +65,7 @@ package enum MonitorVoiceCopy {
     package static let off = localized("Off")
     package static let preparingMessage = localized("Preparing voice control…")
     package static let listeningMessage = localized("Listening for Camera commands")
+    package static func say(_ command: String) -> String { localized("Say “\(command)”") }
     package static let downloading = localized("Downloading the English speech model…")
     package static let modelFailure = localized("Couldn’t download the English speech model. Connect to the internet and try again.")
     package static let languageUnavailable = localized("English speech recognition is unavailable on this device.")
