@@ -37,4 +37,23 @@ class MediaLibraryEmptyCopyTest {
         assertEquals(MediaLibraryCopy.BROWSE_HINT, MediaLibraryCopy.galleryHint(fetching = false, selecting = false, isLive = true))
         assertEquals(MediaLibraryCopy.SELECTING_HINT, MediaLibraryCopy.galleryHint(fetching = false, selecting = true, isLive = false))
     }
+
+    /** On a network where the camera keeps its files, the page says that only clips on this phone are
+     * shown, how many are not, and where those open. Same table as Swift. */
+    @Test fun heldFilesNoticeSaysWhatIsShownAndWhereTheRestOpens() {
+        assertEquals("Only clips on this phone are shown. 9 more are on the camera and open on its own Wi-Fi.",
+            MediaLibraryCopy.filesHeldNotice(hidden = 9))
+        assertEquals("Only clips on this phone are shown. 1 more is on the camera and opens on its own Wi-Fi.",
+            MediaLibraryCopy.filesHeldNotice(hidden = 1))
+        assertEquals("Only clips on this phone are shown. New clips open on the camera’s own Wi-Fi.",
+            MediaLibraryCopy.filesHeldNotice(hidden = 0))
+    }
+
+    /** Nothing in the tab is on this phone: the page says so instead of claiming an empty card. */
+    @Test fun heldFilesEmptyPageNamesTheTabAndWhereItsClipsAre() {
+        assertEquals("No clips on this phone", MediaLibraryCopy.filesHeldEmptyTitle(MediaLibraryTab.ALL))
+        assertEquals("No photos on this phone", MediaLibraryCopy.filesHeldEmptyTitle(MediaLibraryTab.PHOTOS))
+        assertEquals("12 are on the camera and open on its own Wi-Fi.", MediaLibraryCopy.filesHeldEmpty(hidden = 12))
+        assertEquals("1 is on the camera and opens on its own Wi-Fi.", MediaLibraryCopy.filesHeldEmpty(hidden = 1))
+    }
 }
