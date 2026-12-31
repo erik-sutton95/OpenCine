@@ -86,6 +86,23 @@
             }
         }
 
+        /// The share page over the gallery: nothing under it can be reached, and everything returns
+        /// with the selection as it was. XCUITest cannot tell, it lists hidden elements too.
+        func testASharePageLeavesNothingOfTheGalleryInReach() async throws {
+            let fixture = try SelectionFixture(size: Self.sizes[1].size, safe: Self.sizes[1].safe)
+            defer { fixture.close() }
+            fixture.library.select([MediaAssetID("SIMULATED-02")])
+            _ = try await fixture.element(Copy.exitIdentifier)
+            fixture.cover(true)
+            let covered = await fixture.wait { fixture.identifiers == ["SIMULATED.share"] }
+            XCTAssertTrue(covered, "Still in reach: \(fixture.identifiers)")
+            fixture.cover(false)
+            let back = await fixture.wait {
+                fixture.identifiers.contains(Copy.exitIdentifier) && fixture.labels.contains("1 selected")
+            }
+            XCTAssertTrue(back, "The gallery returns; saw \(fixture.identifiers)")
+        }
+
         /// A connected camera keeps its files on this network: the page lists what plays on this
         /// device and says so once with the way out, a hidden clip leaves the selection, and every
         /// clip is listed again when the notice goes. A window without a scene builds no scroll
@@ -146,6 +163,8 @@
         let host: UIViewController
         /// The same page with another standing notice.
         let show: (MonitorMediaSourceNotice?) -> Void
+        /// The same page under a share page, or without one.
+        let cover: (Bool) -> Void
 
         init(size: CGSize, safe: EdgeInsets, cached: Int = 0) throws {
             root = FileManager.default.temporaryDirectory.appendingPathComponent(
@@ -176,7 +195,7 @@
             library.visibility = .allRecords
             library.begin()
             self.library = library
-            func screen(_ notice: MonitorMediaSourceNotice?) -> some View {
+            func screen(_ notice: MonitorMediaSourceNotice?, covered: Bool = false) -> some View {
                 MonitorOperatorCatalogScreen(
                     library: library, brand: "SIMULATED", safeArea: safe, sourceAvailable: true,
                     operations: .init(download: { _ in }, delete: { _ in }),
@@ -191,9 +210,14 @@
                             colors: [Color(hue: hue, saturation: 0.35, brightness: 0.45), .black],
                             startPoint: .topLeading, endPoint: .bottomTrailing)
                     })
+                .coveredBySharePopup(covered)
+                .overlay {
+                    if covered { Button("SIMULATED share") {}.accessibilityIdentifier("SIMULATED.share") }
+                }
             }
             let hosting = UIHostingController(rootView: screen(nil))
             show = { hosting.rootView = screen($0) }
+            cover = { hosting.rootView = screen(nil, covered: $0) }
             host = hosting
             window = UIWindow(frame: CGRect(origin: .zero, size: size))
             window.rootViewController = host
