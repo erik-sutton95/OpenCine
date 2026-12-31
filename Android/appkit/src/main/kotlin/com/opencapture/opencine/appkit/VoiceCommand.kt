@@ -26,6 +26,15 @@ public sealed interface VoiceCommand {
 
     public val changesSettings: Boolean get() = this != Start && this != Stop
 
+    /** What the operator says for this command, in English in every interface language. */
+    public val spoken: String get() = when (this) {
+        Start -> "Camera, start"
+        Stop -> "Camera, stop"
+        is Preset -> "Camera, load $number"
+        NextPreset -> "Camera, load next"
+        PreviousPreset -> "Camera, load previous"
+    }
+
     public fun allows(snapshot: CameraSnapshot): Boolean {
         val target = VoiceControlTarget.from(snapshot) ?: return false
         val required = if (this == Stop) RecordingState.RECORDING else RecordingState.IDLE
@@ -48,9 +57,16 @@ public sealed interface VoiceCommand {
         private val separators = Regex("[\\s,.!?-]+")
         private val presetSeparators = Regex("[\\s,.!?]+")
 
+        internal fun words(utterance: String): List<String> =
+            utterance.lowercase().split(separators).filter(String::isNotEmpty)
+
+        /** The beginning of a command: the rest may follow after a short pause. */
+        internal fun isUnfinished(utterance: String): Boolean =
+            words(utterance) in listOf(listOf("camera"), listOf("camera", "load"), listOf("camera", "preset"))
+
         public fun parse(utterance: String): VoiceCommand? {
             val text = utterance.lowercase()
-            val words = text.split(separators).filter(String::isNotEmpty)
+            val words = words(text)
             if (words.firstOrNull() != "camera") return null
             phrases[words.drop(1).joinToString(" ")]?.let { return it }
             // Keep hyphens in preset phrases so a negative number cannot become a positive one.
@@ -103,6 +119,7 @@ public object MonitorVoiceCopy {
     public const val MIC_BUSY: String = "The microphone is busy."
     public const val MODEL_MISSING: String = "Install English offline speech in Android settings."
     public const val UNAVAILABLE: String = "Offline speech recognition is unavailable."
+    public const val DISABLED: String = "This voice command is disabled or unavailable."
     internal const val COMMAND_UNAVAILABLE: String = "Command unavailable in the current camera state."
     internal const val RECORDING_STARTED: String = "Recording started."
     internal const val RECORDING_STOPPED: String = "Recording stopped."
@@ -111,6 +128,7 @@ public object MonitorVoiceCopy {
     internal const val LAST_PRESET: String = "Already at the last preset."
     internal const val FIRST_PRESET: String = "Already at the first preset."
     internal const val RECALL_UNAVAILABLE: String = "Preset recall is unavailable."
+    internal fun say(command: String): String = "Say “$command”"
     internal fun presetUnavailable(name: String): String = "$name is unavailable."
 }
 
@@ -118,7 +136,8 @@ public object MonitorVoiceCopy {
 public class MonitorVoiceTool(
     public val state: State,
     public val canToggle: Boolean,
-    public val message: String?,
+    /** While listening there is always something to read: what is heard, else what to say. */
+    public val note: MonitorVoiceNote?,
     public val toggle: () -> Unit,
     public val pauseForSettings: () -> Unit,
     public val disarm: () -> Unit,

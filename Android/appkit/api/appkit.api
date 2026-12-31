@@ -4803,6 +4803,7 @@ public final class com/opencapture/opencine/appkit/MonitorVoiceAction$Companion 
 
 public final class com/opencapture/opencine/appkit/MonitorVoiceCopy {
 	public static final field $stable I
+	public static final field DISABLED Ljava/lang/String;
 	public static final field ENDED Ljava/lang/String;
 	public static final field INSTANCE Lcom/opencapture/opencine/appkit/MonitorVoiceCopy;
 	public static final field INTRO Ljava/lang/String;
@@ -4826,6 +4827,37 @@ public final class com/opencapture/opencine/appkit/MonitorVoiceCopy {
 	public static final field UNAVAILABLE Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/appkit/MonitorVoiceNote {
+	public static final field $stable I
+	public static final field Companion Lcom/opencapture/opencine/appkit/MonitorVoiceNote$Companion;
+	public fun <init> (Lcom/opencapture/opencine/appkit/MonitorVoiceNote$Kind;Ljava/lang/String;)V
+	public final fun component1 ()Lcom/opencapture/opencine/appkit/MonitorVoiceNote$Kind;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lcom/opencapture/opencine/appkit/MonitorVoiceNote$Kind;Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorVoiceNote;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/MonitorVoiceNote;Lcom/opencapture/opencine/appkit/MonitorVoiceNote$Kind;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/MonitorVoiceNote;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKind ()Lcom/opencapture/opencine/appkit/MonitorVoiceNote$Kind;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorVoiceNote$Companion {
+	public final fun heard (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorVoiceNote;
+	public final fun hint (Lcom/opencapture/opencine/core/RecordingState;Lkotlin/jvm/functions/Function1;)Lcom/opencapture/opencine/appkit/MonitorVoiceNote;
+}
+
+public final class com/opencapture/opencine/appkit/MonitorVoiceNote$Kind : java/lang/Enum {
+	public static final field ACCEPTED Lcom/opencapture/opencine/appkit/MonitorVoiceNote$Kind;
+	public static final field HEARD Lcom/opencapture/opencine/appkit/MonitorVoiceNote$Kind;
+	public static final field HINT Lcom/opencapture/opencine/appkit/MonitorVoiceNote$Kind;
+	public static final field MESSAGE Lcom/opencapture/opencine/appkit/MonitorVoiceNote$Kind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getHoldMillis ()Ljava/lang/Long;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/MonitorVoiceNote$Kind;
+	public static fun values ()[Lcom/opencapture/opencine/appkit/MonitorVoiceNote$Kind;
+}
+
 public final class com/opencapture/opencine/appkit/MonitorVoicePreferences {
 	public static final field $stable I
 	public fun <init> (Landroid/content/Context;)V
@@ -4839,11 +4871,11 @@ public final class com/opencapture/opencine/appkit/MonitorVoicePreferences {
 
 public final class com/opencapture/opencine/appkit/MonitorVoiceTool {
 	public static final field $stable I
-	public fun <init> (Lcom/opencapture/opencine/appkit/MonitorVoiceTool$State;ZLjava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public fun <init> (Lcom/opencapture/opencine/appkit/MonitorVoiceTool$State;ZLcom/opencapture/opencine/appkit/MonitorVoiceNote;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
 	public final fun getArmed ()Z
 	public final fun getCanToggle ()Z
 	public final fun getDisarm ()Lkotlin/jvm/functions/Function0;
-	public final fun getMessage ()Ljava/lang/String;
+	public final fun getNote ()Lcom/opencapture/opencine/appkit/MonitorVoiceNote;
 	public final fun getPauseForSettings ()Lkotlin/jvm/functions/Function0;
 	public final fun getState ()Lcom/opencapture/opencine/appkit/MonitorVoiceTool$State;
 	public final fun getToggle ()Lkotlin/jvm/functions/Function0;
@@ -6370,6 +6402,7 @@ public abstract interface class com/opencapture/opencine/appkit/VoiceCommand {
 	public static final field Companion Lcom/opencapture/opencine/appkit/VoiceCommand$Companion;
 	public fun allows (Lcom/opencapture/opencine/core/CameraSnapshot;)Z
 	public fun getChangesSettings ()Z
+	public fun getSpoken ()Ljava/lang/String;
 }
 
 public final class com/opencapture/opencine/appkit/VoiceCommand$Companion {
@@ -6379,6 +6412,7 @@ public final class com/opencapture/opencine/appkit/VoiceCommand$Companion {
 public final class com/opencapture/opencine/appkit/VoiceCommand$DefaultImpls {
 	public static fun allows (Lcom/opencapture/opencine/appkit/VoiceCommand;Lcom/opencapture/opencine/core/CameraSnapshot;)Z
 	public static fun getChangesSettings (Lcom/opencapture/opencine/appkit/VoiceCommand;)Z
+	public static fun getSpoken (Lcom/opencapture/opencine/appkit/VoiceCommand;)Ljava/lang/String;
 }
 
 public final class com/opencapture/opencine/appkit/VoiceCommand$NextPreset : com/opencapture/opencine/appkit/VoiceCommand {
@@ -6387,6 +6421,7 @@ public final class com/opencapture/opencine/appkit/VoiceCommand$NextPreset : com
 	public fun allows (Lcom/opencapture/opencine/core/CameraSnapshot;)Z
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getChangesSettings ()Z
+	public fun getSpoken ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -6401,6 +6436,7 @@ public final class com/opencapture/opencine/appkit/VoiceCommand$Preset : com/ope
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getChangesSettings ()Z
 	public final fun getNumber ()I
+	public fun getSpoken ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -6411,6 +6447,7 @@ public final class com/opencapture/opencine/appkit/VoiceCommand$PreviousPreset :
 	public fun allows (Lcom/opencapture/opencine/core/CameraSnapshot;)Z
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getChangesSettings ()Z
+	public fun getSpoken ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -6421,6 +6458,7 @@ public final class com/opencapture/opencine/appkit/VoiceCommand$Start : com/open
 	public fun allows (Lcom/opencapture/opencine/core/CameraSnapshot;)Z
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getChangesSettings ()Z
+	public fun getSpoken ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -6431,6 +6469,7 @@ public final class com/opencapture/opencine/appkit/VoiceCommand$Stop : com/openc
 	public fun allows (Lcom/opencapture/opencine/core/CameraSnapshot;)Z
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getChangesSettings ()Z
+	public fun getSpoken ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -6460,6 +6499,32 @@ public final class com/opencapture/opencine/appkit/VoiceControlTarget {
 
 public final class com/opencapture/opencine/appkit/VoiceControlTarget$Companion {
 	public final fun from (Lcom/opencapture/opencine/core/CameraSnapshot;)Lcom/opencapture/opencine/appkit/VoiceControlTarget;
+}
+
+public final class com/opencapture/opencine/appkit/VoiceUtteranceGate {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (D)V
+	public synthetic fun <init> (DILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDueAt ()Ljava/lang/Double;
+	public final fun getPhrase ()Ljava/lang/String;
+	public final fun hear (Ljava/lang/String;DDZZD)V
+	public final fun take (DLcom/opencapture/opencine/appkit/VoiceCommand;Lkotlin/jvm/functions/Function1;)Lcom/opencapture/opencine/appkit/VoiceUtteranceGate$Utterance;
+	public static synthetic fun take$default (Lcom/opencapture/opencine/appkit/VoiceUtteranceGate;DLcom/opencapture/opencine/appkit/VoiceCommand;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/VoiceUtteranceGate$Utterance;
+}
+
+public final class com/opencapture/opencine/appkit/VoiceUtteranceGate$Utterance {
+	public static final field $stable I
+	public fun <init> (Lcom/opencapture/opencine/appkit/VoiceCommand;Z)V
+	public final fun component1 ()Lcom/opencapture/opencine/appkit/VoiceCommand;
+	public final fun component2 ()Z
+	public final fun copy (Lcom/opencapture/opencine/appkit/VoiceCommand;Z)Lcom/opencapture/opencine/appkit/VoiceUtteranceGate$Utterance;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/VoiceUtteranceGate$Utterance;Lcom/opencapture/opencine/appkit/VoiceCommand;ZILjava/lang/Object;)Lcom/opencapture/opencine/appkit/VoiceUtteranceGate$Utterance;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowed ()Z
+	public final fun getCommand ()Lcom/opencapture/opencine/appkit/VoiceCommand;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/opencapture/opencine/appkit/diagnostics/DiagnosticCamera {

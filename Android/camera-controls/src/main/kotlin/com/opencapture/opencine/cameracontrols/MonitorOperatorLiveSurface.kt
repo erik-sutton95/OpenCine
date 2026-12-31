@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.opencapture.monitorui.LiveMonitorLayout
 import com.opencapture.monitorui.MonitorAssistTool
+import com.opencapture.monitorui.MonitorDesign
 import com.opencapture.monitorui.MonitorIcon
 import com.opencapture.monitorui.MonitorLiveSwitchTool
 import com.opencapture.monitorui.MonitorMaterial
@@ -52,6 +54,7 @@ import com.opencapture.monitorui.monitorMaterial
 import com.opencapture.monitorui.portraitAspectToggle
 import com.opencapture.monitorui.portraitAssistToolbar
 import com.opencapture.opencine.appkit.ChromeEditHost
+import com.opencapture.opencine.appkit.LocalOperatorHaptics
 import com.opencapture.opencine.appkit.MonitorControlModel
 import com.opencapture.opencine.appkit.MonitorDisplayChrome
 import com.opencapture.opencine.appkit.MonitorDisplayMode
@@ -60,6 +63,7 @@ import com.opencapture.opencine.appkit.MonitorInteractionTransition
 import com.opencapture.opencine.appkit.MonitorOperatorCaptureInputs
 import com.opencapture.opencine.appkit.MonitorOperatorCaptureState
 import com.opencapture.opencine.appkit.MonitorOperatorSessionModel
+import com.opencapture.opencine.appkit.MonitorVoiceNote
 import com.opencapture.opencine.appkit.MonitorVoiceTool
 import com.opencapture.opencine.appkit.rememberPhoneBatteryReadout
 import com.opencapture.opencine.core.LocalVPNFilter
@@ -222,10 +226,14 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
     val bodyViews = MonitorOperatorBodyViews(focusDrive = views.focusDrive, dashboard = views.dashboard,
         resetFocus = views.resetFocus, comparison = views.comparison, reference = views.reference,
         motionCluster = views.motionCluster, focusAccessory = views.focusAccessory,
-        teleprompterObstacles = if (assist.offersTeleprompter && session.zoomDialOpen)
-            views.teleprompterObstacles + MonitorZoomClearance.forLayout(layout).panelFrame(
-                layout.viewportWidth, layout.viewportHeight, layout.safeTop, layout.safeBottom, layout.safeTrailing)
-        else views.teleprompterObstacles,
+        teleprompterObstacles = buildList {
+            addAll(views.teleprompterObstacles)
+            if (assist.offersTeleprompter && session.zoomDialOpen) add(MonitorZoomClearance.forLayout(layout).panelFrame(
+                layout.viewportWidth, layout.viewportHeight, layout.safeTop, layout.safeBottom, layout.safeTrailing))
+            // Voice keeps a note up while it listens. The whole row, so changing words never move the script.
+            if (assists.voice?.armed == true) add(MonitorRect(layout.onFeed.x,
+                noteCenterY(layout, MonitorDisplaySection.STATUS_BAR in mounted) - 14f, layout.onFeed.width, 28f))
+        },
         focusMarks = views.focusMarks, feedGestures = views.feedGestures, motion = views.motion, focusControls = { enabled ->
             source.exposure?.let { read ->
                 if (assist.evMeter && mode == MonitorDisplayMode.LIVE) {
@@ -246,7 +254,7 @@ public fun <K, N> MonitorOperatorLiveSurface(control: MonitorControlModel, sessi
             }
             views.waitingPicture?.invoke()
         }, feedback = {
-            OperatorToast(source.note ?: assists.voice?.message, layout, MonitorDisplaySection.STATUS_BAR in mounted)
+            OperatorToast(source.note, assists.voice?.note, layout, MonitorDisplaySection.STATUS_BAR in mounted)
             views.feedback?.invoke(this)
         })
     val index = session.modes.indexOf(mode).takeIf { it >= 0 }
@@ -362,24 +370,42 @@ private fun OperatorPictureNotice(frame: MonitorRect, notice: MonitorOperatorPic
     }
 }
 
-/** The one note placement, under the status deck at the top capsule. */
-@Composable
-private fun BoxScope.OperatorToast(note: String?, layout: LiveMonitorLayout, statusMounted: Boolean): Unit {
-    if (note.isNullOrEmpty()) return
-    val y = ControlHud.toastCenterY(layout.onFeed.minY.toDouble(), if (statusMounted && layout.topDeck.height > 1f)
+private fun noteCenterY(layout: LiveMonitorLayout, statusMounted: Boolean): Float =
+    ControlHud.toastCenterY(layout.onFeed.minY.toDouble(), if (statusMounted && layout.topDeck.height > 1f)
         layout.topDeck.maxY.toDouble() else null).toFloat()
+
+/** The one note placement, under the status deck at the top capsule. Voice fills it between notes. */
+@Composable
+private fun BoxScope.OperatorToast(sourceNote: String?, voice: MonitorVoiceNote?, layout: LiveMonitorLayout,
+    statusMounted: Boolean): Unit {
+    val haptics = LocalOperatorHaptics.current
+    LaunchedEffect(voice) { if (voice?.kind == MonitorVoiceNote.Kind.ACCEPTED) haptics.confirm() }
+    val note = sourceNote ?: voice?.text
+    if (note.isNullOrEmpty()) return
+    val voiceKind = voice?.kind.takeIf { sourceNote == null }
+    val y = noteCenterY(layout, statusMounted)
     val parked by animateFloatAsState(y, tween(180), label = "toastY")
     var height by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    val tint = noteTint(NoticeSeverity.of(note))
+    val accepted = voiceKind == MonitorVoiceNote.Kind.ACCEPTED
+    val tint = if (accepted) MonitorDesign.good else noteTint(NoticeSeverity.of(note))
     val shape = RoundedCornerShape(50)
-    Text(note, color = LiveDesign.text.copy(alpha = .92f), style = LiveType.ui(12f, FontWeight.SemiBold),
+    val ink = LiveDesign.text.copy(alpha = .92f)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { height = it.height }
             .offset { IntOffset(0, with(density) { parked.dp.roundToPx() } - height / 2) }
             .clip(shape).monitorMaterial(MonitorMaterial.Compact, shape)
             .then(if (tint == null) Modifier else Modifier.background(tint.copy(alpha = .32f), shape)
                 .border(1.dp, tint.copy(alpha = .9f), shape))
-            .padding(horizontal = 12.dp, vertical = 6.dp))
+            .padding(horizontal = 12.dp, vertical = 6.dp)) {
+        // The microphone marks everything Voice shows while it listens, the check a taken command.
+        when (voiceKind) {
+            MonitorVoiceNote.Kind.HINT, MonitorVoiceNote.Kind.HEARD -> MonitorIcon.MIC
+            MonitorVoiceNote.Kind.ACCEPTED -> MonitorIcon.CHECK
+            MonitorVoiceNote.Kind.MESSAGE, null -> null
+        }?.let { MonitorIcon(it, null, Modifier.size(13.dp), ink) }
+        Text(note, color = ink, style = LiveType.ui(12f, FontWeight.SemiBold))
+    }
 }
 
 /**

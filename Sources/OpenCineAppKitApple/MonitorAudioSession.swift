@@ -10,6 +10,7 @@
             _ category: AVAudioSession.Category, mode: AVAudioSession.Mode,
             options: AVAudioSession.CategoryOptions) throws
         func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws
+        func setAllowHapticsAndSystemSoundsDuringRecording(_ inValue: Bool) throws
     }
 
     extension AVAudioSession: MonitorAudioDevice {}
@@ -59,6 +60,8 @@
                 .playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
             do {
                 try device.setActive(true, options: [])
+                // The tap that confirms a command is felt only with this: an open microphone mutes it.
+                try? device.setAllowHapticsAndSystemSoundsDuringRecording(true)
                 beforeVoice = saved
             } catch {
                 try? device.setCategory(saved.category, mode: saved.mode, options: saved.options)
@@ -69,6 +72,7 @@
         func stopVoice() throws {
             guard let saved = beforeVoice else { return }
             beforeVoice = nil
+            try? device.setAllowHapticsAndSystemSoundsDuringRecording(false)
             // A clip player may already have taken over while speech was finishing.
             guard device.category == .playAndRecord else { return }
             if shutterActive {

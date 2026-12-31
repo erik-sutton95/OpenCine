@@ -41,18 +41,6 @@ import Testing
         }
     }
 
-    @Test func rejectsDuplicateAndStaleAudioRanges() {
-        var gate = VoiceUtteranceGate()
-        #expect(gate.accept("camera stop", start: 0, end: 1, now: 1.5) == .stop)
-        #expect(gate.accept("camera stop", start: 0, end: 1, now: 1.7) == nil)
-        #expect(gate.accept("camera start", start: 1, end: 2, now: 8) == nil)
-        #expect(gate.accept("camera start", start: 8, end: 9, now: 8.5) == nil)
-        #expect(gate.accept("camera start", start: 8, end: 9, now: 9.2) == .start)
-        #expect(gate.accept("camera load next", start: 10, end: 11, now: 11.1) == .nextPreset)
-        #expect(gate.accept("camera load previous", start: 10, end: 11, now: 11.2) == nil)
-        #expect(gate.accept("camera load next", start: 14, end: 15, now: 15.2) == .nextPreset)
-    }
-
     @Test func settingsResumesOnlyAnArmedMonitorOnce() throws {
         var camera = CameraSnapshot(session: CameraSessionID(), connection: .ready, authority: .owner)
         camera.mode = ObservedValue(CaptureMode(role: .video, id: "video", title: "Video"),

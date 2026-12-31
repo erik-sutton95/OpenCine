@@ -175,6 +175,7 @@ func MonitorVideoBackdropRenderer.deactivate(_: Foundation.UUID) -> ()
 func MonitorVideoBackdropRenderer.isCurrent(_: MonitorVideoBackdropRenderer.Result) -> Swift.Bool
 func MonitorVideoBackdropRenderer.render(owner: Foundation.UUID, canvasSize: CoreFoundation.CGSize, surroundRGB: Swift.UInt32, prepare: () -> [MonitorVideoBackdropSource]) async -> MonitorVideoBackdropRenderer.Result?
 func MonitorVoiceControl.disarm() -> ()
+func MonitorVoiceControl.review(_: OpenCineAppKit.MonitorVoiceNote?, target: OpenCineAppKit.VoiceControlTarget) -> ()
 func MonitorVoiceControl.toggle(target: OpenCineAppKit.VoiceControlTarget, execute: MonitorVoiceControl.Execute) -> ()
 func MonitorVoiceLifecycle.body(content: MonitorVoiceLifecycle.Content) -> some SwiftUI.View
 func MonitorVoicePreferences.allows(_: OpenCineAppKit.VoiceCommand) -> Swift.Bool
@@ -491,10 +492,10 @@ var MonitorVideoBackdropConfiguration.source: Swift.ObjectIdentifier
 var MonitorVoiceAction.id: Swift.String
 var MonitorVoiceControl.armed: Swift.Bool
 var MonitorVoiceControl.listening: Swift.Bool
-var MonitorVoiceControl.message: Swift.String?
-var MonitorVoiceControl.recognizedPhrase: Swift.String?
+var MonitorVoiceControl.note: OpenCineAppKit.MonitorVoiceNote?
 var MonitorVoiceTool.canToggle: Swift.Bool
 var MonitorVoiceTool.isAvailable: Swift.Bool
+var MonitorVoiceTool.note: OpenCineAppKit.MonitorVoiceNote?
 var MonitorWatcherSource.actionRevision: Swift.UInt64
 var MonitorWatcherSource.canControl: Swift.Bool
 var MonitorWatcherSource.controlRequested: Swift.Bool
