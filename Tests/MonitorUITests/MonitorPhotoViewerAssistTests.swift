@@ -74,10 +74,7 @@
                 let side = CGPoint(x: size.width * 0.06, y: size.height * 0.5)
                 XCTAssertTrue(Self.isBlack(try render(host).rgb(side)), "\(name): letterbox at 1x")
                 await snapshot(host, "ios-\(name)-zoom-1x")
-                let zoomIn = try XCTUnwrap(picture.accessibilityCustomActions?.first { $0.name == "Zoom in" })
-                for _ in 0..<4 { XCTAssertTrue(try XCTUnwrap(zoomIn.actionHandler)(zoomIn)) }
-                let zoomed = await HostedCondition.wait { picture.accessibilityValue == "Zoom 4.0x" }
-                XCTAssertTrue(zoomed, "\(name): \(picture.accessibilityValue ?? "-")")
+                try await zoomToStillLimit(picture, name: name)
                 let pixels = try render(host)
                 for point in [side, CGPoint(x: size.width * 0.94, y: size.height * 0.5),
                     CGPoint(x: size.width * 0.06, y: size.height * 0.08)] {
@@ -95,10 +92,7 @@
             await waitFor(Self.pictureLabel, in: host)
             let picture = try XCTUnwrap(host.labelled(Self.pictureLabel).first)
             await snapshot(host, "ios-\(name)-zoom-1x")
-            let zoomIn = try XCTUnwrap(picture.accessibilityCustomActions?.first { $0.name == "Zoom in" })
-            for _ in 0..<4 { XCTAssertTrue(try XCTUnwrap(zoomIn.actionHandler)(zoomIn)) }
-            let zoomed = await HostedCondition.wait { picture.accessibilityValue == "Zoom 4.0x" }
-            XCTAssertTrue(zoomed, name)
+            try await zoomToStillLimit(picture, name: name)
             let pixels = try render(host)
             for point in [CGPoint(x: 4, y: size.height * 0.5), CGPoint(x: size.width - 5, y: size.height * 0.5)] {
                 XCTAssertFalse(Self.isBlack(pixels.rgb(point)), "\(name): the zoomed still covers \(point)")
@@ -108,6 +102,16 @@
             XCTAssertTrue(try XCTUnwrap(reset.actionHandler)(reset))
             let restored = await HostedCondition.wait { picture.accessibilityValue == "Zoom 1.0x" }
             XCTAssertTrue(restored, name)
+        }
+
+        private func zoomToStillLimit(_ picture: NSObject, name: String) async throws {
+            let zoomIn = try XCTUnwrap(
+                picture.accessibilityCustomActions?.first { $0.name == "Zoom in" })
+            let activate = try XCTUnwrap(zoomIn.actionHandler)
+            // Six 1.5x steps cross the still's 8x limit. Only clips stop at 4x.
+            for _ in 0..<6 { XCTAssertTrue(activate(zoomIn), name) }
+            let zoomed = await HostedCondition.wait { picture.accessibilityValue == "Zoom 8.0x" }
+            XCTAssertTrue(zoomed, "\(name): \(picture.accessibilityValue ?? "-")")
         }
 
         // MARK: Fixture

@@ -27,7 +27,9 @@ final class MonitorCommandDashboardTests: XCTestCase {
 
         let codec = try await fixture.element("monitor.command.tile.codec")
         XCTAssertEqual(codec.accessibilityHint, "Wait for the camera. Long press and drag to reorder.")
-        XCTAssertFalse(codec.accessibilityTraits.contains(.button))
+        // A greyed tile can explain why it is unavailable without opening a control.
+        XCTAssertTrue(codec.accessibilityActivate())
+        try await fixture.until { fixture.probe.explanations == ["Wait for the camera."] }
         XCTAssertEqual(
             codec.accessibilityCustomActions?.map(\.name), ["Move Codec earlier", "Move Codec later"])
 
@@ -35,6 +37,7 @@ final class MonitorCommandDashboardTests: XCTestCase {
         let fixed = try await fixture.element("monitor.command.tile.2")
         XCTAssertEqual(fixed.accessibilityLabel, "Grid")
         XCTAssertEqual(fixed.accessibilityHint, "Read-only.")
+        XCTAssertFalse(fixed.accessibilityTraits.contains(.button))
         XCTAssertEqual(fixed.accessibilityCustomActions?.isEmpty ?? true, true)
         XCTAssertEqual(fixture.probe.opened, ["iso"])
     }
@@ -46,9 +49,12 @@ final class MonitorCommandDashboardTests: XCTestCase {
         let iso = try await fixture.element(
             "monitor.command.tile.iso", hint: "Controls are locked. Long press and drag to reorder.")
         _ = iso.accessibilityActivate()
+        let codec = try await fixture.element("monitor.command.tile.codec")
+        _ = codec.accessibilityActivate()
         try fixture.perform("Move ISO later", on: iso)
         try await fixture.until { fixture.probe.moves.count == 1 }
         XCTAssertEqual(fixture.probe.opened, [])
+        XCTAssertEqual(fixture.probe.explanations, [])
     }
 
     func testLandscapeShowsHealthBesideTheSideColumnAndItsCellsOpen() async throws {
@@ -201,6 +207,7 @@ private struct Move: Equatable {
 private final class DashboardProbe {
     var controlsEnabled = true
     var opened: [String] = []
+    var explanations: [String] = []
     var moves: [Move] = []
 }
 
@@ -239,7 +246,8 @@ private struct DashboardCanvas: View {
             portrait: portrait,
             controlsEnabled: probe.controlsEnabled,
             onOpenControl: { probe.opened.append($0) },
-            onMoveTile: { probe.moves.append(Move(kind: $0, index: $1)) }
+            onMoveTile: { probe.moves.append(Move(kind: $0, index: $1)) },
+            onExplain: { probe.explanations.append($0) }
         ) {
             Text("SIMULATED chip").accessibilityLabel("SIMULATED chip")
         }

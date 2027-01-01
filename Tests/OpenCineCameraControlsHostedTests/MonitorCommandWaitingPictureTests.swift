@@ -271,8 +271,12 @@ private struct WaitingSurface: View {
             .first { $0.activationState == .foregroundActive })
         previous = scene.keyWindow
         window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
+        // UIKit treats a frame matching the rotated screen as a request to follow the
+        // portrait scene. Size the test canvas in the window's local coordinates instead.
+        window.bounds = CGRect(origin: .zero, size: size)
+        window.center = CGPoint(x: size.width / 2, y: size.height / 2)
         window.rootViewController = host; window.makeKeyAndVisible(); host.view.frame = window.bounds
+        XCTAssertEqual(window.bounds.size, size)
     }
     var detailPoint: CGPoint { CGPoint(x: field.picture.midX, y: field.picture.midY + 64) }
     var picturePoint: CGPoint { CGPoint(x: field.picture.midX, y: field.picture.midY - 64) }
