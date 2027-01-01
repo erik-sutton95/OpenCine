@@ -532,7 +532,7 @@
                     .accessibilityLabel(tool.accessibilityLabel ?? tool.title)
                     .accessibilityValue(tool.accessibilityValue ?? (tool.enabled ? localized("On") : localized("Off")))
                     .accessibilityIdentifier(
-                        tool.accessibilityIdentifier ?? localized("multiview.tool.\(tool.id)"))
+                        tool.accessibilityIdentifier ?? "multiview.tool.\(tool.id)")
                 }
             }
             .padding(4)

@@ -15,9 +15,9 @@ struct MonitorSettingsMonitorPresetsCard: View {
         var id: String {
             switch self {
             case .saveNew: "new"
-            case .rename(let preset): localized("rename.") + preset.id
-            case .saveOver(let preset): localized("over.") + preset.id
-            case .delete(let preset): localized("delete.") + preset.id
+            case .rename(let preset): "rename." + preset.id
+            case .saveOver(let preset): "over." + preset.id
+            case .delete(let preset): "delete." + preset.id
             }
         }
     }

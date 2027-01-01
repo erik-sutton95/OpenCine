@@ -405,10 +405,10 @@ private struct MonitorOperatorCatalogContent<Payload: Sendable, Thumbnail: View>
         let device = HostDevice.current
         return VStack(spacing: 12) {
             MonitorIcon.wifiOff.frame(width: 40, height: 40).foregroundStyle(MonitorTheme.faint).accessibilityHidden(true)
-            Text(MonitorMediaGalleryCopy.filesHeldEmptyTitle(device: device.thisDevice,
+            Text(MonitorMediaSourceCopy.filesHeldEmptyTitle(device: device.thisDevice,
                 items: library.category == .all ? "clips" : library.category.rawValue))
                 .font(MonitorTheme.font(15, weight: .medium)).foregroundStyle(MonitorTheme.muted)
-            Text(MonitorMediaGalleryCopy.filesHeldEmpty(hidden: library.hiddenCount(in: library.category), computer: device.isComputer))
+            Text(MonitorMediaSourceCopy.filesHeldEmpty(hidden: library.hiddenCount(in: library.category), computer: device.isComputer))
                 .font(MonitorTheme.font(12)).foregroundStyle(MonitorTheme.faint)
                 .multilineTextAlignment(.center).padding(.horizontal, 24)
                 .accessibilityIdentifier("monitor.media.held")

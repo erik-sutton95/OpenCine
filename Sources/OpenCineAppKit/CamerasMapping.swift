@@ -119,11 +119,11 @@ public enum CamerasMapping {
     public static func id(of action: RecoveryAction) -> String {
         switch action {
         case .retry: "retry"
-        case .useRoute(let route): localized("route:\(route)")
-        case .editRoute(let route): localized("edit:\(route)")
+        case .useRoute(let route): "route:\(route)"
+        case .editRoute(let route): "edit:\(route)"
         case .pairAgain: "pair"
         case .openSettings: "settings"
-        case .integration(let id, _): localized("integration:\(id)")
+        case .integration(let id, _): "integration:\(id)"
         }
     }
 

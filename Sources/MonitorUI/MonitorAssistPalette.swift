@@ -298,7 +298,7 @@
                     expanded.toggle()
                 }
                 .accessibilityIdentifier(
-                    accessibilityPrefix + (open ? localized(".expand") : localized(".collapse")))
+                    accessibilityPrefix + (open ? ".expand" : ".collapse"))
         }
 
         private func revealDrag(
@@ -436,7 +436,7 @@
             .opacity(shown * (tool.available ? 1 : 0.4))
             .allowsHitTesting(shown > 0.35)
             .accessibilityHidden(shown < 0.35)
-            .accessibilityIdentifier(tool.accessibilityIdentifier ?? localized("monitor.assist.\(tool.id)"))
+            .accessibilityIdentifier(tool.accessibilityIdentifier ?? "monitor.assist.\(tool.id)")
         }
 
         private func toggle(_ tool: MonitorToolItem) {

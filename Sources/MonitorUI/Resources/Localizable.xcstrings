@@ -94,7 +94,9 @@
         }
       }
     },
-    "%lld" : {},
+    "%lld" : {
+      "shouldTranslate" : false
+    },
     "%lld items · %@" : {
       "localizations" : {
         "en" : {
@@ -121,9 +123,15 @@
         }
       }
     },
-    "%lld%%" : {},
-    ".collapse" : {},
-    ".expand" : {},
+    "%lld%%" : {
+      "shouldTranslate" : false
+    },
+    ".collapse" : {
+      "shouldTranslate" : false
+    },
+    ".expand" : {
+      "shouldTranslate" : false
+    },
     "/ %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -135,10 +143,26 @@
       }
     },
     "A TXT or Markdown file, up to 256 KiB." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支持 TXT 或 Markdown 文件，最大 256 KiB。"
+          }
+        }
+      }
     },
     "Add" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加"
+          }
+        }
+      }
     },
     "AE-L" : {
       "localizations" : {
@@ -311,7 +335,15 @@
       }
     },
     "Background" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "背景"
+          }
+        }
+      }
     },
     "Brightness" : {
       "localizations" : {
@@ -354,7 +386,15 @@
       }
     },
     "Choose" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择"
+          }
+        }
+      }
     },
     "COLOUR" : {
       "localizations" : {
@@ -596,7 +636,16 @@
         }
       }
     },
-    "Coming later: %@" : {},
+    "Coming later: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后续支持：%@"
+          }
+        }
+      }
+    },
     "Coming soon" : {
       "localizations" : {
         "zh-Hans" : {
@@ -684,7 +733,15 @@
       }
     },
     "Copied text" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制的文本"
+          }
+        }
+      }
     },
     "Create new project" : {
       "localizations" : {
@@ -947,7 +1004,15 @@
       }
     },
     "Enter link" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入链接"
+          }
+        }
+      }
     },
     "EV" : {
       "localizations" : {
@@ -1070,9 +1135,26 @@
       }
     },
     "Faster" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加快"
+          }
+        }
+      }
     },
-    "File details" : {},
+    "File details" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件信息"
+          }
+        }
+      }
+    },
     "FOLLOW LATEST" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1453,7 +1535,16 @@
         }
       }
     },
-    "LOOK" : {},
+    "LOOK" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面风格"
+          }
+        }
+      }
+    },
     "LUT" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2271,10 +2362,26 @@
       }
     },
     "Read a saved script over the live picture." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在实时画面上显示并滚动已保存的提词稿。"
+          }
+        }
+      }
     },
     "Replace script" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替换提词稿"
+          }
+        }
+      }
     },
     "RESOLUTION" : {
       "localizations" : {
@@ -2542,7 +2649,16 @@
         }
       }
     },
-    "Saving full quality %@" : {},
+    "Saving full quality %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在保存原片 %@"
+          }
+        }
+      }
+    },
     "SCANNING" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2553,7 +2669,16 @@
         }
       }
     },
-    "SEND TO" : {},
+    "SEND TO" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送到"
+          }
+        }
+      }
+    },
     "SESSION" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2575,7 +2700,15 @@
       }
     },
     "Show live picture" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示实时画面"
+          }
+        }
+      }
     },
     "SIZE" : {
       "localizations" : {
@@ -2588,7 +2721,15 @@
       }
     },
     "Slower" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "减慢"
+          }
+        }
+      }
     },
     "STABLE" : {
       "localizations" : {
@@ -3123,7 +3264,15 @@
       }
     },
     "Text" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文本"
+          }
+        }
+      }
     },
     "The app uses the new language the next time it opens." : {
       "localizations" : {
@@ -3326,7 +3475,15 @@
       }
     },
     "Web link" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网页链接"
+          }
+        }
+      }
     },
     "What reports contain, retention, and how to request deletion." : {
       "localizations" : {
@@ -3408,7 +3565,9 @@
         }
       }
     },
-    "monitor.assist.%@" : {},
+    "monitor.assist.%@" : {
+      "shouldTranslate" : false
+    },
     "tap to reconnect" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3429,7 +3588,9 @@
         }
       }
     },
-    "·" : {},
+    "·" : {
+      "shouldTranslate" : false
+    },
     "–" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3450,7 +3611,9 @@
         }
       }
     },
-    "✓" : {},
+    "✓" : {
+      "shouldTranslate" : false
+    },
     "Go live on %@?" : {
       "extractionState" : "manual",
       "localizations" : {
