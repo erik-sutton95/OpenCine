@@ -473,9 +473,10 @@ jobs:
             -only-testing:OpenCineHostedAccessibilityTests -only-testing:MonitorUITests \
             -skip-testing:MonitorUITests/MonitorCommandDashboardTests \
             -skip-testing:MonitorUITests/MonitorPortraitHeaderClearanceTests test 2>&1 | tee "$RUNNER_TEMP/kit-ios/kit.log"
-      # Scroll accessibility needs an application scene. This runner executes every dashboard
-      # contract, including the original activation/read-only assertions, without skipping one.
-      - name: Command dashboard contracts in a SIMULATED application host
+      # Scroll accessibility and UIKit presentation need an application scene. Keep their
+      # results available to the no-skips report even when the package step fails.
+      - name: Command dashboard and secondary click in a SIMULATED application host
+        if: ${{ !cancelled() && env.KIT_IOS_DEVICE_ID != '' }}
         timeout-minutes: 20
         run: |
           python3 scripts/ios-command-dashboard-hosted-test.py --simulator-id "$KIT_IOS_DEVICE_ID" \

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run all command-dashboard contracts in a developer-only SIMULATED iOS app.
+"""Run the command dashboard and secondary-click presentation in a SIMULATED iOS app.
 
 Run through the caller's heavy-job wrapper with an outer wall-clock timeout.
 The caller owns the private simulator, accessibility setup and DerivedData.
@@ -22,6 +22,7 @@ UUID(args.simulator_id)
 sdk = Path(__file__).resolve().parents[1]
 source = sdk / "Tests/MonitorUITests/MonitorCommandDashboardTests.swift"
 waiting_source = sdk / "Tests/OpenCineCameraControlsHostedTests/MonitorCommandWaitingPictureTests.swift"
+click_source = sdk / "Tests/MonitorUIHostedTests/MonitorSecondaryClickTests.swift"
 names = [
     "testGridTilesOpenTheirRequestAndReorderThroughTheirKind",
     "testLockedControlsKeepTheGridReorderableButOpenNothing",
@@ -44,7 +45,11 @@ waiting_names = [
     "testTheRecordingBorderFollowsTheHeaderAndTheOperatorsSwitch",
 ]
 assert re.findall(r"\bfunc (test\w+)\(", waiting_source.read_text()) == waiting_names
-inputs = [source, waiting_source, Path(__file__).resolve(), sdk / "Package.swift"]
+click_names = ["testTheFrontPresentationFollowsPresentedControllers"]
+assert re.findall(r"\bfunc (test\w+)\(", click_source.read_text()) == click_names
+all_names = names + waiting_names + click_names
+sources = [source, waiting_source, click_source]
+inputs = [*sources, Path(__file__).resolve(), sdk / "Package.swift"]
 before = {str(path): sha256(path.read_bytes()).hexdigest() for path in inputs}
 out = args.output.resolve()
 assert not out.exists(), "Use a fresh owned output directory; keep previous failures"
@@ -77,7 +82,7 @@ spec = {
             }},
         },
         target: {
-            "type": "bundle.unit-test", "platform": "iOS", "sources": [str(source), str(waiting_source)],
+            "type": "bundle.unit-test", "platform": "iOS", "sources": [str(path) for path in sources],
             "dependencies": [{"target": host}] + [
                 {"package": "OpenCine", "product": product}
                 for product in ["MonitorPresentation", "MonitorUI", "OpenCineHostedAccessibility",
@@ -117,11 +122,11 @@ with (out / "xcodebuild.log").open("w") as log:
 after = {str(path): sha256(path.read_bytes()).hexdigest() for path in inputs}
 log = (out / "xcodebuild.log").read_text(errors="replace")
 outcomes = {name: re.findall(
-    r"Test Case '[^\n]*\b" + re.escape(name) + r"\]' (passed|failed|skipped)", log) for name in names + waiting_names}
+    r"Test Case '[^\n]*\b" + re.escape(name) + r"\]' (passed|failed|skipped)", log) for name in all_names}
 report = {"exit": code, "namedOutcomes": outcomes, "inputsUnchanged": before == after,
     "allFourPassed": all(outcomes[name] == ["passed"] for name in names[:4]),
-    "allNamedPassed": all(outcomes[name] == ["passed"] for name in names + waiting_names),
-    "scope": "SIMULATED shared dashboard activation, reorder, disabled/read-only, viewport and full-window waiting paint with native owner retention"}
+    "allNamedPassed": all(outcomes[name] == ["passed"] for name in all_names),
+    "scope": "SIMULATED shared dashboard activation, reorder, disabled/read-only, viewport, full-window waiting paint with native owner retention and secondary-click presentation"}
 (out / "outcomes.json").write_text(json.dumps(report, indent=2) + "\n")
 print(json.dumps(report), flush=True)
 if code:

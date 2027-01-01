@@ -58,38 +58,6 @@
             XCTAssertFalse(MonitorSecondaryClick.answers(cell, front: page))
         }
 
-        /// The front presentation is the last presented controller still on its way in, in a real
-        /// window (needs the test host's window scene).
-        func testTheFrontPresentationFollowsPresentedControllers() throws {
-            guard
-                let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-                    .first
-            else { throw XCTSkip("no window scene in this test host") }
-            let window = UIWindow(windowScene: scene)
-            let base = UIViewController()
-            let region = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 240))
-            base.view.addSubview(region)
-            window.rootViewController = base
-            window.makeKeyAndVisible()
-            defer { window.isHidden = true }
-            XCTAssertTrue(MonitorSecondaryClick.answers(region, in: window))
-
-            let page = UIViewController()
-            page.modalPresentationStyle = .fullScreen
-            let cell = UIView(frame: CGRect(x: 20, y: 20, width: 100, height: 80))
-            page.view.addSubview(cell)
-            let shown = expectation(description: "page presented")
-            base.present(page, animated: false) { shown.fulfill() }
-            wait(for: [shown], timeout: 5)
-            XCTAssertFalse(MonitorSecondaryClick.answers(region, in: window))
-            XCTAssertTrue(MonitorSecondaryClick.answers(cell, in: window))
-
-            let gone = expectation(description: "page dismissed")
-            base.dismiss(animated: false) { gone.fulfill() }
-            wait(for: [gone], timeout: 5)
-            XCTAssertTrue(MonitorSecondaryClick.answers(region, in: window))
-        }
-
         /// The Media cell's right-click menu is the Mac's alone: on iPhone and iPad the cell gets
         /// no context menu interaction, so its hold still starts selecting. A plain `.contextMenu`
         /// on the same view does add one, so the check can see it.
