@@ -120,6 +120,22 @@ import Testing
         #expect(CVPixelBufferGetWidth(graded) == 1920 && CVPixelBufferGetHeight(graded) == 1080)
     }
 
+    @Test func stalledDeliveryKeepsOnlyTheNewestWaitingFrame() async {
+        let queue = MonitorCleanPictureQueue()
+        let frames = AsyncStream<Int>.makeStream()
+        let resume = DispatchSemaphore(value: 0)
+        let deliver: @Sendable (Int) -> Void = { frame in
+            frames.continuation.yield(frame)
+            if frame == 1 { resume.wait() }
+        }
+        var iterator = frames.stream.makeAsyncIterator()
+        queue.enqueue { deliver(1) }
+        #expect(await iterator.next() == 1)
+        for t in 2...5 { queue.enqueue { deliver(t) } }
+        resume.signal()
+        #expect(await iterator.next() == 5)
+    }
+
     @Test func submittedFramesArriveWithTheirTime() async throws {
         let frames = AsyncStream<MonitorCleanFrame>.makeStream()
         let tap = MonitorCleanPictureTap { frames.continuation.yield($0) }

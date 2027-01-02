@@ -17,6 +17,8 @@ public final class MonitorPresentScaler: @unchecked Sendable {
     private let log: Logger
     private let logSubsystem: String
     private var options = MonitorPresentationOptions()
+    private let standaloneSource = MonitorModelFrame.Source(epoch: 0, generation: 0, lease: UUID())
+    private var standaloneID: UInt64 = 0
 
     #if canImport(MetalFX)
         private struct SpatialScalerKey: Equatable {
@@ -51,6 +53,14 @@ public final class MonitorPresentScaler: @unchecked Sendable {
         bilinear = MPSImageBilinearScale(device: device)
     }
 
+    func encode(
+        frame: MonitorFrameBaker.Frame, to target: MTLTexture, commandBuffer: MTLCommandBuffer,
+        options: MonitorPresentationOptions
+    ) -> Bool {
+        encode(from: frame.texture, to: target, commandBuffer: commandBuffer,
+            overlay: frame.overlay, options: options, frame: frame.modelFrame)
+    }
+
     /// Encodes the present-fit (and Super Res / MetalFX when selected) into `target`.
     public func encode(
         from baked: MTLTexture,
@@ -58,27 +68,25 @@ public final class MonitorPresentScaler: @unchecked Sendable {
         commandBuffer: MTLCommandBuffer,
         overlay: Bool, options: MonitorPresentationOptions = .init()
     ) -> Bool {
-        self.options = options
-        let gain = options.hdrGain
-        if options.hdr, target.pixelFormat == .rgba16Float {
-            return encodeHDR(
-                from: baked, to: target, commandBuffer: commandBuffer, overlay: overlay, gain: gain)
-        }
-        return encodeFitted(
-            from: baked, to: target, commandBuffer: commandBuffer, overlay: overlay)
+        standaloneID &+= 1
+        return encode(from: baked, to: target, commandBuffer: commandBuffer, overlay: overlay,
+            options: options, frame: MonitorModelFrame(source: standaloneSource, id: standaloneID))
     }
 
-    private func encodeHDR(
+    private func encode(
         from baked: MTLTexture, to target: MTLTexture, commandBuffer: MTLCommandBuffer,
-        overlay: Bool, gain: Float
+        overlay: Bool, options: MonitorPresentationOptions, frame: MonitorModelFrame
     ) -> Bool {
-        guard let scratch = sdrScratch(matching: target) else { return false }
-        guard
-            encodeFitted(
-                from: baked, to: scratch, commandBuffer: commandBuffer, overlay: overlay)
-        else { return false }
-        return encodeGain(
-            from: scratch, to: target, commandBuffer: commandBuffer, gain: max(gain, 1))
+        self.options = options
+        if options.hdr, target.pixelFormat == .rgba16Float {
+            guard let scratch = sdrScratch(matching: target),
+                encodeFitted(from: baked, to: scratch, commandBuffer: commandBuffer,
+                    overlay: overlay, frame: frame) else { return false }
+            return encodeGain(from: scratch, to: target, commandBuffer: commandBuffer,
+                gain: max(options.hdrGain, 1))
+        }
+        return encodeFitted(
+            from: baked, to: target, commandBuffer: commandBuffer, overlay: overlay, frame: frame)
     }
 
     private func sdrScratch(matching target: MTLTexture) -> MTLTexture? {
@@ -155,10 +163,10 @@ public final class MonitorPresentScaler: @unchecked Sendable {
         from baked: MTLTexture,
         to target: MTLTexture,
         commandBuffer: MTLCommandBuffer,
-        overlay: Bool
+        overlay: Bool, frame: MonitorModelFrame
     ) -> Bool {
         let superResolved = encodeSuperResolution(
-            from: baked, to: target, commandBuffer: commandBuffer)
+            from: baked, to: target, commandBuffer: commandBuffer, frame: frame)
         let source =
             superResolved.map {
                 encodeSupersample($0, to: target, commandBuffer: commandBuffer)
@@ -361,7 +369,8 @@ public final class MonitorPresentScaler: @unchecked Sendable {
 
     #if os(iOS) && !targetEnvironment(simulator)
         private func encodeSuperResolution(
-            from source: MTLTexture, to target: MTLTexture, commandBuffer: MTLCommandBuffer
+            from source: MTLTexture, to target: MTLTexture, commandBuffer: MTLCommandBuffer,
+            frame: MonitorModelFrame
         ) -> MTLTexture? {
             guard options.upscaler == .superResolution,
                 #available(iOS 26.0, *)
@@ -375,11 +384,12 @@ public final class MonitorPresentScaler: @unchecked Sendable {
                 superResolver = scaler
             }
             return scaler.encode(source: source, target: target, commandBuffer: commandBuffer,
-                previewInput: options.previewSuperResolutionInput)
+                frame: frame, previewInput: options.previewSuperResolutionInput)
         }
     #else
         private func encodeSuperResolution(
-            from _: MTLTexture, to _: MTLTexture, commandBuffer _: MTLCommandBuffer
+            from _: MTLTexture, to _: MTLTexture, commandBuffer _: MTLCommandBuffer,
+            frame _: MonitorModelFrame
         ) -> MTLTexture? { nil }
     #endif
 }

@@ -346,6 +346,22 @@ let reach = MotionBounds(pan: -48...225, tilt: -44...70)
         #expect(HeadTrackNative.commandDuration == 0.1)
     }
 
+    @Test func verticalNodsHoldPanAndRebaseOnBothSidesOfEachPole() {
+        for sign in [1.0, -1.0] {
+            var track = HeadTrackNative(bounds: reach)
+            var pose = origin
+            pose.yawDeg = 100
+            #expect(track.center(pose: pose) == .centered)
+            for pitch in [0.0, 89, 91, 89, 0, 88, 98, 110, 91, 89, 0, 80, 100, 80, 0] {
+                let q = HeadTrack.Quat.axisAngle(x: 1, y: 0, z: 0, deg: sign * pitch)
+                let look = HeadTrack.look(current: q, origin: .identity)
+                let target = track.target(lookRightDeg: look.right, lookUpDeg: look.up)
+                #expect(target?.yawDeg == 100)
+            }
+            #expect(track.target(lookRightDeg: 8, lookUpDeg: 0)?.yawDeg == 108)
+        }
+    }
+
     @Test func clampBodyLookBeforeMappingNativePitch() {
         var track = HeadTrackNative(bounds: reach)
         var edgeOrigin = origin

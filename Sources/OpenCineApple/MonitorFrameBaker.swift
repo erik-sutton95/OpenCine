@@ -6,8 +6,12 @@ import Metal
 /// Only a native publication lease constructs this admission value; no arbitrary workflow callback.
 public struct MonitorFrameBakeSource: Sendable {
     fileprivate let active: @Sendable () -> Bool
+    fileprivate let identity: UUID
     #if os(iOS)
-    public init(lease: LiveFrameSampleBus.Source) { active = { lease.isActive } }
+    public init(lease: LiveFrameSampleBus.Source) {
+        identity = lease.identity
+        active = { lease.isActive }
+    }
     #endif
 }
 
@@ -44,6 +48,9 @@ public final class MonitorFrameBaker: @unchecked Sendable {
         fileprivate let source: MonitorFrameBakeSource?
         fileprivate let epoch: UInt64
         fileprivate weak var owner: MonitorFrameBaker?
+        var modelFrame: MonitorModelFrame {
+            MonitorModelFrame(source: .init(epoch: epoch, generation: generation, lease: source?.identity), id: id)
+        }
         /// False once its source lease retires or its baker resets, closes or is released.
         public var isCurrent: Bool { owner?.admits(epoch: epoch, source: source) ?? false }
     }

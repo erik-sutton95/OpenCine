@@ -37,16 +37,7 @@
         private var zoomCurrent = 1.0
         private var zoomY = 0.0
         private var zoomPump: Task<Void, Never>?
-        private var aDown = false
-        private var bDown = false
-        private var xDown = false
-        private var yDown = false
-        private var l1Down = false
-        private var r1Down = false
-        private var dpadUp = false
-        private var dpadDown = false
-        private var dpadLeft = false
-        private var dpadRight = false
+        private var input = GamepadInputGate()
         private var haptics: GamepadLimitHaptics?
         /// The pad whose changes the handler reports; read on the main actor only.
         private weak var boundPad: GCExtendedGamepad?
@@ -85,20 +76,15 @@
             haptics = nil
             model?.gamepadConnected = false
             model = nil
-            aDown = false
-            bDown = false
-            xDown = false
-            yDown = false
-            l1Down = false
-            r1Down = false
-            dpadUp = false
-            dpadDown = false
-            dpadLeft = false
-            dpadRight = false
-            zoomActive = false
+            input = GamepadInputGate()
         }
 
         public func noteBlocked() {
+            if let boundPad { handle(boundPad, snapshot: true) }
+            else { restControls() }
+        }
+
+        private func restControls() {
             if padActive {
                 padActive = false
                 model?.gimbalPadHeld = false
@@ -127,9 +113,8 @@
             if gamepad == nil || boundPad !== gamepad {
                 (model as? any TeachRepeatHost)?.teachController?.remoteDisconnected()
             }
-            // Connecting with the stick already pressed is not a start command.
-            (model as? any TeachRepeatHost)?.teachController?.rightStickButton(
-                down: gamepad?.rightThumbstickButton?.isPressed == true, canDrive: false)
+            restControls()
+            input = GamepadInputGate()
             haptics?.detach()
             haptics = controller.map(GamepadLimitHaptics.init)
             for item in GCController.controllers() {
@@ -153,7 +138,7 @@
             gamepad.valueChangedHandler = GimbalGamepadCallback.valueChanged { [weak self] in
                 self?.handleBoundPad()
             }
-            handle(gamepad)
+            handle(gamepad, snapshot: true)
         }
 
         private func handleBoundPad() {
@@ -161,72 +146,45 @@
             handle(boundPad)
         }
 
-        private func edge(
-            _ down: Bool, was: inout Bool, action: GamepadOperatorAction, on model: Host
-        ) {
-            if down, !was { model.handleGamepadAction(action) }
-            was = down
-        }
-
-        private func handle(_ pad: GCExtendedGamepad) {
+        private func handle(_ pad: GCExtendedGamepad, snapshot: Bool = false) {
+            guard let model else { return }
             let r3 = pad.rightThumbstickButton?.isPressed == true
-            guard canDrive, let model else {
+            var buttons: [GamepadOperatorAction] = []
+            if pad.buttonA.isPressed { buttons.append(GamepadOperatorMap.face(.a)) }
+            if pad.buttonB.isPressed { buttons.append(GamepadOperatorMap.face(.b)) }
+            if pad.buttonX.isPressed { buttons.append(GamepadOperatorMap.face(.x)) }
+            if pad.buttonY.isPressed { buttons.append(GamepadOperatorMap.face(.y)) }
+            if pad.leftShoulder.isPressed { buttons.append(GamepadOperatorMap.shoulder(.left)) }
+            if pad.rightShoulder.isPressed { buttons.append(GamepadOperatorMap.shoulder(.right)) }
+            if pad.dpad.up.isPressed { buttons.append(GamepadOperatorMap.dpad(.up)) }
+            if pad.dpad.down.isPressed { buttons.append(GamepadOperatorMap.dpad(.down)) }
+            if pad.dpad.left.isPressed { buttons.append(GamepadOperatorMap.dpad(.left)) }
+            if pad.dpad.right.isPressed { buttons.append(GamepadOperatorMap.dpad(.right)) }
+            let stick = model.gimbalGamepadStick
+            let axes = stick.axes(
+                leftX: Double(pad.leftThumbstick.xAxis.value),
+                leftY: Double(pad.leftThumbstick.yAxis.value),
+                rightX: Double(pad.rightThumbstick.xAxis.value),
+                rightY: Double(pad.rightThumbstick.yAxis.value))
+            let enabled = !snapshot && canDrive
+            let commands = input.sample(
+                buttons: buttons, stick: stick, x: axes.x, y: axes.y,
+                leftTrigger: Double(pad.leftTrigger.value), rightTrigger: Double(pad.rightTrigger.value),
+                canDrive: enabled)
+            guard enabled else {
                 (model as? any TeachRepeatHost)?.teachController?.rightStickButton(down: r3, canDrive: false)
-                noteBlocked()
-                aDown = pad.buttonA.isPressed
-                bDown = pad.buttonB.isPressed
-                xDown = pad.buttonX.isPressed
-                yDown = pad.buttonY.isPressed
-                l1Down = pad.leftShoulder.isPressed
-                r1Down = pad.rightShoulder.isPressed
-                dpadUp = pad.dpad.up.isPressed
-                dpadDown = pad.dpad.down.isPressed
-                dpadLeft = pad.dpad.left.isPressed
-                dpadRight = pad.dpad.right.isPressed
+                restControls()
                 return
             }
-            edge(pad.buttonA.isPressed, was: &aDown, action: GamepadOperatorMap.face(.a), on: model)
-            edge(pad.buttonB.isPressed, was: &bDown, action: GamepadOperatorMap.face(.b), on: model)
-            edge(pad.buttonX.isPressed, was: &xDown, action: GamepadOperatorMap.face(.x), on: model)
-            edge(pad.buttonY.isPressed, was: &yDown, action: GamepadOperatorMap.face(.y), on: model)
-            edge(
-                pad.leftShoulder.isPressed, was: &l1Down,
-                action: GamepadOperatorMap.shoulder(.left),
-                on: model)
-            edge(
-                pad.rightShoulder.isPressed, was: &r1Down,
-                action: GamepadOperatorMap.shoulder(.right),
-                on: model)
-            edge(
-                pad.dpad.up.isPressed, was: &dpadUp, action: GamepadOperatorMap.dpad(.up), on: model
-            )
-            edge(
-                pad.dpad.down.isPressed, was: &dpadDown, action: GamepadOperatorMap.dpad(.down),
-                on: model)
-            edge(
-                pad.dpad.left.isPressed, was: &dpadLeft, action: GamepadOperatorMap.dpad(.left),
-                on: model)
-            edge(
-                pad.dpad.right.isPressed, was: &dpadRight, action: GamepadOperatorMap.dpad(.right),
-                on: model)
+            for action in commands.actions { model.handleGamepadAction(action) }
 
-            let stick = model.gimbalGamepadStick
             if GamepadGimbalStick.restHeldMotion(from: lastStick, to: stick, driving: padActive) {
                 padActive = false
                 model.gimbalPadHeld = false
                 model.endGimbalStick()
             }
             lastStick = stick
-            let axes = stick.axes(
-                leftX: Double(pad.leftThumbstick.xAxis.value),
-                leftY: Double(pad.leftThumbstick.yAxis.value),
-                rightX: Double(pad.rightThumbstick.xAxis.value),
-                rightY: Double(pad.rightThumbstick.yAxis.value))
-            let x = axes.x
-            let y = axes.y
-            let rest =
-                GimbalStick.analogCurve(x) == 0 && GimbalStick.analogCurve(y) == 0
-            if rest {
+            if !commands.driveStick {
                 if padActive {
                     padActive = false
                     model.gimbalPadHeld = false
@@ -237,12 +195,10 @@
                 // Per controller poll: AppRoot observes gimbalAnalogHeld, so an
                 // unchanged write re-evaluated the root body at the poll rate.
                 if !model.gimbalPadHeld { model.gimbalPadHeld = true }
-                model.updateGimbalStick(x: x, y: y, mapping: .defaults)
+                model.updateGimbalStick(x: axes.x, y: axes.y, mapping: .defaults)
             }
 
-            zoomY = CamFov.triggerZoomAxis(
-                left: Double(pad.leftTrigger.value),
-                right: Double(pad.rightTrigger.value))
+            zoomY = commands.zoom
             if GimbalStick.linearThrow(zoomY) == 0 {
                 stopZoomPump()
                 if zoomActive {

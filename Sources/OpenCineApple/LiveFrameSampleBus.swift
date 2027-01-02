@@ -10,6 +10,8 @@
         public enum Role: Sendable { case live, playback }
         public final class Source: @unchecked Sendable {
             fileprivate let role: Role
+            // Model history can outlive a retired source and its memory address.
+            let identity = UUID()
             private let active = NSLock()
             private var current = true
             nonisolated public var isActive: Bool { active.withLock { current } }

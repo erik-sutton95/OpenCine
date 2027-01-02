@@ -4,6 +4,7 @@
     import OpenCineMedia
     import Testing
     import VideoToolbox
+    import os
 
     /// SIMULATED native damage through the shared live runtime that Pocket and Insta subclass.
     /// Real VideoToolbox callbacks; polls wait for native completion, not a policy clock.
@@ -78,6 +79,56 @@
             #expect(native?.sessionFailed == false, "BadData preserves the configured rebuild policy")
             #expect(!runtime.decode(accessUnit: annexB(gop.pictures[5]), source: source))
             #expect(nativeCalls == 1, "Dependent pictures never reach the retired reference chain")
+        }
+
+        @Test func asynchronousLossOfTheAcceptedRecoveryFrameHoldsDependents() async throws {
+            let gop = try SyntheticHevcGOP.encode()
+            let errors = AsyncStream<OSStatus>.makeStream()
+            let runtime = try await establishedRuntime(gop, configuration: .init(shouldRebuildSession: {
+                errors.continuation.yield($0)
+                return $0 == kVTInvalidSessionErr
+            }))
+            defer { runtime.close() }
+            let source = runtime.sourceToken
+            runtime.noteCompressedDiscontinuity()
+            var callback: (@Sendable (VideoToolboxDecoder.Output) -> Void)?
+            runtime.nativeSubmission = { _, _, _, _, output in
+                callback = output
+                return noErr
+            }
+            #expect(runtime.decode(accessUnit: annexB(gop.pictures[0]), source: source))
+            #expect(runtime.referenceRecoveryNeeded && !runtime.canReleaseIDRHold)
+            let accepted = runtime.nativeDecodeTotals.accepted
+            let fail = try #require(callback)
+            fail(.failed(status: kVTVideoDecoderBadDataErr, flags: []))
+            var iterator = errors.stream.makeAsyncIterator()
+            #expect(await iterator.next() == kVTVideoDecoderBadDataErr)
+            #expect(runtime.referenceRecoveryNeeded && runtime.awaitingIDR && !runtime.canReleaseIDRHold)
+            #expect(!runtime.decode(accessUnit: annexB(gop.pictures[1]), source: source))
+            #expect(runtime.nativeDecodeTotals.accepted == accepted)
+            runtime.nativeSubmission = nil
+            try feed(gop, through: 3, to: runtime)
+            try await waitUntil { runtime.canReleaseIDRHold && !runtime.referenceRecoveryNeeded }
+        }
+
+        @Test func delayedDecoderOutputCannotEnterAReplacementRelay() async throws {
+            let gop = try SyntheticHevcGOP.encode()
+            let runtime = try await establishedRuntime(gop)
+            defer { runtime.close() }
+            let deliveries = OSAllocatedUnfairLock(initialState: [Int]())
+            runtime.onIdentityFrame = { _ in deliveries.withLock { $0.append(1) } }
+            var delayed: (() -> Void)?
+            runtime.nativeSubmission = { decoder, _, _, generation, output in
+                delayed = { output(.frame(decoder.fence.lease(makeBuffer(), generation: generation))) }
+                return noErr
+            }
+            #expect(runtime.decode(accessUnit: annexB(gop.pictures[4]), source: runtime.sourceToken))
+            runtime.onIdentityFrame = { _ in deliveries.withLock { $0.append(2) } }
+            let resume = try #require(delayed)
+            resume()
+            #expect(deliveries.withLock { $0.isEmpty })
+            runtime.submitDecodedFrame(makeBuffer(), source: runtime.sourceToken)
+            #expect(deliveries.withLock { $0 } == [2])
         }
 
         /// SIMULATED submit return after a reentrant, genuinely accepted successor IRAP.
@@ -163,19 +214,20 @@
             let rebuilds = runtime.vtRebuildCount, output = runtime.nativeDecodeTotals.output
             try feed(gop, through: 3, to: runtime)
             #expect(runtime.vtRebuildCount == rebuilds + 1)
-            try await waitUntil { runtime.nativeDecodeTotals.output >= output + 4 }
+            try await waitUntil { runtime.nativeDecodeTotals.output >= output + 4 && runtime.canReleaseIDRHold }
             #expect(runtime.canReleaseIDRHold)
         }
 
         /// Pictures 0 to 3 decoded natively through the VT path the apps use for assists.
-        private func establishedRuntime(_ gop: SyntheticHevcGOP) async throws
+        private func establishedRuntime(_ gop: SyntheticHevcGOP,
+            configuration: MonitorVideoConfiguration = .init()) async throws
             -> MonitorLiveVideoRuntime
         {
-            let runtime = MonitorLiveVideoRuntime()
+            let runtime = MonitorLiveVideoRuntime(configuration: configuration)
             runtime.demand = MonitorVideoDemand(decodedSource: true)
             runtime.unlockHardwareDecoder()
             try feed(gop, through: 3, to: runtime)
-            try await waitUntil { runtime.nativeDecodeTotals.output >= 4 }
+            try await waitUntil { runtime.nativeDecodeTotals.output >= 4 && runtime.canReleaseIDRHold }
             try #require(runtime.decoderErrors == 0 && runtime.canReleaseIDRHold)
             try #require(!runtime.referenceRecoveryNeeded && !runtime.awaitingIDR)
             return runtime

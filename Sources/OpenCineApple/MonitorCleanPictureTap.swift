@@ -3,6 +3,7 @@ import CoreImage
 import CoreVideo
 import Foundation
 import OpenCineMedia
+import os
 
 /// One clean picture: the camera picture with the monitor LUT when one is on, and nothing else.
 public struct MonitorCleanFrame: @unchecked Sendable {
@@ -20,15 +21,12 @@ public struct MonitorCleanFrame: @unchecked Sendable {
 public final class MonitorCleanPictureTap: @unchecked Sendable {
     private let maxWidth: Int
     private let deliver: @Sendable (MonitorCleanFrame) -> Void
-    private let queue = DispatchQueue(label: "opencine.monitor.clean-picture", qos: .userInitiated)
+    private let queue = MonitorCleanPictureQueue()
     private let managed = CIContext(options: MonitorWorkingSpace.displayContextOptions)
     private let unmanaged = CIContext(options: MonitorWorkingSpace.contextOptions)
     private let rec709 = CGColorSpace(name: CGColorSpace.itur_709) ?? CGColorSpaceCreateDeviceRGB()
     // Touched only on `queue`.
     private var pool: (pool: CVPixelBufferPool, width: Int, height: Int)?
-    private var busy = false
-    private var waiting: (input: Input, effects: MonitorImageEffects, timeNs: Int64?)?
-
     public init(maxWidth: Int = 1920, deliver: @escaping @Sendable (MonitorCleanFrame) -> Void) {
         self.maxWidth = maxWidth
         self.deliver = deliver
@@ -46,17 +44,10 @@ public final class MonitorCleanPictureTap: @unchecked Sendable {
     }
 
     private func enqueue(_ input: Input, effects: MonitorImageEffects, timeNs: Int64?) {
-        queue.async { [self] in
-            waiting = (input, effects, timeNs)
-            guard !busy else { return }
-            busy = true
-            while let next = waiting {
-                waiting = nil
-                if let picture = render(next.input, effects: next.effects) {
-                    deliver(MonitorCleanFrame(pixelBuffer: picture, timeNs: next.timeNs))
-                }
+        queue.enqueue { [self] in
+            if let picture = render(input, effects: effects) {
+                deliver(MonitorCleanFrame(pixelBuffer: picture, timeNs: timeNs))
             }
-            busy = false
         }
     }
 
@@ -138,6 +129,40 @@ public final class MonitorCleanPictureTap: @unchecked Sendable {
     private enum Input: @unchecked Sendable {
         case buffer(CVPixelBuffer)
         case image(CGImage)
+    }
+}
+
+/// The producer replaces the one waiting input even while rendering or publishing
+/// is blocked. The worker takes the last input and goes idle under the same lock.
+final class MonitorCleanPictureQueue: Sendable {
+    private struct Pending {
+        var draining = false
+        var waiting: (@Sendable () -> Void)?
+    }
+    private let pending = OSAllocatedUnfairLock(initialState: Pending())
+    private let worker = DispatchQueue(label: "opencine.monitor.clean-picture", qos: .userInitiated)
+
+    func enqueue(_ render: @escaping @Sendable () -> Void) {
+        let (start, replaced) = pending.withLock { state in
+            let previous = state.waiting
+            let start = !state.draining
+            state.waiting = render
+            state.draining = true
+            return (start, previous)
+        }
+        // Releasing the replaced buffer may call the producer back.
+        withExtendedLifetime(replaced) {}
+        guard start else { return }
+        worker.async { [pending] in
+            while let next = pending.withLock({ state in
+                let frame = state.waiting
+                state.waiting = nil
+                if frame == nil { state.draining = false }
+                return frame
+            }) {
+                autoreleasepool(invoking: next)
+            }
+        }
     }
 }
 #endif

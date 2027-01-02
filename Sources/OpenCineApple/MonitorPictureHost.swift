@@ -458,7 +458,7 @@ private final class MonitorPresentRenderer: @unchecked Sendable {
         let overlay = frame.overlay
         if let presentScaler,
             presentScaler.encode(
-                from: baked, to: target, commandBuffer: commandBuffer, overlay: overlay, options: options)
+                frame: frame, to: target, commandBuffer: commandBuffer, options: options)
         {
             return true
         }

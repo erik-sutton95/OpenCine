@@ -551,6 +551,7 @@ func FeedDoubleTapTrack.reset() -> ()
 func FeedWatchdog.stallLogLine(_: FeedWatchdog.Snapshot) -> Swift.String
 func FeedWatchdog.tick(_: FeedWatchdog.Snapshot) -> FeedWatchdog.Action
 func GamepadGimbalStick.axes(leftX: Swift.Double, leftY: Swift.Double, rightX: Swift.Double, rightY: Swift.Double) -> (x: Swift.Double, y: Swift.Double)
+func GamepadInputGate.sample(buttons: [GamepadOperatorAction], stick: GamepadGimbalStick, x: Swift.Double, y: Swift.Double, leftTrigger: Swift.Double, rightTrigger: Swift.Double, canDrive: Swift.Bool) -> (actions: [GamepadOperatorAction], driveStick: Swift.Bool, zoom: Swift.Double)
 func GimbalLimitWatch.reset() -> ()
 func GimbalLimitWatch.tick(x: Swift.Double, y: Swift.Double, yawTenthDeg: Swift.Int16?, pitchTenthDeg: Swift.Int16?, now: Foundation.TimeInterval, settling180: Swift.Bool) -> GimbalLimitWatch.Contact
 func GimbalMode.label(in: CameraLabelProfile) -> Swift.String
@@ -642,6 +643,7 @@ init FaceHit(box: TrackingBox, confidence: Swift.Double, structured: Swift.Bool)
 init FeedDoubleTapTrack()
 init FeedWatchdog()
 init FeedWatchdog.Snapshot(now: Foundation.TimeInterval, lastDecodedFrameAge: Foundation.TimeInterval?, lastVideoPacketAge: Foundation.TimeInterval?, lastAccessUnitAge: Foundation.TimeInterval?, lastStatusAge: Foundation.TimeInterval?, flowHealthy: Swift.Bool, pathReady: Swift.Bool, hasFormat: Swift.Bool, decoderFailed: Swift.Bool, live: Swift.Bool, sawPicture: Swift.Bool, tcpPokeReady: Swift.Bool, displayedImageRemoved: Swift.Bool, lastBleNotifyAge: Foundation.TimeInterval?, secondsSinceLastRebuild: Foundation.TimeInterval?, hadVideo: Swift.Bool, secondsSinceLastEnable: Foundation.TimeInterval?, secondsSinceFocusTrackSet: Foundation.TimeInterval?, secondsSinceZoomSet: Foundation.TimeInterval?, zoomPinchActive: Swift.Bool, secondsSinceGimbalThrow: Foundation.TimeInterval?, gimbalStickHeld: Swift.Bool, secondsSinceCameraSet: Foundation.TimeInterval?, lastDecoderOutputAge: Foundation.TimeInterval?, decoderOutputExpected: Swift.Bool, referenceRecoveryNeeded: Swift.Bool, secondsSinceLastIrap: Foundation.TimeInterval?, repairReady: Swift.Bool, keyframeFirst: Swift.Bool)
+init GamepadInputGate()
 init GimbalLimitWatch()
 init GimbalLimitWatch.Contact(rawValue: Swift.Int)
 init GimbalParamState(tiltLock: GimbalTiltLock, speed: GimbalSpeed?)
@@ -1294,6 +1296,7 @@ struct FaceHit: Equatable, Sendable
 struct FeedDoubleTapTrack: Sendable
 struct FeedWatchdog.Snapshot: Equatable, Sendable
 struct FeedWatchdog: Equatable, Sendable
+struct GamepadInputGate: Sendable
 struct GimbalLimitWatch.Contact: Equatable, ExpressibleByArrayLiteral, OptionSet, RawRepresentable, Sendable, SetAlgebra
 struct GimbalLimitWatch: Equatable, Sendable
 struct GimbalParamState: Equatable, Sendable

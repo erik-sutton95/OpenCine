@@ -263,57 +263,30 @@ public final class MonitorScopeTraceRenderer: NSObject, MTKViewDelegate {
         }
     }
 
-    /// One published vertex range. The trail may live in an older ring slot.
-    private struct DrawRange {
+    /// Upload is finished before publication. The lease keeps the range immutable.
+    private struct DrawRange: @unchecked Sendable {
+        let lease: MonitorScopeSlots.Lease
         let buffer: MTLBuffer
         let start: Int
         let count: Int
     }
 
-    private struct LastProduct {
+    private struct LastProduct: Sendable {
         let points: [ScopePoint]
         let inputs: BuildInputs
         let table: [Float]
         let range: DrawRange
     }
 
-    /// DESIGN §2.4 in-flight vertex ring: the build queue writes vertices
-    /// straight into a slot's `contents()`; `draw(in:)` only binds the
-    /// published buffers. A slot is drawn as the current product, then once
-    /// more as the next bundle's trail; depth 4 keeps two newer builds between
-    /// that last use and the rewrite.
-    /// ponytail: no semaphore; builds are ≤25 Hz and draws complete within a
-    /// frame. Add completion-handler slot tracking if draw cadence ever
-    /// decouples from builds.
-    private final class VertexRing: @unchecked Sendable {
-        private var buffers: [MTLBuffer] = []
-        private var index = 0
-        /// Build-queue confined. The trail is the previous bundle's samples
-        /// (``ScopeSampler``), so these vertices are redrawn at trail
-        /// opacity instead of rebuilt.
-        var last: LastProduct?
+    /// Build-queue confined. Only a granted lease permits a write.
+    private final class VertexPool: @unchecked Sendable {
+        private var buffers: [Int: MTLBuffer] = [:]
 
-        /// Build-queue confined.
-        func next(device: MTLDevice, byteCount: Int) -> MTLBuffer? {
-            index = buffers.isEmpty ? 0 : (index + 1) % 4
-            if index >= buffers.count {
-                guard let buffer = Self.make(device: device, byteCount: byteCount) else {
-                    return nil
-                }
-                buffers.append(buffer)
-                return buffer
-            }
-            if buffers[index].length < byteCount {
-                guard let buffer = Self.make(device: device, byteCount: byteCount) else {
-                    return nil
-                }
-                buffers[index] = buffer
-            }
-            return buffers[index]
-        }
-
-        private static func make(device: MTLDevice, byteCount: Int) -> MTLBuffer? {
-            device.makeBuffer(length: max(byteCount, 64 * 1024), options: .storageModeShared)
+        func buffer(for lease: MonitorScopeSlots.Lease, device: MTLDevice, byteCount: Int) -> MTLBuffer? {
+            if let buffer = buffers[lease.index], buffer.length >= byteCount { return buffer }
+            let buffer = device.makeBuffer(length: max(byteCount, 64 * 1024), options: .storageModeShared)
+            buffers[lease.index] = buffer
+            return buffer
         }
     }
 
@@ -325,9 +298,10 @@ public final class MonitorScopeTraceRenderer: NSObject, MTKViewDelegate {
     /// before any CPU vertex work.
     private let buildGeneration = OSAllocatedUnfairLock(initialState: 0)
     private let buildQueue = DispatchQueue(label: "opv.scope-trace-vertices", qos: .userInitiated)
-    private let ring = VertexRing()
+    private let vertices = VertexPool()
+    private let slots = MonitorScopeSlots()
     /// Latest finished build. Main-thread; `draw(in:)` binds and draws only.
-    private var published: DrawRange?
+    private var published: LastProduct?
     private var publishedTrail: DrawRange?
     private var publishedBounds = CGSize.zero
 
@@ -384,13 +358,15 @@ public final class MonitorScopeTraceRenderer: NSObject, MTKViewDelegate {
         let inputs = inputs
         let samples = samples
         let trail = trail
-        let ring = ring
-        buildQueue.async { [weak self, weak view] in
-            guard latest.withLock({ $0 }) == generation else { return }
-            let built = Self.build(
-                inputs, samples: samples, trail: trail, ring: ring, device: device)
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
+        let last = published
+        let vertices = vertices
+        let worker = buildQueue
+        slots.request(1) { [weak self, weak view] leases in
+            worker.async { [weak self, weak view] in
+                guard latest.withLock({ $0 }) == generation else { return }
+                let built = Self.build(inputs, samples: samples, trail: trail, last: last,
+                    pool: vertices, lease: leases[0], device: device)
+                DispatchQueue.main.async {
                     guard let self, latest.withLock({ $0 }) == generation else { return }
                     self.published = built?.current
                     self.publishedTrail = built?.trail
@@ -412,15 +388,15 @@ public final class MonitorScopeTraceRenderer: NSObject, MTKViewDelegate {
     }
 
     nonisolated private static func build(
-        _ inputs: BuildInputs, samples: ScopeSamples, trail: ScopeSamples,
-        ring: VertexRing, device: MTLDevice
-    ) -> (current: DrawRange, trail: DrawRange?)? {
+        _ inputs: BuildInputs, samples: ScopeSamples, trail: ScopeSamples, last: LastProduct?,
+        pool: VertexPool, lease: MonitorScopeSlots.Lease, device: MTLDevice
+    ) -> (current: LastProduct, trail: DrawRange?)? {
         let bounds = inputs.bounds
         guard bounds.width > 1, bounds.height > 1 else { return nil }
         let table = inputs.axis.table
         // Array == short-circuits on shared storage: the trail is usually the
         // exact array the previous build drew as current.
-        let reused = ring.last.flatMap { last in
+        let reused = last.flatMap { last in
             !samples.points.isEmpty && last.inputs.sameProduct(inputs) && last.table == table
                 && last.points == trail.points ? last.range : nil
         }
@@ -428,8 +404,8 @@ public final class MonitorScopeTraceRenderer: NSObject, MTKViewDelegate {
         let capacity = MonitorScopeTraceMetal.maxVertexCount(
             points: samples.points.count + trailPoints.count, mode: inputs.mode)
         guard capacity > 0,
-            let buffer = ring.next(
-                device: device,
+            let buffer = pool.buffer(
+                for: lease, device: device,
                 byteCount: capacity * MemoryLayout<MonitorScopeTraceMetal.Vertex>.stride)
         else { return nil }
         let rect = plotRect(mode: inputs.mode, bounds: bounds)
@@ -444,12 +420,12 @@ public final class MonitorScopeTraceRenderer: NSObject, MTKViewDelegate {
         let count = MonitorScopeTraceMetal.fillVertices(
             out, from: trailEnd, points: samples.points, mode: inputs.mode, rect: rect,
             opacity: inputs.opacity, levelTable: table)
-        let current = DrawRange(buffer: buffer, start: trailEnd, count: count - trailEnd)
-        ring.last = LastProduct(
+        let current = DrawRange(lease: lease, buffer: buffer, start: trailEnd, count: count - trailEnd)
+        let product = LastProduct(
             points: samples.points, inputs: inputs, table: table, range: current)
         let trailRange =
-            reused ?? (trailEnd > 0 ? DrawRange(buffer: buffer, start: 0, count: trailEnd) : nil)
-        return (current, trailRange)
+            reused ?? (trailEnd > 0 ? DrawRange(lease: lease, buffer: buffer, start: 0, count: trailEnd) : nil)
+        return (product, trailRange)
     }
 
     public func draw(in view: MTKView) {
@@ -459,7 +435,7 @@ public final class MonitorScopeTraceRenderer: NSObject, MTKViewDelegate {
             let command = queue.makeCommandBuffer()
         else { return }
         guard let encoder = command.makeRenderCommandEncoder(descriptor: descriptor) else { return }
-        if let published {
+        if let published = published?.range {
             encoder.setRenderPipelineState(pipeline)
             let layout = publishedBounds.width > 1 ? publishedBounds : view.bounds.size
             var viewSize = SIMD2<Float>(
@@ -488,6 +464,8 @@ public final class MonitorScopeTraceRenderer: NSObject, MTKViewDelegate {
                 draw(publishedTrail, opacity: Float(MonitorScopeTraceMetal.trailDecay))
             }
             draw(published, opacity: 1)
+            let leases = (published.lease, publishedTrail?.lease)
+            command.addCompletedHandler { _ in withExtendedLifetime(leases) {} }
         }
         encoder.endEncoding()
         command.present(drawable)
@@ -575,37 +553,22 @@ public final class MonitorScopeTraceRenderer: NSObject, MTKViewDelegate {
     }
 }
 
-/// Fixed-size texture ring: rotate `depth`
-/// textures keyed by size / format instead of allocating per update. Confine
-/// each instance to one queue.
-final class MonitorScopeTexturePool: @unchecked Sendable {
-    private var textures: [MTLTexture] = []
-    private var index = 0
-    private let depth: Int
-
-    init(depth: Int) {
-        self.depth = max(1, depth)
-    }
+/// One texture per leased density slot. Its blur uses the same slot number in a
+/// separate pool. CPU uploads and blur commands therefore share a single lifetime.
+private final class MonitorScopeTexturePool: @unchecked Sendable {
+    private var textures: [Int: MTLTexture] = [:]
 
     func texture(
-        device: MTLDevice, width: Int, height: Int, pixelFormat: MTLPixelFormat
+        for lease: MonitorScopeSlots.Lease, device: MTLDevice,
+        width: Int, height: Int, pixelFormat: MTLPixelFormat
     ) -> MTLTexture? {
-        if let first = textures.first,
-            first.width != width || first.height != height || first.pixelFormat != pixelFormat
-        {
-            textures.removeAll()
-            index = 0
-        }
-        if textures.count < depth {
-            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: pixelFormat, width: width, height: height, mipmapped: false)
-            descriptor.usage = [.shaderRead, .shaderWrite]
-            guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
-            textures.append(texture)
-            return texture
-        }
-        let texture = textures[index]
-        index = (index + 1) % depth
+        if let texture = textures[lease.index], texture.width == width,
+            texture.height == height, texture.pixelFormat == pixelFormat { return texture }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: pixelFormat, width: width, height: height, mipmapped: false)
+        descriptor.usage = [.shaderRead, .shaderWrite]
+        let texture = device.makeTexture(descriptor: descriptor)
+        textures[lease.index] = texture
         return texture
     }
 }
@@ -676,26 +639,24 @@ public final class MonitorVectorscopeMetalRenderer: NSObject, MTKViewDelegate {
     /// Latest-wins: a superseded queued build returns before CPU binning.
     private let buildGeneration = OSAllocatedUnfairLock(initialState: 0)
     private let buildQueue = DispatchQueue(label: "opv.vectorscope-density", qos: .userInitiated)
-    /// Usually one new texture per update (the trail reuses the previous
-    /// main), two after a skipped revision. A texture the GPU sampled last
-    /// draw is not CPU-rewritten on the very next update. Build-queue confined.
-    private let densityPool = MonitorScopeTexturePool(depth: 4)
-    /// Build-queue confined: the trail is the previous bundle's points
-    /// (``ScopeSampler``), so its density product is the last main one.
-    private final class LastDensity: @unchecked Sendable {
-        var product:
-            (
-                points: [ScopePoint], zoom: MonitorVectorscopeZoom, brightness: Int,
-                texture: MTLTexture
-            )?
+    private let slots = MonitorScopeSlots()
+    private let densityPool = MonitorScopeTexturePool()
+    private let blurPool = MonitorScopeTexturePool()
+    // The texture is immutable from upload until its final reader releases the lease.
+    private struct Density: @unchecked Sendable {
+        let lease: MonitorScopeSlots.Lease
+        let texture: MTLTexture
     }
-    private let lastDensity = LastDensity()
-    /// Blur outputs, reused across draws. Main-thread confined; same-queue
-    /// command ordering makes GPU-side reuse safe. Depth 3: a reused trail
-    /// blur stays live while the next main blur takes the oldest slot.
-    private let blurPool = MonitorScopeTexturePool(depth: 3)
-    private var mainTexture: MTLTexture?
-    private var trailTexture: MTLTexture?
+    // Only published densities may become a trail. A superseded build must release
+    // both slots even if no subsequent build has been admitted yet.
+    private struct LastDensity: Sendable {
+        let points: [ScopePoint]
+        let zoom: MonitorVectorscopeZoom
+        let brightness: Int
+        let density: Density
+    }
+    private var lastDensity: LastDensity?
+    private var trailDensity: Density?
     private var blurredMain: MTLTexture?
     private var blurredTrail: MTLTexture?
 
@@ -732,29 +693,27 @@ public final class MonitorVectorscopeMetalRenderer: NSObject, MTKViewDelegate {
         let brightness = next.brightness
         let pool = densityPool
         let last = lastDensity
-        buildQueue.async { [weak self, weak view] in
-            guard latest.withLock({ $0 }) == generation else { return }
-            // Array == short-circuits on shared storage.
-            let reused = last.product.flatMap {
-                $0.zoom == zoom && $0.brightness == brightness && $0.points == trailPoints
-                    ? $0.texture : nil
-            }
-            let trail =
-                reused
-                ?? Self.densityTexture(
+        let worker = buildQueue
+        slots.request(trailPoints.isEmpty ? 1 : 2) { [weak self, weak view] leases in
+            worker.async { [weak self, weak view] in
+                guard latest.withLock({ $0 }) == generation else { return }
+                let reused = last.flatMap {
+                    $0.zoom == zoom && $0.brightness == brightness && $0.points == trailPoints
+                        ? $0.density : nil
+                }
+                let trail = reused ?? (trailPoints.isEmpty ? nil : Self.densityTexture(
                     device: device, points: trailPoints, zoom: zoom, brightness: brightness,
-                    pool: pool)
-            let main = Self.densityTexture(
-                device: device, points: points, zoom: zoom, brightness: brightness, pool: pool)
-            last.product = main.map { (points, zoom, brightness, $0) }
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
+                    pool: pool, lease: leases[1]))
+                let main = Self.densityTexture(
+                    device: device, points: points, zoom: zoom, brightness: brightness,
+                    pool: pool, lease: leases[0])
+                DispatchQueue.main.async {
                     guard let self, latest.withLock({ $0 }) == generation else { return }
-                    // The published main becomes this trail: keep its blur.
-                    let keepsBlur = trail != nil && trail === self.mainTexture
-                    self.blurredTrail = keepsBlur ? self.blurredMain : nil
-                    self.mainTexture = main
-                    self.trailTexture = trail
+                    self.blurredTrail = reused == nil ? nil : self.blurredMain
+                    self.lastDensity = main.map {
+                        LastDensity(points: points, zoom: zoom, brightness: brightness, density: $0)
+                    }
+                    self.trailDensity = trail
                     self.blurredMain = nil
                     view?.setNeedsDisplay()
                 }
@@ -772,15 +731,16 @@ public final class MonitorVectorscopeMetalRenderer: NSObject, MTKViewDelegate {
             let drawable = view.currentDrawable,
             let command = queue.makeCommandBuffer()
         else { return }
-        if blurredMain == nil, let mainTexture {
-            blurredMain = Self.blurred(
-                mainTexture, device: device, command: command, pool: blurPool)
+        let main = lastDensity?.density
+        let nextMain = blurredMain ?? main.flatMap {
+            Self.blurred($0, device: device, command: command, pool: blurPool)
         }
-        if blurredTrail == nil, let trailTexture {
-            blurredTrail = Self.blurred(
-                trailTexture, device: device, command: command, pool: blurPool)
+        let nextTrail = blurredTrail ?? trailDensity.flatMap {
+            Self.blurred($0, device: device, command: command, pool: blurPool)
         }
         guard let encoder = command.makeRenderCommandEncoder(descriptor: descriptor) else { return }
+        blurredMain = nextMain
+        blurredTrail = nextTrail
         encoder.setRenderPipelineState(pipeline)
         let bounds = view.bounds.size
         let rect = MonitorScopeGeometry.vectorscopeSquare(in: bounds)
@@ -798,7 +758,9 @@ public final class MonitorVectorscopeMetalRenderer: NSObject, MTKViewDelegate {
         let gain = display.gain
         drawQuad(blurredTrail, opacity: Float(MonitorScopeTraceMetal.trailDecay) * gain)
         drawQuad(blurredMain, opacity: gain)
-        drawQuad(mainTexture, opacity: 0.35 * gain)
+        drawQuad(main?.texture, opacity: 0.35 * gain)
+        let leases = (main?.lease, trailDensity?.lease)
+        command.addCompletedHandler { _ in withExtendedLifetime(leases) {} }
         encoder.endEncoding()
         command.present(drawable)
         command.commit()
@@ -808,8 +770,9 @@ public final class MonitorVectorscopeMetalRenderer: NSObject, MTKViewDelegate {
     /// ``OpenCineMedia.VectorscopeRaster`` pixels the Canvas fallback draws.
     nonisolated private static func densityTexture(
         device: MTLDevice, points: [ScopePoint],
-        zoom: MonitorVectorscopeZoom, brightness: Int, pool: MonitorScopeTexturePool
-    ) -> MTLTexture? {
+        zoom: MonitorVectorscopeZoom, brightness: Int, pool: MonitorScopeTexturePool,
+        lease: MonitorScopeSlots.Lease
+    ) -> Density? {
         guard
             let pixels = OpenCineMedia.VectorscopeRaster.pixels(
                 from: points, gain: zoom.gain,
@@ -818,7 +781,7 @@ public final class MonitorVectorscopeMetalRenderer: NSObject, MTKViewDelegate {
         let n = OpenCineMedia.VectorscopeRaster.bins
         guard
             let texture = pool.texture(
-                device: device, width: n, height: n, pixelFormat: .rgba8Unorm)
+                for: lease, device: device, width: n, height: n, pixelFormat: .rgba8Unorm)
         else { return nil }
         pixels.withUnsafeBytes { raw in
             if let base = raw.baseAddress {
@@ -827,16 +790,17 @@ public final class MonitorVectorscopeMetalRenderer: NSObject, MTKViewDelegate {
                     withBytes: base, bytesPerRow: n * 4)
             }
         }
-        return texture
+        return Density(lease: lease, texture: texture)
     }
 
     nonisolated private static func blurred(
-        _ texture: MTLTexture, device: MTLDevice, command: MTLCommandBuffer,
+        _ density: Density, device: MTLDevice, command: MTLCommandBuffer,
         pool: MonitorScopeTexturePool
     ) -> MTLTexture? {
+        let texture = density.texture
         guard
             let output = pool.texture(
-                device: device, width: texture.width, height: texture.height,
+                for: density.lease, device: device, width: texture.width, height: texture.height,
                 pixelFormat: texture.pixelFormat)
         else { return nil }
         let blur = MPSImageGaussianBlur(device: device, sigma: 1.1)

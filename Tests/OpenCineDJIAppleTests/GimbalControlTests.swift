@@ -403,7 +403,7 @@ struct DJIAppleGimbalControlTests {
 
     /// OpenPocketCine#621: 49-byte attitude used to leave head tracking "waiting for gimbal",
     /// and once accepted a 9° look-down from native +174.4° went out as −176.6° (the long way).
-    @Test func compactAttitudeFeedsHeadTrackingAndKeepsNativePitchOnTheCalibrationSide() throws {
+    @Test func compactAttitudeKeepsPitchEncodingButCannotAuthorizeTracking() throws {
         let host = Host()
         host.attitude(nativeTenth: 1744, pitchTenth: 56, count: 48)
         #expect(host.gimbal.freshWaypoint == nil, "an unknown layout is not feedback")
@@ -412,20 +412,24 @@ struct DJIAppleGimbalControlTests {
         #expect(calibration.nativePitchDeg == 174.4 && calibration.pitchDeg == 5.6)
         var track = HeadTrackNative()
         #expect(track.center(pose: calibration) == .centered)
-        let token = try #require(host.gimbal.beginNativeHeadTrack())
-        for lookUp in [-9.0, 5, 0] {
+        #expect(host.gimbal.beginNativeHeadTrack() == nil)
+        #expect(!host.sentHeadTrackPrep)
+        var sent: [Int16?] = []
+        for lookUp in [-9.0, 5, 0, -9] {
+            if sent.count == 3 {
+                // Cross the wrap. Encoding still stays beside +174.4 degrees.
+                host.attitude(nativeTenth: -1783, pitchTenth: -21, count: 49)
+            }
             let targetLook = track.target(lookRightDeg: 0, lookUpDeg: lookUp)
             let target = try #require(targetLook)
-            #expect(host.gimbal.updateNativeHeadTrack(target: target, token: token))
+            let live = try #require(host.gimbal.freshWaypoint)
+            let frame = try #require(Commands.gimbalTimedTarget(
+                waypoint: target, live: live,
+                nativePitch: .continuous, duration: HeadTrackNative.commandDuration))
+            sent.append(GimbalStick.i16LE(frame.payload, at: 4))
         }
-        // The gimbal crossed the wrap and reports −178.3°; the next look-down stays beside +174.4°.
-        host.attitude(nativeTenth: -1783, pitchTenth: -21, count: 49)
-        let downAgainLook = track.target(lookRightDeg: 0, lookUpDeg: -9)
-        let downAgain = try #require(downAgainLook)
-        #expect(host.gimbal.updateNativeHeadTrack(target: downAgain, token: token))
-        let sent = host.link.nativeTargets.map { GimbalStick.i16LE($0.payload, at: 4) }
         #expect(sent == [1834, 1694, 1744, 1834])
-        #expect(host.link.endedTokens.isEmpty)
+        #expect(host.link.nativeTargets.isEmpty)
     }
 
     /// The reporter's real 49-byte frames (`Fixtures/dji-attitude-pocket3-49.tsv`), by pose.
@@ -457,13 +461,15 @@ struct DJIAppleGimbalControlTests {
         #expect(calibration.nativePitchDeg == -176.9 && calibration.pitchDeg == -0.7)
         var track = HeadTrackNative()
         #expect(track.center(pose: calibration) == .centered)
-        let token = try #require(host.gimbal.beginNativeHeadTrack())
+        #expect(host.gimbal.beginNativeHeadTrack() == nil)
         host.gimbal.ingest(host.frame(0x05, up), status: host.status)
         let upLook = track.target(lookRightDeg: 0, lookUpDeg: 10.7)
         let upTarget = try #require(upLook)
-        #expect(host.gimbal.updateNativeHeadTrack(target: upTarget, token: token))
-        #expect(host.link.nativeTargets.map { GimbalStick.i16LE($0.payload, at: 4) } == [-1876])
-        host.gimbal.endNativeHeadTrack(token: token)
+        let live = try #require(host.gimbal.freshWaypoint)
+        let encoded = try #require(Commands.gimbalTimedTarget(waypoint: upTarget, live: live,
+            nativePitch: .continuous, duration: HeadTrackNative.commandDuration))
+        #expect(GimbalStick.i16LE(encoded.payload, at: 4) == -1876)
+        #expect(host.gimbal.beginNativeHeadTrack() == nil && host.link.nativeTargets.isEmpty)
 
         let leveler = Host()
         leveler.gimbalDoubleTap = .level
@@ -489,20 +495,30 @@ struct DJIAppleGimbalControlTests {
         #expect(sent == [-1766, 1694, 1744])
     }
 
-    @Test func compactHeadTrackStopsWhenTheGimbalIsFarFromTheTarget() throws {
+    @Test func headTrackStopsWhenTheGimbalIsFarFromTheTarget() throws {
         let host = Host()
-        host.attitude(nativeTenth: 1744, pitchTenth: 56, count: 49)
+        host.attitude(nativeTenth: 1744, pitchTenth: 56, count: 50)
         let calibration = try #require(host.gimbal.freshWaypoint)
         var track = HeadTrackNative()
         #expect(track.center(pose: calibration) == .centered)
         let token = try #require(host.gimbal.beginNativeHeadTrack())
         // Implausible live feedback: native 0° while the target sits beside +174.4°.
-        host.attitude(nativeTenth: 0, pitchTenth: 56, count: 49)
+        host.attitude(nativeTenth: 0, pitchTenth: 56, count: 50)
         let targetLook = track.target(lookRightDeg: 0, lookUpDeg: -2)
         let target = try #require(targetLook)
         #expect(!host.gimbal.updateNativeHeadTrack(target: target, token: token))
         #expect(host.link.nativeTargets.isEmpty)
         #expect(host.link.endedTokens == [token])
+    }
+
+    @Test func headTrackRejectsALargePanInsideMechanicalReach() throws {
+        let host = Host()
+        host.attitude(nativeTenth: 1800, pitchTenth: 0, count: 50, yawTenth: 1000)
+        let token = try #require(host.gimbal.beginNativeHeadTrack())
+        var jump = try #require(host.gimbal.freshWaypoint)
+        jump.yawDeg = 225
+        #expect(!host.gimbal.updateNativeHeadTrack(target: jump, token: token))
+        #expect(host.link.nativeTargets.isEmpty && host.link.endedTokens == [token])
     }
 
     /// OpenPocketCine#638: in FPV every head tracking run jumped the gimbal 73 to 124 degrees on
@@ -562,7 +578,7 @@ struct DJIAppleGimbalControlTests {
         expect(.liveView, host)
         let compact = Host()
         compact.attitude(nativeTenth: 1744, pitchTenth: 56, count: 49)
-        expect(nil, compact)
+        expect(.unknownMode, compact)
     }
 
     /// A report of another length is never read as a position. The log line carries what a new
@@ -582,11 +598,16 @@ struct DJIAppleGimbalControlTests {
         let host = Host()
         host.attitude(modeByte: 0x46)
         host.gimbal.setMode(.follow)
+        let modeCommands = host.untrackedPayloads
         #expect(host.gimbal.phoneMotionRefusal == .modeUnconfirmed)
+        #expect(host.gimbal.beginNativeHeadTrack() == nil)
         host.attitude(modeByte: 0x46)
         #expect(host.gimbal.phoneMotionRefusal == .modeUnconfirmed && host.gimbal.beginPhoneTargets() == nil)
+        #expect(host.gimbal.beginNativeHeadTrack() == nil)
+        #expect(host.link.targetTokens.isEmpty && host.untrackedPayloads == modeCommands)
         host.attitude(modeByte: 0x86)
         #expect(host.gimbal.phoneMotionRefusal == nil && host.gimbal.beginPhoneTargets() != nil)
+        #expect(host.gimbal.beginNativeHeadTrack() != nil)
         // A camera that keeps FPV is named again after the app's choice expires.
         host.gimbal.setMode(.follow)
         host.wall += 3
@@ -689,15 +710,20 @@ struct DJIAppleGimbalControlTests {
             ])
     }
 
-    /// The 49-byte layout carries no known mode field, so the mode is the app's last choice.
-    @Test func compactAttitudeLogsTheModeAsTheAppsChoice() throws {
-        let host = Host()
-        host.attitude(nativeTenth: 1744, pitchTenth: 56, count: 49)
-        let live = try #require(host.gimbal.freshWaypoint)
-        let token = try #require(host.gimbal.beginNativeHeadTrack())
-        #expect(host.gimbal.updateNativeHeadTrack(target: live, token: token))
-        let line = try #require(host.log.first { $0.hasPrefix("head-track: target") })
-        #expect(line.hasSuffix("mode=Follow modeFrom=app layout=49 model=-"))
+    @Test func compactAndUnknownReportsRevokeAPreviouslyConfirmedRun() throws {
+        for count in [49, 48] {
+            let host = Host()
+            host.attitude(modeByte: 0x86)
+            let live = try #require(host.gimbal.freshWaypoint)
+            let token = try #require(host.gimbal.beginNativeHeadTrack())
+            host.attitude(nativeTenth: 1744, pitchTenth: 56, count: count)
+            host.gimbal.settle(host.paramReply(speed: .fast), status: host.status)
+            #expect(host.gimbal.headTrackStop?.reason == "modeUnconfirmed")
+            #expect(!host.gimbal.updateNativeHeadTrack(target: live, token: token))
+            #expect(host.link.endedTokens == [token])
+            #expect(host.gimbal.beginNativeHeadTrack() == nil && host.link.nativeTargets.isEmpty)
+            #expect(host.gimbal.phoneMotionDiagnostics.contains("modeFrom=app follow=0 attitude=\(count)"))
+        }
     }
 
     /// Head tracking diagnostics read the newest attitude push as hex and an angle dump; before

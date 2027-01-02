@@ -120,7 +120,7 @@ public struct GyroArmingMachine: Sendable {
     private var latest: GyroArmingInputs?
     private var writesInFlight: [GyroWritePurpose: WriteContext] = [:]
     private var connection = 0
-    private var restoreBlocked = false
+    private var failedRestores: Set<String> = []
     private var deferredSetup = false
 
     /// Creates a machine that resumes with the owed restores a host persisted.
@@ -138,7 +138,7 @@ public struct GyroArmingMachine: Sendable {
         let cameraID = inputs.camera?.id
         if previousCameraID != cameraID {
             connection += 1
-            restoreBlocked = false
+            failedRestores.removeAll()
             writesInFlight.removeAll()
             stabilizationWarning = false
             if isArmed {
@@ -180,7 +180,6 @@ public struct GyroArmingMachine: Sendable {
             }
             pendingRestores[index] = GyroPendingRestore(
                 cameraID: camera.id, saved: mergedSaved, applied: mergedApplied)
-            applied = mergedApplied
         } else {
             pendingRestores.append(
                 GyroPendingRestore(cameraID: camera.id, saved: saved, applied: applied))
@@ -224,16 +223,11 @@ public struct GyroArmingMachine: Sendable {
                 // The camera now holds the restored values; the session that may start below
                 // offers the stabilization step from them, not from the pre-restore reading.
                 inputs.stabilization = Self.applying(context.applied, to: inputs.stabilization)
-                if let index = pendingRestores.firstIndex(where: {
-                    $0.cameraID == context.cameraID
-                }) {
-                    pendingRestores.remove(at: index)
-                }
-                effects.append(.persistPendingRestores(pendingRestores))
+                retire(Set(context.applied.keys), for: context.cameraID, into: &effects)
             } else {
                 effects.append(.notice(.restoreFailed))
                 if inputs.camera?.id == context.cameraID {
-                    restoreBlocked = true
+                    failedRestores.formUnion(context.applied.keys)
                 }
             }
         }
@@ -279,20 +273,33 @@ public struct GyroArmingMachine: Sendable {
         guard let cameraID = inputs.camera?.id else { return }
         let index = inputs.camera?.automaticRestoreEligible == true
             ? pendingRestores.firstIndex(where: { $0.cameraID == cameraID }) : nil
-        if !restoreBlocked, let index {
-            guard let stabilization = inputs.stabilization, inputs.recording != true else {
-                return
+        if let index {
+            let pending = pendingRestores[index]
+            var overrides = Set<String>()
+            var values: [String: String] = [:]
+            var awaitingReading = false
+            for (key, applied) in pending.applied {
+                guard let current = inputs.stabilization?.values[key] else {
+                    if !failedRestores.contains(key) { awaitingReading = true }
+                    continue
+                }
+                if current != applied {
+                    overrides.insert(key)
+                } else if !failedRestores.contains(key) {
+                    values[key] = pending.saved[key]
+                }
             }
-            let values = restoreValues(pendingRestores[index], current: stabilization)
-            if values.isEmpty {
-                pendingRestores.remove(at: index)
-                effects.append(.persistPendingRestores(pendingRestores))
-            } else {
+            // Persist observed overrides even if the remaining write fails or the link drops.
+            retire(overrides, for: cameraID, into: &effects)
+            if !values.isEmpty {
+                guard inputs.recording != true else { return }
                 writesInFlight[.restore] = WriteContext(
                     cameraID: cameraID, connection: connection, applied: values)
                 effects.append(.writeStabilization(values, purpose: .restore))
                 return
             }
+            // As with a wholly missing snapshot, finish reconnect recovery before rearming.
+            if awaitingReading { return }
         }
         if eligible {
             effects.append(contentsOf: startSession(inputs))
@@ -324,14 +331,19 @@ public struct GyroArmingMachine: Sendable {
         return steps
     }
 
-    private func restoreValues(
-        _ pending: GyroPendingRestore, current: GyroStabilizationState
-    ) -> [String: String] {
-        var values: [String: String] = [:]
-        for (key, applied) in pending.applied {
-            guard current.values[key] == applied, let saved = pending.saved[key] else { continue }
-            values[key] = saved
+    private mutating func retire(
+        _ keys: Set<String>, for cameraID: String, into effects: inout [GyroArmingEffect]
+    ) {
+        guard !keys.isEmpty, let index = pendingRestores.firstIndex(where: { $0.cameraID == cameraID })
+        else { return }
+        let pending = pendingRestores[index]
+        let saved = pending.saved.filter { !keys.contains($0.key) }
+        if saved.isEmpty {
+            pendingRestores.remove(at: index)
+        } else {
+            pendingRestores[index] = GyroPendingRestore(cameraID: cameraID, saved: saved,
+                applied: pending.applied.filter { !keys.contains($0.key) })
         }
-        return values
+        effects.append(.persistPendingRestores(pendingRestores))
     }
 }
