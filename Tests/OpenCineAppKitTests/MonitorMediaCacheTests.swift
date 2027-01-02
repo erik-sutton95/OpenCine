@@ -190,6 +190,32 @@ import Testing
         #expect(directory.existing("files/take.mov") == nil)
         #expect(await directory.totalByteCount() == 0)
     }
+    @Test func aShortDiskWriteCannotReplaceAnExistingOriginal() async throws {
+        let (parent, directory) = directory()
+        defer { try? FileManager.default.removeItem(at: parent) }
+        try directory.write(Data([7, 8]), at: "take.mov")
+        let writer = try directory.beginWrite(at: "take.mov") { handle, bytes in
+            try handle.write(contentsOf: bytes.prefix(1))
+        }
+        try await writer.write(Data([1, 2]))
+        #expect(throws: MonitorMediaCacheError.invalidReceipt) {
+            try writer.commit(.init(byteCount: 2, expectedByteCount: 2))
+        }
+        writer.abort()
+        #expect(try directory.read("take.mov") == Data([7, 8]))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.root.path) == ["take.mov"])
+    }
+
+    @Test func failedPromotionPreservesAnOccupiedDirectory() async throws {
+        let (parent, directory) = directory()
+        defer { try? FileManager.default.removeItem(at: parent) }
+        try directory.write(Data([7]), at: "files/take.mov")
+        let writer = try directory.beginWrite(at: "files")
+        try await writer.write(Data([8]))
+        #expect(throws: (any Error).self) { try writer.commit(.init(byteCount: 1)) }
+        writer.abort()
+        #expect(try directory.read("files/take.mov") == Data([7]))
+    }
     @Test func explicitAddressCannotEscapeTheOwnedRoot() throws {
         let (parent, directory) = directory(); defer { try? FileManager.default.removeItem(at: parent) }
         for address in ["../other", "/other", "files/../other", "files\\other", ""] {

@@ -592,6 +592,24 @@ private actor HostIOBorrowedSink: MediaByteSink {
         }
         #expect(!accepted && !FileManager.default.fileExists(atPath: root.appendingPathComponent("files/a").path))
     }
+    @Test func shortSDKFileKeepsThePreviousDownloadAndCleansBothStages() async throws {
+        let clock = HostIOSleep(), (root, model) = library(clock)
+        defer { model.close(); clock.gate.release(); try? FileManager.default.removeItem(at: root) }
+        let folder = root.appendingPathComponent("files")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let original = folder.appendingPathComponent("a")
+        try Data([7, 8]).write(to: original)
+        await #expect(throws: MonitorMediaCacheError.invalidReceipt) {
+            try await model.cacheHostStagedFile(authority(model), purpose: .download,
+                at: "files/a", expectedByteCount: 2) { staging in
+                    try Data([1]).write(to: staging)
+                    #expect(try Data(contentsOf: original) == Data([7, 8]))
+                }
+        }
+        #expect(try Data(contentsOf: original) == Data([7, 8]))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["a"])
+    }
+
     @Test func fallbackUsesFreshWriterAndRejectsLateAttemptSink() async throws {
         let clock = HostIOSleep(), (root, model) = library(clock)
         defer { model.close(); clock.gate.release(); try? FileManager.default.removeItem(at: root) }
@@ -616,13 +634,14 @@ private actor HostIOBorrowedSink: MediaByteSink {
         var accepted: [Int] = []
         let plan = MediaTransferPlan(attempts: [
             { sink in try await sink.write(Data([1, 2])); throw HostIOAttemptError.failed },
+            { sink in try await sink.write(Data([3])); return .init(byteCount: 2, expectedByteCount: 2) },
             { sink in try await sink.write(Data([9])); return .init(byteCount: 1, expectedByteCount: 1) }
         ], retry: { _ in true }, accepted: { index, _ in accepted.append(index) })
         let receipt = try await model.transferHostFile(authority(model), into: sink, plan: plan, stagingRoot: stage)
         #expect(receipt == .init(byteCount: 1, expectedByteCount: 1))
         #expect(await sink.bytes == Data([9]))
         let remainingStagingFiles = try FileManager.default.contentsOfDirectory(atPath: stage.path)
-        #expect(accepted == [1] && remainingStagingFiles.isEmpty)
+        #expect(accepted == [2] && remainingStagingFiles.isEmpty)
         #expect(model.records.isEmpty && model.catalog.assets.isEmpty)
     }
     @Test func cancellationPreventsFallbackAndRemovesPartial() async throws {

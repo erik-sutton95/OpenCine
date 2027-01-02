@@ -131,5 +131,7 @@ import Testing
             from: peer)
         #expect(dispatched == 1)
         owner.stop()
+        #expect(!owner.commandGate.admits(current))
+        #expect(!owner.commandGate.admits(watcherID: "saved"))
     }
 }

@@ -228,12 +228,10 @@ public struct MonitorMediaCacheRemoval: Equatable, Sendable {
     public func url(_ address: String) throws -> URL {
         let pieces = address.split(separator: "/", omittingEmptySubsequences: false)
         guard !pieces.isEmpty, pieces.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
-            !address.contains("\\")
+            !address.contains("\\"), !address.utf8.contains(0)
         else { throw MonitorMediaCacheError.invalidAddress }
         return root.appendingPathComponent(address)
     }
-    /// Remove only the staging resource supplied by the captured library operation.
-    func removeStagingFile(at location: URL) throws { try manager.removeItem(at: location) }
     public func read(_ address: String) throws -> Data { try Data(contentsOf: url(address)) }
     public func write(_ data: Data, at address: String) throws {
         let destination = try url(address)
@@ -242,20 +240,17 @@ public struct MonitorMediaCacheRemoval: Equatable, Sendable {
         try writes.withLock {
             try manager.createDirectory(
                 at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-            if let previous = writes.current.removeValue(forKey: destination.path),
-                let resource = writes.resources.removeValue(forKey: previous)
-            {
-                retired = resource
-                try? manager.removeItem(at: resource.temporary)
-            }
-            try data.write(to: destination, options: .atomic)
+            let stage = StagedMediaFile(in: destination.deletingLastPathComponent())
+            defer { stage.discard() }
+            try stage.write(data)
+            retired = writes.supersede(destination)
+            // Catalog codecs may deliberately persist an empty index.
+            try stage.commit(to: destination, byteCount: UInt64(data.count))
         }
     }
     public func existing(_ address: String) -> URL? {
         guard let destination = try? url(address),
-            let info = try? manager.attributesOfItem(atPath: destination.path),
-            info[.type] as? FileAttributeType == .typeRegular,
-            (info[.size] as? NSNumber)?.uint64Value ?? 0 > 0
+            let size = StagedMediaFile.byteCount(at: destination, manager: manager), size > 0
         else { return nil }
         return destination
     }
@@ -278,24 +273,14 @@ public struct MonitorMediaCacheRemoval: Equatable, Sendable {
             try manager.createDirectory(
                 at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             let id = UUID()
-            let temporary = destination.deletingLastPathComponent().appendingPathComponent(
-                id.uuidString + ".part")
-            guard manager.createFile(atPath: temporary.path, contents: nil) else {
-                throw MonitorMediaCacheError.empty
-            }
-            let handle = try FileHandle(forWritingTo: temporary)
-            if let previous = writes.current[destination.path],
-                let resource = writes.resources.removeValue(forKey: previous)
-            {
-                retired = resource
-                try? manager.removeItem(at: resource.temporary)
-            }
-            let resource = MediaCacheWrites.Resource(handle: handle, temporary: temporary)
+            let stage = StagedMediaFile(in: destination.deletingLastPathComponent())
+            let resource = try MediaCacheWrites.Resource(stage: stage)
+            retired = writes.supersede(destination)
             writes.current[destination.path] = id
             writes.resources[id] = resource
             return MonitorMediaCacheWrite(
                 id: id, generation: writes.generation, destination: destination,
-                resource: resource, writes: writes, manager: manager,
+                resource: resource, writes: writes,
                 writeOperation: writeOperation)
         }
     }
@@ -306,7 +291,7 @@ public struct MonitorMediaCacheRemoval: Equatable, Sendable {
             writes.generation &+= 1
             writes.current.removeAll()
             let resources = Array(writes.resources.values)
-            for resource in resources { try? manager.removeItem(at: resource.temporary) }
+            for resource in resources { resource.stage.discard() }
             writes.resources.removeAll()
             return resources
         }
@@ -326,9 +311,7 @@ public struct MonitorMediaCacheRemoval: Equatable, Sendable {
             retired = Array(writes.resources.values)
             writes.resources.removeAll()
             // A preserved parent must not carry an active old handle into the new root.
-            for resource in retired where manager.fileExists(atPath: resource.temporary.path) {
-                try manager.removeItem(at: resource.temporary)
-            }
+            for resource in retired { try resource.stage.removeIfPresent() }
             if MonitorMediaCacheNamespaces.isDirectory(root, manager: manager) {
                 let suffix = root.lastPathComponent + "-" + UUID().uuidString
                 let retired = root.deletingLastPathComponent().appendingPathComponent(
@@ -628,14 +611,15 @@ private struct MediaCacheFileAccess: @unchecked Sendable {
 private final class MediaCacheWrites: @unchecked Sendable {
     final class Resource: @unchecked Sendable {
         let handle: FileHandle
-        let temporary: URL
+        let stage: StagedMediaFile
         private let io = NSLock()
         private let closing = NSLock()
         private var closeRequested = false
         // Accessed only while io is owned, including the deferred close.
         private var closed = false
-        init(handle: FileHandle, temporary: URL) {
-            self.handle = handle; self.temporary = temporary
+        init(stage: StagedMediaFile) throws {
+            self.stage = stage
+            handle = try stage.openWriter()
         }
         func withIO<T>(_ body: () throws -> T) rethrows -> T {
             io.lock()
@@ -674,6 +658,14 @@ private final class MediaCacheWrites: @unchecked Sendable {
     var generation: UInt64 = 0
     var current: [String: UUID] = [:]
     var resources: [UUID: Resource] = [:]
+
+    /// Called under the directory lock. Slow handle closure stays outside the lock.
+    func supersede(_ destination: URL) -> Resource? {
+        guard let id = current.removeValue(forKey: destination.path),
+            let previous = resources.removeValue(forKey: id) else { return nil }
+        previous.stage.discard()
+        return previous
+    }
     func withLock<T>(_ body: () throws -> T) rethrows -> T {
         lock.lock()
         defer { lock.unlock() }
@@ -687,13 +679,13 @@ public final class MonitorMediaCacheWrite: MediaByteSink, @unchecked Sendable {
     private let id: UUID, generation: UInt64
     private let destination: URL
     private let resource: MediaCacheWrites.Resource
-    private let writes: MediaCacheWrites, manager: FileManager
+    private let writes: MediaCacheWrites
     private let writeOperation: @Sendable (FileHandle, Data) throws -> Void
     private var bytes: UInt64 = 0
     private var finished = false
     fileprivate init(
         id: UUID, generation: UInt64, destination: URL, resource: MediaCacheWrites.Resource,
-        writes: MediaCacheWrites, manager: FileManager,
+        writes: MediaCacheWrites,
         writeOperation: @escaping @Sendable (FileHandle, Data) throws -> Void
     ) {
         self.id = id
@@ -701,7 +693,6 @@ public final class MonitorMediaCacheWrite: MediaByteSink, @unchecked Sendable {
         self.destination = destination
         self.resource = resource
         self.writes = writes
-        self.manager = manager
         self.writeOperation = writeOperation
     }
     private func check() throws {
@@ -724,17 +715,16 @@ public final class MonitorMediaCacheWrite: MediaByteSink, @unchecked Sendable {
         return try resource.withIO {
             try writes.withLock { try check() }
             guard bytes > 0 else { throw MonitorMediaCacheError.empty }
-            guard bytes == receipt.byteCount,
-                MonitorMediaOriginalEligibility.exactSize.accepts(bytes: bytes, expected: receipt.expectedByteCount)
-            else { throw MonitorMediaCacheError.invalidReceipt }
+            guard receipt.confirms(bytes) else { throw MonitorMediaCacheError.invalidReceipt }
             try resource.close()
             return try writes.withLock {
                 // Close may have blocked while retirement invalidated this lease.
                 try check()
-                if manager.fileExists(atPath: destination.path) {
-                    try manager.removeItem(at: destination)
+                do {
+                    try resource.stage.commit(to: destination, byteCount: bytes)
+                } catch is StagedMediaFile.InvalidContents {
+                    throw MonitorMediaCacheError.invalidReceipt
                 }
-                try manager.moveItem(at: resource.temporary, to: destination)
                 finished = true
                 writes.current[destination.path] = nil
                 writes.resources[id] = nil
@@ -749,7 +739,7 @@ public final class MonitorMediaCacheWrite: MediaByteSink, @unchecked Sendable {
             let owned = writes.resources.removeValue(forKey: id)
             // Clear/supersession already removed this registration. Never use its old
             // URL after the live root may have been replaced by a successor.
-            if let owned { try? manager.removeItem(at: owned.temporary) }
+            owned?.stage.discard()
             if writes.current[destination.path] == id { writes.current[destination.path] = nil }
             return owned
         }
@@ -841,55 +831,25 @@ struct MonitorMediaCatalogAuthority: Equatable, Sendable {
         }
     }
     public func entry(_ record: MonitorMediaRecord<Payload>) -> MonitorMediaCacheEntry {
-        var original: URL?
-        var proxy: URL?
-        for representation in record.asset.representations {
-            guard let address = record.address.representations[representation.id] else { continue }
-            let candidates = [address] + (record.address.readAlternatives[representation.id] ?? [])
-            guard
-                let location = candidates.lazy.compactMap({ self.directory.existing($0) }).first(
-                    where: {
-                        representation.role != .original
-                            || eligibility.accepts(
-                                bytes: ((try? directory.manager.attributesOfItem(atPath: $0.path)[
-                                    .size]) as? NSNumber)?.uint64Value ?? 0,
-                                expected: representation.byteCount)
-                    })
-            else { continue }
-            if representation.role == .original {
-                if eligibility.accepts(
-                    bytes: ((try? directory.manager.attributesOfItem(atPath: location.path)[.size])
-                        as? NSNumber)?.uint64Value ?? 0,
-                    expected: representation.byteCount)
-                {
-                    original = location
-                }
-            } else if proxy == nil {
-                proxy = location
-            }
-        }
-        return .init(
-            originalURL: original, proxyURL: proxy,
-            thumbnailURL: record.address.thumbnail.flatMap { directory.existing($0) })
+        recordPlan(record).read(manager: directory.manager, eligibility: eligibility, checkCancellation: {})
     }
+
+    private func recordPlan(_ record: MonitorMediaRecord<Payload>) -> MediaCacheRecordReadPlan {
+        MediaCacheRecordReadPlan(
+            id: record.asset.id,
+            thumbnail: record.address.thumbnail.flatMap { try? directory.url($0) },
+            representations: record.asset.representations.compactMap { representation in
+                guard let canonical = record.address.representations[representation.id] else { return nil }
+                let addresses = [canonical] + (record.address.readAlternatives[representation.id] ?? [])
+                return MediaCacheRepresentationReadPlan(
+                    role: representation.role, expected: representation.byteCount,
+                    locations: addresses.compactMap { try? directory.url($0) })
+            })
+    }
+
     /// Captures only immutable paths/size policy on MainActor; read performs actual IO off-main.
     public func readPlan(_ records: [MonitorMediaRecord<Payload>]) -> MonitorMediaCacheReadPlan {
-        let entries = records.map { record in
-            MediaCacheRecordReadPlan(
-                id: record.asset.id,
-                thumbnail: record.address.thumbnail.flatMap { try? directory.url($0) },
-                representations: record.asset.representations.map { representation in
-                    let canonical = record.address.representations[representation.id]
-                    let addresses =
-                        canonical.map {
-                            [$0] + (record.address.readAlternatives[representation.id] ?? [])
-                        } ?? []
-                    return MediaCacheRepresentationReadPlan(
-                        role: representation.role,
-                        expected: representation.byteCount,
-                        locations: addresses.compactMap { try? directory.url($0) })
-                })
-        }
+        let entries = records.map { recordPlan($0) }
         return MonitorMediaCacheReadPlan(
             id: UUID(), generation: directory.generation,
             records: entries, access: .init(manager: directory.manager), eligibility: eligibility)
@@ -932,6 +892,30 @@ private struct MediaCacheRecordReadPlan: Sendable {
     let id: MediaAssetID
     let thumbnail: URL?
     let representations: [MediaCacheRepresentationReadPlan]
+
+    /// The immediate lookup and background scan must choose the same first eligible file.
+    func read(manager: FileManager, eligibility: MonitorMediaOriginalEligibility,
+        checkCancellation: () throws -> Void) rethrows -> MonitorMediaCacheEntry {
+        var original: URL?
+        var proxy: URL?
+        for representation in representations {
+            for location in representation.locations {
+                try checkCancellation()
+                guard let size = StagedMediaFile.byteCount(at: location, manager: manager), size > 0 else { continue }
+                if representation.role == .original {
+                    guard eligibility.accepts(bytes: size, expected: representation.expected) else { continue }
+                    original = location
+                } else if proxy == nil {
+                    proxy = location
+                }
+                break
+            }
+        }
+        let preview = thumbnail.flatMap { url in
+            (StagedMediaFile.byteCount(at: url, manager: manager) ?? 0) > 0 ? url : nil
+        }
+        return .init(originalURL: original, proxyURL: proxy, thumbnailURL: preview)
+    }
 }
 
 /// Immutable facts, no live catalog/codec/actor access in the filesystem worker.
@@ -949,36 +933,11 @@ public struct MonitorMediaCacheReadPlan: Sendable {
         let access = access
         let eligibility = eligibility
         let worker = Task.detached(priority: .utility) {
-            func existing(_ location: URL) -> UInt64? {
-                guard let facts = try? access.manager.attributesOfItem(atPath: location.path),
-                    facts[.type] as? FileAttributeType == .typeRegular,
-                    let size = (facts[.size] as? NSNumber)?.uint64Value, size > 0
-                else { return nil }
-                return size
-            }
             var entries: [MediaAssetID: MonitorMediaCacheEntry] = [:]
             for record in records {
                 try Task.checkCancellation()
-                var original: URL?
-                var proxy: URL?
-                for representation in record.representations {
-                    for location in representation.locations {
-                        try Task.checkCancellation()
-                        guard let size = existing(location) else { continue }
-                        if representation.role == .original {
-                            if eligibility.accepts(bytes: size, expected: representation.expected) {
-                                original = location
-                                break
-                            }
-                        } else if proxy == nil {
-                            proxy = location
-                            break
-                        }
-                    }
-                }
-                let thumbnail = record.thumbnail.flatMap { existing($0) == nil ? nil : $0 }
-                entries[record.id] = .init(
-                    originalURL: original, proxyURL: proxy, thumbnailURL: thumbnail)
+                entries[record.id] = try record.read(
+                    manager: access.manager, eligibility: eligibility, checkCancellation: Task.checkCancellation)
             }
             try Task.checkCancellation()
             return MonitorMediaCacheSnapshot(planID: id, generation: generation, entries: entries)

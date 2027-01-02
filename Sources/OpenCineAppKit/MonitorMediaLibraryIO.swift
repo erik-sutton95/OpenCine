@@ -46,18 +46,25 @@ public enum MonitorMediaLibraryIOPurpose: Hashable, Sendable {
     }
 }
 
-/// Bounded local file handoff for existing SDK staging ports. File reads run off the owner;
-/// cache/sink admission and cancellation remain with the captured transfer.
+/// SDK files and accepted player attempts must be regular, complete files before
+/// forwarding any bytes. Limit the copy to that length and reject changes at EOF.
 enum MonitorMediaLibraryFileCopy {
-    static func copy(_ source: URL, into sink: any MediaByteSink) async throws -> UInt64 {
+    static func copy(_ source: URL, expected: UInt64?, into sink: any MediaByteSink) async throws -> UInt64 {
         let worker = Task.detached {
+            guard let size = StagedMediaFile.byteCount(at: source),
+                MonitorMediaOriginalEligibility.exactSize.accepts(bytes: size, expected: expected)
+            else { throw MonitorMediaCacheError.invalidReceipt }
             let input = try FileHandle(forReadingFrom: source)
             defer { try? input.close() }
             var count: UInt64 = 0
             while true {
                 try Task.checkCancellation()
                 let bytes = try input.read(upToCount: 64 * 1024) ?? Data()
-                if bytes.isEmpty { return count }
+                if bytes.isEmpty {
+                    guard count == size else { throw MonitorMediaCacheError.invalidReceipt }
+                    return count
+                }
+                guard UInt64(bytes.count) <= size - count else { throw MonitorMediaCacheError.invalidReceipt }
                 try await sink.write(bytes)
                 count += UInt64(bytes.count)
             }

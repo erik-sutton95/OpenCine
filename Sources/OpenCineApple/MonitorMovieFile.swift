@@ -1,6 +1,7 @@
 #if canImport(AVFoundation) && !os(watchOS)
     import AVFoundation
     import Foundation
+    import os
 
     /// Inspects top-level movie atoms and the available payload of an incomplete movie.
     public enum MonitorMovieFile {
@@ -71,14 +72,67 @@
             return result
         }
 
+        // Opening movies, discovering audio codecs and reading compressed samples
+        // can wait on dispatch work. Suspend the caller so they cannot occupy every
+        // cooperative worker. Keep unrelated movies independent of a slow reader.
+        private static let ioQueue = DispatchQueue(
+            label: "opencine.media.movie-io", qos: .userInitiated, attributes: .concurrent)
+
+        private static func performBlockingIO<Value>(
+            _ operation: @escaping @Sendable () throws -> sending Value
+        ) async throws -> sending Value {
+            try Task.checkCancellation()
+            let result: Value = try await withCheckedThrowingContinuation { continuation in
+                ioQueue.async {
+                    continuation.resume(with: Result { try operation() })
+                }
+            }
+            try Task.checkCancellation()
+            return result
+        }
+
+        static func openAsset(_ url: URL, preciseTiming: Bool = false) async throws -> AVURLAsset {
+            try await performBlockingIO {
+                let options = preciseTiming ? [AVURLAssetPreferPreciseDurationAndTimingKey: true] : nil
+                return AVURLAsset(url: url, options: options)
+            }
+        }
+
+        static func openMutableMovie(_ url: URL) async throws -> sending AVMutableMovie {
+            try await performBlockingIO { AVMutableMovie(url: url, options: nil) }
+        }
+
+        // Both input creation and container compatibility checks consult audio
+        // services. The caller awaits setup before using its writer again.
+        static func addAudioInput(
+            to writer: AVAssetWriter, settings: [String: any Sendable]?, sourceFormatHint: CMFormatDescription? = nil
+        ) async throws -> AVAssetWriterInput {
+            let input = try await performBlockingIO {
+                AVAssetWriterInput(mediaType: .audio, outputSettings: settings, sourceFormatHint: sourceFormatHint)
+            }
+            input.expectsMediaDataInRealTime = false
+            nonisolated(unsafe) let setup = (writer: writer, input: input)
+            try await performBlockingIO {
+                guard setup.writer.canAdd(setup.input) else {
+                    throw MonitorMediaExporter.ExportError.sessionSetupFailed
+                }
+                setup.writer.add(setup.input)
+            }
+            return input
+        }
+
+        private static let invalid = MonitorMediaExporter.ExportError.failed("export file is incomplete")
+
         /// Validate the audiovisual tracks independently. A full-length audio or
         /// timecode track can hide a shortened picture in the movie's duration.
         static func validate(_ url: URL, matching sourceURL: URL? = nil) async throws {
-            let invalid = MonitorMediaExporter.ExportError.failed("export file is incomplete")
             guard inspect(url).complete else { throw invalid }
-            let options = [AVURLAssetPreferPreciseDurationAndTimingKey: true]
-            let output = AVURLAsset(url: url, options: options)
-            let source = sourceURL.map { AVURLAsset(url: $0, options: options) }
+            let output = try await openAsset(url, preciseTiming: true)
+            let source: AVURLAsset? = if let sourceURL {
+                try await openAsset(sourceURL, preciseTiming: true)
+            } else {
+                nil
+            }
             let duration = try await output.load(.duration)
             guard duration.isNumeric, duration > .zero, try await output.load(.isReadable) else { throw invalid }
             for type in [AVMediaType.video, .audio] {
@@ -97,8 +151,23 @@
                         guard expected.isNumeric, expected > .zero,
                             abs(range.duration.seconds - expected.seconds) <= tolerance else { throw invalid }
                     }
-                    // Probe the last second of compressed samples without decoding the
-                    // entire movie again. A readable header alone is insufficient.
+                    try await validateEnd(of: track, in: output, range: range)
+                }
+            }
+        }
+
+        // Probe the last second of compressed samples without decoding the
+        // entire movie again. A readable header alone is insufficient.
+        private static func validateEnd(
+            of track: AVAssetTrack, in output: AVURLAsset, range: CMTimeRange
+        ) async throws {
+            // This immutable track belongs to the local asset. Its caller awaits
+            // the probe, and the reader and output never leave the I/O queue.
+            nonisolated(unsafe) let track = track
+            let cancelled = OSAllocatedUnfairLock(initialState: false)
+            try await withTaskCancellationHandler {
+                try await performBlockingIO {
+                    guard !cancelled.withLock({ $0 }) else { throw CancellationError() }
                     let reader = try AVAssetReader(asset: output)
                     let samples = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
                     guard reader.canAdd(samples) else { throw invalid }
@@ -111,7 +180,7 @@
                     // and trim, taking the maximum for reordered video frames.
                     var lastEnd: CMTime?
                     while let sample = samples.copyNextSampleBuffer() {
-                        try Task.checkCancellation()
+                        guard !cancelled.withLock({ $0 }) else { throw CancellationError() }
                         guard sample.totalSampleSize > 0 else { continue }
                         let end = sample.outputPresentationTimeStamp + sample.outputDuration
                         if end.isNumeric { lastEnd = max(lastEnd ?? end, end) }
@@ -120,6 +189,8 @@
                         (range.end - lastEnd).seconds <= 0.002
                     else { throw reader.error ?? invalid }
                 }
+            } onCancel: {
+                cancelled.withLock { $0 = true }
             }
         }
     }
