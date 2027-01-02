@@ -19,6 +19,7 @@ public enum DjiNativeWire {
     private final class RecoveryStore: @unchecked Sendable {
         let lock = NSLock()
         var boxes: [Int64: MultiviewRecovery] = [:]
+        var beforeAction: [Int64: FeedWatchdog] = [:]
         var next: Int64 = 1
     }
 
@@ -1185,6 +1186,7 @@ public enum DjiNativeWire {
         let store = recoveryStore
         store.lock.lock()
         store.boxes.removeValue(forKey: handle)
+        store.beforeAction.removeValue(forKey: handle)
         store.lock.unlock()
     }
 
@@ -1199,14 +1201,27 @@ public enum DjiNativeWire {
         defer { store.lock.unlock() }
         if op == "reset" {
             store.boxes[handle] = MultiviewRecovery()
+            store.beforeAction.removeValue(forKey: handle)
             return ""
         }
         guard var recovery = store.boxes[handle] else { return "" }
         defer { store.boxes[handle] = recovery }
         switch op {
-        case "action": return actionName(recovery.action(feedWatchdogSnapshot(snapshotJSON)))
-        case "beginRejoin": return recovery.beginRejoin() ? "true" : "false"
+        case "action":
+            let previous = recovery.watchdog
+            let action = actionName(recovery.action(feedWatchdogSnapshot(snapshotJSON)))
+            store.beforeAction[handle] = action == "none" ? nil : previous
+            return action
+        case "rollbackLastAction":
+            if let previous = store.beforeAction.removeValue(forKey: handle) {
+                recovery.watchdog = previous
+            }
+            return ""
+        case "beginRejoin":
+            store.beforeAction.removeValue(forKey: handle)
+            return recovery.beginRejoin() ? "true" : "false"
         case "fail":
+            store.beforeAction.removeValue(forKey: handle)
             recovery.fail()
             return ""
         case "failed": return recovery.failed ? "true" : "false"

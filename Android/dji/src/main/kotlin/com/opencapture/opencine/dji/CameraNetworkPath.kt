@@ -11,6 +11,8 @@ import java.net.Socket
  * Multiview shared Wi-Fi. iOS `DatalinkDriver.pathReady` / `cameraParameters`.
  */
 interface CameraNetworkPath {
+    /** Stable paths, including a locally hosted hotspot, have one lifetime. */
+    val networkGeneration: Long? get() = 0L
     fun bindSocket(socket: DatagramSocket)
     fun bindSocket(socket: Socket)
     fun isProcessBound(): Boolean
@@ -48,8 +50,10 @@ object DjiCameraAp {
 fun CameraApJoiner.asNetworkPath(): CameraNetworkPath {
     val joiner = this
     return object : CameraNetworkPath {
-        override fun bindSocket(socket: DatagramSocket) = joiner.bindSocket(socket)
-        override fun bindSocket(socket: Socket) = joiner.bindSocket(socket)
+        override val networkGeneration get() = joiner.networkGeneration
+        // Process binding is insufficient proof that an individual socket was bound.
+        override fun bindSocket(socket: DatagramSocket) = checkNotNull(joiner.network()).bindSocket(socket)
+        override fun bindSocket(socket: Socket) = checkNotNull(joiner.network()).bindSocket(socket)
         override fun isProcessBound(): Boolean = joiner.isProcessBound()
         override fun cameraLocalIPv4(): String? = joiner.cameraLocalIPv4()
     }

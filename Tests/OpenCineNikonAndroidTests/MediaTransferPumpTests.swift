@@ -9,6 +9,26 @@ import Testing
 @testable import OpenCineNikonAndroid
 
 struct MediaTransferPumpTests {
+    @Test func callbackFailurePreservesTheLastDurableOffset() throws {
+        for started in [false, true] {
+            var cursor = try PTPObjectTransferCursor(
+                objectHandle: 1, totalBytes: 16, resumeOffset: 4, chunkSize: 4, supportsExtendedReads: false)
+            var offsets: [UInt64] = []
+            #expect(throws: PTPIPClientSessionError.self) {
+                try PTPIPClientSession.transferChunks(
+                    cursor: &cursor, stopped: { false },
+                    read: { request in
+                        offsets.append(request.offset)
+                        return Data(repeating: 1, count: Int(request.byteCount))
+                    },
+                    onStarted: { _ in started },
+                    onChunk: { offset, _ in offset == 4 })
+            }
+            #expect(offsets == (started ? [4, 8] : []))
+            #expect(cursor.offset == (started ? 8 : 4))
+        }
+    }
+
     private func connect(to server: FakeZRServer) throws -> PTPIPClientSession {
         try PTPIPClientSession.connect(
             host: "127.0.0.1", port: server.port, timeoutMilliseconds: 2_000)

@@ -56,6 +56,13 @@ object OpcVulkan {
 
     @JvmStatic external fun nativeSubmit(handle: Long, buffer: HardwareBuffer): Boolean
 
+    // Camera submission flags. Imported buffers stay owned even after a present/readback error.
+    const val PREVIOUS_RETIRED = 1
+    const val CAMERA_IMPORTED = 2
+    const val CAMERA_PRESENTED = 4
+    @JvmStatic external fun nativeSubmitCameraBuffer(handle: Long, buffer: HardwareBuffer): Int
+    @JvmStatic external fun nativeRetireCameraBuffer(handle: Long): Boolean
+
     /** Re-present last imported frame with current slots (drag/resize, no new HEVC). */
     @JvmStatic external fun nativeRedraw(handle: Long): Boolean
 

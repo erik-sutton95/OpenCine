@@ -92,51 +92,68 @@ object LiveVideo {
 
     private fun detectHeaders(headers: List<Byte>): LiveVideoCodec? = headers.firstNotNullOfOrNull(::codecOfNal)
 
-    /** Parameter sets or a random-access picture under [codec]. */
-    fun accessUnitCarriesKeyframe(annexB: ByteArray, codec: LiveVideoCodec): Boolean =
-        Hevc.nalHeaders(annexB).any { isKeyframe(it, codec) }
+    /** Only the codec detected from parameter sets can change the stream's codec. */
+    class Facts internal constructor(
+        val detectedCodec: LiveVideoCodec?,
+        val parameterSets: ByteArray?,
+        val hasPicture: Boolean,
+        val randomAccess: Boolean,
+        val nalTypes: String,
+    )
 
-    // The three below replace the app's `SwiftCore.hevcCsd`, `hevcNalTypes` and `hevcIsKeyframe`
-    // JNI calls. Each reads the codec from the unit itself, HEVC when it carries no parameter set.
-    // Fixtures/live-video-nal-vectors.tsv pins them to the Swift answers.
-
-    /** Parameter sets or a random-access picture, typed by the unit's own codec. */
-    fun accessUnitCarriesKeyframe(annexB: ByteArray): Boolean =
-        accessUnitCarriesKeyframe(annexB, detect(annexB) ?: LiveVideoCodec.HEVC)
-
-    /**
-     * The unit's parameter-set NALs (HEVC VPS/SPS/PPS, or AVC SPS/PPS), each behind a 4-byte
-     * start code, in stream order; null when it carries none.
+    /** Scan Annex-B once, then interpret all NALs under one codec. A standalone slice
+     * can supply a diagnostic type before configuration, but must never latch a codec.
      */
-    fun parameterSetAnnexB(annexB: ByteArray): ByteArray? {
+    fun classify(annexB: ByteArray, streamCodec: LiveVideoCodec?): Facts {
         val ranges = Hevc.nalRanges(annexB)
-        val avc = detectHeaders(ranges.map { annexB[it.first] }) == LiveVideoCodec.AVC
-        val out = ByteArrayOutputStream()
+        val detected = ranges.firstNotNullOfOrNull { codecOfNal(annexB[it.first]) }
+        val codec = detected ?: streamCodec ?: sliceCodec(annexB, ranges)
+        val sets = detected?.let { ByteArrayOutputStream() }
+        val types = sortedSetOf<Int>()
+        var picture = false
+        var random = false
         for (range in ranges) {
             val first = annexB[range.first]
-            val keep =
-                if (avc) Avc.nalType(first).let { it == Avc.SPS || it == Avc.PPS }
-                else Hevc.nalType(first).let { it == Hevc.VPS || it == Hevc.SPS || it == Hevc.PPS }
-            if (keep) {
-                out.write(START_CODE)
-                out.write(annexB, range.first, range.last - range.first + 1)
+            if (sets != null && codecOfNal(first) == codec) {
+                sets.write(START_CODE)
+                sets.write(annexB, range.first, range.last - range.first + 1)
+            }
+            if (codec == LiveVideoCodec.AVC) {
+                val type = Avc.nalType(first)
+                types.add(type)
+                if (type in 1..5) picture = true
+                if (type == Avc.IDR) random = true
+            } else {
+                val type = Hevc.nalType(first)
+                types.add(type)
+                if (type in 0..31) picture = true
+                if (Hevc.isIrap(type)) random = true
             }
         }
-        return if (out.size() == 0) null else out.toByteArray()
+        return Facts(detected, sets?.toByteArray(), picture, random, types.joinToString(","))
     }
 
-    /** Distinct NAL types in ascending order, comma separated (`"1,32,33"`). */
-    fun nalTypeSummary(annexB: ByteArray): String {
-        val headers = Hevc.nalHeaders(annexB)
-        val avc = detectHeaders(headers) == LiveVideoCodec.AVC
-        return headers.map { if (avc) Avc.nalType(it) else Hevc.nalType(it) }.toSortedSet().joinToString(",")
-    }
-
-    private fun isKeyframe(header: Byte, codec: LiveVideoCodec): Boolean =
-        when (codec) {
-            LiveVideoCodec.AVC -> Avc.isKeyframeNal(Avc.nalType(header))
-            LiveVideoCodec.HEVC -> Hevc.isKeyframeNal(Hevc.nalType(header))
+    private fun sliceCodec(annexB: ByteArray, ranges: List<IntRange>): LiveVideoCodec {
+        for (range in ranges) {
+            // AVC non-IDR and IDR headers that collide with single-layer HEVC.
+            when (annexB[range.first].toInt()) {
+                0x01, 0x21, 0x41, 0x61, 0x25, 0x45, 0x65 -> return LiveVideoCodec.AVC
+            }
         }
+        return LiveVideoCodec.HEVC
+    }
+
+    /** Configuration alone cannot start a GOP. */
+    fun accessUnitCarriesKeyframe(annexB: ByteArray, codec: LiveVideoCodec): Boolean =
+        Hevc.nalHeaders(annexB).any {
+            if (codec == LiveVideoCodec.AVC) Avc.nalType(it) == Avc.IDR else Hevc.isIrap(Hevc.nalType(it))
+        }
+
+    fun accessUnitCarriesKeyframe(annexB: ByteArray): Boolean = classify(annexB, null).randomAccess
+
+    fun parameterSetAnnexB(annexB: ByteArray): ByteArray? = classify(annexB, null).parameterSets
+
+    fun nalTypeSummary(annexB: ByteArray): String = classify(annexB, null).nalTypes
 
     private val START_CODE = byteArrayOf(0, 0, 0, 1)
 }

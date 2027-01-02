@@ -282,6 +282,11 @@ class DatalinkDriver(
     )
     /** One hop at a time; admission already caps pending AUs. Unbounded execute would replay a GOP. */
     private val decodeExecutor = Executors.newSingleThreadExecutor { Thread(it, "opc.hevc") }
+    private val udpBinding = DatalinkNetworkBinding { joiner.networkGeneration }
+    private val tcpBinding = DatalinkNetworkBinding { joiner.networkGeneration }
+    internal val onCurrentNetwork: Boolean get() = udpBinding.isCurrent
+    // A replacement may bind during an older repair whose owner can no longer enable it.
+    internal val enabledOnCurrentNetwork: Boolean get() = onCurrentNetwork && lastEnableSentElapsed.get() > 0
     private var socket: DatagramSocket? = null
     private val pokeLock = Any()
     private var pokeSocket: Socket? = null
@@ -365,7 +370,7 @@ class DatalinkDriver(
     val lastAccessUnitAt: Long? get() = lastAccessUnitElapsed.get().takeIf { it > 0 }
     val lastRebuildAt: Long? get() = lastRebuildElapsed.get().takeIf { it > 0 }
     val isTcpPokeReady: Boolean get() = synchronized(pokeLock) {
-        pokeSocket?.let { it.isConnected && !it.isClosed } == true
+        tcpBinding.isCurrent && pokeSocket?.let { it.isConnected && !it.isClosed } == true
     }
     val isRebuilding: Boolean get() = rebuilding
     val needsRebuild: Boolean get() = socketHealth.needsRebuild
@@ -384,11 +389,12 @@ class DatalinkDriver(
         check(DjiNative.isAvailable) { "Swift core is not loaded" }
         check(!closed.get()) { "datalink closed" }
         commandOwner.replaceSource()
+        val network = joiner.networkGeneration ?: throw DatalinkHandshakeException("camera network unavailable")
         val lifetime = DatalinkOpenLoop(SystemClock::elapsedRealtime,
-            LiveViewEnablePolicy.handshakeOpenTimeoutMs(), closed::get)
-        onTxBlocking { discardUdp(keepPoke = true) }
+            LiveViewEnablePolicy.handshakeOpenTimeoutMs()) { closed.get() || network != joiner.networkGeneration }
+        onTxBlocking { discardUdp(keepPoke = tcpBinding.isCurrent) }
         lifetime.ensureActive()
-        if (tcpPoke) ensurePoke(lifetime)
+        if (tcpPoke) ensurePoke(lifetime, network)
         lifetime.ensureActive()
         liveViewEnabled = false
         loggedLeftoverGop.set(false)
@@ -413,7 +419,7 @@ class DatalinkDriver(
                 onTxBlocking {
                     lifetime.ensureActive()
                     resetHandshakeSession()
-                    startUdpReceiver()
+                    startUdpReceiver(network)
                 }
             }
             keepBind = false
@@ -426,7 +432,7 @@ class DatalinkDriver(
                 if (!LiveViewEnablePolicy.canSendHandshake(receiveArmed, connectionReady)) {
                     Log.i(
                         TAG,
-                        "datalink: handshake UDP not ready reader=$receiveArmed — will rebind",
+                        "datalink: handshake UDP not ready reader=$receiveArmed - will rebind",
                     )
                     break
                 }
@@ -478,7 +484,7 @@ class DatalinkDriver(
                 )
             ) {
                 LiveViewEnablePolicy.HandshakeTimeoutStep.KEEP_SOCKET -> {
-                    Log.i(TAG, "datalink: handshake miss inbound=$inbound — keep UDP, retry sends")
+                    Log.i(TAG, "datalink: handshake miss inbound=$inbound - keep UDP, retry sends")
                     keepBind = true
                     return@run false
                 }
@@ -490,7 +496,7 @@ class DatalinkDriver(
                     rebinds += 1
                     Log.i(
                         TAG,
-                        "datalink: handshake miss inbound=$inbound — SoftAP up, rebind UDP " +
+                        "datalink: handshake miss inbound=$inbound - SoftAP up, rebind UDP " +
                             "($rebinds/$HANDSHAKE_REBIND_LIMIT)",
                     )
                     onTxBlocking { discardUdp(keepPoke = true) }
@@ -543,27 +549,51 @@ class DatalinkDriver(
         Log.i(TAG, "datalink: subscribe settled ${timeoutMs}ms status=$status")
     }
 
+    /** Compatibility entry point for callers that do not track a request budget. */
     fun startLiveView(receiver: Int = CameraCommands.LIVE_VIEW_ENABLE_RECEIVER_POCKET) {
-        val extra = receiver.toString()
-        if (receiver == CameraCommands.LIVE_VIEW_ENABLE_RECEIVER_POCKET) {
-            sendCommand(DjiNative.CMD_LIVE_VIEW_ENABLE, extra)
-        } else {
-            sendDuml(
-                cmdSet = 0x09,
-                cmdId = CameraCommands.CMD_LIVE_VIEW,
-                payload = CameraCommands.liveViewEnablePayload(),
-                receiver = receiver,
-            )
+        val epoch = nativeFeedbackEpoch.get()
+        onSendThread { sendLiveEnableOnTx(receiver, epoch) }
+    }
+
+    /** Capture before hopping to IO so a queued request cannot target a replacement bind. */
+    internal fun captureLiveEnable(receiver: Int): () -> LiveViewDispatch? {
+        val epoch = nativeFeedbackEpoch.get()
+        return {
+            var receipt: LiveViewDispatch? = null
+            try {
+                onTxBlocking { receipt = sendLiveEnableOnTx(receiver, epoch) }
+            } catch (interrupted: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } catch (error: Exception) {
+                Log.w(TAG, "live enable dispatch failed", error)
+            }
+            receipt?.takeIf { it.isCurrent }
         }
-        lastEnableSentElapsed.set(SystemClock.elapsedRealtime())
-        Log.i(
-            TAG,
-            "datalink: sent 0x09/0xa8 rcv=0x${receiver.toString(16)} " +
-                "videoPkts=$videoPackets tcp=${if (isTcpPokeReady) 1 else 0}",
-        )
-        // Accept 0x02 on this write, not after an ACK. Recover enables must
-        // also ingest the next VPS (iOS `startLiveView` does not wait).
-        armLiveVideo()
+    }
+
+    suspend fun dispatchLiveView(receiver: Int): LiveViewDispatch? {
+        val request = captureLiveEnable(receiver)
+        return interruptibleDatalinkOpen(request)
+    }
+
+    private fun sendLiveEnableOnTx(receiver: Int, epoch: Long): LiveViewDispatch? {
+        val receipt = writeLiveEnable(
+            current = { !closed.get() && epoch == nativeFeedbackEpoch.get() && udpBinding.isCurrent },
+            arm = ::armLiveVideo,
+            write = {
+                if (receiver == CameraCommands.LIVE_VIEW_ENABLE_RECEIVER_POCKET) {
+                    sendCommandLocked(DjiNative.CMD_LIVE_VIEW_ENABLE, receiver.toString())
+                } else {
+                    sendDumlLocked(0x09, CameraCommands.CMD_LIVE_VIEW, CameraCommands.liveViewEnablePayload(),
+                        CameraCommands.FLAG_REQUEST, receiver, CameraCommands.SENDER_APP)
+                }
+            },
+            now = SystemClock::elapsedRealtime,
+        ) ?: return null
+        lastEnableSentElapsed.set(receipt.sentAt)
+        Log.i(TAG, "datalink: sent 0x09/0xa8 rcv=0x${receiver.toString(16)} " +
+            "videoPkts=$videoPackets tcp=${if (isTcpPokeReady) 1 else 0}")
+        return receipt
     }
 
     /** iOS `DatalinkDriver.exitPlayback`. Live enable ACKs E0 while the body is in playback. */
@@ -608,7 +638,7 @@ class DatalinkDriver(
                 cadence.dequeued(enqueuedAt)
                 admission.drain(
                     receiveEpoch,
-                    isCurrent = { !closed.get() && receiveEpoch == nativeFeedbackEpoch.get() },
+                    isCurrent = { !closed.get() && udpBinding.isCurrent && receiveEpoch == nativeFeedbackEpoch.get() },
                     onDiscontinuity = { onReferenceDiscontinuity?.invoke(receiveEpoch) },
                     onAccessUnit = { onAccessUnit?.invoke(it, receiveEpoch) },
                 )
@@ -627,7 +657,7 @@ class DatalinkDriver(
         }
         lastRebuildElapsed.set(SystemClock.elapsedRealtime())
         try {
-            Log.i(TAG, "datalink: rebuilding UDP with fresh handshake (keep TCP 7001)")
+            Log.i(TAG, "datalink: rebuilding UDP with fresh handshake, retainTcp=$isTcpPokeReady")
             // open() first stops the old ACK/RX and discards the old endpoint,
             // then resets session/window state. It must run off serial TX so
             // handshake writes can progress while this caller waits for replies.
@@ -933,7 +963,7 @@ class DatalinkDriver(
         handshakeAdmission.reset(nativeFeedbackEpoch.get())
     }
 
-    private fun startUdpReceiver() {
+    private fun startUdpReceiver(network: Long) {
         // Handbook: unbound → Network.bindSocket → bind 0.0.0.0:0 → connect
         // 192.168.2.1:9004. iOS binds DHCP + ephemeral
         // (`NWParameters.requiredLocalEndpoint` port 0). Mimo live-entry uses
@@ -942,21 +972,27 @@ class DatalinkDriver(
         // (ephemeral). Binding local :9004 accepted handshake + 0x01 and
         // dropped every pktType 0x02 (WAITING FOR LIVE VIEW, videoPkts=0).
         val sock = DatagramSocket(null)
-        sock.reuseAddress = true
-        sock.soTimeout = 250
-        val _ = runCatching { sock.receiveBufferSize = 512 * 1024 }
-        joiner.bindSocket(sock)
-        val bindHost = Inet4Address.getByName(WILDCARD_BIND_HOST)
-        sock.bind(InetSocketAddress(bindHost, UDP_BIND_PORT))
-        runCatching { sock.connect(InetSocketAddress(InetAddress.getByName(host), port)) }
-            .onFailure { Log.w(TAG, "datalink: UDP connect failed — sending unconnected", it) }
-        val dhcp = joiner.cameraLocalIPv4() ?: "-"
-        val label = if (sock.isConnected) "connected" else "unconnected"
-        Log.i(
-            TAG,
-            "datalink: UDP $label ${if (host == CAMERA_HOST) host else "station"}:$port dhcp=$dhcp " +
-                "local=${sock.localSocketAddress} rcvbuf=${sock.receiveBufferSize}",
-        )
+        try {
+            sock.reuseAddress = true
+            sock.soTimeout = 250
+            val _ = runCatching { sock.receiveBufferSize = 512 * 1024 }
+            joiner.bindSocket(sock)
+            val bindHost = Inet4Address.getByName(WILDCARD_BIND_HOST)
+            sock.bind(InetSocketAddress(bindHost, UDP_BIND_PORT))
+            runCatching { sock.connect(InetSocketAddress(InetAddress.getByName(host), port)) }
+                .onFailure { Log.w(TAG, "datalink: UDP connect failed, sending unconnected", it) }
+            val dhcp = joiner.cameraLocalIPv4() ?: "-"
+            val label = if (sock.isConnected) "connected" else "unconnected"
+            Log.i(
+                TAG,
+                "datalink: UDP $label ${if (host == CAMERA_HOST) host else "station"}:$port dhcp=$dhcp " +
+                    "local=${sock.localSocketAddress} rcvbuf=${sock.receiveBufferSize}",
+            )
+            udpBinding.bind(network)
+        } catch (error: Exception) {
+            sock.close()
+            throw error
+        }
         socket = sock
         socketHealth.noteReceiverStarted()
         running.set(true)
@@ -1018,11 +1054,13 @@ class DatalinkDriver(
         ackThread = null
         val _ = runCatching { socket?.close() }
         socket = null
+        udpBinding.clear()
         rx?.interrupt()
         ack?.interrupt()
         val _ = runCatching { rx?.join(200) }
         val _ = runCatching { ack?.join(200) }
-        if (!keepPoke) synchronized(pokeLock) {
+        if (!keepPoke || !tcpBinding.isCurrent) synchronized(pokeLock) {
+            tcpBinding.clear()
             val _ = runCatching { pokeSocket?.close() }
             pokeSocket = null
         }
@@ -1037,7 +1075,7 @@ class DatalinkDriver(
         admission.reset(epoch)
     }
 
-    private fun ensurePoke(lifetime: DatalinkOpenLoop) {
+    private fun ensurePoke(lifetime: DatalinkOpenLoop, network: Long) {
         if (isTcpPokeReady) {
             Log.i(TAG, "datalink: TCP 7001 poke already ready")
             return
@@ -1060,10 +1098,11 @@ class DatalinkDriver(
                     // close() invalidates lifetime before its queued teardown.
                     // The same lock prevents publication after teardown missed it.
                     lifetime.ensureActive()
+                    tcpBinding.bind(network)
                     pokeSocket = sock
                 }
             },
-            onFailure = { Log.w(TAG, "datalink: TCP 7001 poke failed — trying UDP", it) },
+            onFailure = { Log.w(TAG, "datalink: TCP 7001 poke failed - trying UDP", it) },
         )
         if (ready) Log.i(TAG, "datalink: TCP 7001 poke ready")
     }
@@ -1285,6 +1324,7 @@ class DatalinkDriver(
 
     private fun writeOnNetwork(bytes: ByteArray): Boolean {
         val sock = socket ?: return false
+        if (!udpBinding.isCurrent) return false
         val packet =
             if (sock.isConnected) {
                 DatagramPacket(bytes, bytes.size)
@@ -1315,7 +1355,7 @@ class DatalinkDriver(
                 recordIngress(FeedIngressMetrics.Event.Datagram(
                     video = packet.length > 6 && packet.data[packet.offset + 6] == 0x02.toByte(),
                 ), ingressEpoch)
-                if (packet.length > 0 && !closed.get() && receiveEpoch == nativeFeedbackEpoch.get()) {
+                if (packet.length > 0 && udpBinding.isCurrent && !closed.get() && receiveEpoch == nativeFeedbackEpoch.get()) {
                     socketHealth.noteWriteSucceeded()
                     ingest(packet.data.copyOf(packet.length), receiveEpoch, ingressEpoch)
                 }
@@ -1329,7 +1369,7 @@ class DatalinkDriver(
                 }
                 socketHealth.noteReceiverFailed()
                 running.set(false)
-                Log.w(TAG, "datalink: UDP receive stopped — current bind failed", e)
+                Log.w(TAG, "datalink: UDP receive stopped - current bind failed", e)
                 // Permanent socket errors must not spin/log at receive-loop speed.
                 // Stale receive ages and write health hand repair to the watchdog.
                 break

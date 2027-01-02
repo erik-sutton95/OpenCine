@@ -557,6 +557,8 @@ struct MulticamWireTests {
                 """)
         }
         #expect(firstPicture(100) == "resendLiveViewEnable")
+        #expect(call("rollbackLastAction") == "")
+        #expect(firstPicture(101) == "resendLiveViewEnable")
         #expect(firstPicture(110) == "reopenDatalink")
         #expect(firstPicture(120) == "none")
         #expect(firstPicture(130) == "fullSessionRejoin")

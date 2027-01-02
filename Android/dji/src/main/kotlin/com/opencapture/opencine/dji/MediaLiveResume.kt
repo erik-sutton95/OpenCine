@@ -123,6 +123,18 @@ object MediaLiveResumeRunner {
         exitPlayback: suspend () -> Boolean,
         enableLiveView: () -> Boolean,
         sleep: suspend (Long) -> Unit = defaultSleep,
+    ): Result = runAwaitingDispatch(timeoutMs, nowMs, isCurrent, inPlayback, pictureFresh,
+        exitPlayback, { enableLiveView() }, sleep)
+
+    internal suspend fun runAwaitingDispatch(
+        timeoutMs: Long,
+        nowMs: () -> Long,
+        isCurrent: () -> Boolean,
+        inPlayback: () -> Boolean,
+        pictureFresh: () -> Boolean,
+        exitPlayback: suspend () -> Boolean,
+        enableLiveView: suspend () -> Boolean,
+        sleep: suspend (Long) -> Unit = defaultSleep,
     ): Result {
         // The picture budget starts with the first live-view request. Exiting playback is
         // bounded by MAX_EXIT_ATTEMPTS; a slow gallery exit must not spend the picture's time.
@@ -148,7 +160,7 @@ object MediaLiveResumeRunner {
                     val accepted = enableLiveView()
                     enableSent = accepted || enableSent
                     // A refused resend must not delay the next one by another keyframe interval.
-                    if (accepted) lastEnableMs = now
+                    if (accepted) lastEnableMs = nowMs()
                     sleep(100)
                 }
                 MediaLiveResume.Action.WAIT_FOR_PICTURE -> sleep(100)

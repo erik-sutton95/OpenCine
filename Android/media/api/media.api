@@ -2064,10 +2064,19 @@ public final class com/opencapture/opencine/media/LiveVideo {
 	public static final field INSTANCE Lcom/opencapture/opencine/media/LiveVideo;
 	public final fun accessUnitCarriesKeyframe ([B)Z
 	public final fun accessUnitCarriesKeyframe ([BLcom/opencapture/opencine/media/LiveVideoCodec;)Z
+	public final fun classify ([BLcom/opencapture/opencine/media/LiveVideoCodec;)Lcom/opencapture/opencine/media/LiveVideo$Facts;
 	public final fun codecOfNal (B)Lcom/opencapture/opencine/media/LiveVideoCodec;
 	public final fun detect ([B)Lcom/opencapture/opencine/media/LiveVideoCodec;
 	public final fun nalTypeSummary ([B)Ljava/lang/String;
 	public final fun parameterSetAnnexB ([B)[B
+}
+
+public final class com/opencapture/opencine/media/LiveVideo$Facts {
+	public final fun getDetectedCodec ()Lcom/opencapture/opencine/media/LiveVideoCodec;
+	public final fun getHasPicture ()Z
+	public final fun getNalTypes ()Ljava/lang/String;
+	public final fun getParameterSets ()[B
+	public final fun getRandomAccess ()Z
 }
 
 public final class com/opencapture/opencine/media/LiveVideoCodec : java/lang/Enum {

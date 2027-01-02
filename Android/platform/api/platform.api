@@ -58,6 +58,7 @@ public final class com/opencapture/opencine/platform/CameraApJoiner {
 	public final fun bindSocket (Ljava/net/DatagramSocket;)V
 	public final fun bindSocket (Ljava/net/Socket;)V
 	public final fun cameraLocalIPv4 ()Ljava/lang/String;
+	public final fun getNetworkGeneration ()Ljava/lang/Long;
 	public final fun getOnPathLost ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnReassociated ()Lkotlin/jvm/functions/Function0;
 	public final fun hasUsableCameraNetwork ()Z

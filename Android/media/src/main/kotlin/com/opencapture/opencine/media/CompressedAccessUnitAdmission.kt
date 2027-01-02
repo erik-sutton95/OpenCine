@@ -18,7 +18,9 @@ class CompressedAccessUnitAdmission(
 
     private val lock = Any()
     private var currentEpoch = 0L
-    private val pending = ArrayDeque<ByteArray>()
+    private class Pending(val bytes: ByteArray, val randomAccess: Boolean, val configuration: ByteArray?)
+    private val pending = ArrayDeque<Pending>()
+    private var streamCodec: LiveVideoCodec? = null
     private var pendingBytes = 0
     private var awaitingRandomAccess = false
     private var discontinuity = false
@@ -59,14 +61,20 @@ class CompressedAccessUnitAdmission(
     fun offer(accessUnit: ByteArray, epoch: Long = 0): Boolean =
         synchronized(lock) {
             if (epoch != currentEpoch) return@synchronized false
-            val irap = hasRandomAccess(accessUnit)
-            val key = carriesKeyframe(accessUnit)
-            if (irap) irapSeen += 1
-            if (key && !irap) parameterSetsSeen += 1
-            if (irap) awaitingRandomAccess = false
-            if (!awaitingRandomAccess || key) {
-                pending.addLast(accessUnit)
-                pendingBytes += accessUnit.size
+            val facts = LiveVideo.classify(accessUnit, streamCodec)
+            facts.detectedCodec?.let { streamCodec = it }
+            if (facts.randomAccess) {
+                irapSeen += 1
+                awaitingRandomAccess = false
+            }
+            // Preserve pure configuration exactly. A mixed unit may survive a loss
+            // only as its parameter sets, without the dependent slice.
+            val sets = facts.parameterSets?.let { if (facts.hasPicture) it else accessUnit }
+            if (sets != null) parameterSetsSeen += 1
+            if (!awaitingRandomAccess || sets != null) {
+                val bytes = if (awaitingRandomAccess) checkNotNull(sets) else accessUnit
+                pending.addLast(Pending(bytes, facts.randomAccess, sets))
+                pendingBytes += bytes.size
             } else {
                 drops += 1
                 gateDrops += 1
@@ -87,7 +95,7 @@ class CompressedAccessUnitAdmission(
             if (epoch != currentEpoch) return@synchronized Delivery(emptyList(), false, 0)
             hopScheduled = false
             val dropped = 0
-            val aus = pending.toList()
+            val aus = pending.map { it.bytes }
             pending.clear()
             pendingBytes = 0
             val disc = discontinuity
@@ -100,6 +108,7 @@ class CompressedAccessUnitAdmission(
             // Close can race the TX teardown that also advances the epoch.
             if (epoch < currentEpoch) return
             currentEpoch = epoch
+            streamCodec = null
             pending.clear()
             pendingBytes = 0
             awaitingRandomAccess = false
@@ -146,25 +155,37 @@ class CompressedAccessUnitAdmission(
     }
 
     private fun trimOverflowLocked() {
-        val lastIrap = pending.indexOfLast { hasRandomAccess(it) }
-        val suffixCount = if (lastIrap >= 0) pending.size - lastIrap else Int.MAX_VALUE
-        val suffixBytes =
-            if (lastIrap >= 0) pending.drop(lastIrap).sumOf { it.size } else Int.MAX_VALUE
-        if (lastIrap >= 0 && suffixCount <= maxPending && suffixBytes <= maxBytes) {
-            repeat(lastIrap) {
-                val removed = pending.removeFirst()
-                pendingBytes -= removed.size
-                drops += 1
+        val lastIrap = pending.indexOfLast { it.randomAccess }
+        if (lastIrap >= 0) {
+            // When the newest IDR has no inline sets, keep its preceding configuration
+            // without any dependent pictures from the discarded part of the GOP.
+            val prefix = if (pending[lastIrap].configuration == null) {
+                pending.take(lastIrap).lastOrNull { it.configuration != null }?.configuration
+            } else null
+            val count = pending.size - lastIrap + if (prefix == null) 0 else 1
+            val bytes = pending.drop(lastIrap).sumOf { it.bytes.size } + (prefix?.size ?: 0)
+            if (count <= maxPending && bytes <= maxBytes) {
+                drops += pending.size - count
+                repeat(lastIrap) { pending.removeFirst() }
+                if (prefix != null) pending.addFirst(Pending(prefix, false, prefix))
+                pendingBytes = bytes
+                return
             }
-            return
         }
-        val retained = pending.lastOrNull { it.size <= maxBytes && carriesKeyframe(it) }
+        val retained = pending.asReversed().firstNotNullOfOrNull { unit ->
+            when {
+                unit.randomAccess && unit.bytes.size <= maxBytes -> unit
+                unit.configuration != null && unit.configuration.size <= maxBytes ->
+                    Pending(unit.configuration, false, unit.configuration)
+                else -> null
+            }
+        }
         drops += pending.size - if (retained == null) 0 else 1
         pending.clear()
         pendingBytes = 0
         if (retained != null) {
             pending.addLast(retained)
-            pendingBytes = retained.size
+            pendingBytes = retained.bytes.size
         }
         awaitingRandomAccess = true
     }
@@ -178,6 +199,6 @@ class CompressedAccessUnitAdmission(
             LiveAccessUnit.isIdrPicture("", accessUnit)
 
         fun carriesKeyframe(accessUnit: ByteArray): Boolean =
-            hasRandomAccess(accessUnit) || LiveAccessUnit.parameterSetNals(accessUnit).isNotEmpty()
+            LiveVideo.accessUnitCarriesKeyframe(accessUnit)
     }
 }

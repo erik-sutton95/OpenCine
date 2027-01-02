@@ -25,21 +25,20 @@ public enum LiveVideoCodec: Equatable, Sendable {
 }
 
 public enum LiveVideo {
-    /// Preserve parameter sets and random-access frames using the negotiated codec.
+    /// Configuration alone cannot start a GOP.
     public static func accessUnitCarriesKeyframe(_ annexB: [UInt8], codec: LiveVideoCodec) -> Bool {
-        Hevc.nalHeaders(annexB).contains { first in
-            switch codec {
-            case .avc: return Avc.isKeyframeNal(Avc.nalType(first))
-            case .hevc: return Hevc.isKeyframeNal(Hevc.nalType(first))
-            }
-        }
+        Hevc.nalHeaders(annexB).contains { randomAccess($0, codec: codec) }
+    }
+
+    private static func randomAccess(_ first: UInt8, codec: LiveVideoCodec) -> Bool {
+        codec == .avc ? Avc.nalType(first) == Avc.idr : Hevc.isIRAP(Hevc.nalType(first))
     }
 
     /// Classify from a NAL's first byte. Parameter sets are unambiguous;
     /// P-slices and IRAP slices alone are not classified.
     public static func codec(ofNAL firstByte: UInt8) -> LiveVideoCodec? {
         // HEVC param sets are 0x40/0x42/0x44. Nano AVC SPS/PPS are 0x67/0x68
-        // (nal_ref_idc=3). Do not use `firstByte & 0x1f` — HEVC IDR_N_LP is 0x28,
+        // (nal_ref_idc=3). Do not use `firstByte & 0x1f`. HEVC IDR_N_LP is 0x28,
         // which is also AVC PPS with nal_ref_idc=1, and that latched Pocket IDRs
         // as AVC (Android then MediaCodec.configure(AVC) threw; WAITING FOR LIVE VIEW).
         // AVC P-slice 0x41 is HEVC type 32 if we only look at `(b>>1)&0x3f`.
@@ -66,36 +65,56 @@ public enum LiveVideo {
         headers.lazy.compactMap(codec(ofNAL:)).first
     }
 
-    // The Android decoder's per-unit classification (Kotlin `LiveVideo`). Each reads the codec
-    // from the unit itself, HEVC when it carries no parameter set. Fixtures/live-video-nal-vectors.tsv
-    // pins Swift and Kotlin to the same answers.
-
-    /// The unit's parameter-set NALs (HEVC VPS/SPS/PPS, or AVC SPS/PPS), each behind a 4-byte
-    /// start code, in stream order; nil when it carries none.
-    public static func parameterSetAnnexB(_ annexB: [UInt8]) -> [UInt8]? {
-        let avc = detect(annexB: annexB) == .avc
-        var out: [UInt8] = []
-        for range in Hevc.nalRanges(annexB) {
-            let first = annexB[range.lowerBound]
-            let keep =
-                avc
-                ? [Avc.sps, Avc.pps].contains(Avc.nalType(first))
-                : [Hevc.vps, Hevc.sps, Hevc.pps].contains(Hevc.nalType(first))
-            if keep { out += [0, 0, 0, 1] + annexB[range] }
-        }
-        return out.isEmpty ? nil : out
+    // A standalone slice is insufficient to configure a stream. For diagnostics before
+    // configuration, recognize AVC slice headers that collide with single-layer HEVC.
+    // The negotiated codec always takes precedence in an established stream.
+    private static func sliceCodec(_ headers: [UInt8]) -> LiveVideoCodec {
+        headers.contains { [0x01, 0x21, 0x41, 0x61, 0x25, 0x45, 0x65].contains($0) }
+            ? .avc : .hevc
     }
 
-    /// Distinct NAL types in ascending order, comma separated (`"1,32,33"`).
+    package struct Facts: Sendable {
+        package let detectedCodec: LiveVideoCodec?
+        package let parameterSets: [UInt8]?
+        package let hasPicture: Bool
+        package let randomAccess: Bool
+    }
+
+    /// Keep a stream's negotiated codec until parameter sets establish another one.
+    package static func classify(_ annexB: [UInt8], streamCodec: LiveVideoCodec?) -> Facts {
+        let ranges = Hevc.nalRanges(annexB)
+        let headers = ranges.map { annexB[$0.lowerBound] }
+        let detected = detect(headers: headers)
+        let codec = detected ?? streamCodec ?? sliceCodec(headers)
+        var sets: [UInt8] = []
+        var picture = false
+        var random = false
+        for range in ranges {
+            let first = annexB[range.lowerBound]
+            if self.codec(ofNAL: first) == codec { sets += [0, 0, 0, 1] + annexB[range] }
+            if codec == .avc ? Avc.isVCL(Avc.nalType(first)) : Hevc.nalType(first) < 32 {
+                picture = true
+            }
+            if randomAccess(first, codec: codec) { random = true }
+        }
+        return Facts(
+            detectedCodec: detected, parameterSets: sets.isEmpty ? nil : sets,
+            hasPicture: picture, randomAccess: random)
+    }
+
+    public static func parameterSetAnnexB(_ annexB: [UInt8]) -> [UInt8]? {
+        classify(annexB, streamCodec: nil).parameterSets
+    }
+
+    /// Distinct NAL types in ascending order, comma separated.
     public static func nalTypeSummary(_ annexB: [UInt8]) -> String {
         let headers = Hevc.nalHeaders(annexB)
-        let avc = detect(headers: headers) == .avc
+        let avc = (detect(headers: headers) ?? sliceCodec(headers)) == .avc
         return Set(headers.map { avc ? Avc.nalType($0) : Hevc.nalType($0) })
             .sorted().map(String.init).joined(separator: ",")
     }
 
-    /// Parameter sets or a random-access picture, typed by the unit's own codec.
     public static func accessUnitCarriesKeyframe(_ annexB: [UInt8]) -> Bool {
-        accessUnitCarriesKeyframe(annexB, codec: detect(annexB: annexB) ?? .hevc)
+        classify(annexB, streamCodec: nil).randomAccess
     }
 }
