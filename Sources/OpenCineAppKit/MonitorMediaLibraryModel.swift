@@ -1558,7 +1558,12 @@ public final class MonitorMediaLibraryModel<Payload: Sendable> {
         async throws -> MediaTransferReceipt {
         let attempt = UUID(); operation.attempt = attempt
         let progressSink = hostSink(operation, attempt: attempt, expected: expected, into: sink)
-        return try await performHost(operation) { try await transfer(progressSink) }
+        let receipt = try await performHost(operation) { try await transfer(progressSink) }
+        let exact = MonitorMediaOriginalEligibility.exactSize
+        guard exact.accepts(bytes: receipt.byteCount, expected: receipt.expectedByteCount),
+            operation.purpose != .download || exact.accepts(bytes: receipt.byteCount, expected: expected)
+        else { throw MonitorMediaCacheError.invalidReceipt }
+        return receipt
     }
     private func performHost(_ operation: HostOperation,
         transfer: @escaping @MainActor () async throws -> MediaTransferReceipt)

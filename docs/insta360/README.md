@@ -113,11 +113,17 @@ telephoto from `LunaModel`: a body without a telephoto shows no 3x stop and no T
   join, LAN control and H.264 preview with the lab tools on firmware 1.1.15 (2026-10-01); the
   app path and the hotspot route are untested on hardware. The Luna has no verified network
   scan, so the wizard runs with `cameraScansNetworks: false`.
-- Keep-alive on a setup's network (`LunaStationKeepAlive`, both platforms): firmware v1.2.7
+- On Apple platforms, only firmware 1.2.7 on a password-free network gets the station
+  keep-alive. The control socket has no TLS and the encrypted Bluetooth session has closed.
+  There is no verified credential-free refresh for a secured network. The app warns that the
+  camera may leave after a minute and suppresses renewal. Use Camera Wi-Fi for long sessions.
+  For station mode use a dedicated camera network with separate credentials, especially with
+  clients that still send plaintext joins. Do not remove Wi-Fi security to enable renewal.
+- Historical station keep-alive evidence: firmware v1.2.7
   (2026-11-17) leaves a router or hotspot about 60 s after each join, with or without a client,
-  and goes back to its own access point without rejoining. While the control link on a setup's
-  network is open, the join (112, same network, plain over TCP) is sent at once and then every
-  30 s; the camera answers 200 and 8232 joined and stays, with no gap in live view. Keeping
+  and goes back to its own access point without rejoining. Repeating the join (112, same
+  network, plain over TCP) immediately and every 30 s kept the camera connected (200 and
+  8232 joined) with no gap in live view. Keeping
   Bluetooth open, SET_NETWORK_CONFIG_ENABLE 218, SET_WIFI_SEIZE_ENABLE 85, WIFI_STATUS on and the
   official app's own order (218, 220, 112, no 147 or 215) did not keep it there; the official app
   only stays on a router while a cloud backup or livestream runs. Evidence: iPhone, Luna Ultra on

@@ -173,6 +173,7 @@ final class DockModel {
     private func handle(_ message: ModuleMessage?, from module: ModuleProcess) {
         guard !quitting else { return }
         switch message {
+        case .reconnect: return
         case .ready:
             // The tabs first, so the bar is filled before the window comes in.
             refreshTabs()
@@ -273,6 +274,9 @@ final class DockModel {
 
     /// The line at the trailing end of the tab bar, if any.
     var notice: DockNotice? {
+        if let conflict = modules.compactMap(\.conflict).first {
+            return DockNotice(text: conflict, opensDriverSettings: false)
+        }
         if problem == nil, driver.state == .awaitingApproval {
             return DockNotice(text: "Turn on camera driver", opensDriverSettings: true)
         }

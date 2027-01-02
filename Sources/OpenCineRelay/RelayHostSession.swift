@@ -336,21 +336,32 @@ public final class RelayHostSession<Codec: RelayWireCodec>: @unchecked Sendable 
         }
     }
     public func grantControl() {
-        guard control.pending != nil else { return }
+        guard let request = control.pendingRequest else { return }
+        grantControl(request)
+    }
+    /// Validate the occurrence on the peer owner before changing any authority,
+    /// including the missing-identity refusal path.
+    public func grantControl(_ request: RelayHostControl.PendingRequest) {
+        guard allowsControl, control.admits(request), let peer = peers[request.peer],
+            peer.delivery.authorized, !peer.delivery.closing else { return }
         if policy.requiresIdentityForControl,
             control.pendingWatcherID?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ?? true
         {
             control.reclaim()
         } else {
-            _ = control.grantPending()
+            guard control.grantPending(request) else { return }
         }
         publishAuthority()
         broadcastTokens()
         onChange?()
     }
     public func denyControl() {
-        control.declinePending()
+        guard let request = control.pendingRequest else { return }
+        denyControl(request)
+    }
+    public func denyControl(_ request: RelayHostControl.PendingRequest) {
+        guard control.declinePending(request) else { return }
         onChange?()
     }
     public func reclaimControl(publication: RelayHostCommandGate.Publication) {

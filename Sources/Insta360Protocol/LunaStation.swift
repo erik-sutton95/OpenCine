@@ -138,14 +138,12 @@ extension LunaProtocol {
     /// (`stationKeepAliveRequest`). Firmware v1.2.7 leaves the network about 60 s after a join.
     public static let stationKeepAliveInterval: Duration = .seconds(30)
 
-    /// The join again (`SetWifiConnectionInfo` 112, same network), over the control link on the
-    /// setup's network, so plain like every request there. Firmware v1.2.7 leaves a router or
-    /// hotspot about 60 s after each join and goes back to its own access point; asking it to join
-    /// the network it is on again restarts that time. It answers 200 and 8232 joined, and stays,
-    /// with no gap in live view (2026-11-22, 45 s apart). Firmware 1.1.15 stayed without it.
+    /// Command 112 is a full join, even when used for renewal. Only an open network
+    /// can use the plain control link. A password always requires the encrypted session.
     public static func stationKeepAliveRequest(ssid: String, password: String) throws -> LunaRequest {
-        LunaRequest(
-            command: .setWifiConnectionInfo, body: try stationInfo(ssid: ssid, password: password),
+        if !password.isEmpty { return try stationJoinRequest(ssid: ssid, password: password) }
+        return LunaRequest(
+            command: .setWifiConnectionInfo, body: try stationInfo(ssid: ssid, password: ""),
             requiresEncryption: false)
     }
 

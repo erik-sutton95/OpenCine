@@ -86,8 +86,10 @@ func WatcherRelayHost.admits(_: WatcherRelayCommandDelivery) -> Swift.Bool
 func WatcherRelayHost.applyCommand(_: OpenCineRelay.WatcherRelayCommand, from: Swift.String?) -> OpenCineRelay.WatcherRelayCommand?
 func WatcherRelayHost.capturedCommandAdmission(for: WatcherRelayCommandDelivery) -> () -> Swift.Bool
 func WatcherRelayHost.denyControl() -> ()
+func WatcherRelayHost.denyControl(_: OpenCineRelay.RelayHostControl.PendingRequest) -> ()
 func WatcherRelayHost.frameSink() -> (CoreVideo.CVPixelBuffer) -> Swift.Void
 func WatcherRelayHost.grantControl() -> ()
+func WatcherRelayHost.grantControl(_: OpenCineRelay.RelayHostControl.PendingRequest) -> ()
 func WatcherRelayHost.orientationSink() -> (Swift.Bool) -> Swift.Void
 func WatcherRelayHost.pollState(_: () -> OpenCineRelay.WatcherRelayState?, onFailure: () -> Swift.Void) -> ()
 func WatcherRelayHost.reclaimControl() -> ()
@@ -143,6 +145,9 @@ let RelayAppleWatcherConfiguration.refusal: (Denied) -> OpenCineRelay.RelayWatch
 let RelayAppleWatcherConfiguration.timing: OpenCineRelay.RelayWatcherTimingPolicy
 let WatcherRelayCommandDelivery.admission: OpenCineRelay.RelayHostControl.Admission
 let WatcherRelayCommandDelivery.command: OpenCineRelay.WatcherRelayCommand
+let WatcherRelayControlRequest.name: Swift.String
+let WatcherRelayControlRequest.request: OpenCineRelay.RelayHostControl.PendingRequest
+let WatcherRelayControlRequest.watcherID: Swift.String
 let WatcherRelayKeychain.service: Swift.String
 let WatcherRelayTransport.queue: Dispatch.DispatchQueue
 static func RelayAppleDiscovery.==(_: RelayAppleDiscovery, _: RelayAppleDiscovery) -> Swift.Bool
@@ -155,6 +160,7 @@ struct RelayAppleDiscovery: Equatable, Identifiable, Sendable
 struct RelayAppleImageEncoder.EncodedFrame: Sendable
 struct RelayAppleWatcherConfiguration<Metadata, Control, Denied where Metadata : Swift.Sendable, Control : Swift.Sendable, Denied : Swift.Sendable>: Sendable
 struct WatcherRelayCommandDelivery: Sendable
+struct WatcherRelayControlRequest: Sendable
 struct WatcherRelayDiscovery: Equatable, Identifiable
 struct WatcherRelayEncoder.Annex: Sendable
 struct WatcherRelayKeychain: Sendable
@@ -213,6 +219,7 @@ var WatcherRelayEncoder.Annex.data: Foundation.Data
 var WatcherRelayEncoder.Annex.isKey: Swift.Bool
 var WatcherRelayEncoder.Annex.sets: [Foundation.Data]?
 var WatcherRelayEncoder.bitsPerSecond: Swift.Int
+var WatcherRelayHost.controlPrompt: WatcherRelayControlRequest?
 var WatcherRelayHost.encoderFailed: Swift.Bool
 var WatcherRelayHost.holderName: Swift.String
 var WatcherRelayHost.onCommand: ((WatcherRelayCommandDelivery) -> Swift.Void)?

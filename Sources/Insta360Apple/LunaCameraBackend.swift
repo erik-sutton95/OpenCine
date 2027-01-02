@@ -1097,7 +1097,13 @@ public final class LunaCameraBackend: CameraBackend {
                 return token == self.generation && self.isTCP
             },
             log: { [weak self] in self?.onLog?($0) })
-        stationKeepAlive = Task { await keepAlive.run(network) }
+        let firmware = deviceInformation?.firmware
+        stationKeepAlive = Task { [weak self] in
+            await keepAlive.run(network, firmware: firmware) { warning in
+                self?.onLog?("luna: \(warning)")
+                self?.eventHandler?(.note(warning))
+            }
+        }
     }
 
     private func startStatusPoll(token: Int) {

@@ -260,15 +260,18 @@ extension WatcherRelayLoadTests {
 }
 
 extension WatcherRelayLoadTests {
-    func testDisconnectPublishesClearedControlRequest() {
+    func testDisconnectPublishesClearedControlRequest() throws {
         let host = WatcherRelayTransport(
             versionMismatchReason: Self.mismatch, sendWire: { _, _, done in done() })
         let peer = WatcherRelayTransport.Peer(
             conn: NWConnection(host: "127.0.0.1", port: 9000, using: .tcp))
-        host.queue.sync {
-            peer.watcherID = "watcher"
+        try host.queue.sync {
             host.peers[ObjectIdentifier(peer)] = peer
-            host.pendingControlRequest = ("Watcher", "watcher")
+            let hello = WatcherRelayHello(hostName: "Watcher", watcherID: "watcher")
+            try host.onMessage(peer: peer, msg: .init(
+                kind: .hello, payload: JSONEncoder().encode(hello), consumedBytes: 0))
+            try host.onMessage(peer: peer, msg: .init(kind: .requestControl, payload: Data(), consumedBytes: 0))
+            XCTAssertEqual(host.pendingControlRequest?.watcherID, "watcher")
             var publishedRequest: String? = "stale"
             host.onChange = { publishedRequest = host.pendingControlRequest?.watcherID }
             host.drop(peer)

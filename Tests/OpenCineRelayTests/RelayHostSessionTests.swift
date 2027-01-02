@@ -49,6 +49,31 @@ import Testing
         #expect(rig.owner.watcherCount == 0)
     }
 
+    @Test func onlyTheDisplayedOccurrenceCanChangeTheLeaseOrDismissAPrompt() throws {
+        let rig = Rig()
+        let first = rig.peer(), second = rig.peer()
+        try rig.hello(first, id: "one")
+        try rig.hello(second, id: "two")
+        try rig.message(0x10, peer: first)
+        let displayed = try #require(rig.owner.pendingRequest)
+        try rig.message(0x10, peer: second)
+        let newer = try #require(rig.owner.pendingRequest)
+        rig.owner.grantControl(displayed)
+        rig.owner.denyControl(displayed)
+        #expect(rig.owner.pendingRequest == newer && rig.owner.controlHolder == nil)
+        try rig.message(0x10, peer: second)
+        let repeated = try #require(rig.owner.pendingRequest)
+        rig.owner.denyControl(newer)
+        rig.owner.grantControl(newer)
+        #expect(rig.owner.pendingRequest == repeated && rig.owner.controlHolder == nil)
+        rig.owner.grantControl(repeated)
+        #expect(rig.owner.commandGate.admits(watcherID: "two"))
+        try rig.message(0x10, peer: first)
+        let fresh = try #require(rig.owner.pendingRequest)
+        rig.owner.denyControl(fresh)
+        #expect(rig.owner.pendingRequest == nil && rig.owner.controlHolder == second.id)
+    }
+
     @Test func oneUseSocketWritesKeepSlowPeerIndependentAndStateDoesNotConsumeFrameCredit() throws {
         let rig = Rig()
         let slow = rig.peer(authorized: true)

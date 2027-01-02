@@ -31,9 +31,11 @@ private final class HTTPFixtures: @unchecked Sendable {
 }
 private final class HTTPFixture: Sendable {
     let url = URL(string: "https://opencine-http.invalid/" + UUID().uuidString)!
-    let status: Int, length: Int?, bytes: Data, eof: Bool
+    let status: Int, length: Int?, range: String?, bytes: Data, eof: Bool, cancelled: Bool
     let started = HTTPEvent(), stopped = HTTPEvent()
-    init(status: Int = 200, length: Int? = nil, bytes: Data = Data(), eof: Bool = false) {
+    init(status: Int = 200, length: Int? = nil, range: String? = nil,
+        bytes: Data = Data(), eof: Bool = false, cancelled: Bool = false) {
+        self.range = range; self.cancelled = cancelled
         self.status = status; self.length = length; self.bytes = bytes; self.eof = eof
         SimulatedHTTPProtocol.fixtures.insert(self)
     }
@@ -55,9 +57,11 @@ private final class SimulatedHTTPProtocol: URLProtocol, @unchecked Sendable {
         fixture.started.signal()
         var headers = ["Content-Type": "application/octet-stream"]
         if let length = fixture.length { headers["Content-Length"] = String(length) }
+        headers["Content-Range"] = fixture.range
         let response = HTTPURLResponse(url: url, statusCode: fixture.status, httpVersion: "HTTP/1.1", headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if !fixture.bytes.isEmpty { client?.urlProtocol(self, didLoad: fixture.bytes) }
+        if fixture.cancelled { client?.urlProtocol(self, didFailWithError: URLError(.cancelled)) }
         if fixture.eof { client?.urlProtocolDidFinishLoading(self) }
     }
     override func stopLoading() {
@@ -70,26 +74,62 @@ private actor HTTPSink: MediaByteSink {
 }
 
 @Suite(.timeLimit(.minutes(1))) struct MonitorMediaHTTPStreamTests {
-    @Test func headerLengthWinsAndClosesWithoutEOF() async throws {
+    @Test func matchingLengthClosesWithoutEOF() async throws {
         let fixture = HTTPFixture(length: 2, bytes: Data([1, 2])); defer { fixture.dispose() }
         let sink = HTTPSink()
-        let receipt = try await fixture.stream().transfer(from: fixture.url, expectedByteCount: 9, into: sink)
+        let receipt = try await fixture.stream().transfer(from: fixture.url, expectedByteCount: 2, into: sink)
         #expect(receipt == .init(byteCount: 2, expectedByteCount: 2))
         #expect(await sink.bytes == Data([1, 2]))
         await fixture.stopped.wait()
     }
-    @Test func sourceHintStopsBodyWhenHeaderUnknown() async throws {
-        let fixture = HTTPFixture(bytes: Data([3, 4])); defer { fixture.dispose() }
+    @Test func sourceSizeIsCheckedWhenHeaderUnknown() async throws {
+        let fixture = HTTPFixture(bytes: Data([3, 4]), eof: true); defer { fixture.dispose() }
         let sink = HTTPSink()
         #expect(try await fixture.stream().transfer(from: fixture.url, expectedByteCount: 2, into: sink)
             == .init(byteCount: 2, expectedByteCount: 2))
-        await fixture.stopped.wait()
     }
-    @Test func positiveEOFDoesNotInventSizeOrRejectPartialReceipt() async throws {
-        for hint: UInt64? in [nil, 9] {
-            let fixture = HTTPFixture(bytes: Data([5, 6]), eof: true); defer { fixture.dispose() }
-            #expect(try await fixture.stream().transfer(from: fixture.url, expectedByteCount: hint, into: HTTPSink())
-                == .init(byteCount: 2, expectedByteCount: hint))
+    @Test func unknownSizeRequiresCleanEOF() async throws {
+        let fixture = HTTPFixture(bytes: Data([5, 6]), eof: true); defer { fixture.dispose() }
+        #expect(try await fixture.stream().transfer(from: fixture.url, into: HTTPSink())
+            == .init(byteCount: 2, expectedByteCount: nil))
+        let cancelled = HTTPFixture(bytes: Data([5, 6]), cancelled: true); defer { cancelled.dispose() }
+        await #expect(throws: (any Error).self) {
+            try await cancelled.stream().transfer(from: cancelled.url, into: HTTPSink())
+        }
+    }
+    @Test func aWholeFileCannotBeAssembledFromAnUnprovenRange() async throws {
+        for range: String? in [nil, "bytes 100-999/1000", "bytes 0-899/1000", "bytes 0-899/*",
+            "bytes 0-899/899", "bytes 0-999/1000", "bytes 0-18446744073709551615/0",
+            "items 0-899/900", "bytes 0-899/900, 0-899/900"] {
+            let fixture = HTTPFixture(status: 206, length: 900, range: range,
+                bytes: Data(repeating: 1, count: 900), eof: true)
+            defer { fixture.dispose() }
+            let sink = HTTPSink()
+            await #expect(throws: (any Error).self) {
+                try await fixture.stream().transfer(from: fixture.url, into: sink)
+            }
+            #expect(await sink.bytes.isEmpty)
+        }
+        let full = HTTPFixture(status: 206, length: 2, range: "bytes 0-1/2", bytes: Data([1, 2]), eof: true)
+        defer { full.dispose() }
+        #expect(try await full.stream().transfer(from: full.url, into: HTTPSink())
+            == .init(byteCount: 2, expectedByteCount: 2))
+    }
+    @Test func bodyHeadersAndCatalogMustAgree() async {
+        for fixture in [
+            HTTPFixture(length: 2, bytes: Data([1, 2]), eof: true),
+            HTTPFixture(length: 3, bytes: Data([1, 2]), eof: true),
+            HTTPFixture(bytes: Data([1, 2]), eof: true),
+            HTTPFixture(length: 3, bytes: Data([1, 2, 3, 4]), eof: true),
+            HTTPFixture(range: "bytes 1-3/4", bytes: Data([1, 2, 3]), eof: true),
+            HTTPFixture(status: 206, range: "bytes 0-1/2", bytes: Data([1, 2]), eof: true),
+            HTTPFixture(status: 206, range: "bytes 0-2/3", bytes: Data([1, 2]), eof: true),
+            HTTPFixture(status: 202, length: 3, bytes: Data([1, 2, 3]), eof: true),
+        ] {
+            defer { fixture.dispose() }
+            await #expect(throws: (any Error).self) {
+                try await fixture.stream().transfer(from: fixture.url, expectedByteCount: 3, into: HTTPSink())
+            }
         }
     }
     @Test func emptyEOFIsRefused() async {

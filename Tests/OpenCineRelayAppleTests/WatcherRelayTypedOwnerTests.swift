@@ -78,6 +78,57 @@ import XCTest
         XCTAssertNil(host.applyCommand(.toggleRecording, from: "saved-watcher"))
     }
 
+    func testQueuedApprovalAndDismissalCannotTargetANewerPrompt() async throws {
+        let host = makeHost()
+        host.bind(WatcherRelayTransport(versionMismatchReason: "version"))
+        defer { host.stop() }
+        let transport = try XCTUnwrap(host.transport)
+        let peers = try transport.queue.sync {
+            try ["first", "second"].map { id in
+                let peer = WatcherRelayTransport.Peer(
+                    conn: NWConnection(host: "127.0.0.1", port: 9000, using: .tcp))
+                transport.peers[ObjectIdentifier(peer)] = peer
+                let hello = WatcherRelayHello(hostName: "Same name", watcherID: id)
+                try transport.onMessage(peer: peer, msg: .init(
+                    kind: .hello, payload: JSONEncoder().encode(hello), consumedBytes: 0))
+                return peer
+            }
+        }
+        func request(_ index: Int) throws -> RelayHostControl.PendingRequest {
+            try transport.queue.sync {
+                try transport.onMessage(peer: peers[index], msg: .init(
+                    kind: .requestControl, payload: Data(), consumedBytes: 0))
+                return try XCTUnwrap(transport.pendingControlRequest).request
+            }
+        }
+        _ = try request(0)
+        // Drain Main after the serial transport has published the first prompt.
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+        let shown = try XCTUnwrap(host.controlPrompt)
+        XCTAssertEqual(shown.watcherID, "first")
+        let second = try request(1)
+        host.grantControl(shown.request)
+        host.denyControl(shown.request)
+        transport.queue.sync {
+            XCTAssertNil(transport.lease.holderWatcherID)
+            XCTAssertEqual(transport.pendingControlRequest?.request, second)
+        }
+        let repeated = try request(1)
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+        XCTAssertEqual(host.controlPrompt?.request, repeated)
+        host.denyControl(second)
+        host.grantControl(second)
+        transport.queue.sync {
+            XCTAssertNil(transport.lease.holderWatcherID)
+            XCTAssertEqual(transport.pendingControlRequest?.request, repeated)
+        }
+        host.grantControl(repeated)
+        transport.queue.sync {
+            XCTAssertEqual(transport.lease.holderWatcherID, "second")
+            XCTAssertNil(transport.pendingControlRequest)
+        }
+    }
+
     private func makeHost() -> WatcherRelayHost {
         WatcherRelayHost(
             versionMismatchReason: "version", logSubsystem: "com.opencapture.opencine.tests",
@@ -96,7 +147,7 @@ import XCTest
                 consumedBytes: 0))
         try transport.onMessage(
             peer: peer, msg: .init(kind: .requestControl, payload: Data(), consumedBytes: 0))
-        transport.grantControl()
+        transport.grantControl(try XCTUnwrap(transport.pendingControlRequest).request)
         try transport.onMessage(
             peer: peer,
             msg: .init(
