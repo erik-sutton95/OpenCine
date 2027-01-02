@@ -67,7 +67,24 @@ public struct StreamRun: Sendable {
     private let destination: StreamDestination
     private let maxQueueBytes: Int
     private let maxInFlightBytes: Int
-    private var session: RTMPPublishSession?
+    // A reconnecting stream can be backing off, opening a socket or negotiating RTMP.
+    // Only the latter two have a progress deadline, and only an open socket owns a session.
+    private enum Transport: Sendable {
+        case ready(created: MonotonicInstant)
+        case opening(deadline: MonotonicInstant)
+        case negotiating(RTMPPublishSession, deadline: MonotonicInstant)
+        case publishing(RTMPPublishSession)
+        case backoff(until: MonotonicInstant)
+        case closed
+
+        var session: RTMPPublishSession? {
+            switch self {
+            case .negotiating(let session, _), .publishing(let session): session
+            default: nil
+            }
+        }
+    }
+    private var transport: Transport
     private var queue: StreamSendQueue
     private var bitrate: StreamBitratePolicy
     private var reconnect: StreamReconnectPolicy
@@ -75,10 +92,8 @@ public struct StreamRun: Sendable {
     private var audioConfig: StreamMediaPacket?
     private var inFlight = 0
     private var acknowledged: [(at: MonotonicInstant, bytes: Int)] = []
-    private var wakeAt: MonotonicInstant?
     // Only completed protocol steps renew this deadline. Partial bytes, pings and writes do not.
     private static let stageTimeout: Duration = .seconds(15)
-    private var stageDeadline: MonotonicInstant?
     private var attempts = 0
     private var droppedGroupsBefore = 0
     private var droppedAudioBefore = 0
@@ -94,7 +109,7 @@ public struct StreamRun: Sendable {
         queue = StreamSendQueue(maxBytes: maxQueueBytes)
         bitrate = StreamBitratePolicy(targetBps: format.videoBitrateBps, floorBps: format.videoBitrateBps / 3)
         reconnect = StreamReconnectPolicy(startedAt: now)
-        stageDeadline = now + Self.stageTimeout
+        transport = .ready(created: now)
         status = Status(
             phase: .connecting, liveSince: nil, sentBitrateBps: 0, videoBitrateBps: format.videoBitrateBps,
             droppedVideoGroups: 0, droppedAudioPackets: 0, health: .offline)
@@ -103,33 +118,35 @@ public struct StreamRun: Sendable {
     private var isEnded: Bool { if case .ended = status.phase { true } else { false } }
 
     public mutating func start() -> [Action] {
-        guard status.phase == .connecting, session == nil else { return [] }
+        guard case .ready(let created) = transport else { return [] }
+        transport = .opening(deadline: created + Self.stageTimeout)
         return [.connect(host: destination.host, port: destination.port)]
     }
 
     public mutating func connected(at now: MonotonicInstant) -> [Action] {
-        guard !isEnded, session == nil, wakeAt == nil else { return [] }
+        guard case .opening = transport else { return [] }
         if let actions = expireEstablishment(at: now) { return actions }
-        stageDeadline = now + Self.stageTimeout
         var fresh = RTMPPublishSession(destination: destination)
         let hello = fresh.start()
-        session = fresh
+        transport = .negotiating(fresh, deadline: now + Self.stageTimeout)
         return write(hello)
     }
 
     public mutating func received(_ bytes: [UInt8], at now: MonotonicInstant) -> [Action] {
-        guard !isEnded, var current = session else { return [] }
+        guard var current = transport.session else { return [] }
         if let actions = expireEstablishment(at: now) { return actions }
         let output = current.receive(bytes)
-        if current.state != session?.state || current.awaitingPublishStart != session?.awaitingPublishStart {
-            stageDeadline = now + Self.stageTimeout
+        if case .negotiating(let previous, let deadline) = transport {
+            let advanced = current.state != previous.state || current.awaitingPublishStart != previous.awaitingPublishStart
+            transport = .negotiating(current, deadline: advanced ? now + Self.stageTimeout : deadline)
+        } else {
+            transport = .publishing(current)
         }
-        session = current
         var actions = write(output.outbound)
         for event in output.events {
             switch event {
             case .live:
-                actions += wentLive(at: now)
+                actions += wentLive(current, at: now)
             case .failed(.refused(let reason)):
                 end(.refused(reason: reason))
                 return actions + [.disconnect]
@@ -145,6 +162,7 @@ public struct StreamRun: Sendable {
     }
 
     public mutating func publish(_ packet: StreamMediaPacket, at now: MonotonicInstant) -> [Action] {
+        guard !isEnded else { return [] }
         switch packet {
         case .videoConfig: videoConfig = packet
         case .audioConfig: audioConfig = packet
@@ -157,6 +175,7 @@ public struct StreamRun: Sendable {
     }
 
     public mutating func wrote(_ count: Int, at now: MonotonicInstant) -> [Action] {
+        guard transport.session != nil else { return [] }
         inFlight = max(0, inFlight - count)
         acknowledged.append((now, count))
         updateSent(at: now)
@@ -165,12 +184,12 @@ public struct StreamRun: Sendable {
     }
 
     public mutating func tick(at now: MonotonicInstant) -> [Action] {
+        guard !isEnded else { return [] }
         updateSent(at: now)
         if let actions = expireEstablishment(at: now) { return actions }
-        if case .reconnecting = status.phase, let due = wakeAt {
+        if case .backoff(let due) = transport {
             guard now >= due else { return [] }
-            wakeAt = nil
-            stageDeadline = now + Self.stageTimeout
+            transport = .opening(deadline: now + Self.stageTimeout)
             return [.connect(host: destination.host, port: destination.port)]
         }
         guard status.phase == .live else { return [] }
@@ -180,10 +199,7 @@ public struct StreamRun: Sendable {
     public mutating func stop(at now: MonotonicInstant) -> [Action] {
         guard !isEnded else { return [] }
         var goodbye: [UInt8] = []
-        if var current = session {
-            goodbye = current.close()
-            session = nil
-        }
+        if var current = transport.session { goodbye = current.close() }
         end(.stopped)
         return (goodbye.isEmpty ? [] : [.write(goodbye)]) + [.disconnect]
     }
@@ -196,12 +212,15 @@ public struct StreamRun: Sendable {
             end(.gaveUp)
             return [.disconnect]
         }
-        if let stageDeadline, now >= stageDeadline { return lost(nil, at: now) }
-        return nil
+        switch transport {
+        case .opening(let deadline), .negotiating(_, let deadline):
+            return now >= deadline ? lost(nil, at: now) : nil
+        case .ready, .backoff, .publishing, .closed: return nil
+        }
     }
 
-    private mutating func wentLive(at now: MonotonicInstant) -> [Action] {
-        stageDeadline = nil
+    private mutating func wentLive(_ session: RTMPPublishSession, at now: MonotonicInstant) -> [Action] {
+        var current = session
         status.phase = .live
         status.liveSince = status.liveSince ?? now
         status.health = .good
@@ -209,19 +228,22 @@ public struct StreamRun: Sendable {
         reconnect.wentLive()
         var actions: [Action] = []
         for config in [videoConfig, audioConfig].compactMap({ $0 }) {
-            if let bytes = session?.send(config), !bytes.isEmpty {
+            let bytes = current.send(config)
+            if !bytes.isEmpty {
                 inFlight += bytes.count
                 actions.append(.write(bytes))
             }
         }
+        transport = .publishing(current)
         actions.append(.requestKeyframe)
         return actions
     }
 
     private mutating func lost(_ failure: StreamFailure?, at now: MonotonicInstant) -> [Action] {
-        guard !isEnded, wakeAt == nil else { return [] }
-        stageDeadline = nil
-        session = nil
+        switch transport {
+        case .ready, .backoff, .closed: return []
+        case .opening, .negotiating, .publishing: break
+        }
         inFlight = 0
         queue = StreamSendQueue(maxBytes: maxQueueBytes)
         droppedGroupsBefore = 0
@@ -232,7 +254,7 @@ public struct StreamRun: Sendable {
             status.phase = .reconnecting(attempt: attempts)
             status.health = .offline
             let due = min(now + delay, reconnect.deadline ?? (now + delay))
-            wakeAt = due
+            transport = .backoff(until: due)
             return [.disconnect, .wake(at: due)]
         case .giveUp:
             if case .refused(let reason) = failure { end(.refused(reason: reason)) } else { end(.gaveUp) }
@@ -243,9 +265,11 @@ public struct StreamRun: Sendable {
     private mutating func end(_ reason: End) {
         status.phase = .ended(reason)
         status.health = .offline
-        session = nil
-        wakeAt = nil
+        transport = .closed
         queue = StreamSendQueue(maxBytes: maxQueueBytes)
+        videoConfig = nil
+        audioConfig = nil
+        acknowledged.removeAll()
     }
 
     // MARK: Sending
@@ -257,7 +281,7 @@ public struct StreamRun: Sendable {
     }
 
     private mutating func drain() -> [Action] {
-        guard var current = session else { return [] }
+        guard case .publishing(var current) = transport else { return [] }
         var actions: [Action] = []
         while inFlight < maxInFlightBytes, let packet = queue.next() {
             let bytes = current.send(packet)
@@ -265,7 +289,7 @@ public struct StreamRun: Sendable {
             inFlight += bytes.count
             actions.append(.write(bytes))
         }
-        session = current
+        transport = .publishing(current)
         return actions
     }
 

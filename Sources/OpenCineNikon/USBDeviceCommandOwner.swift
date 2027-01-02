@@ -21,7 +21,7 @@ struct USBEstablishmentDeadline: Sendable {
 
 protocol USBEstablishingTransport: CameraTransport {
     var establishmentDeadline: USBEstablishmentDeadline? { get }
-    func didEstablish()
+    func didEstablish() throws
 }
 
 /// One per physical ICC device, retained across transports that park the same warm session.
@@ -41,7 +41,7 @@ final class USBDeviceCommandOwner: @unchecked Sendable {
     private var pending: Request?
     private let sleep: @Sendable (ContinuousClock.Instant) async throws -> Void
 
-    private static func defaultSleep(until deadline: ContinuousClock.Instant) async throws {
+    static func defaultSleep(until deadline: ContinuousClock.Instant) async throws {
         try await ContinuousClock().sleep(until: deadline)
     }
 

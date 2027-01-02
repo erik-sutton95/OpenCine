@@ -81,7 +81,10 @@ class LunaMemberLink(
         ))
         close()
         onStatus?.invoke(MultiviewLinkStatus.OPENING)
+        val opening = Opened(camera, address, network, serial)
+        opened = opening
         port.connect(camera.id, LunaStationHost(network.ssid, network.hotspot, address, serial), luna(network))?.let {
+            if (opened === opening) opened = null
             throw LunaStationStepFailure(it)
         }
         val ended = try {
@@ -89,19 +92,20 @@ class LunaMemberLink(
             // open too: back to IDLE after it left IDLE.
             var started = false
             port.phase.first { phase ->
+                if (opened !== opening) throw CancellationException()
                 if (phase != ConnectionPhase.IDLE) started = true
                 phase == ConnectionPhase.LIVE || phase == ConnectionPhase.FAILED || (started && phase == ConnectionPhase.IDLE)
             }
         } catch (cancelled: CancellationException) {
-            port.disconnect()
+            if (opened === opening) close()
             throw cancelled
         }
         if (ended != ConnectionPhase.LIVE) {
+            opened = null
             throw LunaStationStepFailure(port.failureDetail.value ?: failure(
                 ConnectionFailure.Reason.NotFound, "station.known-host-silent", "The camera did not answer at its last address.",
             ))
         }
-        opened = Opened(camera, address, network, serial)
         return LunaMultiview.identity(serial)
     }
 
@@ -125,9 +129,9 @@ class LunaMemberLink(
     }
 
     override fun close() {
-        port.disconnect()
         opened = null
         previewing = false
+        port.disconnect()
         reportedLive = false
         restarting = false
         recordReport = null
@@ -143,13 +147,14 @@ class LunaMemberLink(
      */
     override fun repair(context: MultiviewRepairContext): MultiviewRepairStep {
         val opened = opened
-        if (!previewing || opened == null) return MultiviewRepairStep.Healthy
+        if (!previewing || opened == null || !context.applicationActive()) return MultiviewRepairStep.Healthy
         if (port.phase.value == ConnectionPhase.LIVE) {
             val silence = port.secondsSinceVideo ?: 0.0
             val healthy = silence <= LunaFeedStall.KEYFRAME_AFTER
             context.observeHealth(healthy)
             // The live link restarts a recording camera only past the long recording bound.
-            val recording = lunaSession.snapshots.value.recording.value == RecordingState.RECORDING
+            val recording = silence > LunaFeedStall.RESTART_AFTER &&
+                (lunaSession.snapshots.value.recording.value == RecordingState.RECORDING || lunaSession.recordingPending)
             val restartAfter = if (recording) LunaFeedStall.RECORDING_RESTART_AFTER else LunaFeedStall.RESTART_AFTER
             if (silence > restartAfter && !restarting) {
                 restarting = true
@@ -173,18 +178,29 @@ class LunaMemberLink(
      * refuses this phone waits for the operator.
      */
     private suspend fun findAgain(opened: Opened, context: MultiviewRepairContext): MultiviewRepairResult {
+        fun current() = this.opened === opened && context.running() && context.applicationActive() && context.foregroundUnchanged()
+        if (!current()) return MultiviewRepairResult.Done
         port.disconnect()
-        if (port.probeStation(opened.address, luna(opened.network))) return MultiviewRepairResult.Rejoin
-        if (!context.running()) return MultiviewRepairResult.Done
+        val network = luna(opened.network)
+        val answers = port.probeStation(opened.address, network)
+        if (!current()) return MultiviewRepairResult.Done
+        if (answers) return MultiviewRepairResult.Rejoin
         val release = context.bluetoothTurn() ?: return MultiviewRepairResult.Done
         try {
-            port.authorizeForStation(opened.camera.id)
-            port.moveOntoStation(luna(opened.network))
-            return MultiviewRepairResult.Rejoin
+            if (!current()) return MultiviewRepairResult.Done
+            val serial = port.authorizeForStation(opened.camera.id)
+            if (this.opened !== opened) return MultiviewRepairResult.Done
+            if (!current() || serial != opened.serial) {
+                port.disconnect()
+                return MultiviewRepairResult.Done
+            }
+            port.moveOntoStation(network)
+            return if (current()) MultiviewRepairResult.Rejoin else MultiviewRepairResult.Done
         } catch (cancelled: CancellationException) {
-            port.disconnect()
+            if (this.opened === opened) port.disconnect()
             throw cancelled
         } catch (error: Exception) {
+            if (this.opened !== opened) return MultiviewRepairResult.Done
             port.disconnect()
             val failure = (error as? LunaStationStepFailure)?.failure
             if (failure != null && (failure.reason == ConnectionFailure.Reason.NotApproved || failure.reason == ConnectionFailure.Reason.HeldElsewhere)) {

@@ -460,7 +460,6 @@
       "OpenCineNikonAndroidTests",
       "Insta360Protocol",
       "Insta360ProtocolTests",
-      "CKcp",
       "Insta360Apple",
       "Insta360AppleTestSupport",
       "Insta360AppleTests",
@@ -540,7 +539,7 @@
     }
   ],
   "summary_review": {
-    "source_commit": "acc38b57d43d4308c79ad5ce951bcb6f44d14d68",
-    "reviewed_at": "2026-10-11T20:13:31Z"
+    "source_commit": "0d82d5164445621810e0a8458e1322e5439d82e1",
+    "reviewed_at": "2027-01-02T15:21:20Z"
   }
 }

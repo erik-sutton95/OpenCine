@@ -4,6 +4,21 @@ import Insta360Protocol
 import OpenCineCore
 import OpenCineMedia
 
+/// A single test driver can wait before or after a SIMULATED operation signals entry.
+/// Buffer one wake-up for a burst of state changes. A cancelled wait must abort the test
+/// before it sends a reply or releases the operation's independent gate.
+@MainActor final class LunaTestSignal {
+    private let events = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+
+    func signal() { events.continuation.yield(()) }
+
+    func wait() async throws {
+        var iterator = events.stream.makeAsyncIterator()
+        guard await iterator.next() != nil else { throw CancellationError() }
+        try Task.checkCancellation()
+    }
+}
+
 /// A scripted Luna backend behind `LunaIntegration`, for tests: it records scans, connects and
 /// forgets, emits the backend's events on demand, and holds each connect until the test finishes
 /// it. Like the real backend, a new connect or a disconnect cancels the one in flight.
@@ -41,6 +56,13 @@ public final class FakeLunaPort: LunaConnectPort {
     private var pending: CheckedContinuation<Void, Error>?
     var onConnect: (() -> Void)?
 
+    /// Wait for a recorded scan, connect or disconnect. A connect is signalled only
+    /// after its reply continuation is installed, so a scripted reply cannot be lost.
+    private let activity = LunaTestSignal()
+    func waitForActivity(_ reached: () -> Bool) async throws {
+        while !reached() { try await activity.wait() }
+    }
+
     public init() {}
 
     public func emit(_ event: CameraBackendEvent) { eventHandler?(event) }
@@ -54,10 +76,14 @@ public final class FakeLunaPort: LunaConnectPort {
 
     public func startScan() async throws {
         scans += 1
+        activity.signal()
         if let scanFailure { throw scanFailure }
     }
 
-    public func stopScan() { scanStops += 1 }
+    public func stopScan() {
+        scanStops += 1
+        activity.signal()
+    }
 
     public func hasSeen(_ cameraID: UUID) -> Bool { seen.contains(cameraID) }
 
@@ -75,6 +101,7 @@ public final class FakeLunaPort: LunaConnectPort {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation {
                 pending = $0
+                activity.signal()
                 onConnect?()
             }
         } onCancel: {
@@ -85,6 +112,7 @@ public final class FakeLunaPort: LunaConnectPort {
     public func disconnect() {
         disconnects += 1
         cancelPending()
+        activity.signal()
     }
 
     public func openSession() -> LunaCameraSession { camera.makeSession() }

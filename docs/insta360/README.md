@@ -7,12 +7,13 @@ OpenCineCore `CameraSession` for Luna. Extracted from OpenInstaCine (VENDOR-03).
 
 | Product | What it holds | Imports |
 |---|---|---|
-| `Insta360Protocol` | UCD2 framing, protobuf, Luna requests/status/schema tables, gimbal pose, screen wire. Pure Foundation, builds and tests on macOS. | Foundation |
+| `Insta360Protocol` | UCD2 framing, protobuf, Luna requests/status/schema tables, gimbal pose. Pure Foundation, builds and tests on macOS. | Foundation |
 | `Insta360Apple` | `LunaCameraBackend` (BLE consent, encrypted Wi-Fi credential handoff, camera Wi-Fi join, TCP 6666 control and HEVC preview, media), `LunaCameraSession` (`OpenCineCore.CameraSession`: ISO, shutter, white balance, record with readback confirmation; publishes host-derived timecode (`ingest(timecode:)`, origin `.clockDerived`) and no audio levels; `LunaCameraSession.motion` is the gimbal with camera-reported pose; `layout(base:)` is what a monitor lays out, with zoom and focus still on until the session routes them), the `CameraBackend` discovery/connection/picture/media seam, `LunaIntegrationConfiguration`. | Insta360Protocol, OpenCineCore, OpenCineMotion, OpenCineMedia, Apple frameworks |
 | `Insta360AppleTestSupport` | `FakeLuna`, a scripted camera behind a session's link. Test targets only. | Insta360Apple |
 
-The KCP sources and license remain in the standalone `CKcp` developer target. No product links it.
-A camera Wi-Fi join uses the address assigned by the system.
+Camera Wi-Fi joins use the system-assigned address. The detached-screen experiment has
+been retired. Its captured envelope remains a test fixture in `Insta360ProtocolTests`.
+The KCP license is preserved in `Sources/CKcp/LICENSE`.
 
 ## Using it
 
@@ -435,5 +436,5 @@ includeBuild("../../../OpenCine/Android") {
 
 ## License
 
-Apache 2.0 (root LICENSE, NOTICE). KCP and the Luna protocol reference are MIT
-(root THIRD-PARTY-NOTICES.md, `Sources/CKcp/LICENSE`).
+Apache 2.0 (root LICENSE, NOTICE). The root THIRD-PARTY-NOTICES.md credits the MIT-licensed
+Luna protocol reference and the retired KCP experiment.

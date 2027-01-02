@@ -1,9 +1,10 @@
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import Foundation
 import Observation
 import OpenCineAppKit
 import OpenCineMedia
 
+#if os(iOS)
 /// What a media source contributes to a delivery run. Everything else (ordering, progress,
 /// staging, Photos, upload history, export lifetime) is the coordinator's.
 @MainActor public struct MonitorDeliverySource<Record: Sendable> {
@@ -65,10 +66,12 @@ import OpenCineMedia
     var records: [URL: Record] = [:]
 }
 
+#endif
+
 /// The app-scoped delivery owner every app composes: one run lifetime over the shared batch
 /// progress, one export store, and the share leases the root presenter shows. A run survives
 /// leaving the gallery or the player; only the app root closes it.
-@available(iOS 17, *) @MainActor @Observable
+@available(iOS 17, macOS 14, *) @MainActor @Observable
 public final class MonitorDeliveryCoordinator {
     public typealias Outcome = MonitorDeliveryBatchOutcome<URL>
     public typealias Lifetime = MonitorDeliveryModel<
@@ -76,7 +79,6 @@ public final class MonitorDeliveryCoordinator {
     >
     public let lifetime: Lifetime
     public let exports: MonitorDeliveryExportStore
-    @ObservationIgnored private let sleep: @MainActor (Duration) async throws -> Void
     /// The run that holds the camera or the route; a successor joins it before starting.
     @ObservationIgnored public private(set) var capturedRun: MonitorDeliveryRunHandle?
 
@@ -87,7 +89,6 @@ public final class MonitorDeliveryCoordinator {
         // Resolved here, not as a closure-literal default: see `hostSleep(for:)` (swiftlang/swift#92017).
         let sleep = sleep ?? { try await Task.sleep(for: $0) }
         self.exports = exports
-        self.sleep = sleep
         // Exports a crash left behind go now; anything a live run or share holds stays.
         exports.prune()
         lifetime = .init(sleep: sleep, releaseShare: { exports.release($0.cleanup) })
@@ -155,11 +156,7 @@ public final class MonitorDeliveryCoordinator {
     /// A playback or camera barrier: waits only while a run is caching from the camera, and
     /// never cancels the run. Export, upload and share go on beside playback.
     public func cameraTransferReleased() async {
-        // ponytail: polls the published stage every 50 ms; an observation continuation if this
-        // ever shows in a trace.
-        while holdsCameraTransfer, !Task.isCancelled {
-            try? await sleep(.milliseconds(50))
-        }
+        try? await waitForMonitorState { !self.holdsCameraTransfer }
     }
 
     /// Announces a refusal through the same outcome toast.
@@ -167,6 +164,7 @@ public final class MonitorDeliveryCoordinator {
     public func cancel() { lifetime.cancel() }
     public func close() { lifetime.close() }
 
+    #if os(iOS)
     /// One delivery batch over a source: exports live in this store for the run, share files in
     /// their own lease, Photos saves item by item after access is granted, and a remote run
     /// skips what its history already has. An accepted route lease is restored when the run ends,
@@ -216,5 +214,6 @@ public final class MonitorDeliveryCoordinator {
             metadata: { includeMetadata ? source.metadata($0) : nil },
             noPrepared: source.noPrepared, progress: progress)
     }
+    #endif
 }
 #endif

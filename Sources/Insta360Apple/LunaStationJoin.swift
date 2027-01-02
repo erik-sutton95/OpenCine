@@ -15,8 +15,10 @@ final class LunaStationEvents {
     private var queued: [LunaStationEvent] = []
     private var waiter: (id: Int, continuation: CheckedContinuation<LunaStationEvent?, Never>)?
     private var nextWaiter = 0
+    private var finished = false
 
     func post(_ event: LunaStationEvent) {
+        guard !finished else { return }
         if let waiter {
             self.waiter = nil
             waiter.continuation.resume(returning: event)
@@ -31,9 +33,15 @@ final class LunaStationEvents {
         if let waiter { release(waiter.id) }
     }
 
-    /// The next event, or nil once `limit` passes on `clock` or the waiting task is cancelled.
+    /// Retirement also covers a join that reaches its first wait after teardown.
+    func finish() {
+        finished = true
+        clear()
+    }
+
+    /// The next event, or nil on timeout, cancellation or retirement.
     func next(within limit: Duration, on clock: HostClock) async -> LunaStationEvent? {
-        guard !Task.isCancelled, limit > .zero else { return nil }
+        guard !finished, !Task.isCancelled, limit > .zero else { return nil }
         if !queued.isEmpty { return queued.removeFirst() }
         if let waiter { release(waiter.id) }
         nextWaiter += 1

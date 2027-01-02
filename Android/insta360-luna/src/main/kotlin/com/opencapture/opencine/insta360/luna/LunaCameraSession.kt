@@ -529,6 +529,13 @@ class LunaCameraSession internal constructor(
         return waiter.await()
     }
 
+    /** Suppress disruptive video recovery from dispatch through confirmation, even
+     * while the most recent capture report still says idle. */
+    internal val recordingPending: Boolean
+        get() = synchronized(lock) {
+            receipts.values.any { it.intent.key == SettingKey.RECORDING && !it.isFinished }
+        }
+
     override fun receipt(operation: OperationID): CommandReceipt? = synchronized(lock) { receipts[operation] }
 
     /** Never sends a camera command; in particular it never stops a recording. */

@@ -72,6 +72,23 @@ import Testing
         let fresh = try #require(rig.owner.pendingRequest)
         rig.owner.denyControl(fresh)
         #expect(rig.owner.pendingRequest == nil && rig.owner.controlHolder == second.id)
+        rig.owner.install(second)
+        #expect(!rig.owner.commandGate.admits(watcherID: "two"))
+    }
+
+    @Test func disablingRequestsRetiresThePromptButPreservesTheCurrentHolder() throws {
+        let rig = Rig()
+        let first = rig.peer(), second = rig.peer()
+        try rig.hello(first, id: "one")
+        try rig.hello(second, id: "two")
+        try rig.message(0x10, peer: first)
+        rig.owner.grantControl()
+        try rig.message(0x10, peer: second)
+        let displayed = try #require(rig.owner.pendingRequest)
+        rig.owner.configure(passcode: "", allowsControl: false)
+        rig.owner.configure(passcode: "", allowsControl: true)
+        rig.owner.grantControl(displayed)
+        #expect(rig.owner.pendingRequest == nil && rig.owner.controlHolder == first.id)
     }
 
     @Test func oneUseSocketWritesKeepSlowPeerIndependentAndStateDoesNotConsumeFrameCredit() throws {

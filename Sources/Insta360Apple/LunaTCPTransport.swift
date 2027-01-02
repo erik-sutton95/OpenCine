@@ -1,9 +1,26 @@
 import Foundation
+import Insta360Protocol
 import Network
 import OpenCineCore
 
+/// One physical candidate. Only complete, checksum-checked frames cross to the main actor.
 @MainActor
-final class LunaTCPTransport {
+protocol LunaControlLink: AnyObject, Sendable {
+    var onFrames: (([UCD2Frame]) -> Void)? { get set }
+    var onDisconnect: ((String) -> Void)? { get set }
+    var commandSource: LunaNativeCommandSource { get }
+    func connect(host: String, port: UInt16, localAddress: String?, reachableFor: Duration) async throws
+    func send(_ data: Data) async throws
+    func send(
+        _ data: Data, admission: LunaCommandAdmission, source: LunaNativeCommandSource,
+        didDispatch: @escaping LunaCommandDidDispatch
+    ) async throws
+    func sendBeforeClosing(_ data: Data)
+    func disconnect()
+}
+
+@MainActor
+final class LunaTCPTransport: LunaControlLink {
     /// Native opening and its deadline vary independently from camera command/source ownership.
     struct Opening {
         var start: (NWConnection, @escaping @MainActor (NWConnection.State) -> Void) -> Void
@@ -12,7 +29,7 @@ final class LunaTCPTransport {
     private let opening: Opening?
     init(opening: Opening? = nil) { self.opening = opening }
 
-    var onData: ((Data) -> Void)?
+    var onFrames: (([UCD2Frame]) -> Void)?
     var onDisconnect: ((String) -> Void)?
     private var connection: NWConnection?
     private var ready: CheckedContinuation<Void, Error>?
@@ -117,7 +134,7 @@ final class LunaTCPTransport {
                 self.disconnect()
             }
         }
-        receive(token: token)
+        receive(token: token, decoder: Decoder(queue: queue))
     }
     func send(_ data: Data) async throws {
         try await send(data, firstDispatch: nil, didDispatch: nil)
@@ -213,19 +230,36 @@ final class LunaTCPTransport {
         waiter?.resume(throwing: failure)
         if wasReady { onDisconnect?(failure.message) }
     }
-    private func receive(token: Int) {
+    /// Only the serial NWConnection queue touches the parser. Each socket gets its own,
+    /// including when a station candidate answers with the wrong identity.
+    private final class Decoder: @unchecked Sendable {
+        private let queue: DispatchQueue
+        private var parser = try! UCD2Reassembler()
+        init(queue: DispatchQueue) { self.queue = queue }
+
+        func feed(_ data: Data) -> [UCD2Frame] {
+            dispatchPrecondition(condition: .onQueue(queue))
+            return parser.feed(data)
+        }
+    }
+
+    /// Keep a single batch in flight. Backpressure at receive preserves access units
+    /// and reply order even when the main actor is busy with another camera.
+    private func receive(token: Int, decoder: Decoder) {
         guard let connection, generation == token else { return }
         connection.receive(minimumIncompleteLength: 1, maximumLength: 256 * 1024) {
             [weak self] data, _, complete, error in
+            let frames = data.map(decoder.feed) ?? []
             Task { @MainActor in
                 guard let self, self.generation == token else { return }
-                if let data, !data.isEmpty { self.onData?(data) }
+                if !frames.isEmpty { self.onFrames?(frames) }
+                guard self.generation == token else { return }
                 if let error {
                     self.fail(error.localizedDescription)
                 } else if complete {
                     self.fail("The camera closed its video connection.")
                 } else {
-                    self.receive(token: token)
+                    self.receive(token: token, decoder: decoder)
                 }
             }
         }

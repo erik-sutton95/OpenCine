@@ -23,9 +23,11 @@ import com.opencapture.opencine.streaming.StreamVideoEncoder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -46,12 +48,12 @@ private class Connection : StreamConnection {
     override fun close() = Unit
 }
 
-private class Video : StreamVideoEncoder {
+private class Video(private val released: () -> Unit) : StreamVideoEncoder {
     override val inputSurface: Surface? = null
     override fun start(startNs: Long, output: (StreamMediaPacket) -> Unit) = Unit
     override fun setBitrate(bps: Int) = Unit
     override fun requestKeyframe() = Unit
-    override fun release() = Unit
+    override fun release() = released()
 }
 
 private class Memory : StreamKeyStorage {
@@ -74,6 +76,7 @@ class LiveStreamCoordinatorTest {
     private val connections = mutableListOf<Connection>()
     private var micDenied = false
     private var micRunning = false
+    private var releasedEncoders = 0
     private var warningsCallback: ((Set<StreamDeviceWarning>) -> Unit)? = null
     private var source: LiveStreamSource? = LiveStreamSource(1280, 720, 30, 1)
     private val requests = mutableListOf<LiveStreamRequest>()
@@ -89,15 +92,15 @@ class LiveStreamCoordinatorTest {
         publisherFactory = { request ->
             requests += request
             StreamPublisher(native, request.format, request.presetId, request.enteredServerUrl, request.streamKey,
-                request.crop, null, Video(), null,
+                request.crop, null, Video { releasedEncoders++ }, null,
                 connect = { _, _, _ -> Connection().also { connections += it } },
                 clock = { 0 }, scheduler = ImmediateScheduler())
         },
         microphone = {
             object : LiveStreamMicrophone {
                 override fun start(onPcm: (ShortArray, Int) -> Unit) {
-                    if (micDenied) throw SecurityException("denied")
                     micRunning = true
+                    if (micDenied) throw SecurityException("denied")
                 }
                 override fun stop() { micRunning = false }
             }
@@ -220,6 +223,69 @@ class LiveStreamCoordinatorTest {
         stream.goLive()
         assertTrue(connections.isEmpty())
         assertEquals(LiveStreamPhase.Ended(LiveStreamEnd.MicrophoneDenied), stream.state.value.phase)
+        assertFalse(micRunning)
+        assertEquals(1, releasedEncoders)
+    }
+
+    @Test
+    fun rejectedDestinationReleasesCaptureAndWatchAndAllowsRetry() = runTest(UnconfinedTestDispatcher()) {
+        keys.save("live_key", null, "twitch")
+        val stream = coordinator()
+        native.createError = "invalidServerURL"
+        stream.goLive()
+        assertEquals(LiveStreamPhase.Ended(LiveStreamEnd.Unreachable), stream.state.value.phase)
+        assertEquals(1, releasedEncoders)
+        assertTrue(!micRunning && warningsCallback == null && connections.isEmpty())
+        native.createError = null
+        stream.goLive()
+        assertTrue(micRunning && connections.size == 1)
+    }
+
+    @Test
+    fun latePermissionCannotReviveOrRetargetAnOldConfirmation() = runTest(UnconfinedTestDispatcher()) {
+        keys.save("live_key", null, "twitch")
+        val stream = coordinator()
+        val old = assertNotNull(stream.captureStart())
+        stream.onBackground()
+        val current = assertNotNull(stream.captureStart())
+        old.resume()
+        old.cancel()
+        assertTrue(requests.isEmpty())
+        keys.save("replacement", null, "twitch")
+        current.resume()
+        assertTrue(requests.isEmpty())
+        assertEquals(LiveStreamPhase.Idle, stream.state.value.phase)
+        val stopped = assertNotNull(stream.captureStart())
+        stream.stop()
+        stopped.resume()
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun backgroundRestartCannotSwitchDestinationsOrAdoptOldWarnings() = runTest(UnconfinedTestDispatcher()) {
+        val stream = liveCoordinator()
+        val stale = assertNotNull(warningsCallback)
+        stream.onBackground()
+        keys.save("replacement", null, "twitch")
+        stream.restart()
+        assertEquals(1, requests.size)
+        native.phase = com.opencapture.opencine.streaming.StreamPhase.Connecting
+        stream.goLive()
+        stale(setOf(StreamDeviceWarning.HOT))
+        runCurrent()
+        assertTrue(stream.state.value.warnings.isEmpty())
+        assertEquals(2, requests.size)
+    }
+
+    @Test
+    fun cancellingTheHostScopeReleasesCaptureAndPublisher() = runTest(UnconfinedTestDispatcher()) {
+        val stream = liveCoordinator()
+        backgroundScope.cancel()
+        runCurrent()
+        assertEquals(LiveStreamPhase.Idle, stream.state.value.phase)
+        assertTrue(!micRunning && warningsCallback == null)
+        assertEquals(1, releasedEncoders)
+        assertEquals("close", native.calls.last())
     }
 
     @Test
