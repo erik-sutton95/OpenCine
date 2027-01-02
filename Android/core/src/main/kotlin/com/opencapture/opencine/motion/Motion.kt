@@ -2,7 +2,7 @@
 // pose feedback validity, the service interface and its layout projection. A package of :core
 // rather than its own module; nothing in com.opencapture.opencine.core imports it. Programs,
 // curves and the waypoint overlay are in GimbalProgram.kt. The Kotlin move engine stays with the
-// integration that runs it; head-look math has no Kotlin twin yet.
+// integration that runs it. HeadTrack and HeadTrackNative map head motion to targets.
 package com.opencapture.opencine.motion
 
 import com.opencapture.opencine.core.CapabilitySnapshot

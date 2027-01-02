@@ -93,6 +93,7 @@ import com.opencapture.monitorui.MonitorValueDrum
 import com.opencapture.monitorui.monitorMaterial
 import com.opencapture.monitorui.monitorReadoutShadow
 import com.opencapture.monitorui.monitorScrollFade
+import com.opencapture.opencine.appkit.HeadphoneMotionBridge
 import com.opencapture.opencine.appkit.LocalOperatorHaptics
 import com.opencapture.opencine.motion.GimbalProgram
 import com.opencapture.opencine.motion.MotionAxis
@@ -123,6 +124,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * connection phase; the views only compare it.
  */
 interface GimbalChromeHost {
+    /** Only a host with measured native gimbal targeting supplies the bridge. */
+    val headTracking: HeadphoneMotionBridge? get() = null
     val teachRepeat: TeachRepeatController? get() = null
     var liveGimbalPanel: LiveGimbalPanel
     var gimbalFloatCenter: Offset?
@@ -324,12 +327,15 @@ fun LiveGimbalOverlay(
     uiLocked: Boolean,
     joystickBounds: MonitorRect = MonitorRect(0f, 0f, 0f, 0f),
     zoomBounds: MonitorRect = MonitorRect(0f, 0f, 0f, 0f),
-) = LiveGimbalOverlay(model, layout, feed, uiLocked, joystickBounds, zoomBounds, stopTracking = null)
+    headTracking: HeadphoneMotionBridge? = model.headTracking,
+) = LiveGimbalOverlay(model, layout, feed, uiLocked, joystickBounds, zoomBounds, stopTracking = null,
+    headTracking = headTracking)
 
 @Composable
 internal fun LiveGimbalOverlay(
     model: GimbalChromeHost, layout: LiveMonitorLayout, feed: MonitorRect, uiLocked: Boolean,
     joystickBounds: MonitorRect, zoomBounds: MonitorRect, stopTracking: (() -> Unit)?,
+    headTracking: HeadphoneMotionBridge?,
 ) {
     if (uiLocked) return
     val panel = model.liveGimbalPanel
@@ -371,6 +377,13 @@ internal fun LiveGimbalOverlay(
     val editorHeight = min(EDITOR_HEIGHT_DP, editorMaximumHeight)
     val defaultTopCenter = Offset(defaultEditor.midX, defaultEditor.minY)
     Box(Modifier.fillMaxSize().zIndex(if (panel == LiveGimbalPanel.EDITOR) 1f else 0f)) {
+        if (headTracking != null && panel == LiveGimbalPanel.NONE && !running && controller?.active != true &&
+            model.liveChromeInteractive && !model.isEditingChrome && cameraId != null && stopTracking == null
+        ) {
+            key(cameraId, phase, headTracking) {
+                LiveHeadTrackControl(headTracking, layout)
+            }
+        }
         if (!phoneTab && (panel == LiveGimbalPanel.EDITOR || panel == LiveGimbalPanel.RUN_PILL || running)) {
             LiveGimbalWaypointMarks(model, feed, program)
         }
@@ -706,10 +719,10 @@ private fun ColumnScope.MotionWaypointsTab(model: GimbalChromeHost, program: Gim
     val zoomNote = model.programmedZoomUnavailableReason(status)
     val cameraId = model.connectedCameraId
     MotionCardSettings {
-        waypointRow(model, program, GimbalWaypointSlot.A, duration = null, floor = null, running, cameraId, phase)
-        waypointRow(model, program, GimbalWaypointSlot.B, duration = program.durationAB,
+        WaypointRow(model, program, GimbalWaypointSlot.A, duration = null, floor = null, running, cameraId, phase)
+        WaypointRow(model, program, GimbalWaypointSlot.B, duration = program.durationAB,
             floor = GimbalProgram.minTravelDuration(program.a, program.b), running, cameraId, phase)
-        waypointRow(model, program, GimbalWaypointSlot.C, duration = program.durationBC,
+        WaypointRow(model, program, GimbalWaypointSlot.C, duration = program.durationBC,
             floor = GimbalProgram.minTravelDuration(program.b, program.c), running, cameraId, phase)
         if (program.b != null && program.c != null) {
             Text(String.format(java.util.Locale.US, "Smoothness %.2f", program.smoothness),
@@ -877,7 +890,7 @@ private fun MotionSavedPath(controller: TeachRepeatController, take: TaughtMove,
 }
 
 @Composable
-private fun waypointRow(
+private fun WaypointRow(
     model: GimbalChromeHost,
     program: GimbalProgram,
     slot: GimbalWaypointSlot,
@@ -994,18 +1007,6 @@ private fun LiveGimbalRunPill(model: GimbalChromeHost, program: GimbalProgram, r
                 tint = LiveDesign.text,
             )
         }
-    }
-}
-
-@Composable
-private fun section(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            title.uppercase(),
-            color = LiveDesign.muted,
-            style = LiveType.ui(11f, FontWeight.SemiBold).copy(letterSpacing = 0.8.sp),
-        )
-        content()
     }
 }
 

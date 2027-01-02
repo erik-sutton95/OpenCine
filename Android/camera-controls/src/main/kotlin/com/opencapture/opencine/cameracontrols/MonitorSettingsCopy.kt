@@ -2,6 +2,15 @@ package com.opencapture.opencine.cameracontrols
 
 /** Operator help shared by the settings compositions (Swift `MonitorSettingsCopy`). */
 public object MonitorSettingsCopy {
+    public const val headTracking: String =
+        "Experimental and off by default. You need Android 13 or newer. Your earbuds need a gyroscope and must " +
+            "share motion through Android's head tracker sensor. Some phone and headphone combinations won't work.\n\n" +
+            "Aim the gimbal, face forward and hold still. Tap Calibrate Head Lock above the joystick to set forward. " +
+            "Turn or nod to pan and tilt within the gimbal's range. White pointers show your head and colored " +
+            "pointers show the gimbal. Roll is shown only. " +
+            "Recenter sets your current view as forward without moving the gimbal. STOP clears the lock. " +
+            "The on-screen stick, game controller and Motion Control take priority."
+
     /** The Feed Upscaler help on the Link tab's Processing card, in every app (A2-78). */
     public const val feedUpscaler: String =
         "How the live-view frame is enlarged to fill the panel. The camera sends far fewer pixels than the panel has, so something always does this. Off is a plain sample, Fast is a fixed sharpening kernel, and Quality is the OS spatial upscaler.\n\nAI is different in kind: it is a machine-learning model that INFERS detail the camera never captured. It gives the sharpest-looking picture, but the fine texture it adds is invented (plausible rather than real), so it can suggest crispness the lens did not record. Judge critical focus on Quality or Fast, and treat AI as a viewing aid rather than evidence.\n\nOnly the options this device supports are shown."

@@ -180,6 +180,10 @@ public class MonitorSettingsMotionSource(
     public val joystick: MonitorSettingsJoystickSource? = null,
     public val controller: MonitorMotionChoiceSetting? = null,
     public val controllerStatus: String = "Not connected", public val controllerHelp: String = "",
+    public val headTracking: MonitorMotionToggleSetting? = null,
+    public val headTrackingStatus: String? = null,
+    public val headTrackingCanRecenter: Boolean = false,
+    public val onHeadTrackingRecenter: (() -> Unit)? = null,
 )
 /** The remote shutter row: the host's stored choice with its title and caption (A2-32). */
 public class MonitorSettingsRemoteShutter(
@@ -697,7 +701,10 @@ internal fun SettingsControls(source: MonitorSettingsControlsSource, feedback: (
         rotationTitle = rotation?.title ?: stringResource(R.string.controls_auto_rotate_feed), rotationHelp = rotation?.help.orEmpty(),
         feedback = feedback)
     val motion = source.motion ?: return
-    motion.sensitivity?.let { MonitorGimbalSettings(it) }
+    motion.sensitivity?.let {
+        MonitorGimbalSettings(it, motion.headTracking, motion.headTrackingStatus,
+            motion.headTrackingCanRecenter, motion.onHeadTrackingRecenter)
+    }
     motion.joystick?.let { joystick ->
         MonitorJoystickSettings(joystick.size, joystick.invertPan, joystick.invertTilt, joystick.deadZone,
             joystick.response, identifierPrefix = joystick.identifier)

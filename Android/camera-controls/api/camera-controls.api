@@ -908,6 +908,7 @@ public abstract interface class com/opencapture/opencine/cameracontrols/GimbalCh
 	public abstract fun getGimbalProgram ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun getGimbalRamp ()Lcom/opencapture/opencine/vocabulary/GimbalRamp;
 	public abstract fun getGimbalSpeed ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getHeadTracking ()Lcom/opencapture/opencine/appkit/HeadphoneMotionBridge;
 	public abstract fun getLabelProfile ()Lcom/opencapture/opencine/vocabulary/CameraLabelProfile;
 	public abstract fun getLiveChromeInteractive ()Z
 	public abstract fun getLiveGimbalPanel ()Lcom/opencapture/opencine/cameracontrols/LiveGimbalPanel;
@@ -937,6 +938,7 @@ public abstract interface class com/opencapture/opencine/cameracontrols/GimbalCh
 }
 
 public final class com/opencapture/opencine/cameracontrols/GimbalChromeHost$DefaultImpls {
+	public static fun getHeadTracking (Lcom/opencapture/opencine/cameracontrols/GimbalChromeHost;)Lcom/opencapture/opencine/appkit/HeadphoneMotionBridge;
 	public static fun getTeachRepeat (Lcom/opencapture/opencine/cameracontrols/GimbalChromeHost;)Lcom/opencapture/opencine/cameracontrols/TeachRepeatController;
 	public static synthetic fun setGimbalLegDuration$default (Lcom/opencapture/opencine/cameracontrols/GimbalChromeHost;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)V
 }
@@ -1170,7 +1172,7 @@ public final class com/opencapture/opencine/cameracontrols/LiveControlSheetsKt {
 public final class com/opencapture/opencine/cameracontrols/LiveGimbalChromeKt {
 	public static final fun GimbalFloatMove-2juEVfQ (Lcom/opencapture/opencine/cameracontrols/GimbalChromeHost;FFLcom/opencapture/monitorui/MonitorRect;JZLjava/lang/Object;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun LiveGimbalButton (ZLkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
-	public static final fun LiveGimbalOverlay (Lcom/opencapture/opencine/cameracontrols/GimbalChromeHost;Lcom/opencapture/monitorui/LiveMonitorLayout;Lcom/opencapture/monitorui/MonitorRect;ZLcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Landroidx/compose/runtime/Composer;II)V
+	public static final fun LiveGimbalOverlay (Lcom/opencapture/opencine/cameracontrols/GimbalChromeHost;Lcom/opencapture/monitorui/LiveMonitorLayout;Lcom/opencapture/monitorui/MonitorRect;ZLcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/opencine/appkit/HeadphoneMotionBridge;Landroidx/compose/runtime/Composer;II)V
 	public static final fun LiveGimbalSheetHost (Lcom/opencapture/opencine/cameracontrols/GimbalChromeHost;Lcom/opencapture/monitorui/LiveMonitorLayout;Lcom/opencapture/monitorui/GimbalCluster;FFFFLandroidx/compose/runtime/Composer;I)V
 	public static final fun motionEditorDefaultFrame (Lcom/opencapture/monitorui/MonitorRect;Lcom/opencapture/monitorui/MonitorRect;Z)Lcom/opencapture/monitorui/MonitorRect;
 }
@@ -3527,6 +3529,7 @@ public final class com/opencapture/opencine/cameracontrols/MonitorSettingsCopy {
 	public static final field automaticReports Ljava/lang/String;
 	public static final field deviceBattery Ljava/lang/String;
 	public static final field feedUpscaler Ljava/lang/String;
+	public static final field headTracking Ljava/lang/String;
 	public static final field keepScreenAwake Ljava/lang/String;
 	public static final field recordingBorder Ljava/lang/String;
 	public static final field reliabilityReportsPrivacy Ljava/lang/String;
@@ -3651,12 +3654,16 @@ public final class com/opencapture/opencine/cameracontrols/MonitorSettingsLiveSt
 public final class com/opencapture/opencine/cameracontrols/MonitorSettingsMotionSource {
 	public static final field $stable I
 	public fun <init> ()V
-	public fun <init> (Lcom/opencapture/monitorui/settings/MonitorMotionIntegerSetting;Lcom/opencapture/opencine/cameracontrols/MonitorSettingsJoystickSource;Lcom/opencapture/monitorui/settings/MonitorMotionChoiceSetting;Ljava/lang/String;Ljava/lang/String;)V
-	public synthetic fun <init> (Lcom/opencapture/monitorui/settings/MonitorMotionIntegerSetting;Lcom/opencapture/opencine/cameracontrols/MonitorSettingsJoystickSource;Lcom/opencapture/monitorui/settings/MonitorMotionChoiceSetting;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/opencapture/monitorui/settings/MonitorMotionIntegerSetting;Lcom/opencapture/opencine/cameracontrols/MonitorSettingsJoystickSource;Lcom/opencapture/monitorui/settings/MonitorMotionChoiceSetting;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/settings/MonitorMotionToggleSetting;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/opencapture/monitorui/settings/MonitorMotionIntegerSetting;Lcom/opencapture/opencine/cameracontrols/MonitorSettingsJoystickSource;Lcom/opencapture/monitorui/settings/MonitorMotionChoiceSetting;Ljava/lang/String;Ljava/lang/String;Lcom/opencapture/monitorui/settings/MonitorMotionToggleSetting;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getController ()Lcom/opencapture/monitorui/settings/MonitorMotionChoiceSetting;
 	public final fun getControllerHelp ()Ljava/lang/String;
 	public final fun getControllerStatus ()Ljava/lang/String;
+	public final fun getHeadTracking ()Lcom/opencapture/monitorui/settings/MonitorMotionToggleSetting;
+	public final fun getHeadTrackingCanRecenter ()Z
+	public final fun getHeadTrackingStatus ()Ljava/lang/String;
 	public final fun getJoystick ()Lcom/opencapture/opencine/cameracontrols/MonitorSettingsJoystickSource;
+	public final fun getOnHeadTrackingRecenter ()Lkotlin/jvm/functions/Function0;
 	public final fun getSensitivity ()Lcom/opencapture/monitorui/settings/MonitorMotionIntegerSetting;
 }
 
