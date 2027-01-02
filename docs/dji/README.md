@@ -316,14 +316,17 @@ The owner sends no command on retirement and never joins the settings FIFO. Nati
 presentation and diagnostic copy remain explicit host policy. Portable command builders
 and Kotlin behavior are unchanged; platform and physical qualification remain untested.
 
-### Apple first-picture format and zoom-color ownership candidate
+### First-picture recovery
 
-A source-only DJIApple candidate owns the complete first-picture format kick/restore task,
-its original50ms pin wait and0.8s settle floors, actual binding/task admission and local reset.
-The host supplies only the existing single-format pin/shutter-rematch primitive and live-view
-request primitive. No nil transport is converted into readiness.
+Android and Apple wait for a keyframe, resend the Live View enable and escalate to
+UDP rebuild or rejoin when needed. Startup and transport repairs never change the
+recording format. A capability table lists choices and cannot identify the current
+format. A timeout cannot supply a missing observation or guarantee that a write can be
+undone. The legacy `DjiAppleFirstPictureFormat` entry point accepts no camera work.
 
-The same candidate owns color-hop deadlines, camera-status D-Log confirmation, captured
+### Apple zoom-color ownership candidate
+
+`DjiAppleZoomColor` owns color-hop deadlines, camera-status D-Log confirmation, captured
 pending zoom/stage accounting, actual mailbox command descriptors/options and parked-wide
 restoration. Its flush sends the shared slider recipe directly; it never invokes the app's
 old whole slider workflow. Native HUD/pins/logging/ISO preference and gesture presentation

@@ -33,7 +33,7 @@ import Testing
         )
     }
 
-    @Test func firstPictureDeadlinePreservesGraceAndFormatPokeOwnership() {
+    @Test func firstPictureDeadlinePreservesGraceAndRespectsAnInFlightWrite() {
         for elapsed in [0.0, 2, 5, 8, 15.99] {
             #expect(
                 CameraSoftAP.firstPictureStep(
@@ -60,7 +60,7 @@ import Testing
         #expect(
             CameraSoftAP.firstPictureStep(
                 videoPackets: 100, enableSends: 2, secondsSinceLastEnable: 16,
-                secondsSinceLastVideo: 0.01, needsRecordingFormatPoke: true) == .pokeRecordingFormat
+                secondsSinceLastVideo: 0.01, needsRecordingFormatPoke: true) == .rejoin
         )
         #expect(
             CameraSoftAP.firstPictureStep(

@@ -1,6 +1,8 @@
 package com.opencapture.opencine.dji
 
 import com.opencapture.opencine.vocabulary.CameraCommands
+import com.opencapture.opencine.vocabulary.CameraModel
+import com.opencapture.opencine.vocabulary.CameraStatus
 import com.opencapture.opencine.vocabulary.GimbalStickMapping
 import com.opencapture.opencine.vocabulary.VideoFormat
 import com.opencapture.opencine.vocabulary.VideoResolution
@@ -15,6 +17,17 @@ fun VideoFormat.commandExtra(shootingMode: Int, cameraName: String? = null): Str
     CameraCommands.formatCommandExtra(
         resolution.rawValue, frameRate.rawValue, shootingMode, cameraName,
     )
+
+/** Admit the recording SET before changing the HUD, shutter or pending format. */
+internal fun VideoFormat.admittedCommandExtra(
+    status: CameraStatus,
+    model: CameraModel?,
+    fromOperator: Boolean,
+): String? {
+    if (!fromOperator || CameraCommands.isPhotoMode(status.shootingMode)) return null
+    if (!VideoFormat.allowsOperatorSet(this, status.availableVideoFormats, model, status.shootingMode)) return null
+    return commandExtra(status.shootingMode, model?.name)
+}
 
 fun VideoFormat.Companion.parseVideoParamV2(value: ByteArray): VideoFormat? {
     if (value.size < 2) return null

@@ -29,8 +29,8 @@ fun CameraModel.Companion.fromJson(raw: String?): CameraModel {
             supportsTapFocus = obj.optBoolean("supportsTapFocus", true),
             supportsFocusMode = obj.optBoolean("supportsFocusMode", true),
             usesCapturedLiveEnable = obj.optBoolean("usesCapturedLiveEnable", true),
-            needsFirstPictureFormatPoke =
-                obj.optBoolean("needsFirstPictureFormatPoke", CameraModel.looksLikePocket3(name)),
+            // Older native libraries can still advertise the retired format write.
+            needsFirstPictureFormatPoke = false,
             zoomStops = zoomStopsFromJson(obj, name, obj.optString("family", "pocket")),
             // The facade always sends these; a missing key fails closed.
             hasGimbal = obj.optBoolean("hasGimbal", false),

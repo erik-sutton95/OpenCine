@@ -67,6 +67,16 @@ class DjiCapturePolicyGoldenTest {
     }
 
     @Test
+    fun onlyAValidatedOperatorChoiceProducesARecordingFormatCommand() {
+        val format = VideoFormat(VideoResolution.P4K, VideoFrameRate.FPS25)
+        val live = CameraStatus(shootingMode = CameraCommands.SHOOT_VIDEO, availableVideoFormats = listOf(format))
+        assertNull(format.admittedCommandExtra(live, model = null, fromOperator = false))
+        assertNull(format.copy(frameRate = VideoFrameRate.FPS30).admittedCommandExtra(live, null, fromOperator = true))
+        assertNull(format.admittedCommandExtra(live.copy(shootingMode = CameraCommands.SHOOT_PHOTO), null, true))
+        assertEquals("16\u001f2", format.admittedCommandExtra(live, model = null, fromOperator = true))
+    }
+
+    @Test
     fun pocket3PickerFallbackIncludesNormalVideoSizesOnly() {
         val value = CameraModel(name = "Osmo Pocket 3", family = "pocket")
         val model = value.copy(captureProfile = DjiCaptureCapabilityProfile.make(value))

@@ -379,91 +379,44 @@ class LiveViewEnablePolicyTest {
     }
 
     @Test
-    fun firstPicturePokesRecordingFormatOnPocket3() {
-        assertEquals(
-            LiveViewEnablePolicy.FirstPictureStep.POKE_RECORDING_FORMAT,
+    fun firstPictureKeepsRecordingSettingsEvenWhenTheModelRequestsAFormatChange() {
+        fun step(sends: Int, elapsed: Long, videoAge: Long? = null, sinceRebuild: Long? = null) =
             LiveViewEnablePolicy.firstPictureStep(
-                videoPackets = 0,
-                enableSends = 1,
-                sinceEnableMs = 2_000,
-                videoAgeMs = null,
-                sinceRebuildMs = null,
+                videoPackets = if (videoAge == null) 0 else 800,
+                enableSends = sends,
+                sinceEnableMs = elapsed,
+                videoAgeMs = videoAge,
+                sinceRebuildMs = sinceRebuild,
                 needsRecordingFormatPoke = true,
-            ),
-        )
-        assertEquals(
-            LiveViewEnablePolicy.FirstPictureStep.WAIT,
-            LiveViewEnablePolicy.firstPictureStep(
-                videoPackets = 0,
-                enableSends = 1,
-                sinceEnableMs = 2_000,
-                videoAgeMs = null,
-                sinceRebuildMs = null,
-            ),
-            "Pocket 4 IDR grace, not a 2s second enable",
-        )
-        assertEquals(
-            LiveViewEnablePolicy.FirstPictureStep.POKE_RECORDING_FORMAT,
-            LiveViewEnablePolicy.firstPictureStep(
-                videoPackets = 0,
-                enableSends = 2,
-                sinceEnableMs = 2_000,
-                videoAgeMs = null,
-                sinceRebuildMs = null,
-                needsRecordingFormatPoke = true,
-            ),
-            "poke before tearing UDP",
-        )
-        assertEquals(
-            LiveViewEnablePolicy.FirstPictureStep.WAIT,
-            LiveViewEnablePolicy.firstPictureStep(
-                videoPackets = 800,
-                enableSends = 1,
-                sinceEnableMs = 3_000,
-                videoAgeMs = 200,
-                sinceRebuildMs = null,
-                needsRecordingFormatPoke = true,
-            ),
-        )
-        assertEquals(
-            LiveViewEnablePolicy.FirstPictureStep.POKE_RECORDING_FORMAT,
-            LiveViewEnablePolicy.firstPictureStep(
-                videoPackets = 800,
-                enableSends = 1,
-                sinceEnableMs = 5_000,
-                videoAgeMs = 200,
-                sinceRebuildMs = null,
-                needsRecordingFormatPoke = true,
-            ),
-        )
+            )
+
+        assertEquals(LiveViewEnablePolicy.FirstPictureStep.RESEND_ENABLE, step(0, 0))
+        assertEquals(LiveViewEnablePolicy.FirstPictureStep.WAIT, step(1, 2_000))
+        assertEquals(LiveViewEnablePolicy.FirstPictureStep.WAIT, step(2, 2_000))
+        assertEquals(LiveViewEnablePolicy.FirstPictureStep.RESEND_ENABLE, step(1, 8_000))
+        assertEquals(LiveViewEnablePolicy.FirstPictureStep.REBUILD_UDP, step(2, 8_000))
+        assertEquals(LiveViewEnablePolicy.FirstPictureStep.WAIT, step(2, 8_000, sinceRebuild = 100))
+        assertEquals(LiveViewEnablePolicy.FirstPictureStep.REJOIN, step(4, 8_000))
+        assertEquals(LiveViewEnablePolicy.FirstPictureStep.WAIT, step(1, 3_000, videoAge = 200))
+        assertEquals(LiveViewEnablePolicy.FirstPictureStep.RESEND_ENABLE, step(1, 5_000, videoAge = 200))
+        assertEquals(LiveViewEnablePolicy.FirstPictureStep.REJOIN, step(2, 16_000, videoAge = 200))
+    }
+
+    @Test
+    fun legacyFormatRequestsStayBlockedEvenPastFirstPictureGrace() {
         assertTrue(
             !LiveViewEnablePolicy.shouldPokeRecordingFormat(
-                needsPoke = false,
-                alreadyPoked = false,
-                isRecording = false,
-                hadVideo = false,
-                enableSends = 1,
-                sinceEnableMs = 2_000,
+                needsPoke = true, alreadyPoked = false, isRecording = false,
+                hadVideo = false, enableSends = 1, sinceEnableMs = 8_000,
             ),
         )
-        assertTrue(
-            LiveViewEnablePolicy.shouldDeferRecordingFormatPoke(
-                hasKnownRecordingFormat = false,
-                sinceEnableMs = 2_000,
-            ),
-        )
-        assertTrue(
-            !LiveViewEnablePolicy.shouldDeferRecordingFormatPoke(
-                hasKnownRecordingFormat = true,
-                sinceEnableMs = 2_000,
-            ),
-        )
-        assertTrue(
-            !LiveViewEnablePolicy.shouldDeferRecordingFormatPoke(
-                hasKnownRecordingFormat = false,
-                sinceEnableMs = 8_000,
-            ),
-        )
+        for (known in listOf(false, true)) {
+            assertTrue(
+                LiveViewEnablePolicy.shouldDeferRecordingFormatPoke(
+                    hasKnownRecordingFormat = known, sinceEnableMs = 60_000,
+                ),
+            )
+        }
     }
 
     @Test

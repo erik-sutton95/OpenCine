@@ -590,6 +590,15 @@ import Testing
                 format: nil, resolution: nil, fps: 0, availableCount: 0),
             "empty status must not poke a guessed 4K 30")
         #expect(
+            !VideoFormat.hasKnownRecordingFormat(
+                format: nil, resolution: nil, fps: 0, availableCount: 2))
+        #expect(
+            !VideoFormat.hasKnownRecordingFormat(
+                format: nil, resolution: .p4K, fps: 999, availableCount: 2))
+        #expect(
+            VideoFormat.hasKnownRecordingFormat(
+                format: nil, resolution: .p4K, fps: 25, availableCount: 0))
+        #expect(
             VideoFormat.hasKnownRecordingFormat(
                 format: boot, resolution: nil, fps: 0, availableCount: 0))
         let p3Video = [

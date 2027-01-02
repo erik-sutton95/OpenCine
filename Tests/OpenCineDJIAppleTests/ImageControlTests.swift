@@ -3,49 +3,10 @@ import OpenCineDJI
 import OpenCineDJIApple
 import Testing
 
-/// SIMULATED actual protocol descriptors and manual continuation clock; no sleeps or camera.
+/// SIMULATED protocol descriptors and camera callbacks. No sleeps or camera.
 @Suite @MainActor
 struct DJIAppleImageControlTests {
     private final class Endpoint {}
-    @MainActor private final class FormatPeer {
-        let endpoint = Endpoint()
-        let successor = Endpoint()
-        var binding: DjiAppleSettingsBinding
-        var status = CameraStatus()
-        var browsing = false
-        var pinned = false
-        var time: TimeInterval = 0
-        var formats: [VideoFormat] = []
-        var enables = 0
-        var waits: [(Duration, CheckedContinuation<Void, any Error>)] = []
-        var observer: ((DjiAppleFirstPictureFormat.Event) -> Void)?
-        lazy var owner = DjiAppleFirstPictureFormat(
-            binding: { [unowned self] in binding },
-            facts: { [unowned self] in
-                .init(status: status, browsing: browsing, formatPinned: pinned)
-            },
-            setFormat: { [unowned self] in formats.append($0) },
-            enable: { [unowned self] in enables += 1 },
-            timing: .init(
-                now: { [unowned self] in Date(timeIntervalSinceReferenceDate: time) },
-                wait: { [unowned self] duration in
-                    try await withCheckedThrowingContinuation { waits.append((duration, $0)) }
-                }), event: { [unowned self] in observer?($0) })
-        init() { binding = .init() }
-        func settle() async { for _ in 0..<50 { await Task.yield() } }
-        func advance(_ seconds: TimeInterval) async {
-            time += seconds
-            if !waits.isEmpty { waits.removeFirst().1.resume() }
-            await settle()
-        }
-        func finish() async {
-            owner.reset()
-            let captured = waits
-            waits.removeAll()
-            for wait in captured { wait.1.resume(throwing: CancellationError()) }
-            await settle()
-        }
-    }
     @MainActor private final class ZoomPeer {
         let endpoint = Endpoint()
         let successor = Endpoint()
@@ -90,103 +51,34 @@ struct DJIAppleImageControlTests {
         }
     }
 
-    @Test func formatKickRestoreAndEnableUseCapturedRecipeAndBothMinimumSettles() async {
-        let p = FormatPeer()
-        let original = VideoFormat.firstPictureOriginal(format: nil, resolution: nil, fps: 0)
-        let kick = VideoFormat.firstPictureEncoderKick(from: original, available: [])
-        p.owner.start()
-        await p.settle()
-        #expect(p.formats == [kick] && p.enables == 0)
-        #expect(p.owner.snapshot.poked && p.owner.snapshot.running)
-        #expect(p.waits.first?.0 == .seconds(0.8))
-        await p.advance(0.8)
-        #expect(p.formats == [kick, original] && p.enables == 0)
-        #expect(p.waits.first?.0 == .seconds(0.8))
-        await p.advance(0.8)
-        #expect(p.enables == 1 && !p.owner.snapshot.running)
-        await p.finish()
-    }
-
-    @Test func formatPinWaitUsesFiftyMillisecondsAndOriginalTwoSecondCeiling() async {
-        let p = FormatPeer()
-        p.pinned = true
-        p.owner.start()
-        await p.settle()
-        #expect(p.waits.first?.0 == .milliseconds(50) && p.formats.count == 1)
-        await p.advance(2)
-        #expect(p.formats.count == 2 && p.enables == 0)
-        #expect(p.waits.first?.0 == .milliseconds(50))
-        p.pinned = false
-        await p.advance(0.05)
-        #expect(p.waits.count == 1 && p.formats.count == 2)
-        await p.advance(0.75)
-        #expect(p.enables == 1)
-        await p.finish()
-    }
-
-    @Test func formatInitialRecordingAndGalleryRefuseWithoutManufacturingPoked() async {
-        for recording in [false, true] {
-            let p = FormatPeer()
-            p.status.isRecording = recording
-            p.browsing = !recording
-            p.owner.start()
-            await p.settle()
-            #expect(p.formats.isEmpty && !p.owner.snapshot.poked && !p.owner.snapshot.running)
-            await p.finish()
-        }
-    }
-
-    @Test func nilDriverRetainsOriginalAttemptButReplacementCannotRestoreOrEnable() async {
-        let p = FormatPeer()
-        p.owner.start()
-        await p.settle()
-        #expect(p.binding.endpoint == nil && p.formats.count == 1)
-        p.binding = .init(endpoint: ObjectIdentifier(p.successor), controlGeneration: 1)
-        await p.advance(0.8)
-        #expect(p.formats.count == 1 && p.enables == 0)
-        await p.finish()
-    }
-
-    @Test func resetAtEitherWaitRetiresOnlyOutgoingTaskAndDoesNotSendRestore() async {
-        for first in [true, false] {
-            let p = FormatPeer()
-            p.owner.start()
-            await p.settle()
-            if !first { await p.advance(0.8) }
-            let count = p.formats.count
-            p.owner.reset()
-            await p.advance(0.8)
-            #expect(p.formats.count == count && p.enables == 0 && !p.owner.snapshot.poked)
-            await p.finish()
-        }
-    }
-
-    @Test func galleryCoverDuringWaitKeepsCapturedRestoreButRefusesEnable() async {
-        let p = FormatPeer()
-        p.owner.start()
-        await p.settle()
-        p.browsing = true
-        await p.advance(0.8)
-        #expect(p.formats.count == 2)
-        await p.advance(0.8)
-        #expect(p.enables == 0)
-        await p.finish()
-    }
-
-    @Test func preparingReentryAndCommittedPokedNotificationCannotSendOutgoingFormat() async {
-        for preparing in [false, true] {
-            let p = FormatPeer()
-            p.observer = { event in
-                if preparing, case .preparing = event { p.owner.reset() }
-                if !preparing, case .changed(let snapshot, _) = event, snapshot.poked {
-                    p.owner.reset()
-                }
-            }
-            p.owner.start()
-            await p.settle()
-            #expect(p.formats.isEmpty && p.enables == 0 && !p.owner.snapshot.poked)
-            p.observer = nil
-            await p.finish()
+    @Test func legacyFirstPictureRequestsNeverWriteEvenAcrossAnEndpointReset() async {
+        let original = VideoFormat(resolution: .p4K, frameRate: .fps25)
+        let alternate = VideoFormat(resolution: .p1080, frameRate: .fps25)
+        for observed in [nil, original] {
+            var status = CameraStatus()
+            status.videoFormat = observed
+            status.availableVideoFormats = [original, alternate]
+            let successor = Endpoint()
+            var binding = DjiAppleSettingsBinding()
+            var formats: [VideoFormat] = []
+            var enables = 0
+            let owner = DjiAppleFirstPictureFormat(
+                binding: { binding },
+                facts: { .init(status: status, browsing: false, formatPinned: false) },
+                setFormat: { formats.append($0) },
+                enable: { enables += 1 },
+                timing: .init(
+                    now: { Date(timeIntervalSinceReferenceDate: 0) },
+                    wait: { _ in throw CancellationError() }))
+            owner.start()
+            await owner.waitForPending()
+            owner.reset()
+            binding = .init(endpoint: ObjectIdentifier(successor), controlGeneration: 1)
+            owner.start()
+            await owner.waitForPending()
+            #expect(formats.isEmpty)
+            #expect(enables == 0)
+            #expect(!owner.snapshot.poked && !owner.snapshot.running)
         }
     }
 
