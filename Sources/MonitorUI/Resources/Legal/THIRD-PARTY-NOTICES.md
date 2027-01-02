@@ -77,10 +77,9 @@ SOFTWARE.
 
 ## KCP (ikcp)
 
-`Sources/CKcp/ikcp.c` and `Sources/CKcp/ikcp.h` are KCP by Lin Wei (skywind3000),
-<https://github.com/skywind3000/kcp>, under the MIT License reproduced in full in
-`Sources/CKcp/LICENSE` (Copyright (c) 2017 Lin Wei). `luna_kcp.c` and `luna_ifaddr.c` are this
-project's own thin shims (Apache 2.0).
+The retired detached-screen experiment used [KCP](https://github.com/skywind3000/kcp)
+by Lin Wei (skywind3000). Its MIT License remains in `Sources/CKcp/LICENSE`
+(Copyright (c) 2017 Lin Wei). OpenCine no longer includes the KCP implementation.
 
 ## Luna protocol references
 

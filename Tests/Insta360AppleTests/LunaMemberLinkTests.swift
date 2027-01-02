@@ -8,7 +8,7 @@ import Testing
 /// One Luna member on a Multiview stage: the probe, the LAN-only open with the serial checked, the
 /// picture and record reports, Luna's repair (in place, then found again, Bluetooth only in the
 /// coordinator's turn) and the Auto LUT source. Kotlin mirror: `LunaMemberLinkTest`, same names.
-@MainActor @Suite struct LunaMemberLinkTests {
+@MainActor @Suite(.timeLimit(.minutes(1))) struct LunaMemberLinkTests {
     private static let peripheral = UUID(uuidString: "6D5F1C2A-0000-4000-8000-00000000000A")!
     private static let sighting = NearbyCamera(
         id: peripheral.uuidString, name: "Luna A1B2", model: "Insta360 Luna Ultra",
@@ -187,13 +187,13 @@ import Testing
             Issue.record("a lost link repairs")
             return
         }
+        let authorization = ManualHostClock()
         port.during = { step in
-            if case .authorize = step { try? await Task.sleep(for: .seconds(3600)) }
+            if case .authorize = step { try? await authorization.clock.sleep(.seconds(1)) }
         }
         let running = Task { await work() }
-        while !port.steps.contains(where: { if case .authorize = $0 { true } else { false } }) {
-            await Task.yield()
-        }
+        defer { running.cancel() }
+        try await authorization.waitForSleeps(1)
         running.cancel()
         _ = await running.value
         #expect(released, "the coordinator's Bluetooth turn is released")

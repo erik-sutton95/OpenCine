@@ -144,7 +144,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          # The real-clock join prompt and native still-readiness suites run below.
+          # The manual-clock join prompt and native still-readiness suites run below.
           # Every other test stays in this concurrent invocation.
           cache_test='heldRealWriteDoesNotBlockAdmissionOrSuccessor'
           swift test --skip-build -Xswiftc -strict-concurrency=complete \
@@ -164,12 +164,11 @@ jobs:
             # A missing or changed selection must fail rather than silently skip coverage.
             grep -Eq 'Test run with 4 tests in 1 suite passed' "$log"
           done
-      - name: Test join prompt retry (real clock, isolated)
+      - name: Test join prompt retry (manual clock, isolated)
         if: always()
         shell: bash
         run: |
-          # Required separate invocation: its five-second retry budget and every original
-          # assertion stay unchanged, without the full package workload beside it.
+          # Keep the separate invocation and exercise the full five-second retry budget.
           swift test --skip-build -Xswiftc -strict-concurrency=complete \
             --filter LunaJoinPromptTests 2>&1 | tee test-luna.log
       - name: No duplicate test class warning
@@ -177,13 +176,23 @@ jobs:
         shell: bash
         run: '! grep -q "implemented in both" test-cache.log test.log test-still-*.log test-luna.log'
       # Per-suite and per-test durations of the runs above, in the job summary (docs/testing/CI.md).
-      - name: Test timing summary
+      - name: Test timing and required regression results
         if: always()
         shell: bash
         run: |
           logs=()
           for log in test-cache.log test.log test-still-*.log test-luna.log; do logs+=(--log "${log%.log}=$log"); done
-          python3 scripts/ci-test-report.py --summary --title "Swift package tests" "${logs[@]}"
+          python3 scripts/ci-test-report.py --summary --title "Swift package tests" "${logs[@]}" \
+            --require-test 'aReopenThatReturnsAfterTheRepairWasGivenUpIsClosed()' \
+            --require-test 'lateJoinAnswerHoldsTheAttempt()' \
+            --require-test 'listingALargeCardScansAndPersistsInProportionToThePage()' \
+            --require-test 'listingLetsOtherMainActorWorkRunBetweenPages()' \
+            --require-test 'transferProgressDoesNotInvalidateRecordsOrDisplayedOrder()' \
+            --require-test 'ordinaryGalleryPublicationDoesNotRetireActualPlaybackWatcher()' \
+            --require-test Insta360ProtocolTests.LunaCommandTests/testScreenEnvelopeRoundTrip \
+            --require-test OpenCineAppKitAppleTests.MonitorDeliveryCoordinatorTests/testACancelledWaitingRunRestoresItsTransferredLeaseWithoutSourceWork \
+            --require-test OpenCineAppKitAppleTests.MonitorDeliveryCoordinatorTests/testCancellingPlaybackLeavesTheCachingRunAndOtherWaitersAlone \
+            --require-test OpenCineAppKitAppleTests.MonitorDeliveryCoordinatorTests/testThePlaybackBarrierJoinsOnlyTheCachingStage
       # One iOS Simulator build of every library product. It compiles each target of the MonitorUI
       # and OpenCineApple schemes with the same settings (both are subsets of OpenCine-Package), and
       # the API snapshots below read it instead of building the package again.
