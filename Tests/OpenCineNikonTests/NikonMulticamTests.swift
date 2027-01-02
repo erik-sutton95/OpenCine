@@ -402,7 +402,7 @@ struct NikonMulticamTests {
         var refused: OperationID?
         if count >= 3 {
             members[2].body.refusesWrites = [.movieWhiteBalance]
-            refused = members[2].session.request(.set(.whiteBalance(.preset("Sunny")))).operation
+            refused = members[2].session.request(.set(.whiteBalance(.kelvin(4000)))).operation
         }
         var unread: OperationID?
         if count == 4 {

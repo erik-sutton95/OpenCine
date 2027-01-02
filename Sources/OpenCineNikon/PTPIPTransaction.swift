@@ -11,36 +11,93 @@ public struct PTPIPTransactionResult: Equatable, Sendable {
     public let data: Data
 }
 
-/// Collects data-phase packets until the matching `Operation_Response` appears.
+/// Validates each packet as it arrives, before retaining any payload or reading another packet.
 public struct PTPIPTransactionCollector: Sendable {
-    /// Creates a transaction collector.
+    private var expectedID: UInt32?
+    private var direction: PTPDataPhase = .noDataOrDataIn
+    private var declaredLength: UInt64?
+    private var ended = false
+    private var packetCount = 0
+    private var data = Data()
+
+    /// For offline packet sequences without a request, bind to the first packet's ID.
     public init() {}
 
-    /// Collects a transaction result from a sequence of packets.
-    public func collect(from packets: [PTPIPPacket]) throws -> PTPIPTransactionResult {
-        var data = Data()
+    /// Both live transports bind to the actual request, including explicit session ID zero.
+    public init(request: PTPOperationRequest) {
+        expectedID = request.transactionID
+        direction = request.dataPhase
+    }
 
+    public func collect(from packets: [PTPIPPacket]) throws -> PTPIPTransactionResult {
+        var collector = self
         for packet in packets {
-            switch packet.type {
-            case .startData:
-                continue
-            case .data, .endData:
-                guard packet.payload.count >= 4 else {
-                    throw PTPIPTransactionCollectorError.shortDataPayload(
-                        type: packet.type,
-                        actualLength: packet.payload.count
-                    )
-                }
-                data.append(packet.payload.dropFirst(4))
-            case .operationResponse:
-                let response = try PTPOperationResponse(payloadBytes: Array(packet.payload))
-                return PTPIPTransactionResult(operationResponse: response, data: data)
-            default:
-                throw PTPIPTransactionCollectorError.unexpectedPacketType(packet.type)
+            if let result = try collector.consume(packet) { return result }
+        }
+        throw PTPIPTransactionCollectorError.missingOperationResponse
+    }
+
+    private mutating func match(_ id: UInt32) throws {
+        if let expectedID, expectedID != id {
+            throw NativeCameraSessionError.connectionFailed(
+                "PTP-IP transaction ID \(id) did not match request \(expectedID).")
+        }
+        expectedID = id
+    }
+
+    package mutating func consume(_ packet: PTPIPPacket) throws -> PTPIPTransactionResult? {
+        let payload = packet.payload
+        if packet.type == .operationResponse {
+            guard (6...26).contains(payload.count), (payload.count - 6).isMultiple(of: 4) else {
+                throw NativeCameraSessionError.connectionFailed("Invalid PTP-IP response length.")
             }
+            let response = try PTPOperationResponse(payloadBytes: Array(payload))
+            try match(response.transactionID)
+            guard declaredLength == nil || ended,
+                direction != .dataIn || response.responseCode != .ok || ended
+            else {
+                throw NativeCameraSessionError.connectionFailed("Incomplete PTP-IP data phase.")
+            }
+            return PTPIPTransactionResult(operationResponse: response, data: data)
         }
 
-        throw PTPIPTransactionCollectorError.missingOperationResponse
+        packetCount += 1
+        guard packetCount <= 512 else {
+            throw NativeCameraSessionError.connectionFailed(
+                "PTP-IP transaction exceeded 512 packets.")
+        }
+        switch packet.type {
+        case .startData:
+            guard direction != .dataOut, declaredLength == nil, payload.count == 12 else {
+                throw PTPIPTransactionCollectorError.unexpectedPacketType(.startData)
+            }
+            let header = Array(payload)
+            try match(ByteCoding.readUInt32LE(header, at: 0))
+            let length = ByteCoding.readUInt64LE(header, at: 4)
+            // Bound the entire buffered transfer, not just each individual packet.
+            guard length <= 128 * 1024 * 1024 else {
+                throw NativeCameraSessionError.connectionFailed("PTP-IP data phase is too large.")
+            }
+            declaredLength = length
+        case .data, .endData:
+            guard payload.count >= 4 else {
+                throw PTPIPTransactionCollectorError.shortDataPayload(
+                    type: packet.type, actualLength: payload.count)
+            }
+            guard let declaredLength, !ended else {
+                throw PTPIPTransactionCollectorError.unexpectedPacketType(packet.type)
+            }
+            try match(ByteCoding.readUInt32LE(Array(payload.prefix(4)), at: 0))
+            let total = UInt64(data.count + payload.count - 4)
+            ended = packet.type == .endData
+            guard total <= declaredLength, !ended || total == declaredLength else {
+                throw NativeCameraSessionError.connectionFailed("PTP-IP data length mismatch.")
+            }
+            data.append(payload.dropFirst(4))
+        default:
+            throw PTPIPTransactionCollectorError.unexpectedPacketType(packet.type)
+        }
+        return nil
     }
 }
 

@@ -117,7 +117,7 @@ public enum USBICCSessionOpenPolicy {
         cardScanRunning: Bool = false,
         waitedForCardScan: Bool = false
     ) -> USBICCSessionOpenDecision {
-        if prewarmInFlight, !hasOpenSession {
+        if prewarmInFlight {
             return .waitForPrewarm
         }
         if recycleFirst, hasOpenSession, !recycleCompleted, cardScanRunning {

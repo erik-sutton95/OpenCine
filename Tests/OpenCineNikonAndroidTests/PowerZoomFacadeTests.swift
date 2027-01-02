@@ -8,8 +8,7 @@ import Testing
 /// Hi-Res Zoom switch on the Android wire.
 struct PowerZoomFacadeTests {
     private func connect(to server: FakeZRServer) throws -> PTPIPClientSession {
-        try PTPIPClientSession.connect(
-            host: "127.0.0.1", port: server.port, timeoutMilliseconds: 2_000,
+        try server.connect(
             strategy: .restoreProfileThenPairing, onPhase: { _, _ in })
     }
 
