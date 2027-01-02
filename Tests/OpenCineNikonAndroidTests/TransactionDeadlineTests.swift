@@ -16,8 +16,7 @@ import Testing
     options.propertyWriteResponseDribbleMillisecondsPerByte = 250
     let server = try FakeZRServer(options: options)
     defer { server.stop() }
-    let session = try PTPIPClientSession.connect(
-        host: "127.0.0.1", port: server.port, timeoutMilliseconds: 2_000)
+    let session = try server.connect()
     defer { session.disconnect() }
     session.commandTransactionDeadlineNanoseconds = 500_000_000  // 0.5 s for the test
 

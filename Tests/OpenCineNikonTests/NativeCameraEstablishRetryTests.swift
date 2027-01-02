@@ -149,7 +149,123 @@
             transport.close()
         }
 
-        @Test("A failed USB probe still sends OpenSession and reports that stage")
+        @MainActor
+        @Test("A quiet ICC stream stays usable after a background and foreground transition")
+        func foregroundAfterQuietUSB() async throws {
+            let transport = ScriptedUSBTransport { operation, _ in
+                try usbOK(data: operation == .getDeviceInfo ? zrDeviceInfoBytes() : Data())
+            }
+            let session = try await NativeCameraSession.establish(
+                transport: transport, host: "usb:SIMULATED", cameraName: nil, requestPairing: false)
+            defer { session.close() }
+            let monitor = NikonMonitorRuntime(link: session, ownsLink: false)
+            monitor.startEventDrain(
+                receive: { _ in Issue.record("The retired monitor consumed an event") },
+                unexpectedEnd: { Issue.record("ICC closed") })
+            var reads = transport.reads.stream.makeAsyncIterator()
+            _ = await reads.next()
+            await monitor.retirePumps()?.value
+            // Foreground command traffic must resume before the first event arrives.
+            try await session.sendKeepAlive()
+            #expect(transport.operations.last == .deviceReady)
+            #expect(!transport.didClose)
+            let delivered = AsyncStream<PTPEvent>.makeStream()
+            monitor.startEventDrain(
+                receive: { delivered.continuation.yield($0) },
+                unexpectedEnd: { delivered.continuation.finish() })
+            let event = try PTPEvent(payloadBytes: [0x0A, 0xC1, 0, 0, 0, 0])
+            transport.events.continuation.yield(event)
+            var received = delivered.stream.makeAsyncIterator()
+            #expect(await received.next() == event)
+            await monitor.retirePumps()?.value
+        }
+
+        @Test("A missing native reply or transport error cannot trigger a fallback command")
+        func unresolvedProbeEndsEstablishment() async {
+            for failure in [
+                NativeCameraSessionError.timeout("probe"), .connectionFailed("probe failed"),
+                .connectionClosed,
+            ] {
+                let transport = ScriptedUSBTransport { _, _ in throw failure }
+                await #expect(throws: NativeCameraSessionError.self) {
+                    _ = try await NativeCameraSession.establish(
+                        transport: transport, host: "usb:SIMULATED", cameraName: nil,
+                        requestPairing: false)
+                }
+                #expect(transport.operations == [.getDeviceInfo])
+                #expect(transport.didClose)
+            }
+        }
+
+        @Test("ICC open, probe and fallback consume one absolute USB budget")
+        func remainingBudgetBoundsEveryCommand() async throws {
+            let start = ContinuousClock.now
+            let budget = USBEstablishmentDeadline(now: start)
+            #expect(try budget.remaining(at: start + .seconds(117)) == .seconds(3))
+            #expect(throws: NativeCameraSessionError.self) {
+                try budget.remaining(at: start + .seconds(120))
+            }
+            let transport = ScriptedUSBTransport { operation, _ in
+                if operation == .getDeviceInfo { return try sessionNotOpen() }
+                throw NativeCameraSessionError.timeout("fallback")
+            }
+            transport.establishmentDeadline = USBEstablishmentDeadline(timeout: .seconds(35))
+            await #expect(throws: NativeCameraSessionError.self) {
+                _ = try await NativeCameraSession.establish(
+                    transport: transport, host: "usb:SIMULATED", cameraName: nil,
+                    requestPairing: false)
+            }
+            #expect(transport.operations == [.getDeviceInfo, .openSession])
+            let limits = transport.deadlines.compactMap { $0 }
+            try #require(limits.count == 2)
+            #expect(limits[0] <= .seconds(35))
+            #expect(limits[1] <= limits[0])
+        }
+
+        @Test(
+            "After timeout ICC retains the device until it answers or ends the session",
+            arguments: [false, true])
+        func nativeRequestOutlivesWaiter(nativeClose: Bool) async throws {
+            let device = USBDeviceCommandOwner(sleep: { _ in })
+            let original = UUID()
+            let replacement = UUID()
+            try device.adopt(original)
+            var reply: (@Sendable (USBDeviceCommandOwner.Reply) -> Void)?
+            do {
+                _ = try await device.execute(
+                    owner: original, until: .now + .seconds(120), label: "probe"
+                ) {
+                    reply = $0
+                }
+                Issue.record("The simulated deadline did not end the wait")
+            } catch NativeCameraSessionError.timeout {}
+            await #expect(throws: NativeCameraSessionError.self) {
+                try await device.execute(owner: original, until: nil, label: "fallback") {
+                    complete in
+                    Issue.record("Sent a second command over an unresolved request")
+                    complete(.failure(NativeCameraSessionError.connectionClosed))
+                }
+            }
+            device.release(original)
+            #expect(throws: NativeCameraSessionError.self) { try device.adopt(replacement) }
+            let lateReply = try #require(reply)
+            if nativeClose {
+                device.nativeSessionEnded()
+            } else {
+                lateReply(.success(try usbOK()))
+            }
+            try device.adopt(replacement)
+            let current = try usbOK(data: Data([2]))
+            let result = try await device.execute(owner: replacement, until: nil, label: "retry") {
+                complete in
+                lateReply(.failure(NativeCameraSessionError.connectionClosed))
+                complete(.success(current))
+            }
+            #expect(result == current)
+            device.release(replacement)
+        }
+
+        @Test("An explicit USB probe refusal sends OpenSession and reports that stage")
         func failedProbeStillOpensSession() async {
             let transport = ScriptedUSBTransport { operation, _ in
                 if operation == .openSession {
@@ -157,7 +273,7 @@
                         "The operation couldn’t be completed. (com.apple.ImageCaptureCore error -21400.)"
                     )
                 }
-                throw NativeCameraSessionError.connectionFailed("probe failed")
+                return try sessionNotOpen()
             }
             let stages = StageLog()
 
@@ -192,7 +308,7 @@
                             payloadBytes: ByteCoding.uint16LE(0x200F) + ByteCoding.uint32LE(0)),
                         data: Data())
                 }
-                throw NativeCameraSessionError.connectionFailed("probe failed")
+                return try sessionNotOpen()
             }
 
             do {
@@ -227,7 +343,13 @@
         }
     }
 
-    private final class ScriptedUSBTransport: CameraTransport, @unchecked Sendable {
+    private final class ScriptedUSBTransport: USBEstablishingTransport, @unchecked Sendable {
+        let reads = AsyncStream<Void>.makeStream()
+        let events = AsyncStream<PTPEvent>.makeStream()
+        private lazy var iterator = events.stream.makeAsyncIterator()
+        var establishmentDeadline: USBEstablishmentDeadline?
+        private(set) var deadlines: [Duration?] = []
+        func didEstablish() { establishmentDeadline = nil }
         let kind: CameraTransportKind = .usb
         private(set) var operations: [PTPOperationCode] = []
         private(set) var didClose = false
@@ -250,15 +372,31 @@
             dataOut: Data?,
             deadline: Duration?
         ) async throws -> PTPIPTransactionResult {
+            deadlines.append(deadline)
             operations.append(operationCode)
             return try await handler(operationCode, transactionID)
         }
 
         func nextEvent() async throws -> PTPEvent {
-            throw NativeCameraSessionError.connectionClosed
+            reads.continuation.yield(())
+            guard let event = await iterator.next() else {
+                throw NativeCameraSessionError.connectionClosed
+            }
+            return event
         }
 
-        func close() { didClose = true }
+        func close() {
+            didClose = true
+            events.continuation.finish()
+            reads.continuation.finish()
+        }
+    }
+
+    private func sessionNotOpen() throws -> PTPIPTransactionResult {
+        PTPIPTransactionResult(
+            operationResponse: try PTPOperationResponse(
+                payloadBytes: ByteCoding.uint16LE(0x2003) + ByteCoding.uint32LE(1)),
+            data: Data())
     }
 
     private func usbOK(data: Data = Data(), transactionID: UInt32 = 1) throws
@@ -272,7 +410,7 @@
         )
     }
 
-    private func zrDeviceInfoBytes() -> Data {
+    func zrDeviceInfoBytes() -> Data {
         var bytes: [UInt8] = [
             100, 0,
             10, 0, 0, 0,

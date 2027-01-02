@@ -8,6 +8,7 @@
 
 import Foundation
 import OpenCineNikon
+@testable import OpenCineNikonAndroid
 
 #if canImport(Android)
     import Android
@@ -126,7 +127,7 @@ final class FakeZRServer: @unchecked Sendable {
         var descriptorResponseOverrides: [UInt32: UInt16] = [:]
         var descriptorResponseOverridesAfterFirstRead: [UInt32: UInt16] = [:]
         var readOnlyDescriptorCodesAfterFirstRead: Set<UInt32> = []
-        /// Complete malformed operation responses preserve the socket while failing a transaction.
+        /// A malformed response poisons its command channel even when the frame is complete.
         var malformedOperationResponseOnDescriptorReads: [UInt32: Set<Int>] = [:]
         /// A parsed scalar descriptor whose form is explicitly absent.
         var noFormDescriptorCodes: Set<UInt32> = []
@@ -349,6 +350,17 @@ final class FakeZRServer: @unchecked Sendable {
                 bind(descriptor, socketAddress, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
         }
+        #if canImport(Darwin)
+            // App sandboxes can deny a listener. For ephemeral fixtures keep the same duplex
+            // socket protocol and server threads without publishing a TCP endpoint.
+            if bindResult < 0, errno == EPERM, options.port == 0 {
+                close(descriptor)
+                port = 0
+                listenDescriptor = -1
+                acceptLoopHasExited = true
+                return
+            }
+        #endif
         guard bindResult == 0, listen(descriptor, 8) == 0 else {
             close(descriptor)
             throw FakeZRServerError.bindFailed
@@ -367,12 +379,41 @@ final class FakeZRServer: @unchecked Sendable {
         Thread.detachNewThread { [weak self] in self?.acceptLoop() }
     }
 
+    func connect(
+        strategy: PTPIPClientSession.ConnectionStrategy = .restoreProfileThenPairing,
+        onPhase: (CameraConnectionPhase, String) -> Void = { _, _ in }
+    ) throws -> PTPIPClientSession {
+        var endpoint = PTPIPClientSession.Endpoint(port: port)
+        #if canImport(Darwin)
+            if listenDescriptor < 0 {
+                endpoint.openStream = { [self] in
+                    var pair: [Int32] = [-1, -1]
+                    guard socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0 else {
+                        throw FakeZRServerError.socketFailed
+                    }
+                    var enabled: Int32 = 1
+                    for fd in pair {
+                        setsockopt(
+                            fd, SOL_SOCKET, SO_NOSIGPIPE, &enabled,
+                            socklen_t(MemoryLayout<Int32>.size))
+                    }
+                    _ = fcntl(pair[0], F_SETFL, O_NONBLOCK)
+                    Thread.detachNewThread { [self, peer = pair[1]] in serve(peer) }
+                    return pair[0]
+                }
+            }
+        #endif
+        return try PTPIPClientSession.connect(
+            host: "127.0.0.1", endpoint: endpoint, timeoutMilliseconds: 2_000,
+            strategy: strategy, onPhase: onPhase)
+    }
+
     func stop() {
         lock.lock()
         let needsShutdown = !stopped
         stopped = true
         lock.unlock()
-        if needsShutdown {
+        if needsShutdown, listenDescriptor >= 0 {
             shutdown(listenDescriptor, Int32(SHUT_RDWR))
             close(listenDescriptor)
         }

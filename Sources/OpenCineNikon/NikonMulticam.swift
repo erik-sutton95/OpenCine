@@ -146,7 +146,7 @@ public final class NikonMemberControl: NikonControlDriver {
     /// Multiview's Auto LUT source.
     public private(set) var recordingTone = NikonRecordingTone()
 
-    private var writes: [(write: PTPCameraPropertyWrite, operation: OperationID?, admission: NikonCommandAdmission?)] = []
+    private let writes = NikonSettingWriteQueue()
     private var record: (start: Bool, operation: OperationID, admission: NikonCommandAdmission?)?
     private let commandOwner: NikonCommandOwner?
     private let isCameraRefusal: @Sendable (any Error) -> Bool
@@ -175,24 +175,11 @@ public final class NikonMemberControl: NikonControlDriver {
     /// Queues a raw property write (a setting outside the common slice). Last value per property
     /// wins; a replaced write's operation is reported superseded.
     public func enqueue(_ write: PTPCameraPropertyWrite, operation: OperationID? = nil) {
-        enqueue(write, operation: operation, suppliedAdmission: nil)
-    }
-
-    private func enqueue(
-        _ write: PTPCameraPropertyWrite, operation: OperationID?,
-        suppliedAdmission: NikonCommandAdmission?
-    ) {
         guard !isLent else {
             if let operation { session.operationDropped(operation) }
             return
         }
-        for queued in writes where queued.write.property == write.property {
-            if let earlier = queued.operation {
-                session.operationDropped(earlier, superseded: true)
-            }
-        }
-        writes.removeAll { $0.write.property == write.property }
-        writes.append((write, operation, suppliedAdmission))
+        writes.enqueue([write], operation: operation, admission: nil, session: session)
     }
 
     /// Lends the link to a full Live View: queued commands are reported not sent, and until
@@ -208,10 +195,7 @@ public final class NikonMemberControl: NikonControlDriver {
 
     /// Drops everything queued, reporting each operation as not sent.
     public func reset() {
-        for queued in writes {
-            if let operation = queued.operation { session.operationDropped(operation) }
-        }
-        writes.removeAll()
+        writes.drop(session: session)
         if let request = record { session.operationDropped(request.operation) }
         record = nil
     }
@@ -222,14 +206,14 @@ public final class NikonMemberControl: NikonControlDriver {
     public func service(_ transport: some NikonControlTransport) async -> [WriteResult] {
         guard !isLent else { return [] }
         var results: [WriteResult] = []
-        while !isLent, !writes.isEmpty {
-            let (write, operation, admission) = writes.removeFirst()
+        while !isLent, let (write, operation, admission) = writes.begin(session: session) {
+            var verified = false
+            defer { writes.complete(verified: verified) }
             if let admission {
                 session.refresh()
                 guard admits(admission), admission.admits(transport.commandOwner) else {
                     if let operation {
                         session.commandAdmissionExpired(operation)
-                        writes.removeAll { $0.operation == operation }
                     }
                     continue
                 }
@@ -245,7 +229,6 @@ public final class NikonMemberControl: NikonControlDriver {
                 if admission != nil, case NativeCameraSessionError.commandAuthorityExpired = error {
                     if let operation {
                         session.commandAdmissionExpired(operation)
-                        writes.removeAll { $0.operation == operation }
                     }
                     continue
                 }
@@ -265,6 +248,7 @@ public final class NikonMemberControl: NikonControlDriver {
                     NikonCameraSession.readbackMatches(write, $0) ? .applied : .notApplied
                 }
                 ?? .unknown
+            verified = outcome == .applied
             results.append(WriteResult(write: write, outcome: outcome))
         }
         if !isLent, let request = record {
@@ -311,7 +295,8 @@ public final class NikonMemberControl: NikonControlDriver {
         guard !isLent else { return 0 }
         let encoded = PTPCameraPropertyWrite.requests(
             control: setting.cameraControl, label: label, snapshot: nikonControlFacts.reported)
-        for write in encoded { enqueue(write, operation: operation) }
+        writes.enqueue(
+            encoded, setting: setting, operation: operation, admission: nil, session: session)
         return encoded.count
     }
 
@@ -327,7 +312,8 @@ public final class NikonMemberControl: NikonControlDriver {
         guard admits(admission) else { return 0 }
         let encoded = PTPCameraPropertyWrite.requests(
             control: setting.cameraControl, label: label, snapshot: nikonControlFacts.reported)
-        for write in encoded { enqueue(write, operation: operation, suppliedAdmission: admission) }
+        writes.enqueue(
+            encoded, setting: setting, operation: operation, admission: admission, session: session)
         return encoded.count
     }
 

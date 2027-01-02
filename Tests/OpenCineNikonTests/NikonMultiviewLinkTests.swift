@@ -401,7 +401,8 @@ import Testing
         body.lose()
         await until { link.pictureHealth == .stalled }
         #expect(rig.statuses.last == .reconnecting)
-        await until { body.log.contains("shutdown") }
+        await link.awaitClosed()
+        #expect(body.log.contains("shutdown"))
         #expect(link.transport == nil, "the dead link is closed through the opener")
         let budget = Budget(2)
         guard case .handled = link.repair(budget.context) else {
@@ -429,7 +430,8 @@ import Testing
         let first = link.session.id
         _ = link.lend()
         link.reclaim(nil)  // Live View lost the session
-        await until { body.log.contains("shutdown") }  // closed through the opener: its settle
+        await link.awaitClosed()  // includes recording the settle start
+        #expect(body.log.contains("shutdown"))
         let budget = Budget(2)
         guard case .handled = link.repair(budget.context) else {
             Issue.record("the ladder waits out the settle")
@@ -452,7 +454,8 @@ import Testing
         rig.bodies["192.168.1.20"] = Body(serial: "4002")
         _ = link.lend()
         link.reclaim(nil)
-        await until { body.log.filter { $0 == "shutdown" }.count == 2 }
+        await link.awaitClosed()
+        #expect(body.log.filter { $0 == "shutdown" }.count == 2)
         rig.clock.advance(by: .milliseconds(1_200))
         guard case .repair(let other) = link.repair(budget.context) else {
             Issue.record("a lost link reopens")
@@ -474,7 +477,8 @@ import Testing
         let taken = try await rig.live(held)
         _ = taken.lend()
         taken.reclaim(nil)
-        await until { held.log.contains("shutdown") }
+        await taken.awaitClosed()
+        #expect(held.log.contains("shutdown"))
         rig.holders["192.168.1.20"] = "iPad"
         rig.clock.advance(by: .milliseconds(1_200))
         let budget = Budget(3)
@@ -494,7 +498,8 @@ import Testing
         let link = try await rig.live(body)
         _ = link.lend()
         link.reclaim(nil)
-        await until { body.log.contains("shutdown") }
+        await link.awaitClosed()
+        #expect(body.log.contains("shutdown"))
         rig.clock.advance(by: .milliseconds(1_200))
         let gate = FakeGate()
         rig.connectGate = gate
@@ -507,7 +512,7 @@ import Testing
         repair.cancel()  // the coordinator's repair deadline gave up on it
         gate.open()
         _ = await repair.value
-        await until { body.log.filter { $0 == "shutdown" }.count == 2 }
+        #expect(body.log.filter { $0 == "shutdown" }.count == 2)
         #expect(link.transport == nil, "the late link is not attached")
     }
 

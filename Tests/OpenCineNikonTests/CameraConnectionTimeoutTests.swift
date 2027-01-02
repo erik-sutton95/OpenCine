@@ -4,6 +4,20 @@ import Testing
 
 @Suite("Connection phase timeouts")
 struct CameraConnectionTimeoutTests {
+    @Test("Preserving the monitor before the first frame keeps the live-view watchdog")
+    func reconnectBeforeFirstFrameKeepsItsBudget() {
+        let retry = CameraConnectionTimeout.Attempt.preFrameReconnect
+        let recovery = CameraConnectionTimeout.Attempt.sessionRecovery
+        #expect(retry.preservesMonitorSurface && recovery.preservesMonitorSurface)
+        #expect(retry.usesPhaseWatchdog)
+        #expect(CameraConnectionTimeout.Attempt.newConnection.usesPhaseWatchdog)
+        #expect(!recovery.usesPhaseWatchdog)
+        for usb in [false, true] {
+            #expect(
+                CameraConnectionTimeout.budgetSeconds(for: .preparingLiveView, isUSB: usb) == 40)
+        }
+    }
+
     @Test("Every machine-driven phase is bounded")
     func machineDrivenPhasesAreBounded() {
         for phase in [

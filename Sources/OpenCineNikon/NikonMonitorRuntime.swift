@@ -22,7 +22,7 @@ public protocol NikonMonitorLink: NikonControlTransport {
     func readLastCommandRoundTripMilliseconds() -> Double?
     /// A side-effect-free idle command-channel ping.
     func sendKeepAlive() async throws
-    /// The next pushed camera event; an idle timeout is benign.
+    /// A cancellable wait for the next pushed event. The session owns native I/O.
     func nextEvent() async throws -> PTPEvent
     /// Whether a replaying stream still has a responsive body control channel.
     func pollStillReleaseReadiness() async throws -> StillReleaseReadiness
@@ -79,11 +79,7 @@ public final class NikonMonitorRuntime: NikonControlDriver {
     private var link: (any NikonMonitorLink)?
     private var generation = 0
     private var closed = false
-    private var writes:
-        [(
-            write: PTPCameraPropertyWrite, operation: OperationID?,
-            admission: NikonCommandAdmission?
-        )] = []
+    private var writes = NikonSettingWriteQueue()
     private var record: (start: Bool, operation: OperationID, admission: NikonCommandAdmission?)?
     private let recoveryAttempt = ConnectionAttemptID()
 
@@ -143,6 +139,9 @@ public final class NikonMonitorRuntime: NikonControlDriver {
         guard !closed else { return }
         generation += 1
         stopBackgroundTasks()
+        // A retiring safe point can still be waiting for its old link. Its completion
+        // must neither block nor advance a selection admitted on the replacement.
+        writes = writes.replacingLink(session: common)
         self.link = link
         propertyBootstrap = nil
         nikonControlFacts.connection = .ready
@@ -206,12 +205,15 @@ public final class NikonMonitorRuntime: NikonControlDriver {
             }
             return true
         }
-        guard allowWrites, !writes.isEmpty else { return false }
-        let (write, operation, admission) = writes.removeFirst()
+        let queue = writes
+        guard allowWrites, let (write, operation, admission) = queue.begin(session: common) else {
+            return false
+        }
+        var verified = false
+        defer { queue.complete(verified: verified) }
         if let admission, !admits(admission) {
             if let operation {
                 common.commandAdmissionExpired(operation)
-                writes.removeAll { $0.operation == operation }
             }
             return true
         }
@@ -224,7 +226,6 @@ public final class NikonMonitorRuntime: NikonControlDriver {
             let descriptor = common.refresh().capabilities[value.key]
             guard descriptor?.availability == .available, descriptor?.accepts(value) == true else {
                 common.operationDropped(operation)
-                writes.removeAll { $0.operation == operation }
                 return true
             }
         }
@@ -238,6 +239,7 @@ public final class NikonMonitorRuntime: NikonControlDriver {
             let readback = try? await link.readCameraProperty(write.property)
             guard generation == current, !closed else { return true }
             if let readback {
+                verified = NikonCameraSession.readbackMatches(write, readback)
                 nikonControlFacts.reported = nikonControlFacts.reported.applying(
                     property: write.property, data: readback)
             }
@@ -249,7 +251,6 @@ public final class NikonMonitorRuntime: NikonControlDriver {
             if let operation {
                 if case NativeCameraSessionError.commandAuthorityExpired = error {
                     common.commandAdmissionExpired(operation)
-                    writes.removeAll { $0.operation == operation }
                 } else {
                     common.commandFailed(
                         operation, cameraRefused: NativeCameraSessionError.isCameraRefusal(error))
@@ -481,7 +482,7 @@ public final class NikonMonitorRuntime: NikonControlDriver {
         }
     }
 
-    /// Owns the pushed-event reader. Idle timeout is benign; retirement cannot publish late events.
+    /// Subscribes while this monitor owns the link. Retirement detaches even on a silent camera.
     public func startEventDrain(
         receive: @escaping @MainActor (PTPEvent) async -> Void,
         unexpectedEnd: @escaping @MainActor () -> Void
@@ -492,14 +493,13 @@ public final class NikonMonitorRuntime: NikonControlDriver {
         let earlier = backgroundRetirement
         let current = generation
         eventTask = Task { [weak self] in
-            // Foreground restarts cannot add a reader while the old bounded read drains.
+            // Finish any prior delivery before attaching the new subscriber.
             await previous?.value
             await earlier?.value
             while !Task.isCancelled {
                 guard let self, !closed, generation == current else { return }
                 do {
-                    let read = Task { try await link.nextEvent() }
-                    let event = try await read.value
+                    let event = try await link.nextEvent()
                     guard !Task.isCancelled, !closed, generation == current else { return }
                     await receive(event)
                 } catch let error as NativeCameraSessionError {
@@ -621,15 +621,9 @@ public final class NikonMonitorRuntime: NikonControlDriver {
         if let admission = suppliedAdmission, !admits(admission) { return 0 }
         let encoded = PTPCameraPropertyWrite.requests(
             control: setting.cameraControl, label: label, snapshot: nikonControlFacts.reported)
-        for write in encoded {
-            for queued in writes where queued.write.property == write.property {
-                if let earlier = queued.operation {
-                    common.operationDropped(earlier, superseded: true)
-                }
-            }
-            writes.removeAll { $0.write.property == write.property }
-            writes.append((write, operation, suppliedAdmission))
-        }
+        writes.enqueue(
+            encoded, setting: setting, operation: operation, admission: suppliedAdmission,
+            session: common)
         return encoded.count
     }
 
@@ -655,13 +649,7 @@ public final class NikonMonitorRuntime: NikonControlDriver {
     }
 
     private func dropCommands(preservingAdmitted: Bool = false) {
-        writes.removeAll { write in
-            if preservingAdmitted, let admission = write.admission, admits(admission) {
-                return false
-            }
-            if let operation = write.operation { common.operationDropped(operation) }
-            return true
-        }
+        writes.drop(session: common) { preservingAdmitted && admits($0) }
         if let record {
             if preservingAdmitted, let admission = record.admission, admits(admission) { return }
             common.operationDropped(record.operation)
