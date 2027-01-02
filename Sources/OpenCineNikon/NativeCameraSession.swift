@@ -213,7 +213,7 @@
                     )
                     try Task.checkCancellation()
                     _ = try session.usbHandshake?.remaining()
-                    usb?.didEstablish()
+                    try usb?.didEstablish()
                     return established
                 } onCancel: {
                     // A started PTP-IP transaction outlives its caller's cancellation, so an
@@ -221,7 +221,7 @@
                     // never open a second command channel to a one-initiator body while this one
                     // still waits on its OpenSession reply (audit H4). The ICC owner keeps
                     // any submitted native command reserved after the Swift waiter retires.
-                    (transport as? PTPIPTransport)?.interrupt()
+                    (transport as? PTPIPTransport)?.close()
                     usb?.close()
                 }
             } catch {

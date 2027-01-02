@@ -21,9 +21,46 @@ struct PTPCommandTiming: Sendable {
     let queueMilliseconds: Double
     let responseMilliseconds: Double
 
-    init(queued: ContinuousClock.Instant, sent: ContinuousClock.Instant, received: ContinuousClock.Instant) {
+    init(
+        queued: ContinuousClock.Instant, sent: ContinuousClock.Instant,
+        received: ContinuousClock.Instant
+    ) {
         queueMilliseconds = (sent - queued) / .milliseconds(1)
         responseMilliseconds = (received - sent) / .milliseconds(1)
+    }
+}
+
+/// One per command socket. The socket holds exclusive access from admission through
+/// the matching response, and must retire the stream on any error from this exchange.
+package struct PTPIPTransactionEngine {
+    private var nextID: UInt32 = 1
+
+    package init() {}
+
+    package mutating func execute(
+        operationCode: PTPOperationCode, transactionID explicitID: UInt32?,
+        parameters: [UInt32], dataPhase: PTPDataPhase, dataOut: Data?,
+        send: (PTPIPPacket) throws -> Void, receive: () throws -> PTPIPPacket
+    ) throws -> PTPIPTransactionResult {
+        let id = explicitID ?? nextID
+        let request = PTPOperationRequest(
+            dataPhase: dataPhase, operationCode: operationCode, transactionID: id,
+            parameters: parameters)
+        try send(PTPIPPacket(type: .operationRequest, payload: Data(request.payloadBytes)))
+        // A refusal at first send has not consumed a wire ID.
+        if explicitID == nil { nextID = nextID == .max ? 1 : nextID + 1 }
+        if let dataOut {
+            let start = PTPDataPayloads.startData(
+                transactionID: id, totalLength: UInt64(dataOut.count))
+            try send(PTPIPPacket(type: .startData, payload: Data(start)))
+            let end = PTPDataPayloads.endData(transactionID: id, data: dataOut)
+            try send(PTPIPPacket(type: .endData, payload: Data(end)))
+        }
+
+        var collector = PTPIPTransactionCollector(request: request)
+        while true {
+            if let result = try collector.consume(receive()) { return result }
+        }
     }
 }
 
@@ -61,7 +98,7 @@ public struct PTPIPTransactionCollector: Sendable {
         expectedID = id
     }
 
-    package mutating func consume(_ packet: PTPIPPacket) throws -> PTPIPTransactionResult? {
+    fileprivate mutating func consume(_ packet: PTPIPPacket) throws -> PTPIPTransactionResult? {
         let payload = packet.payload
         if packet.type == .operationResponse {
             guard (6...26).contains(payload.count), (payload.count - 6).isMultiple(of: 4) else {

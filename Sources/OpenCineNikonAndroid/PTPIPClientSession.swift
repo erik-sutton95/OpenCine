@@ -692,9 +692,8 @@ struct AndroidMediaBrowsePreparation: Sendable {
 ///
 /// Blocking by design: JNI entry points arrive on JVM threads (Kotlin drives
 /// them from `Dispatchers.IO`), so the Dispatch/async machinery the iOS shell
-/// needs has no job here. All transactions are serialized on `transactionLock`.
-// SAFETY: `@unchecked Sendable`; `nextTransactionID` and socket I/O are only
-// touched inside transactions serialized by `transactionLock`.
+/// needs has no job here. Each transport serializes its own transactions.
+// SAFETY: socket I/O belongs to the socket, session state to the locks below.
 public final class PTPIPClientSession: @unchecked Sendable {
     /// Selects how this connection establishes Nikon app-control access.
     ///
@@ -720,20 +719,16 @@ public final class PTPIPClientSession: @unchecked Sendable {
         /// PTP containers and every session operation above this transport.
         private let usbTransport: AndroidUSBPTPTransport?
     #endif
-    private let transactionLock = NSLock()
+    private let stateLock = NSLock()
     /// Serializes high-level camera-changing command sequences with recording,
     /// media ownership transitions, and teardown. Individual wire transactions
-    /// still use `transactionLock`, so live-view frame reads stay safe between
+    /// still use the socket lock, so live-view frame reads stay safe between
     /// a multi-write control sequence's individual PTP transactions.
     private let commandLifecycleLock = NSLock()
     private let focusRackRuns = NikonFocusRackRunRegistry()
     /// Accumulated Android monitor state. Access only while
     /// `commandLifecycleLock` is held so a refresh cannot race control writes,
     /// media ownership, or teardown.
-    /// See the arming site in `executeTransaction`. Internal so the dribbling-camera test can
-    /// shrink it; nothing else writes it.
-    var commandTransactionDeadlineNanoseconds: UInt64 = 15_000_000_000
-
     private var androidPropertySnapshot = PTPCameraPropertySnapshot()
     /// The property whose write the camera refused in the last `applyAndroidControl`, so
     /// `controlRefusal(for:)` can tell a dial value or a Control lock from a mode refusal.
@@ -774,8 +769,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// they run after the value queue drains, even while streaming, until one
     /// completes. Bounded so a body that keeps refusing cannot tax every frame.
     private var androidStorageAttemptsForModeFlip = 0
-    private var nextTransactionID: UInt32 = 1
     private var isClosed = false
+    /// Internal so the dribbling-camera test can shorten the whole-exchange backstop.
+    var commandTransactionDeadlineNanoseconds: UInt64 = 15_000_000_000
 
     /// Latest completed command-channel request/response duration. This has a
     /// dedicated lock because the live-view pump and UI commands may publish
@@ -794,9 +790,8 @@ public final class PTPIPClientSession: @unchecked Sendable {
     private var movieRecordProhibitionAtLiveView: UInt32?
     private var movieRecordProhibitionRead = false
 
-    /// Live-view pump state, guarded by `liveViewCondition` (never by
-    /// `transactionLock`; the pump holds that per transaction, and stop/join
-    /// must be able to run while a frame fetch is in flight).
+    /// Stop and join must be able to run while a frame fetch owns the socket.
+    /// Guard live-view pump state independently with `liveViewCondition`.
     private let liveViewCondition = NSCondition()
     private var liveViewPumpActive = false
     private var liveViewStopRequested = false
@@ -1768,7 +1763,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .next(let isRecording):
             consumeAndroidStagedClockSync(isRecording: isRecording)
             // While GetLiveViewImageEx is pumping, every extra PTP transaction
-            // steals `transactionLock` and punches a visible hole in the feed
+            // occupies the command socket and punches a visible hole in the feed
             // (seen as a hitch every ~1.5–3 s). Keep steady-state polls to a
             // single property; defer storage/descriptor/screen-size extras
             // until live view is idle (Command / media / standby).
@@ -4575,10 +4570,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
         onEvent: @escaping @Sendable (PTPEvent) -> Void,
         onEnded: @escaping @Sendable (String?) -> Void
     ) throws {
-        transactionLock.lock()
-        let closed = isClosed
-        transactionLock.unlock()
-        guard !closed else { throw PTPIPClientSessionError.connectionClosed }
+        guard !stateLock.withLock({ isClosed }) else {
+            throw PTPIPClientSessionError.connectionClosed
+        }
 
         eventDrainCondition.lock()
         guard !eventDrainActive else {
@@ -4799,9 +4793,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
 
             if failure != nil {
                 transport.close()
-                transactionLock.lock()
-                isClosed = true
-                transactionLock.unlock()
+                stateLock.withLock { isClosed = true }
             }
             finishEventDrain(onEnded: onEnded, failure: failure)
         }
@@ -5579,10 +5571,10 @@ public final class PTPIPClientSession: @unchecked Sendable {
         stopMediaTransfer()
         releaseMediaMode()
         stopLiveView()
-        transactionLock.lock()
-        let alreadyClosed = isClosed
-        isClosed = true
-        transactionLock.unlock()
+        let alreadyClosed = stateLock.withLock {
+            defer { isClosed = true }
+            return isClosed
+        }
         guard !alreadyClosed else { return }
 
         #if os(Android)
@@ -5656,65 +5648,21 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 return result
             }
         #endif
-        transactionLock.lock()
-        defer { transactionLock.unlock() }
-
-        if focusRackCancellation?.isStopRequested == true || focusRackAuthority?() == false {
-            throw NativeCameraSessionError.commandAuthorityExpired
-        }
-
-        guard let command else {
-            throw PTPIPClientSessionError.connectionClosed
-        }
-        // Whole-transaction backstop, the iOS transport's fifteen seconds ported: a healthy
-        // command completes in well under a second, a focus-motor handoff in single-digit
-        // seconds, and a 1 MB media chunk in a few; so anything that outlives this is a wedged
-        // or byte-dribbling camera holding the gate, and with it record-stop, AF, and every
-        // queued write.
-        command.beginTransactionDeadline(nanoseconds: commandTransactionDeadlineNanoseconds)
-        defer { command.clearTransactionDeadline() }
-        let roundTripStart = Self.monotonicNanoseconds()
-
-        let transactionID = explicitTransactionID ?? nextTransactionID
-        if explicitTransactionID == nil {
-            nextTransactionID += 1
-        }
-        let request = PTPOperationRequest(
-            dataPhase: dataPhase,
-            operationCode: operationCode,
-            transactionID: transactionID,
-            parameters: parameters)
-        // A partial send, read timeout or malformed response poisons this channel. Close
-        // before releasing transactionLock so a queued command cannot inherit a late reply.
-        var collected = false
-        defer { if !collected { command.close() } }
-        try command.send(
-            PTPIPPacket(type: .operationRequest, payload: Data(request.payloadBytes)))
-        if let dataOut {
-            try command.send(
-                PTPIPPacket(
-                    type: .startData,
-                    payload: Data(
-                        PTPDataPayloads.startData(
-                            transactionID: transactionID,
-                            totalLength: UInt64(dataOut.count)))))
-            try command.send(
-                PTPIPPacket(
-                    type: .endData,
-                    payload: Data(
-                        PTPDataPayloads.endData(transactionID: transactionID, data: dataOut))))
-        }
-
-        var collector = PTPIPTransactionCollector(request: request)
-        while true {
-            if let result = try collector.consume(command.readPacket()) {
-                collected = true
-                recordRoundTrip(
-                    startNanoseconds: roundTripStart,
-                    endNanoseconds: Self.monotonicNanoseconds())
-                return result
-            }
-        }
+        guard let command else { throw PTPIPClientSessionError.connectionClosed }
+        return try command.transact(
+            operationCode: operationCode, transactionID: explicitTransactionID,
+            parameters: parameters, dataPhase: dataPhase, dataOut: dataOut,
+            deadlineNanoseconds: commandTransactionDeadlineNanoseconds,
+            admit: {
+                if focusRackCancellation?.isStopRequested == true || focusRackAuthority?() == false
+                {
+                    throw NativeCameraSessionError.commandAuthorityExpired
+                }
+                if operationCode != .closeSession, stateLock.withLock({ isClosed }) {
+                    throw PTPIPClientSessionError.connectionClosed
+                }
+            },
+            recordRoundTrip: recordRoundTrip)
     }
 
     /// Uppercase hex without `String(format:)` (which drags umbrella Foundation
@@ -5734,9 +5682,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
 /// A blocking POSIX TCP socket with poll-bounded I/O; the facade twin of the
 /// iOS shell's `PTPIPSocket`, minus the Dispatch queue (callers here are plain
 /// JVM/test threads). Compiles against Darwin, Glibc, and bionic libc.
-// SAFETY: `@unchecked Sendable`; the descriptor is guarded by `descriptorLock`;
-// I/O is serialized by the owning session's transaction lock.
-final class PosixTCPSocket: @unchecked Sendable {
+// SAFETY: descriptorLock guards shutdown and the mutable poll timeout. ioLock owns the
+// transaction engine, buffers, deadline and final close across the entire exchange.
+private final class PosixTCPSocket: @unchecked Sendable {
     init(host: String, port: UInt16, label: String, timeoutMilliseconds: Int32) {
         self.host = host
         self.port = port
@@ -5747,20 +5695,36 @@ final class PosixTCPSocket: @unchecked Sendable {
     private let host: String
     private let port: UInt16
     private let label: String
-    /// Whole-transaction deadline, set by the session for the duration of one command
-    /// transaction and cleared after. Only the transaction thread touches it (command I/O is
-    /// serialized by the session's transaction lock), so it needs no lock of its own. The event
-    /// socket never carries one; its waits are legitimately idle for minutes.
+    private var engine = PTPIPTransactionEngine()
     private var transactionDeadlineNanos: UInt64?
 
-    /// Arms the deadline for the transaction that is about to run.
-    func beginTransactionDeadline(nanoseconds: UInt64) {
-        transactionDeadlineNanos = PTPIPClientSession.monotonicNanoseconds() &+ nanoseconds
+    /// A deadline covers the entire command, including a peer that trickles data
+    /// quickly enough to keep each individual poll alive.
+    func transact(
+        operationCode: PTPOperationCode, transactionID: UInt32?, parameters: [UInt32],
+        dataPhase: PTPDataPhase, dataOut: Data?, deadlineNanoseconds: UInt64,
+        admit: () throws -> Void, recordRoundTrip: (UInt64, UInt64) -> Void
+    ) throws -> PTPIPTransactionResult {
+        try ioLock.withLock {
+            try admit()
+            let start = PTPIPClientSession.monotonicNanoseconds()
+            transactionDeadlineNanos = start &+ deadlineNanoseconds
+            defer { transactionDeadlineNanos = nil }
+            do {
+                let result = try engine.execute(
+                    operationCode: operationCode, transactionID: transactionID,
+                    parameters: parameters, dataPhase: dataPhase, dataOut: dataOut,
+                    send: sendLocked, receive: readPacketLocked)
+                recordRoundTrip(start, PTPIPClientSession.monotonicNanoseconds())
+                return result
+            } catch {
+                // Invalidate before unlocking. No queued request can inherit a late response.
+                if let fd = interrupt() { finishClose(fd) }
+                throw error
+            }
+        }
     }
 
-    func clearTransactionDeadline() {
-        transactionDeadlineNanos = nil
-    }
     /// Per-poll timeout; mutable so teardown can shorten it (see `disconnect`).
     var timeoutMilliseconds: Int32 {
         get { descriptorLock.withLock { pollTimeout } }
@@ -5878,28 +5842,36 @@ final class PosixTCPSocket: @unchecked Sendable {
     }
 
     func close() {
-        descriptorLock.lock()
-        let descriptorToClose = descriptor
-        descriptor = -1
-        descriptorLock.unlock()
+        guard let fd = interrupt() else { return }
+        ioLock.withLock { finishClose(fd) }
+    }
 
-        if descriptorToClose >= 0 {
-            shutdown(descriptorToClose, Int32(SHUT_RDWR))
-            ioLock.lock()
-            defer { ioLock.unlock() }
-            #if canImport(Android)
-                Android.close(descriptorToClose)
-            #elseif canImport(Glibc)
-                Glibc.close(descriptorToClose)
-            #else
-                Darwin.close(descriptorToClose)
-            #endif
+    /// Taking the fd reserves the only right to close it. Shutdown wakes a blocked
+    /// reader before waiting for its lock, without releasing the fd for reuse.
+    private func interrupt() -> Int32? {
+        descriptorLock.withLock {
+            guard descriptor >= 0 else { return nil }
+            defer { descriptor = -1 }
+            shutdown(descriptor, Int32(SHUT_RDWR))
+            return descriptor
         }
     }
 
+    private func finishClose(_ fd: Int32) {
+        #if canImport(Android)
+            Android.close(fd)
+        #elseif canImport(Glibc)
+            Glibc.close(fd)
+        #else
+            Darwin.close(fd)
+        #endif
+    }
+
     func send(_ packet: PTPIPPacket) throws {
-        ioLock.lock()
-        defer { ioLock.unlock() }
+        try ioLock.withLock { try sendLocked(packet) }
+    }
+
+    private func sendLocked(_ packet: PTPIPPacket) throws {
         let descriptor = try currentDescriptor()
         let data = Data(packet.serializedBytes)
         #if canImport(Darwin)
@@ -5933,8 +5905,10 @@ final class PosixTCPSocket: @unchecked Sendable {
     /// Reads one length-prefixed PTP-IP packet, with the same framing guards as
     /// the iOS transport (8-byte header, 128 MiB payload ceiling).
     func readPacket() throws -> PTPIPPacket {
-        ioLock.lock()
-        defer { ioLock.unlock() }
+        try ioLock.withLock { try readPacketLocked() }
+    }
+
+    private func readPacketLocked() throws -> PTPIPPacket {
         let descriptor = try currentDescriptor()
         let header = try readExact(descriptor, byteCount: 8)
         let headerBytes = Array(header)
