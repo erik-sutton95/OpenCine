@@ -4,7 +4,7 @@ import CoreVideo
 import Foundation
 import Network
 import OpenCineStreaming
-import OpenCineStreamingApple
+@testable import OpenCineStreamingApple
 import Testing
 
 /// The relay over a real loopback socket: a recorded publisher (`Fixtures/rtmp-receive/`) is
@@ -39,6 +39,18 @@ import Testing
         let port = try #require(relay.listeningPort)
         #expect(port != 0)
         return port
+    }
+
+    @Test func orderlyUnpublishAndLaterDisconnectReportOneLoss() {
+        let box = Box()
+        let relay = CameraStreamRelay(token: .random(), video: { _ in }, audio: { _ in }, events: { box.add($0) })
+        relay.handle(.session(.publish(type: "live")))
+        relay.handle(.session(.unpublished("FCUnpublish")))
+        #expect(box.events == [.connected, .lost])
+        relay.handle(.publisherDisconnected(remote: "camera", reason: "closed"))
+        #expect(box.events == [.connected, .lost])
+        relay.handle(.session(.publish(type: "live")))
+        #expect(box.events == [.connected, .lost, .connected])
     }
 
     @Test func aPortAlreadyInUseReportsListenFailedWithItsReason() throws {

@@ -1314,6 +1314,7 @@ var LivePopupPlacement.Box.width: CoreGraphics.CGFloat
 var LivePopupPlacement.Box.x: CoreGraphics.CGFloat
 var LivePopupPlacement.Box.y: CoreGraphics.CGFloat
 var LiveStreamGoLiveButton.body: some SwiftUI.View
+var LiveStreamMonitorActions.captureStart: (() -> (Swift.String?) -> Swift.Void)?
 var LiveStreamMonitorActions.dismissNotice: () -> Swift.Void
 var LiveStreamMonitorActions.restart: () -> Swift.Void
 var LiveStreamMonitorActions.retryCamera: () -> Swift.Void

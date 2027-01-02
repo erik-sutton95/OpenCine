@@ -87,6 +87,10 @@ public fun AppShell(
     phoneLinks: PhoneLinks? = null,
 ): Unit = OperatorConsentPresenter(model.cameras.consent) {
     val shell by model.state.collectAsState()
+    DisposableEffect(model.cameras) {
+        model.cameras.setDiscoveryActive(true)
+        onDispose { model.cameras.setDiscoveryActive(false) }
+    }
     val cameras by model.cameras.state.collectAsState()
     Box(modifier.fillMaxSize()) {
         val live = shell.monitor

@@ -60,6 +60,7 @@ class ShellContractTest {
     @Test
     fun theFakeCameraConnectsAndCloses() = runTest {
         val shell = makeShell(Memory(), backgroundScope)
+        shell.cameras.setDiscoveryActive(true)
         runCurrent()
         assertEquals(ShellModel.Route.PAIR, shell.route, "nothing saved yet")
         shell.cameras.connect(shell.cameras.state.value.nearby.first())
@@ -269,6 +270,7 @@ class ShellContractTest {
         val fake = FakeIntegration()
         val shell = makeShell(document, backgroundScope, listOf(AppIntegration(fake)),
             MonitorControlModel(backgroundScope, coalescingMs = 0, delay = {}))
+        shell.cameras.setDiscoveryActive(true)
         runCurrent()
         shell.cameras.connect(shell.cameras.state.value.nearby.first())
         runCurrent()

@@ -1,10 +1,12 @@
 package com.opencapture.monitorui
 
+import android.graphics.Rect
 import android.os.Build
 import androidx.activity.compose.setContent
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.opencapture.opencine.media.MonitorConformPreview
 import com.opencapture.opencine.media.MonitorPlaybackDeletionConfirmation
 import com.opencapture.opencine.media.MonitorPlaybackItemToken
@@ -42,6 +44,17 @@ class MonitorPlaybackAccessibilityLabelTest {
             MonitorPlaybackCopy.ROTATE_PICTURE, MonitorPlaybackCopy.HIDE_CONTROLS, MonitorPlaybackCopy.PREVIOUS_CLIP, MonitorPlaybackCopy.NEXT_CLIP,
             MonitorPlaybackCopy.POSITION,
         )) assertNotNull(LiveAccessibilityTree.await(label), "The actual playback node must read: $label")
+        val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        val minimum = (44 * density).toInt()
+        for (label in listOf(
+            MonitorPlaybackCopy.CONFORM_PREVIEW, MonitorPlaybackCopy.muteToggle(muted = false), MonitorPlaybackCopy.LOOP,
+            MonitorPlaybackCopy.ROTATE_PICTURE, MonitorPlaybackCopy.HIDE_CONTROLS,
+        )) {
+            val node = LiveAccessibilityTree.clickable(label)
+            val bounds = Rect().also { node.getBoundsInScreen(it) }
+            assertTrue(node.isVisibleToUser && bounds.width() >= minimum && bounds.height() >= minimum,
+                "$label must retain its visible 44 dp tap target, found $bounds")
+        }
         // The gesture well has no screen reader action, so it carries a test tag, not a label.
         assertNull(LiveAccessibilityTree.await("Playback picture controls", 0))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

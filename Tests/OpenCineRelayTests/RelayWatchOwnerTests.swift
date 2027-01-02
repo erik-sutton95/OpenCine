@@ -60,11 +60,22 @@ import Testing
         receiver.receive(
             try RelayWatchEnvelope.encode(state(), kind: .state), source: receiver.source)
         let old = receiver.source
+        receiver.receive(
+            try RelayWatchEnvelope.encode(
+                WatchRelayFrame(jpeg: Data([1]), timecode: "live", isRecording: false), kind: .frame),
+            source: old)
+        #expect(receiver.frame != nil)
         let revision = receiver.presentationRevision
         receiver.send(.capture)
         receiver.acceptReachability(false, source: old)
+        receiver.send(.resume)
         receiver.acceptReachability(true, source: receiver.source)
         #expect(receiver.presentationRevision == revision + 2 && !receiver.isSendingCommand)
+        #expect(receiver.state == nil && receiver.frame == nil)
+        receiver.send(.capture)
+        #expect(wire.calls.count == 2)
+        #expect(try RelayWatchEnvelope.decode(WatchRelayCommand.self, from: wire.calls[1].data) == .resume)
+        receiver.receive(try RelayWatchEnvelope.encode(state(), kind: .state), source: receiver.source)
         receiver.send(.capture)
         wire.calls[0].reply?(
             try RelayWatchEnvelope.encode(
@@ -76,7 +87,7 @@ import Testing
             source: old)
         #expect(
             receiver.isSendingCommand && receiver.commandMessage == nil && receiver.frame == nil)
-        wire.calls[1].failure?()
+        wire.calls[2].failure?()
         #expect(!receiver.isSendingCommand && receiver.state?.cameraName == "Same displayed name")
     }
 
@@ -98,7 +109,7 @@ import Testing
             try RelayWatchEnvelope.encode(state(recording: true), kind: .state), source: old)
         receiver.send(.capture)
         receiver.send(.toggleRecord)
-        #expect(wire.calls.isEmpty && !receiver.isReachable && receiver.state == current)
+        #expect(wire.calls.isEmpty && !receiver.isReachable && receiver.state == nil)
     }
 
     @Test func stateFailureOnlyReleasesTheExactCoalescingReservation() {

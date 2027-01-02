@@ -21,6 +21,7 @@ import Testing
         let store = SavedCamerasStore(document: Defaults([:]).at("document"))
         store.save(saved)
         let cameras = CamerasModel(integrations: [AppIntegration(fake)], store: store)
+        cameras.setDiscoveryActive(true)
         return ShellModel(cameras: cameras, control: MonitorControlModel(sleep: { [clock] in await clock.sleep($0) }))
     }
 

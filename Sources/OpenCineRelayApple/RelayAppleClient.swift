@@ -78,6 +78,10 @@
         private var lastWaitingReason: String?
         private var lastControl: Codec.ControlToken?
         private let queue = DispatchQueue(label: "opc.relay.client", qos: .userInitiated)
+        /// The transport starts after the state handler is installed. Tests can deliver transport
+        /// readiness without requiring a network or a listening peer.
+        var startConnection: (NWConnection, DispatchQueue) -> Void = { $0.start(queue: $1) }
+
         public init(
             codec: Codec, network: RelayNetworkPolicy = .init(), racePeerToPeer: Bool = false,
             watcherID: String?, versionMismatchReason: String, unreachableSuffix: String = "",
@@ -154,16 +158,16 @@
                         }
                     }
                 }
-                candidate.start(queue: queue)
+                startConnection(candidate, queue)
             }
             if let watcher {
                 introduce(deviceName: watcher.deviceName, passcode: watcher.passcode)
                 return
             }
-            connectTimeout = Task { [weak self] in
-                guard let self else { return }
+            // The same deadline covers the TCP race and the version-checked hello.
+            connectTimeout = Task { [weak self, sleep] in
                 await sleep(15)
-                guard !Task.isCancelled, lifetime.admits(token), connection == nil else { return }
+                guard let self, !Task.isCancelled, lifetime.admits(token), hostRevision == nil else { return }
                 let reason = lastWaitingReason.map { " (\($0))" } ?? ""
                 update(
                     .failed("Couldn't reach the broadcasting device\(reason)." + unreachableSuffix))
@@ -185,8 +189,6 @@
             connection = winner
             for candidate in racing where candidate !== winner { candidate.cancel() }
             racing = []
-            connectTimeout?.cancel()
-            connectTimeout = nil
             winner.stateUpdateHandler = { [weak self, weak winner] state in
                 Task { @MainActor in
                     guard let self, let winner, self.lifetime.admits(token),
@@ -345,6 +347,8 @@
                     return
                 }
                 let token = lifetime.token
+                connectTimeout?.cancel()
+                connectTimeout = nil
                 hostRevision = hello.declaredRevision
                 watcherSession?.connected(now: now())
                 update(.connected(hostName: hello.hostName, cameraName: hello.cameraName))

@@ -35,6 +35,31 @@ import Testing
         #expect(audioFrames(encoder.encode(MediaFixtures.tone(frames: 4_800), startMs: 2_500)).count > 0)
     }
 
+    @Test func resumedAudioRejoinsTheVideoClockAfterFiveSeconds() throws {
+        let encoder = try AACStreamEncoder(format: MediaFixtures.format720)
+        let before = audioFrames(encoder.encode(MediaFixtures.tone(frames: 9_600), startMs: 100))
+        let after = audioFrames(encoder.encode(MediaFixtures.tone(frames: 9_600), startMs: 5_300))
+        #expect(try #require(before.last).ms < 300)
+        #expect(try #require(after.first).ms == 5_300)
+        for (index, frame) in after.enumerated() {
+            #expect(frame.ms == 5_300 + UInt32(index * 1024 * 1000 / 48_000))
+        }
+    }
+
+    @Test func deliveryJitterDoesNotMoveContinuousAudio() {
+        var clock = AACStreamTimeline()
+        for arrival: UInt32 in [0, 60, 90, 110] {
+            let reset = clock.begin(at: arrival, sampleRate: 48_000)
+            #expect(!reset)
+            clock.accept(samples: 1024)
+        }
+        #expect(clock.nextPacket(sampleRate: 48_000) == 0)
+        #expect(clock.nextPacket(sampleRate: 48_000) == 21)
+        let reset = clock.begin(at: 5_100, sampleRate: 48_000)
+        #expect(reset)
+        #expect(clock.nextPacket(sampleRate: 48_000) == 5_100)
+    }
+
     @Test func otherInputRatesAreConverted() throws {
         let encoder = try AACStreamEncoder(format: MediaFixtures.format720)
         var packets: [StreamMediaPacket] = []

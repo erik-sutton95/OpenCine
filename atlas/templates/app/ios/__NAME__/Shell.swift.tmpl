@@ -6,7 +6,7 @@ let brand = ShellBrand(name: "__NAME__")
 
 /// The app's root: OpenCine's cameras model over this build's `integrations()` (the shipping list,
 /// or the SIMULATED one in `__NAME__Simulated`) and the shell over it. Saved cameras live in this
-/// app's own defaults key.
+/// app's own defaults key. AppShell activates discovery while mounted.
 @MainActor func makeShell(defaults: UserDefaults = .standard, integrationList: [AppIntegration]? = nil,
     control: MonitorControlModel = MonitorControlModel()) -> ShellModel {
     let store = SavedCamerasStore(document: .userDefaults(defaults, key: "__NAME__.Cameras"))

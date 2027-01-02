@@ -99,9 +99,10 @@ public final class StreamPublisher: @unchecked Sendable {
     /// PCM audio of any format; it is converted to the stream's rate and channels.
     public func submitAudio(_ buffer: AVAudioPCMBuffer) {
         let input = AudioInput(buffer: buffer)
+        let receivedAt = now()
         audioQueue.async { [self] in
             guard let audio, let start = queue.sync(execute: { startedAt }) else { return }
-            let packets = audio.encode(input.buffer, startMs: Self.ms(now() - start))
+            let packets = audio.encode(input.buffer, startMs: Self.ms(receivedAt - start))
             guard !packets.isEmpty else { return }
             queue.async { [self] in
                 for packet in packets { apply(run.publish(packet, at: now())) }

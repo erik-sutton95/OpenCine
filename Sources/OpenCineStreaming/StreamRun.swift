@@ -76,6 +76,9 @@ public struct StreamRun: Sendable {
     private var inFlight = 0
     private var acknowledged: [(at: MonotonicInstant, bytes: Int)] = []
     private var wakeAt: MonotonicInstant?
+    // Only completed protocol steps renew this deadline. Partial bytes, pings and writes do not.
+    private static let stageTimeout: Duration = .seconds(15)
+    private var stageDeadline: MonotonicInstant?
     private var attempts = 0
     private var droppedGroupsBefore = 0
     private var droppedAudioBefore = 0
@@ -91,6 +94,7 @@ public struct StreamRun: Sendable {
         queue = StreamSendQueue(maxBytes: maxQueueBytes)
         bitrate = StreamBitratePolicy(targetBps: format.videoBitrateBps, floorBps: format.videoBitrateBps / 3)
         reconnect = StreamReconnectPolicy(startedAt: now)
+        stageDeadline = now + Self.stageTimeout
         status = Status(
             phase: .connecting, liveSince: nil, sentBitrateBps: 0, videoBitrateBps: format.videoBitrateBps,
             droppedVideoGroups: 0, droppedAudioPackets: 0, health: .offline)
@@ -104,7 +108,9 @@ public struct StreamRun: Sendable {
     }
 
     public mutating func connected(at now: MonotonicInstant) -> [Action] {
-        guard !isEnded, session == nil else { return [] }
+        guard !isEnded, session == nil, wakeAt == nil else { return [] }
+        if let actions = expireEstablishment(at: now) { return actions }
+        stageDeadline = now + Self.stageTimeout
         var fresh = RTMPPublishSession(destination: destination)
         let hello = fresh.start()
         session = fresh
@@ -113,7 +119,11 @@ public struct StreamRun: Sendable {
 
     public mutating func received(_ bytes: [UInt8], at now: MonotonicInstant) -> [Action] {
         guard !isEnded, var current = session else { return [] }
+        if let actions = expireEstablishment(at: now) { return actions }
         let output = current.receive(bytes)
+        if current.state != session?.state || current.awaitingPublishStart != session?.awaitingPublishStart {
+            stageDeadline = now + Self.stageTimeout
+        }
         session = current
         var actions = write(output.outbound)
         for event in output.events {
@@ -156,9 +166,11 @@ public struct StreamRun: Sendable {
 
     public mutating func tick(at now: MonotonicInstant) -> [Action] {
         updateSent(at: now)
+        if let actions = expireEstablishment(at: now) { return actions }
         if case .reconnecting = status.phase, let due = wakeAt {
             guard now >= due else { return [] }
             wakeAt = nil
+            stageDeadline = now + Self.stageTimeout
             return [.connect(host: destination.host, port: destination.port)]
         }
         guard status.phase == .live else { return [] }
@@ -178,7 +190,18 @@ public struct StreamRun: Sendable {
 
     // MARK: Transitions
 
+    private mutating func expireEstablishment(at now: MonotonicInstant) -> [Action]? {
+        guard !isEnded, status.phase != .live else { return nil }
+        if let deadline = reconnect.deadline, now >= deadline {
+            end(.gaveUp)
+            return [.disconnect]
+        }
+        if let stageDeadline, now >= stageDeadline { return lost(nil, at: now) }
+        return nil
+    }
+
     private mutating func wentLive(at now: MonotonicInstant) -> [Action] {
+        stageDeadline = nil
         status.phase = .live
         status.liveSince = status.liveSince ?? now
         status.health = .good
@@ -196,7 +219,8 @@ public struct StreamRun: Sendable {
     }
 
     private mutating func lost(_ failure: StreamFailure?, at now: MonotonicInstant) -> [Action] {
-        guard !isEnded else { return [] }
+        guard !isEnded, wakeAt == nil else { return [] }
+        stageDeadline = nil
         session = nil
         inFlight = 0
         queue = StreamSendQueue(maxBytes: maxQueueBytes)
@@ -207,7 +231,7 @@ public struct StreamRun: Sendable {
             attempts += 1
             status.phase = .reconnecting(attempt: attempts)
             status.health = .offline
-            let due = now + delay
+            let due = min(now + delay, reconnect.deadline ?? (now + delay))
             wakeAt = due
             return [.disconnect, .wake(at: due)]
         case .giveUp:

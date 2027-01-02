@@ -139,6 +139,22 @@ private struct UnregisteredDJIService: Sendable {}
         #expect(camera.services[RegisteredDJIService.self] == nil)
     }
 
+    @Test func discardingAnIntegrationFinishesItsListenersAndStopsTheRadio() async {
+        var owner: DJIIntegration? = integration()
+        let first = owner!.discover(.passive)
+        let second = owner!.discover(.passive)
+        #expect(port.scans == 1)
+        var reader = second.makeAsyncIterator()
+        #expect(await reader.next() == [])
+        let consumer = Task { for await _ in first {} }
+        consumer.cancel()
+        await consumer.value
+        #expect(port.scanStops == 0)
+        owner = nil
+        #expect(await reader.next() == nil)
+        #expect(await eventually { port.scanStops == 1 })
+    }
+
     @Test func discoveryListensPassivelyOverBluetooth() async {
         let dji = integration()
         var active = 0

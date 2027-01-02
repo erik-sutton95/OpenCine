@@ -279,6 +279,7 @@ public final class com/opencapture/opencine/appkit/CamerasModel {
 	public final fun retryLocalNetworkFailures ()V
 	public final fun select (Ljava/lang/String;)V
 	public final fun sessionEnded ()V
+	public final fun setDiscoveryActive (Z)V
 	public final fun setOnConnected (Lkotlin/jvm/functions/Function1;)V
 	public final fun upsert (Lcom/opencapture/opencine/core/SavedCamera;)V
 }

@@ -48,6 +48,7 @@ import Testing
         let model = CamerasModel(
             integrations: [AppIntegration(fake)],
             store: SavedCamerasStore(document: Defaults([:]).at("scan-hint")))
+        model.setDiscoveryActive(true)
         model.waitForScanHint = { try await clock.sleep($0) }
         return (model, fake)
     }

@@ -122,6 +122,7 @@ func LiveStreamCoordinator.removeKey() -> ()
 func LiveStreamCoordinator.restart() -> ()
 func LiveStreamCoordinator.retryCamera() -> ()
 func LiveStreamCoordinator.saveKey(_: Swift.String) -> ()
+func LiveStreamCoordinator.sceneDidBecomeActive() -> ()
 func LiveStreamCoordinator.sceneDidEnterBackground() -> ()
 func LiveStreamCoordinator.selectQuality(_: Swift.String) -> ()
 func LiveStreamCoordinator.selectService(_: Swift.String) -> ()
@@ -436,6 +437,7 @@ var LiveStreamHost.keychainService: Swift.String
 var LiveStreamHost.microphoneAccess: () async -> Swift.Bool
 var LiveStreamHost.route: () -> OpenCineStreaming.StreamConnectionRoute?
 var LiveStreamHost.source: () -> OpenCineStreaming.StreamSourceFormat?
+var LiveStreamHost.sourceID: () -> Swift.String?
 var LiveStreamMonitorOverlay.body: some SwiftUI.View
 var LiveStreamNetwork.id: Swift.String
 var LiveStreamNetwork.isHotspot: Swift.Bool

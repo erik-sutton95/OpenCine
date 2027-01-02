@@ -103,14 +103,29 @@ public final class CamerasModel {
         self.routePolicy = routePolicy
         store.load()
         saved = store.cameras
-        updateDiscovery()
+    }
+
+    deinit {
+        for run in discovery.values { run.task.cancel() }
+        for task in discoveryRunningTasks.values { task.cancel() }
+        scanHintTask?.cancel()
     }
 
     // MARK: Discovery
 
+    @ObservationIgnored private var discoveryActive = false
+
+    /// The shell owns discovery while mounted. Standalone hosts bracket their lifetime here.
+    public func setDiscoveryActive(_ active: Bool) {
+        guard discoveryActive != active else { return }
+        discoveryActive = active
+        if !active { nearby = [] }
+        updateDiscovery()
+    }
+
     /// The mode an integration discovers in now; `nil` stops it.
     public func discoveryMode(of integration: any CameraIntegration) -> DiscoveryMode? {
-        guard connected == nil, attempts.isEmpty else { return nil }
+        guard discoveryActive, connected == nil, attempts.isEmpty else { return nil }
         if pairing, integration.discoveryModes.contains(.active) { return .active }
         return integration.discoveryModes.contains(.passive) ? .passive : nil
     }
@@ -141,12 +156,15 @@ public final class CamerasModel {
             let statuses = entry.integration.discoveryRunning
             let id = entry.integration.id
             discovery[index] = (wanted, Task { [weak self] in
-                for await list in lists { self?.publish(list, from: id) }
+                for await list in lists {
+                    guard !Task.isCancelled, let self else { return }
+                    self.publish(list, from: id)
+                }
             })
             discoveryRunning[index] = true
             discoveryRunningTasks[index] = Task { [weak self] in
                 for await running in statuses {
-                    guard let self else { return }
+                    guard !Task.isCancelled, let self else { return }
                     // An unchanged report must not re-arm the still-looking wait (Kotlin twin guards too).
                     guard self.discoveryRunning[index] != running else { continue }
                     self.discoveryRunning[index] = running
@@ -172,10 +190,9 @@ public final class CamerasModel {
             scanLooksEmpty = false
             return
         }
-        scanHintTask = Task { [weak self] in
-            guard let self else { return }
-            try? await self.waitForScanHint(Self.stillLookingAfter)
-            guard !Task.isCancelled else { return }
+        scanHintTask = Task { [weak self, waitForScanHint] in
+            try? await waitForScanHint(Self.stillLookingAfter)
+            guard !Task.isCancelled, let self else { return }
             if self.scanning, self.nearby.isEmpty { self.scanLooksEmpty = true }
         }
     }
@@ -301,8 +318,8 @@ public final class CamerasModel {
     public func perform(_ action: RecoveryAction, for cameraID: String) -> Request? {
         switch action {
         case .retry:
-            if let failure = failures[cameraID], let entry = entry(for: failure.target) {
-                start(failure.target, on: entry.integration.id)
+            if let failure = failures[cameraID], let target = current(failure.target), let entry = entry(for: target) {
+                start(target, on: entry.integration.id)
             }
         case .useRoute(let route):
             if let camera = saved.first(where: { $0.id == cameraID }) { connect(camera, route: route) }
@@ -391,7 +408,7 @@ public final class CamerasModel {
     /// from here never patches over it.
     public func reloadSaved() {
         store.load()
-        saved = store.cameras
+        replaceSaved(store.cameras)
     }
 
     /// `nil` or a blank name clears the rename.
@@ -454,6 +471,13 @@ public final class CamerasModel {
 
     private func save(_ cameras: [SavedCamera]) {
         store.save(cameras)
+        replaceSaved(cameras)
+    }
+
+    private func replaceSaved(_ cameras: [SavedCamera]) {
         saved = cameras
+        for (id, failure) in failures {
+            if case .saved = failure.target, current(failure.target) == nil { failures[id] = nil }
+        }
     }
 }

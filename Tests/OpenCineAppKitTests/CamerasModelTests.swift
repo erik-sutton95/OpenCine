@@ -41,8 +41,10 @@ private struct TestConfirmationPrompt: ConfirmationPrompt {
     func model(saved: [SavedCamera] = [camera]) -> CamerasModel {
         let store = SavedCamerasStore(document: defaults.at("document"))
         store.save(saved)
-        return CamerasModel(
+        let model = CamerasModel(
             integrations: [AppIntegration(fake), AppIntegration(listening)], store: store)
+        model.setDiscoveryActive(true)
+        return model
     }
 
     @available(macOS 14, *)
@@ -75,6 +77,28 @@ private struct TestConfirmationPrompt: ConfirmationPrompt {
     }
 
     @available(macOS 14, *)
+    @Test func discoveryBelongsToTheMountedHost() async {
+        let store = SavedCamerasStore(document: defaults.at("document"))
+        func root() -> CamerasModel { CamerasModel(integrations: [AppIntegration(fake)], store: store) }
+        _ = root()
+        var owner: CamerasModel? = root()
+        #expect(fake.discoveries.isEmpty)
+        owner?.setDiscoveryActive(true)
+        owner?.setDiscoveryActive(true)
+        #expect(fake.liveDiscoveries == [.passive])
+        owner?.setDiscoveryActive(false)
+        owner?.setDiscoveryActive(false)
+        #expect(await eventually { fake.liveDiscoveries.isEmpty })
+        owner?.setDiscoveryActive(true)
+        owner?.beginPairing()
+        #expect(await eventually { fake.liveDiscoveries == [.active] })
+        weak var discarded = owner
+        owner = nil
+        #expect(discarded == nil)
+        #expect(await eventually { fake.liveDiscoveries.isEmpty })
+    }
+
+    @available(macOS 14, *)
     @Test func camerasDiscoverPassively() async {
         let model = model()
         #expect(fake.liveDiscoveries == [.passive] && listening.liveDiscoveries == [.passive])
@@ -90,6 +114,7 @@ private struct TestConfirmationPrompt: ConfirmationPrompt {
             id: IntegrationID("test.blocked"), discoveryModes: [.passive], discoveryRunning: false)
         let store = SavedCamerasStore(document: Defaults([:]).at("document"))
         let model = CamerasModel(integrations: [AppIntegration(blocked)], store: store)
+        model.setDiscoveryActive(true)
         #expect(await eventually { !model.scanning })
     }
 
@@ -132,6 +157,7 @@ private struct TestConfirmationPrompt: ConfirmationPrompt {
             let store = SavedCamerasStore(document: Defaults([:]).at("document"))
             store.save([Self.camera])
             let model = CamerasModel(integrations: [AppIntegration(fake)], store: store, routePolicy: policy)
+            model.setDiscoveryActive(true)
             #expect(model.defaultRoute(of: Self.camera) == Self.ap.id)
             fake.publish([reaching])
             #expect(await eventually { !model.nearby.isEmpty })
@@ -222,9 +248,19 @@ private struct TestConfirmationPrompt: ConfirmationPrompt {
         #expect(fake.attempts.last?.target == .saved(model.saved[0], route: Self.wifi.id), "the current record")
         fake.attempts[1].fail(Self.localNetworkDenied)
         #expect(await eventually { model.failures["camera-1"] != nil })
+        model.rename("camera-1", to: "Another name")
+        model.perform(.retry, for: "camera-1")
+        #expect(fake.attempts.last?.target == .saved(model.saved[0], route: Self.wifi.id))
+        fake.attempts[2].fail(Self.localNetworkDenied)
+        #expect(await eventually { model.failures["camera-1"] != nil })
         model.forgetRoute(Self.wifi.id, of: "camera-1")
+        #expect(model.failures.isEmpty)
         model.retryLocalNetworkFailures()
-        #expect(fake.attempts.count == 2, "the forgotten route is not dialled")
+        model.perform(.retry, for: "camera-1")
+        #expect(fake.attempts.count == 3, "the forgotten route is not dialled")
+        model.reloadSaved()
+        #expect(model.saved.first?.routes == [Self.ap])
+        #expect(model.saved.first?.name == "Another name")
     }
 
     @available(macOS 14, *)

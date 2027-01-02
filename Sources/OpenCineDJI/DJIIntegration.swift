@@ -127,6 +127,7 @@ public final class DJIIntegration: CameraIntegration {
     private let now: () -> Date
     private var sightings: [DJISighting] = []
     private var listeners: [UUID: AsyncStream<[NearbyCamera]>.Continuation] = [:]
+    private let stopScanning: @MainActor @Sendable () -> Void
     private var current: Attempt?
 
     @MainActor
@@ -155,9 +156,18 @@ public final class DJIIntegration: CameraIntegration {
 
     public init(port: any DJIConnectPort, now: @escaping () -> Date = Date.init) {
         self.port = port
+        stopScanning = { port.stopScan() }
         self.now = now
         port.onSightings = { [weak self] in self?.found($0) }
         port.onStage = { [weak self] in self?.stage($0, $1) }
+    }
+
+    deinit {
+        // The last stream's termination callback may still be queued when the host drops its
+        // integration. Finish any remaining readers and let the port stop independently.
+        guard !listeners.isEmpty else { return }
+        for listener in listeners.values { listener.finish() }
+        Task { @MainActor [stopScanning] in stopScanning() }
     }
 
     /// The connect card's plan: camera Wi-Fi, or moving the camera to a Wi-Fi or hotspot setup.
@@ -182,7 +192,7 @@ public final class DJIIntegration: CameraIntegration {
 
     private func stopListening(_ key: UUID) {
         guard listeners.removeValue(forKey: key) != nil, listeners.isEmpty else { return }
-        port.stopScan()
+        stopScanning()
     }
 
     private func found(_ list: [DJISighting]) {

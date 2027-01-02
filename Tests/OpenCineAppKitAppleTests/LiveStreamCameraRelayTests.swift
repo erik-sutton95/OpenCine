@@ -134,7 +134,7 @@ import Testing
     }
 
     @available(macOS 14.0, *)
-    func rig() -> Rig {
+    func rig(clock: LiveStreamCoordinatorTests.Clock = .init()) -> Rig {
         let log = Log()
         let host = LiveStreamCoordinatorTests.Host()
         let camera = Camera(log: log)
@@ -159,7 +159,7 @@ import Testing
                 return relay
             },
             sleep: { duration in await sleeper.sleep(duration) },
-            now: { LiveStreamCoordinatorTests.start })
+            now: { clock.now })
         coordinator.selectService("twitch")
         coordinator.selectQuality("camera1080p")
         return Rig(coordinator: coordinator, host: host, camera: camera, log: log, sleeper: sleeper,
@@ -317,6 +317,47 @@ import Testing
         #expect(r.publishers().count == 1)
     }
 
+    @Test func missingPicturesRecoverWithoutEOFAndRejectLateMedia() async throws {
+        guard #available(macOS 14.0, *) else { return }
+        let clock = LiveStreamCoordinatorTests.Clock()
+        let r = rig(clock: clock)
+        await live(r)
+        await r.log.wait(for: "sleep 5")
+        let old = r.relay
+        let publisher = try #require(r.publishers().first)
+        clock.advance(.seconds(3))
+        old.video?(r.picture())
+        clock.advance(.seconds(2))
+        r.sleeper.elapse(5)
+        await r.log.wait(for: "sleep 3")
+        #expect(r.log.count("endPublishing") == 0)
+        clock.advance(.seconds(3))
+        r.sleeper.elapse(3)
+        await r.log.wait(for: "startPublishing", count: 2)
+        old.video?(r.picture())
+        #expect(publisher.videoFrames == 1)
+        #expect(r.coordinator.monitorState?.cameraStatus == .recovering)
+        r.coordinator.stop()
+        await r.coordinator.cameraStreamEnded()
+    }
+
+    @Test func cameraStreamReleasesItsStatusClock() async {
+        guard #available(macOS 14.0, *) else { return }
+        weak var released: LiveStreamCoordinatorTests.Clock?
+        do {
+            let clock = LiveStreamCoordinatorTests.Clock()
+            released = clock
+            let r = rig(clock: clock)
+            await live(r)
+            await r.log.wait(for: "sleep 5")
+            r.coordinator.stop()
+            r.sleeper.elapse(60)
+            r.sleeper.elapse(5)
+            await r.coordinator.cameraStreamEnded()
+        }
+        #expect(released == nil)
+    }
+
     @Test func stopEndsTheCameraStreamAndReturnsTheCamera() async throws {
         guard #available(macOS 14.0, *) else { return }
         let r = rig()
@@ -399,6 +440,47 @@ import Testing
         #expect(!r.log.calls.contains("end sent (cancelled)"))
     }
 
+    @Test func changedSourceBeforeFirstPictureEndsTheCameraWithoutBroadcasting() async {
+        guard #available(macOS 14.0, *) else { return }
+        let r = rig()
+        r.coordinator.start()
+        await r.log.wait(for: "startPublishing")
+        r.host.sourceID = "camera-b"
+        r.relay.events?(.firstPicture)
+        await r.log.wait(for: "finished")
+        #expect(!r.coordinator.isRunning && r.publishers().isEmpty)
+        #expect(r.log.count("endPublishing") == 1)
+    }
+
+    @Test func aMissingNetworkCannotBeReplacedByAnotherOne() async {
+        guard #available(macOS 14.0, *) else { return }
+        let r = rig()
+        await live(r)
+        r.coordinator.sceneDidEnterBackground()
+        await r.coordinator.cameraStreamEnded()
+        r.camera.networks = [.init(id: "other", name: "Other", isHotspot: false)]
+        r.coordinator.sceneDidBecomeActive()
+        r.coordinator.restart()
+        #expect(!r.coordinator.isRunning && r.coordinator.monitorState?.end == nil)
+        r.coordinator.start(network: "hotspot")
+        #expect(!r.coordinator.isRunning && r.log.count("prepare") == 1)
+    }
+
+    @Test func backgroundWhileAwaitingThePreviousCameraEndCancelsPreparation() async {
+        guard #available(macOS 14.0, *) else { return }
+        let r = rig()
+        await live(r)
+        r.camera.holdsEnd = true
+        r.coordinator.stop()
+        await r.log.wait(for: "endPublishing")
+        r.coordinator.start()
+        #expect(r.coordinator.settingsState.phase == .preparing)
+        r.coordinator.sceneDidEnterBackground()
+        r.camera.releaseEnd()
+        await r.coordinator.cameraStreamEnded()
+        #expect(!r.coordinator.isRunning && r.log.count("prepare") == 1)
+    }
+
     @Test func restartKeepsTheChosenNetwork() async {
         guard #available(macOS 14.0, *) else { return }
         let r = rig()
@@ -412,6 +494,7 @@ import Testing
         await r.log.wait(for: "publisher")
         r.coordinator.sceneDidEnterBackground()
         await r.coordinator.cameraStreamEnded()
+        r.coordinator.sceneDidBecomeActive()
         r.coordinator.restart()
         await r.log.wait(for: "prepare", count: 2)
         #expect(r.log.calls.filter { $0.hasPrefix("prepare") } == ["prepare home", "prepare home"])

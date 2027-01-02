@@ -141,6 +141,8 @@
                 }
             }
             .operatorConsentPresenter(model.cameras.consent)
+            .onAppear { model.cameras.setDiscoveryActive(true) }
+            .onDisappear { model.cameras.setDiscoveryActive(false) }
         }
 
         private var hidesMonitor: Bool { coverPresentation == .shell && model.cover != nil }
