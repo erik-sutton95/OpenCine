@@ -893,7 +893,7 @@ public class MonitorMediaLibraryModel<P>(
     }
     private fun ownsProgress(operation: HostOperation): Boolean =
         hostCurrent(operation) && hostProgressOwners[operation.authority.key]?.id == operation.authority.id
-    private fun hostSink(operation: HostOperation, attempt: UUID, hint: Long?, sink: MediaByteSink): MediaByteSink =
+    private fun hostSink(operation: HostOperation, attempt: UUID, hint: Long?, sink: MediaByteSink) =
         object : MediaTransferProgressSink {
             var expected = hint?.takeIf { it > 0 }
             var bytes = 0L
@@ -928,7 +928,11 @@ public class MonitorMediaLibraryModel<P>(
         transfer: suspend (MediaByteSink) -> MediaTransferReceipt): MediaTransferReceipt {
         val attempt = UUID.randomUUID(); operation.attempt = attempt
         val progressSink = hostSink(operation, attempt, expected, sink)
-        return performHost(operation) { transfer(progressSink) }
+        val receipt = performHost(operation) { transfer(progressSink) }
+        val catalogSize = expected.takeIf { operation.purpose == MonitorMediaLibraryIOPurpose.DOWNLOAD }
+        if (!receipt.confirms(progressSink.bytes, catalogSize))
+            throw MonitorMediaCacheException(MonitorMediaCacheFailure.INVALID_RECEIPT)
+        return receipt
     }
     private suspend fun performHost(operation: HostOperation,
         transfer: suspend () -> MediaTransferReceipt): MediaTransferReceipt {
@@ -1015,26 +1019,43 @@ public class MonitorMediaLibraryModel<P>(
         val operation = startHost(authority, purpose, null) ?: return null
         var committed: File? = null
         try {
-            var lastError: Throwable = MediaServiceException(MediaServiceFailure.UNAVAILABLE)
-            for ((index, transfer) in plan.attempts.withIndex()) {
-                requireHost(operation)
-                val writer = cache.directory.beginWrite(address); operation.writer = writer
-                val receipt = try { performHost(operation, plan.expectedByteCount, writer, transfer) }
-                catch (error: Exception) {
-                    writer.abort(); operation.writer = null; requireHost(operation)
-                    if (!plan.retry(error)) throw error
-                    requireHost(operation); lastError = error; continue
-                }
-                requireHost(operation); plan.accepted?.invoke(index, receipt); requireHost(operation)
-                val location = writer.commit(receipt); reloadEntries(authority.asset?.let(::setOf)); requireHost(operation)
-                committed = location
-                return location
-            }
-            throw lastError
+            val (location, _) = stageHostFile(operation, plan, cache.directory, address)
+            requireHost(operation)
+            reloadEntries(authority.asset?.let(::setOf))
+            requireHost(operation)
+            committed = location
+            return location
         } finally {
-            operation.writer?.abort(); finishHost(operation, clearingProgress = committed == null)
+            finishHost(operation, clearingProgress = committed == null)
             operation.completion.complete(committed)
         }
+    }
+
+    /** Cache and borrowed playback both validate a fresh file per attempt. Publication
+     * failures and retirement must not dispatch another request to the source. */
+    private suspend fun stageHostFile(operation: HostOperation, plan: MediaTransferPlan,
+        directory: MonitorMediaCacheDirectory, address: String): Pair<File, MediaTransferReceipt> {
+        var lastError: Throwable = MediaServiceException(MediaServiceFailure.UNAVAILABLE)
+        for ((index, transfer) in plan.attempts.withIndex()) {
+            requireHost(operation)
+            val writer = directory.beginWrite(address)
+            operation.writer = writer
+            try {
+                val receipt = try { performHost(operation, plan.expectedByteCount, writer, transfer) }
+                catch (error: Exception) {
+                    requireHost(operation)
+                    if (!plan.retry(error)) throw error
+                    requireHost(operation)
+                    lastError = error
+                    continue
+                }
+                requireHost(operation)
+                plan.accepted?.invoke(index, receipt)
+                requireHost(operation)
+                return writer.commit(receipt) to receipt
+            } finally { writer.abort(); operation.writer = null }
+        }
+        throw lastError
     }
     /** SDK staging compatibility; the shared owner alone copies and commits the canonical name. */
     public suspend fun cacheHostStagedFile(authority: MonitorMediaLibraryIOAuthority,
@@ -1047,14 +1068,17 @@ public class MonitorMediaLibraryModel<P>(
             HostClaim(authority.key, purpose) in hostClaims) return null
         if (authority.id in hostOperations) throw MediaServiceException(MediaServiceFailure.UNAVAILABLE)
         val destination = cache.directory.file(address)
-        val incoming = stagingAt ?: File(destination.parentFile, ".incoming-${authority.id}")
-        try {
-            return cacheHostFile(authority, purpose, address, expectedByteCount) { sink ->
+        return cacheHostFile(authority, purpose, address, expectedByteCount) { sink ->
+            val incoming = stagingAt ?: File(destination.parentFile, ".${UUID.randomUUID()}.incoming")
+            if (incoming.canonicalFile == destination.canonicalFile)
+                throw MonitorMediaCacheException(MonitorMediaCacheFailure.INVALID_ADDRESS)
+            try {
                 staging(incoming); authority.requireCurrent()
-                val count = MonitorMediaLibraryFileCopy.copy(incoming, sink, owner.coroutineContext.minusKey(Job))
+                val count = MonitorMediaLibraryFileCopy.copy(incoming, expectedByteCount, sink,
+                    owner.coroutineContext.minusKey(Job))
                 MediaTransferReceipt(count, expectedByteCount)
-            }
-        } finally { incoming.delete() }
+            } finally { incoming.delete() }
+        }
     }
     /** The existing player owns its writer; this library owns progress and source retirement. */
     public suspend fun transferHostFile(authority: MonitorMediaLibraryIOAuthority,
@@ -1077,35 +1101,24 @@ public class MonitorMediaLibraryModel<P>(
         val operation = startHost(authority, MonitorMediaLibraryIOPurpose.PLAYBACK, null)
             ?: throw MediaServiceException(MediaServiceFailure.UNAVAILABLE)
         var complete = false
+        val incoming = File(stagingRoot, ".${UUID.randomUUID()}.incoming")
         try {
-            var lastError: Throwable = MediaServiceException(MediaServiceFailure.UNAVAILABLE)
-            for ((index, transfer) in plan.attempts.withIndex()) {
-                requireHost(operation)
-                val incoming = File(stagingRoot, "opc-player-${UUID.randomUUID()}.incoming")
-                val staged = LibraryHostFileSink(incoming)
-                try {
-                    val receipt = try { performHost(operation, plan.expectedByteCount, staged, transfer) }
-                    catch (error: Exception) {
-                        requireHost(operation)
-                        if (!plan.retry(error)) throw error
-                        requireHost(operation); lastError = error; continue
-                    }
-                    staged.close(); requireHost(operation)
-                    plan.accepted?.invoke(index, receipt); requireHost(operation)
-                    val admitted = object : MediaByteSink {
-                        override suspend fun write(chunk: ByteArray) {
-                            requireHost(operation); sink.write(chunk); requireHost(operation)
-                        }
-                    }
-                    val count = MonitorMediaLibraryFileCopy.copy(incoming, admitted, owner.coroutineContext.minusKey(Job))
-                    requireHost(operation)
-                    if (count != receipt.byteCount) throw MonitorMediaCacheException(MonitorMediaCacheFailure.INVALID_RECEIPT)
-                    complete = true
-                    return MediaTransferReceipt(count, receipt.expectedByteCount)
-                } finally { try { staged.close() } finally { incoming.delete() } }
+            val (location, receipt) = stageHostFile(operation, plan,
+                MonitorMediaCacheDirectory(stagingRoot), incoming.name)
+            requireHost(operation)
+            val admitted = object : MediaByteSink {
+                override suspend fun write(chunk: ByteArray) {
+                    requireHost(operation); sink.write(chunk); requireHost(operation)
+                }
             }
-            throw lastError
-        } finally { finishHost(operation, clearingProgress = !complete) }
+            MonitorMediaLibraryFileCopy.copy(location, receipt.byteCount, admitted, owner.coroutineContext.minusKey(Job))
+            requireHost(operation)
+            complete = true
+            return receipt
+        } finally {
+            incoming.delete()
+            finishHost(operation, clearingProgress = !complete)
+        }
     }
     public fun clearHostProgress(authority: MonitorMediaLibraryIOAuthority) {
         if (authority.owner != hostOwner || hostProgressOwners[authority.key]?.id != authority.id) return

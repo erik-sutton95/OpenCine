@@ -24,7 +24,6 @@
             }
             let picture = try await Picture(track: track)
             progress(0.05)
-            try? FileManager.default.removeItem(at: outputURL)
             let writer = try AVAssetWriter(outputURL: outputURL, fileType: format.avFileType)
             writer.metadata = try await MonitorMediaExporter.metadata(of: asset, replacing: look?.metadataReplacement)
             var lanes = [
@@ -46,13 +45,11 @@
             } catch {
                 lanes.forEach { $0.reader.cancelReading() }
                 writer.cancelWriting()
-                try? FileManager.default.removeItem(at: outputURL)
                 throw error
             }
             writer.endSession(atSourceTime: duration)
             await writer.finishWriting()
             guard writer.status == .completed else {
-                try? FileManager.default.removeItem(at: outputURL)
                 throw writer.error ?? ExportError.failed("export")
             }
             await MonitorMovieTimecode.copySourceTimecodeTrack(from: sourceURL, to: outputURL, as: format.avFileType)

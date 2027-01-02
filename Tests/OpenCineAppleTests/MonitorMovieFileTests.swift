@@ -88,6 +88,44 @@
                 .appendingPathComponent("Fixtures/movie-timecode.mp4")
         }
 
+        @Test func createOnlyExportCollisionPreservesTheExistingMovieAndSidecar() async throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let destination = directory.appendingPathComponent("delivery.mp4")
+            let sidecar = directory.appendingPathComponent("delivery.meta.json")
+            try Data([7]).write(to: destination)
+            try Data([8]).write(to: sidecar)
+            await #expect(throws: (any Error).self) {
+                try await MonitorReaderWriterMediaExporter.export(
+                    sourceURL: completeMovie, outputURL: destination, format: .mp4, metadata: "new"
+                ) { if $0 == 1 { Issue.record("reported success after a collision") } }
+            }
+            #expect(try Data(contentsOf: destination) == Data([7]))
+            #expect(try Data(contentsOf: sidecar) == Data([8]))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
+                == ["delivery.meta.json", "delivery.mp4"])
+        }
+
+        @Test func rewrapPublishesAReadableMovieAndSidecarTogether() async throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let destination = directory.appendingPathComponent("delivery.mov")
+            let result = try await MonitorMediaExporter.export(
+                sourceURL: completeMovie, outputURL: destination, format: .mov, metadata: "clip"
+            ) { _ in }
+            let movie = AVURLAsset(url: result.videoURL)
+            #expect(try await movie.load(.duration).seconds == 2)
+            for kind in [AVMediaType.video, .audio] {
+                #expect(try await movie.loadTracks(withMediaType: kind).count == 1)
+            }
+            let sidecar = try #require(result.metadataURL)
+            #expect(try JSONDecoder().decode(String.self, from: Data(contentsOf: sidecar)) == "clip")
+            #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
+                == ["delivery.meta.json", "delivery.mov"])
+        }
+
         @Test func boundedAtomsDoNotProveTheFinalSamplesAreReadable() async throws {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

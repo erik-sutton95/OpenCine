@@ -2,6 +2,7 @@
     import AVFoundation
     import CoreMedia
     import Foundation
+    import OpenCineMedia
 
     /// Copies a source clip's QuickTime timecode (`tmcd`) track into a finished export.
     ///
@@ -30,20 +31,13 @@
             diagnostics: @escaping @Sendable (Diagnostic) -> Void = { _ in }
         ) async {
             await copySourceTimecodeTrack(
-                from: sourceURL, to: outputURL, as: fileType, diagnostics: diagnostics
-            ) { staged, destination in
-                // Both files live in the same directory. A failed rename leaves
-                // the original directory entry intact, even on a full disk.
-                guard rename(staged.path, destination.path) == 0 else {
-                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-                }
-            }
+                from: sourceURL, to: outputURL, as: fileType, diagnostics: diagnostics, replace: nil)
         }
 
         static func copySourceTimecodeTrack(
             from sourceURL: URL, to outputURL: URL, as fileType: AVFileType,
             diagnostics: @escaping @Sendable (Diagnostic) -> Void,
-            replace: @Sendable (URL, URL) throws -> Void
+            replace: (@Sendable (URL, URL) throws -> Void)?
         ) async {
             func report(_ level: Diagnostic.Level, _ message: String) {
                 diagnostics(Diagnostic(level: level, message: message))
@@ -51,11 +45,6 @@
             // Precise timing is required for cross-asset track inserts (AVFoundation -11838 / -11880).
             let source = AVURLAsset(
                 url: sourceURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-            let stagedURL = outputURL.deletingLastPathComponent()
-                .appendingPathComponent(
-                    ".\(UUID().uuidString).tmcd"
-                )
-                .appendingPathExtension(outputURL.pathExtension)
             do {
                 if MonitorMovieFile.mediaDataExtendsPastEndOfFile(at: sourceURL) {
                     report(.information, "timecode embed skipped: source mdat is truncated")
@@ -78,8 +67,10 @@
                     timeRange = sourceRange
                 }
 
+                let stage = StagedMediaFile(beside: outputURL)
+                defer { stage.discard() }
+                let stagedURL = stage.url
                 try FileManager.default.copyItem(at: outputURL, to: stagedURL)
-                defer { try? FileManager.default.removeItem(at: stagedURL) }
 
                 let movie = AVMutableMovie(url: stagedURL, options: nil)
                 movie.defaultMediaDataStorage = AVMediaDataStorage(url: stagedURL, options: nil)
@@ -104,7 +95,8 @@
                     return
                 }
                 try Task.checkCancellation()
-                try replace(stagedURL, outputURL)
+                if let replace { try replace(stagedURL, outputURL) }
+                else { try stage.commit(to: outputURL) }
                 report(.information, "timecode embed succeeded")
             } catch {
                 let ns = error as NSError
