@@ -96,7 +96,9 @@ public final class ShellModel {
 
     /// Shows a session another owner lends; `close()` calls `release` instead of closing it.
     public func borrow(_ camera: ConnectedCamera, release: @escaping @MainActor () -> Void) {
-        show(Monitor(camera: camera, ownership: .borrowed(release: release)))
+        // A retained return callback must not keep the camera or its services alive.
+        let lease = SessionLease(camera.session.id) { _ in release() }
+        show(Monitor(camera: camera, ownership: .borrowed(release: lease.release)))
     }
 
     /// What leaving the monitor does to an open cover.

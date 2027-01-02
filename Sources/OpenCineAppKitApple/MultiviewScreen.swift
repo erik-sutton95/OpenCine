@@ -52,12 +52,6 @@
         public func settingsAccessibilityValue(slot: Int?) -> String? { nil }
     }
 
-    /// The borrowed Live View's slot, identified by its member.
-    private struct MultiviewLiveSlot: Identifiable {
-        let slot: Int
-        let id: UUID
-    }
-
     /// The shared Multiview screen over a coordinator and its app's host: the stage with its tools,
     /// tiles and record, the Add list, the network wizard (locked while cameras use the network),
     /// the camera settings popup, Live View, the close and cleanup prompts and the foreground
@@ -73,7 +67,8 @@
         @State private var adding: Int?
         @State private var showNetwork = false
         @State private var showLeave = false
-        @State private var liveSlot: MultiviewLiveSlot?
+        /// Keep the host's monitor mounted until the cover has finished dismissing.
+        @State private var dismissing: SessionLease<LiveViewEndpoint>?
         @State private var settingsSlot: Int?
         /// The Timecode Jam panel is open (the TC tool, #454).
         @State private var showTimecode = false
@@ -112,9 +107,8 @@
                                 cameraPicker(slot)
                             }
                         }
-                        .fullScreenCover(item: $liveSlot, onDismiss: { coordinator.closeLiveView() }) {
-                            live in
-                            host.liveView(slot: live.slot) { liveSlot = nil }
+                        .fullScreenCover(item: liveView, onDismiss: returnLiveView) { lease in
+                            host.liveView(slot: lease.source.slot) { dismissLiveView(lease) }
                         }
                         .alert(
                             localized("Multiview"),
@@ -228,7 +222,7 @@
                     ) : nil,
                 geometry: stageGeometry,
                 actions: MultiviewStageActions(
-                    openLiveView: openLiveView, add: add, perform: perform,
+                    openLiveView: { coordinator.openLiveView(slot: $0) }, add: add, perform: perform,
                     toggleLUT: { coordinator.toggleLUT() },
                     openSettings: { settingsSlot = $0 }, close: close,
                     recordContext: coordinator.recordContext(slot:),
@@ -238,7 +232,7 @@
                 picture: { host.picture(slot: $0, fill: presentation.fill) },
                 backdrop: host.backdrop(
                     layout: layout, geometry: stageGeometry,
-                    enabled: liveSlot == nil && !showNetwork && adding == nil
+                    enabled: presentedLiveView == nil && !showNetwork && adding == nil
                         && !coordinator.closing)
             )
             .multiviewStageState(presentation)
@@ -246,7 +240,7 @@
                 MultiviewStageServices(
                     availability: coordinator.toolAvailability, automaticLUT: true,
                     openTimecodeJam: openTimecodeJam))
-            .multiviewStageVisible(liveSlot == nil)
+            .multiviewStageVisible(presentedLiveView == nil)
             .overlay { settingsPanel(viewport: viewport.size, safe: safe) }
         }
 
@@ -295,12 +289,27 @@
             }
         }
 
-        private func openLiveView(_ slot: Int) {
-            let member = coordinator.members[slot]
-            guard member.controlHost != nil, !member.restoring else { return }
-            if coordinator.openLiveView(slot: slot) {
-                liveSlot = MultiviewLiveSlot(slot: slot, id: member.id)
-            }
+        private var presentedLiveView: SessionLease<LiveViewEndpoint>? {
+            let lease = coordinator.liveViewLease
+            return lease === dismissing ? nil : lease
+        }
+
+        private var liveView: Binding<SessionLease<LiveViewEndpoint>?> {
+            let lease = presentedLiveView
+            return Binding(
+                get: { presentedLiveView },
+                set: { if $0 == nil, let lease { dismissLiveView(lease) } })
+        }
+
+        private func dismissLiveView(_ lease: SessionLease<LiveViewEndpoint>) {
+            guard coordinator.liveViewLease === lease else { return }
+            dismissing = lease
+        }
+
+        private func returnLiveView() {
+            let lease = dismissing
+            dismissing = nil
+            lease?.release()
         }
 
         private func close() {

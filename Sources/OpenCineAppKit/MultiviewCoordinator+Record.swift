@@ -223,7 +223,7 @@ extension MultiviewCoordinator {
         var actions = [
             MultiviewCameraAction(
                 MultiviewCameraAction.liveView, OpenCineAppKitLocalization.text("Live View"),
-                enabled: member.controlHost != nil && !member.restoring),
+                enabled: canOpenLiveView(slot: slot)),
             MultiviewCameraAction(
                 MultiviewCameraAction.record,
                 recording == true ? localized("Stop recording") : localized("Start recording"), kind: .record,

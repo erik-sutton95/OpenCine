@@ -815,6 +815,73 @@ import Testing
     }
 
     @available(macOS 14, *)
+    @Test func onlyAnAcceptedLiveViewIsReturnedAndItKeepsTheTileRunning() async {
+        let stage = Fixture()
+        let (c, link, member) = await stage.liveMember()
+        stage.host.duringOpen = { c.closeLiveView() }
+        #expect(!c.openLiveView(slot: 0))
+        c.closeLiveView()
+        #expect(stage.host.returns == 0)
+
+        stage.host.opensLiveView = true
+        #expect(!c.openLiveView(slot: 0), "the host accepted after cancellation")
+        #expect(stage.host.returns == 1)
+        stage.host.duringOpen = nil
+        member.recordingAvailable = true
+        #expect(c.openLiveView(slot: 0))
+        #expect(!c.openLiveView(slot: 0), "a second open would overwrite the borrowed monitor")
+        #expect(!c.controlsAvailable(slot: 0) && c.openEditorLease(slot: 0) == nil)
+        member.restoring = true
+        member.controlHost = nil
+        member.controlHost = "192.168.1.13"
+        member.restoring = false
+        #expect(stage.host.returns == 1, "the same camera can repair its link under Live View")
+        c.closeLiveView()
+        c.closeLiveView()
+        #expect(stage.host.returns == 2)
+        #expect(c.controlsAvailable(slot: 0))
+        #expect(member.publishing && link.openAddress != nil)
+        #expect(await link.fakeSession.wire.isEmpty)
+        c.stop()
+        #expect(stage.host.returns == 2)
+    }
+
+    @available(macOS 14, *)
+    @Test func aReplacedEndpointCannotFinishOpeningLiveView() async {
+        let stage = Fixture()
+        let (c, link, _) = await stage.liveMember()
+        stage.host.opensLiveView = true
+        stage.host.duringOpen = { link.snapshot.epoch = link.snapshot.epoch.next() }
+        #expect(!c.openLiveView(slot: 0))
+        #expect(stage.host.returns == 1, "the host accepted the old endpoint")
+        stage.host.duringOpen = nil
+        #expect(c.openLiveView(slot: 0))
+        c.stop()
+        #expect(stage.host.returns == 2)
+    }
+
+    @available(macOS 14, *)
+    @Test func delayedDismissalCannotReturnALaterBorrowOfTheSameSlot() async throws {
+        let stage = Fixture()
+        let (c, _, member) = await stage.liveMember()
+        let camera = try #require(member.camera)
+        stage.host.opensLiveView = true
+        #expect(c.openLiveView(slot: 0))
+        let first = try #require(c.liveViewLease)
+        c.members[1].camera = FakeStationCamera(name: "Other")
+        #expect(stage.host.returns == 0)
+        #expect(c.remove(slot: 0))
+        #expect(stage.host.returns == 1)
+        await c.add(camera, slot: 0)
+        #expect(c.openLiveView(slot: 0))
+        first.release()
+        #expect(stage.host.returns == 1)
+        member.camera = FakeStationCamera(name: "Replacement")
+        #expect(stage.host.returns == 2)
+        c.stop()
+    }
+
+    @available(macOS 14, *)
     @Test func removeClearsTheMemberWithoutACameraCommand() async {
         let stage = Fixture()
         let (c, link, member) = await stage.liveMember()
@@ -1732,8 +1799,10 @@ private final class RecordingHost: MultiviewHost {
     var changes: [(slot: Int, change: MultiviewMemberChange)] = []
     var activity: [Bool] = []
     var liveViews: [Int] = []
+    var returns = 0
     var editorsClosed = 0
     var opensLiveView = false
+    var duringOpen: (() -> Void)?
     var readings: [Int: MultiviewTileReadings] = [:]
     var lutChanges: [Int] = []
     var autoLUT = false
@@ -1755,10 +1824,12 @@ private final class RecordingHost: MultiviewHost {
     func admitsControls(slot: Int) -> Bool { admits }
 
     func openLiveView(slot: Int) -> Bool {
+        duringOpen?()
         guard opensLiveView else { return false }
         liveViews.append(slot)
         return true
     }
+    func closeLiveView() { returns += 1 }
     func closeEditors() { editorsClosed += 1 }
     func memberChanged(slot: Int, _ change: MultiviewMemberChange) { changes.append((slot, change)) }
     func applicationActivityChanged(_ active: Bool) { activity.append(active) }
