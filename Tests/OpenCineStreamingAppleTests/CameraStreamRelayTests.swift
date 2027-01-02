@@ -41,6 +41,49 @@ import Testing
         return port
     }
 
+    /// SIMULATED: a reordered picture only becomes available when the decoder drains.
+    private final class BufferedVideo: CameraVideoDecoding {
+        let deliver: @Sendable (CVPixelBuffer) -> Void
+        let picture: CVPixelBuffer
+        init(picture: CVPixelBuffer, deliver: @escaping @Sendable (CVPixelBuffer) -> Void) {
+            self.picture = picture
+            self.deliver = deliver
+        }
+        func configure(codec: RTMPReceivedCodec, record: [UInt8]) -> RTMPVideoDecoder.Configuration? { nil }
+        func decode(_ frame: RTMPReceivedVideoFrame) {}
+        func flush() { deliver(picture) }
+        func invalidate() {}
+    }
+
+    @Test func drainsTheLastPictureBeforeLossAndRejectsLatePicturesAfterRepublish() throws {
+        var buffer: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 16, 16, kCVPixelFormatType_32BGRA, nil, &buffer)
+        let picture = try #require(buffer)
+        let box = Box()
+        var decoders: [BufferedVideo] = []
+        let relay = CameraStreamRelay(port: 0, token: .random(), video: { _ in
+            box.lock.withLock {
+                #expect(box.events.last == .firstPicture)
+                box.pictures += 1
+            }
+        }, audio: { _ in }, events: { box.add($0) }, makeVideo: { deliver in
+            let decoder = BufferedVideo(picture: picture, deliver: deliver)
+            decoders.append(decoder)
+            return decoder
+        })
+        relay.handle(.session(.publish(type: "live")))
+        let first = try #require(decoders.first)
+        relay.handle(.session(.unpublished("deleteStream")))
+        #expect(box.events == [.connected, .firstPicture, .lost])
+        #expect(box.pictures == 1)
+        relay.handle(.session(.publish(type: "live")))
+        first.deliver(picture)
+        #expect(box.pictures == 1)
+        relay.handle(.publisherDisconnected(remote: "camera", reason: "closed"))
+        #expect(box.events == [.connected, .firstPicture, .lost, .connected, .firstPicture, .lost])
+        #expect(box.pictures == 2)
+    }
+
     @Test func orderlyUnpublishAndLaterDisconnectReportOneLoss() {
         let box = Box()
         let relay = CameraStreamRelay(token: .random(), video: { _ in }, audio: { _ in }, events: { box.add($0) })

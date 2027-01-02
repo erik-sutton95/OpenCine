@@ -195,6 +195,25 @@ class LunaIntegrationTest {
     }
 
     @Test
+    fun aLateSightingCannotReplaceANewerConnection() = runTest {
+        val (port, pair) = savedGrace()
+        val (luna, target) = pair
+        val older = collect(luna.connect(target))
+        runCurrent()
+        val newer = collect(luna.connect(ConnectTarget.Nearby(sighting)))
+        runCurrent()
+        val dial = port.attempt
+        port.goLive()
+        runCurrent()
+        assertIs<ConnectionEvent.Connected>(newer.last())
+        port.seen += camera
+        advanceTimeBy(LunaIntegration.SIGHTING_STEP_MS)
+        runCurrent()
+        assertTrue(dial?.isActive == true)
+        assertTrue(older.none { it is ConnectionEvent.Connected || it is ConnectionEvent.Failed })
+    }
+
+    @Test
     fun aCancelledSightingGraceStopsTheScanItStarted() = runTest {
         val (port, pair) = savedGrace()
         val (luna, target) = pair
@@ -659,6 +678,21 @@ class LunaIntegrationTest {
         runCurrent()
         assertEquals(replacement.id, assertIs<ConnectionEvent.Connected>(events.last()).camera.saved.id)
         assertTrue(previous.isEmpty(), "the replaced attempt never ran")
+    }
+
+    @Test
+    fun cancellingAnOldConsumerLeavesTheReplacementLive() = runTest {
+        val (port, luna) = setup()
+        val old = backgroundScope.launch { luna.connect(ConnectTarget.Nearby(sighting)).collect {} }
+        runCurrent()
+        // The recovery owner has already replaced the dial when the UI drops its stream.
+        port.disconnect()
+        port.connect(sighting.id)
+        old.cancel()
+        port.goLive()
+        runCurrent()
+        assertTrue(port.attempt?.isActive == true)
+        assertEquals(ConnectionPhase.LIVE, port.phase.value)
     }
 
     @Test

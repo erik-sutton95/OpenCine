@@ -11,6 +11,21 @@ import kotlin.test.assertTrue
 
 /** SIMULATED mirror of RelayPendingRequestTests; no wire or lease constants change. */
 class RelayPendingRequestTest {
+    @Test fun aNewRegistrationCannotInheritCommandsOrPrompts() {
+        val control = RelayHostControl()
+        val id = UUID.randomUUID()
+        control.register(id, "First", true)
+        assertTrue(control.request(id, true))
+        assertTrue(control.grantPending(assertNotNull(control.pendingRequest)))
+        val command = assertNotNull(control.admission(id))
+        assertTrue(control.request(id, true))
+        val pending = assertNotNull(control.pendingRequest)
+        control.register(id, "Second", true)
+        assertFalse(control.admits(command))
+        assertFalse(control.grantPending(pending))
+        assertNull(control.admission(id))
+    }
+
     @Test fun rejectedRequestDoesNotAdvanceRequestOrLeaseRevision() {
         val control = RelayHostControl()
         val peer = UUID.randomUUID()

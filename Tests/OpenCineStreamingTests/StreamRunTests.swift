@@ -65,13 +65,13 @@ struct RunHarness {
     @Test func startConnectsThenGoesLive() throws {
         var h = try RunHarness()
         #expect(h.run.start() == [.connect(host: "live.example.com", port: 443)])
+        #expect(h.run.start().isEmpty, "A pending socket must not be opened twice")
         var fresh = try RunHarness()
         try fresh.goLive()
         #expect(fresh.run.status.phase == .live)
         #expect(fresh.run.status.liveSince == .zero)
         #expect(fresh.run.status.health == .good)
         #expect(fresh.run.status.videoBitrateBps == 3_000_000)
-        _ = h
     }
 
     @Test func mediaBeforeLiveIsNotSent() throws {
@@ -226,8 +226,12 @@ struct RunHarness {
         try h.apply(actions)
         #expect(Array(h.server.commandNames.suffix(2)) == ["FCUnpublish", "deleteStream"])
         #expect(h.run.status.phase == .ended(.stopped))
+        let ended = h.run.status
         #expect(h.run.publish(frame(true, 0), at: h.now).isEmpty)
         #expect(h.run.connectionLost(at: h.now).isEmpty)
+        #expect(h.run.wrote(1024, at: h.now).isEmpty)
+        #expect(h.run.tick(at: h.now + .seconds(10)).isEmpty)
+        #expect(h.run.status == ended)
     }
 
     @Test func statusCountsSentBitrate() throws {

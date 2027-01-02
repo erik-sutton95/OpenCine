@@ -1,6 +1,9 @@
 package com.opencapture.opencine.insta360.luna
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
@@ -29,8 +32,10 @@ internal class LunaChannel(
     val stationEvents = Channel<LunaStationEvent>(16, BufferOverflow.DROP_OLDEST)
     @Volatile var key: ByteArray? = null
     fun receive(data: ByteArray) {
+        if (failure.isCompleted) return
         try {
             for (frame in parser.feed(data)) {
+                if (failure.isCompleted) return
                 when (frame.type) {
                     5 -> greeting.complete(Unit)
                     1 -> {
@@ -69,11 +74,17 @@ internal class LunaChannel(
         } catch (error: Exception) { fail(error) }
     }
     fun fail(error: Throwable) {
-        failure.complete(error)
+        if (!failure.complete(error)) return
         greeting.completeExceptionally(error)
+        approvals.close(error)
+        stationEvents.close(error)
         pending.values.forEach { it.first.completeExceptionally(error) }
     }
-    suspend fun raw(data: ByteArray) = sendMutex.withLock { send(data) }
+    suspend fun raw(data: ByteArray) = sendMutex.withLock {
+        currentCoroutineContext().ensureActive()
+        if (failure.isCompleted) throw failure.await()
+        send(data)
+    }
     suspend fun heartbeat() = raw(LunaWire.encode(sequence.incrementAndGet() and 255, ByteArray(0), type = 5))
     suspend fun request(code: Int, body: ByteArray = ByteArray(0), encrypted: Boolean = false): ByteArray {
         if (failure.isCompleted) throw failure.await()
@@ -83,12 +94,22 @@ internal class LunaChannel(
         try {
             val payload = LunaWire.request(code, id, body)
             val encryptionKey = if (encrypted) checkNotNull(key) else null
-            raw(LunaWire.encode(sequence.incrementAndGet() and 255, payload, encryptionKey))
-            val reply = withTimeout(10_000) { future.await() }
+            // One deadline covers queueing, every native chunk ACK and the reply.
+            // Cancellation while writing reaches LunaGatt before the mutex is released.
+            val reply = withTimeout(10_000) {
+                raw(LunaWire.encode(sequence.incrementAndGet() and 255, payload, encryptionKey))
+                future.await()
+            }
             if (reply.code == LunaStationWire.BUSY_SWITCHING) throw LunaWiFiBusy(code)
             if (reply.code != 200) throw LunaRefused(code)
             return reply.body
         } finally { pending.remove(id); future.cancel() }
     }
-    fun close() { key?.fill(0); key = null; approvals.close(); stationEvents.close(); pending.values.forEach { it.first.cancel() }; pending.clear() }
+    fun close() {
+        // Each request removes its own entry. A reentrant close during failure
+        // delivery must leave the other waiters available to fail().
+        fail(CancellationException("Luna link retired"))
+        key?.fill(0)
+        key = null
+    }
 }

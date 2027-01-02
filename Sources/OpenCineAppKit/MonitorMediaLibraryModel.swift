@@ -1045,10 +1045,12 @@ public final class MonitorMediaLibraryModel<Payload: Sendable> {
                     try checkpoint()
                 case .everyPages, .listingCompleteOrNonCancelFailure: break
                 }
-                // A cursor over cached rows answers without suspending, so without this the
-                // whole card lists in one main-actor turn (OPENZCINE-IOS-1S, -17). The loop's
-                // admission check runs again before the next page is applied.
-                await Task.yield()
+                // A cached cursor can answer every page synchronously. Resume behind work
+                // already on the main queue, even when the listing has higher priority.
+                // The next page still has to pass the loop's admission check.
+                await withCheckedContinuation { nextPage in
+                    DispatchQueue.main.async { nextPage.resume() }
+                }
             }
             if catalogPersistence != .eachDelta, uncheckpointedPages > 0 {
                 try checkpoint()

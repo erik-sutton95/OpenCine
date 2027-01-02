@@ -1,5 +1,9 @@
 package com.opencapture.opencine.insta360.luna
 
+import com.opencapture.opencine.core.CameraCommand
+import com.opencapture.opencine.core.CameraCommandIntent
+import com.opencapture.opencine.core.CommandPreconditions
+import com.opencapture.opencine.core.CommandStage
 import com.opencapture.opencine.core.ConnectionFailure
 import com.opencapture.opencine.core.MultiviewAutoLUT
 import com.opencapture.opencine.core.MultiviewLinkStatus
@@ -11,6 +15,7 @@ import com.opencapture.opencine.core.NearbyCamera
 import com.opencapture.opencine.core.PictureHealth
 import com.opencapture.opencine.core.RouteKind
 import com.opencapture.opencine.core.StationNetwork
+import com.opencapture.opencine.insta360.shell.ConnectionPhase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
@@ -143,12 +148,22 @@ class LunaMemberLinkTest {
     fun aRecordingMembersStallLeavesTheTakeAlone() = runTest {
         val port = FakeLunaStationPort(backgroundScope)
         val link = live(port)
+        port.camera.reportDevice()
+        port.camera.reportSettings()
+        port.camera.reportCapture()
+        port.camera.ignoresWrites = true
+        val command = CameraCommand(CameraCommandIntent.StartRecording, CommandPreconditions(link.lunaSession.snapshots.value))
+        assertEquals(CommandStage.AwaitingObservation, link.lunaSession.submit(command).stage)
+        val statuses = mutableListOf<MultiviewLinkStatus>()
+        link.onStatus = { statuses += it }
+        port.secondsSinceVideo = 7.0
+        assertEquals(MultiviewRepairStep.Handled, link.repair(MultiviewRepairContext()))
+        assertTrue(statuses.isEmpty(), "a pending record start protects the take")
         port.camera.captureState = 1
         port.camera.reportCapture()
         port.secondsSinceVideo = 0.5
         link.keepalive()
-        val statuses = mutableListOf<MultiviewLinkStatus>()
-        link.onStatus = { statuses += it }
+        statuses.clear()
         for (silence in listOf(3.0, 7.0, 16.0, 29.0)) {
             port.secondsSinceVideo = silence
             assertEquals(MultiviewRepairStep.Handled, link.repair(MultiviewRepairContext()))
@@ -197,6 +212,18 @@ class LunaMemberLinkTest {
         runCurrent()
         assertTrue(opening.isCompleted)
         assertIs<LunaStationStepFailure>(opening.await().exceptionOrNull())
+    }
+
+    @Test
+    fun aQueuedRepairCannotDisconnectAReopenedMember() = runTest {
+        val port = FakeLunaStationPort(backgroundScope)
+        val link = live(port)
+        port.dropLink()
+        val repair = assertIs<MultiviewRepairStep.Repair>(link.repair(MultiviewRepairContext()))
+        link.open(sighting, "192.168.1.31", lunaA, studio)
+        link.startPreview(sighting)
+        assertEquals(MultiviewRepairResult.Done, repair.run())
+        assertEquals(ConnectionPhase.LIVE, port.phase.value)
     }
 
     @Test

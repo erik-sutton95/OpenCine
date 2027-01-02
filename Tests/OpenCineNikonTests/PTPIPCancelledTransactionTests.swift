@@ -42,6 +42,46 @@
             #expect(!camera.commandChannelClosed, "The camera session is still open")
         }
 
+        @Test func cancellingAQueuedReadDoesNotWaitForOrInterruptTheActiveRead() async throws {
+            let camera = try PTPIPLoopbackCamera(clip: Self.clip, hold: .getPartialObject)
+            defer { camera.stop() }
+            let transport = try await camera.connect()
+            defer { transport.close() }
+            let first = Task { try await read(transport, offset: 0) }
+            await camera.requests.wait(1)
+            let started = PTPIPLoopbackSignal()
+            let queued = Task {
+                started.bump()
+                return try await read(transport, offset: 4)
+            }
+            await started.wait(1)
+            queued.cancel()
+            await #expect(throws: CancellationError.self) { try await queued.value }
+            camera.releaseHeldRead()
+            let response = try await first.value
+            #expect(response.data == Self.clip.prefix(4))
+            let next = try await read(transport, offset: 4)
+            #expect(
+                next.operationResponse.transactionID == response.operationResponse.transactionID + 1
+            )
+            #expect(next.data == Self.clip.suffix(4))
+        }
+
+        @Test func truncatedDataClosesTheStreamBeforeAnotherRead() async throws {
+            let camera = try PTPIPLoopbackCamera(clip: Self.clip, hold: nil, truncateData: true)
+            defer { camera.stop() }
+            let transport = try await camera.connect()
+            defer { transport.close() }
+            await #expect(throws: NativeCameraSessionError.self) {
+                try await read(transport, offset: 0)
+            }
+            await camera.closures.wait(1)
+            #expect(camera.commandChannelClosed)
+            await #expect(throws: NativeCameraSessionError.self) {
+                try await read(transport, offset: 4)
+            }
+        }
+
         /// An abandoned Wi-Fi connect still lets go of the body at once: a retry must never open
         /// a second command channel while the first waits on its OpenSession reply.
         @Test func cancellingAnEstablishmentClosesItsCommandChannel() async throws {
@@ -217,6 +257,7 @@
         private var repeatedID: UInt32?
         private var commandTime = ContinuousClock.now
         private let clip: Data
+        private let truncateData: Bool
         private let listener: Int32
         /// Written once to release the held answer; a pipe so the holding thread can also watch
         /// its connection for the initiator hanging up.
@@ -231,7 +272,8 @@
         var commandChannelClosed: Bool { lock.withLock { commandClosed } }
 
         /// The first request for `hold` waits for `releaseHeldRead()` before it is answered.
-        init(clip: Data, hold: PTPOperationCode?) throws {
+        init(clip: Data, hold: PTPOperationCode?, truncateData: Bool = false) throws {
+            self.truncateData = truncateData
             self.clip = clip
             self.hold = hold
             let descriptor = socket(AF_INET, SOCK_STREAM, Int32(IPPROTO_TCP))
@@ -444,7 +486,12 @@
                 PTPIPPacket(
                     type: .endData,
                     payload: Data(
-                        PTPDataPayloads.endData(transactionID: transactionID, data: data))))
+                        PTPDataPayloads.endData(transactionID: transactionID, data: data))),
+                truncate: truncateData)
+            if truncateData {
+                Darwin.shutdown(connection, SHUT_WR)
+                return
+            }
             respond(connection, code: PTPResponseCode.ok.rawValue, transactionID)
         }
 
@@ -471,8 +518,9 @@
             send(connection, PTPIPPacket(type: .operationResponse, payload: Data(payload)))
         }
 
-        private func send(_ connection: Int32, _ packet: PTPIPPacket) {
-            let bytes = packet.serializedBytes
+        private func send(_ connection: Int32, _ packet: PTPIPPacket, truncate: Bool = false) {
+            var bytes = packet.serializedBytes
+            if truncate { bytes.removeLast() }
             var offset = 0
             while offset < bytes.count {
                 let sent = bytes[offset...].withUnsafeBytes {

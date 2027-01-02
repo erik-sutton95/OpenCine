@@ -12,10 +12,7 @@
     /// PTP-IP camera transport: two TCP sockets (command + event) to port 15740, the CIPA DC-005
     /// Init handshake, and PTP-IP packet framing; behind the transaction-level `CameraTransport`
     /// boundary shared with the USB-C transport.
-    // SAFETY: `@unchecked Sendable`; `nextTransactionID` is mutated only inside transactions
-    // serialized by `transactionGate` (`AsyncSerialGate`); socket I/O is serialized on each
-    // `PTPIPSocket`'s own dispatch queue.
-    public final class PTPIPTransport: CameraTransport, @unchecked Sendable {
+    public final class PTPIPTransport: CameraTransport {
         /// How many times the idle limit a single transaction may run before it is killed regardless
         /// of still-arriving bytes. Generous on purpose: the ceiling is a backstop against a body that
         /// trickles forever, not a second opinion on whether a slow link is worth waiting for.
@@ -50,8 +47,8 @@
 
         private let command: PTPIPSocket
         private let event: PTPIPSocket
-        private var nextTransactionID: UInt32 = 1
-        private let transactionGate = AsyncSerialGate()
+
+        deinit { close() }
 
         /// Opens the command + event TCP connections and runs the PTP-IP Init handshake.
         ///
@@ -343,10 +340,10 @@
             dataOut: Data?,
             deadline: Duration?
         ) async throws -> PTPIPTransactionResult {
-            try await executeTransactionAdmitted(
+            try await command.transact(
                 operationCode: operationCode, transactionID: explicitTransactionID,
                 parameters: parameters, dataPhase: dataPhase, dataOut: dataOut,
-                deadline: deadline, admission: nil)
+                deadline: deadline, admission: nil, onFailure: event.close)
         }
 
         public func executeTransaction(
@@ -354,53 +351,10 @@
             dataPhase: PTPDataPhase, dataOut: Data?, deadline: Duration?,
             admission: NikonCommandAdmission
         ) async throws -> PTPIPTransactionResult {
-            try await executeTransactionAdmitted(
+            try await command.transact(
                 operationCode: operationCode, transactionID: transactionID,
                 parameters: parameters, dataPhase: dataPhase, dataOut: dataOut,
-                deadline: deadline, admission: admission)
-        }
-
-        private func executeTransactionAdmitted(
-            operationCode: PTPOperationCode, transactionID explicitTransactionID: UInt32?,
-            parameters: [UInt32], dataPhase: PTPDataPhase, dataOut: Data?, deadline: Duration?,
-            admission: NikonCommandAdmission?
-        ) async throws -> PTPIPTransactionResult {
-            // Throws `CancellationError` if this task is cancelled while queued; the gate was never
-            // acquired, so no `signal()` (the defer below is only registered after acquisition).
-            let queued = ContinuousClock.now
-            try await transactionGate.wait()
-            defer { transactionGate.signal() }
-            // Cancelled between acquiring the gate and sending: bail before touching the socket so a
-            // stale transaction (e.g. an orphaned live-view fetch after a stall restart) never runs.
-            try Task.checkCancellation()
-            try admission?.requireCurrent()
-
-            let transactionID = explicitTransactionID ?? nextTransactionID
-            if explicitTransactionID == nil {
-                nextTransactionID = nextTransactionID == .max ? 1 : nextTransactionID + 1
-            }
-
-            let request = PTPOperationRequest(
-                dataPhase: dataPhase,
-                operationCode: operationCode,
-                transactionID: transactionID,
-                parameters: parameters
-            )
-            do {
-                let sent = ContinuousClock.now
-                var result = try await command.transact(
-                    request: request, dataOut: dataOut, deadline: deadline, admission: admission)
-                result.timing = PTPCommandTiming(queued: queued, sent: sent, received: .now)
-                return result
-            } catch NativeCameraSessionError.commandAuthorityExpired {
-                // Refused at the queue boundary, before any request bytes.
-                throw NativeCameraSessionError.commandAuthorityExpired
-            } catch {
-                // Even a partial send can leave a late response. Invalidate before releasing
-                // the gate, including when a best-effort caller absorbs this error.
-                close()
-                throw error
-            }
+                deadline: deadline, admission: admission, onFailure: event.close)
         }
 
         public func nextEvent() async throws -> PTPEvent {
@@ -434,89 +388,11 @@
             command.close()
             event.close()
         }
-
-        /// Immediately interrupts establishment. Teardown closes the sockets on their queues.
-        func interrupt() {
-            command.interrupt()
-            event.interrupt()
-        }
-    }
-
-    /// Serializes async transactions: one waiter proceeds at a time, FIFO.
-    // SAFETY: `@unchecked Sendable`; all mutable state is guarded by `lock` (`NSLock`).
-    final class AsyncSerialGate: @unchecked Sendable {
-        private let lock = NSLock()
-        private var isAvailable = true
-        private var waiters: [(id: UInt64, continuation: CheckedContinuation<Void, any Error>)] = []
-        private var nextWaiterID: UInt64 = 0
-
-        /// Waits for exclusive ownership of the gate. Throws `CancellationError` if the task is
-        /// cancelled while still queued; in that case the gate was **never acquired** and the caller
-        /// must not `signal()`. Cancelled waiters are removed from the queue immediately, so a
-        /// cancellation storm (rapid connect/disconnect, live-view restarts) can't leave stale
-        /// continuations queued ahead of real commands.
-        func wait() async throws {
-            let id = makeWaiterID()
-
-            try await withTaskCancellationHandler {
-                try await withCheckedThrowingContinuation {
-                    (continuation: CheckedContinuation<Void, any Error>) in
-                    let action: (() -> Void)?
-                    lock.lock()
-                    if Task.isCancelled {
-                        // The cancellation handler may have already run (before we enqueued); resolve
-                        // here so the continuation is never orphaned.
-                        action = { continuation.resume(throwing: CancellationError()) }
-                    } else if isAvailable {
-                        isAvailable = false
-                        action = { continuation.resume() }
-                    } else {
-                        waiters.append((id, continuation))
-                        action = nil
-                    }
-                    lock.unlock()
-                    action?()
-                }
-            } onCancel: {
-                let cancelled: CheckedContinuation<Void, any Error>?
-                lock.lock()
-                if let index = waiters.firstIndex(where: { $0.id == id }) {
-                    cancelled = waiters.remove(at: index).continuation
-                } else {
-                    cancelled = nil
-                }
-                lock.unlock()
-                cancelled?.resume(throwing: CancellationError())
-            }
-        }
-
-        /// Synchronous (lock use is illegal directly in async contexts).
-        private func makeWaiterID() -> UInt64 {
-            lock.lock()
-            defer { lock.unlock() }
-            nextWaiterID += 1
-            return nextWaiterID
-        }
-
-        func signal() {
-            let next: CheckedContinuation<Void, any Error>?
-
-            lock.lock()
-            if waiters.isEmpty {
-                isAvailable = true
-                next = nil
-            } else {
-                next = waiters.removeFirst().continuation
-            }
-            lock.unlock()
-
-            next?.resume()
-        }
     }
 
     // SAFETY: `@unchecked Sendable`; all socket access is serialized on the private
     // `queue` (`DispatchQueue`).
-    final class PTPIPSocket: @unchecked Sendable {
+    private final class PTPIPSocket: @unchecked Sendable {
         init(
             host: String, port: UInt16, label: String, timeoutMilliseconds: UInt64 = 10_000,
             now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
@@ -536,11 +412,12 @@
         private let queue = DispatchQueue(label: "camera.ptpip.socket")
         private let descriptorLock = NSLock()
         private var descriptor: Int32 = -1
-        /// Latched by `interrupt()` so a descriptor created AFTER the interrupt (cancellation racing
+        /// Latched by `close()` so a descriptor created AFTER the interrupt (cancellation racing
         /// `connectOnQueue`'s socket() call) is shut down the moment it is stored; the abandoned
         /// attempt can never proceed to a live init on a channel nobody owns.
         private var interruptRequested = false
         private var readBuffer = PTPIPReadBuffer()
+        private var engine = PTPIPTransactionEngine()
         /// Only accessed on the socket queue. No timer can fire after its transaction returns.
         private struct TransactionDeadline {
             let idle: Duration
@@ -583,52 +460,98 @@
             }
         }
 
+        /// Shutdown wakes poll immediately. Hold the lock across shutdown so the queue
+        /// cannot release and recycle this fd before the interrupt. Only the queue closes it.
         func close() {
-            interrupt()
-            queue.async { self.closeDescriptor() }
-        }
-
-        /// Keep the lock across shutdown so the queue cannot release and recycle this fd
-        /// between loading it and interrupting it. Only the queue performs the final close.
-        func interrupt() {
             descriptorLock.withLock {
+                guard !interruptRequested else { return }
                 interruptRequested = true
                 if descriptor >= 0 { Darwin.shutdown(descriptor, SHUT_RDWR) }
+                queue.async { self.closeDescriptor() }
             }
         }
 
-        /// One queue job owns the transaction, including its monotonic idle clock and ceiling.
-        /// Cancellation of a caller cannot strand a reply. Explicit teardown uses shutdown
-        /// to wake poll, while the queue retains the descriptor until the job has unwound.
+        /// Cancellation and the socket queue race to claim a waiting command. Once the queue
+        /// wins, it must drain the response even if the caller leaves the player mid-transfer.
+        private final class PendingCommand: @unchecked Sendable {
+            typealias Work = @Sendable () throws -> PTPIPTransactionResult
+            private typealias Waiter = CheckedContinuation<PTPIPTransactionResult, any Error>
+            // SAFETY: installation and both claims take the same lock. Keep the payload
+            // here so cancellation can drop it immediately, even behind a stalled read.
+            private let lock = NSLock()
+            private var pending: (waiter: Waiter, work: Work)?
+
+            private func claim() -> (waiter: Waiter, work: Work)? {
+                lock.withLock {
+                    defer { pending = nil }
+                    return pending
+                }
+            }
+
+            func run(on queue: DispatchQueue, _ work: @escaping Work) async throws
+                -> PTPIPTransactionResult
+            {
+                try await withTaskCancellationHandler {
+                    try await withCheckedThrowingContinuation { continuation in
+                        let installed = lock.withLock {
+                            guard !Task.isCancelled else { return false }
+                            pending = (continuation, work)
+                            return true
+                        }
+                        guard installed else {
+                            continuation.resume(throwing: CancellationError())
+                            return
+                        }
+                        queue.async {
+                            guard let (waiter, perform) = self.claim() else { return }
+                            waiter.resume(with: Result(catching: perform))
+                        }
+                    }
+                } onCancel: {
+                    claim()?.waiter.resume(throwing: CancellationError())
+                }
+            }
+        }
+
+        /// One queue job owns admission, IDs, I/O, deadlines and failure retirement.
+        /// Only an explicit close can interrupt an exchange that has started.
         func transact(
-            request: PTPOperationRequest, dataOut: Data?, deadline: Duration?,
-            admission: NikonCommandAdmission?
+            operationCode: PTPOperationCode, transactionID: UInt32?, parameters: [UInt32],
+            dataPhase: PTPDataPhase, dataOut: Data?, deadline: Duration?,
+            admission: NikonCommandAdmission?, onFailure: @escaping @Sendable () -> Void
         ) async throws -> PTPIPTransactionResult {
-            try await performOnQueue(interruptible: false) {
-                let packet = PTPIPPacket(
-                    type: .operationRequest, payload: Data(request.payloadBytes))
-                let bytes = Data(packet.serializedBytes)
+            let queued = ContinuousClock.now
+            return try await PendingCommand().run(on: queue) { [self] in
                 try admission?.requireCurrent()
-                self.transactionDeadline = deadline.map {
-                    TransactionDeadline($0, start: self.now())
-                }
-                defer { self.transactionDeadline = nil }
-                try self.sendOnQueue(bytes)
-                if let dataOut {
-                    let start = PTPDataPayloads.startData(
-                        transactionID: request.transactionID, totalLength: UInt64(dataOut.count))
-                    let end = PTPDataPayloads.endData(
-                        transactionID: request.transactionID, data: dataOut)
-                    try self.sendOnQueue(
-                        Data(PTPIPPacket(type: .startData, payload: Data(start)).serializedBytes))
-                    try self.sendOnQueue(
-                        Data(PTPIPPacket(type: .endData, payload: Data(end)).serializedBytes))
-                }
-                var collector = PTPIPTransactionCollector(request: request)
-                while true {
-                    let packet = try self.readPacketOnQueue()
-                    try self.checkTransactionDeadline()
-                    if let result = try collector.consume(packet) { return result }
+                let sent = ContinuousClock.now
+                transactionDeadline = deadline.map { TransactionDeadline($0, start: now()) }
+                defer { transactionDeadline = nil }
+                do {
+                    var result = try engine.execute(
+                        operationCode: operationCode, transactionID: transactionID,
+                        parameters: parameters, dataPhase: dataPhase, dataOut: dataOut,
+                        send: { packet in
+                            let bytes = Data(packet.serializedBytes)
+                            if packet.type == .operationRequest { try admission?.requireCurrent() }
+                            try sendOnQueue(bytes)
+                        },
+                        receive: {
+                            let packet = try readPacketOnQueue()
+                            try checkTransactionDeadline()
+                            return packet
+                        })
+                    result.timing = PTPCommandTiming(queued: queued, sent: sent, received: .now)
+                    return result
+                } catch NativeCameraSessionError.commandAuthorityExpired {
+                    // Only the unsent operation request checks authority. Once sent,
+                    // finish the data phase and drain the reply even after revocation.
+                    throw NativeCameraSessionError.commandAuthorityExpired
+                } catch {
+                    // A partial send can produce a late response. Retire this descriptor
+                    // before the next queue job runs, then notify the event channel.
+                    closeDescriptor()
+                    onFailure()
+                    throw error
                 }
             }
         }
@@ -683,31 +606,17 @@
             return readBuffer.take(byteCount)!
         }
 
-        private func performOnQueue<T>(
-            interruptible: Bool = true, _ work: @Sendable @escaping () throws -> T
+        private func performOnQueue<T: Sendable>(
+            _ work: @Sendable @escaping () throws -> T
         ) async throws -> T {
-            func run() async throws -> T {
-                try await withCheckedThrowingContinuation { continuation in
-                    queue.async {
-                        do {
-                            continuation.resume(returning: try work())
-                        } catch {
-                            continuation.resume(throwing: error)
-                        }
-                    }
-                }
-            }
-            // A started command transaction runs to its response; see `executeTransaction`.
-            guard interruptible else { return try await run() }
-            // Task cancellation interrupts the blocked syscall instead of letting it run out its
-            // own deadline; see `interrupt()`. Without this, cancellation was invisible here and
-            // an abandoned attempt kept its socket (and its half-open init at the body) alive for
-            // the full poll timeout.
-            return try await withTaskCancellationHandler {
+            // Establishment and event reads can be interrupted immediately.
+            try await withTaskCancellationHandler {
                 try Task.checkCancellation()
-                return try await run()
+                return try await withCheckedThrowingContinuation { continuation in
+                    queue.async { continuation.resume(with: Result(catching: work)) }
+                }
             } onCancel: {
-                interrupt()
+                close()
             }
         }
 

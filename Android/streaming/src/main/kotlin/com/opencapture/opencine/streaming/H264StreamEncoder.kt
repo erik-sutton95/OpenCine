@@ -36,8 +36,8 @@ interface StreamVideoEncoder {
  * frame and again if it changes.
  */
 class H264StreamEncoder(private val format: StreamOutputFormat) : StreamVideoEncoder {
-    private val thread = HandlerThread("opc.stream.h264").apply { start() }
-    private val codec: MediaCodec = MediaCodec.createEncoderByType(MIME)
+    private var thread: HandlerThread? = null
+    private var codec: MediaCodec? = null
     private var surface: Surface? = null
     private var lastConfig: ByteArray? = null
     @Volatile private var released = false
@@ -45,6 +45,12 @@ class H264StreamEncoder(private val format: StreamOutputFormat) : StreamVideoEnc
     override val inputSurface: Surface? get() = surface
 
     override fun start(startNs: Long, output: (StreamMediaPacket) -> Unit) {
+        check(!released && codec == null)
+        val codec = MediaCodec.createEncoderByType(MIME)
+        this.codec = codec
+        val thread = HandlerThread("opc.stream.h264")
+        this.thread = thread
+        thread.start()
         val startUs = startNs / 1000
         codec.setCallback(
             object : MediaCodec.Callback() {
@@ -83,29 +89,31 @@ class H264StreamEncoder(private val format: StreamOutputFormat) : StreamVideoEnc
             },
             Handler(thread.looper),
         )
-        codec.configure(mediaFormat(), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        codec.configure(mediaFormat(codec), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         surface = codec.createInputSurface()
         codec.start()
     }
 
     override fun setBitrate(bps: Int) {
         if (released) return
-        val _ = runCatching { codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, bps) }) }
+        val _ = runCatching { codec?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, bps) }) }
     }
 
     override fun requestKeyframe() {
         if (released) return
-        val _ = runCatching { codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) }
+        val _ = runCatching { codec?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) }
     }
 
     override fun release() {
         if (released) return
         released = true
-        val _ = runCatching { codec.stop() }
-        val _ = runCatching { codec.release() }
+        val _ = runCatching { codec?.stop() }
+        val _ = runCatching { codec?.release() }
+        codec = null
         val _ = runCatching { surface?.release() }
         surface = null
-        thread.quitSafely()
+        thread?.quitSafely()
+        thread = null
     }
 
     private fun config(annexB: ByteArray, output: (StreamMediaPacket) -> Unit) {
@@ -116,7 +124,7 @@ class H264StreamEncoder(private val format: StreamOutputFormat) : StreamVideoEnc
         output(StreamMediaPacket.VideoConfig(sps, pps))
     }
 
-    private fun mediaFormat(): MediaFormat {
+    private fun mediaFormat(codec: MediaCodec): MediaFormat {
         val media = MediaFormat.createVideoFormat(MIME, format.width, format.height)
         media.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
         media.setInteger(MediaFormat.KEY_BIT_RATE, format.videoBitrateBps)

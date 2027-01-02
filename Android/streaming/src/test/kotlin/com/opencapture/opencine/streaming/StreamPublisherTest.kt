@@ -62,20 +62,22 @@ private class FakeVideo : StreamVideoEncoder {
     var output: (StreamMediaPacket) -> Unit = {}
     var keyframes = 0
     val bitrates = mutableListOf<Int>()
-    var released = false
+    var releases = 0
     override fun start(startNs: Long, output: (StreamMediaPacket) -> Unit) { this.output = output }
     override fun setBitrate(bps: Int) { bitrates += bps }
     override fun requestKeyframe() { keyframes += 1 }
-    override fun release() { released = true }
+    override fun release() { releases++ }
 }
 
 private class FakePicture : StreamPictureSource {
     val draws = mutableListOf<Pair<Long, Boolean>>()
     var attached = false
     var detached = false
+    var failAttach = false
     var onPicture: () -> Unit = {}
     override fun attach(surface: Surface, width: Int, height: Int, crop: Boolean, onPicture: () -> Unit) {
         attached = true
+        if (failAttach) error("surface lost during attach")
         this.onPicture = onPicture
     }
     override fun draw(presentationTimeNs: Long, slate: Boolean) { draws += presentationTimeNs to slate }
@@ -129,6 +131,38 @@ class StreamPublisherTest {
         scheduler.advanceTo(5_000_000_000)
         assertTrue(connections.isEmpty())
         assertIs<StreamPhase.Ended>(stream.status.value.phase)
+        assertTrue(scheduler.shutDown && !picture.detached)
+        assertEquals(1, video.releases)
+    }
+
+    @Test
+    fun stopBeforeQueuedStartReleasesTheReservationWithoutTouchingTheSharedTap() {
+        val stream = publisher()
+        stream.start()
+        stream.stop()
+        stream.stop()
+        scheduler.drain()
+        assertTrue(!picture.attached && !picture.detached && connections.isEmpty())
+        assertEquals(1, video.releases)
+        assertEquals(1, native.calls.count { it == "close" })
+        assertTrue(scheduler.shutDown)
+        assertIs<StreamDestinationCheck.Invalid>(stream.start())
+    }
+
+    @Test
+    fun partialPictureAttachmentRollsBackAndLateMediaCannotReachTheClosedOwner() {
+        picture.failAttach = true
+        val stream = publisher()
+        stream.start()
+        scheduler.drain()
+        assertTrue(picture.detached && scheduler.shutDown && connections.isEmpty())
+        assertIs<StreamPhase.Ended>(stream.status.value.phase)
+        video.output(StreamMediaPacket.Video(byteArrayOf(1), true, 0, 0))
+        stream.stop()
+        scheduler.drain()
+        assertEquals(1, video.releases)
+        assertEquals(1, native.calls.count { it == "close" })
+        assertEquals("close", native.calls.last())
     }
 
     @Test
@@ -238,7 +272,7 @@ class StreamPublisherTest {
         assertContentEquals(FakeStreamingNative.GOODBYE, first.writes.last())
         assertTrue(first.closed)
         assertEquals(StreamPhase.Ended(StreamEnd.Stopped), stream.status.value.phase)
-        assertTrue(video.released && picture.detached && scheduler.shutDown)
+        assertTrue(video.releases == 1 && picture.detached && scheduler.shutDown)
         assertEquals("close", native.calls.last())
         val draws = picture.draws.size
         scheduler.advanceTo(5_000_000_000)

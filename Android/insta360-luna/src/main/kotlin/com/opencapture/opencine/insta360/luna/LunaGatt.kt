@@ -5,6 +5,8 @@ import android.bluetooth.*
 import android.content.Context
 import android.os.Build
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import java.util.UUID
 
@@ -31,7 +33,12 @@ internal class LunaGatt(private val context: Context) {
             if (status == BluetoothGatt.GATT_SUCCESS && state == BluetoothProfile.STATE_CONNECTED) connected.complete(Unit)
             else if (state == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
                 val error = IllegalStateException("Camera Bluetooth disconnected ($status)")
-                connected.completeExceptionally(error); discovered.completeExceptionally(error); subscribed.completeExceptionally(error); writeDone?.completeExceptionally(error); channel.fail(error)
+                connected.completeExceptionally(error)
+                discovered.completeExceptionally(error)
+                configuredMtu.completeExceptionally(error)
+                subscribed.completeExceptionally(error)
+                writeDone?.completeExceptionally(error)
+                channel.fail(error)
             }
         }
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) = result(discovered, status)
@@ -67,11 +74,26 @@ internal class LunaGatt(private val context: Context) {
             val chunk = packet.copyOfRange(offset, minOf(offset + chunkSize, packet.size))
             val future = CompletableDeferred<Unit>(); writeDone = future
             try {
+                currentCoroutineContext().ensureActive()
                 if (Build.VERSION.SDK_INT >= 33) check(current.writeCharacteristic(characteristic, chunk, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS)
                 else { characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT; characteristic.value = chunk; check(current.writeCharacteristic(characteristic)) }
-                withTimeout(10_000) { future.await() }
+                future.await() // The whole frame shares its request deadline.
+            } catch (error: Throwable) {
+                // A late characteristic ACK has no RPC identifier. Never reuse this
+                // writer after a missing ACK, even for an optional setup request.
+                channel.fail(error)
+                close()
+                throw error
             } finally { writeDone = null }
         }
     }
-    fun close() { channel.close(); val _ = runCatching { gatt?.disconnect() }; gatt?.close(); gatt = null; writer = null }
+    fun close() {
+        channel.close()
+        writeDone?.cancel()
+        val old = gatt
+        gatt = null
+        writer = null
+        val _ = runCatching { old?.disconnect() }
+        old?.close()
+    }
 }

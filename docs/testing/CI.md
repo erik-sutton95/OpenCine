@@ -43,9 +43,9 @@ In the conformance kit a skipped test is a failure, not a pass. Suites that need
 scene run in a SIMULATED application host (`scripts/ios-command-dashboard-hosted-test.py`,
 `scripts/ios-header-clearance-hosted-test.py`), which requires every case it names to pass. The
 kit then fails on any skipped test (`scripts/ci-test-report.py --no-skips`) and lists per-suite
-timing in its summary. The Swift package job's timing summary (below) counts skipped tests but
-does not fail on them: its expected skips are opt-in fixtures (`.enabled(if:)`) and `.disabled`
-items declared in source.
+timing in its summary. The Swift package job counts expected skips for opt-in fixtures
+(`.enabled(if:)`) and `.disabled` items declared in source. Its `--require-test` checks require
+passing results for the selected regressions even when the rest of the bundle passes.
 
 On `main`, `scripts/ci-nightly-report.sh` keeps one issue per repository, **Nightly CI failing
 on main** (label `ci-nightly`): a failed night opens it or adds the run and its failing jobs, the
@@ -72,8 +72,10 @@ XCTest reports the last Swift error it observed in a failed test, and UIKit tear
 targetPhase: failed(removedFromContainer) }` from Gestures). An event wait therefore records its
 own failure (`XCTFail`) before it throws, so the report names the missed event.
 
-The concurrent Swift package run includes the Nikon late-reopen regression (#368).
-It awaits completed closure and dial entry before cancelling the repair. The nightly
+The macOS package run requires the Nikon late-reopen regression (#368), the offline screen
+wire golden, the large-card listing and transfer checks, and delivery lease and playback
+barriers. The delivery lifetime runs without a window. The share presenter still needs iOS.
+The isolated Luna join run checks the prompt with a manual clock. The nightly
 private iOS simulator also runs the phone-side Watch relay tests and requires
 executed cases from that bundle in the conformance report.
 

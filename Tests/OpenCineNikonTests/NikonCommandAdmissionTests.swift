@@ -263,34 +263,40 @@ struct NikonCommandAdmissionTests {
     }
 
     #if canImport(Darwin) && canImport(os)
-        @Test(
-            "Authority revoked behind the actual transaction gate cannot send first-request bytes")
+        @Test("Revoking a queued command leaves the wire and next transaction ID untouched")
         func expiredTransactionWaiterReleasesGateWithoutFirstSend() async throws {
-            let serial = AsyncSerialGate()
-            try await serial.wait()
+            let camera = try PTPIPLoopbackCamera(clip: Data(), hold: .deviceReady)
+            defer { camera.stop() }
+            let transport = try await camera.connect()
+            defer { transport.close() }
+            let first = Task {
+                try await transport.executeTransaction(
+                    operationCode: .deviceReady, transactionID: nil, parameters: [],
+                    dataPhase: .noDataOrDataIn, dataOut: nil, deadline: nil)
+            }
+            await camera.requests.wait(1)
             let receipt = ReceiptGate()
             let admission = NikonCommandAdmission(
                 owner: NikonCommandOwner(), isCurrent: { receipt.isCurrent })
-            let dispatch = FirstSendPort()
+            let started = PTPIPLoopbackSignal()
             let waiting = Task {
-                try await serial.wait()
-                defer { serial.signal() }
-                do {
-                    try admission.requireCurrent()
-                    try admission.perform { dispatch.send() }
-                    return false
-                } catch NativeCameraSessionError.commandAuthorityExpired {
-                    return true
-                }
+                started.bump()
+                return try await transport.executeTransaction(
+                    operationCode: .startMovieRecInCard, transactionID: nil, parameters: [],
+                    dataPhase: .noDataOrDataIn, dataOut: nil, deadline: nil, admission: admission)
             }
+            await started.wait(1)
             receipt.revoke()
-            serial.signal()
-            #expect(try await waiting.value)
-            #expect(dispatch.sends == 0)
-            try await serial.wait()
-            dispatch.send()
-            serial.signal()
-            #expect(dispatch.sends == 1)
+            camera.releaseHeldRead()
+            do {
+                _ = try await waiting.value
+                Issue.record("A revoked recording command was sent")
+            } catch NativeCameraSessionError.commandAuthorityExpired {}
+            let next = try await transport.executeTransaction(
+                operationCode: .deviceReady, transactionID: nil, parameters: [],
+                dataPhase: .noDataOrDataIn, dataOut: nil, deadline: nil)
+            let firstID = try await first.value.operationResponse.transactionID
+            #expect(next.operationResponse.transactionID == firstID + 1)
         }
     #endif
 }
@@ -306,21 +312,6 @@ private final class ReceiptGate: @unchecked Sendable {
     func revoke() {
         lock.lock()
         active = false
-        lock.unlock()
-    }
-}
-
-private final class FirstSendPort: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
-    var sends: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return count
-    }
-    func send() {
-        lock.lock()
-        count += 1
         lock.unlock()
     }
 }
