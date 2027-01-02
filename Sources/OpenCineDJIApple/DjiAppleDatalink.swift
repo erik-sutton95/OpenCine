@@ -1099,8 +1099,9 @@
                     $0.nativeTargetStream.cancel()
                     $0.lastSendErrorAt = nil
                     $0.lastSendErrorCode = nil
-                    defer { $0.endpoint = nil }
-                    return $0.endpoint
+                    let discarded = $0.endpoint
+                    $0.endpoint = nil
+                    return discarded
                 }
                 old?.retire(finishingWrites: finishingWrites, queue: q)
             }
