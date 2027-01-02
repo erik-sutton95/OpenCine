@@ -64,9 +64,10 @@ integer millisecond conversion remains at the consuming boundary.
 
 - Pure functions and value types. No mutable global state: a test rejects `static var` and
   `nonisolated(unsafe)` in `Sources/OpenCineMedia`.
-- Imports Foundation and OpenCineCore only. `LiveFrameTap` (CVPixelBuffer to BGRA8) is the one
-  Apple-only helper and sits behind `#if canImport(CoreVideo)`. Platform decoders, sample buffers
-  and surfaces stay in native runtimes; `EncodedVideoUnit` carries bytes and identity only.
+- Shared media math imports only Foundation and OpenCineCore. Only `StagedMediaFile` imports the
+  platform POSIX overlay (Android, Glibc or Darwin) for exclusive creation and atomic publication.
+  `LiveFrameTap` (CVPixelBuffer to BGRA8) is gated by `#if canImport(CoreVideo)`. Platform decoders,
+  sample buffers and surfaces stay in native runtimes. `EncodedVideoUnit` carries bytes and identity only.
 - Vendor framing stays with the integration: a private marker NAL or a vendor live-view enable
   request is stripped or decided before units reach these helpers.
 - No camera raw modes. `MonitorTransfer` names a published curve; mapping a camera's colour

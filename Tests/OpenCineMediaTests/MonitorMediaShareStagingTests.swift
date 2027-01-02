@@ -3,6 +3,25 @@ import OpenCineMedia
 import Testing
 
 @Suite struct MonitorMediaShareStagingTests {
+    @Test func createOnlyCollisionsPreserveTheStagedAndPublishedBytes() throws {
+        try withRoot { root in
+            let destination = root.appendingPathComponent("clip.mov")
+            let stage = StagedMediaFile(beside: destination)
+            try stage.write(Data([1, 2]))
+            #expect(throws: POSIXError(.EEXIST)) { try stage.write(Data([3])) }
+
+            try Data([4]).write(to: destination)
+            #expect(throws: POSIXError(.EEXIST)) {
+                try stage.commit(to: destination, replacing: false)
+            }
+            #expect(try Data(contentsOf: stage.url) == Data([1, 2]))
+            try stage.removeIfPresent()
+            try stage.removeIfPresent()
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["clip.mov"])
+            #expect(try Data(contentsOf: destination) == Data([4]))
+        }
+    }
+
     /// A2-58: a run's export is linked into the share's own lease, so the run can release its
     /// export while the share sheet still reads the file.
     @Test func runExportsAreLinkedIntoTheirOwnShareLease() throws {

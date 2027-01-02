@@ -1,4 +1,11 @@
 import Foundation
+#if canImport(Android)
+    import Android
+#elseif canImport(Glibc)
+    import Glibc
+#elseif canImport(Darwin)
+    import Darwin
+#endif
 
 /// One private file beside its eventual destination. The owner discards it on failure
 /// or retirement, under the same authority that admits publication. In particular a
@@ -18,10 +25,17 @@ package struct StagedMediaFile: Sendable {
         self.init(in: destination.deletingLastPathComponent(), pathExtension: destination.pathExtension)
     }
 
+    private func checkPOSIX(_ result: Int32, allowMissing: Bool = false) throws {
+        guard result < 0 else { return }
+        let code = errno
+        if allowMissing && code == ENOENT { return }
+        throw POSIXError(.init(rawValue: code) ?? .EIO)
+    }
+
     package func openWriter() throws -> FileHandle {
         guard !url.path.utf8.contains(0) else { throw CocoaError(.fileWriteInvalidFileName) }
         let descriptor = open(url.path, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
-        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        try checkPOSIX(descriptor)
         return FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
     }
 
@@ -35,9 +49,7 @@ package struct StagedMediaFile: Sendable {
     /// Never traverse a directory substituted for the staging file.
     package func removeIfPresent() throws {
         guard !url.path.utf8.contains(0) else { throw CocoaError(.fileWriteInvalidFileName) }
-        if unlink(url.path) != 0, errno != ENOENT {
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
+        try checkPOSIX(unlink(url.path), allowMissing: true)
     }
 
     package func discard() { try? removeIfPresent() }
@@ -58,18 +70,16 @@ package struct StagedMediaFile: Sendable {
         guard let actual = Self.byteCount(at: url), byteCount.map({ $0 == actual }) ?? (actual > 0)
         else { throw InvalidContents() }
         try Task.checkCancellation()
-        let result: Int32
         if replacing {
-            result = rename(url.path, destination.path)
+            try checkPOSIX(rename(url.path, destination.path))
         } else {
             #if canImport(Darwin)
-            result = renamex_np(url.path, destination.path, UInt32(RENAME_EXCL))
+            try checkPOSIX(renamex_np(url.path, destination.path, UInt32(RENAME_EXCL)))
             #else
-            result = link(url.path, destination.path)
-            if result == 0 { discard() }
+            try checkPOSIX(link(url.path, destination.path))
+            discard()
             #endif
         }
-        guard result == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
     }
 }
 
