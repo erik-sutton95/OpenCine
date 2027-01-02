@@ -96,9 +96,10 @@ public final class LunaCameraBackend: CameraBackend {
     private var tcpGreetingWaiter: CheckedContinuation<Void, Error>?
     private var tcpGreetingTimeout: Task<Void, Never>?
     private var approval: UCD2Message?
-    /// The camera's answer to a station join (notification 8232), from the Bluetooth link.
-    /// Station notifications (8215, 8232) from the Bluetooth link, for a Wi-Fi or hotspot setup.
-    private let stationEvents = LunaStationEvents()
+    private var stationEvents = LunaStationEvents()
+    private var renewalEvents = LunaStationEvents()
+    private var stationJoinedAt: MonotonicInstant?
+    private var renewalFailure: ConnectionFailure?
     /// The clock a setup's waits run on.
     var clock: HostClock = .live
     private var receivedNonces = Set<Data>()
@@ -110,7 +111,8 @@ public final class LunaCameraBackend: CameraBackend {
         let encrypted: Bool
         var dispatched = true
         var writeCompleted = false
-        var responseBody: Data?
+        var writer: Task<Void, Never>?
+        var response: Result<Data, Error>?
         let timeout: Task<Void, Never>
     }
     private var pending: [UInt32: Pending] = [:]
@@ -153,7 +155,7 @@ public final class LunaCameraBackend: CameraBackend {
     public func hasSeen(_ cameraID: UUID) -> Bool { bluetooth.hasSeen(cameraID) }
 
     /// Whether saved camera Wi-Fi exists for a camera that is not advertising.
-    public func hasSavedWiFi(cameraID: UUID) -> Bool { store.credentials(cameraID: cameraID) != nil }
+    public func hasSavedWiFi(cameraID: UUID) -> Bool { store.credentials(cameraID: cameraID)?.verifiedSerial != nil }
 
     public func startScan() async throws {
         try Task.checkCancellation()
@@ -223,7 +225,9 @@ public final class LunaCameraBackend: CameraBackend {
                 .other, "identity.unavailable",
                 "A camera authorization identity could not be created.")
         }
-        var expectedSerial: String?
+        credentials = nil
+        deviceInformation = nil
+        var expectedSerial = camera.savedSerial
         var localAddress: String? { LunaWiFi.localAddress }
         var controlOpen = false
         do {
@@ -236,10 +240,14 @@ public final class LunaCameraBackend: CameraBackend {
                     // Saved Wi-Fi is the fallback for a camera that is not advertising. A camera
                     // a setup may have moved is asked back over Bluetooth.
                     if !restoreAccessPoint, !bluetooth.hasSeen(camera.id), let stored,
+                        let serial = stored.verifiedSerial, expectedSerial == nil || expectedSerial == serial,
                         await quickJoin(stored, token: token)
                     {
+                        try validate(token)
+                        expectedSerial = serial
                         credentials = stored
                     } else {
+                        try validate(token)
                         expectedSerial = try await bootstrapOverBluetooth(
                             camera: camera, identity: identity, token: token,
                             restoreAccessPoint: restoreAccessPoint)
@@ -265,6 +273,7 @@ public final class LunaCameraBackend: CameraBackend {
                             try await self.openAtStationHost(known, on: network, identity: identity, token: token)
                         },
                         move: {
+                            try self.validate(token)
                             // The direct try's reachable time is no grace for the move's own link.
                             self.reachableAt = nil
                             try await self.moveAndFind(
@@ -272,8 +281,10 @@ public final class LunaCameraBackend: CameraBackend {
                                 preferred: known.flatMap { $0.isOn(network) ? $0.host : nil })
                         })
                 }
+                try validate(token)
                 controlOpen = true
-                startStationKeepAlive(network, token: token)
+                await startStationKeepAlive(network, token: token)
+                try validate(token)
                 if let serial = deviceInformation?.serial, !serial.isEmpty {
                     stationHosts[camera.id] = LunaStationHost(
                         network: network.ssid, hotspot: network.hotspot, host: cameraHost, serial: serial)
@@ -286,9 +297,13 @@ public final class LunaCameraBackend: CameraBackend {
                     token: token, identity: identity, expectedSerial: expectedSerial,
                     localAddress: localAddress)
             }
+            try validate(token)
+            await refreshStatus()
+            try validate(token)
             liveStartAttempted = true
             _ = try? await send(
                 LunaProtocol.setAccessCameraFileState(LunaProtocol.shootingViewAccessState))
+            try validate(token)
             _ = try await send(LunaProtocol.startLiveRequest)
             try validate(token)
             handshakeComplete = true
@@ -308,7 +323,7 @@ public final class LunaCameraBackend: CameraBackend {
         }
     }
 
-    /// Joins saved Wi-Fi and proves TCP 6666 answers. False sends the caller to BLE.
+    /// Joins saved Wi-Fi. Only openControl can prove which camera answered.
     private func quickJoin(_ stored: LunaStoredWiFi, token: Int) async -> Bool {
         emit(.joiningWiFi)
         do {
@@ -352,6 +367,8 @@ public final class LunaCameraBackend: CameraBackend {
                 // Already on the camera subnet (auto-join, the operator joined in Settings, or
                 // the operator answered the system Join alert late).
                 guard LunaWiFi.localAddress != nil else { return false }
+                let currentSSID = await LunaStationPath.currentSSID()
+                guard currentSSID == nil || currentSSID == wifi.ssid else { return false }
                 self?.noteReachable(token)
                 return true
             },
@@ -380,7 +397,7 @@ public final class LunaCameraBackend: CameraBackend {
     ) async throws -> String {
         let (serial, reply) = try await authorizeOverBluetooth(
             camera: camera, identity: identity, token: token)
-        let saved = try saveCameraWiFi(reply, cameraID: camera.id)
+        let saved = try saveCameraWiFi(reply, serial: serial, cameraID: camera.id)
         if restoreAccessPoint {
             // A setup may have left the camera on another network: its own access point first.
             onLog?("luna: asking the camera back onto its own Wi-Fi")
@@ -388,20 +405,21 @@ public final class LunaCameraBackend: CameraBackend {
                 LunaProtocol.wifiModeRequest(
                     .accessPoint, countryCode: try? LunaProtocol.wifiCountryCode(response: reply)))
         }
+        try validate(token)
         bluetooth.disconnect()
         sessionKey = nil
         receivedNonces.removeAll()
-        try validate(token)
         emit(.joiningWiFi)
         try await joinRetrying(saved, token: token, budget: .seconds(120))
+        try validate(token)
         eventHandler?(.joinedWiFi(ssid: saved.ssid))
         return serial
     }
 
     /// Reads and keeps the camera's own Wi-Fi from the credential read's reply.
-    private func saveCameraWiFi(_ reply: Data, cameraID: UUID) throws -> LunaStoredWiFi {
+    private func saveCameraWiFi(_ reply: Data, serial: String, cameraID: UUID) throws -> LunaStoredWiFi {
         let wifi = try LunaProtocol.wifiCredentials(response: reply)
-        let saved = LunaStoredWiFi(ssid: wifi.ssid, password: wifi.password)
+        let saved = LunaStoredWiFi(ssid: wifi.ssid, password: wifi.password, serial: serial)
         try store.save(saved, cameraID: cameraID)
         credentials = saved
         return saved
@@ -416,7 +434,7 @@ public final class LunaCameraBackend: CameraBackend {
         try LunaStationJoin.check(network)
         let (serial, reply) = try await authorizeOverBluetooth(
             camera: camera, identity: identity, token: token)
-        _ = try saveCameraWiFi(reply, cameraID: camera.id)
+        _ = try saveCameraWiFi(reply, serial: serial, cameraID: camera.id)
         let address = try await moveAuthorized(onto: network, credentials: reply, token: token)
         return (serial, address)
     }
@@ -432,9 +450,11 @@ public final class LunaCameraBackend: CameraBackend {
         eventHandler?(.note("Moving the camera to “\(network.ssid)”…"))
         let country = try? LunaProtocol.wifiCountryCode(response: reply)
         _ = try await send(LunaProtocol.wifiModeRequest(.station, countryCode: country))
+        try validate(token)
         _ = try? await send(
             LunaProtocol.phoneInfoRequest(
                 .ios, manufacturer: "Apple", model: Self.deviceModel, osVersion: Self.osVersion))
+        try validate(token)
         let join = LunaStationJoin(
             send: { [weak self] request in
                 guard let self else { throw CancellationError() }
@@ -452,13 +472,15 @@ public final class LunaCameraBackend: CameraBackend {
             onLog?("luna: station join failed \(failure.code)")
             throw failure
         }
+        try validate(token)
+        stationJoinedAt = clock.now()
         onLog?("luna: station join \(result)")
         _ = try? await send(
             LunaProtocol.stationRememberRequest(ssid: network.ssid, password: network.password))
+        try validate(token)
         bluetooth.disconnect()
         sessionKey = nil
         receivedNonces.removeAll()
-        try validate(token)
         return result.address
     }
 
@@ -489,7 +511,7 @@ public final class LunaCameraBackend: CameraBackend {
         do {
             let (serial, reply) = try await authorizeOverBluetooth(
                 camera: camera, identity: identity, token: token)
-            _ = try saveCameraWiFi(reply, cameraID: camera.id)
+            _ = try saveCameraWiFi(reply, serial: serial, cameraID: camera.id)
             try validate(token)
             stationAuthorization = (token, reply)
             return serial
@@ -562,6 +584,7 @@ public final class LunaCameraBackend: CameraBackend {
                     try await openControl(
                         token: token, identity: identity, expectedSerial: serial, localAddress: local)
                 } catch {
+                    try validate(token)
                     if (error as? ConnectionFailure)?.reason == .wrongCamera {
                         onLog?("luna: another camera answered at the known address")
                     }
@@ -583,16 +606,25 @@ public final class LunaCameraBackend: CameraBackend {
     ) async throws {
         let moved = try await moveOverBluetooth(
             camera: camera, identity: identity, network: network, token: token)
+        try validate(token)
         emit(.openingVideo)
         let local = try await joinStation(network, token: token)
+        try validate(token)
         eventHandler?(.note("Finding the camera on “\(network.ssid)”…"))
         // Several cameras may share the network: a host whose serial is not this camera's is
         // closed and skipped, and the search goes on.
         // A Mac on Wi-Fi and Ethernet searches both, the joined network first.
         let networks = [local] + LunaStationPath.stationAddresses(hotspot: network.hotspot).filter { $0 != local }
+        var budget = Duration.seconds(60)
+        if let stationJoinedAt, LunaStationKeepAlive.needsRenewal(deviceInformation?.firmware),
+            network.password.isEmpty
+        {
+            budget = max(.zero, LunaStationKeepAlive.lifetime - (clock.now() - stationJoinedAt)
+                - LunaStationKeepAlive.responseBudget)
+        }
         guard
             try await LunaStationPath.findRequestedCamera(
-                on: networks, preferred: moved.address ?? preferred, budget: .seconds(60),
+                on: networks, preferred: moved.address ?? preferred, budget: budget,
                 excluding: stationHostsHeld,
                 isCurrent: { [weak self] in self?.generation == token },
                 open: { host, localAddress in
@@ -605,6 +637,7 @@ public final class LunaCameraBackend: CameraBackend {
                             token: token, identity: identity, expectedSerial: moved.serial,
                             localAddress: localAddress)
                     } catch let failure as ConnectionFailure where failure.reason == .wrongCamera {
+                        try validate(token)
                         onLog?("luna: another camera answered on the setup's network; searching on")
                         closeControlLink()
                         cameraHost = LunaProtocol.defaultHost
@@ -662,8 +695,15 @@ public final class LunaCameraBackend: CameraBackend {
     private func authorizeOverBluetooth(camera: MonitorCamera, identity: UUID, token: Int)
         async throws -> (serial: String, credentials: Data)
     {
+        try validate(token)
         try await reachOverBluetooth(cameraID: camera.id, name: camera.name, token: token)
-        return try await authorizeLink(identity: identity, token: token)
+        let result = try await authorizeLink(identity: identity, token: token)
+        try validate(token)
+        let saved = store.credentials(cameraID: camera.id)?.verifiedSerial
+        if let expected = camera.savedSerial ?? saved, result.serial != expected {
+            throw ConnectionFailure.lunaSerialMismatch
+        }
+        return result
     }
 
     /// The camera's Bluetooth link, up once its first notification arrived (or after 5 s).
@@ -699,17 +739,25 @@ public final class LunaCameraBackend: CameraBackend {
         LunaBluetoothAuthorization(
             send: { [weak self] request in
                 guard let self else { throw CancellationError() }
-                return try await self.send(request)
+                try self.validate(token)
+                let reply = try await self.send(request)
+                try self.validate(token)
+                return reply
             },
-            agreed: { [weak self] key in self?.sessionKey = key },
+            agreed: { [weak self] key in
+                guard self?.generation == token else { return }
+                self?.sessionKey = key
+            },
             awaitApproval: { [weak self] identity in
                 guard let self else { throw CancellationError() }
+                try self.validate(token)
                 try await self.waitForApproval(identity: identity)
+                try self.validate(token)
             },
             appName: configuration.appName,
-            phase: { [weak self] phase in if reports { self?.emit(phase) } },
+            phase: { [weak self] phase in if reports, self?.generation == token { self?.emit(phase) } },
             identified: { [weak self] info in
-                guard reports, let self else { return }
+                guard reports, let self, self.generation == token else { return }
                 self.deviceInformation = info
                 self.onDeviceInformation?(info)
                 self.eventHandler?(.information(CameraInformation(model: info.model, firmware: info.firmware)))
@@ -727,6 +775,7 @@ public final class LunaCameraBackend: CameraBackend {
     private func openControl(
         token: Int, identity: UUID, expectedSerial: String?, localAddress: String?
     ) async throws {
+        try validate(token)
         isTCP = true
         counter = LunaRequestCounter()
         let reachableFor = reachableAt.map { ContinuousClock.now - $0 } ?? .zero
@@ -736,28 +785,28 @@ public final class LunaCameraBackend: CameraBackend {
         try await tcp.connect(
             host: cameraHost, port: LunaProtocol.defaultPort,
             localAddress: localAddress, reachableFor: reachableFor)
+        try validate(token)
         try await tcp.send(LunaProtocol.tcpPreface)
+        try validate(token)
         try await waitForTCPGreeting()
         try validate(token)
         startHeartbeat(token: token)
         let info = try LunaProtocol.deviceInformation(
             response: await send(LunaProtocol.deviceInformationRequest(includeSerial: true)))
+        try validate(token)
         guard info.lunaModel != nil else {
             throw ConnectionFailure.luna(
                 .wrongCamera, "wifi.not-luna", "The Wi-Fi device is not a supported Luna camera.",
                 phase: .negotiating)
         }
-        if let expectedSerial, info.serial != expectedSerial {
-            throw ConnectionFailure.luna(
-                .wrongCamera, "wifi.serial-mismatch",
-                "The Wi-Fi connection reached a different camera. Join the selected camera's network and retry.",
-                phase: .negotiating)
-        }
+        if let expectedSerial, info.serial != expectedSerial { throw ConnectionFailure.lunaSerialMismatch }
+        if let saved = selected?.savedSerial, info.serial != saved { throw ConnectionFailure.lunaSerialMismatch }
         deviceInformation = info
         onDeviceInformation?(info)
         eventHandler?(.information(CameraInformation(model: info.model, firmware: info.firmware)))
         let authorization = try LunaProtocol.authorizationStatus(
             response: await send(LunaProtocol.authorizationCheck(identity: identity)))
+        try validate(token)
         guard authorization == .authorized else {
             // Saved Wi-Fi reached the camera but this install is not approved (reset,
             // or another phone owns it). Forget the shortcut so the next try asks over BLE.
@@ -767,7 +816,6 @@ public final class LunaCameraBackend: CameraBackend {
                 "The camera has not approved this iPhone yet. Connect again and accept the request on the camera's screen.",
                 phase: .awaitingApproval)
         }
-        await refreshStatus()
     }
 
     /// Closes a control link that reached another camera on a shared network: nothing more is
@@ -777,6 +825,9 @@ public final class LunaCameraBackend: CameraBackend {
         heartbeat = nil
         stationKeepAlive?.cancel()
         stationKeepAlive = nil
+        renewalEvents.clear()
+        renewalEvents = LunaStationEvents()
+        renewalFailure = nil
         tcp.disconnect()
         failPending(CancellationError())
         isTCP = false
@@ -811,6 +862,9 @@ public final class LunaCameraBackend: CameraBackend {
         statusPoll = nil
         stationKeepAlive?.cancel()
         stationKeepAlive = nil
+        renewalEvents.clear()
+        renewalEvents = LunaStationEvents()
+        renewalFailure = nil
         if liveStartAttempted,
             let frame = try? LunaProtocol.stopLiveRequest.plainFrame(
                 identifier: counter.nextIdentifier(), sequence: counter.nextSequence())
@@ -833,6 +887,8 @@ public final class LunaCameraBackend: CameraBackend {
         counter = LunaRequestCounter()
         approval = nil
         stationEvents.clear()
+        stationEvents = LunaStationEvents()
+        stationJoinedAt = nil
         lastVideoAt = nil
         emit(.idle)
     }
@@ -1031,30 +1087,37 @@ public final class LunaCameraBackend: CameraBackend {
     /// One full read: device status, video settings for the active mode, capture state.
     public func refreshStatus() async {
         guard isTCP else { return }
-        if let body = try? await send(LunaProtocol.statusRequest()),
+        let token = generation
+        if let body = try? await send(LunaProtocol.statusRequest()), token == generation,
             let status = try? LunaDeviceStatus(response: body)
         {
             deliver(status)
         }
+        guard token == generation, renewalFailure == nil else { return }
         await refreshShootingMode()
+        guard token == generation, renewalFailure == nil else { return }
         await refreshSettings()
+        guard token == generation, renewalFailure == nil else { return }
         await refreshRemainingTime()
+        guard token == generation, renewalFailure == nil else { return }
         await refreshCapture()
     }
 
     /// Device options 40/41: which shooting mode (and so which settings bank) is active.
     public func refreshShootingMode() async {
+        let token = generation
         guard isTCP, let body = try? await send(LunaProtocol.shootingModeRequest()),
-            let status = try? LunaDeviceStatus(response: body)
+            token == generation, let status = try? LunaDeviceStatus(response: body)
         else { return }
         deliver(status)
     }
 
     public func refreshSettings() async {
+        let token = generation
         guard isTCP else { return }
         if let body = try? await send(
             LunaProtocol.getPhotographyOptions(Self.settingTypes, mode: functionMode)),
-            let settings = try? LunaPhotographySettings(response: body)
+            token == generation, let settings = try? LunaPhotographySettings(response: body)
         {
             deliver(settings)
         }
@@ -1063,17 +1126,19 @@ public final class LunaCameraBackend: CameraBackend {
     /// Photography option 99 for the active mode: remaining record time per card, as the
     /// official app polls it. The reply carries only option 99, so other settings stay.
     func refreshRemainingTime() async {
+        let token = generation
         guard isTCP,
             let body = try? await send(LunaProtocol.remainingTimeRequest(functionMode: functionMode)),
-            let settings = try? LunaPhotographySettings(response: body)
+            token == generation, let settings = try? LunaPhotographySettings(response: body)
         else { return }
         deliver(settings)
     }
 
     /// Capture state (cmd 15): recording and the record timer.
     public func refreshCapture() async {
+        let token = generation
         guard isTCP, let body = try? await send(LunaProtocol.captureStatusRequest),
-            let capture = try? LunaCaptureStatus(captureStatusResponse: body)
+            token == generation, let capture = try? LunaCaptureStatus(captureStatusResponse: body)
         else { return }
         deliver(capture)
     }
@@ -1084,11 +1149,16 @@ public final class LunaCameraBackend: CameraBackend {
     ]
 
     /// While the control link on a setup's network is open, the camera is asked to stay on it.
-    private func startStationKeepAlive(_ network: LunaStationNetwork, token: Int) {
+    private func startStationKeepAlive(_ network: LunaStationNetwork, token: Int) async {
         stationKeepAlive?.cancel()
+        // Queue the first renewal ahead of the optional status reads. A connection
+        // with renewal disabled also releases this gate, without sending anything.
+        let (started, signal) = AsyncStream<Void>.makeStream()
         let keepAlive = LunaStationKeepAlive(
             send: { [weak self] request in
+                signal.finish()
                 guard let self else { throw CancellationError() }
+                try self.validate(token)
                 _ = try await self.send(request)
             },
             clock: clock,
@@ -1096,14 +1166,25 @@ public final class LunaCameraBackend: CameraBackend {
                 guard let self else { return false }
                 return token == self.generation && self.isTCP
             },
-            log: { [weak self] in self?.onLog?($0) })
+            log: { [weak self] in self?.onLog?($0) },
+            events: renewalEvents, joinedAt: stationJoinedAt,
+            recover: { [weak self] in
+                guard let self, token == self.generation, self.isTCP else { return }
+                let failure = ConnectionFailure.luna(
+                    .linkLost, "station.renewal-failed",
+                    "The camera could not confirm its Wi-Fi connection. Reconnect to the camera.")
+                self.renewalFailure = failure
+                self.transportDropped(failure.message)
+            })
         let firmware = deviceInformation?.firmware
         stationKeepAlive = Task { [weak self] in
+            defer { signal.finish() }
             await keepAlive.run(network, firmware: firmware) { warning in
                 self?.onLog?("luna: \(warning)")
                 self?.eventHandler?(.note(warning))
             }
         }
+        for await _ in started {}
     }
 
     private func startStatusPoll(token: Int) {
@@ -1116,12 +1197,15 @@ public final class LunaCameraBackend: CameraBackend {
                 tick += 1
                 // Capture state every second (record timer); battery/storage every 5 s.
                 await self.refreshCapture()
+                guard !Task.isCancelled, token == self.generation else { return }
                 if tick % 5 == 0,
                     let body = try? await self.send(LunaProtocol.statusRequest()),
                     let status = try? LunaDeviceStatus(response: body)
                 {
+                    guard token == self.generation else { return }
                     self.deliver(status)
                 }
+                guard !Task.isCancelled, token == self.generation else { return }
                 if tick % 5 == 0 { await self.refreshRemainingTime() }
             }
         }
@@ -1173,6 +1257,7 @@ public final class LunaCameraBackend: CameraBackend {
         suppliedAdmission admission: LunaCommandAdmission?, build: LunaCommandRequestBuilder?,
         didDispatch: LunaCommandDidDispatch?
     ) async throws -> Data {
+        try Task.checkCancellation()
         if let admission { try admission.require(owner: session?.commandOwner) }
         #if DEBUG
             if let reviewCamera {
@@ -1198,8 +1283,10 @@ public final class LunaCameraBackend: CameraBackend {
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation {
                 (continuation: CheckedContinuation<Data, Error>) in
-                let timer = Task { [weak self] in
-                    try? await Task.sleep(for: timeout)
+                let expires = clock.now() + timeout
+                let timer = Task { [weak self, clock] in
+                    let remaining = expires - clock.now()
+                    if remaining > .zero { try? await clock.sleep(remaining) }
                     guard !Task.isCancelled, let self,
                         let entry = self.takePending(
                             id, generation: requestGeneration, operation: operation)
@@ -1214,8 +1301,9 @@ public final class LunaCameraBackend: CameraBackend {
                     continuation: continuation, encrypted: request.requiresEncryption,
                     dispatched: admission == nil,
                     timeout: timer)
-                Task { [weak self] in
-                    guard let self, requestGeneration == self.generation, self.pending[id] != nil
+                pending[id]?.writer = Task { [weak self] in
+                    guard !Task.isCancelled, let self, requestGeneration == self.generation,
+                        self.pending[id]?.operation == operation, self.isTCP == useTCP
                     else { return }
                     do {
                         if let admission {
@@ -1244,7 +1332,7 @@ public final class LunaCameraBackend: CameraBackend {
                                     source: tcpSource, didDispatch: entered)
                             } else if !useTCP, let bluetoothSource {
                                 try await self.bluetooth.write(
-                                    frame.raw, admission: admission,
+                                    frame.raw, operation: operation, admission: admission,
                                     source: bluetoothSource, didDispatch: entered)
                             } else {
                                 throw LunaCommandAdmissionError.expired
@@ -1253,7 +1341,7 @@ public final class LunaCameraBackend: CameraBackend {
                             try await self.tcp.send(directFrame.raw)
                         } else {
                             guard let directFrame else { throw ConnectionFailure.lunaLinkClosed }
-                            try await self.bluetooth.write(directFrame.raw)
+                            try await self.bluetooth.write(directFrame.raw, operation: operation)
                         }
                         if var entry = self.pending[id], entry.generation == requestGeneration,
                             entry.operation == operation
@@ -1267,7 +1355,6 @@ public final class LunaCameraBackend: CameraBackend {
                         if let entry = self.takePending(
                             id, generation: requestGeneration, operation: operation)
                         {
-                            entry.timeout.cancel()
                             entry.continuation.resume(throwing: error)
                         }
                     }
@@ -1278,7 +1365,6 @@ public final class LunaCameraBackend: CameraBackend {
                 if let entry = self?.takePending(
                     id, generation: requestGeneration, operation: operation)
                 {
-                    entry.timeout.cancel()
                     entry.continuation.resume(throwing: CancellationError())
                 }
             }
@@ -1288,22 +1374,29 @@ public final class LunaCameraBackend: CameraBackend {
     private func validate(_ token: Int) throws {
         try Task.checkCancellation()
         guard token == generation else { throw CancellationError() }
+        if let renewalFailure { throw renewalFailure }
     }
 
     private func takePending(_ id: UInt32, generation: Int, operation: UUID) -> Pending? {
         guard let entry = pending[id], entry.generation == generation, entry.operation == operation
         else { return nil }
-        return pending.removeValue(forKey: id)
+        pending.removeValue(forKey: id)
+        entry.timeout.cancel()
+        if !entry.writeCompleted {
+            entry.writer?.cancel()
+            // Retire an in-flight BLE chunk on this actor before resuming the caller.
+            bluetooth.cancelWrite(operation)
+        }
+        return entry
     }
 
     private func finishPendingIfComplete(_ id: UInt32, generation: Int, operation: UUID) {
         guard let candidate = pending[id], candidate.generation == generation,
             candidate.operation == operation, candidate.dispatched, candidate.writeCompleted,
-            let body = candidate.responseBody,
+            let response = candidate.response,
             let entry = takePending(id, generation: generation, operation: operation)
         else { return }
-        entry.timeout.cancel()
-        entry.continuation.resume(returning: body)
+        entry.continuation.resume(with: response)
     }
 
     private func receive(_ data: Data, fromTCP: Bool) {
@@ -1368,8 +1461,8 @@ public final class LunaCameraBackend: CameraBackend {
                     continue
                 }
                 if message.code == LunaProtocol.stationJoinResultCode {
-                    if !fromTCP, let result = try? LunaProtocol.stationJoinResult(message.body) {
-                        stationEvents.post(.result(result))
+                    if let result = try? LunaProtocol.stationJoinResult(message.body) {
+                        (fromTCP ? renewalEvents : stationEvents).post(.result(result))
                     }
                     continue
                 }
@@ -1385,26 +1478,22 @@ public final class LunaCameraBackend: CameraBackend {
                         || message.code == LunaProtocol.wifiBusySwitchingCode,
                     var waiting = pending[message.identifier], waiting.generation == generation,
                     waiting.dispatched,
-                    waiting.responseBody == nil
+                    waiting.response == nil
                 else { continue }
                 do {
-                    waiting.responseBody = try message.successfulResponseBody(
+                    waiting.response = .success(try message.successfulResponseBody(
                         for: message.identifier, encrypted: frame.isScheme3Encrypted,
-                        requiresEncryption: waiting.encrypted)
-                    pending[message.identifier] = waiting
-                    finishPendingIfComplete(
-                        message.identifier, generation: generation, operation: waiting.operation)
+                        requiresEncryption: waiting.encrypted))
                 } catch {
                     onLog?(
                         "luna: reply \(message.identifier) code=\(message.code) contentType=\(message.contentType) reserved=\(message.reserved) bytes=\(message.body.count) rejected: \(error)"
                     )
-                    if let entry = takePending(
-                        message.identifier, generation: generation, operation: waiting.operation)
-                    {
-                        entry.timeout.cancel()
-                        entry.continuation.resume(throwing: error)
-                    }
+                    waiting.response = .failure(error)
                 }
+                // A refusal (including a retryable 505) may also precede the final native ACK.
+                pending[message.identifier] = waiting
+                finishPendingIfComplete(
+                    message.identifier, generation: generation, operation: waiting.operation)
             } catch {
                 onLog?("luna: undecodable frame \(error.localizedDescription)")
             }
@@ -1526,6 +1615,8 @@ public final class LunaCameraBackend: CameraBackend {
         pending.removeAll()
         for entry in entries.values {
             entry.timeout.cancel()
+            entry.writer?.cancel()
+            bluetooth.cancelWrite(entry.operation)
             entry.continuation.resume(throwing: error)
         }
     }

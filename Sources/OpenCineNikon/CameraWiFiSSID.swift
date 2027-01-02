@@ -101,7 +101,7 @@ public enum CameraWiFiSSID {
 
 /// Decides when OpenZCine should prompt iOS to join the camera Wi‑Fi network.
 public enum CameraWiFiJoinPolicy {
-    /// Target for `NEHotspotConfiguration` — either an exact SSID or a prefix match.
+    /// Target for `NEHotspotConfiguration` - either an exact SSID or a prefix match.
     public struct JoinTarget: Equatable, Sendable {
         public let ssid: String?
         public let ssidPrefix: String?
@@ -151,7 +151,7 @@ public enum CameraWiFiJoinPolicy {
 
     /// Returns a join target when a Wi‑Fi connect should prompt iOS to join the camera network
     /// first. PATH-DISPATCHED: only a record whose DECLARED path is the camera's access point
-    /// can ever produce one — hotspot, router, cable and undeclared records return nil by type,
+    /// can ever produce one - hotspot, router, cable and undeclared records return nil by type,
     /// not by an exclusion chain. (The chain this replaced excluded hotspot by subnet, router by
     /// evidence tri-state, and still leaked prompts whenever the artifacts disagreed.)
     public static func joinTargetIfNeeded(
@@ -163,31 +163,18 @@ public enum CameraWiFiJoinPolicy {
     ) -> JoinTarget? {
         guard transportKind == .ptpIP else { return nil }
         guard case .cameraAccessPoint? = savedCamera?.path else { return nil }
-        guard
-            !isOnCameraAccessPoint(
-                localAddresses: localAddresses,
-                connectedSSID: connectedSSID
-            )
-        else { return nil }
-        // A discovered camera only proves "no join needed" when we are already on the camera's
-        // own access point (SSID proof above). A body found at any other address is on a
-        // different network — do not suppress the join. There is no universal camera-AP IP.
-
-        guard
-            let ssid = resolvedSSID(
-                savedCamera: savedCamera,
-                discoveredCamera: discoveredCamera
-            )
-        else {
-            // ZR derives NIKON_ZR_… from its PTP name. A Z 6III cannot, so a Camera AP
-            // setup without a stored SSID used to skip the join entirely. Prefix-join
-            // still prompts for a Nikon camera AP without inventing a model-specific SSID.
-            return JoinTarget(ssidPrefix: CameraWiFiSSID.nikonAccessPointBrandPrefix)
+        // A second Nikon on the same subnet is a different destination. Only use
+        // family recognition when the selected setup has no specific network name.
+        if let ssid = resolvedSSID(savedCamera: savedCamera, discoveredCamera: discoveredCamera) {
+            return connectedSSID == ssid ? nil : JoinTarget(ssid: ssid)
         }
-        return JoinTarget(ssid: ssid)
+        if isOnCameraAccessPoint(localAddresses: localAddresses, connectedSSID: connectedSSID) {
+            return nil
+        }
+        return JoinTarget(ssidPrefix: CameraWiFiSSID.nikonAccessPointBrandPrefix)
     }
 
-    /// Target descriptor for the Wi-Fi join machinery — an exact SSID, or the brand prefix used
+    /// Target descriptor for the Wi-Fi join machinery - an exact SSID, or the brand prefix used
     /// by the first-run popup search when no camera is saved yet. (The launch/foreground
     /// "proactive join" policy that once produced these spontaneously is deleted: the popup
     /// search and the operator-initiated connect flow are the only producers.)

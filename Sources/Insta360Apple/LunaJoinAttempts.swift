@@ -34,7 +34,7 @@ enum LunaJoinAttempts {
     /// - clock: the budget, the attempt timeout and the pause between attempts run on it.
     static func run(
         budget: Duration, timing: Timing = .init(), clock: HostClock = .live,
-        onCameraNetwork: @escaping @MainActor () -> Bool,
+        onCameraNetwork: @escaping @MainActor () async -> Bool,
         validate: @escaping @MainActor () throws -> Void,
         attemptStarts: @escaping @MainActor (Int) -> Void = { _ in },
         log: @escaping @MainActor (String) -> Void,
@@ -45,7 +45,9 @@ enum LunaJoinAttempts {
         var attempt = 0
         while true {
             attempt += 1
-            if onCameraNetwork() { return }
+            let alreadyJoined = await onCameraNetwork()
+            try validate()
+            if alreadyJoined { return }
             attemptStarts(attempt)
             do {
                 // Alternate persistent and join-once configs: iOS can refuse one kind
@@ -56,7 +58,9 @@ enum LunaJoinAttempts {
                 return
             } catch {
                 try validate()
-                if onCameraNetwork() { return }
+                let joined = await onCameraNetwork()
+                try validate()
+                if joined { return }
                 log("luna: Wi-Fi join attempt \(attempt) failed: \(error.localizedDescription)")
                 guard clock.now() < deadline else { throw error }
                 // The AP may not beacon yet: drop the config so the next apply

@@ -56,6 +56,7 @@ public final class com/opencapture/opencine/insta360/luna/LunaBackend : com/open
 	public fun close ()V
 	public fun connect (Ljava/lang/String;)V
 	public fun connect (Ljava/lang/String;Lcom/opencapture/opencine/insta360/luna/LunaRoute;)V
+	public fun connect (Ljava/lang/String;Lcom/opencapture/opencine/insta360/luna/LunaRoute;Ljava/lang/String;)V
 	public fun connect (Ljava/lang/String;Lcom/opencapture/opencine/insta360/luna/LunaStationHost;Lcom/opencapture/opencine/insta360/luna/LunaStationNetwork;)Lcom/opencapture/opencine/core/ConnectionFailure;
 	public fun deleteMedia (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun disconnect ()V
@@ -65,6 +66,7 @@ public final class com/opencapture/opencine/insta360/luna/LunaBackend : com/open
 	public fun getCapabilities ()Ljava/util/Set;
 	public fun getConnected ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getConnectedModel ()Lcom/opencapture/opencine/insta360/luna/LunaModel;
+	public fun getConnectedSerial ()Ljava/lang/String;
 	public fun getFailure ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getFailureDetail ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getFound ()Lkotlinx/coroutines/flow/StateFlow;
@@ -100,6 +102,7 @@ public final class com/opencapture/opencine/insta360/luna/LunaBackend : com/open
 	public fun pauseLive (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun probeStation (Ljava/lang/String;Lcom/opencapture/opencine/insta360/luna/LunaStationNetwork;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun rememberStationHost (Lcom/opencapture/opencine/insta360/luna/LunaStationHost;Ljava/lang/String;)V
+	public final fun requestKeyframe (J)V
 	public fun requestSettingsRefresh ()V
 	public fun resumeLive (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun returnToAccessPoint (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -182,10 +185,12 @@ public final class com/opencapture/opencine/insta360/luna/LunaCameraSession$Timi
 public abstract interface class com/opencapture/opencine/insta360/luna/LunaConnectPort : com/opencapture/opencine/insta360/shell/CameraMediaServiceSource {
 	public abstract fun connect (Ljava/lang/String;)V
 	public fun connect (Ljava/lang/String;Lcom/opencapture/opencine/insta360/luna/LunaRoute;)V
+	public fun connect (Ljava/lang/String;Lcom/opencapture/opencine/insta360/luna/LunaRoute;Ljava/lang/String;)V
 	public abstract fun disconnect ()V
 	public abstract fun forget (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getAttempt ()Lkotlinx/coroutines/Job;
 	public fun getConnectedModel ()Lcom/opencapture/opencine/insta360/luna/LunaModel;
+	public fun getConnectedSerial ()Ljava/lang/String;
 	public abstract fun getFailureDetail ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun getFound ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun getJoinedSSID ()Lkotlinx/coroutines/flow/StateFlow;
@@ -204,7 +209,9 @@ public abstract interface class com/opencapture/opencine/insta360/luna/LunaConne
 
 public final class com/opencapture/opencine/insta360/luna/LunaConnectPort$DefaultImpls {
 	public static fun connect (Lcom/opencapture/opencine/insta360/luna/LunaConnectPort;Ljava/lang/String;Lcom/opencapture/opencine/insta360/luna/LunaRoute;)V
+	public static fun connect (Lcom/opencapture/opencine/insta360/luna/LunaConnectPort;Ljava/lang/String;Lcom/opencapture/opencine/insta360/luna/LunaRoute;Ljava/lang/String;)V
 	public static fun getConnectedModel (Lcom/opencapture/opencine/insta360/luna/LunaConnectPort;)Lcom/opencapture/opencine/insta360/luna/LunaModel;
+	public static fun getConnectedSerial (Lcom/opencapture/opencine/insta360/luna/LunaConnectPort;)Ljava/lang/String;
 	public static fun getStationNote (Lcom/opencapture/opencine/insta360/luna/LunaConnectPort;)Lkotlinx/coroutines/flow/StateFlow;
 	public static fun mediaService-wUZJOdQ (Lcom/opencapture/opencine/insta360/luna/LunaConnectPort;Ljava/util/UUID;)Lcom/opencapture/opencine/media/CameraMediaService;
 	public static fun returnToAccessPoint (Lcom/opencapture/opencine/insta360/luna/LunaConnectPort;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

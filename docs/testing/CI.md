@@ -11,7 +11,7 @@ deterministic: under about 20 minutes, every job bounded by `timeout-minutes`.
 | Job | Checks | Bound |
 | --- | --- | --- |
 | Meta checks | gitleaks, hygiene, Sentry tooling, typos, Markdown, offline links, EditorConfig, release-notes and nightly-report tooling tests, actionlint | 30 min |
-| Swift package | strict-concurrency build (its diagnostics are the warnings-as-errors check for the portable targets), host tests, iOS Simulator and Insta360 device builds with Xcode's compilation cache, Sentry adapter simulator test when the adapter or what it links changed | 45 min |
+| Swift package | strict-concurrency build (its diagnostics are the warnings-as-errors check for the portable targets), host tests, watchOS wrist monitor, Mac Catalyst module host, iOS Simulator and Insta360 device builds with Xcode's compilation cache, Sentry adapter simulator test when the adapter or what it links changed | 45 min |
 | Android unit tests and build logic | `test`, build-logic tests | 30 min |
 | Android lint | `lint` | 30 min |
 | Android release assembly, public API, Vulkan and registrars | `assembleRelease`, Kotlin and Android API snapshots, Vulkan sync, release dex registrars | 30 min |
@@ -72,6 +72,11 @@ XCTest reports the last Swift error it observed in a failed test, and UIKit tear
 targetPhase: failed(removedFromContainer) }` from Gestures). An event wait therefore records its
 own failure (`XCTFail`) before it throws, so the report names the missed event.
 
+The concurrent Swift package run includes the Nikon late-reopen regression (#368).
+It awaits completed closure and dial entry before cancelling the repair. The nightly
+private iOS simulator also runs the phone-side Watch relay tests and requires
+executed cases from that bundle in the conformance report.
+
 ## QUARANTINE
 
 A test that flakes twice, locally or in hosted CI, is quarantined the same day.
@@ -87,7 +92,6 @@ test is quarantined here, in the same pull request, with its issue.
 | Private simulator setup: `simctl list` timeouts | every simulator suite | [#111](https://github.com/erik-sutton95/OpenCine/issues/111) |
 | Nikon gallery projection scaling, Android (`NikonGalleryProjectionPerformanceTest`, wall-clock ratio) | `android-test` step | [#300](https://github.com/erik-sutton95/OpenCine/issues/300) |
 | Native bad-data reference loss, iOS simulator (`MonitorLiveVideoRuntimeDamageTests.nativeBadDataOnAReferencePictureIsKnownReferenceLossAtOnce`, irapAge under load) | `.disabled` trait in the test; no hosted job runs it | [#317](https://github.com/erik-sutton95/OpenCine/issues/317) |
-| Nikon multiview link reopen after the repair was given up (`NikonMultiviewLinkTests.aReopenThatReturnsAfterTheRepairWasGivenUpIsClosed`, yield-loop budget under load) | `swift` job: skipped in `Test package`, run in the nightly `Quarantined Swift tests` step | [#368](https://github.com/erik-sutton95/OpenCine/issues/368) |
 
 Quarantined tests still run every night and their failures are listed in the run summary, but
 they neither open nor keep open the nightly tracking issue: a quarantined step has

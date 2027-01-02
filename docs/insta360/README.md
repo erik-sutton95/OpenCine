@@ -8,10 +8,11 @@ OpenCineCore `CameraSession` for Luna. Extracted from OpenInstaCine (VENDOR-03).
 | Product | What it holds | Imports |
 |---|---|---|
 | `Insta360Protocol` | UCD2 framing, protobuf, Luna requests/status/schema tables, gimbal pose, screen wire. Pure Foundation, builds and tests on macOS. | Foundation |
-| `Insta360Apple` | `LunaCameraBackend` (BLE consent, encrypted Wi-Fi credential handoff, camera Wi-Fi join, TCP 6666 control and HEVC preview, media), `LunaCameraSession` (`OpenCineCore.CameraSession`: ISO, shutter, white balance, record with readback confirmation; publishes host-derived timecode (`ingest(timecode:)`, origin `.clockDerived`) and no audio levels; `LunaCameraSession.motion` is the gimbal with camera-reported pose; `layout(base:)` is what a monitor lays out, with zoom and focus still on until the session routes them), the `CameraBackend` discovery/connection/picture/media seam, `LunaIntegrationConfiguration`. | Insta360Protocol, CKcp, OpenCineCore, OpenCineMotion, OpenCineMedia, Apple frameworks |
+| `Insta360Apple` | `LunaCameraBackend` (BLE consent, encrypted Wi-Fi credential handoff, camera Wi-Fi join, TCP 6666 control and HEVC preview, media), `LunaCameraSession` (`OpenCineCore.CameraSession`: ISO, shutter, white balance, record with readback confirmation; publishes host-derived timecode (`ingest(timecode:)`, origin `.clockDerived`) and no audio levels; `LunaCameraSession.motion` is the gimbal with camera-reported pose; `layout(base:)` is what a monitor lays out, with zoom and focus still on until the session routes them), the `CameraBackend` discovery/connection/picture/media seam, `LunaIntegrationConfiguration`. | Insta360Protocol, OpenCineCore, OpenCineMotion, OpenCineMedia, Apple frameworks |
 | `Insta360AppleTestSupport` | `FakeLuna`, a scripted camera behind a session's link. Test targets only. | Insta360Apple |
 
-`CKcp` (internal C target) is KCP plus two shims (`luna_kcp_*`, `luna_add_ipv4_alias`).
+The KCP sources and license remain in the standalone `CKcp` developer target. No product links it.
+A camera Wi-Fi join uses the address assigned by the system.
 
 ## Using it
 
@@ -32,7 +33,7 @@ so OpenInstaCine's saved authorization identity and camera Wi-Fi keep working. A
 pass its own service.
 
 Known limits (keep them visible as capability results, not hidden): no live audio, Multi View
-not hardware-qualified (station routes only), `LunaScreenRecovery` (Color Recovery over KCP) has no caller yet. iOS-only APIs
+not hardware-qualified (station routes only), no screen-control transport. iOS-only APIs
 (NEHotspotConfiguration) compile only for iOS devices; macOS and the simulator ask the operator to
 join the camera Wi-Fi.
 
@@ -113,8 +114,12 @@ telephoto from `LunaModel`: a body without a telephoto shows no 3x stop and no T
   join, LAN control and H.264 preview with the lab tools on firmware 1.1.15 (2026-10-01); the
   app path and the hotspot route are untested on hardware. The Luna has no verified network
   scan, so the wizard runs with `cameraScansNetworks: false`.
-- On Apple platforms, only firmware 1.2.7 on a password-free network gets the station
-  keep-alive. The control socket has no TLS and the encrypted Bluetooth session has closed.
+- On both platforms, only firmware 1.2.7 on a password-free network gets the station
+  keep-alive. The first minute starts when the camera joins. Discovery reserves time for
+  renewal. Once authorized, the client sends 112 before reading optional status. It requires
+  a successful reply and a matching 8232 joined notification within ten seconds. A failed
+  renewal retries after five seconds while another answer can still arrive before expiry.
+  Otherwise the link enters recovery. The control socket has no TLS and the encrypted Bluetooth session has closed.
   There is no verified credential-free refresh for a secured network. The app warns that the
   camera may leave after a minute and suppresses renewal. Use Camera Wi-Fi for long sessions.
   For station mode use a dedicated camera network with separate credentials, especially with
@@ -135,9 +140,10 @@ telephoto from `LunaModel`: a body without a telephoto shows no 3x stop and no T
   the link's 8 s (10 s on Android), so a pinch or preset ramp no longer freezes. A programmed move
   (`MotionProgramSession`, both platforms) ends on an unaccepted target only when no later target
   was accepted, and sends the final target once more.
-- Camera Wi-Fi checks the serial too: a link whose serial is not the one Bluetooth read fails
-  with `wifi.serial-mismatch` on both platforms (Kotlin used to skip the check). Saved Wi-Fi
-  without Bluetooth has no serial to check.
+- Camera Wi-Fi saves the serial verified over Bluetooth. The control link must report that
+  serial and match any durable identity in the saved camera before it can open. Missing or
+  different identities fail with `wifi.serial-mismatch`. Legacy credentials without a serial
+  require a fresh Bluetooth handoff before the saved Wi-Fi shortcut is usable.
 - `forget` drops the camera's saved Wi-Fi (Swift: the Keychain entry; Kotlin: the host's
   `forgetWifi`), never the approval identity. Every backend event is also forwarded to
   `LunaIntegration.onEvent` (Swift) for the app's live view.

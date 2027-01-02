@@ -367,6 +367,7 @@
         ) async throws -> PTPIPTransactionResult {
             // Throws `CancellationError` if this task is cancelled while queued; the gate was never
             // acquired, so no `signal()` (the defer below is only registered after acquisition).
+            let queued = ContinuousClock.now
             try await transactionGate.wait()
             defer { transactionGate.signal() }
             // Cancelled between acquiring the gate and sending: bail before touching the socket so a
@@ -386,8 +387,11 @@
                 parameters: parameters
             )
             do {
-                return try await command.transact(
+                let sent = ContinuousClock.now
+                var result = try await command.transact(
                     request: request, dataOut: dataOut, deadline: deadline, admission: admission)
+                result.timing = PTPCommandTiming(queued: queued, sent: sent, received: .now)
+                return result
             } catch NativeCameraSessionError.commandAuthorityExpired {
                 // Refused at the queue boundary, before any request bytes.
                 throw NativeCameraSessionError.commandAuthorityExpired

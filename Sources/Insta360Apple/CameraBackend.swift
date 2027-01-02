@@ -21,6 +21,9 @@ public struct MonitorCamera: Identifiable, Sendable, Equatable {
     public let name: String
     public let model: String
     public let capabilities: CameraCapabilities
+    /// A durable saved identity, when the caller has one.
+    var savedSerial: String?
+
     public init(id: UUID, name: String, model: String, capabilities: CameraCapabilities) {
         self.id = id
         self.name = name

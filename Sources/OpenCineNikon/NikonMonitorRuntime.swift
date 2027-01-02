@@ -62,8 +62,16 @@ public final class NikonMonitorRuntime: NikonControlDriver {
     private var previewTask: Task<Void, Never>?
     private var previewPump: NikonLiveViewPump?
     private var previewGeneration = 0
+    private var previewRate = NikonPreviewRate()
+
+    /// The preview rate sustained on this link. Supply the presented FPS readout,
+    /// never the recording format or the rate at which the client asks for frames.
+    public func linkHealthTargetFPS(measuredFPS: Double?) -> Double {
+        previewRate.observe(measuredFPS, at: now().sinceReference / .seconds(1))
+    }
     private var keepAliveTask: Task<Void, Never>?
     private var eventTask: Task<Void, Never>?
+    private var lastDeviceEventPoll: MonotonicInstant?
     private var deviceEventPoll: (ticket: UUID, task: Task<Void, Never>)?
     private var startFailures = 0
     private var propertyBootstrap: NikonPropertyBootstrap?
@@ -431,6 +439,7 @@ public final class NikonMonitorRuntime: NikonControlDriver {
     @discardableResult
     public func stopPreview() -> Task<Void, Never>? {
         previewGeneration += 1
+        previewRate = NikonPreviewRate()
         let previous = previewTask
         let pump = previewPump
         previewTask = nil
@@ -516,21 +525,27 @@ public final class NikonMonitorRuntime: NikonControlDriver {
         }
     }
 
-    /// The exact existing GetEventEx cadence at an admitted app/control safe point.
+    /// Pace GetEventEx by elapsed time. The picture counter can stay fixed for the
+    /// entire time the preview is covered or only headers are being requested.
     /// A ticket belongs to one link/runtime generation; late results cannot publish or clear a successor.
     @discardableResult
     public func pollDeviceEventsAtSafePoint(
-        frameCounter: Int,
+        frameCounter _: Int,
         framePeriodMilliseconds: Double, roundTripMilliseconds: Double?,
         receive: @escaping @MainActor (PTPEvent) -> Void
     ) -> Bool {
         guard !closed, let link, let polling = link as? any NikonDeviceEventPollLink,
             deviceEventPoll == nil
         else { return false }
+        let instant = now()
+        let period = framePeriodMilliseconds.isFinite && framePeriodMilliseconds > 0
+            ? min(250, framePeriodMilliseconds) : 1_000.0 / 30
         let stride = LiveViewPollPacing.eventPollStride(
-            roundTripMilliseconds: roundTripMilliseconds,
-            framePeriodMilliseconds: framePeriodMilliseconds)
-        guard frameCounter.isMultiple(of: stride) else { return false }
+            roundTripMilliseconds: roundTripMilliseconds, framePeriodMilliseconds: period)
+        let interval = Duration.milliseconds(period * Double(stride))
+        let cadence = previewPump?.maintainingPreview == true ? max(.milliseconds(500), interval) : interval
+        if let lastDeviceEventPoll, instant - lastDeviceEventPoll < cadence { return false }
+        lastDeviceEventPoll = instant
         let ticket = UUID()
         let capturedGeneration = generation
         let capturedLink = ObjectIdentifier(link)
@@ -566,6 +581,7 @@ public final class NikonMonitorRuntime: NikonControlDriver {
     private func stopBackgroundTasks() -> Task<Void, Never>? {
         let keepAlive = keepAliveTask
         let events = eventTask
+        lastDeviceEventPoll = nil
         let polledEvents = deviceEventPoll?.task
         deviceEventPoll = nil
         polledEvents?.cancel()
@@ -683,3 +699,30 @@ public final class NikonMonitorRuntime: NikonControlDriver {
         public nonisolated var serialNumber: String { identity.serialNumber }
     }
 #endif
+
+/// Learn from completed one-second readouts. A startup burst cannot set the target,
+/// and a subsequent slowdown cannot lower it and hide a degraded link. Both hosts
+/// start with the link scorer's 30 fps default while the preview warms up.
+package struct NikonPreviewRate {
+    private var last: Double?
+    private var previous: Double?
+    private var sustained: Double?
+
+    package init() {}
+
+    package mutating func observe(_ fps: Double?, at seconds: Double) -> Double {
+        guard let fps, fps.isFinite, fps > 0, seconds.isFinite else { return sustained ?? 30 }
+        guard let last else {
+            self.last = seconds
+            return sustained ?? 30
+        }
+        guard seconds - last >= 1 else { return sustained ?? 30 }
+        self.last = seconds
+        if let previous, seconds - last <= 2 {
+            let confirmed = min(previous, fps)
+            sustained = max(sustained ?? confirmed, confirmed)
+        }
+        previous = fps
+        return sustained ?? 30
+    }
+}

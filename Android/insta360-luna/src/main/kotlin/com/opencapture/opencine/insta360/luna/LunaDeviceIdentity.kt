@@ -16,15 +16,17 @@ internal object LunaDeviceIdentity {
 
     /**
      * Swift `openControl`: a link whose serial is not the one Bluetooth read reached a different
-     * camera. Null when [expectedSerial] is unknown (saved Wi-Fi without Bluetooth) or matches.
+     * camera. A missing serial cannot establish identity on either side.
      */
     fun mismatch(options: ByteArray, expectedSerial: String?): ConnectionFailure? =
-        if (expectedSerial == null || serial(options) == expectedSerial) null
-        else LunaFailures.failure(
-            ConnectionFailure.Reason.WrongCamera, "wifi.serial-mismatch",
-            "The Wi-Fi connection reached a different camera. Join the selected camera's network and retry.",
-            CorePhase.NEGOTIATING,
-        )
+        if (!expectedSerial.isNullOrBlank() && serial(options) == expectedSerial) null
+        else wrongCamera
+
+    val wrongCamera: ConnectionFailure = LunaFailures.failure(
+        ConnectionFailure.Reason.WrongCamera, "wifi.serial-mismatch",
+        "The Wi-Fi connection reached a different camera. Join the selected camera's network and retry.",
+        CorePhase.NEGOTIATING,
+    )
 
     /** Swift `authorizeOverBluetooth`: a Bluetooth read without a serial cannot verify the handoff. */
     val serialMissing: ConnectionFailure = LunaFailures.failure(

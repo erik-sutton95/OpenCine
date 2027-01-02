@@ -22,6 +22,8 @@ public data class EncodedVideoFrame(
     public val annexB: ByteArray, public val timestampMicros: Long,
     /** Captured native connection; absent when the backend cannot identify its source. */
     public val connectionGeneration: Long? = null,
+    /** Zero-based index before any lossy handoff, scoped to connectionGeneration. */
+    public val sequence: Long? = null,
 )
 
 /** Backend owns camera protocol and connection I/O. Shared monitor owns decode and UI. */

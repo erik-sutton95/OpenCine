@@ -1,7 +1,7 @@
 import Insta360Protocol
 import OpenCineCore
 
-/// A station notification from the camera's Bluetooth link.
+/// A station notification from one camera link.
 enum LunaStationEvent: Equatable, Sendable {
     /// 8215: the camera's Wi-Fi (re)started, as after a role switch.
     case wiFiStarted
@@ -9,7 +9,7 @@ enum LunaStationEvent: Equatable, Sendable {
     case result(LunaStationJoinResult)
 }
 
-/// Station notifications in arrival order. The Bluetooth receiver posts; one join waits.
+/// Station notifications in arrival order. Each link has its own queue and at most one waiting join.
 @MainActor
 final class LunaStationEvents {
     private var queued: [LunaStationEvent] = []
@@ -26,15 +26,24 @@ final class LunaStationEvents {
         if queued.count > 16 { queued.removeFirst() }
     }
 
-    func clear() { queued.removeAll() }
+    func clear() {
+        queued.removeAll()
+        if let waiter { release(waiter.id) }
+    }
 
     /// The next event, or nil once `limit` passes on `clock` or the waiting task is cancelled.
     func next(within limit: Duration, on clock: HostClock) async -> LunaStationEvent? {
+        guard !Task.isCancelled, limit > .zero else { return nil }
         if !queued.isEmpty { return queued.removeFirst() }
+        if let waiter { release(waiter.id) }
         nextWaiter += 1
         let id = nextWaiter
+        let deadline = clock.now() + limit
         let timer = Task { @MainActor [weak self] in
-            do { try await clock.sleep(limit) } catch { return }
+            let remaining = deadline - clock.now()
+            if remaining > .zero {
+                do { try await clock.sleep(remaining) } catch { return }
+            }
             self?.release(id)
         }
         defer { timer.cancel() }
@@ -105,12 +114,14 @@ struct LunaStationJoin {
                 try await send(
                     LunaProtocol.stationJoinRequest(ssid: network.ssid, password: network.password))
             } catch LunaProtocolError.cameraBusySwitchingWiFi {
+                try checkCurrent()
                 guard busy < Self.busyLimit else { throw Self.busyFailure(network) }
                 busy += 1
                 try await waitForWiFiStart()
                 try await clock.sleep(timing.settle)
                 continue
             }
+            try checkCurrent()
             guard let result = try await result(for: network) else {
                 if !retried {
                     retried = true

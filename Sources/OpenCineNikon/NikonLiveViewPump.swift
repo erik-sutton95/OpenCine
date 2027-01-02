@@ -59,6 +59,10 @@ public final class NikonLiveViewPump {
         public let bodyBusy: Bool
     }
 
+    /// These modes have maintenance ticks but no newly presented pictures.
+    private(set) var maintainingPreview = false
+    private static let maintenanceTick = Duration.milliseconds(250)
+
     private let link: any NikonMonitorLink
     private let now: @MainActor () -> Date
     private let sleep: @MainActor (Duration) async -> Void
@@ -87,7 +91,8 @@ public final class NikonLiveViewPump {
         resetCadence: @MainActor () -> Void = {},
         health: @MainActor (Health) -> Void = { _ in }
     ) async -> Outcome {
-        if demand().mode == .controlOnly {
+        maintainingPreview = demand().mode == .controlOnly
+        if maintainingPreview {
             return await runControlOnly(
                 demand: demand, isCurrent: isCurrent, consume: consume,
                 safePoint: safePoint, applied: applied)
@@ -121,6 +126,7 @@ public final class NikonLiveViewPump {
             self.pending = fetch(deadline: steadyDeadline)
             while current(isCurrent) {
                 let requested = demand()
+                maintainingPreview = requested.mode == .covered || requested.mode == .headerOnly
                 if requested.mode == .covered {
                     wasCovered = true
                     await drain()
@@ -132,7 +138,8 @@ public final class NikonLiveViewPump {
                     if !suspended { _ = try? await link.liveViewFrame(deadline: .seconds(2)) }
                     guard current(isCurrent) else { return .cancelled }
                     await safePoint(frameCounter, true)
-                    await sleep(.milliseconds(250))
+                    guard current(isCurrent) else { return .cancelled }
+                    await sleep(Self.maintenanceTick)
                     continue
                 }
                 coveredSince = nil
@@ -183,7 +190,8 @@ public final class NikonLiveViewPump {
                         Health(
                             lastGoodFrameAt: watchdog.lastGoodFrameAt, badFrames: 0, bodyBusy: false
                         ))
-                    await sleep(.milliseconds(250))
+                    guard current(isCurrent) else { return .cancelled }
+                    await sleep(Self.maintenanceTick)
                     continue
                 }
                 let accepted = await consume(
@@ -266,6 +274,7 @@ public final class NikonLiveViewPump {
             }
             guard current(isCurrent) else { return .cancelled }
             await safePoint(count, false)
+            guard current(isCurrent) else { break }
             await sleep(.milliseconds(40))
         }
         await drain()

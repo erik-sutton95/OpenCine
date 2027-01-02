@@ -4,6 +4,12 @@ import Security
 public struct LunaStoredWiFi: Codable, Sendable {
     public let ssid: String
     public let password: String
+    /// Absent on legacy entries. They can still supply a QR code but must bootstrap over BLE.
+    var serial: String?
+    var verifiedSerial: String? {
+        guard let serial, !serial.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return serial
+    }
 }
 
 /// Keychain records for one integration instance, under the app-supplied service name.
