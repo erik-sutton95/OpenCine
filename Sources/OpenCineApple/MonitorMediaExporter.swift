@@ -193,9 +193,9 @@
         private static func rewrap(
             sourceURL: URL, outputURL: URL, format: Format, progress: @escaping @Sendable (Double) -> Void
         ) async throws {
+            let asset = try await MonitorMovieFile.openAsset(sourceURL)
             guard
-                let session = AVAssetExportSession(
-                    asset: AVURLAsset(url: sourceURL), presetName: AVAssetExportPresetPassthrough)
+                let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough)
             else { throw ExportError.cannotRewrap(format.label) }
             progress(0.05)
             do {

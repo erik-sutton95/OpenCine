@@ -42,24 +42,21 @@
             func report(_ level: Diagnostic.Level, _ message: String) {
                 diagnostics(Diagnostic(level: level, message: message))
             }
-            // Precise timing is required for cross-asset track inserts (AVFoundation -11838 / -11880).
-            let source = AVURLAsset(
-                url: sourceURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
             do {
                 if MonitorMovieFile.mediaDataExtendsPastEndOfFile(at: sourceURL) {
                     report(.information, "timecode embed skipped: source mdat is truncated")
                     return
                 }
+                // Precise timing is required for cross-asset track inserts (AVFoundation -11838 / -11880).
+                let source = try await MonitorMovieFile.openAsset(sourceURL, preciseTiming: true)
                 guard let sourceTrack = try await source.loadTracks(withMediaType: .timecode).first
                 else {
                     report(.information, "timecode embed skipped: source has no tmcd track")
                     return
                 }
                 let sourceRange = try await sourceTrack.load(.timeRange)
-                let destDuration = try await AVURLAsset(
-                    url: outputURL,
-                    options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]
-                ).load(.duration)
+                let destination = try await MonitorMovieFile.openAsset(outputURL, preciseTiming: true)
+                let destDuration = try await destination.load(.duration)
                 let timeRange: CMTimeRange
                 if destDuration.isNumeric, destDuration < sourceRange.duration {
                     timeRange = CMTimeRange(start: sourceRange.start, duration: destDuration)
@@ -72,7 +69,7 @@
                 let stagedURL = stage.url
                 try FileManager.default.copyItem(at: outputURL, to: stagedURL)
 
-                let movie = AVMutableMovie(url: stagedURL, options: nil)
+                let movie = try await MonitorMovieFile.openMutableMovie(stagedURL)
                 movie.defaultMediaDataStorage = AVMediaDataStorage(url: stagedURL, options: nil)
                 guard
                     let timecodeTrack = movie.addMutableTrack(
@@ -89,7 +86,8 @@
                 try movie.writeHeader(
                     to: stagedURL, fileType: fileType, options: .addMovieHeaderToDestination)
                 try await MonitorMovieFile.validate(stagedURL, matching: outputURL)
-                guard try await !AVURLAsset(url: stagedURL).loadTracks(withMediaType: .timecode).isEmpty
+                let staged = try await MonitorMovieFile.openAsset(stagedURL)
+                guard try await !staged.loadTracks(withMediaType: .timecode).isEmpty
                 else {
                     report(.error, "timecode embed produced no timecode track")
                     return

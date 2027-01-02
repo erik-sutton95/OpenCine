@@ -179,13 +179,15 @@
                     kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
                 ])
             writer.add(video)
-            let sound = AVAssetWriterInput(
-                mediaType: .audio,
-                outputSettings: [
-                    AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
-                    AVEncoderBitRateKey: 192_000,
-                ])
-            if audio { writer.add(sound) }
+            let sound: AVAssetWriterInput? = if audio {
+                try await MonitorMovieFile.addAudioInput(
+                    to: writer, settings: [
+                        AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
+                        AVEncoderBitRateKey: 192_000,
+                    ])
+            } else {
+                nil
+            }
             try #require(writer.startWriting())
             writer.startSession(atSourceTime: .zero)
             for frame in 0..<12 {
@@ -196,7 +198,7 @@
                         withPresentationTime: CMTime(value: CMTimeValue(frame * 1001), timescale: 24000)))
             }
             video.markAsFinished()
-            if audio {
+            if let sound {
                 try await ready(sound, writer)
                 try #require(sound.append(try tone(samples: 24_024)))
                 sound.markAsFinished()

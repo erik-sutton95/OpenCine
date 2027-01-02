@@ -88,6 +88,32 @@
                 .appendingPathComponent("Fixtures/movie-timecode.mp4")
         }
 
+        // Concurrent validations exercise compressed sample reads. Running this
+        // test in a fresh process also exercises AVFoundation's first movie open.
+        @Test func concurrentPassthroughExportsKeepEachMovieAndItsMetadata() async throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let source = completeMovie
+            let original = try Data(contentsOf: source)
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                for index in 0..<20 {
+                    group.addTask {
+                        let destination = directory.appendingPathComponent("\(index).mp4")
+                        let result = try await MonitorReaderWriterMediaExporter.export(
+                            sourceURL: source, outputURL: destination, format: .mp4, metadata: index
+                        ) { _ in }
+                        #expect(result.videoURL == destination)
+                        #expect(try Data(contentsOf: destination) == original)
+                        let sidecar = try #require(result.metadataURL)
+                        #expect(sidecar == directory.appendingPathComponent("\(index).meta.json"))
+                        #expect(try JSONDecoder().decode(Int.self, from: Data(contentsOf: sidecar)) == index)
+                    }
+                }
+                try await group.waitForAll()
+            }
+        }
+
         @Test func createOnlyExportCollisionPreservesTheExistingMovieAndSidecar() async throws {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

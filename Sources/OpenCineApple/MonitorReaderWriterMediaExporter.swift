@@ -170,9 +170,7 @@
                 progress: @escaping @Sendable (Double) -> Void
             ) async throws -> Bool {
                 do {
-                    let source = AVURLAsset(
-                        url: sourceURL,
-                        options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+                    let source = try await MonitorMovieFile.openAsset(sourceURL, preciseTiming: true)
                     guard
                         let session = AVAssetExportSession(
                             asset: try await audioVisualExportAsset(from: source),
@@ -180,7 +178,7 @@
                     else { return false }
                     session.metadata = try await source.load(.metadata)
                     try await MonitorMediaExporter.run(session, to: outputURL, as: format.avFileType, progress: progress)
-                    let made = AVURLAsset(url: outputURL)
+                    let made = try await MonitorMovieFile.openAsset(outputURL)
                     for type in [AVMediaType.video, .audio] {
                         let kept = try await made.loadTracks(withMediaType: type).count
                         guard try await source.loadTracks(withMediaType: type).count == kept else {
@@ -348,8 +346,7 @@
                 cube: CubeLUT?,
                 progress: @escaping @Sendable (Double) -> Void
             ) async throws {
-                let asset = AVURLAsset(
-                    url: sourceURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+                let asset = try await MonitorMovieFile.openAsset(sourceURL, preciseTiming: true)
                 guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first
                 else {
                     throw ExportError.sessionSetupFailed
@@ -413,12 +410,8 @@
 
                 var audioInput: AVAssetWriterInput?
                 if audioOutput != nil, let audioTrack {
-                    let input = AVAssetWriterInput(
-                        mediaType: .audio, outputSettings: await audioAACSettings(for: audioTrack))
-                    input.expectsMediaDataInRealTime = false
-                    guard writer.canAdd(input) else { throw ExportError.sessionSetupFailed }
-                    writer.add(input)
-                    audioInput = input
+                    audioInput = try await MonitorMovieFile.addAudioInput(
+                        to: writer, settings: await audioAACSettings(for: audioTrack))
                 }
 
                 guard writer.startWriting() else {
@@ -499,7 +492,7 @@
                 ]
             }
 
-            private func audioAACSettings(for track: AVAssetTrack) async -> [String: Any] {
+            private func audioAACSettings(for track: AVAssetTrack) async -> [String: any Sendable] {
                 var sampleRate = 48_000.0
                 var channels = 2
                 if let format = try? await track.load(.formatDescriptions).first,
