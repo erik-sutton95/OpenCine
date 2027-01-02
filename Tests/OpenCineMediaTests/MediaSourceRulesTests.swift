@@ -1,8 +1,7 @@
 import Foundation
 import Testing
 
-/// MEDIA-01 gate: shared media math imports only Foundation and OpenCineCore (it also builds for
-/// Android; LiveFrameTap's Apple imports are gated),
+/// MEDIA-01 gate: shared media math imports only Foundation and OpenCineCore,
 /// takes no camera raw mode, and holds no mutable global preference or calibration. Ceilings,
 /// look curves and readings arrive as parameters from the integration that owns them.
 @Suite struct MediaSourceRulesTests {
@@ -16,12 +15,17 @@ import Testing
         #expect(!files.isEmpty)
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
-            // LiveFrameTap is the one Apple-only helper; its imports sit behind
-            // `#if canImport(CoreVideo)` so Android builds skip it.
-            let allowed: Set<String> =
-                file.lastPathComponent == "LiveFrameTap.swift"
-                ? ["import Foundation", "import CoreVideo", "import CoreGraphics", "@preconcurrency import CoreImage"]
-                : ["import Foundation", "import OpenCineCore"]
+            let allowed: Set<String>
+            switch file.lastPathComponent {
+            case "LiveFrameTap.swift":
+                // Apple-only imports are gated by canImport(CoreVideo).
+                allowed = ["import Foundation", "import CoreVideo", "import CoreGraphics", "@preconcurrency import CoreImage"]
+            case "StagedMediaFile.swift":
+                // Only file staging needs the platform's POSIX overlay.
+                allowed = ["import Foundation", "import Android", "import Glibc", "import Darwin"]
+            default:
+                allowed = ["import Foundation", "import OpenCineCore"]
+            }
             for raw in text.split(separator: "\n") {
                 let line = raw.trimmingCharacters(in: .whitespaces)
                 guard line.hasPrefix("import ") || line.hasPrefix("@preconcurrency import ") else { continue }
