@@ -3188,6 +3188,156 @@ public final class com/opencapture/opencine/motion/GimbalWaypointSlot : java/lan
 	public static fun values ()[Lcom/opencapture/opencine/motion/GimbalWaypointSlot;
 }
 
+public final class com/opencapture/opencine/motion/HeadTrack {
+	public static final field INSTANCE Lcom/opencapture/opencine/motion/HeadTrack;
+	public static final field calibrateStillRadPerSec D
+	public final fun bodyLookRightDeg (DD)D
+	public final fun bodyLookUpDeg (DD)D
+	public final fun gyroMagnitude (DDD)D
+	public static synthetic fun gyroMagnitude$default (Lcom/opencapture/opencine/motion/HeadTrack;DDDILjava/lang/Object;)D
+	public final fun look (Lcom/opencapture/opencine/motion/HeadTrack$Quat;Lcom/opencapture/opencine/motion/HeadTrack$Quat;)Lcom/opencapture/opencine/motion/HeadTrack$Look;
+	public final fun pitchDialDeg (D)D
+	public final fun radToDeg (D)D
+	public final fun reference (Ljava/util/List;DD)Lcom/opencapture/opencine/motion/HeadTrack$Reference;
+	public final fun unwrap (DD)D
+	public final fun wrapDeg (D)D
+	public final fun yawDialDeg (D)D
+}
+
+public final class com/opencapture/opencine/motion/HeadTrack$CenterResult : java/lang/Enum {
+	public static final field CENTERED Lcom/opencapture/opencine/motion/HeadTrack$CenterResult;
+	public static final field WAITING_FOR_GIMBAL Lcom/opencapture/opencine/motion/HeadTrack$CenterResult;
+	public static final field WAITING_FOR_STILL Lcom/opencapture/opencine/motion/HeadTrack$CenterResult;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getOk ()Z
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/motion/HeadTrack$CenterResult;
+	public static fun values ()[Lcom/opencapture/opencine/motion/HeadTrack$CenterResult;
+}
+
+public final class com/opencapture/opencine/motion/HeadTrack$Look {
+	public fun <init> (DD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun copy (DD)Lcom/opencapture/opencine/motion/HeadTrack$Look;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/motion/HeadTrack$Look;DDILjava/lang/Object;)Lcom/opencapture/opencine/motion/HeadTrack$Look;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRight ()D
+	public final fun getUp ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/motion/HeadTrack$Quat {
+	public static final field Companion Lcom/opencapture/opencine/motion/HeadTrack$Quat$Companion;
+	public fun <init> (DDDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun copy (DDDD)Lcom/opencapture/opencine/motion/HeadTrack$Quat;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/motion/HeadTrack$Quat;DDDDILjava/lang/Object;)Lcom/opencapture/opencine/motion/HeadTrack$Quat;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConjugate ()Lcom/opencapture/opencine/motion/HeadTrack$Quat;
+	public final fun getW ()D
+	public final fun getX ()D
+	public final fun getY ()D
+	public final fun getZ ()D
+	public fun hashCode ()I
+	public final fun multiply (Lcom/opencapture/opencine/motion/HeadTrack$Quat;)Lcom/opencapture/opencine/motion/HeadTrack$Quat;
+	public final fun rotate (DDD)Lkotlin/Triple;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/motion/HeadTrack$Quat$Companion {
+	public final fun axisAngle (DDDD)Lcom/opencapture/opencine/motion/HeadTrack$Quat;
+	public final fun fromEulerVector (DDD)Lcom/opencapture/opencine/motion/HeadTrack$Quat;
+	public final fun getIdentity ()Lcom/opencapture/opencine/motion/HeadTrack$Quat;
+	public final fun look (Lcom/opencapture/opencine/motion/HeadTrack$Quat;Lcom/opencapture/opencine/motion/HeadTrack$Quat;)Lcom/opencapture/opencine/motion/HeadTrack$Look;
+}
+
+public final class com/opencapture/opencine/motion/HeadTrack$Reference {
+	public fun <init> (DDDDDD)V
+	public synthetic fun <init> (DDDDDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun component5 ()D
+	public final fun component6 ()D
+	public final fun copy (DDDDDD)Lcom/opencapture/opencine/motion/HeadTrack$Reference;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/motion/HeadTrack$Reference;DDDDDDILjava/lang/Object;)Lcom/opencapture/opencine/motion/HeadTrack$Reference;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPitch ()D
+	public final fun getPitchAccel ()D
+	public final fun getPitchRate ()D
+	public final fun getYaw ()D
+	public final fun getYawAccel ()D
+	public final fun getYawRate ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/motion/HeadTrack$Sample {
+	public fun <init> (DDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (DDD)Lcom/opencapture/opencine/motion/HeadTrack$Sample;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/motion/HeadTrack$Sample;DDDILjava/lang/Object;)Lcom/opencapture/opencine/motion/HeadTrack$Sample;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPitch ()D
+	public final fun getT ()D
+	public final fun getYaw ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/motion/HeadTrackNative {
+	public static final field Companion Lcom/opencapture/opencine/motion/HeadTrackNative$Companion;
+	public static final field commandDuration D
+	public static final field maxHeadSampleAge D
+	public static final field maxTargetDistance D
+	public fun <init> (Lcom/opencapture/opencine/motion/MotionBounds;)V
+	public final fun center (Lcom/opencapture/opencine/motion/GimbalWaypoint;DDD)Lcom/opencapture/opencine/motion/HeadTrack$CenterResult;
+	public static synthetic fun center$default (Lcom/opencapture/opencine/motion/HeadTrackNative;Lcom/opencapture/opencine/motion/GimbalWaypoint;DDDILjava/lang/Object;)Lcom/opencapture/opencine/motion/HeadTrack$CenterResult;
+	public final fun getBounds ()Lcom/opencapture/opencine/motion/MotionBounds;
+	public final fun getLastTarget ()Lcom/opencapture/opencine/motion/GimbalWaypoint;
+	public final fun getOrigin ()Lcom/opencapture/opencine/motion/GimbalWaypoint;
+	public final fun isCentered ()Z
+	public final fun reset ()V
+	public final fun target (DD)Lcom/opencapture/opencine/motion/GimbalWaypoint;
+}
+
+public final class com/opencapture/opencine/motion/HeadTrackNative$Companion {
+	public final fun admits (Lcom/opencapture/opencine/motion/GimbalWaypoint;Lcom/opencapture/opencine/motion/GimbalWaypoint;)Z
+	public final fun headSampleIsFresh (Ljava/lang/Double;D)Z
+}
+
+public final class com/opencapture/opencine/motion/HeadTrackNativeKt {
+	public static final fun project (Lcom/opencapture/opencine/motion/MotionBounds;DDDD)Lkotlin/Pair;
+}
+
+public final class com/opencapture/opencine/motion/HeadTrackNativeSampleGate {
+	public fun <init> ()V
+	public final fun accepts (JDD)Z
+	public final fun begin ()J
+	public final fun invalidate ()V
+	public final fun isCurrent (J)Z
+}
+
+public final class com/opencapture/opencine/motion/HeadTrackStop {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/opencapture/opencine/motion/HeadTrackStop;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/motion/HeadTrackStop;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/opencapture/opencine/motion/HeadTrackStop;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNote ()Ljava/lang/String;
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/opencapture/opencine/motion/LevelMode {
 }
 

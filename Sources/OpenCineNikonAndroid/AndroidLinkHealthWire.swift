@@ -85,6 +85,7 @@ public enum AndroidLinkHealthWire {
     private final class SignalBarsStorage: @unchecked Sendable {
         let lock = NSLock()
         var signalBars = LinkSignalBars()
+        var previewRate = NikonPreviewRate()
     }
 
     private static let storage = SignalBarsStorage()
@@ -113,21 +114,30 @@ public enum AndroidLinkHealthWire {
         liveViewStreamHealth: AndroidLiveViewStreamHealth? = nil
     ) -> AndroidLinkHealthSnapshot? {
         guard let phase = AndroidCameraLinkPhaseWire(rawValue: phaseRaw) else { return nil }
+        storage.lock.lock()
+        defer { storage.lock.unlock() }
+        if resetSignalBars { storage.signalBars = LinkSignalBars() }
+        if resetSignalBars || liveViewStreamHealth == nil { storage.previewRate = NikonPreviewRate() }
+        // Older shells pass the movie format as a target. While the native pump owns
+        // delivery, learn from its frames instead. Re-scoring a held frame cannot
+        // advance the sample clock.
+        let previewTarget = liveViewStreamHealth.map { stream in
+            storage.previewRate.observe(
+                phase == .streaming ? liveViewFPS : nil,
+                at: stream.lastGoodFrameAt.timeIntervalSinceReferenceDate)
+        }
         let health = CameraLinkHealthScorer.score(
             CameraLinkHealthInputs(
                 phase: phase.corePhase,
                 ptpRoundTripMilliseconds: roundTripMilliseconds,
                 liveViewFPS: liveViewFPS,
-                targetLiveViewFPS: targetLiveViewFPS,
+                targetLiveViewFPS: previewTarget ?? targetLiveViewFPS,
                 secondsSinceLastGoodFrame: liveViewStreamHealth?.secondsSinceLastGoodFrame()
                     ?? secondsSinceLastGoodFrame,
                 consecutiveBadFrames: liveViewStreamHealth?.consecutiveBadFrames
                     ?? consecutiveBadFrames,
                 recentCommandFailures: recentCommandFailures,
                 isRecoveringStream: isRecoveringStream))
-        storage.lock.lock()
-        defer { storage.lock.unlock() }
-        if resetSignalBars { storage.signalBars = LinkSignalBars() }
         let filteredBars = storage.signalBars.update(score: health.linkHealthScore)
         // USB frame timing is still included in the score and detail, but it
         // is not radio strength. Mirror iOS's full-bar presentation for an

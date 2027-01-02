@@ -19,7 +19,13 @@ class LunaCredentialIORuleTest {
         }
         assertTrue(calls.isNotEmpty(), "LunaBackend no longer reads saved credentials")
         for ((index, line) in calls) {
-            assertTrue("withCredentialIO" in line, "LunaBackend.kt:${index + 1} calls the credential store on its caller's thread: ${line.trim()}")
+            // A multi-line transaction also covers the serial stored beside the password.
+            val indent = line.takeWhile { it.isWhitespace() }.length
+            val enclosing = source.take(index).lastOrNull {
+                it.isNotBlank() && it.takeWhile { c -> c.isWhitespace() }.length < indent
+            }
+            val inTransaction = enclosing?.let { "withCredentialIO(" in it && it.endsWith("{") } == true
+            assertTrue(inTransaction || "withCredentialIO(" in line, "LunaBackend.kt:${index + 1} calls the credential store on its caller's thread: ${line.trim()}")
         }
     }
 }

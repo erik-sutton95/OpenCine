@@ -352,16 +352,16 @@ let package = Package(
             dependencies: ["OpenCineStreamingAndroid", "OpenCineStreaming", "OpenCineCore"]),
 
         // MARK: Insta360
-        // Luna wire protocol (Foundation and portable Media) and the Apple I/O adapter with its KCP C code.
+        // Luna wire protocol (Foundation and portable Media) and the Apple I/O adapter.
         // OpenCineMedia: the Luna preview clip calibration over the portable scope ceiling.
         .target(name: "Insta360Protocol", dependencies: ["OpenCineMedia"]),
         .testTarget(name: "Insta360ProtocolTests", dependencies: ["Insta360Protocol", "OpenCineMedia"]),
-        // ikcp (MIT, LICENSE) plus two thin C shims. Public API: include/.
+        // Standalone developer target only. No library product links the KCP or address shims.
         .target(name: "CKcp", exclude: ["LICENSE"]),
         .target(
             name: "Insta360Apple",
             dependencies: [
-                "Insta360Protocol", "CKcp", "OpenCineCore", "OpenCineMotion", "OpenCineMedia",
+                "Insta360Protocol", "OpenCineCore", "OpenCineMotion", "OpenCineMedia",
                 "OpenCineCameraVocabulary",
             ]
         ),

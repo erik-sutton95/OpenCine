@@ -4,6 +4,19 @@ import Testing
 @testable import OpenCineNikonAndroid
 
 struct AndroidLinkHealthWireTests {
+    @Test("The preview has the same health across movie formats", arguments: [30.0, 60, 120])
+    func previewHealthIsIndependentOfRecordingFPS(recordingFPS: Double) throws {
+        let health = try #require(
+            AndroidLinkHealthWire.snapshot(
+                phaseRaw: AndroidCameraLinkPhaseWire.streaming.rawValue,
+                roundTripMilliseconds: 120, liveViewFPS: 24, targetLiveViewFPS: recordingFPS,
+                secondsSinceLastGoodFrame: nil, consecutiveBadFrames: 0, recentCommandFailures: 0,
+                isRecoveringStream: false, isUSBTransport: false, resetSignalBars: true,
+                liveViewStreamHealth: .init(lastGoodFrameAt: .distantFuture, consecutiveBadFrames: 0)))
+        #expect(health.score == 81)
+        #expect(health.detailCaption.contains("24.0 / 30 FPS"))
+    }
+
     @Test("Android link observations retain Swift scoring, details, and bar reset")
     func scoresAndResetsSignalBars() throws {
         let healthy = try #require(

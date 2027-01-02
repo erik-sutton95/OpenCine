@@ -8,7 +8,7 @@ import Testing
 /// Shared Multiview (Plan 6): the Nikon Add list, its scanner and the member link the shared
 /// coordinator drives. Scripted bodies and a manual clock; physical Nikon behavior is untested.
 /// Kotlin mirror: `NikonMultiviewLinkTest`, same method names.
-@Suite struct NikonMultiviewLinkTests {
+@Suite(.timeLimit(.minutes(1))) struct NikonMultiviewLinkTests {
     struct Down: Error {}
 
     // MARK: Add list and scanner
@@ -65,7 +65,7 @@ import Testing
                 ]
             },
             excludedHosts: { ["192.168.1.23"] }, sleep: clock.clock.sleep)
-        #expect(await scanner.waitUntilReady())
+        try #require(await scanner.waitUntilReady())
         let found = Recorder<String>()
         let scan = Task { await scanner.scan { found.append($0.host) } }
         try await clock.waitForSleeps(1)
@@ -103,7 +103,20 @@ import Testing
             get { lock.withLock { _startFails } }
             set { lock.withLock { _startFails = newValue } }
         }
-        private func note(_ line: String) { lock.withLock { _log.append(line) } }
+        private let operations = AsyncStream<String>.makeStream()
+        private func note(_ line: String) {
+            lock.withLock { _log.append(line) }
+            operations.continuation.yield(line)
+        }
+
+        func waitFor(_ operation: String, count: Int = 1) async throws {
+            var remaining = count
+            for await line in operations.stream where line == operation {
+                remaining -= 1
+                if remaining == 0 { return }
+            }
+            throw CancellationError()
+        }
 
         /// The next frame the body sends.
         func frame(recording: Bool = false) {
@@ -135,6 +148,7 @@ import Testing
             let result = await withTaskCancellationHandler {
                 await withCheckedContinuation { (continuation: CheckedContinuation<Result<PTPLiveViewFrame, Error>, Never>) in
                     let ready = lock.withLock { () -> Result<PTPLiveViewFrame, Error>? in
+                        if Task.isCancelled { return .failure(CancellationError()) }
                         if !pending.isEmpty { return pending.removeFirst() }
                         waiter = continuation
                         return nil
@@ -183,6 +197,14 @@ import Testing
         var dialErrors: [String: Error] = [:]
         var connects: [String] = []
         var connectGate: FakeGate?
+        let dialEntered = FakeGate()
+        private let changes = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+
+        func waitForUpdate(_ condition: () -> Bool) async throws {
+            if condition() { return }
+            for await _ in changes.stream where condition() { return }
+            throw CancellationError()
+        }
         var statuses: [MultiviewLinkStatus] = []
         var frames = 0
         private(set) lazy var opener = NikonMemberOpener<Body>(
@@ -196,7 +218,10 @@ import Testing
 
         private func connect(_ host: String) async throws -> Body {
             connects.append(host)
-            if let connectGate { await connectGate.wait() }
+            if let connectGate {
+                dialEntered.open()
+                await connectGate.wait()
+            }
             if let error = dialErrors[host] { throw error }
             guard let body = bodies[host] else { throw Down() }
             return body
@@ -207,8 +232,14 @@ import Testing
                 opener: opener, conversion: { $0 == .nLog ? "N-Log look" : nil },
                 isCameraRefusal: { _ in false }, clock: clock.clock, framePace: { .zero },
                 pollInterval: .seconds(5))
-            link.onStatus = { [weak self] in self?.statuses.append($0) }
-            link.onFrame = { [weak self] _ in self?.frames += 1 }
+            link.onStatus = { [weak self] status in
+                self?.statuses.append(status)
+                self?.changes.continuation.yield()
+            }
+            link.onFrame = { [weak self] _ in
+                self?.frames += 1
+                self?.changes.continuation.yield()
+            }
             return link
         }
 
@@ -220,7 +251,7 @@ import Testing
             _ = try await link.open(camera, at: "192.168.1.20", expecting: nil, on: Self.network)
             try await link.startPreview(camera)
             body.frame()
-            await until { link.pictureHealth == .live }
+            try await waitForUpdate { link.pictureHealth == .live }
             return link
         }
 
@@ -233,7 +264,7 @@ import Testing
                     clock.advance(by: .milliseconds(250))
                 }
             }
-            await until { link.pictureHealth == .stalled }
+            try await waitForUpdate { link.pictureHealth == .stalled }
         }
 
         static let network = StationNetwork(ssid: "", password: "", hotspot: false)
@@ -310,11 +341,12 @@ import Testing
         #expect(link.recordReport?.recording == false)
         #expect(link.timecode == Timecode(on: true, hour: 1, minute: 2, second: 3, frame: 4))
         body.frame()
-        await until { link.recordingTone != nil }
+        try await rig.waitForUpdate { rig.frames == 2 }
+        #expect(link.recordingTone != nil)
         #expect(link.autoLUT == MultiviewAutoLUT(colorMode: "N-Log", conversion: "N-Log look"))
         #expect(link.reported.batteryPercent == 80)
         body.frame(recording: true)
-        await until { link.recordReport?.recording == true }
+        try await rig.waitForUpdate { link.recordReport?.recording == true }
         #expect(link.snapshot.recording.value == .recording)
         link.close()
     }
@@ -324,12 +356,12 @@ import Testing
         let body = Body(serial: "3001")
         let link = try await rig.live(body)
         body.frame()
-        await until { rig.frames == 2 }
+        try await rig.waitForUpdate { rig.frames == 2 }
         let receipt = (link.session as? NikonCameraSession)?.request(.startRecording)
         #expect(receipt?.isFinished == false)
         #expect(!body.log.contains("record start"), "the pump is waiting for a frame, not at its safe point")
         body.frame()
-        await until { body.log.contains("record start") }
+        try await body.waitFor("record start")
         link.close()
     }
 
@@ -349,7 +381,7 @@ import Testing
         #expect(body.log.filter { $0 == "startLiveView" }.count == 2)
         #expect(rig.connects.count == 1, "restarted in place: no Init")
         body.frame()
-        await until { link.pictureHealth == .live }
+        try await rig.waitForUpdate { link.pictureHealth == .live }
         guard case .healthy = link.repair(budget.context) else {
             Issue.record("a picture ends the episode")
             return
@@ -372,7 +404,7 @@ import Testing
         #expect(link.pictureHealth != .live, "a restart is not a picture")
         let before = rig.statuses.count
         try await rig.stall(link, body)
-        await until { rig.statuses.count > before && rig.statuses.last == .reconnecting }
+        try await rig.waitForUpdate { rig.statuses.count > before && rig.statuses.last == .reconnecting }
         #expect(link.recordReport?.receivedAt == recordedAt, "no fresh record state without a frame")
         guard case .handled = link.repair(budget.context) else {
             Issue.record("the ladder waits out the settle")
@@ -390,7 +422,7 @@ import Testing
         #expect(rig.connects.count == 2, "a reopen is a new Init")
         #expect(budget.asked == 2)
         body.frame()
-        await until { link.pictureHealth == .live }
+        try await rig.waitForUpdate { link.pictureHealth == .live }
         link.close()
     }
 
@@ -399,7 +431,7 @@ import Testing
         let body = Body(serial: "3001")
         let link = try await rig.live(body)
         body.lose()
-        await until { link.pictureHealth == .stalled }
+        try await rig.waitForUpdate { link.pictureHealth == .stalled }
         #expect(rig.statuses.last == .reconnecting)
         await link.awaitClosed()
         #expect(body.log.contains("shutdown"))
@@ -419,7 +451,7 @@ import Testing
         #expect(budget.asked == 1, "both of the budget's attempts stay for reopens")
         #expect(body.log.filter { $0 == "startLiveView" }.count == 2)
         body.frame()
-        await until { link.pictureHealth == .live }
+        try await rig.waitForUpdate { link.pictureHealth == .live }
         link.close()
     }
 
@@ -444,12 +476,12 @@ import Testing
             return
         }
         let reopening = Task { await work() }
-        await until { rig.connects.count == 2 }
         #expect(await reopening.value == .done)
+        #expect(rig.connects.count == 2)
         #expect(link.session.id != first, "a reopened link is a new session")
         #expect(link.host == "192.168.1.20")
         body.frame()
-        await until { link.pictureHealth == .live }
+        try await rig.waitForUpdate { link.pictureHealth == .live }
 
         rig.bodies["192.168.1.20"] = Body(serial: "4002")
         _ = link.lend()
@@ -499,7 +531,7 @@ import Testing
         _ = link.lend()
         link.reclaim(nil)
         await link.awaitClosed()
-        #expect(body.log.contains("shutdown"))
+        try #require(body.log.contains("shutdown"))
         rig.clock.advance(by: .milliseconds(1_200))
         let gate = FakeGate()
         rig.connectGate = gate
@@ -508,7 +540,7 @@ import Testing
             return
         }
         let repair = Task { await work() }
-        await until { gate.waiting == 1 }
+        await rig.dialEntered.wait()
         repair.cancel()  // the coordinator's repair deadline gave up on it
         gate.open()
         _ = await repair.value
@@ -522,7 +554,7 @@ import Testing
         let link = try await rig.live(body)
         link.close()
         #expect(link.recordReport == nil)
-        await until { body.log.contains("shutdown") }
+        await link.awaitClosed()
         #expect(!body.log.contains { $0.hasPrefix("record") }, "closing never stops a recording")
         #expect(body.log.suffix(2) == ["stopLiveView", "shutdown"])
         let camera = NikonMultiviewCamera(host: "192.168.1.20", name: "ZR")
@@ -544,16 +576,16 @@ import Testing
         #expect(link.lend() == nil, "one loan at a time")
         #expect(verdict(link.repair(Budget(2).context)) == "healthy", "Live View owns the link meanwhile")
         link.reclaim(body)
-        await until { body.log.filter { $0 == "startLiveView" }.count == 2 }
+        try await body.waitFor("startLiveView", count: 2)
         #expect(link.session.id == first, "the same session comes back")
         body.frame()
-        await until { rig.frames == 2 }
+        try await rig.waitForUpdate { rig.frames == 2 }
 
         let replacement = Body(serial: "3001")
         _ = link.lend()
         link.reclaim(replacement)
         #expect(link.session.id != first, "a replacement from Live View is a new session")
-        await until { replacement.log.contains("startLiveView") }
+        try await replacement.waitFor("startLiveView")
         link.close()
     }
 }
@@ -575,14 +607,4 @@ private func verdict(_ step: MultiviewRepairStep) -> String {
     case .repair: "repair"
     case .waitForOperator(let message): message
     }
-}
-
-@MainActor private func until(
-    _ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation
-) async {
-    for _ in 0..<20_000 {
-        if condition() { return }
-        await Task.yield()
-    }
-    Issue.record("condition never held", sourceLocation: sourceLocation)
 }

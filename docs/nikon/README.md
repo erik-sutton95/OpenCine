@@ -12,7 +12,11 @@ OpenZCine `Sources/OpenZCineCore` without behavior change (plan work package VEN
   camera paths, connect progress and diagnostics, saved camera records and
   path groups, per-setup stream settings (`LiveViewStreamPreset`, `LiveViewQualityBias`), session
   recovery, reconnect backoff, throughput, poll pacing and watchdog. Link health scoring and signal
-  bars are shared in `OpenCineMedia`.
+  bars are shared in `OpenCineMedia`. Use `NikonMonitorRuntime.linkHealthTargetFPS(measuredFPS:)`
+  with the presented preview readout. Android applies the same rule to the active native pump.
+  A new stream starts at 30 fps and learns its highest sustained rate from consecutive one-second
+  readouts. Movie recording format is independent. The Apple connection log separates queue
+  delay from response time. Only response time feeds poll pacing and link health.
 - `NikonCameraSession`: OpenCineCore's `CameraSession` for ISO, white balance and record over a
   `NikonControlDriver` the app's control service implements (OpenZCine: `NativeAppModel`).
   Settings need no picture; record keeps its live-view preflight.

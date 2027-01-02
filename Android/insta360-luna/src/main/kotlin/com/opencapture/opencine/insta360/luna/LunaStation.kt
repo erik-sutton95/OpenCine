@@ -79,7 +79,10 @@ object LunaStationWire {
      * the network it is on again restarts that time. It answers 200 and 8232 joined, and stays, with
      * no gap in live view (2026-11-22, 45 s apart). Firmware 1.1.15 stayed without it.
      */
-    fun keepAlive(ssid: String, password: String): ByteArray = info(ssid, password)
+    fun keepAlive(ssid: String, password: String): ByteArray {
+        require(password.isEmpty()) { "Station credentials require the encrypted link" }
+        return info(ssid, "")
+    }
 
     private fun info(ssid: String, password: String): ByteArray {
         require(accepts(ssid, password)) { "The camera cannot join this network" }

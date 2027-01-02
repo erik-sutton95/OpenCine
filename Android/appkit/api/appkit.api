@@ -82,6 +82,13 @@ public final class com/opencapture/opencine/appkit/AddSetupOption {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/opencapture/opencine/appkit/AndroidHeadTrackSensorBackend : com/opencapture/opencine/appkit/HeadTrackSensorBackend {
+	public static final field $stable I
+	public fun <init> (Landroid/content/Context;)V
+	public fun start (Lcom/opencapture/opencine/appkit/HeadTrackSensorBackend$Listener;)V
+	public fun stop ()V
+}
+
 public final class com/opencapture/opencine/appkit/AppIntegration {
 	public static final field $stable I
 	public fun <init> (Lcom/opencapture/opencine/core/CameraIntegration;Lcom/opencapture/opencine/appkit/IntegrationSlots;)V
@@ -477,6 +484,131 @@ public final class com/opencapture/opencine/appkit/DiscoveryRestart : java/lang/
 
 public final class com/opencapture/opencine/appkit/FollowCameraGalleryKt {
 	public static final fun FollowCameraGallery (ZLcom/opencapture/opencine/appkit/ShellModel;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class com/opencapture/opencine/appkit/HeadTrackAxisPose {
+	public static final field $stable I
+	public fun <init> (DDDLjava/lang/Double;Ljava/lang/Double;)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun copy (DDDLjava/lang/Double;Ljava/lang/Double;)Lcom/opencapture/opencine/appkit/HeadTrackAxisPose;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/HeadTrackAxisPose;DDDLjava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/HeadTrackAxisPose;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getGimbalPitchDeg ()Ljava/lang/Double;
+	public final fun getGimbalYawDeg ()Ljava/lang/Double;
+	public final fun getPitchDeg ()D
+	public final fun getRollDeg ()D
+	public final fun getYawDeg ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/appkit/HeadTrackCamera : com/opencapture/opencine/appkit/HeadTrackHost {
+	public static final field $stable I
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun beginNativeHeadTrack ()Ljava/lang/Long;
+	public fun endNativeHeadTrack (J)V
+	public fun getControlNote ()Ljava/lang/String;
+	public fun getFreshGimbalWaypoint ()Lcom/opencapture/opencine/motion/GimbalWaypoint;
+	public fun getHeadTrackCanDrive ()Z
+	public fun getHeadTrackStop ()Lcom/opencapture/opencine/motion/HeadTrackStop;
+	public fun setControlNote (Ljava/lang/String;)V
+	public fun updateNativeHeadTrack (Lcom/opencapture/opencine/motion/GimbalWaypoint;JD)Z
+}
+
+public final class com/opencapture/opencine/appkit/HeadTrackCamera$Drive {
+	public static final field $stable I
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
+	public final fun getAim ()Lkotlin/jvm/functions/Function2;
+	public final fun getFeedback ()Lkotlin/jvm/functions/Function0;
+	public final fun getStop ()Lkotlin/jvm/functions/Function0;
+}
+
+public abstract interface class com/opencapture/opencine/appkit/HeadTrackHost {
+	public abstract fun beginNativeHeadTrack ()Ljava/lang/Long;
+	public abstract fun endNativeHeadTrack (J)V
+	public abstract fun getControlNote ()Ljava/lang/String;
+	public abstract fun getFreshGimbalWaypoint ()Lcom/opencapture/opencine/motion/GimbalWaypoint;
+	public abstract fun getHeadTrackCanDrive ()Z
+	public fun getHeadTrackStop ()Lcom/opencapture/opencine/motion/HeadTrackStop;
+	public abstract fun setControlNote (Ljava/lang/String;)V
+	public abstract fun updateNativeHeadTrack (Lcom/opencapture/opencine/motion/GimbalWaypoint;JD)Z
+}
+
+public final class com/opencapture/opencine/appkit/HeadTrackHost$DefaultImpls {
+	public static fun getHeadTrackStop (Lcom/opencapture/opencine/appkit/HeadTrackHost;)Lcom/opencapture/opencine/motion/HeadTrackStop;
+}
+
+public abstract interface class com/opencapture/opencine/appkit/HeadTrackSensorBackend {
+	public abstract fun start (Lcom/opencapture/opencine/appkit/HeadTrackSensorBackend$Listener;)V
+	public abstract fun stop ()V
+}
+
+public abstract interface class com/opencapture/opencine/appkit/HeadTrackSensorBackend$Listener {
+	public abstract fun onDiscontinuity ()V
+	public abstract fun onSample (DLcom/opencapture/opencine/motion/HeadTrack$Quat;Ljava/lang/Double;)V
+	public abstract fun onStatus (Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;Ljava/lang/Boolean;)V
+	public static synthetic fun onStatus$default (Lcom/opencapture/opencine/appkit/HeadTrackSensorBackend$Listener;Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;Ljava/lang/Boolean;ILjava/lang/Object;)V
+	public abstract fun onTick ()V
+}
+
+public final class com/opencapture/opencine/appkit/HeadTrackSensorBackend$Listener$DefaultImpls {
+	public static synthetic fun onStatus$default (Lcom/opencapture/opencine/appkit/HeadTrackSensorBackend$Listener;Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;Ljava/lang/Boolean;ILjava/lang/Object;)V
+}
+
+public final class com/opencapture/opencine/appkit/HeadTrackSensorStatus : java/lang/Enum {
+	public static final field ANDROID_VERSION_TOO_OLD Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;
+	public static final field DISABLED Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;
+	public static final field NO_COMPATIBLE_EARBUDS Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;
+	public static final field SENSOR_CONNECTED Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;
+	public static final field SENSOR_DISCONNECTED Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;
+	public static final field TRACKING_ACTIVE Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;
+	public static final field WAITING_FOR_STILL Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getText ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;
+	public static fun values ()[Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;
+}
+
+public final class com/opencapture/opencine/appkit/HeadTrackState {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;Ljava/lang/String;Lcom/opencapture/opencine/appkit/HeadTrackAxisPose;)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;Ljava/lang/String;Lcom/opencapture/opencine/appkit/HeadTrackAxisPose;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/opencapture/opencine/appkit/HeadTrackAxisPose;
+	public final fun copy (Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;Ljava/lang/String;Lcom/opencapture/opencine/appkit/HeadTrackAxisPose;)Lcom/opencapture/opencine/appkit/HeadTrackState;
+	public static synthetic fun copy$default (Lcom/opencapture/opencine/appkit/HeadTrackState;Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;Ljava/lang/String;Lcom/opencapture/opencine/appkit/HeadTrackAxisPose;ILjava/lang/Object;)Lcom/opencapture/opencine/appkit/HeadTrackState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAxisPose ()Lcom/opencapture/opencine/appkit/HeadTrackAxisPose;
+	public final fun getCanRecenter ()Z
+	public final fun getCanStop ()Z
+	public final fun getEnabled ()Z
+	public final fun getStatus ()Lcom/opencapture/opencine/appkit/HeadTrackSensorStatus;
+	public final fun getStatusText ()Ljava/lang/String;
+	public final fun getTracking ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/opencapture/opencine/appkit/HeadphoneMotionBridge : java/lang/AutoCloseable {
+	public static final field $stable I
+	public fun <init> (Lcom/opencapture/opencine/appkit/HeadTrackHost;Lcom/opencapture/opencine/motion/MotionBounds;Lcom/opencapture/opencine/appkit/HeadTrackSensorBackend;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/opencapture/opencine/appkit/HeadTrackHost;Lcom/opencapture/opencine/motion/MotionBounds;Lcom/opencapture/opencine/appkit/HeadTrackSensorBackend;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun calibrateOrStop ()V
+	public fun close ()V
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun onFocusLost ()V
+	public final fun recenter ()V
+	public final fun setEnabled (Z)V
+	public final fun stop ()V
+	public final fun tick ()V
+	public final fun updateCanDrive ()V
 }
 
 public final class com/opencapture/opencine/appkit/IntegrationPairingFlow {

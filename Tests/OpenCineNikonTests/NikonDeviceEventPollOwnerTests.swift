@@ -1,19 +1,37 @@
 import Foundation
+import OpenCineCoreTestSupport
 import Testing
 
 @testable import OpenCineNikon
 
 @MainActor @Suite("SIMULATED Nikon GetEventEx poll owner")
 struct NikonDeviceEventPollOwnerTests {
+    @Test func previewTargetTracksSustainedDeliveryAndResetsWithTheLink() {
+        let clock = ManualHostClock()
+        let runtime = NikonMonitorRuntime(link: PollLink(), now: clock.clock.now)
+        #expect(runtime.linkHealthTargetFPS(measuredFPS: 120) == 30)
+        clock.advance(by: .seconds(1))
+        #expect(runtime.linkHealthTargetFPS(measuredFPS: 25) == 30)
+        clock.advance(by: .seconds(1))
+        #expect(runtime.linkHealthTargetFPS(measuredFPS: 25) == 25)
+        clock.advance(by: .seconds(1))
+        #expect(runtime.linkHealthTargetFPS(measuredFPS: 5) == 25)
+        runtime.replaceLink(PollLink())
+        #expect(runtime.linkHealthTargetFPS(measuredFPS: nil) == 30)
+    }
+
+    @Test func localQueueDelayDoesNotCountAsCameraLatency() {
+        let start = ContinuousClock.now
+        let sent = start + .milliseconds(800)
+        let timing = PTPCommandTiming(queued: start, sent: sent, received: sent + .milliseconds(120))
+        #expect(timing.queueMilliseconds == 800)
+        #expect(timing.responseMilliseconds == 120)
+    }
+
     @Test func exactCadenceAndSingleFlight() async {
         let link = PollLink()
         let runtime = NikonMonitorRuntime(link: PollLink())
         runtime.replaceLink(link)
-        let pollAdmission1: Bool = runtime.pollDeviceEventsAtSafePoint(
-            frameCounter: 1, framePeriodMilliseconds: 33,
-            roundTripMilliseconds: nil, receive: { _ in Issue.record("Non-due poll published") })
-        #expect(!pollAdmission1)
-        #expect(link.polls == 0)
         let pollAdmission2: Bool = runtime.pollDeviceEventsAtSafePoint(
             frameCounter: 4, framePeriodMilliseconds: 33,
             roundTripMilliseconds: nil, receive: { _ in Issue.record("Retired poll published") })
@@ -115,26 +133,52 @@ struct NikonDeviceEventPollOwnerTests {
         #expect(link.finishedPolls == 1)
     }
 
-    @Test func expensiveLinkUsesOriginalMeasuredStride() async {
-        let link = PollLink()
-        let runtime = NikonMonitorRuntime(link: PollLink())
-        runtime.replaceLink(link)
+    @Test(
+        arguments: [0.0, 20.0, 40.0, 100.0],
+        [NikonPreviewDemand.Mode.picture, .covered, .headerOnly, .controlOnly])
+    func repeatedSafePointsUseElapsedTimeAtEveryPictureResidue(
+        rtt: Double, mode: NikonPreviewDemand.Mode
+    ) async throws {
         let stride = LiveViewPollPacing.eventPollStride(
-            roundTripMilliseconds: 100, framePeriodMilliseconds: 33)
-        #expect(stride > 4)
-        let pollAdmission10: Bool = runtime.pollDeviceEventsAtSafePoint(
-            frameCounter: 4, framePeriodMilliseconds: 33,
-            roundTripMilliseconds: 100, receive: { _ in })
-        #expect(!pollAdmission10)
-        let pollAdmission11: Bool = runtime.pollDeviceEventsAtSafePoint(
-            frameCounter: stride, framePeriodMilliseconds: 33,
-            roundTripMilliseconds: 100, receive: { _ in })
-        #expect(pollAdmission11)
-        await link.waitUntilPolling()
-        let retirement = runtime.retirePumps()
-        link.release([])
-        await retirement?.value
-        #expect(link.polls == 1)
+            roundTripMilliseconds: rtt, framePeriodMilliseconds: 33)
+        for frozen in 0..<stride {
+            let clock = ManualHostClock()
+            let link = PollLink()
+            let runtime = NikonMonitorRuntime(link: link, now: clock.clock.now)
+            let entered = Signal()
+            let resume = Signal()
+            runtime.startPreview(
+                bootstrap: {}, demand: { .init(mode: mode, size: 2, compression: 1) },
+                consume: { _, _ in true },
+                safePoint: { _, _ in
+                    entered.fire()
+                    await resume.wait()
+                },
+                applied: { _ in }, resetCadence: {}, health: { _ in }, event: { _ in })
+            await entered.wait()
+            defer { resume.fire() }
+            let received = Signal()
+            func poll() -> Bool {
+                runtime.pollDeviceEventsAtSafePoint(
+                    frameCounter: frozen, framePeriodMilliseconds: 33,
+                    roundTripMilliseconds: rtt, receive: { _ in received.fire() })
+            }
+            try #require(poll())
+            await link.waitUntilPolling()
+            link.release([try event(1)])
+            await received.wait()
+            let interval = mode == .picture ? 33 * stride : max(500, 33 * stride)
+            clock.advance(by: .milliseconds(interval - 1))
+            #expect(!poll())
+            clock.advance(by: .milliseconds(1))
+            try #require(poll())
+            await link.waitUntilPolling()
+            let retirement = runtime.retirePumps()
+            resume.fire()
+            link.release([])
+            await retirement?.value
+            #expect(link.polls == 2)
+        }
     }
 
     @Test func borrowedRetirementDrainsPollWithoutClosingNativeLink() async {
@@ -177,7 +221,7 @@ struct NikonDeviceEventPollOwnerTests {
     private(set) var finishedPolls = 0
     private(set) var closes = 0
     private(set) var liveStops = 0
-    private let started = Signal()
+    private var started = Signal()
     private var reply: CheckedContinuation<[PTPEvent], Never>?
     func pollDeviceEvents() async -> [PTPEvent] {
         polls += 1
@@ -188,7 +232,10 @@ struct NikonDeviceEventPollOwnerTests {
         finishedPolls += 1
         return value
     }
-    func waitUntilPolling() async { await started.wait() }
+    func waitUntilPolling() async {
+        await started.wait()
+        started = Signal()
+    }
     func release(_ events: [PTPEvent]) {
         let captured = reply
         reply = nil
@@ -199,7 +246,9 @@ struct NikonDeviceEventPollOwnerTests {
     func startLiveView() async throws {}
     func stopLiveView() async { liveStops += 1 }
     func liveViewFrame(deadline: Duration?) async throws -> PTPLiveViewFrame {
-        throw NativeCameraSessionError.connectionClosed
+        PTPLiveViewFrame(
+            jpeg: Data([1, 2, 3]),
+            timecode: Timecode(on: false, hour: 0, minute: 0, second: 0, frame: 0))
     }
     func readLastCommandRoundTripMilliseconds() -> Double? { nil }
     func sendKeepAlive() async throws {}

@@ -521,6 +521,7 @@
         ) async throws -> PTPIPTransactionResult {
             // Throws `CancellationError` if this task is cancelled while queued; the gate was never
             // acquired, so no `signal()` (the defer below is only registered after acquisition).
+            let queued = ContinuousClock.now
             try await transactionGate.wait()
             defer { transactionGate.signal() }
             try Task.checkCancellation()
@@ -538,7 +539,8 @@
             )
 
             let end = establishmentDeadline?.end ?? deadline.map { ContinuousClock.now + $0 }
-            return try await commands.execute(
+            let sent = ContinuousClock.now
+            var result: PTPIPTransactionResult = try await commands.execute(
                 owner: sessionID, until: end, label: "USB \(operationCode) transaction",
                 admission: admission
             ) { complete in
@@ -551,6 +553,8 @@
                         })
                 }
             }
+            result.timing = PTPCommandTiming(queued: queued, sent: sent, received: .now)
+            return result
         }
 
         public func nextEvent() async throws -> PTPEvent {

@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -80,10 +82,10 @@ public class MonitorOperatorLiveState {
     public var topQuickActive: Boolean by mutableStateOf(false)
     public var stripQuickActive: Boolean by mutableStateOf(false)
     /** Which storage form the readout shows: the free space, then its alternatives in turn. */
-    public var storageForm: Int by mutableStateOf(0)
+    public var storageForm: Int by mutableIntStateOf(0)
     /** The record confirmation is open: a remote press must not bypass a dialog the operator sees. */
     public var recordConfirming: Boolean by mutableStateOf(false)
-    public var paletteRevision: Long by mutableStateOf(0L)
+    public var paletteRevision: Long by mutableLongStateOf(0L)
         private set
     public val capturePresented: Boolean get() = sheet != null || topQuickActive || stripQuickActive
     // The modal owns input. Keep the saved move and its delay mounted behind it.
@@ -322,6 +324,7 @@ private fun <Host> MonitorOperatorNativeControls(source: MonitorOperatorLiveChro
         }
         if (!capturePresented && showGimbal && !cluster.controls.isEmpty) {
             LiveGimbalButton(locked, {
+                source.host.headTracking?.stop()
                 source.host.liveGimbalPanel = if (source.host.liveGimbalPanel == LiveGimbalPanel.SHEET)
                     LiveGimbalPanel.NONE else LiveGimbalPanel.SHEET
             }, Modifier.operatorFrame(cluster.controls).alpha(if (locked) .4f else 1f).monitorChromeHidden(zoomOpen))
@@ -330,15 +333,19 @@ private fun <Host> MonitorOperatorNativeControls(source: MonitorOperatorLiveChro
             Box(Modifier.operatorFrame(cluster.stick).alpha(if (capturePresented) 0f else 1f)
                 .monitorChromeHidden(zoomOpen).monitorChromeEditStroke(editing, true)) {
                 LiveGimbalStick(enabled = !capturePresented && !locked && shell.cover == null && interactive,
-                    onMove = source.stick.move, onRelease = source.stick.release,
-                    onRecenter = source.stick.recenter, onFlip = source.stick.flip)
+                    onMove = { x, y -> source.host.headTracking?.stop(); source.stick.move(x, y) },
+                    onRelease = source.stick.release,
+                    onRecenter = { source.host.headTracking?.stop(); source.stick.recenter() },
+                    onFlip = { source.host.headTracking?.stop(); source.stick.flip() })
             }
         }
         if (showMotionOverlay && showGimbal && interactive && !locked && shell.cover == null) {
             Box(Modifier.fillMaxSize().monitorChromeHidden(zoomOpen)) {
                 LiveGimbalOverlay(source.host, layout, layout.onFeed, locked, cluster.stick,
                     if (controls.zoom.isOffered && source.session.mounts(MonitorDisplaySection.ZOOM_CHIP)) cluster.zoom
-                    else MonitorRect(0f, 0f, 0f, 0f), stopTracking)
+                    else MonitorRect(0f, 0f, 0f, 0f), stopTracking,
+                    headTracking = if (controls.headTracking.isOffered && !capturePresented && !zoomOpen)
+                        source.host.headTracking else null)
             }
         }
     }

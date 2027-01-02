@@ -52,6 +52,7 @@ private class FakeLunaPort(private val scope: CoroutineScope) : LunaConnectPort 
     override var attempt: Job? = null
     /** The body the connection identified, as the backend reads it over Bluetooth. */
     override var connectedModel: LunaModel? = null
+    override var connectedSerial: String? = null
     var scans = 0
     var scanStops = 0
     val connects = mutableListOf<String>()
@@ -269,7 +270,23 @@ class LunaIntegrationTest {
         assertTrue(saved.id == camera && saved.integration == luna.id && saved.lastConnected == 1_759_307_200_000)
         assertEquals(listOf(RouteKind.CAMERA_ACCESS_POINT), saved.routes.map { it.kind })
         assertTrue(saved.routes[0].network == "LUNA-1A2B" && saved.routes[0].bluetooth && saved.preferredRoute == saved.routes[0].id)
-        assertNull(saved.device, "Android reads no serial")
+        assertNull(saved.device, "An unidentified session cannot invent a camera serial")
+    }
+
+    @Test
+    fun aDifferentApprovedCameraCannotReplaceASavedIdentity() = runTest {
+        for (serial in listOf("SN-B", null)) {
+            val (port, luna) = setup()
+            val saved = saved(luna, ap).copy(device = CameraDeviceID.durable("SN-A", luna.id))
+            port.connectedSerial = serial
+            val events = collect(luna.connect(ConnectTarget.Saved(saved, ap.id)))
+            runCurrent()
+            port.goLive()
+            runCurrent()
+            val failed = assertIs<ConnectionEvent.Failed>(events.last())
+            assertEquals(ConnectionFailure.Reason.WrongCamera, failed.failure.reason)
+            assertTrue(port.forgotten.isEmpty())
+        }
     }
 
     @Test
@@ -280,12 +297,14 @@ class LunaIntegrationTest {
             id = camera, integration = luna.id, name = "A cam", advertisedName = "Luna 1A2B", model = "Insta360 Luna Ultra",
             routes = listOf(ap), extras = mapOf("lastSetup" to "wifi"),
         )
+        port.connectedSerial = "SN-LUNA"
         val events = collect(luna.connect(ConnectTarget.Saved(saved, ap.id)))
         runCurrent()
         assertEquals(listOf(camera), port.connects)
         port.goLive()
         runCurrent()
         val record = assertIs<ConnectionEvent.Connected>(events.last()).camera.saved
+        assertEquals(CameraDeviceID.durable("SN-LUNA", luna.id), record.device)
         // Camera Wi-Fi leaves the camera on its own access point, so the legacy move marker goes.
         assertTrue(record.name == "A cam" && record.routes == listOf(ap) && record.extras.isEmpty())
         assertEquals(listOf<LunaRoute>(LunaRoute.CameraWiFi(restoreAccessPoint = true)), port.routes, "main's lastSetup may have moved it")
@@ -595,6 +614,7 @@ class LunaIntegrationTest {
         assertIs<ConnectionEvent.Failed>(refused.single())
         assertTrue(port.connects.isEmpty() && stamped.isEmpty(), "the saved camera is never replaced")
 
+        port.connectedSerial = "SN-LUNA"
         val events = collect(luna.connect(nearby, onto = studio, saved = saved))
         runCurrent()
         assertEquals(listOf(station("Studio", "synthetic1")), port.routes)

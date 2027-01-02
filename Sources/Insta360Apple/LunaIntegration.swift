@@ -15,6 +15,10 @@ extension ConnectionFailure {
             actions: actions, code: "\(LunaCameraSession.integration.rawValue).\(code)")
     }
 
+    static let lunaSerialMismatch = luna(
+        .wrongCamera, "wifi.serial-mismatch",
+        "The Wi-Fi connection reached a different camera. Join the selected camera's network and retry.",
+        phase: .negotiating)
     static let lunaHeldElsewhere = luna(
         .heldElsewhere, "approval.held-elsewhere",
         "The camera is connected to another phone. Close the Insta360 app on the other device, then connect again.",
@@ -463,6 +467,11 @@ public final class LunaIntegration: CameraIntegration {
 
     private func connected(_ attempt: Attempt, session: LunaCameraSession) {
         guard current === attempt else { return }
+        if let expected = attempt.camera.savedSerial, port.connectedSerial != expected {
+            port.disconnect()
+            failed(attempt, ConnectionFailure.lunaSerialMismatch)
+            return
+        }
         current = nil
         var services = CameraServices()
         if let media = port.mediaService(for: session.id), media.sessionID == session.id {
@@ -597,7 +606,10 @@ public final class LunaIntegration: CameraIntegration {
         switch target {
         case .saved(let camera, _), .addRoute(let camera, _):
             UUID(uuidString: camera.id).map {
-                MonitorCamera(id: $0, name: camera.advertisedName, model: camera.model, capabilities: [.liveVideo])
+                var target = MonitorCamera(
+                    id: $0, name: camera.advertisedName, model: camera.model, capabilities: [.liveVideo])
+                if let device = camera.device, !device.isProvisional { target.savedSerial = device.value }
+                return target
             }
         case .nearby(let camera):
             UUID(uuidString: camera.id).map {

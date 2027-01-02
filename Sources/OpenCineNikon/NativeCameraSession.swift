@@ -125,8 +125,11 @@
             return throughput
         }
 
-        private func recordCommandRoundTrip(startedAt: Date) {
-            let milliseconds = Date().timeIntervalSince(startedAt) * 1000
+        private func recordCommandRoundTrip(_ result: PTPIPTransactionResult) {
+            guard let timing = result.timing else { return }
+            let milliseconds = timing.responseMilliseconds
+            connectionLogger.debug(
+                "PTP queue: \(timing.queueMilliseconds) ms, response: \(milliseconds) ms")
             metricsLock.lock()
             // EWMA, not a raw overwrite: this figure paces the between-frames polls and feeds the
             // link-health bars, and a single outlier used to swing the poll stride 4↔20 in one
@@ -341,14 +344,13 @@
         /// Parameter1 = 0 clears the queue after the read so the same events aren't processed twice.
         /// Empty on any non-OK answer (the op is capability-checked by the caller). [verify-on-HW]
         public func pollDeviceEvents() async -> [PTPEvent] {
-            let startedAt = Date()
             guard
                 let result = try? await transact(
                     operationCode: .getEventEx, parameters: [0], dataPhase: .dataIn),
                 result.operationResponse.responseCode == .ok
             else { return [] }
             // A small, regular command - the honest RTT sample for poll pacing and link health.
-            recordCommandRoundTrip(startedAt: startedAt)
+            recordCommandRoundTrip(result)
             return PTPNikonEventList.parse(Array(result.data))
         }
 
@@ -1758,9 +1760,8 @@
         /// `GetDeviceInfo`, the camera sends no multi-KB blob - a shorter radio-awake window per ping.
         /// Throws if the channel is already dead, so the caller can log it.
         public func sendKeepAlive() async throws {
-            let startedAt = Date()
-            _ = try await transact(operationCode: .deviceReady)
-            recordCommandRoundTrip(startedAt: startedAt)
+            let result = try await transact(operationCode: .deviceReady)
+            recordCommandRoundTrip(result)
         }
 
         private func openAndIdentify(
