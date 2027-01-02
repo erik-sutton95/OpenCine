@@ -190,6 +190,17 @@ class DatalinkEndpointRepairTest {
         assertFalse(history.hadVideo(0, null), "explicit disconnect starts a new session history")
     }
 
+    @Test fun borrowedMotionRequiresTheCurrentDecodersFreshPresentation() {
+        fun ready(presented: Long?, live: Boolean = true, references: Boolean = true) =
+            borrowedMotionReady(live, references, presented, now = 10_000)
+        assertFalse(ready(null))
+        assertFalse(ready(10_001))
+        assertFalse(ready(10_000 - LiveViewEnablePolicy.STALL_MS))
+        assertFalse(ready(9_990, live = false))
+        assertFalse(ready(9_990, references = false))
+        assertTrue(ready(9_990))
+    }
+
     @Test fun gimbalConfigurationRequiresActiveFreshLiveSession() {
         fun admitted(hasGimbal: Boolean = true, live: Boolean = true, active: Boolean = true,
             warming: Boolean = false, recovering: Boolean = false,

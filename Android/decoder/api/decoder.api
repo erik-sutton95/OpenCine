@@ -21,6 +21,7 @@ public final class com/opencapture/opencine/decoder/HevcDecoder {
 	public final fun endIDRHold ()Z
 	public final fun flushForRecovery ()V
 	public final fun getAwaitingIdr ()Z
+	public final fun getCurrentPresentationAt ()Ljava/lang/Long;
 	public final fun getDecoderErrors ()Ljava/util/concurrent/atomic/AtomicInteger;
 	public final fun getDecoderOutputExpected ()Z
 	public final fun getErrorLifetime ()Lcom/opencapture/opencine/media/DecoderErrorLifetime;

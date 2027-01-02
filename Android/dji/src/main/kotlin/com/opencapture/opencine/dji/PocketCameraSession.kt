@@ -96,6 +96,7 @@ import com.opencapture.opencine.vocabulary.VideoFormat
 import com.opencapture.opencine.vocabulary.WhiteBalancePin
 import java.util.UUID
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import com.opencapture.opencine.media.CameraMediaService
@@ -216,6 +217,11 @@ internal fun acceptsGimbalConfiguration(
 internal val DJI_RECOVERY_ATTEMPT_DEADLINE =
     SessionRecoveryEpisode.AttemptDeadline(attemptMs = LiveViewEnablePolicy.GOP_GRACE_MS)
 
+/** Read the tile's presentation clock at admission, including after a surface handoff. */
+internal fun borrowedMotionReady(
+    live: Boolean, references: Boolean, presentedAt: Long?, now: Long,
+): Boolean = live && references && presentedAt != null && now - presentedAt in 0 until LiveViewEnablePolicy.STALL_MS
+
 /** A serialized command chain keeps its original endpoint epoch across every suspension. */
 internal class EndpointCommandEpoch(val generation: Long) :
     kotlin.coroutines.AbstractCoroutineContextElement(Key) {
@@ -242,10 +248,15 @@ class PocketCameraSession(
 ) : PocketControlPort, DjiConnectPort {
     init { require(controlLease == null || borrowing != null) }
     val isMultiviewControlOnly: Boolean get() = controlLease != null
-    private fun controlLeaseAllows(): Boolean = controlLease?.allows() != false
+    private fun controlLeaseAllows(): Boolean = controlLease?.allows() != false &&
+        (!isMultiviewBorrowed || borrowedAdmission?.admits(commandOwner) == true)
 
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // Endpoint work can be cancelled without stopping the borrowed shell's status collectors.
+    private val commandScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+    @Volatile private var borrowGeneration = 0L
+    private var borrowedAdmission: DjiCommandAdmission? = null
     val ble = BleLink(context)
     private val joiner = DjiCameraAp.joiner(context)
     private val joinerPath = joiner.asNetworkPath()
@@ -494,6 +505,16 @@ class PocketCameraSession(
     private val liveEnableGate = SerialSessionGate()
     private var idrHoldEnableCount = 0
     private var firstPictureSettled = false
+        get() {
+            if (!isMultiviewBorrowed) return field
+            return borrowedMotionReady(
+                live = !isMultiviewControlOnly && borrowedAdmission?.admits(commandOwner) == true &&
+                    datalink?.isRebuilding == false && decoder.isPresentationReady && !decoder.failedThisGeneration,
+                references = decoder.hasDecodableReferences && !decoder.awaitingIdr,
+                presentedAt = decoder.currentPresentationAt,
+                now = SystemClock.elapsedRealtime(),
+            )
+        }
     private var focusTrackPending = false
     private var lastFocusTrackAt: Long? = null
     private var streamStartedAt: Long? = null
@@ -938,10 +959,15 @@ class PocketCameraSession(
     /** Borrow the tile's transport and decoder; Multiview remains the sole repair owner. */
     fun updateMultiview(camera: FoundCamera?, driver: DatalinkDriver?, status: CameraStatus) {
         if (!isMultiviewBorrowed) return
-        if (connectedCamera?.id != camera?.id) {
-            cachedMediaService?.retire()
-            cachedMediaService = null
-            mediaReturnOwner = null
+        val changedCamera = connectedCamera?.id != camera?.id
+        if (changedCamera || datalink !== driver || borrowedAdmission?.isCurrent == false) {
+            if (datalink != null || connectedCamera != null && changedCamera) retireBorrowedEndpoint()
+            if (driver != null) {
+                val generation = borrowGeneration
+                borrowedAdmission = DjiCommandAdmission(driver.commandOwner) { generation == borrowGeneration }
+            }
+        }
+        if (changedCamera) {
             controlBinding.beginConnection()
             reportedCapture = CameraStatus()
         }
@@ -951,8 +977,8 @@ class PocketCameraSession(
         reportedCapture = status
         _status.value = status
         controlSeam?.sessionDidChange()
-        hasVideoFormat = decoder.hasFormat
-        _phase.value = ConnectionPhase.LIVE
+        hasVideoFormat = driver != null && decoder.hasFormat
+        _phase.value = if (driver == null) ConnectionPhase.IDLE else ConnectionPhase.LIVE
     }
 
     val multiviewPose: GimbalStickMapping
@@ -969,31 +995,78 @@ class PocketCameraSession(
         ingestDatalinkFrame(frame)
     }
 
-    fun releaseMultiview() {
+    private fun resetEndpointEditors() {
+        _controlNote.value = null
+        _controlBusy.value = false
         formatPin = null
-        if (!isMultiviewBorrowed) return
+        shootingModeRevision++
+        colorPin = null
+        expoPin = null
+        gimbalModePin = null
+        gimbalSpeedPin = null
+        gimbalFollowFamilyConfirmed = false
+        shootingModePin = null
+        whiteBalancePin = null
+        _aeLock.value = null
+        _awbLockKelvin.value = null
+        focusPin = null
+        isoLimitPin = null
+        aperturePin = null
+        teleColorSent = false
+        restoreDLog2OnWide = false
+        zoomColorHopPending = false
+        zoomColorHopUntilElapsed = 0L
+        zoomColorHopGeneration += 1
+        discardZoomAfterHop()
+        resetZoomHud()
+        cancelTracking(sendClear = false)
+        clearFaceAF()
+        _faceAFArmed.value = false
+        faceAFArmJob?.cancel()
+        faceAFArmJob = null
+        faceTickJob?.cancel()
+        faceTickJob = null
+        discardPendingZoom()
+        zoomFlushJob?.cancel()
+        zoomFlushJob = null
+        lastTapFocusAt = null
+        _focusPoint.value = 0.5f to 0.5f
+        refreshTrackingHud()
+        audioTail?.cancel()
+        audioTail = null
+        audioPin = null
+        audioDspBlob = null
+        focusTrackPending = false
+        lastFocusTrackAt = null
+        lastCameraSetAt = null
+    }
+
+    private fun retireBorrowedEndpoint() {
+        borrowGeneration++
+        borrowedAdmission = null
+        if (!isMultiviewControlOnly) {
+            cancelProgrammedMove()
+            endGimbalStick()
+        }
+        datalink = null
+        commandScope.coroutineContext.cancelChildren()
+        retireEndpointCommands()
         cachedMediaService?.retire()
         cachedMediaService = null
         mediaReturnOwner = null
+        markBrowsingMedia(false)
+        resetEndpointEditors()
+    }
+
+    fun releaseMultiview() {
+        if (!isMultiviewBorrowed) return
+        controlLease?.invalidate()
+        retireBorrowedEndpoint()
         controlBinding.retire(com.opencapture.opencine.core.SessionCloseReason.REQUESTED)
         reportedCapture = CameraStatus()
-        controlLease?.invalidate()
-        if (!isMultiviewControlOnly) {
-            endGimbalStick()
-            cancelProgrammedMove()
-            cancelTracking()
-            faceAFArmJob?.cancel()
-            faceAFArmJob = null
-        }
-        inflight.clear()
-        inflightPending.clear()
-        failAllWaiters(kotlinx.coroutines.CancellationException("Multiview took the camera back"))
-        datalink = null
-        if (isMultiviewControlOnly) {
-            connectedCamera = null
-            _phase.value = ConnectionPhase.IDLE
-            scope.cancel()
-        }
+        connectedCamera = null
+        _phase.value = ConnectionPhase.IDLE
+        if (isMultiviewControlOnly) scope.cancel()
     }
 
     override fun disconnect() {
@@ -1068,50 +1141,11 @@ class PocketCameraSession(
         reportedRecording = null
         _failure.value = null
         _failureDetail.value = null
-        _controlNote.value = null
-        _controlBusy.value = false
-        formatPin = null
-        shootingModeRevision++
-        colorPin = null
-        expoPin = null
-        gimbalModePin = null
-        gimbalSpeedPin = null
-        gimbalFollowFamilyConfirmed = false
-        shootingModePin = null
-        whiteBalancePin = null
-        _aeLock.value = null
-        _awbLockKelvin.value = null
-        focusPin = null
-        isoLimitPin = null
-        aperturePin = null
+        resetEndpointEditors()
         gimbalStickMapping = GimbalStickMapping()
         lastSelfieFlipReplyElapsed = 0L
         lastAssistMirror = false
         syncGimbalPose()
-        teleColorSent = false
-        restoreDLog2OnWide = false
-        zoomColorHopPending = false
-        zoomColorHopUntilElapsed = 0L
-        zoomColorHopGeneration += 1
-        discardZoomAfterHop()
-        resetZoomHud()
-        clearLocalTracking()
-        clearFaceAF()
-        _faceAFArmed.value = false
-        faceAFArmJob?.cancel()
-        faceAFArmJob = null
-        faceTickJob?.cancel()
-        faceTickJob = null
-        discardPendingZoom()
-        zoomFlushJob?.cancel()
-        zoomFlushJob = null
-        lastTapFocusAt = null
-        _focusPoint.value = 0.5f to 0.5f
-        refreshTrackingHud()
-        audioTail?.cancel()
-        audioTail = null
-        audioPin = null
-        audioDspBlob = null
         videoPackets = 0
         accessUnits = 0
         framesEnqueued = 0
@@ -1124,9 +1158,6 @@ class PocketCameraSession(
         liveViewEnableSends = 0
         idrHoldEnableCount = 0
         firstPictureSettled = false
-        focusTrackPending = false
-        lastFocusTrackAt = null
-        lastCameraSetAt = null
         lastBleNotifyAt = null
         needsForegroundRecover = false
         feedWatchdog.reset()
@@ -1681,7 +1712,7 @@ class PocketCameraSession(
             suspendCancellableCoroutine { cont ->
                 val waiter = FrameWaiter(matching.toSet(), cont)
                 matching.forEach { waiters[it] = waiter }
-                cont.invokeOnCancellation { matching.forEach { waiters.remove(it) } }
+                cont.invokeOnCancellation { matching.forEach { waiters.remove(it, waiter) } }
             }
         }
     }
@@ -3384,7 +3415,7 @@ class PocketCameraSession(
     /** GET `0x8E` pid `0x000F`. Swift core already packs the bytes. */
     fun getIsoLimit() {
         if (_controlBusy.value) return
-        scope.launch { refreshIsoLimit() }
+        commandScope.launch { refreshIsoLimit() }
     }
 
     /** GET only when Auto ISO exists. D-Log2 has no ceiling. */
@@ -3915,7 +3946,10 @@ class PocketCameraSession(
             clearFaceAF()
             return
         }
-        faceDetector.consider(frame) { hits -> applyDetectedFaces(hits) }
+        val generation = borrowGeneration
+        faceDetector.consider(frame) { hits ->
+            if (generation == borrowGeneration) applyDetectedFaces(hits)
+        }
     }
 
     fun noteLiveFrame() {
@@ -3923,9 +3957,9 @@ class PocketCameraSession(
     }
 
     private fun armFaceAFAfterFirstPicture() {
-        if (_faceAFArmed.value || faceAFArmJob != null) return
+        if (_faceAFArmed.value || faceAFArmJob != null || (isMultiviewBorrowed && datalink == null)) return
         faceAFArmJob =
-            scope.launch {
+            commandScope.launch {
                 while (isActive && !_faceAFArmed.value) {
                     delay(100)
                     if (decoder.lastPresentedAt != null) {
@@ -3963,7 +3997,7 @@ class PocketCameraSession(
     private fun ensureFaceTick() {
         if (faceTickJob != null) return
         faceTickJob =
-            scope.launch {
+            commandScope.launch {
                 while (isActive && _wantsFaceDetect.value) {
                     delay(50)
                     tickFaceHold()
@@ -4063,7 +4097,7 @@ class PocketCameraSession(
             DjiLog.log("info", "media", "gallery", "media: opened for camera gallery - no enter playback")
             return
         }
-        scope.launch {
+        commandScope.launch {
             sendDumlWait(0x02, CameraCommands.CMD_PLAYBACK, CameraCommands.enterPlayback(), "Playback")
             listMedia()
         }
@@ -4110,7 +4144,7 @@ class PocketCameraSession(
 
     fun deleteMedia(handle: Int) {
         if (_controlBusy.value) return
-        scope.launch {
+        commandScope.launch {
             sendDumlWait(
                 0x00,
                 CameraCommands.CMD_MEDIA_DELETE,
@@ -4122,7 +4156,7 @@ class PocketCameraSession(
 
     fun setMediaFavorite(handle: Int, favorite: Boolean) {
         if (_controlBusy.value) return
-        scope.launch {
+        commandScope.launch {
             sendDumlWait(
                 0x02,
                 CameraCommands.CMD_MEDIA_FAVORITE,
@@ -4492,7 +4526,7 @@ class PocketCameraSession(
     fun refreshFocusTrack() {
         if (!supportsFocusMode) return
         if (_controlBusy.value) return
-        scope.launch {
+        commandScope.launch {
             sendKind(DjiNative.CMD_GET_FOCUS_TRACK, null, "Focus track GET")
         }
     }
@@ -4943,7 +4977,7 @@ class PocketCameraSession(
         pendingZoomStage = onStage
         if (zoomFlushJob != null) return
         zoomFlushJob =
-            scope.launch {
+            commandScope.launch {
                 delay(wait.coerceAtLeast(1L))
                 val bytes = pendingZoomPayload
                 val callback = pendingZoomStage
@@ -5459,7 +5493,7 @@ class PocketCameraSession(
         lastMoveReadout = null
         moveDatalink = link
         _gimbalMoveCountdown.value = 3
-        moveCountdownJob = scope.launch {
+        moveCountdownJob = commandScope.launch {
             awaitMotionStartCountdown(pause = { delay(1_000) }) { _gimbalMoveCountdown.value = it }
             moveCountdownJob = null
             if (moveDatalink !== link || !_gimbalMoveRunning.value) return@launch
@@ -5713,7 +5747,7 @@ class PocketCameraSession(
         val dl = datalink ?: return
         dl.sendDuml(0x02, 0x22, byteArrayOf(0x02))
         val xy = "$nx\u001f$ny"
-        scope.launch {
+        commandScope.launch {
             val focused =
                 sendKind(DjiNative.CMD_TAP_FOCUS_POINT, xy, "Focus region", timeoutMs = 800)
             if (!focused) return@launch
@@ -5728,7 +5762,7 @@ class PocketCameraSession(
         isTracking = false
         refreshTrackingHud()
         _controlNote.value = "Frame Too Small"
-        scope.launch {
+        commandScope.launch {
             delay(2_000)
             if (_controlNote.value == "Frame Too Small") _controlNote.value = null
         }
@@ -5753,7 +5787,7 @@ class PocketCameraSession(
     private fun beginTrackingPoll() {
         stopTrackingPoll()
         trackingPollJob =
-            scope.launch {
+            commandScope.launch {
                 var idleTicks = 0
                 while (isActive && isTrackingActive) {
                     datalink?.sendDuml(0x02, CameraCommands.CMD_TRACK_POLL, CameraCommands.pollTracking())
@@ -5962,7 +5996,7 @@ class PocketCameraSession(
         val previous = audioTail
         val generation = audioGeneration
         audioTail =
-            scope.launch(EndpointCommandEpoch(generation)) {
+            commandScope.launch(EndpointCommandEpoch(generation)) {
                 previous?.join()
                 if (generation != audioGeneration) return@launch
                 work()
@@ -5986,14 +6020,16 @@ class PocketCameraSession(
         _controlNote.value = null
         val key = opcodeKey(set, cmd)
         pairingHold.remove(key)
+        var pending: FrameWaiter? = null
         try {
             val reply =
                 try {
                     withTimeout(3_000) {
                         suspendCancellableCoroutine<DumlFrame> { cont ->
                             val waiter = FrameWaiter(setOf(key), cont)
+                            pending = waiter
                             waiters[key] = waiter
-                            cont.invokeOnCancellation { waiters.remove(key) }
+                            cont.invokeOnCancellation { waiters.remove(key, waiter) }
                             dl.sendDuml(set, cmd, payload, flags, receiver)
                             pairingHold.remove(key)?.let { held -> waiter.resume(held) }
                         }
@@ -6010,7 +6046,7 @@ class PocketCameraSession(
             }
             return parsed.isSuccess
         } finally {
-            waiters.remove(key)
+            pending?.let { waiters.remove(key, it) }
         }
     }
 
@@ -6054,6 +6090,7 @@ class PocketCameraSession(
                 onFail = onFail,
                 onSettle = onSettle,
                 retransmits = retransmits && admission == null,
+                source = borrowedAdmission,
                 onStage = onStage,
                 expect = expect,
                 admission = admission,
@@ -6071,7 +6108,7 @@ class PocketCameraSession(
         inflightPending.remove(key)?.takeIf { it !== send }?.onStage?.invoke(ControlWireEvent.NOT_SENT)
         if (send.admission != null) {
             transmit(send) { dispatched ->
-                scope.launch {
+                commandScope.launch {
                     if (inflight[key] !== send) return@launch
                     if (dispatched) {
                         noteCameraSet(send)
@@ -6094,7 +6131,7 @@ class PocketCameraSession(
     private fun startInflightWait(key: Int, send: InflightSend) {
         send.onStage?.invoke(ControlWireEvent.SENT)
         if (send.retransmits) {
-            scope.launch {
+            commandScope.launch {
                 delay(300)
                 if (inflight[key] === send && !send.retransmitted) {
                     send.retransmitted = true
@@ -6102,7 +6139,7 @@ class PocketCameraSession(
                 }
             }
         }
-        scope.launch {
+        commandScope.launch {
             delay(2_000)
             if (inflight[key] === send) settleInflightTimeout(key, send)
         }
@@ -6110,14 +6147,17 @@ class PocketCameraSession(
 
     private fun transmit(send: InflightSend, onDispatched: ((Boolean) -> Unit)? = null) {
         val dl = datalink
-        if (!controlLeaseAllows() || dl == null) {
+        if (!controlLeaseAllows() || dl == null || send.source?.admits(dl.commandOwner) == false) {
             onDispatched?.invoke(false)
             return
         }
         pairingHold.remove(DjiNative.waitKey(send.kind))
         try {
             if (onDispatched == null) noteCameraSet(send)
-            dl.sendCommand(send.kind, send.extra, send.admission, onDispatched)
+            val authority = if (send.admission != null && send.source != null) {
+                DjiCommandAdmission(dl.commandOwner) { send.source.isCurrent && send.admission.isCurrent }
+            } else send.admission ?: send.source
+            dl.sendCommand(send.kind, send.extra, authority, onDispatched)
         } catch (e: Exception) {
             Log.w(TAG, "control: send ${send.name} failed", e)
             onDispatched?.invoke(false)
@@ -6261,15 +6301,17 @@ class PocketCameraSession(
         _controlNote.value = null
         val key = DjiNative.waitKey(kind)
         pairingHold.remove(key)
+        var pending: FrameWaiter? = null
         try {
             val reply =
                 try {
                     withTimeout(timeoutMs) {
                         suspendCancellableCoroutine<DumlFrame> { cont ->
                             val waiter = FrameWaiter(setOf(key), cont)
+                            pending = waiter
                             waiters[key] = waiter
-                            cont.invokeOnCancellation { waiters.remove(key) }
-                            dl.sendCommand(kind, extra)
+                            cont.invokeOnCancellation { waiters.remove(key, waiter) }
+                            dl.sendCommand(kind, extra, borrowedAdmission)
                             pairingHold.remove(key)?.let { held -> waiter.resume(held) }
                         }
                     }
@@ -6285,7 +6327,7 @@ class PocketCameraSession(
             }
             return parsed.isSuccess
         } finally {
-            waiters.remove(key)
+            pending?.let { waiters.remove(key, it) }
         }
     }
 
@@ -6320,6 +6362,7 @@ class PocketCameraSession(
         val onFail: (() -> Unit)?,
         val onSettle: ((Boolean) -> Unit)?,
         val retransmits: Boolean,
+        val source: DjiCommandAdmission?,
         var retransmitted: Boolean = false,
         /** Wire progress for the OpenCineCore seam. */
         val onStage: ((ControlWireEvent) -> Unit)? = null,
