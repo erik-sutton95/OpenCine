@@ -35,7 +35,12 @@
                 sourceURL: source, outputURL: output, format: .mp4,
                 metadata: Metadata(
                     filename: "source.m4v", exportedAt: Date(timeIntervalSince1970: 123),
-                    optionalValue: nil), progress: { progress.append($0) })
+                    optionalValue: nil), progress: { fraction in
+                        if fraction < 1 {
+                            #expect((try? Data(contentsOf: output)) == Data("stale output".utf8))
+                        }
+                        progress.append(fraction)
+                    })
             #expect(result.videoURL == output)
             #expect(try Data(contentsOf: source) == original)
             #expect(try Data(contentsOf: output) == original)
@@ -68,6 +73,51 @@
                 !FileManager.default.fileExists(
                     atPath: folder.appendingPathComponent("output.meta.json").path))
             #expect(try Data(contentsOf: source) == Data(contentsOf: output))
+        }
+
+        @Test func failedMetadataKeepsThePreviousDeliveryAndDoesNotReportCompletion() async throws {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let source = folder.appendingPathComponent("source.mov")
+            let output = folder.appendingPathComponent("output.mov")
+            let sidecar = folder.appendingPathComponent("output.meta.json")
+            try Data([1, 2]).write(to: source)
+            try Data([7]).write(to: output)
+            try Data([8]).write(to: sidecar)
+            let progress = Progress()
+            await #expect(throws: EncodingError.self) {
+                try await MonitorMediaExporter.export(
+                    sourceURL: source, outputURL: output, format: .mov,
+                    metadata: Double.nan, progress: { progress.append($0) })
+            }
+            #expect(try Data(contentsOf: output) == Data([7]))
+            #expect(try Data(contentsOf: sidecar) == Data([8]))
+            #expect(!progress.snapshot().contains(1))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+                == ["output.meta.json", "output.mov", "source.mov"])
+        }
+
+        @Test func failedMoviePromotionRollsBackMetadataAndLeavesAnOccupiedDirectoryIntact() async throws {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let output = folder.appendingPathComponent("output.mov")
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let source = folder.appendingPathComponent("source.mov")
+            let sidecar = folder.appendingPathComponent("output.meta.json")
+            let existing = output.appendingPathComponent("existing")
+            try Data([1, 2]).write(to: source)
+            try Data([7]).write(to: existing)
+            try Data([8]).write(to: sidecar)
+            await #expect(throws: (any Error).self) {
+                try await MonitorMediaExporter.export(
+                    sourceURL: source, outputURL: output, format: .mov, metadata: "new"
+                ) { if $0 == 1 { Issue.record("reported success despite failed promotion") } }
+            }
+            #expect(try Data(contentsOf: existing) == Data([7]))
+            #expect(try Data(contentsOf: sidecar) == Data([8]))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+                == ["output.meta.json", "output.mov", "source.mov"])
         }
     }
 #endif

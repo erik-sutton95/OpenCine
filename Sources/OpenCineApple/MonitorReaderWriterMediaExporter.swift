@@ -41,13 +41,12 @@
             guard inspection.hasHeader, inspection.mediaFraction != nil else {
                 throw ExportError.failed("a partial movie with a readable header is required")
             }
-            let staged = Operation.stagingURL(for: outputURL)
-            defer { try? FileManager.default.removeItem(at: staged) }
+            let stage = StagedMediaFile(beside: outputURL)
+            defer { stage.discard() }
             try await Operation(trace: diagnostics, recovering: true).transcode(
-                sourceURL: sourceURL, outputURL: staged, format: format, cube: cube, progress: progress)
-            try await MonitorMovieFile.validate(staged)
-            try Task.checkCancellation()
-            try FileManager.default.moveItem(at: staged, to: outputURL)
+                sourceURL: sourceURL, outputURL: stage.url, format: format, cube: cube, progress: progress)
+            try await MonitorMovieFile.validate(stage.url)
+            try stage.commit(to: outputURL, replacing: false)
             progress(1)
             return RecoveredPartial(videoURL: outputURL)
         }
@@ -64,12 +63,6 @@
         private struct Operation: Sendable {
             let trace: @Sendable (String) -> Void
             var recovering = false
-
-            static func stagingURL(for destination: URL) -> URL {
-                destination.deletingLastPathComponent()
-                    .appendingPathComponent(".\(UUID().uuidString)")
-                    .appendingPathExtension(destination.pathExtension)
-            }
 
             private var renderContext: CIContext {
                 MonitorMediaExporter.colorContext(preservingEncodedValues: false)
@@ -100,35 +93,35 @@
                 }
                 // Validate before publishing anything at the requested destination.
                 var destination = outputURL
-                let staged = Self.stagingURL(for: destination)
-                defer { try? FileManager.default.removeItem(at: staged) }
+                var stage = StagedMediaFile(beside: destination)
+                defer { stage.discard() }
                 let asShot = cube == nil && movie
-                var copied = false
+                var copiedBytes: UInt64?
                 if asShot,
-                    canPassthroughCopy(sourceURL: sourceURL, outputURL: staged, format: format)
+                    canPassthroughCopy(sourceURL: sourceURL, outputURL: destination, format: format)
                 {
                     trace("export path=passthrough-copy")
-                    try FileManager.default.copyItem(at: sourceURL, to: staged)
-                    copied = true
+                    copiedBytes = try MonitorMediaExporter.copyOriginal(from: sourceURL, to: stage)
                     progress(0.9)
                 } else if asShot {
                     trace("export path=rewrap")
                     if try await !rewrap(
-                        sourceURL: sourceURL, outputURL: staged, format: format,
+                        sourceURL: sourceURL, outputURL: stage.url, format: format,
                         progress: progress)
                     {
                         trace("\(format.rawValue) cannot hold this clip; delivering the original")
                         destination = destination.deletingPathExtension()
                             .appendingPathExtension(sourceURL.pathExtension)
-                        try FileManager.default.copyItem(at: sourceURL, to: staged)
-                        copied = true
+                        stage.discard()
+                        stage = StagedMediaFile(beside: destination)
+                        copiedBytes = try MonitorMediaExporter.copyOriginal(from: sourceURL, to: stage)
                     }
                     progress(0.95)
                 } else {
                     trace("export path=reader-writer")
                     do {
                         try await transcode(
-                            sourceURL: sourceURL, outputURL: staged, format: format, cube: cube,
+                            sourceURL: sourceURL, outputURL: stage.url, format: format, cube: cube,
                             progress: progress)
                     } catch {
                         trace("transcode failed \(describe(error))")
@@ -136,10 +129,10 @@
                     }
                 }
 
-                try await MonitorMovieFile.validate(staged, matching: sourceURL)
-                if !copied {
+                try await MonitorMovieFile.validate(stage.url, matching: sourceURL)
+                if copiedBytes == nil {
                     await MonitorMovieTimecode.copySourceTimecodeTrack(
-                        from: sourceURL, to: staged, as: format.avFileType,
+                        from: sourceURL, to: stage.url, as: format.avFileType,
                         diagnostics: { diagnostic in
                             if let timecodeDiagnostics {
                                 timecodeDiagnostics(diagnostic)
@@ -148,18 +141,11 @@
                             }
                         })
                 }
-                try Task.checkCancellation()
-                try FileManager.default.moveItem(at: staged, to: destination)
-                let metadataURL: URL?
-                do {
-                    metadataURL = try writeMetadataSidecar(metadata, nextTo: destination)
-                } catch {
-                    try? FileManager.default.removeItem(at: destination)
-                    throw error
-                }
-                progress(1.0)
+                let result = try MonitorMediaExporter.publish(
+                    stage, to: destination, replacing: false, copiedBytes: copiedBytes, metadata: metadata)
+                progress(1)
                 trace("export done file=\(destination.lastPathComponent)")
-                return ExportResult(videoURL: destination, metadataURL: metadataURL)
+                return result
             }
 
             private static func isMovie(_ url: URL) -> Bool {
@@ -184,17 +170,15 @@
                 progress: @escaping @Sendable (Double) -> Void
             ) async throws -> Bool {
                 do {
-                    let source = AVURLAsset(
-                        url: sourceURL,
-                        options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+                    let source = try await MonitorMovieFile.openAsset(sourceURL, preciseTiming: true)
                     guard
                         let session = AVAssetExportSession(
                             asset: try await audioVisualExportAsset(from: source),
                             presetName: AVAssetExportPresetPassthrough)
                     else { return false }
                     session.metadata = try await source.load(.metadata)
-                    try await run(session, to: outputURL, as: format.avFileType, progress: progress)
-                    let made = AVURLAsset(url: outputURL)
+                    try await MonitorMediaExporter.run(session, to: outputURL, as: format.avFileType, progress: progress)
+                    let made = try await MonitorMovieFile.openAsset(outputURL)
                     for type in [AVMediaType.video, .audio] {
                         let kept = try await made.loadTracks(withMediaType: type).count
                         guard try await source.loadTracks(withMediaType: type).count == kept else {
@@ -203,43 +187,9 @@
                     }
                     return true
                 } catch {
-                    try? FileManager.default.removeItem(at: outputURL)
                     try Task.checkCancellation()
                     trace("rewrap failed \(describe(error))")
                     return false
-                }
-            }
-
-            private func run(
-                _ session: AVAssetExportSession, to url: URL, as type: AVFileType,
-                progress: @escaping @Sendable (Double) -> Void
-            ) async throws {
-                nonisolated(unsafe) let session = session
-                let ticks = Task {
-                    while !Task.isCancelled {
-                        progress(MonitorMediaExporter.mappedExportProgress(session.progress))
-                        try? await Task.sleep(for: .milliseconds(180))
-                    }
-                }
-                defer { ticks.cancel() }
-                if #available(iOS 18, macOS 15, *) {
-                    try await session.export(to: url, as: type)
-                } else {
-                    session.outputURL = url
-                    session.outputFileType = type
-                    try await withTaskCancellationHandler {
-                        try await withCheckedThrowingContinuation {
-                            (done: CheckedContinuation<Void, Error>) in
-                            session.exportAsynchronously {
-                                done.resume(
-                                    with: session.status == .completed
-                                        ? .success(())
-                                        : .failure(session.error ?? ExportError.failed("export")))
-                            }
-                        }
-                    } onCancel: {
-                        session.cancelExport()
-                    }
                 }
             }
 
@@ -396,8 +346,7 @@
                 cube: CubeLUT?,
                 progress: @escaping @Sendable (Double) -> Void
             ) async throws {
-                let asset = AVURLAsset(
-                    url: sourceURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+                let asset = try await MonitorMovieFile.openAsset(sourceURL, preciseTiming: true)
                 guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first
                 else {
                     throw ExportError.sessionSetupFailed
@@ -461,12 +410,8 @@
 
                 var audioInput: AVAssetWriterInput?
                 if audioOutput != nil, let audioTrack {
-                    let input = AVAssetWriterInput(
-                        mediaType: .audio, outputSettings: await audioAACSettings(for: audioTrack))
-                    input.expectsMediaDataInRealTime = false
-                    guard writer.canAdd(input) else { throw ExportError.sessionSetupFailed }
-                    writer.add(input)
-                    audioInput = input
+                    audioInput = try await MonitorMovieFile.addAudioInput(
+                        to: writer, settings: await audioAACSettings(for: audioTrack))
                 }
 
                 guard writer.startWriting() else {
@@ -510,7 +455,6 @@
                     trace(
                         "writer failed status=\(writer.status.rawValue) video=\(stats.videoFrames) \(writer.error.map(describe) ?? "nil")"
                     )
-                    try? FileManager.default.removeItem(at: outputURL)
                     throw writer.error
                         ?? mappedExportError(
                             videoReader.error ?? ExportError.failed("export"))
@@ -548,7 +492,7 @@
                 ]
             }
 
-            private func audioAACSettings(for track: AVAssetTrack) async -> [String: Any] {
+            private func audioAACSettings(for track: AVAssetTrack) async -> [String: any Sendable] {
                 var sampleRate = 48_000.0
                 var channels = 2
                 if let format = try? await track.load(.formatDescriptions).first,
@@ -684,19 +628,6 @@
                 if !adaptor.append(pixelBuffer, withPresentationTime: timestamp) {
                     throw ExportError.failed("video")
                 }
-            }
-
-            private func writeMetadataSidecar<Metadata: Encodable & Sendable>(
-                _ metadata: Metadata?, nextTo videoURL: URL
-            ) throws -> URL? {
-                guard let metadata else { return nil }
-                let url = videoURL.deletingPathExtension().appendingPathExtension("meta.json")
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-                encoder.dateEncodingStrategy = .iso8601
-                let data = try encoder.encode(metadata)
-                try data.write(to: url, options: .atomic)
-                return url
             }
         }
     }

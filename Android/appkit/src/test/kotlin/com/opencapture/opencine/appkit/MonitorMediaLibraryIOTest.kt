@@ -547,6 +547,37 @@ class MonitorMediaLibraryIOTest {
             assertFalse(sent); assertTrue(second.hostProgress.isEmpty())
         } finally { first.close(); second.close(); clock.gate.release(); root.deleteRecursively() }
     }
+    @Test fun downloadCannotReplaceCatalogSizeWithAPartialReceipt() = runTest {
+        val clock = HostIOSleep(); val (root, model) = library(clock)
+        try {
+            var accepted = false
+            val plan = MediaTransferPlan(expectedByteCount = 1000, attempts = listOf({ sink ->
+                sink.write(ByteArray(900)); MediaTransferReceipt(900, 900)
+            }), retry = { false }, accepted = { _, _ -> accepted = true })
+            assertEquals(MonitorMediaCacheFailure.INVALID_RECEIPT, assertFailsWith<MonitorMediaCacheException> {
+                model.cacheHostFile(authority(model), MonitorMediaLibraryIOPurpose.DOWNLOAD, "files/a", plan)
+            }.failure)
+            assertFalse(accepted)
+            assertFalse(File(root, "files/a").exists())
+        } finally { model.close(); clock.gate.release(); root.deleteRecursively() }
+    }
+    @Test fun shortSDKFileKeepsThePreviousDownloadAndCleansBothStages() = runTest {
+        val clock = HostIOSleep(); val (root, model) = library(clock)
+        try {
+            val folder = File(root, "files").apply { mkdirs() }
+            val original = File(folder, "a").apply { writeBytes(byteArrayOf(7, 8)) }
+            assertEquals(MonitorMediaCacheFailure.INVALID_RECEIPT, assertFailsWith<MonitorMediaCacheException> {
+                model.cacheHostStagedFile(authority(model), MonitorMediaLibraryIOPurpose.DOWNLOAD,
+                    "files/a", expectedByteCount = 2) { staging ->
+                    staging.writeBytes(byteArrayOf(1))
+                    assertContentEquals(byteArrayOf(7, 8), original.readBytes())
+                }
+            }.failure)
+            assertContentEquals(byteArrayOf(7, 8), original.readBytes())
+            assertEquals(listOf("a"), folder.list().orEmpty().toList())
+        } finally { model.close(); clock.gate.release(); root.deleteRecursively() }
+    }
+
     @Test fun fallbackUsesFreshWriterAndRejectsLateAttemptSink() = runTest {
         val clock = HostIOSleep(); val (root, model) = library(clock)
         try {
@@ -572,11 +603,12 @@ class MonitorMediaLibraryIOTest {
             val accepted = mutableListOf<Int>()
             val plan = MediaTransferPlan(attempts = listOf(
                 { body -> body.write(byteArrayOf(1, 2)); throw HostIOAttemptError() },
+                { body -> body.write(byteArrayOf(3)); MediaTransferReceipt(2, 2) },
                 { body -> body.write(byteArrayOf(9)); MediaTransferReceipt(1, 1) }
             ), retry = { true }, accepted = { index, _ -> accepted.add(index) })
             val task = async { model.transferHostFile(authority(model), sink, plan, stage) }
             runCurrent(); assertEquals(MediaTransferReceipt(1, 1), task.await())
-            assertEquals(listOf(9.toByte()), sink.bytes); assertEquals(listOf(1), accepted)
+            assertEquals(listOf(9.toByte()), sink.bytes); assertEquals(listOf(2), accepted)
             assertTrue(stage.listFiles().orEmpty().isEmpty())
             assertTrue(model.state.value.records.isEmpty() && model.state.value.catalog.assets.isEmpty())
         } finally { model.close(); clock.gate.release(); root.deleteRecursively(); stage.deleteRecursively() }
