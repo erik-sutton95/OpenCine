@@ -5,6 +5,7 @@ import Foundation
 import VideoToolbox
 import OpenCineMedia
 import Testing
+import os
 
 @testable import OpenCineApple
 
@@ -121,7 +122,7 @@ import Testing
     }
 
     @Test func stalledDeliveryKeepsOnlyTheNewestWaitingFrame() async {
-        let queue = MonitorCleanPictureQueue()
+        let queue = LatestFrameMailbox(queue: DispatchQueue(label: "opencine.test.clean-picture"))
         let frames = AsyncStream<Int>.makeStream()
         let resume = DispatchSemaphore(value: 0)
         let deliver: @Sendable (Int) -> Void = { frame in
@@ -129,11 +130,75 @@ import Testing
             if frame == 1 { resume.wait() }
         }
         var iterator = frames.stream.makeAsyncIterator()
-        queue.enqueue { deliver(1) }
+        queue.enqueue(queue.reserve()) { deliver(1) }
         #expect(await iterator.next() == 1)
-        for t in 2...5 { queue.enqueue { deliver(t) } }
+        for t in 2...5 { queue.enqueue(queue.reserve()) { deliver(t) } }
         resume.signal()
         #expect(await iterator.next() == 5)
+    }
+
+    @Test func stalledAssistWorkerRetainsOnlyTheNewestWaitingSource() throws {
+        let queue = DispatchQueue(label: "opencine.test.assist-overload")
+        let engine = MonitorAssistEngine(scopeNow: { 100 }, queue: queue)
+        let replaced = try Self.buffer()
+        let latest = makeBuffer(width: 1920, height: 1080)
+        let held = CFGetRetainCount(replaced)
+        let delivered = OSAllocatedUnfairLock(initialState: [MonitorTransfer]())
+        queue.suspend()
+        engine.submit(replaced) { _ in Issue.record("Superseded picture delivered") }
+        engine.updatePolicy(effects: .init(), transfer: .log3G10)
+        engine.submit(latest) { result in
+            #expect(CVPixelBufferGetWidth(result.source) == 1920)
+            delivered.withLock { $0.append(result.transfer) }
+        }
+        #expect(CFGetRetainCount(replaced) == held)
+        queue.resume()
+        queue.sync {}
+        #expect(delivered.withLock { $0 } == [.log3G10])
+    }
+
+    @Test func retiredOrReorderedDecodeCannotDisplaceANewerPicture() {
+        let queue = DispatchQueue(label: "opencine.test.assist-reorder")
+        let engine = MonitorAssistEngine(scopeNow: { 100 }, queue: queue)
+        let delivered = OSAllocatedUnfairLock(initialState: [Int64]())
+        let old = engine.reserveFrame()
+        queue.suspend()
+        engine.submit(makeBuffer(), timeNs: 10) { _ in Issue.record("Reset leaked a waiting frame") }
+        engine.reset()
+        let early = engine.reserveFrame()
+        let later = engine.reserveFrame()
+        // The lower timestamp belongs to the new source. Delivery order is
+        // determined by admission, never by sorting the source's timestamps.
+        for (frame, time) in [(later, 2), (early, 1), (old, 30)] {
+            engine.submit(makeBuffer(), admission: frame, effects: nil, transfer: nil, timeNs: Int64(time),
+                isCurrent: { true }) { result in
+                if let time = result.timeNs { delivered.withLock { $0.append(time) } }
+            }
+        }
+        queue.resume()
+        queue.sync {}
+        #expect(delivered.withLock { $0 } == [2])
+    }
+
+    @Test func resetDuringPresentationRetiresOnlyTheOldScopeBundle() throws {
+        let queue = DispatchQueue(label: "opencine.test.assist-reset")
+        let engine = MonitorAssistEngine(scopeNow: { 100 }, queue: queue)
+        var policy = MonitorAssistPolicy()
+        policy.histogram = true
+        let deliveries = OSAllocatedUnfairLock(initialState: [String]())
+        let buffer = try Self.buffer()
+        for time in 1...2 {
+            engine.submit(buffer, effects: policy, timeNs: Int64(time)) { result in
+                if result.shouldPresent {
+                    deliveries.withLock { $0.append("picture \(time)") }
+                    if time == 1 { engine.reset() }
+                } else if result.bundle != nil {
+                    deliveries.withLock { $0.append("scopes \(time)") }
+                }
+            }
+            queue.sync {}
+        }
+        #expect(deliveries.withLock { $0 } == ["picture 1", "picture 2", "scopes 2"])
     }
 
     @Test func submittedFramesArriveWithTheirTime() async throws {
@@ -146,7 +211,7 @@ import Testing
         #expect(CVPixelBufferGetWidth(frame.pixelBuffer) == Self.width)
     }
 
-    @Test func theEngineFeedsTheTapOnlyWhileOneIsSet() async throws {
+    @Test func theEngineKeepsFullSizeSourceAndCleanPixelsWhileRenderingSmallerAssists() async throws {
         let engine = MonitorAssistEngine()
         let frames = AsyncStream<MonitorCleanFrame>.makeStream()
         let tap = MonitorCleanPictureTap { frames.continuation.yield($0) }
@@ -154,11 +219,16 @@ import Testing
         var policy = MonitorAssistPolicy()
         policy.image.peaking = true
         engine.setCleanPictureTap(tap)
-        engine.submit(try Self.buffer(), effects: policy, transfer: .rec709, timeNs: 7) { results.continuation.yield($0) }
+        let original = makeBuffer(width: 1920, height: 1080)
+        engine.submit(original, effects: policy, transfer: .rec709, timeNs: 7) { results.continuation.yield($0) }
         var iterator = frames.stream.makeAsyncIterator()
-        #expect(try #require(await iterator.next()).timeNs == 7)
+        let clean = try #require(await iterator.next())
+        #expect(clean.timeNs == 7)
+        #expect(CVPixelBufferGetWidth(clean.pixelBuffer) == 1920)
         var resultIterator = results.stream.makeAsyncIterator()
-        _ = await resultIterator.next()
+        let result = try #require(await resultIterator.next())
+        #expect(result.source === original)
+        #expect(result.output.extent.width == CGFloat(FeedPresentPolicy.maxWorkingWidth))
     }
 }
 #endif

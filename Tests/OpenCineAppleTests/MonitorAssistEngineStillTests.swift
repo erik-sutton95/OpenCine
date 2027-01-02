@@ -193,9 +193,8 @@ private final class StillScopeClock: @unchecked Sendable {
     }
 
     private static func finishPendingWork(on queue: DispatchQueue) async throws {
-        let finished = XCTestExpectation(description: "still samples and deferred drain finished")
-        // drain schedules one more pass after the submitted sample blocks.
-        queue.async { queue.async { finished.fulfill() } }
+        let finished = XCTestExpectation(description: "still samples finished")
+        queue.async { finished.fulfill() }
         let result = await XCTWaiter.fulfillment(of: [finished], timeout: 0.3)
         try #require(result == .completed, "retain the original 300 ms readiness budget")
     }

@@ -30,28 +30,6 @@ import com.opencapture.opencine.media.LiveVideoCodec
 import com.opencapture.opencine.media.LiveViewPresentTiming
 import com.opencapture.opencine.media.PresentedFrameClock
 
-/** The native input boundary; its identity remains the configured codec's identity. */
-internal interface HevcInputCodec {
-    fun dequeueInputBuffer(waitUs: Long): Int
-    fun getInputBuffer(index: Int): ByteBuffer?
-    fun queueInputBuffer(index: Int, size: Int, ptsUs: Long, flags: Int)
-    fun stop()
-    fun failure(error: Exception): HevcInputFailure?
-}
-
-internal data class HevcInputFailure(val errorCode: Int, val isTransient: Boolean, val isRecoverable: Boolean)
-
-private class NativeHevcInputCodec(private val native: MediaCodec) : HevcInputCodec {
-    override fun stop() = native.stop()
-    override fun dequeueInputBuffer(waitUs: Long) = native.dequeueInputBuffer(waitUs)
-    override fun getInputBuffer(index: Int) = native.getInputBuffer(index)
-    override fun queueInputBuffer(index: Int, size: Int, ptsUs: Long, flags: Int) =
-        native.queueInputBuffer(index, 0, size, ptsUs, flags)
-    override fun failure(error: Exception) = (error as? MediaCodec.CodecException)?.let {
-        HevcInputFailure(it.errorCode, it.isTransient, it.isRecoverable)
-    }
-}
-
 /**
  * Best-effort live-view decode via MediaCodec. Access units arrive as Annex-B (the integration
  * strips any vendor marker first). HEVC and AVC; OpenCineMedia `LiveVideo` and `LiveAccessUnit`
@@ -64,26 +42,35 @@ class HevcDecoder(
     private val errorJournal: (DecoderErrorRecord) -> Unit = {},
 ) {
     private val inputOwnership = DecoderInputOwnership(lock)
-    @Volatile private var codec: MediaCodec? = null
-    private var inputCodec: HevcInputCodec? = null
+    @Volatile private var active: CodecGeneration? = null
+    private var retiring: CodecGeneration? = null
     private val inputErrors = ArrayList<DecoderErrorRecord>()
     private var inputElapsedMs: () -> Long = { SystemClock.elapsedRealtime() }
     private var inputElapsedNanos: () -> Long = { SystemClock.elapsedRealtimeNanos() }
 
-    /** SIMULATED native boundary for queue/feed lifetime regressions, never a product codec. */
-    internal fun adoptInputCodecForTest(input: HevcInputCodec, kind: LiveVideoCodec = LiveVideoCodec.HEVC) = synchronized(lock) {
-        check(codec == null)
-        inputCodec = input
-        configured = true
+    private var sourceNowNs: () -> Long = System::nanoTime
+
+    /** SIMULATED input and output boundary. A delayed output retains the exact
+     * incarnation that originally accepted the bytes, like the native loop. */
+    internal fun adoptInputCodecForTest(
+        input: HevcInputCodec,
+        kind: LiveVideoCodec = LiveVideoCodec.HEVC,
+        nowNs: () -> Long = System::nanoTime,
+    ): (Long) -> Boolean = synchronized(lock) {
+        check(active == null)
+        val generation = CodecGeneration(input)
+        active = generation
         liveCodec = kind
         decodeLogLeft = 0
         inputElapsedMs = { 1L }
         inputElapsedNanos = { 1_000_000L }
+        sourceNowNs = nowNs
+        return@synchronized { pts: Long ->
+            synchronized(lock) { admitOutputLocked(generation, outputGeneration, pts, 0, nowNs()) }
+        }
     }
-    private var surface: Surface? = null
-    private var configured = false
+
     private var liveCodec: LiveVideoCodec? = null
-    private var outputThread: Thread? = null
     private var pendingCsd: ByteArray? = null
     private var recovery = DecoderRecovery()
     private var softwareStartedAt = 0L
@@ -92,13 +79,17 @@ class HevcDecoder(
     @Volatile var thermalStatus: (() -> Int?)? = null
     private var pendingIdr: ByteArray? = null
     private var ptsUs = 0L
+    // Input PTS is strictly increasing within a codec. This fence covers
+    // pictures still inside MediaCodec when its input or Surface changes.
+    private class OutputGeneration(val surface: Surface?, val retiredThroughUs: Long)
+    @Volatile private var outputGeneration = OutputGeneration(null, 0L)
+    private val surface: Surface? get() = outputGeneration.surface
     private var decodeLogLeft = 6
-    @Volatile private var running = false
     @Volatile var hasFormat = false
         private set
     val randomAccess = DecoderRandomAccessHold()
     val awaitingIdr: Boolean get() = randomAccess.awaitingIdr
-    val isConfigured: Boolean get() = configured
+    val isConfigured: Boolean get() = active != null
     val hasDecodableReferences: Boolean get() = randomAccess.hasDecodableReferences
     val referenceRecoveryNeeded: Boolean get() = synchronized(lock) { randomAccess.referenceRecoveryNeeded }
     var nalTypesSeen = ""
@@ -156,93 +147,83 @@ class HevcDecoder(
     private var configuredWidth = 0
     private var configuredHeight = 0
 
-    /** TextureView / GLES presented a frame. C2 surface output may never
-     *  surface through [dequeueOutputBuffer], which left WAITING FOR LIVE VIEW up. */
     /** Keep codec/Surface alive, but require an image produced after foreground. */
-    fun beginPresentationProbe(): Long =
-        presentedClock.beginProbe(System.nanoTime(), SystemClock.elapsedRealtime())
+    fun beginPresentationProbe(): Long = synchronized(presentedClock) {
+        presentedClock.beginProbe(sourceNowNs(), inputElapsedMs())
+    }
 
+    /** C2 can present a Surface frame without a dequeue callback. Keep renderer
+     * receipts independent of the potentially blocking native input lock. */
     fun notePresented(sourceTimestampNs: Long) {
-        if (!presentedClock.note(sourceTimestampNs, SystemClock.elapsedRealtime())) return
+        synchronized(presentedClock) {
+            if (!presentedClock.note(sourceTimestampNs, inputElapsedMs())) return
+            framesPresented.incrementAndGet()
+        }
         cadence.notePresented(sourceTimestampNs)
         // releaseOutputBuffer stamps the buffer with System.nanoTime(); every
         // present path (Vulkan ImageReader, GLES OES, raw TextureView) hands
         // that same stamp back. This is decoder-out to *submitted for display*:
         // the call lands as soon as the submit returns, so GPU execution, the
         // compositor and scanout are all still ahead of it.
-        cadence.noteTransit(LivePipelineCadence.Leg.PRESENT, System.nanoTime() - sourceTimestampNs)
-        framesPresented.incrementAndGet()
-        if (!_hasPicture.value) {
-            _hasPicture.value = true
-            Log.i(TAG, "presented first picture")
-        }
+        cadence.noteTransit(LivePipelineCadence.Leg.PRESENT, sourceNowNs() - sourceTimestampNs)
+        if (!_hasPicture.value) publishPictureState()
+    }
+
+    // A collector may immediately call back into the decoder. Publish outside
+    // both the input and clock locks, reading the latest state if reset raced us.
+    private fun publishPictureState() = synchronized(_hasPicture) {
+        val visible = presentedClock.lastPresentedAt != null
+        if (visible && !_hasPicture.value && active?.native != null) Log.i(TAG, "presented first picture")
+        _hasPicture.value = visible
     }
 
     fun attachSurface(next: Surface?) {
-        val errors = synchronized(lock) {
-            attachSurfaceLocked(next)
-            takeInputErrorsLocked()
-        }
-        errors.forEach(errorJournal)
-    }
-
-    private fun attachSurfaceLocked(next: Surface?) {
-        if (surface !== next) recovery.invalidateEvidence()
-        if (next == null) {
-            // Drop the producer without releasing the codec: LiveViewScreen
-            // unmounts the ImageReader while PocketCameraSession still owns
-            // HEVC. Leaving the dead Surface bound wedged MediaCodec so the
-            // next connect sat on WAITING FOR LIVE VIEW until process death.
-            surface = null
-            return
-        }
-        if (surface === next) {
-            if (!configured) {
-                val csd = pendingCsd ?: return
-                if (configure(csd)) {
-                    pendingIdr?.let { au ->
-                        queuePictureLocked(au, irap = true)
+        feed {
+            if (surface !== next) {
+                replaceSurfaceLocked(next)
+                val generation = active
+                if (next != null && generation?.native != null) {
+                    val swapped = runCatching { generation.swapSurface(next) }
+                    if (swapped.isFailure) {
+                        Log.w(TAG, "setOutputSurface failed; rebuild decoder", swapped.exceptionOrNull())
+                        detachCodecLocked()
                     }
                 }
             }
-            return
+            // Detach keeps the codec. A later host can swap its output without
+            // starting another input stream or reviving an obsolete presentation.
+            if (next != null && !isConfigured) Feed.START else Feed.SKIP
         }
-        surface = next
-        if (configured) {
-            val decoder = codec
-            if (decoder != null) {
-                val swapped = runCatching { decoder.setOutputSurface(next) }
-                if (swapped.isSuccess) return
-                Log.w(TAG, "setOutputSurface failed; rebuild decoder", swapped.exceptionOrNull())
-                releaseCodecLocked()
-                configured = false
-            }
-        }
-        val csd = pendingCsd ?: return
-        if (configure(csd)) {
-            pendingIdr?.let { au ->
-                queuePictureLocked(au, irap = true)
-            }
-        }
+    }
+
+    private fun replaceSurfaceLocked(next: Surface?) {
+        if (surface !== next) invalidateOutputLocked(next)
+    }
+
+    private fun invalidateOutputLocked(next: Surface? = surface) {
+        outputGeneration = OutputGeneration(next, if (active != null) ptsUs else 0L)
+        recovery.invalidateEvidence()
+        synchronized(presentedClock) { presentedClock.beginEpoch(sourceNowNs()) }
     }
 
     /** Drop [expected] only if it is still the output; a newer host may already own the decoder. */
     fun detachSurface(expected: Surface) {
-        synchronized(lock) { if (surface === expected) {
-            surface = null
-            recovery.invalidateEvidence()
-        } }
+        synchronized(lock) { if (surface === expected) replaceSurfaceLocked(null) }
     }
 
     fun claimInputOwner(): Long = synchronized(lock) {
-        recovery.invalidateEvidence()
+        invalidateOutputLocked()
+        pendingIdr = null
         inputOwnership.claim()
     }
 
     fun advanceInputEpoch(inputOwner: Long, epoch: Long) = synchronized(lock) {
         val before = inputOwnership.capture()
         inputOwnership.advance(inputOwner, epoch)
-        if (before != inputOwnership.capture()) recovery.invalidateEvidence()
+        if (before != inputOwnership.capture()) {
+            pendingIdr = null
+            invalidateOutputLocked()
+        }
     }
 
     fun captureInputOwnership(): DecoderInputOwnership.Token = inputOwnership.capture()
@@ -256,22 +237,17 @@ class HevcDecoder(
         var size: Pair<Int, Int>? = null
         var requestEnable = false
         var input: DecoderInputOwnership.Token? = null
-        var errors: List<DecoderErrorRecord> = emptyList()
-        val mutation = {
-            input = inputOwnership.capture()
+        val ok = feed {
+            val current = inputOwnership.capture()
+            if (inputOwner != null && (current.owner != inputOwner || current.epoch != epoch)) return@feed Feed.SKIP
+            input = current
             val result = decodeLocked(accessUnit)
             size = lastSizeCallback
             lastSizeCallback = null
             requestEnable = lastEnableCallback
             lastEnableCallback = false
-            errors = takeInputErrorsLocked()
             result
         }
-        val ok = if (inputOwner == null) synchronized(lock, mutation)
-        else inputOwnership.withCurrent(inputOwner, epoch, false, mutation)
-        // Recovery, retry and feed bookkeeping are complete before a host may reset/rebind.
-        // Each immutable diagnostic still describes the generation that admitted the failure.
-        errors.forEach(errorJournal)
         if (input == null || input != inputOwnership.capture()) return false
         size?.let { onOutputSizeChanged?.invoke(it.first, it.second) }
         if (input != inputOwnership.capture()) return false
@@ -279,7 +255,69 @@ class HevcDecoder(
         return ok && input == inputOwnership.capture()
     }
 
-    private fun decodeLocked(accessUnit: ByteArray): Boolean {
+    private enum class Feed { SKIP, QUEUED, START }
+
+    /** Format changes, surface replacement and starvation can all need a new
+     * codec on the same Surface. Release its previous producer before configuring
+     * the successor, then recheck the exact input and target after the lock gap. */
+    private class Restart(
+        val previous: CodecGeneration,
+        val target: OutputGeneration,
+        val csd: ByteArray,
+        val idr: ByteArray?,
+    )
+
+    private fun feed(prepare: () -> Feed): Boolean {
+        var restart: Restart? = null
+        val errors = mutableListOf<DecoderErrorRecord>()
+        val queued = mutate {
+            val result = when (prepare()) {
+                Feed.SKIP -> false
+                Feed.QUEUED -> true
+                Feed.START -> {
+                    val csd = pendingCsd
+                    val old = retiring
+                    when {
+                        csd == null || surface == null -> false
+                        old == null -> startLocked(csd)
+                        else -> {
+                            restart = Restart(old, outputGeneration, csd, pendingIdr)
+                            false
+                        }
+                    }
+                }
+            }
+            errors.addAll(inputErrors)
+            inputErrors.clear()
+            result
+        }
+        val accepted = restart?.let { resumeStart(it, errors) } ?: queued
+        errors.forEach(errorJournal)
+        return accepted
+    }
+
+    private fun resumeStart(restart: Restart, errors: MutableList<DecoderErrorRecord>): Boolean {
+        // A concurrent feed can also find a generation being stopped. Wait only
+        // outside the decoder lock, never from the retiring output loop.
+        if (!restart.previous.awaitRelease()) return false
+        return mutate {
+            if (isConfigured || retiring != null || outputGeneration !== restart.target ||
+                pendingCsd !== restart.csd || pendingIdr !== restart.idr
+            ) return@mutate false
+            val queued = startLocked(restart.csd)
+            errors.addAll(inputErrors)
+            inputErrors.clear()
+            queued
+        }
+    }
+
+    private fun startLocked(csd: ByteArray): Boolean {
+        if (!configure(csd)) return false
+        val idr = pendingIdr ?: return false
+        return queuePictureLocked(idr, irap = true)
+    }
+
+    private fun decodeLocked(accessUnit: ByteArray): Feed {
         val facts = LiveVideo.classify(accessUnit, liveCodec)
         val types = facts.nalTypes
         if (types.isNotEmpty()) nalTypesSeen = mergeTypes(nalTypesSeen, types)
@@ -293,7 +331,7 @@ class HevcDecoder(
             liveCodec = detected
             val changing =
                 EncoderPresentPath.parameterSetsChanged(
-                    hadFormat = configured || builtCsd != null,
+                    hadFormat = isConfigured || builtCsd != null,
                     previousCsd = builtCsd,
                     nextCsd = csd,
                 )
@@ -318,10 +356,10 @@ class HevcDecoder(
             } else if (changing) {
                 // In-band updates normally travel with a picture. If the picture is absent
                 // or gated, deliver the new sets alone without claiming a decoder frame.
-                if (configured && (!facts.hasPicture || !randomAccess.shouldAccept(idr)) &&
+                if (isConfigured && (!facts.hasPicture || !randomAccess.shouldAccept(idr)) &&
                     !queue(csd, keyframe = false, configuration = true)
                 ) {
-                    if (configured) retireInputLocked()
+                    if (isConfigured) retireInputLocked()
                     pendingParameterChangeEnable = true
                 }
                 builtCsd = csd
@@ -329,21 +367,21 @@ class HevcDecoder(
             if (sizeCallback != null &&
                 (pictureWidth != configuredWidth || pictureHeight != configuredHeight)
             ) {
-                surface = null
+                replaceSurfaceLocked(null)
             }
             lastSizeCallback = sizeCallback
         }
         // A working transport can keep submitting pictures to a component that never
         // produces output. Try the next component before escalating to transport repair.
-        if (configured && facts.hasPicture && advanceStarvedDecoderLocked()) {
+        if (isConfigured && facts.hasPicture && advanceStarvedDecoderLocked()) {
             pendingParameterChangeEnable = !idr
         }
         if (idr && liveCodec != null) pendingIdr = accessUnit.copyOf()
-        if (codec != null && (decodeLogLeft > 0 || idr || csd != null)) {
+        if (active?.native != null && (decodeLogLeft > 0 || idr || csd != null)) {
             if (decodeLogLeft > 0) decodeLogLeft -= 1
             Log.i(
                 TAG,
-                "au nals=$types idr=$idr await=$awaitingIdr cfg=$configured bytes=${accessUnit.size}",
+                "au nals=$types idr=$idr await=$awaitingIdr cfg=$isConfigured bytes=${accessUnit.size}",
             )
         }
         if (pendingParameterChangeEnable) {
@@ -353,18 +391,9 @@ class HevcDecoder(
             // enable-age checks before it re-enables).
             lastEnableCallback = !idr
         }
-        if (!configured) {
-            val haveCsd = pendingCsd ?: return false
-            val target = surface
-            if (target == null || !target.isValid) return false
-            if (!configure(haveCsd)) return false
-            Log.i(TAG, "configured ${liveCodec?.name} nals=$nalTypesSeen")
-            val idrAu = pendingIdr ?: return false
-            return queuePictureLocked(idrAu, irap = true)
-        }
-        if (!facts.hasPicture) return false
-        if (!randomAccess.shouldAccept(idr)) return false
-        return queuePictureLocked(accessUnit, irap = idr, holdOnMiss = true)
+        if (!isConfigured) return Feed.START
+        if (!facts.hasPicture || !randomAccess.shouldAccept(idr)) return Feed.SKIP
+        return if (queuePictureLocked(accessUnit, irap = idr, holdOnMiss = true)) Feed.QUEUED else Feed.SKIP
     }
 
     private var lastSizeCallback: Pair<Int, Int>? = null
@@ -384,8 +413,7 @@ class HevcDecoder(
      */
     private fun handleEncoderFormatChangeLocked(auHasIdr: Boolean, pictureSizeChanged: Boolean) {
         Log.i(TAG, "feed: encoder parameter sets changed ${pictureWidth}x$pictureHeight")
-        releaseCodecLocked()
-        configured = false
+        detachCodecLocked()
         builtCsd = pendingCsd
         errorLifetime.resetLifetime()
         decoderErrors.set(0)
@@ -401,42 +429,55 @@ class HevcDecoder(
     }
 
     private fun advanceStarvedDecoderLocked(): Boolean {
-        if (!configured || !recovery.advanceIfStarved(inputElapsedMs(), surface?.isValid == true, lastPresentedAt)) return false
-        Log.w(TAG, "output stalled after random access on ${codec?.name}, advancing decoder")
+        if (!isConfigured || !recovery.advanceIfStarved(inputElapsedMs(), surface?.isValid == true, currentPresentationAt)) return false
+        Log.w(TAG, "output stalled after random access on ${active?.native?.name}, advancing decoder")
         retireInputLocked()
         return true
     }
 
     private fun retireInputLocked() {
         randomAccess.noteBrokenReferences()
-        releaseCodecLocked()
-        configured = false
+        detachCodecLocked()
         pendingIdr = null
         randomAccess.onNewDecoder()
     }
 
     private fun readThermalStatus(): Int? = runCatching { thermalStatus?.invoke() }.getOrNull()
 
-    private fun releaseCodecLocked() {
-        if (codec != null) recovery.softwareStats()?.let {
+    private fun detachCodecLocked() {
+        val old = active
+        if (old?.native != null) recovery.softwareStats()?.let {
             Log.i(TAG, "$it durationMs=${inputElapsedMs() - softwareStartedAt} thermal=${readThermalStatus()}")
         }
-        recovery.invalidateEvidence()
-        running = false
-        presentedClock.beginEpoch(System.nanoTime())
-        val out = outputThread
-        outputThread = null
-        val decoder = codec
-        codec = null
-        val input = inputCodec
-        inputCodec = null
-        val _ = runCatching { input?.stop() }
-        // A codec failure caught on the output thread retires the codec from that thread.
-        if (out !== Thread.currentThread()) {
-            out?.interrupt()
-            val _ = runCatching { out?.join(400) }
+        active = null
+        invalidateOutputLocked()
+        if (old != null) retiring = old
+    }
+
+    /** An output callback can be waiting to acquire [lock] when stop begins.
+     * Detach and commit the reference state under the lock, then let that
+     * callback observe retirement before joining it. Only the detacher closes. */
+    private fun <T> mutate(block: () -> T): T {
+        var detached: CodecGeneration? = null
+        try {
+            return synchronized(lock) {
+                val previous = retiring
+                try {
+                    block()
+                } finally {
+                    if (previous == null) detached = retiring
+                }
+            }
+        } finally {
+            detached?.let { old ->
+                try {
+                    old.close()
+                } finally {
+                    synchronized(lock) { retiring = null }
+                    old.finishRetirement()
+                }
+            }
         }
-        val _ = runCatching { decoder?.release() }
     }
 
     /** After a GOP-reset enable, ignore P-frames until the next IDR. Keeps the last picture. */
@@ -471,18 +512,18 @@ class HevcDecoder(
      * Watchdog decoder repair. Keeps the last picture. Requires an IRAP on the
      * replacement codec. Does not send enable.
      */
-    fun rebuildPresentation(): Boolean =
-        synchronized(lock) {
-            if (!advanceStarvedDecoderLocked()) {
-                releaseCodecLocked()
-                configured = false
-                pendingIdr = null
-                randomAccess.onNewDecoder()
-            }
-            errorLifetime.resetLifetime()
-            decoderErrors.set(0)
-            surface?.isValid == true
+    fun rebuildPresentation(): Boolean = mutate { rebuildLocked() }
+
+    private fun rebuildLocked(): Boolean {
+        if (!advanceStarvedDecoderLocked()) {
+            detachCodecLocked()
+            pendingIdr = null
+            randomAccess.onNewDecoder()
         }
+        errorLifetime.resetLifetime()
+        decoderErrors.set(0)
+        return surface?.isValid == true
+    }
 
     /** Recheck a queued loss repair atomically with codec mutation: a delivered
      * IRAP may already have restored references since the watchdog snapshot. */
@@ -490,9 +531,10 @@ class HevcDecoder(
         referenceLossOnly: Boolean,
         input: DecoderInputOwnership.Token,
     ): Boolean =
-        inputOwnership.withCurrent(input.owner, input.epoch, false) {
-            if (referenceLossOnly && !randomAccess.referenceRecoveryNeeded) return@withCurrent false
-            rebuildPresentation()
+        mutate {
+            if (input != inputOwnership.capture()) return@mutate false
+            if (referenceLossOnly && !randomAccess.referenceRecoveryNeeded) return@mutate false
+            rebuildLocked()
             true
         }
 
@@ -504,9 +546,8 @@ class HevcDecoder(
     fun prepareAfterForeground() {
         // Preserve the window and its last image. A dead codec must be rebuilt;
         // replaying a cached IDR from before suspension is not recovery proof.
-        synchronized(lock) {
-            releaseCodecLocked()
-            configured = false
+        mutate {
+            detachCodecLocked()
             pendingIdr = null
             randomAccess.reset()
         }
@@ -514,7 +555,7 @@ class HevcDecoder(
 
     /** Applies [CodecFailurePolicy] to one codec exception's code and action flags. */
     internal fun onCodecFailure(errorCode: Int, isTransient: Boolean, isRecoverable: Boolean) =
-        synchronized(lock) { onCodecFailureLocked(errorCode, isTransient, isRecoverable) }
+        mutate { onCodecFailureLocked(errorCode, isTransient, isRecoverable) }
 
     private fun onCodecFailureLocked(
         errorCode: Int,
@@ -541,15 +582,15 @@ class HevcDecoder(
     }
 
     fun reset() {
-        synchronized(lock) { resetLocked() }
+        mutate { resetLocked() }
+        publishPictureState()
     }
 
     private fun resetLocked() {
         inputOwnership.invalidate()
-        releaseCodecLocked()
+        detachCodecLocked()
         recovery = DecoderRecovery()
         lastIrapAt = null
-        configured = false
         liveCodec = null
         hasFormat = false
         builtCsd = null
@@ -566,19 +607,20 @@ class HevcDecoder(
         lastDecoderOutputAt = null
         lastDecoderAcceptedAt = null
         hasSeenNativeOutput = false
-        presentedClock.reset(System.nanoTime())
-        _hasPicture.value = false
+        synchronized(presentedClock) {
+            presentedClock.reset(sourceNowNs())
+            framesPresented.set(0)
+        }
         pendingCsd = null
         pendingIdr = null
         ptsUs = 0L
         framesEnqueued.set(0)
-        framesPresented.set(0)
         decoderErrors.set(0)
-        surface = null
+        replaceSurfaceLocked(null)
     }
 
     private fun configure(csd: ByteArray): Boolean {
-        if (configured && codec != null) return true
+        if (isConfigured) return true
         val target = surface ?: return false
         if (!target.isValid) return false
         val detected = liveCodec ?: return false
@@ -647,101 +689,92 @@ class HevcDecoder(
                 if (decoder != null) break
             }
             val created = decoder ?: throw (lastFailure ?: IllegalStateException("No compatible decoder for $mime"))
-            codec = created
-            inputCodec = NativeHevcInputCodec(created)
-            configured = true
+            val generation = CodecGeneration(created)
+            active = generation
             hasFormat = true
             builtCsd = pendingCsd
             configuredWidth = pictureWidth
             configuredHeight = pictureHeight
-            running = true
             randomAccess.onNewDecoder()
             errorLifetime.resetLifetime()
             errorLifetime.bumpFormatGeneration()
             decoderErrors.set(0)
-            val started = created
-            outputThread =
-                Thread(
-                    {
-                        val info = MediaCodec.BufferInfo()
-                        while (ownsOutput(started)) {
-                            val index =
-                                try {
-                                    started.dequeueOutputBuffer(info, 10_000)
-                                } catch (error: Exception) {
-                                    val action = noteOutputError(
-                                        started, DecoderErrorOrigin.OUTPUT, DecoderErrorCall.DEQUEUE_OUTPUT, error,
-                                    )
-                                    if (action != CodecFailureAction.RETRY) break
-                                    // ponytail: fixed 10 ms pause so a persisting transient
-                                    // error cannot spin; a backoff if field data asks for one.
-                                    val _ = runCatching { Thread.sleep(TRANSIENT_RETRY_MS) }
-                                    continue
-                                }
-                            // Stamp before ownership admission. A stamp taken before retirement
-                            // is rejected by the replacement presentation probe even if release races it.
-                            val stamp = System.nanoTime()
-                            if (!ownsOutput(started)) break
-                            when {
-                                index >= 0 -> {
-                                    // The same stamp comes back through notePresented.
-                                    val admitted = synchronized(lock) {
-                                        if (!ownsOutput(started)) false else {
-                                            cadence.noteOutput(stamp)
-                                            noteDecodeTransit(info)
-                                            noteNativeOutput()
-                                            true
-                                        }
-                                    }
-                                    if (!admitted) break
-                                    runCatching {
-                                        started.releaseOutputBuffer(index, stamp)
-                                    }.onFailure { error ->
-                                        noteOutputError(
-                                            started, DecoderErrorOrigin.OUTPUT_RELEASE,
-                                            DecoderErrorCall.RELEASE_OUTPUT, error,
-                                        )
-                                    }
-                                    // Output to an ImageReader is not a displayed image.
-                                    // Vulkan/GLES/TextureView reports the actual present.
-                                    synchronized(lock) { if (ownsOutput(started)) hasFormat = true }
-                                }
-                                index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                                    synchronized(lock) {
-                                        if (ownsOutput(started)) {
-                                            hasFormat = true
-                                            Log.i(TAG, "output format changed")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "opc.hevc.out",
-                ).also { it.isDaemon = true; it.start() }
+            generation.startOutput(::drainOutput)
             true
         } catch (e: Exception) {
             val failed = decoder
-            val _ = runCatching { failed?.stop() }
-            val _ = runCatching { failed?.release() }
-            if (codec === decoder) {
-                codec = null
-                inputCodec = null
-                configured = false
+            if (failed != null && active?.native === failed) {
+                detachCodecLocked()
+            } else {
+                val _ = runCatching { failed?.stop() }
+                val _ = runCatching { failed?.release() }
             }
             noteError(DecoderErrorOrigin.CONFIGURE, call, e)
             false
         }
     }
 
-    private fun ownsInput(started: HevcInputCodec, source: DecoderInputOwnership.Token): Boolean =
-        inputCodec === started && inputOwnership.capture() == source
+    private fun drainOutput(generation: CodecGeneration, codec: MediaCodec) {
+        val info = MediaCodec.BufferInfo()
+        while (active === generation) {
+            val index =
+                try {
+                    codec.dequeueOutputBuffer(info, 10_000)
+                } catch (error: Exception) {
+                    val action = noteOutputError(
+                        generation, DecoderErrorOrigin.OUTPUT, DecoderErrorCall.DEQUEUE_OUTPUT, error,
+                    )
+                    if (action != CodecFailureAction.RETRY) break
+                    // ponytail: fixed 10 ms pause so a persisting transient
+                    // error cannot spin; a backoff if field data asks for one.
+                    val _ = runCatching { Thread.sleep(TRANSIENT_RETRY_MS) }
+                    continue
+                }
+            // Stamp before ownership admission. A stamp taken before retirement
+            // is rejected by the replacement presentation probe even if release races it.
+            val target = outputGeneration
+            val stamp = sourceNowNs()
+            if (active !== generation) break
+            when {
+                index >= 0 -> {
+                    // The same stamp comes back through notePresented.
+                    val admitted = synchronized(lock) {
+                        if (active !== generation) break
+                        target.surface != null && admitOutputLocked(
+                            generation, target, info.presentationTimeUs, info.flags, stamp,
+                        )
+                    }
+                    runCatching {
+                        generation.releaseOutput(index, stamp) {
+                            admitted && active === generation && target === outputGeneration
+                        }
+                    }.onFailure { error ->
+                        noteOutputError(
+                            generation, DecoderErrorOrigin.OUTPUT_RELEASE,
+                            DecoderErrorCall.RELEASE_OUTPUT, error, target,
+                        )
+                    }
+                }
+                index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                    synchronized(lock) {
+                        if (active === generation && target === outputGeneration) {
+                            hasFormat = true
+                            Log.i(TAG, "output format changed")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun ownsInput(generation: CodecGeneration, source: DecoderInputOwnership.Token): Boolean =
+        active === generation && inputOwnership.capture() == source
 
     /** Commit reference facts only to the codec/source that attempted this picture. */
     private fun queuePictureLocked(
         accessUnit: ByteArray, irap: Boolean, holdOnMiss: Boolean = false,
     ): Boolean {
-        val started = inputCodec ?: return false
+        val started = active ?: return false
         val source = inputOwnership.capture()
         val queued = queue(accessUnit, irap)
         if (!ownsInput(started, source)) return false
@@ -754,14 +787,15 @@ class HevcDecoder(
     private fun queue(
         accessUnit: ByteArray, keyframe: Boolean, configuration: Boolean = false, retried: Boolean = false,
     ): Boolean {
-        val decoder = inputCodec ?: return false
+        val generation = active ?: return false
+        val decoder = generation.input
         val source = inputOwnership.capture()
         var outstanding = false
         var call = DecoderErrorCall.DEQUEUE_INPUT
         return try {
             val index = decoder.dequeueInputBuffer(LiveViewPresentTiming.inputWaitUs(keyframe))
             outstanding = index >= 0
-            if (!ownsInput(decoder, source)) return false
+            if (!ownsInput(generation, source)) return false
             if (index < 0) {
                 cadence.inputMiss()
                 Log.w(TAG, "no input buffer (nals=$nalTypesSeen)")
@@ -769,7 +803,7 @@ class HevcDecoder(
             }
             call = DecoderErrorCall.GET_INPUT_BUFFER
             val buffer = checkNotNull(decoder.getInputBuffer(index)) { "Missing dequeued input buffer" }
-            if (!ownsInput(decoder, source)) return false
+            if (!ownsInput(generation, source)) return false
             call = DecoderErrorCall.FILL_INPUT
             buffer.clear()
             require(buffer.remaining() >= accessUnit.size) {
@@ -786,7 +820,7 @@ class HevcDecoder(
             call = DecoderErrorCall.QUEUE_INPUT
             decoder.queueInputBuffer(index, accessUnit.size, pts, flags)
             outstanding = false
-            if (!ownsInput(decoder, source)) return false
+            if (!ownsInput(generation, source)) return false
             if (configuration) return true
             val now = inputElapsedMs()
             lastDecoderAcceptedAt = now
@@ -795,57 +829,51 @@ class HevcDecoder(
             framesEnqueued.incrementAndGet()
             true
         } catch (e: Exception) {
-            if (!ownsInput(decoder, source)) return false
+            if (!ownsInput(generation, source)) return false
             noteError(DecoderErrorOrigin.QUEUE, call, e, inputIsIrap = keyframe)
             if (outstanding) return false
             // Callers hold the codec lock. Only the captured codec may recover or retry.
             val action = decoder.failure(e)?.let {
                 onCodecFailureLocked(it.errorCode, it.isTransient, it.isRecoverable)
             } ?: CodecFailureAction.REPORT
-            action == CodecFailureAction.RETRY && !retried && ownsInput(decoder, source)
+            action == CodecFailureAction.RETRY && !retried && ownsInput(generation, source)
                 && queue(accessUnit, keyframe, configuration, retried = true)
         } finally {
             // An input index cannot be cancelled. A failed queue has indeterminate ownership.
             // Retire that component even if the source epoch changed during a native call.
-            if (outstanding && inputCodec === decoder) retireInputLocked()
+            if (outstanding && active === generation) retireInputLocked()
         }
     }
 
-    private fun takeInputErrorsLocked(): List<DecoderErrorRecord> =
-        inputErrors.toList().also { inputErrors.clear() }
-
-    /**
-     * [LiveViewPresentTiming.ptsUs] stamps the submit wall clock onto the access
-     * unit, so the same clock read against the PTS coming back out is how long
-     * MediaCodec held this picture. A codec-config buffer carries no picture.
-     */
-    private fun noteDecodeTransit(info: MediaCodec.BufferInfo) {
-        if (info.presentationTimeUs <= 0L) return
-        if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) return
-        val submittedUs = info.presentationTimeUs
-        val nowUs = SystemClock.elapsedRealtimeNanos() / 1_000L
-        cadence.noteTransit(LivePipelineCadence.Leg.DECODE, (nowUs - submittedUs) * 1_000L)
-    }
-
-    private fun ownsOutput(started: MediaCodec): Boolean = running && codec === started
-
-    private fun noteNativeOutput() {
+    /** Count a decoded picture only for its original input and destination.
+     * The renderer later returns [stampNs] as separate presentation evidence. */
+    private fun admitOutputLocked(
+        generation: CodecGeneration, target: OutputGeneration, submittedUs: Long, flags: Int, stampNs: Long,
+    ): Boolean {
+        if (active !== generation || outputGeneration !== target) return false
+        if (target.retiredThroughUs > 0 && submittedUs <= target.retiredThroughUs) return false
+        cadence.noteOutput(stampNs)
+        if (submittedUs > 0L && flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+            val nowUs = inputElapsedNanos() / 1_000L
+            cadence.noteTransit(LivePipelineCadence.Leg.DECODE, (nowUs - submittedUs) * 1_000L)
+        }
         hasSeenNativeOutput = true
-        val now = SystemClock.elapsedRealtime()
-        lastDecoderOutputAt = now
+        lastDecoderOutputAt = inputElapsedMs()
         recovery.output()
+        return true
     }
 
     private fun noteOutputError(
-        started: MediaCodec,
+        generation: CodecGeneration,
         origin: DecoderErrorOrigin,
         call: DecoderErrorCall,
         error: Throwable,
+        target: OutputGeneration? = null,
     ): CodecFailureAction {
-        val (record, action) = synchronized(lock) {
-            if (!ownsOutput(started)) return CodecFailureAction.REPORT
+        val (record, action) = mutate {
+            if (active !== generation || (target != null && outputGeneration !== target)) return@mutate null
             recordError(origin, call, error) to onCodecFailureLocked(error)
-        }
+        } ?: return CodecFailureAction.REPORT
         // The admitted record retains its original generation. Host callbacks do not run under
         // the codec lock and cannot mutate a replacement decoder's error lifetime.
         record?.let(errorJournal)

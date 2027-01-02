@@ -1,6 +1,6 @@
 #if canImport(CoreVideo)
     import CoreVideo
-    import OpenCineApple
+    @testable import OpenCineApple
     import OpenCineCore
     import Testing
 
@@ -39,6 +39,16 @@
             #expect(CFGetRetainCount(buffer) == held, "a released lease keeps no reference")
             lease.release()
             #expect(CFGetRetainCount(buffer) == held)
+        }
+
+        @Test func aConsumedLoanCannotSubmitTheSamePixelsTwice() {
+            let buffer = makeBuffer()
+            let lease = DecodedFrameFence().lease(buffer)
+            let transferred = lease.takePixelBuffer()
+            #expect(lease.isReleased)
+            #expect(lease.takePixelBuffer() == nil)
+            lease.release()
+            #expect(transferred === buffer)
         }
 
         @Test func advanceMakesEveryEarlierGenerationStale() {

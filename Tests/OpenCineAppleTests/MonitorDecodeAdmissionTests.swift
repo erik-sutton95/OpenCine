@@ -1,5 +1,6 @@
 #if canImport(CoreVideo)
 import CoreVideo
+import Foundation
 import Testing
 import os
 
@@ -17,6 +18,22 @@ import os
         let confirmed = chain.confirm(6)
         #expect(confirmed)
         #expect(chain.decoded == 6)
+    }
+
+    @Test func lateScopesFollowOnlyTheirOwnPictureWhilePresentationIsStalled() {
+        let queue = DispatchQueue(label: "opencine.test.present-mailbox")
+        let output = LatestFrameMailbox(queue: queue)
+        let deliveries = OSAllocatedUnfairLock(initialState: [String]())
+        let old = output.reserve()
+        let next = output.reserve()
+        queue.suspend()
+        output.enqueue(old) { deliveries.withLock { $0.append("old") } }
+        output.enqueue(next) { deliveries.withLock { $0.append("picture") } }
+        output.enqueue(next, supplement: true) { deliveries.withLock { $0.append("scopes") } }
+        output.enqueue(old, supplement: true) { deliveries.withLock { $0.append("old scopes") } }
+        queue.resume()
+        queue.sync {}
+        #expect(deliveries.withLock { $0 } == ["picture", "scopes"])
     }
 
     @Test func suspendedOutputCannotReachAReplacementOrClosedSink() {
