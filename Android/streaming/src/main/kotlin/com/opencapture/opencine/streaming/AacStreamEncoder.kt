@@ -21,7 +21,7 @@ interface StreamAudioEncoder {
 
 /** AAC-LC on MediaCodec at the format's rate, channels and bitrate; raw frames, no ADTS. */
 class AacStreamEncoder(private val format: StreamOutputFormat) : StreamAudioEncoder {
-    private val codec: MediaCodec = MediaCodec.createEncoderByType(MIME)
+    private var codec: MediaCodec? = null
     private val timeline = AacTimeline(format.audioSampleRate)
     private var output: (StreamMediaPacket) -> Unit = {}
     private var samples = 0L
@@ -31,6 +31,10 @@ class AacStreamEncoder(private val format: StreamOutputFormat) : StreamAudioEnco
     @Volatile private var released = false
 
     override fun start(output: (StreamMediaPacket) -> Unit) {
+        check(!released && codec == null)
+        // Audio remains optional on devices without an AAC encoder.
+        val codec = runCatching { MediaCodec.createEncoderByType(MIME) }.getOrNull() ?: return
+        this.codec = codec
         this.output = output
         val media = MediaFormat.createAudioFormat(MIME, format.audioSampleRate, format.audioChannels)
         media.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
@@ -43,6 +47,7 @@ class AacStreamEncoder(private val format: StreamOutputFormat) : StreamAudioEnco
     @Synchronized
     override fun encode(pcm: ShortArray, frames: Int, startMs: Int) {
         if (released) return
+        val codec = codec ?: return
         val offset = offsetMs ?: startMs.also { offsetMs = it }
         try {
             var written = 0
@@ -60,7 +65,7 @@ class AacStreamEncoder(private val format: StreamOutputFormat) : StreamAudioEnco
                 samples += count
                 written += count
             }
-            drain(offset)
+            drain(codec, offset)
         } catch (error: IllegalStateException) {
             Log.w("OpenCineStream", "AAC encoder failed", error)
         }
@@ -70,11 +75,13 @@ class AacStreamEncoder(private val format: StreamOutputFormat) : StreamAudioEnco
     override fun release() {
         if (released) return
         released = true
-        val _ = runCatching { codec.stop() }
-        val _ = runCatching { codec.release() }
+        val _ = runCatching { codec?.stop() }
+        val _ = runCatching { codec?.release() }
+        codec = null
+        output = {}
     }
 
-    private fun drain(offset: Int) {
+    private fun drain(codec: MediaCodec, offset: Int) {
         while (true) {
             val index = codec.dequeueOutputBuffer(info, 0)
             if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {

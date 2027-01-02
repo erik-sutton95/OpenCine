@@ -49,6 +49,17 @@ public class RelaySocketHost<State, Metadata, Command, Control, Denied>(
         private set
     public var watcherPasscode: String = ""
     public var allowsControlRequests: Boolean = true
+        get() = synchronized(lock) { field }
+        set(value) {
+            synchronized(lock) {
+                field = value
+                // Retire the prompt in the same transaction, before requests can be re-enabled.
+                if (!value) {
+                    val request = control.pendingRequest ?: return
+                    if (control.declinePending(request)) notifyControlLocked()
+                }
+            }
+        }
     public var encoderProfile: RelayEncoderProfile = RelayEncoderProfile.LOW_LATENCY
     private data class Packet(val bytes: ByteArray, val source: UUID?, val courtesy: Boolean = false)
     private inner class Peer(val socket: RelayDuplex, depth: Int) {
@@ -230,12 +241,11 @@ public class RelaySocketHost<State, Metadata, Command, Control, Denied>(
         val packet = Packet(RelayStreamFraming.encode(0x03, codec.encodeFrame(metadata, image)), control.source)
         peers.values.filter { it.authorized && !it.closing }.forEach { it.frames.trySend(packet) }
     }
-    public suspend fun grantPendingControl(): Unit = synchronized(lock) {
-        if (active && control.grantPending()) { expiryJob?.cancel(); expiryJob = null; sendControlLocked(); notifyControlLocked() }
-    }
-    public suspend fun declinePendingControl(): Unit = synchronized(lock) { control.declinePending(); notifyControlLocked() }
+    public suspend fun grantPendingControl(): Unit { pendingRequest?.let { grantPendingControl(it) } }
+    public suspend fun declinePendingControl(): Unit { pendingRequest?.let { declinePendingControl(it) } }
     public suspend fun grantPendingControl(request: RelayHostControl.PendingRequest): Unit = synchronized(lock) {
-        if (active && control.grantPending(request)) {
+        val peer = peers[request.peer] ?: return
+        if (active && allowsControlRequests && peer.authorized && !peer.closing && control.grantPending(request)) {
             expiryJob?.cancel(); expiryJob = null; sendControlLocked(); notifyControlLocked()
         }
     }

@@ -1,4 +1,5 @@
 #if canImport(VideoToolbox) && canImport(Network)
+import CoreVideo
 import Foundation
 import OpenCineCore
 import Testing
@@ -96,6 +97,32 @@ final class Clock: @unchecked Sendable {
         #expect(factory.connections.first?.connection.closed == true)
         #expect(statuses.all.last?.phase == .ended(.stopped))
         #expect(!"\(statuses.all)".contains("SECRETKEY"))
+    }
+
+    @Test func aBlockedPublisherRetainsOnlyTheNewestPictureUntilStop() throws {
+        let publisher = try publisher(ConnectionFactory(), Clock())
+        func picture() throws -> CVPixelBuffer {
+            var buffer: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 16, 16, kCVPixelFormatType_32BGRA, nil, &buffer)
+            return try #require(buffer)
+        }
+        var first: CVPixelBuffer? = try picture()
+        var next: CVPixelBuffer? = try picture()
+        weak var old: CVPixelBuffer?
+        weak var latest: CVPixelBuffer?
+        publisher.start()
+        publisher.perform { stream in
+            old = first
+            stream.submitVideo(first!)
+            first = nil
+            latest = next
+            stream.submitVideo(next!)
+            next = nil
+            #expect(old == nil && latest != nil)
+        }
+        publisher.stop()
+        #expect(publisher.status.phase == .ended(.stopped))
+        #expect(latest == nil)
     }
 
     @Test func framesWaitUntilLive() throws {
