@@ -248,12 +248,9 @@ final class SoftAPVideoAssembler: Sendable {
         }
     }
 
-    func peerCursor(fallback: UInt16) -> UInt16 {
-        lock.withLock { $0.depacketizer.acknowledgedSequence ?? fallback }
-    }
-
-    func reset() {
-        lock.withLock { $0 = State() }
+    /// Only the transport chooses the telemetry fallback, including a valid zero.
+    var consumedSequence: UInt16? {
+        lock.withLock { $0.depacketizer.acknowledgedSequence }
     }
 
     /// First `armLiveVideo` must drop leftover GOP bytes without wiping the
@@ -262,25 +259,6 @@ final class SoftAPVideoAssembler: Sendable {
         lock.withLock { state in
             let cursor = state.depacketizer.acknowledgedSequence
             state = State(depacketizer: HevcDepacketizer(keepingCursor: cursor))
-        }
-    }
-
-    /// Clear receive clocks. Stamping `Date()` looked like a live packet and
-    /// reset the feed watchdog to idle, which then rebuilt again at 2s.
-    func noteRebuild() {
-        lock.withLock {
-            $0.lastPacket = nil
-            $0.lastAU = nil
-            $0.depacketizer.reset()
-            $0.receivedSequence = nil
-            $0.pending.removeAll()
-            $0.hopScheduled = false
-            $0.pendingSince = nil
-            $0.previousIncomplete = 0
-            $0.previousSequencing = HevcDepacketizer.Sequencing()
-            $0.incompleteSeen = 0
-            $0.awaitingRandomAccess = false
-            $0.discontinuity = false
         }
     }
 }

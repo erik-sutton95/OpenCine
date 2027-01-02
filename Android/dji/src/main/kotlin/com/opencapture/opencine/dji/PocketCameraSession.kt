@@ -309,9 +309,6 @@ class PocketCameraSession(
     /** Open from the first LIVE until the operator disconnects (iOS `incidentSessionActive`). */
     private var incidentSessionActive = false
     private var incidentSource: FeedIncidentSource? = null
-    /** Repair deadlines held off Bluetooth recovery this stall episode (core `nextSessionHoldCycles`). */
-    private var sessionHoldCycles = 0
-    private var lastSessionHoldAt: Long? = null
 
     private val _phase = MutableStateFlow(ConnectionPhase.IDLE)
     val phase: ConnectionPhase get() = _phase.value
@@ -500,13 +497,13 @@ class PocketCameraSession(
     val recoveryState: StateFlow<SessionRecoveryUi> = _recoveryState.asStateFlow()
 
     private var rawAccessUnits = 0
-    private var lastIdrRequest = 0L
-    private var liveViewEnableSends = 0
+    private val feedRecovery = DatalinkRecovery()
+    private val lastIdrRequest get() = feedRecovery.lastEnableAt
+    private val liveViewEnableSends get() = feedRecovery.enableSends
     private val liveEnableGate = SerialSessionGate()
-    private var idrHoldEnableCount = 0
-    private var firstPictureSettled = false
+    private val firstPictureSettled: Boolean
         get() {
-            if (!isMultiviewBorrowed) return field
+            if (!isMultiviewBorrowed) return feedRecovery.settled
             return borrowedMotionReady(
                 live = !isMultiviewControlOnly && borrowedAdmission?.admits(commandOwner) == true &&
                     datalink?.isRebuilding == false && decoder.isPresentationReady && !decoder.failedThisGeneration,
@@ -529,8 +526,6 @@ class PocketCameraSession(
     private var needsForegroundRecover = false
     private var nextTrackingId = 1
     private var mediaListCounter = 1
-    private val feedWatchdog = LiveViewEnablePolicy.State()
-    private var coreWatchdog = 0L
     /** Gating inputs of the last watchdog pass, for incidents (PI-2E slow -12903 recovery). */
     private var watchdogGate: FeedIncidentWatchdogGate? = null
     private var recoveryCameraId: String? = null
@@ -1155,13 +1150,9 @@ class PocketCameraSession(
         nalTypes = ""
         lastKeyframeAge = "-"
         streamStartedAt = null
-        liveViewEnableSends = 0
-        idrHoldEnableCount = 0
-        firstPictureSettled = false
+        feedRecovery.endSession()
         lastBleNotifyAt = null
         needsForegroundRecover = false
-        feedWatchdog.reset()
-        if (coreWatchdog != 0L && DjiNative.isAvailable) DjiNative.feedWatchdogReset(coreWatchdog)
         ble.startScan()
     }
 
@@ -1178,18 +1169,14 @@ class PocketCameraSession(
         _status.value = _status.value.copy(meteredEv = -1)
         connectedCamera = camera
         rawAccessUnits = 0
-        lastIdrRequest = 0L
-        liveViewEnableSends = 0
-        idrHoldEnableCount = 0
-        firstPictureSettled = false
+        feedRecovery.beginEndpoint()
         focusTrackPending = true
         lastFocusTrackAt = null
         lastCameraSetAt = null
         streamStartedAt = null
         feedSessionId = UUID.randomUUID().toString()
         socketGeneration = 0
-        feedWatchdog.reset()
-        if (coreWatchdog != 0L && DjiNative.isAvailable) DjiNative.feedWatchdogReset(coreWatchdog)
+        feedRecovery.resetWatchdog()
         if (!holdsMonitor) {
             decoder.reset()
             videoHistory.reset()
@@ -1975,17 +1962,9 @@ class PocketCameraSession(
         val now = SystemClock.elapsedRealtime()
         if (packets > 0 && streamStartedAt == null) streamStartedAt = now
         val presentedAge = decoder.lastPresentedAt?.let { now - it }
-        if (!firstPictureSettled &&
-            LiveViewEnablePolicy.shouldMarkFirstPictureSettled(
-                presentedAgeMs = presentedAge,
-                sinceEnableMs = if (lastIdrRequest == 0L) Long.MAX_VALUE else now - lastIdrRequest,
-            )
-        ) {
-            firstPictureSettled = true
-            if (focusTrackPending) {
-                focusTrackPending = false
-                refreshFocusTrack()
-            }
+        if (!firstPictureSettled && feedRecovery.presentation(now, presentedAge) && focusTrackPending) {
+            focusTrackPending = false
+            refreshFocusTrack()
         }
         if (LiveViewEnablePolicy.shouldRunFirstPictureRecover(
                 presentedAgeMs = presentedAge,
@@ -2002,18 +1981,8 @@ class PocketCameraSession(
         now: Long, packets: Int, currentRepairOwnsPicture: Boolean = false,
     ) {
         if (datalink?.isRebuilding == true || (feedRecoveryJob != null && !currentRepairOwnsPicture)) return
-        val sinceEnable = if (lastIdrRequest == 0L) 0L else now - lastIdrRequest
-        val step =
-            LiveViewEnablePolicy.firstPictureStep(
-                videoPackets = packets,
-                enableSends = liveViewEnableSends,
-                sinceEnableMs = sinceEnable,
-                videoAgeMs = datalink?.lastVideoPacketAt?.let { now - it },
-                sinceRebuildMs = datalink?.lastRebuildAt?.let { now - it },
-                hasPresentedPicture =
-                    decoder.lastPresentedAt?.let { now - it }?.let { it >= 0 && it < LiveViewEnablePolicy.STALL_MS }
-                        == true,
-            )
+        val step = feedRecovery.firstPicture(
+            now, packets, datalink?.lastVideoPacketAt, datalink?.lastRebuildAt, decoder.lastPresentedAt)
         logFirstPicture(now, packets, step)
         when (step) {
             LiveViewEnablePolicy.FirstPictureStep.WAIT,
@@ -2108,112 +2077,22 @@ class PocketCameraSession(
                 lastIrapAt = decoder.lastIrapAt,
                 repairReady = decoder.isPresentationReady,
             )
-        if (coreWatchdog == 0L && DjiNative.isAvailable) {
-            coreWatchdog = DjiNative.feedWatchdogCreate()
-        }
-        if (coreWatchdog != 0L) {
-            val nowSec = now / 1000.0
-            fun age(at: Long?): Double? {
-                if (at == null || at <= 0L) return null
-                return (now - at) / 1000.0
-            }
-            val json =
-                buildString {
-                    append("{")
-                    append("\"now\":$nowSec")
-                    append(",\"flowHealthy\":${snap.pathReady && datalink?.needsRebuild != true}")
-                    append(",\"pathReady\":${snap.pathReady}")
-                    append(",\"hasFormat\":${decoder.hasFormat}")
-                    append(",\"decoderFailed\":${decoder.failedThisGeneration}")
-                    append(",\"live\":${_phase.value == ConnectionPhase.LIVE}")
-                    append(",\"sawPicture\":${decoder.lastPresentedAt != null}")
-                    append(",\"tcpPokeReady\":${datalink?.isTcpPokeReady == true}")
-                    append(",\"hadVideo\":${videoHistory.hadVideo(packets, videoAgeMs)}")
-                    age(decoder.lastPresentedAt)?.let { append(",\"lastDecodedFrameAge\":$it") }
-                    age(datalink?.lastVideoPacketAt)?.let { append(",\"lastVideoPacketAge\":$it") }
-                    age(datalink?.lastAccessUnitAt)?.let { append(",\"lastAccessUnitAge\":$it") }
-                    age(datalink?.lastStatusAt)?.let { append(",\"lastStatusAge\":$it") }
-                    age(lastBleNotifyAt)?.let { append(",\"lastBleNotifyAge\":$it") }
-                    age(datalink?.lastRebuildAt)?.let { append(",\"secondsSinceLastRebuild\":$it") }
-                    age(lastIdrRequest.takeIf { it > 0L })?.let { append(",\"secondsSinceLastEnable\":$it") }
-                    age(lastFocusTrackAt)?.let { append(",\"secondsSinceFocusTrackSet\":$it") }
-                    age(lastZoomActivityAt)?.let { append(",\"secondsSinceZoomSet\":$it") }
-                    append(",\"zoomPinchActive\":${zoomPinchPreview != null}")
-                    age(lastGimbalThrowAt)?.let { append(",\"secondsSinceGimbalThrow\":$it") }
-                    append(",\"gimbalStickHeld\":$gimbalStickHeld")
-                    age(lastCameraSetAt)?.let { append(",\"secondsSinceCameraSet\":$it") }
-                    age(decoder.lastDecoderOutputAt)?.let { append(",\"lastDecoderOutputAge\":$it") }
-                    append(",\"decoderOutputExpected\":${decoder.decoderOutputExpected}")
-                    append(",\"referenceRecoveryNeeded\":${snap.referenceRecoveryNeeded}")
-                    age(decoder.lastIrapAt)?.let { append(",\"secondsSinceLastIrap\":$it") }
-                    append(",\"repairReady\":${decoder.isPresentationReady}")
-                    append("}")
-                }
-            val action = DjiNative.feedWatchdogTick(coreWatchdog, json)
-            watchdogGate =
-                FeedIncidentWatchdogGate(
-                    pathReady = snap.pathReady,
-                    repairReady = snap.repairReady,
-                    outputExpected = snap.decoderOutputExpected,
-                    hold = DjiNative.feedWatchdogTick(coreWatchdog, "{\"lastHold\":true}")?.takeIf { it.isNotEmpty() },
-                )
-            when (action) {
-                "requestKeyframe", "resendLiveViewEnable" -> {
-                    endGimbalStick()
-                    logRecovery(RecoveryAction.ENABLE, RecoveryEffect.REQUESTED, RecoveryReason.WATCHDOG)
-                    if (action == "resendLiveViewEnable") datalink?.reRegister()
-                    val handle = coreWatchdog
-                    if (!sendRecoverEnable(force = true, reason = "watchdog") &&
-                        coreWatchdog == handle && datalink === repairLink && ownsLivePicture(pictureOwner)) {
-                        DjiNative.feedWatchdogTick(handle, "{\"rollbackLastAction\":true}")
-                    }
-                }
-                "rebuildVTSession" -> {
-                    endGimbalStick()
-                    val watchdogHandle = coreWatchdog
-                    startFeedRecovery {
-                        if (!ownsLivePicture(pictureOwner) || datalink !== repairLink) return@startFeedRecovery
-                        rebuildDecoderKeepingPicture(snap.referenceRecoveryNeeded, decoderInput) {
-                            if (coreWatchdog == watchdogHandle) {
-                                DjiNative.feedWatchdogTick(watchdogHandle, "{\"rollbackLastAction\":true}")
-                            }
-                        }
-                    }
-                }
-                "reopenDatalink" -> {
-                    endGimbalStick()
-                    logRecovery(RecoveryAction.ENDPOINT, RecoveryEffect.REQUESTED, RecoveryReason.WATCHDOG)
-                    startFeedRecovery {
-                        rebuildDatalinkKeepingPicture("feed watchdog UDP rebuild")
-                    }
-                }
-                "fullSessionRejoin" -> {
-                    endGimbalStick()
-                    Log.i(TAG, "feed: watchdog full datalink rejoin")
-                    logRecovery(RecoveryAction.REJOIN, RecoveryEffect.REQUESTED, RecoveryReason.WATCHDOG)
-                    startFeedRecovery { rejoinDatalinkKeepingLive() }
-                }
-                else -> applyWatchdogNone(snap)
-            }
-            return
-        }
-        // The JVM fallback ladder does not name its gate: hold stays unknown.
-        watchdogGate =
-            FeedIncidentWatchdogGate(
-                pathReady = snap.pathReady,
-                repairReady = snap.repairReady,
-                outputExpected = snap.decoderOutputExpected,
-            )
-        val watchdogBeforeTick = feedWatchdog.capture()
-        when (LiveViewEnablePolicy.tick(feedWatchdog, snap)) {
+        val decision = feedRecovery.tick(DatalinkRecovery.Observation(
+            snapshot = snap,
+            needsRebuild = repairLink?.needsRebuild == true,
+            decoderFailed = decoder.failedThisGeneration,
+            tcpPokeReady = repairLink?.isTcpPokeReady == true,
+        ))
+        watchdogGate = decision.gate
+        when (decision.action) {
             LiveViewEnablePolicy.Action.NONE -> applyWatchdogNone(snap)
             LiveViewEnablePolicy.Action.RESEND_ENABLE -> {
                 endGimbalStick()
                 logRecovery(RecoveryAction.ENABLE, RecoveryEffect.REQUESTED, RecoveryReason.WATCHDOG)
-                datalink?.reRegister()
+                if (decision.registerBeforeEnable) repairLink?.reRegister()
                 if (!sendRecoverEnable(force = true, reason = "watchdog") &&
                     datalink === repairLink && ownsLivePicture(pictureOwner)) {
-                    feedWatchdog.restore(watchdogBeforeTick)
+                    feedRecovery.unspent(decision)
                 }
             }
             LiveViewEnablePolicy.Action.REBUILD_DECODER -> {
@@ -2221,16 +2100,14 @@ class PocketCameraSession(
                 startFeedRecovery {
                     if (!ownsLivePicture(pictureOwner) || datalink !== repairLink) return@startFeedRecovery
                     rebuildDecoderKeepingPicture(snap.referenceRecoveryNeeded, decoderInput) {
-                        feedWatchdog.restore(watchdogBeforeTick)
+                        feedRecovery.unspent(decision)
                     }
                 }
             }
             LiveViewEnablePolicy.Action.REBUILD_UDP -> {
                 endGimbalStick()
                 logRecovery(RecoveryAction.ENDPOINT, RecoveryEffect.REQUESTED, RecoveryReason.WATCHDOG)
-                startFeedRecovery {
-                    rebuildDatalinkKeepingPicture("feed watchdog UDP rebuild")
-                }
+                startFeedRecovery { rebuildDatalinkKeepingPicture("feed watchdog UDP rebuild") }
             }
             LiveViewEnablePolicy.Action.FULL_REJOIN -> {
                 endGimbalStick()
@@ -2460,8 +2337,7 @@ class PocketCameraSession(
         if (!ownsPicture()) return
         if (restored) {
             logRecovery(RecoveryAction.DECODER, RecoveryEffect.FRESH_PICTURE, RecoveryReason.OUTPUT_RESUMED)
-            if (coreWatchdog != 0L && DjiNative.isAvailable) DjiNative.feedWatchdogReset(coreWatchdog)
-            feedWatchdog.reset()
+            feedRecovery.resetWatchdog()
             return
         }
         val outputAt = decoder.lastDecoderOutputAt
@@ -2470,8 +2346,7 @@ class PocketCameraSession(
         ) {
             DjiLog.log("notice", "recovery", "decoder",
                 "recovery: action=decoder effect=blocked reason=presentationOnly")
-            if (coreWatchdog != 0L && DjiNative.isAvailable) DjiNative.feedWatchdogReset(coreWatchdog)
-            feedWatchdog.reset()
+            feedRecovery.resetWatchdog()
             return
         }
         incidentSource?.noteExhausted(SystemClock.elapsedRealtime() / 1000.0)
@@ -2495,10 +2370,7 @@ class PocketCameraSession(
             prepare = {
                 _status.value = _status.value.copy(meteredEv = -1)
                 retireEndpointCommands()
-                lastIdrRequest = 0L
-                liveViewEnableSends = 0
-                idrHoldEnableCount = 0
-                firstPictureSettled = false
+                feedRecovery.beginEndpoint()
                 focusTrackPending = true
                 socketGeneration += 1
                 source?.noteSocketGeneration(socketGeneration)
@@ -2529,8 +2401,7 @@ class PocketCameraSession(
             _status.value = _status.value.copy(meteredEv = -1)
             startedAt = decoder.beginPresentationProbe()
             if (!sendCapturedLiveView(reason)) return@repairDatalinkEndpoint
-            if (coreWatchdog != 0L && DjiNative.isAvailable) DjiNative.feedWatchdogReset(coreWatchdog)
-            feedWatchdog.reset()
+            feedRecovery.resetWatchdog()
         }
     }
 
@@ -2651,18 +2522,13 @@ class PocketCameraSession(
     private fun holdSessionRecoveryForLiveVideo(): Boolean {
         val now = SystemClock.elapsedRealtime()
         val videoAge = datalink?.lastVideoPacketAt?.let { now - it }
-        val presented = decoder.lastPresentedAt
-        val held = lastSessionHoldAt
-        val pictureSinceLastHold = held != null && presented != null && presented > held
-        sessionHoldCycles = LiveViewEnablePolicy.nextSessionHoldCycles(videoAge, sessionHoldCycles, pictureSinceLastHold)
-        lastSessionHoldAt = now
+        val sessionHoldCycles = feedRecovery.holdCycles(now, videoAge, decoder.lastPresentedAt)
         // Bounded: the maxHeldRepairCycles-th deadline in one episode releases to SessionRecovery.
         if (sessionHoldCycles == 0) return false
         DjiLog.log("notice", "recovery", "session",
             "feed: keep BLE, video still arriving; watchdog owns the stall cycle=$sessionHoldCycles")
         logRecovery(RecoveryAction.SESSION, RecoveryEffect.BLOCKED, RecoveryReason.VIDEO_LIVE)
-        if (coreWatchdog != 0L && DjiNative.isAvailable) DjiNative.feedWatchdogReset(coreWatchdog)
-        feedWatchdog.reset()
+        feedRecovery.resetWatchdog()
         return true
     }
 
@@ -2679,9 +2545,7 @@ class PocketCameraSession(
         retireEndpointCommands()
         disposeDatalink()
         withContext(Dispatchers.IO) { decoder.prepareAfterForeground() }
-        liveViewEnableSends = 0
-        idrHoldEnableCount = 0
-        firstPictureSettled = false
+        feedRecovery.beginEndpoint()
         focusTrackPending = true
         if (!cameraNetworkUsable()) {
             releaseCameraPath()
@@ -2700,8 +2564,7 @@ class PocketCameraSession(
             }
             if (!ownsLivePicture(owner) || datalink !== repairedLink) return
             // New session and new picture: the old stall ladder is over.
-            if (coreWatchdog != 0L && DjiNative.isAvailable) DjiNative.feedWatchdogReset(coreWatchdog)
-            feedWatchdog.reset()
+            feedRecovery.resetWatchdog()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException && e !is TimeoutCancellationException) throw e
             if (negotiationCompleted && !ownsLivePicture(owner)) return
@@ -2751,12 +2614,10 @@ class PocketCameraSession(
                 LiveViewEnablePolicy.shouldSendLiveViewPrepare(nanoGate)
             if (prepare) link.sendCommand(DjiNative.CMD_TAP_FOCUS_HINT)
             val previousIrap = decoder.lastIrapAt
+            val noteEnable = feedRecovery.captureEnable()
             val receipt = dispatch(link.captureLiveEnable(receiver)) ?: return false
-            if (!receipt.isCurrent || datalink !== link || !ownsLivePicture(owner)) return false
+            if (datalink !== link || !ownsLivePicture(owner) || !noteEnable(receipt)) return false
             val now = receipt.sentAt
-            lastIdrRequest = now
-            liveViewEnableSends += 1
-            if (!decoder.awaitingIdr) idrHoldEnableCount = 0
             val presentedAge = decoder.lastPresentedAt?.let { now - it }
             if (LiveViewEnablePolicy.shouldBeginIDRHoldOnEnable(
                     hasPresentedPicture = presentedAge != null && presentedAge < LiveViewEnablePolicy.STALL_MS,
@@ -2764,7 +2625,6 @@ class PocketCameraSession(
             ) {
                 decoder.beginIDRHoldIfUnanswered(previousIrap)
             }
-            idrHoldEnableCount += 1
             Log.i(
                 TAG,
                 "live: ${if (prepare) "0x02/0x68 08 then " else ""}" +
@@ -2861,15 +2721,12 @@ class PocketCameraSession(
         decoderErrors = 0
         hasVideoFormat = false
         streamStartedAt = null
-        liveViewEnableSends = 0
-        idrHoldEnableCount = 0
-        firstPictureSettled = false
+        feedRecovery.beginEndpoint()
         focusTrackPending = false
         lastFocusTrackAt = null
         lastCameraSetAt = null
         needsForegroundRecover = false
-        feedWatchdog.reset()
-        if (coreWatchdog != 0L && DjiNative.isAvailable) DjiNative.feedWatchdogReset(coreWatchdog)
+        feedRecovery.resetWatchdog()
     }
 
     fun retrySessionRecovery() {
@@ -4019,8 +3876,7 @@ class PocketCameraSession(
         isBrowsingMedia = browsing
         mediaReturnPending = resumePending && !browsing
         mediaReturnSession.cancel()
-        if (coreWatchdog != 0L && DjiNative.isAvailable) DjiNative.feedWatchdogReset(coreWatchdog)
-        feedWatchdog.reset()
+        feedRecovery.resetWatchdog()
         return mediaPictureGeneration
     }
 

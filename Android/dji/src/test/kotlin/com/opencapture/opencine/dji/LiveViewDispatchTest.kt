@@ -29,22 +29,27 @@ class LiveViewDispatchTest {
 
     @Test fun sameNetworkUdpRepairRetainsTcpButReassociationInvalidatesBoth() {
         var network: Long? = 1L
-        val tcp = DatalinkNetworkBinding { network }
-        val udp = DatalinkNetworkBinding { network }
-        tcp.bind(1)
-        udp.bind(1)
-        udp.clear()
-        assertTrue(tcp.isCurrent)
-        udp.bind(1)
+        val closed = mutableListOf<String>()
+        val sockets = DatalinkNetwork<AutoCloseable, AutoCloseable> { network }
+        sockets.bindTcp(1) { closed += "poke" }
+        sockets.bindUdp(1) { closed += "first" }
+        sockets.discardUdp(keepPoke = true)
+        assertEquals(listOf("first"), closed)
+        assertTrue(sockets.tcp != null && sockets.udp == null)
+        sockets.bindUdp(1) { closed += "replacement" }
         network = null
-        assertFalse(tcp.isCurrent)
+        assertNull(sockets.tcp)
+        assertNull(sockets.udp)
         network = 2L
-        assertFalse(udp.isCurrent || tcp.isCurrent)
-        kotlin.test.assertFailsWith<DatalinkHandshakeException> { tcp.bind(1) }
-        udp.bind(2)
-        assertFalse(tcp.isCurrent)
-        tcp.bind(2)
-        assertTrue(udp.isCurrent && tcp.isCurrent)
+        assertNull(sockets.udp)
+        assertNull(sockets.tcp)
+        kotlin.test.assertFailsWith<DatalinkHandshakeException> { sockets.bindTcp(1) {} }
+        sockets.discardUdp(keepPoke = true)
+        assertEquals(listOf("first", "replacement", "poke"), closed)
+        sockets.bindUdp(2) {}
+        assertNull(sockets.tcp)
+        sockets.bindTcp(2) {}
+        assertTrue(sockets.udp != null && sockets.tcp != null)
     }
 
     @Test fun onlyTheNewestReplacementRepairsAfterAnotherRepairFinishes() = runTest {

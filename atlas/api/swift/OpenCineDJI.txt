@@ -60,6 +60,14 @@ case DJIMediaRouteAnswer.served
 case DJISetup.cameraWiFi
 case DJISetup.phoneHotspot(Swift.String, Swift.String?)
 case DJISetup.wifi(Swift.String, Swift.String?)
+case DatalinkTransport.Phase.awaitingIdentity
+case DatalinkTransport.Phase.probing
+case DatalinkTransport.Phase.registered
+case DatalinkTransport.Phase.retiring
+case DatalinkTransport.Phase.streaming
+case DatalinkTransport.Phase.verified
+case DatalinkTransport.Registration.acknowledge
+case DatalinkTransport.Registration.command(Duml.Frame)
 case DumlTransport.PktType.ack
 case DumlTransport.PktType.ackedData
 case DumlTransport.PktType.command
@@ -158,6 +166,8 @@ enum DJIMediaRouteAnswer: Equatable, Sendable
 enum DJIMonitorColorProfile
 enum DJISetup: Equatable, Sendable
 enum DJIStreamPublishing
+enum DatalinkTransport.Phase: Equatable, Hashable, Sendable
+enum DatalinkTransport.Registration: Sendable
 enum Duml
 enum DumlTransport
 enum DumlTransport.PktType: Equatable, Hashable, RawRepresentable
@@ -332,6 +342,16 @@ func DJIMediaHTTPSource.transferPlan(file: OpenCineCameraVocabulary.MediaFile, p
 func DJIMediaHTTPSource.url(storage: Swift.Int, path: Swift.String) -> Foundation.URL?
 func DatalinkHandshakeAdmission.receive(_: [Swift.UInt8], epoch: Swift.Int) -> ()
 func DatalinkHandshakeAdmission.reset(epoch: Swift.Int) -> ()
+func DatalinkTransport.acknowledgement(consumedVideo: Swift.UInt16?) -> (packet: [Swift.UInt8], video: Swift.UInt16)?
+func DatalinkTransport.armVideo() -> Swift.Bool
+func DatalinkTransport.beginWrite() -> Swift.Bool
+func DatalinkTransport.command(_: Duml.Frame) -> (sequence: Swift.UInt16, bytes: [Swift.UInt8])?
+func DatalinkTransport.finishWrite() -> Swift.Bool
+func DatalinkTransport.probe() -> [Swift.UInt8]?
+func DatalinkTransport.receive(_: [Swift.UInt8]) -> ()
+func DatalinkTransport.registration(subscriptionKeys: [Swift.String]) -> [DatalinkTransport.Registration]
+func DatalinkTransport.retire() -> Swift.Bool
+func DatalinkTransport.verifyIdentity() -> ()
 func DumlNotificationAssembler.append(_: [Swift.UInt8]) -> [Duml.Frame]
 func DumlTransport.AckWindows.advancing(datagram: [Swift.UInt8]) -> DumlTransport.AckWindows
 func GimbalNativePitchWire.target(_: Swift.Double, around: Swift.Double) -> Swift.Double?
@@ -403,6 +423,7 @@ init DJIMediaSourcePolicy(model: OpenCineCameraVocabulary.CameraModel?, inPlayba
 init DJIScopeExposureCeiling()
 init DJISighting(id: Swift.String, name: Swift.String, model: OpenCineCameraVocabulary.CameraModel, modelId: Swift.Int?)
 init DatalinkHandshakeAdmission()
+init DatalinkTransport(generation: Swift.Int, sessionID: Swift.UInt16, baseSequence: Swift.UInt16, identityOnly: Swift.Bool)
 init Duml.Frame(sender: Swift.UInt8, receiver: Swift.UInt8, seq: Swift.UInt16, flags: Swift.UInt8, cmdSet: Swift.UInt8, cmdId: Swift.UInt8, payload: [Swift.UInt8])
 init DumlNotificationAssembler()
 init DumlTransport.AckWindows(video: Swift.UInt16, ackedData: Swift.UInt16, extra: Swift.UInt16, hasAckedData: Swift.Bool, hasExtra: Swift.Bool)
@@ -439,6 +460,8 @@ let DJIMediaHTTPResource.storage: Swift.Int
 let DJIMediaHTTPResource.url: Foundation.URL
 let DJIMediaSourcePolicy.singleSDStorage: Swift.Bool?
 let DJIMediaSourcePolicy.sourceOwnsFavorites: Swift.Bool?
+let DatalinkTransport.generation: Swift.Int
+let DatalinkTransport.sessionID: Swift.UInt16
 protocol DJIConnectPort<Self : AnyObject>
 protocol DJIControlPort<Self : AnyObject>
 static func ApertureStrategy.irisHundredths(_: [Swift.UInt8]) -> Swift.Int?
@@ -827,6 +850,7 @@ struct DJIMediaHTTPResource: Sendable
 struct DJIMediaSourcePolicy: Equatable, Sendable
 struct DJISighting: Equatable, Sendable
 struct DatalinkHandshakeAdmission: Sendable
+struct DatalinkTransport: Sendable
 struct Duml.Frame: Equatable, Sendable
 struct DumlNotificationAssembler
 struct DumlTransport.AckWindows: Equatable, Sendable
@@ -921,6 +945,10 @@ var DatalinkHandshakeAdmission.ackWindows: DumlTransport.AckWindows?
 var DatalinkHandshakeAdmission.acknowledged: Swift.Bool
 var DatalinkHandshakeAdmission.hasInitialWindow: Swift.Bool
 var DatalinkHandshakeAdmission.initialCommandSequence: Swift.UInt16?
+var DatalinkTransport.admission: DatalinkHandshakeAdmission
+var DatalinkTransport.inboundBeforeAck: Swift.Int
+var DatalinkTransport.negotiated: Swift.Bool
+var DatalinkTransport.phase: DatalinkTransport.Phase
 var Duml.Frame.cmdId: Swift.UInt8
 var Duml.Frame.cmdSet: Swift.UInt8
 var Duml.Frame.flags: Swift.UInt8

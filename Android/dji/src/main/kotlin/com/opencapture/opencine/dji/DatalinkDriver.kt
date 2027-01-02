@@ -35,11 +35,6 @@ import com.opencapture.opencine.media.LivePipelineCadence
 import com.opencapture.opencine.media.FeedIncidentIngress
 import com.opencapture.opencine.media.FeedIngressMetrics
 
-internal fun isForwardReliableCursor(current: Int, candidate: Int): Boolean {
-    val delta = (candidate - current) and 0xFFFF
-    return delta != 0 && delta < 0x8000
-}
-
 /** Latest-value native stream. Scheduling and writes run on one serial TX executor.
  * Caller operations never hold this lock across a write, so STOP can fence queued work immediately.
  */
@@ -172,7 +167,7 @@ class LiveSessionVideoHistory {
 
 /**
  * DUML-over-UDP datalink. Byte builders live in Swift; this owns the socket,
- * session/seq counters, 40 Hz ACK pump, and HEVC depacketizer handle.
+ * 40 Hz ACK pump and HEVC depacketizer. Each bind owns its transport state.
  */
 class DatalinkDriver(
     private val joiner: CameraNetworkPath,
@@ -187,13 +182,12 @@ class DatalinkDriver(
     private val host: String = CAMERA_HOST,
 ) {
     private val main = Handler(Looper.getMainLooper())
-    private val running = AtomicBoolean(false)
+    private val opening = AtomicBoolean(false)
     private val sendLock = Any()
     private val txThread = AtomicReference<Thread?>()
     private val sendExecutor = Executors.newSingleThreadScheduledExecutor {
         Thread(it, "opc.datalink.tx").also(txThread::set)
     }
-    private val ackDispatch = CoalescedGimbalTick(::enqueueTx, ::sendWindowAckOnTx)
     private val nativeCurveDispatch = NativeCurveDispatch(
         nowMs = SystemClock::elapsedRealtime,
         schedule = { delay, action ->
@@ -282,50 +276,44 @@ class DatalinkDriver(
     )
     /** One hop at a time; admission already caps pending AUs. Unbounded execute would replay a GOP. */
     private val decodeExecutor = Executors.newSingleThreadExecutor { Thread(it, "opc.hevc") }
-    private val udpBinding = DatalinkNetworkBinding { joiner.networkGeneration }
-    private val tcpBinding = DatalinkNetworkBinding { joiner.networkGeneration }
-    internal val onCurrentNetwork: Boolean get() = udpBinding.isCurrent
-    // A replacement may bind during an older repair whose owner can no longer enable it.
-    internal val enabledOnCurrentNetwork: Boolean get() = onCurrentNetwork && lastEnableSentElapsed.get() > 0
-    private var socket: DatagramSocket? = null
-    private val pokeLock = Any()
-    private var pokeSocket: Socket? = null
-    private var receiver: Thread? = null
-    private var ackThread: Thread? = null
+    private val sockets = DatalinkNetwork<Socket, UdpEndpoint> { joiner.networkGeneration }
+    internal val onCurrentNetwork: Boolean get() = sockets.udp != null
+    internal val enabledOnCurrentNetwork: Boolean get() = sockets.udp?.transport?.enabled == true
+    private val liveViewEnabled: Boolean get() = sockets.udp?.transport?.streaming == true
+    private val socket: DatagramSocket? get() = sockets.udp?.socket
 
-    private var sessionId = 0
-    private var baseSeq = 0
-    private var udpSeq = 0
-    private var dumlSeq = 0xA000
-    private var cmdCounter = 0
-    /** Latest video transport seq; ACK pump must echo this (iOS `videoAssembler.peerCursor`). */
-    private val peerCursor = AtomicInteger(0)
-    private val hasVideoSeq = AtomicBoolean(false)
-    /** Shared reliable command/download window. Mimo ACK group 1. */
-    private val ackedDataCursor = AtomicInteger(0)
-    private val hasAckedData = AtomicBoolean(false)
-    /** Third ACK group, seeded from 34-byte pktType 0x01 telemetry. */
-    private val extraCursor = AtomicInteger(0)
-    private val hasExtra = AtomicBoolean(false)
-    private val handshakeAdmission = DatalinkHandshakeAdmission()
-    private val handshakeAcked: Boolean get() = handshakeAdmission.initialCommandSequence() != null
-    @Volatile private var liveViewEnabled = false
+    /** RX and the pump capture this object once. Even a late return from
+     * receive() cannot read a successor's socket, clocks or native handle. */
+    private class UdpEndpoint(val socket: DatagramSocket, val transport: DatalinkTransport) : AutoCloseable {
+        val depacketizer = DjiNative.depacketizerCreate()
+        val health = DatalinkSocketHealth()
+        var receiver: Thread? = null
+        var ackThread: Thread? = null
+        @Volatile var running = true
+        @Volatile var videoPackets = 0
+        @Volatile var lastVideoAt: Long? = null
+        @Volatile var lastStatusAt: Long? = null
+        @Volatile var lastAccessUnitAt: Long? = null
+        var leftoverPackets = 0
+        var lastIncompleteDropped = 0
+
+        override fun close() {
+            running = false
+            transport.retire()
+            socket.close()
+            receiver?.interrupt()
+            ackThread?.interrupt()
+            val _ = runCatching { receiver?.join(200) }
+            val _ = runCatching { ackThread?.join(200) }
+            if (depacketizer != 0L) DjiNative.depacketizerDestroy(depacketizer)
+        }
+    }
+
     private val mediaBrowsing = AtomicBoolean(false)
     private val closed = AtomicBoolean(false)
-    private var depacketizer = 0L
-    private val inboundLogs = AtomicInteger(0)
-    private val rawVideoPackets = AtomicInteger(0)
-    private val leftoverVideoPackets = AtomicInteger(0)
-    private val loggedLeftoverGop = AtomicBoolean(false)
-    private val lastVideoElapsed = AtomicLong(0)
-    private val lastStatusElapsed = AtomicLong(0)
-    private val lastAccessUnitElapsed = AtomicLong(0)
     private val lastRebuildElapsed = AtomicLong(0)
-    private val lastEnableSentElapsed = AtomicLong(0)
-    private val lastLiveViewReplyElapsed = AtomicLong(0)
     @Volatile private var rebuilding = false
     private val sendFailLogs = AtomicInteger(0)
-    private val socketHealth = DatalinkSocketHealth()
     private val gimbalLock = Any()
     private val gimbalTickDispatch = CoalescedGimbalTick(::enqueueTx, ::tickGimbalStickOnTx)
     @Volatile private var gimbalAxis0 = CameraCommands.GIMBAL_STICK_CENTER
@@ -339,16 +327,15 @@ class DatalinkDriver(
     var onAccessUnit: ((ByteArray, Long) -> Unit)? = null
     var onReferenceDiscontinuity: ((Long) -> Unit)? = null
     var onVideoEpochChanged: ((Long) -> Unit)? = null
-    private val lastIncompleteDropped = AtomicInteger(0)
     private val admission = CompressedAccessUnitAdmission()
 
-    val videoPackets: Int get() = rawVideoPackets.get()
+    val videoPackets: Int get() = sockets.udp?.videoPackets ?: 0
     val droppedIncomplete: Int
-        get() = if (depacketizer != 0L && DjiNative.isAvailable) DjiNative.depacketizerDropped(depacketizer) else 0
+        get() = sockets.udp?.let { DjiNative.depacketizerDropped(it.depacketizer) } ?: 0
 
     /** Video packets lost, reordered, late and doubled since the last call; null when none were. */
     fun takePacketSequencing(): String? =
-        if (depacketizer != 0L && DjiNative.isAvailable) DjiNative.depacketizerTakeSequencing(depacketizer) else null
+        sockets.udp?.let { DjiNative.depacketizerTakeSequencing(it.depacketizer) }
 
     val pendingAccessUnits: Int get() = admission.pendingCount
     val pendingAccessUnitBytes: Int get() = admission.queuedBytes
@@ -357,8 +344,8 @@ class DatalinkDriver(
     val admissionParameterSetsSeen: Int get() = admission.parameterSetsSeen
     val admissionGateDrops: Int get() = admission.gateDrops
     val admissionAwaitingRandomAccess: Boolean get() = admission.isAwaitingRandomAccess
-    val lastVideoPacketAt: Long? get() = lastVideoElapsed.get().takeIf { it > 0 }
-    val lastStatusAt: Long? get() = lastStatusElapsed.get().takeIf { it > 0 }
+    val lastVideoPacketAt: Long? get() = sockets.udp?.lastVideoAt
+    val lastStatusAt: Long? get() = sockets.udp?.lastStatusAt
     fun ingressSnapshot(now: Double): FeedIncidentIngress? =
         if (closed.get()) null else ingressMetrics.snapshot(now, liveViewEnabled)
 
@@ -367,13 +354,11 @@ class DatalinkDriver(
             ingressMetrics.record(event, SystemClock.elapsedRealtime() / 1000.0, generation)
         }
     }
-    val lastAccessUnitAt: Long? get() = lastAccessUnitElapsed.get().takeIf { it > 0 }
+    val lastAccessUnitAt: Long? get() = sockets.udp?.lastAccessUnitAt
     val lastRebuildAt: Long? get() = lastRebuildElapsed.get().takeIf { it > 0 }
-    val isTcpPokeReady: Boolean get() = synchronized(pokeLock) {
-        tcpBinding.isCurrent && pokeSocket?.let { it.isConnected && !it.isClosed } == true
-    }
+    val isTcpPokeReady: Boolean get() = sockets.tcp?.let { it.isConnected && !it.isClosed } == true
     val isRebuilding: Boolean get() = rebuilding
-    val needsRebuild: Boolean get() = socketHealth.needsRebuild
+    val needsRebuild: Boolean get() = sockets.udp?.health?.needsRebuild == true
     fun setMediaBrowsing(browsing: Boolean) {
         mediaBrowsing.set(browsing)
     }
@@ -386,30 +371,26 @@ class DatalinkDriver(
      * Do not sit on a 2 s ACK settle; that drops the camera GOP.
      */
     fun open(identityOnly: Boolean = false, afterHandshake: (() -> Unit)? = null) {
+        if (!opening.compareAndSet(false, true)) throw DatalinkHandshakeException("datalink already opening")
+        try {
+            openEndpoint(identityOnly, afterHandshake)
+        } finally {
+            opening.set(false)
+        }
+    }
+
+    private fun openEndpoint(identityOnly: Boolean, afterHandshake: (() -> Unit)?) {
         check(DjiNative.isAvailable) { "Swift core is not loaded" }
         check(!closed.get()) { "datalink closed" }
         commandOwner.replaceSource()
         val network = joiner.networkGeneration ?: throw DatalinkHandshakeException("camera network unavailable")
         val lifetime = DatalinkOpenLoop(SystemClock::elapsedRealtime,
             LiveViewEnablePolicy.handshakeOpenTimeoutMs()) { closed.get() || network != joiner.networkGeneration }
-        onTxBlocking { discardUdp(keepPoke = tcpBinding.isCurrent) }
+        onTxBlocking { discardUdp(keepPoke = true) }
         lifetime.ensureActive()
         if (tcpPoke) ensurePoke(lifetime, network)
         lifetime.ensureActive()
-        liveViewEnabled = false
-        loggedLeftoverGop.set(false)
-        inboundLogs.set(0)
-        rawVideoPackets.set(0)
-        leftoverVideoPackets.set(0)
-        lastIncompleteDropped.set(0)
-        lastVideoElapsed.set(0)
-        lastStatusElapsed.set(0)
-        lastAccessUnitElapsed.set(0)
-        lastEnableSentElapsed.set(0)
-        lastLiveViewReplyElapsed.set(0)
         sendFailLogs.set(0)
-        if (depacketizer == 0L) depacketizer = DjiNative.depacketizerCreate()
-        else { val _ = runCatching { DjiNative.depacketizerReset(depacketizer) } }
 
         var rebinds = 0
         var keepBind = false
@@ -418,16 +399,17 @@ class DatalinkDriver(
             if (!keepBind) {
                 onTxBlocking {
                     lifetime.ensureActive()
-                    resetHandshakeSession()
-                    startUdpReceiver(network)
+                    startUdpReceiver(network, identityOnly)
                 }
             }
             keepBind = false
-            val handshake = DjiNative.handshakePayload(baseSeq) ?: error("handshake payload")
+            val endpoint = sockets.udp ?: throw DatalinkHandshakeException("UDP endpoint unavailable")
+            val transport = endpoint.transport
+            val handshake = DjiNative.handshakePayload(transport.baseSeq) ?: error("handshake payload")
             for (send in 1..HANDSHAKE_SENDS_PER_BIND) {
                 lifetime.ensureActive()
-                if (handshakeAcked) break
-                val receiveArmed = running.get() && receiver?.isAlive == true
+                if (transport.negotiated) break
+                val receiveArmed = endpoint.running && endpoint.receiver?.isAlive == true
                 val connectionReady = socket != null && !closed.get()
                 if (!LiveViewEnablePolicy.canSendHandshake(receiveArmed, connectionReady)) {
                     Log.i(
@@ -436,29 +418,25 @@ class DatalinkDriver(
                     )
                     break
                 }
-                sendRaw(0x00, handshake)
+                sendHandshake(endpoint, handshake)
                 val deadline = SystemClock.elapsedRealtime() + HANDSHAKE_SEND_INTERVAL_MS
                 while (SystemClock.elapsedRealtime() < deadline) {
                     lifetime.ensureActive()
-                    if (handshakeAcked) break
+                    if (transport.negotiated) break
                     Thread.sleep(HANDSHAKE_POLL_MS)
                 }
-                if (handshakeAcked) break
+                if (transport.negotiated) break
             }
-            if (handshakeAcked) {
-                Log.i(TAG, "datalink: handshake acked session=$sessionId")
-                udpSeq = checkNotNull(handshakeAdmission.initialCommandSequence())
-                sendAck()
-                // Multiview registers only after the LAN peer proves it is the
-                // camera paired over BLE ([completeRegistration]).
-                if (!identityOnly) {
-                    register()
-                    subscribe()
+            if (transport.negotiated) {
+                Log.i(TAG, "datalink: handshake acked session=${transport.sessionId}")
+                onTxBlocking {
+                    lifetime.ensureActive()
+                    if (sockets.udp !== endpoint) throw DatalinkHandshakeException("UDP endpoint changed")
+                    sendWindowAckOnTx()
+                    // Station discovery verifies the selected BLE identity before registration.
+                    if (!identityOnly) registerOnTx(endpoint, requireDispatch = false)
+                    startAckPump(endpoint)
                 }
-                startAckPump()
-                // Mimo 20260828: HEVC 17 ms after DHCP, 0xa8 at +3 s. Arm ingest
-                // on handshake ack; do not wait subscribe settle or enable.
-                armLiveVideo()
                 // Subscribe is fire-and-forget. Enable in the same 9 ms burst is
                 // ignored (iOS hops to MainActor after subscribe; Mimo comes
                 // from gallery). Always wait the settle; leftover 0x01 must
@@ -469,11 +447,10 @@ class DatalinkDriver(
                 // starts HEVC; pkts=0, WAITING FOR LIVE VIEW.
                 lifetime.ensureActive()
                 afterHandshake?.invoke()
-                armLiveVideo()
                 return@run true
             }
-            val inbound = inboundLogs.get()
-            val evidence = handshakeAdmission.evidence()
+            val inbound = transport.inbound
+            val evidence = transport.evidence()
             Log.i(TAG, "datalink: negotiation miss ack=${evidence.acknowledged} window=${evidence.windowKnown}")
             when (
                 LiveViewEnablePolicy.handshakeTimeoutStep(
@@ -514,7 +491,7 @@ class DatalinkDriver(
      */
     fun reRegister() {
         enqueueTx {
-            if (!rebuilding && handshakeAcked) {
+            if (!rebuilding && liveViewEnabled) {
                 sendCommandLocked(DjiNative.CMD_APP_DEVICE_INFO, null)
                 sendCommandLocked(DjiNative.CMD_APP_PRESENCE, null)
                 sendWindowAckOnTx()
@@ -526,24 +503,22 @@ class DatalinkDriver(
     fun completeRegistration() {
         // Subscriptions have no peer ACK. Do not lend the station endpoint until
         // every registration datagram has actually been submitted on this bind.
-        var registered = false
+        val endpoint = sockets.udp ?: throw DatalinkHandshakeException("station handshake unavailable")
         onTxBlocking {
-            if (!handshakeAcked || rebuilding) throw DatalinkHandshakeException("station handshake unavailable")
-            val submit: (Int, String?) -> Unit = { kind, extra ->
-                if (!sendCommandLocked(kind, extra)) throw DatalinkHandshakeException("station registration failed")
-            }
-            register(submit)
-            subscribe(submit)
-            registered = true
+            if (rebuilding || sockets.udp !== endpoint) throw DatalinkHandshakeException("station endpoint changed")
+            endpoint.transport.verifyIdentity()
+            registerOnTx(endpoint, requireDispatch = true)
         }
-        if (!registered || closed.get()) throw DatalinkHandshakeException("station link closed")
+        if (closed.get() || sockets.udp !== endpoint || !endpoint.transport.streaming) {
+            throw DatalinkHandshakeException("station link closed")
+        }
     }
 
     fun keepalive() {
         enqueueTx {
             // Check at emission, since a repair can begin after this tick queued.
             // open() owns registration and ACKs until the endpoint is negotiated.
-            if (!rebuilding && handshakeAcked) {
+            if (!rebuilding && liveViewEnabled) {
                 sendCommandLocked(DjiNative.CMD_APP_PRESENCE, null)
                 sendWindowAckOnTx()
             }
@@ -555,7 +530,7 @@ class DatalinkDriver(
         while (SystemClock.elapsedRealtime() < deadline) {
             Thread.sleep(10)
         }
-        val status = if (lastStatusElapsed.get() > 0) 1 else 0
+        val status = if (lastStatusAt != null) 1 else 0
         Log.i(TAG, "datalink: subscribe settled ${timeoutMs}ms status=$status")
     }
 
@@ -587,8 +562,9 @@ class DatalinkDriver(
     }
 
     private fun sendLiveEnableOnTx(receiver: Int, epoch: Long): LiveViewDispatch? {
+        val endpoint = sockets.udp ?: return null
         val receipt = writeLiveEnable(
-            current = { !closed.get() && epoch == nativeFeedbackEpoch.get() && udpBinding.isCurrent },
+            current = { !closed.get() && epoch == nativeFeedbackEpoch.get() && sockets.udp === endpoint },
             arm = ::armLiveVideo,
             write = {
                 if (receiver == CameraCommands.LIVE_VIEW_ENABLE_RECEIVER_POCKET) {
@@ -600,7 +576,7 @@ class DatalinkDriver(
             },
             now = SystemClock::elapsedRealtime,
         ) ?: return null
-        lastEnableSentElapsed.set(receipt.sentAt)
+        endpoint.transport.noteEnable(receipt)
         Log.i(TAG, "datalink: sent 0x09/0xa8 rcv=0x${receiver.toString(16)} " +
             "videoPkts=$videoPackets tcp=${if (isTcpPokeReady) 1 else 0}")
         return receipt
@@ -612,15 +588,9 @@ class DatalinkDriver(
         Log.i(TAG, "datalink: sent exit playback")
     }
 
-    /** iOS `armLiveVideo`: first arm resets leftover GOP; re-arm only raises the gate. */
+    /** A fresh endpoint has its own empty depacketizer. Re-arms never discard a live GOP. */
     fun armLiveVideo() {
-        val first = !liveViewEnabled
-        if (first && depacketizer != 0L && DjiNative.isAvailable) {
-            val _ = runCatching { DjiNative.depacketizerReset(depacketizer) }
-        }
-        liveViewEnabled = true
-        loggedLeftoverGop.set(false)
-        if (first) Log.i(TAG, "datalink: armed pktType 0x02 ingest")
+        if (sockets.udp?.transport?.armVideo() == true) Log.i(TAG, "datalink: armed pktType 0x02 ingest")
     }
 
     /** Nano `0x02/0x09` start/stop. No CMD kind yet; encodeDuml. */
@@ -632,11 +602,6 @@ class DatalinkDriver(
         )
     }
 
-    /**
-     * A new local UDP port must negotiate a new camera endpoint. Reuse the normal
-     * bounded handshake/register/subscribe path, retaining ready TCP 7001 and the
-     * caller's decoder. The caller owns one live enable after successful negotiation.
-     */
     private fun scheduleAdmissionDrain(receiveEpoch: Long) {
         if (closed.get() || decodeExecutor.isShutdown) {
             admission.releaseScheduledHop(receiveEpoch)
@@ -648,7 +613,7 @@ class DatalinkDriver(
                 cadence.dequeued(enqueuedAt)
                 admission.drain(
                     receiveEpoch,
-                    isCurrent = { !closed.get() && udpBinding.isCurrent && receiveEpoch == nativeFeedbackEpoch.get() },
+                    isCurrent = { !closed.get() && onCurrentNetwork && receiveEpoch == nativeFeedbackEpoch.get() },
                     onDiscontinuity = { onReferenceDiscontinuity?.invoke(receiveEpoch) },
                     onAccessUnit = { onAccessUnit?.invoke(it, receiveEpoch) },
                 )
@@ -659,10 +624,14 @@ class DatalinkDriver(
         }
     }
 
+    /** Negotiate a fresh endpoint. Keep a ready poke only on the same network.
+     * The caller owns the decoder and the live enable after negotiation. */
     fun rebuildUdp() {
         synchronized(this) {
-            if (closed.get() || rebuilding) throw DatalinkHandshakeException("datalink repair unavailable")
             if (!joiner.isProcessBound()) throw DatalinkHandshakeException("camera network unavailable")
+            if (closed.get() || rebuilding || !opening.compareAndSet(false, true)) {
+                throw DatalinkHandshakeException("datalink repair unavailable")
+            }
             rebuilding = true
         }
         lastRebuildElapsed.set(SystemClock.elapsedRealtime())
@@ -671,7 +640,7 @@ class DatalinkDriver(
             // open() first stops the old ACK/RX and discards the old endpoint,
             // then resets session/window state. It must run off serial TX so
             // handshake writes can progress while this caller waits for replies.
-            open()
+            openEndpoint(identityOnly = false, afterHandshake = null)
         } catch (error: Exception) {
             // Cancellation may leave the IO thread interrupted. Queue cleanup
             // without a blocking wait; epoch fencing keeps it off a newer bind.
@@ -679,6 +648,7 @@ class DatalinkDriver(
             throw error
         } finally {
             rebuilding = false
+            opening.set(false)
         }
     }
 
@@ -872,26 +842,28 @@ class DatalinkDriver(
         flags: Int,
         receiver: Int,
         sender: Int,
-    ): Boolean {
-        synchronized(sendLock) {
-            if (socket == null) return false
-            val frameBytes =
-                DjiNative.encodeDuml(sender, receiver, dumlSeq, flags, cmdSet, cmdId, payload)
-                    ?: return false
-            cmdCounter = (cmdCounter + 1) and 0xFF
-            val routing = DjiNative.routingHeader(udpSeq, cmdCounter, false) ?: return false
-            val header =
-                DjiNative.transportHeader(0x05, routing.size + frameBytes.size, sessionId, udpSeq)
-                    ?: return false
-            val sendEpoch = nativeFeedbackEpoch.get()
-            val accepted = writeOnNetwork(header + routing + frameBytes)
-            if (accepted && cmdSet == 0x00 && cmdId == 0x88) {
-                recordIngress(FeedIngressMetrics.Event.RegistrationSubmission, sendEpoch)
-            }
-            dumlSeq = (dumlSeq + 1) and 0xFFFF
-            udpSeq = (udpSeq + 8) and 0xFFFF
-            return accepted
-        }
+    ): Boolean = writeCommand(presence = cmdSet == 0 && cmdId == 0x88) { sequence ->
+        DjiNative.encodeDuml(sender, receiver, sequence, flags, cmdSet, cmdId, payload)
+    }
+
+    /** All command producers use the same stamp, routing and transport header. */
+    private inline fun writeCommand(
+        kind: Int? = null,
+        presence: Boolean = false,
+        admission: DjiCommandAdmission? = null,
+        encode: (Int) -> ByteArray?,
+    ): Boolean = synchronized(sendLock) {
+        val endpoint = sockets.udp ?: return false
+        if (admission?.admits(commandOwner) == false) return false
+        val transport = endpoint.transport
+        val stamp = transport.command(kind) ?: return false
+        val frame = encode(stamp.duml) ?: return false
+        val routing = DjiNative.routingHeader(stamp.udp, stamp.counter, false) ?: return false
+        val header = DjiNative.transportHeader(0x05, routing.size + frame.size, transport.sessionId, stamp.udp)
+            ?: return false
+        val dispatched = writeOnNetwork(endpoint, header + routing + frame)
+        if (dispatched && presence) recordIngress(FeedIngressMetrics.Event.RegistrationSubmission, transport.epoch)
+        dispatched
     }
 
     @Volatile private var closeLeavesPlayback = false
@@ -912,8 +884,6 @@ class DatalinkDriver(
                 gimbalAxis0 = CameraCommands.GIMBAL_STICK_CENTER
                 gimbalAxis1 = CameraCommands.GIMBAL_STICK_CENTER
             }
-            running.set(false)
-            liveViewEnabled = false
             onAccessUnit = null
             onReferenceDiscontinuity = null
             onVideoEpochChanged = null
@@ -942,10 +912,6 @@ class DatalinkDriver(
             sendExecutor.shutdownNow()
             // Drain queued epoch-fenced callbacks so cadence queue accounting settles.
             decodeExecutor.shutdown()
-            if (depacketizer != 0L && DjiNative.isAvailable) {
-                DjiNative.depacketizerDestroy(depacketizer)
-                depacketizer = 0L
-            }
         },
     )
 
@@ -961,22 +927,7 @@ class DatalinkDriver(
         closeSequence.close()
     }
 
-    private fun resetHandshakeSession() {
-        sessionId = Random.nextInt(0x1000, 0xFFFE)
-        baseSeq = Random.nextInt(0x1000, 0xF000) and 0xFFF8
-        udpSeq = 0
-        dumlSeq = 0xA000
-        cmdCounter = 0
-        peerCursor.set(0)
-        hasVideoSeq.set(false)
-        ackedDataCursor.set(0)
-        hasAckedData.set(false)
-        extraCursor.set(0)
-        hasExtra.set(false)
-        handshakeAdmission.reset(nativeFeedbackEpoch.get())
-    }
-
-    private fun startUdpReceiver(network: Long) {
+    private fun startUdpReceiver(network: Long, identityOnly: Boolean) {
         // Handbook: unbound → Network.bindSocket → bind 0.0.0.0:0 → connect
         // 192.168.2.1:9004. iOS binds DHCP + ephemeral
         // (`NWParameters.requiredLocalEndpoint` port 0). Mimo live-entry uses
@@ -1001,33 +952,45 @@ class DatalinkDriver(
                 "datalink: UDP $label ${if (host == CAMERA_HOST) host else "station"}:$port dhcp=$dhcp " +
                     "local=${sock.localSocketAddress} rcvbuf=${sock.receiveBufferSize}",
             )
-            udpBinding.bind(network)
         } catch (error: Exception) {
             sock.close()
             throw error
         }
-        socket = sock
-        socketHealth.noteReceiverStarted()
-        running.set(true)
-        val ingressEpoch = nativeFeedbackEpoch.get()
-        receiver =
-            Thread({ receiveLoop(ingressEpoch) }, "opc.datalink.rx").also { it.isDaemon = true; it.start() }
+        val transport = DatalinkTransport(
+            epoch = nativeFeedbackEpoch.get(),
+            sessionId = Random.nextInt(0x1000, 0xFFFE),
+            baseSeq = Random.nextInt(0x1000, 0xF000) and 0xFFF8,
+            identityOnly = identityOnly,
+        )
+        val endpoint = UdpEndpoint(sock, transport)
+        try {
+            sockets.bindUdp(network, endpoint)
+        } catch (error: Exception) {
+            endpoint.close()
+            throw error
+        }
+        endpoint.health.noteReceiverStarted()
+        endpoint.receiver = Thread({ receiveLoop(endpoint) }, "opc.datalink.rx").also { it.isDaemon = true; it.start() }
     }
 
-    /** iOS `startAckPump`: pktType 0x04 every 25 ms on its own loop, latest video seq. */
-    private fun startAckPump() {
-        if (ackThread?.isAlive == true) return
-        ackThread =
+    /** iOS `startAckPump`: pktType 0x04 every 25 ms on its own loop. */
+    private fun startAckPump(endpoint: UdpEndpoint) {
+        val acknowledgements = CoalescedGimbalTick(::enqueueTx) {
+            if (sockets.udp === endpoint) sendWindowAckOnTx()
+        }
+        endpoint.ackThread =
             Thread(
                 {
                     var flipTicks = 0
-                    while (running.get()) {
-                        sendWindowAck()
+                    while (endpoint.running && !closed.get() && sockets.udp === endpoint) {
+                        acknowledgements.request()
                         tickGimbalStick()
                         flipTicks += 1
                         if (flipTicks >= 40) {
                             flipTicks = 0
-                            if (!mediaBrowsing.get()) sendCommand(DjiNative.CMD_GET_SELFIE_FLIP)
+                            if (!mediaBrowsing.get() && endpoint.transport.streaming) {
+                                sendCommand(DjiNative.CMD_GET_SELFIE_FLIP)
+                            }
                         }
                         try {
                             Thread.sleep(ACK_INTERVAL_MS)
@@ -1047,7 +1010,6 @@ class DatalinkDriver(
         if (nativeZoomOwned.getAndSet(false)) sendDumlLocked(0x02, CameraCommands.CMD_ZOOM,
             CameraCommands.zoomStop(), CameraCommands.FLAG_REQUEST, CameraCommands.RX_CAMERA, CameraCommands.SENDER_APP)
         retireVideoEpoch()
-        ackDispatch.invalidate()
         nativeProgramFeedback.set(null)
         nativeZoomStatus.set(null)
         nativeZoomOwned.set(false)
@@ -1059,29 +1021,11 @@ class DatalinkDriver(
             gimbalAxis0 = CameraCommands.GIMBAL_STICK_CENTER
             gimbalAxis1 = CameraCommands.GIMBAL_STICK_CENTER
         }
-        liveViewEnabled = false
-        running.set(false)
-        val rx = receiver
-        val ack = ackThread
-        receiver = null
-        ackThread = null
-        val _ = runCatching { socket?.close() }
-        socket = null
-        udpBinding.clear()
-        rx?.interrupt()
-        ack?.interrupt()
-        val _ = runCatching { rx?.join(200) }
-        val _ = runCatching { ack?.join(200) }
-        if (!keepPoke || !tcpBinding.isCurrent) synchronized(pokeLock) {
-            tcpBinding.clear()
-            val _ = runCatching { pokeSocket?.close() }
-            pokeSocket = null
-        }
+        sockets.discardUdp(keepPoke)
     }
 
     private fun retireVideoEpoch() {
         val epoch = ingressMetrics.retireGeneration()
-        handshakeAdmission.reset(epoch)
         // Fence decoder mutation independently of queue ownership. Never hold
         // admission's lock while waiting for the decoder's existing lock.
         onVideoEpochChanged?.invoke(epoch)
@@ -1107,12 +1051,11 @@ class DatalinkDriver(
             },
             settle = { Thread.sleep(400) },
             publish = { sock ->
-                synchronized(pokeLock) {
+                synchronized(sockets) {
                     // close() invalidates lifetime before its queued teardown.
                     // The same lock prevents publication after teardown missed it.
                     lifetime.ensureActive()
-                    tcpBinding.bind(network)
-                    pokeSocket = sock
+                    sockets.bindTcp(network, sock)
                 }
             },
             onFailure = { Log.w(TAG, "datalink: TCP 7001 poke failed - trying UDP", it) },
@@ -1120,34 +1063,35 @@ class DatalinkDriver(
         if (ready) Log.i(TAG, "datalink: TCP 7001 poke ready")
     }
 
-    private fun register(send: (Int, String?) -> Unit = ::sendCommand) {
-        send(DjiNative.CMD_APP_DEVICE_INFO, null)
-        sendAck()
-        send(DjiNative.CMD_APP_PRESENCE, null)
-        sendAck()
-        send(DjiNative.CMD_GIMBAL_INIT, null)
-        sendAck()
-    }
-
-    private fun subscribe(send: (Int, String?) -> Unit = ::sendCommand) {
-        var subId = 0x69DFL
-        for (key in subscriptionKeys(cameraModel)) {
-            send(DjiNative.CMD_SUBSCRIBE, "$key\u001f$subId")
-            subId += 1
-        }
-        sendAck()
-    }
-
-    private fun sendRaw(pktType: Int, payload: ByteArray) {
-        onSendThread {
-            synchronized(sendLock) {
-                if (socket == null) return@synchronized
-                val header =
-                    DjiNative.transportHeader(pktType, payload.size, sessionId, udpSeq)
-                        ?: return@synchronized
-                writeOnNetwork(header + payload)
-                udpSeq = (udpSeq + 8) and 0xFFFF
+    private fun registerOnTx(endpoint: UdpEndpoint, requireDispatch: Boolean) {
+        val transport = endpoint.transport
+        val steps = transport.registration(subscriptionKeys(cameraModel))
+        if (steps.isEmpty()) return
+        for (step in steps) {
+            if (closed.get() || sockets.udp !== endpoint) {
+                throw DatalinkHandshakeException("endpoint retired during registration")
             }
+            when (step) {
+                DatalinkTransport.Registration.Acknowledge -> sendWindowAckOnTx()
+                is DatalinkTransport.Registration.Command -> {
+                    val sent = sendCommandLocked(step.kind, step.extra)
+                    if (!sent && requireDispatch) {
+                        transport.retire()
+                        throw DatalinkHandshakeException("station registration failed")
+                    }
+                }
+            }
+        }
+        if (!closed.get() && sockets.udp === endpoint) armLiveVideo()
+    }
+
+    private fun sendHandshake(endpoint: UdpEndpoint, payload: ByteArray) {
+        onSendThread {
+            if (sockets.udp !== endpoint) return@onSendThread
+            val transport = endpoint.transport
+            val seq = transport.probe() ?: return@onSendThread
+            val header = DjiNative.transportHeader(0, payload.size, transport.sessionId, seq) ?: return@onSendThread
+            writeOnNetwork(endpoint, header + payload)
         }
     }
 
@@ -1165,26 +1109,12 @@ class DatalinkDriver(
         }
     }
 
-    private fun sendCommandLocked(kind: Int, extra: String?, admission: DjiCommandAdmission? = null): Boolean =
-        synchronized(sendLock) {
-            if (socket == null || admission?.admits(commandOwner) == false) return@synchronized false
-            val frameBytes = DjiNative.command(kind, dumlSeq, extra)
-            val routing = DjiNative.routingHeader(udpSeq, (cmdCounter + 1) and 0xFF, false)
-                ?: return@synchronized false
-            val header =
-                DjiNative.transportHeader(0x05, routing.size + frameBytes.size, sessionId, udpSeq)
-                    ?: return@synchronized false
-            cmdCounter = (cmdCounter + 1) and 0xFF
-            val sendEpoch = nativeFeedbackEpoch.get()
-            val dispatched = writeOnNetwork(header + routing + frameBytes)
-            // Native APP_PRESENCE is 0x00/0x88. This counts local sends, not peer ACKs.
-            if (dispatched && kind == DjiNative.CMD_APP_PRESENCE) {
-                recordIngress(FeedIngressMetrics.Event.RegistrationSubmission, sendEpoch)
-            }
-            dumlSeq = (dumlSeq + 1) and 0xFFFF
-            udpSeq = (udpSeq + 8) and 0xFFFF
-            dispatched
+    private fun sendCommandLocked(kind: Int, extra: String?, admission: DjiCommandAdmission? = null): Boolean {
+        return writeCommand(kind = kind,
+            presence = kind == DjiNative.CMD_APP_PRESENCE, admission = admission) { sequence ->
+            DjiNative.command(kind, sequence, extra)
         }
+    }
 
     /** Latest `0x04/0x01` axes. ACK ticks request one coalesced TX read of this state. */
     fun noteGimbalStick(axis0: Int, axis1: Int) {
@@ -1252,79 +1182,19 @@ class DatalinkDriver(
     }
 
     private fun sendGimbalStickLocked(axis0: Int, axis1: Int) {
-        if (socket == null) return
-        val payload = CameraCommands.gimbalStickPayload(axis0, axis1)
-        val frame =
-            DjiNative.encodeDuml(
-                DjiNative.SENDER_APP,
-                DjiNative.RX_GIMBAL,
-                dumlSeq,
-                DjiNative.FLAG_NOTIFY,
-                0x04,
-                0x01,
-                payload,
-            ) ?: return
-        val routing = DjiNative.routingHeader(udpSeq, (cmdCounter + 1) and 0xFF, false) ?: return
-        val header =
-            DjiNative.transportHeader(0x05, routing.size + frame.size, sessionId, udpSeq) ?: return
-        cmdCounter = (cmdCounter + 1) and 0xFF
-        writeOnNetwork(header + routing + frame)
-        dumlSeq = (dumlSeq + 1) and 0xFFFF
-        udpSeq = (udpSeq + 8) and 0xFFFF
+        sendDumlLocked(0x04, 0x01, CameraCommands.gimbalStickPayload(axis0, axis1),
+            DjiNative.FLAG_NOTIFY, DjiNative.RX_GIMBAL, DjiNative.SENDER_APP)
     }
-
-    private fun sendAck() {
-        sendWindowAck()
-    }
-
-    /** Merge pktType 0x03 replies and the telemetry download cursor into ACK group 1. */
-    private fun noteAckWindows(datagram: ByteArray) {
-        if (datagram.size < 8) return
-        when (datagram[6].toInt() and 0xFF) {
-            0x01 -> if (datagram.size >= 34) {
-                val acked =
-                    (datagram[18].toInt() and 0xFF) or ((datagram[19].toInt() and 0xFF) shl 8)
-                val extra =
-                    (datagram[26].toInt() and 0xFF) or ((datagram[27].toInt() and 0xFF) shl 8)
-                advanceReliableCursor(acked)
-                extraCursor.set(extra)
-                hasExtra.set(true)
-            }
-            0x03 -> {
-                val seq = DjiNative.transportSeq(datagram)
-                if (seq >= 0) {
-                    advanceReliableCursor(seq)
-                }
-            }
-        }
-    }
-
-    /** Group 1 is shared by command replies and media downloads; advance from either source. */
-    private fun advanceReliableCursor(candidate: Int) {
-        val next = candidate and 0xFFFF
-        if (!hasAckedData.get()) {
-            ackedDataCursor.set(next)
-            hasAckedData.set(true)
-            return
-        }
-        while (true) {
-            val current = ackedDataCursor.get()
-            if (next == current || !isForwardReliableCursor(current, next)) return
-            if (ackedDataCursor.compareAndSet(current, next)) return
-        }
-    }
-
-    /** Handbook / iOS `sendWindowAck`: 34 B pktType 0x04 echoing video + reliable cursors. */
-    private fun sendWindowAck() = ackDispatch.request()
 
     /** Read all cursors at emission time; delayed ACKs cannot queue stale windows. */
     private fun sendWindowAckOnTx() {
-        val cursor = peerCursor.get()
-        val acked = if (hasAckedData.get()) ackedDataCursor.get() else baseSeq
-        val extra = if (hasExtra.get()) extraCursor.get() else baseSeq
-        val payload = DjiNative.ackPayload(cursor, acked, extra) ?: return
-        val header = DjiNative.transportHeader(0x04, payload.size, sessionId, 0) ?: return
-        if (writeOnNetwork(header + payload)) cadence.note(LivePipelineCadence.Stage.ACK)
+        if (closed.get()) return
+        val endpoint = sockets.udp ?: return
+        val transport = endpoint.transport
+        val windows = transport.windows() ?: return
+        val payload = DjiNative.ackPayload(windows.video, windows.reliable, windows.extra) ?: return
+        val header = DjiNative.transportHeader(0x04, payload.size, transport.sessionId, 0) ?: return
+        if (writeOnNetwork(endpoint, header + payload)) cadence.note(LivePipelineCadence.Stage.ACK)
     }
 
     /** Every caller shares TX, including the ACK pump and background open/keepalive. */
@@ -1335,9 +1205,9 @@ class DatalinkDriver(
         } else enqueueTx(onDropped, body)
     }
 
-    private fun writeOnNetwork(bytes: ByteArray): Boolean {
-        val sock = socket ?: return false
-        if (!udpBinding.isCurrent) return false
+    private fun writeOnNetwork(endpoint: UdpEndpoint, bytes: ByteArray): Boolean {
+        if (sockets.udp !== endpoint) return false
+        val sock = endpoint.socket
         val packet =
             if (sock.isConnected) {
                 DatagramPacket(bytes, bytes.size)
@@ -1346,9 +1216,9 @@ class DatalinkDriver(
             }
         synchronized(sendLock) {
             val attempt = runCatching { sock.send(packet) }
-                .onSuccess { socketHealth.noteWriteSucceeded() }
+                .onSuccess { endpoint.health.noteWriteSucceeded() }
                 .onFailure { err ->
-                    socketHealth.noteWriteRejected()
+                    endpoint.health.noteWriteRejected()
                     if (sendFailLogs.incrementAndGet() <= 3) {
                         Log.w(TAG, "datalink: UDP send failed", err)
                     }
@@ -1357,31 +1227,31 @@ class DatalinkDriver(
         }
     }
 
-    private fun receiveLoop(ingressEpoch: Long) {
+    private fun receiveLoop(endpoint: UdpEndpoint) {
         val buf = ByteArray(2048)
-        while (running.get()) {
-            val sock = socket ?: break
-            val receiveEpoch = nativeFeedbackEpoch.get()
+        val sock = endpoint.socket
+        val ingressEpoch = endpoint.transport.epoch
+        while (endpoint.running && !closed.get() && ingressEpoch == nativeFeedbackEpoch.get()) {
             val packet = DatagramPacket(buf, buf.size)
             try {
                 sock.receive(packet)
                 recordIngress(FeedIngressMetrics.Event.Datagram(
                     video = packet.length > 6 && packet.data[packet.offset + 6] == 0x02.toByte(),
                 ), ingressEpoch)
-                if (packet.length > 0 && udpBinding.isCurrent && !closed.get() && receiveEpoch == nativeFeedbackEpoch.get()) {
-                    socketHealth.noteWriteSucceeded()
-                    ingest(packet.data.copyOf(packet.length), receiveEpoch, ingressEpoch)
+                if (packet.length > 0 && sockets.udp === endpoint && !closed.get() && ingressEpoch == nativeFeedbackEpoch.get()) {
+                    endpoint.health.noteWriteSucceeded()
+                    ingest(packet.data.copyOf(packet.length), endpoint)
                 }
             } catch (_: java.net.SocketTimeoutException) {
             } catch (e: Exception) {
-                if (!running.get() || closed.get() || receiveEpoch != nativeFeedbackEpoch.get()) break
+                if (!endpoint.running || closed.get() || ingressEpoch != nativeFeedbackEpoch.get()) break
                 if (e !is InterruptedException && e !is java.io.InterruptedIOException &&
                     e !is java.util.concurrent.CancellationException
                 ) {
                     recordIngress(FeedIngressMetrics.Event.ReceiveError, ingressEpoch)
                 }
-                socketHealth.noteReceiverFailed()
-                running.set(false)
+                endpoint.health.noteReceiverFailed()
+                endpoint.running = false
                 Log.w(TAG, "datalink: UDP receive stopped - current bind failed", e)
                 // Permanent socket errors must not spin/log at receive-loop speed.
                 // Stale receive ages and write health hand repair to the watchdog.
@@ -1390,8 +1260,10 @@ class DatalinkDriver(
         }
     }
 
-    private fun ingest(datagram: ByteArray, receiveEpoch: Long, ingressEpoch: Long) {
-        val nIn = inboundLogs.incrementAndGet()
+    private fun ingest(datagram: ByteArray, endpoint: UdpEndpoint) {
+        val receiveEpoch = endpoint.transport.epoch
+        val streaming = endpoint.transport.receive(datagram) ?: return
+        val nIn = endpoint.transport.inbound
         val pktType = if (datagram.size > 6) datagram[6].toInt() and 0xFF else -1
         if (nIn <= 16) {
             val head =
@@ -1403,26 +1275,11 @@ class DatalinkDriver(
                 "datalink: inbound #$nIn bytes=${datagram.size} pktType=0x${pktType.toString(16)} hex=$head",
             )
         }
-        handshakeAdmission.receive(datagram, receiveEpoch)
-        noteAckWindows(datagram)
-        if (datagram.size == 34 && datagram[6] == 0x01.toByte()) {
-            if (!hasVideoSeq.get()) {
-                peerCursor.set(
-                    (datagram[10].toInt() and 0xFF) or ((datagram[11].toInt() and 0xFF) shl 8),
-                )
-            }
-        } else if (datagram.size >= 7 && datagram[6] == 0x02.toByte()) {
-            val seq = DjiNative.transportSeq(datagram)
-            if (seq >= 0) {
-                peerCursor.set(seq)
-                hasVideoSeq.set(true)
-            }
-        }
         if (datagram.size > 20 && datagram[6] == 0x02.toByte()) {
-            if (!liveViewEnabled) {
-                recordIngress(FeedIngressMetrics.Event.VideoGateDrop, ingressEpoch)
-                val dropped = leftoverVideoPackets.incrementAndGet()
-                if (loggedLeftoverGop.compareAndSet(false, true) || dropped <= 8) {
+            if (!streaming) {
+                recordIngress(FeedIngressMetrics.Event.VideoGateDrop, receiveEpoch)
+                val dropped = ++endpoint.leftoverPackets
+                if (dropped <= 8) {
                     Log.i(
                         TAG,
                         "datalink: drop leftover video before ingest #$dropped bytes=${datagram.size}",
@@ -1431,31 +1288,33 @@ class DatalinkDriver(
                 return
             }
             cadence.note(LivePipelineCadence.Stage.VIDEO)
-            lastVideoElapsed.set(SystemClock.elapsedRealtime())
+            endpoint.lastVideoAt = SystemClock.elapsedRealtime()
             videoHistory.noteVideoPacket()
-            val n = rawVideoPackets.incrementAndGet()
+            val n = ++endpoint.videoPackets
             // Local post-ACK impairment, not an RF or camera-side ACK-loss simulation.
             // Release builds cannot activate it (the app passes the gate only in debug builds);
             // instrumentation owns the bounded gate.
             if (debugVideoPacketAdmission?.invoke() == false) {
-                recordIngress(FeedIngressMetrics.Event.InjectedVideoDrop, ingressEpoch)
+                recordIngress(FeedIngressMetrics.Event.InjectedVideoDrop, receiveEpoch)
                 return
             }
             if (n <= 8) {
                 Log.i(TAG, "datalink: video pktType=0x02 #$n bytes=${datagram.size}")
             }
+            val depacketizer = endpoint.depacketizer
             if (depacketizer != 0L) {
                 var hop = false
                 var next = DjiNative.depacketizerFeed(depacketizer, datagram)
                 // One packet that fills a gap can finish two pictures, or drop one and finish the next.
                 while (true) {
-                    val dropped = droppedIncomplete
-                    val previous = lastIncompleteDropped.getAndSet(dropped)
+                    val dropped = DjiNative.depacketizerDropped(depacketizer)
+                    val previous = endpoint.lastIncompleteDropped
+                    endpoint.lastIncompleteDropped = dropped
                     if (AccessUnitDiscontinuity.shouldNote(previous, dropped)) {
                         hop = admission.noteIncompleteLoss(receiveEpoch) || hop
                     }
                     val au = next ?: break
-                    lastAccessUnitElapsed.set(SystemClock.elapsedRealtime())
+                    endpoint.lastAccessUnitAt = SystemClock.elapsedRealtime()
                     cadence.note(LivePipelineCadence.Stage.AU)
                     hop = admission.offer(au, receiveEpoch) || hop
                     next = DjiNative.depacketizerNext(depacketizer)
@@ -1467,7 +1326,7 @@ class DatalinkDriver(
         val packed = DjiNative.scanDuml(datagram) ?: return
         val frames = DumlCodec.unpackFrames(packed)
         if (frames.isEmpty()) return
-        lastStatusElapsed.set(SystemClock.elapsedRealtime())
+        endpoint.lastStatusAt = SystemClock.elapsedRealtime()
         frames.forEach { frame ->
             if (!closed.get() && receiveEpoch == nativeFeedbackEpoch.get()) {
                 nativeZoomStatus.updateAndGet { current ->
@@ -1485,7 +1344,6 @@ class DatalinkDriver(
             }
             if (frame.cmdSet == 0x09 && (frame.cmdId and 0xFF) == 0xA8) {
                 val pay0 = frame.payload.firstOrNull()?.toInt()?.and(0xFF) ?: -1
-                lastLiveViewReplyElapsed.set(SystemClock.elapsedRealtime())
                 Log.i(
                     TAG,
                     "datalink: 0x09/0xa8 reply flags=0x${(frame.flags and 0xFF).toString(16)} " +
@@ -1496,7 +1354,9 @@ class DatalinkDriver(
         // Capture on the raw receive thread; never admit an old packet into a successor query.
         val mediaBatch = DjiAndroidMediaReceiveBatch.capture(frames, mediaIngress, receiveEpoch)
         main.post {
-            mediaBatch.deliver(nativeFeedbackEpoch::get, closed::get) { frame -> onStatusFrame?.invoke(frame) }
+            mediaBatch.deliver(nativeFeedbackEpoch::get, { closed.get() || sockets.udp !== endpoint }) { frame ->
+                onStatusFrame?.invoke(frame)
+            }
         }
     }
 

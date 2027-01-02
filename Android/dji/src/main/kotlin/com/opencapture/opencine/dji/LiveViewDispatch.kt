@@ -21,19 +21,6 @@ internal fun writeLiveEnable(
     return LiveViewDispatch(now(), current)
 }
 
-/** A binding belongs to one installation of a camera Network, even during the loss grace. */
-internal class DatalinkNetworkBinding(private val current: () -> Long?) {
-    @Volatile private var generation: Long? = null
-    val isCurrent: Boolean get() = generation?.let { it == current() } == true
-
-    fun bind(expected: Long) {
-        if (expected != current()) throw DatalinkHandshakeException("camera network changed")
-        generation = expected
-    }
-
-    fun clear() { generation = null }
-}
-
 /** The main-thread repair owner must drain before the newest Wi-Fi replacement can run. */
 internal class PendingReassociation(private val scope: CoroutineScope) {
     private var pending: Job? = null

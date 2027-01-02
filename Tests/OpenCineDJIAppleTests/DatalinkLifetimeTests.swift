@@ -258,6 +258,29 @@ struct DJIAppleDatalinkLifetimeTests {
         #expect(!journal.lines.isEmpty)
     }
 
+    @Test func simulatedStationStartsRegistrationAfterTheIdentityQuery() async throws {
+        let peer = try SimulatedDjiApplePeer()
+        let driver = DjiAppleDatalink.loopbackForTesting(port: try await peer.start())
+        defer { driver.close(); peer.close() }
+        try await driver.open(identityOnly: true)
+        await peer.waitForAcknowledgement(count: 1)
+        driver.keepalive()
+        driver.reRegister()
+        #expect(driver.send(Commands.recordStart()) == 0)
+        let admission = DJICommandAdmission(owner: driver.commandOwner, isCurrent: { true })
+        let query = driver.send(Commands.getWifiSsid(id: 0), admission: admission)
+        guard case .queued(let sequence) = query else {
+            Issue.record("The station identity query was refused")
+            return
+        }
+        #expect(sequence == 0xA000)
+        driver.completeRegistration()
+        driver.completeRegistration()
+        await peer.waitForPresence(count: 1)
+        #expect(peer.snapshot.commandFrames.first == Commands.getWifiSsid(id: sequence))
+        #expect(peer.snapshot.registrationSequences == [0x6010])
+    }
+
     @Test func simulatedRetiredAOpeningCannotPublishSuccessOrTouchB() async throws {
         let peerA = try SimulatedDjiApplePeer(holdInitialWindow: true)
         let peerB = try SimulatedDjiApplePeer()
