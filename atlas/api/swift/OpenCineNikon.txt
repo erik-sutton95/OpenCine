@@ -1296,6 +1296,7 @@ func NikonMonitorRelayState.encode(to: any Swift.Encoder) throws -> ()
 func NikonMonitorRuntime.admits(_: NikonCommandAdmission) -> Swift.Bool
 func NikonMonitorRuntime.bootstrapProperties(initial: PTPCameraPropertySnapshot, receive: (NikonBootstrapObservation) -> Swift.Void) async -> ()
 func NikonMonitorRuntime.consumeStagedClockSync(recording: Swift.Bool?) async -> ()
+func NikonMonitorRuntime.linkHealthTargetFPS(measuredFPS: Swift.Double?) -> Swift.Double
 func NikonMonitorRuntime.pollDeviceEventsAtSafePoint(frameCounter: Swift.Int, framePeriodMilliseconds: Swift.Double, roundTripMilliseconds: Swift.Double?, receive: (PTPEvent) -> Swift.Void) -> Swift.Bool
 func NikonMonitorRuntime.queueRecord(start: Swift.Bool, operation: OpenCineCore.OperationID) -> ()
 func NikonMonitorRuntime.queueRecord(start: Swift.Bool, operation: OpenCineCore.OperationID, admission: NikonCommandAdmission) -> ()
@@ -1335,6 +1336,7 @@ func NikonOpenCaptureSort.refusalMessage(rawResponseCode: Swift.UInt16) -> Swift
 func NikonPictureControlNames.display(_: Swift.String?) -> Swift.String?
 func NikonPictureControlNames.display(_: [Swift.String]) -> [Swift.String]
 func NikonPictureControlNames.numbered(_: Swift.String) -> Swift.String
+func NikonPreviewRate.observe(_: Swift.Double?, at: Swift.Double) -> Swift.Double
 func NikonPropertyBootstrap.consumeStagedClock(recording: Swift.Bool?) async -> ()
 func NikonPropertyBootstrap.observeStabilizationDescriptors(isCurrent: () -> Swift.Bool, receive: (NikonBootstrapObservation) -> Swift.Void) async -> ()
 func NikonPropertyBootstrap.run(initial: PTPCameraPropertySnapshot, isCurrent: () -> Swift.Bool, receive: (NikonBootstrapObservation) -> Swift.Void) async -> ()
@@ -1546,6 +1548,7 @@ init NikonOpenSessionAnswer(_: PTPOperationResponse)
 init NikonPictureControlNames(names: [Swift.UInt16 : Swift.String])
 init NikonPresence(deviceName: Swift.String, servedCamera: Swift.String?, line: Foundation.Data?)
 init NikonPreviewDemand(mode: NikonPreviewDemand.Mode, size: Swift.UInt8, compression: Swift.UInt8)
+init NikonPreviewRate()
 init NikonPropertyBootstrap(link: any NikonBootstrapLink)
 init NikonRecordingFormatPresentation(mode: PTPCameraScreenSizeMode, currentCodec: Swift.String?, isNikonZR: Swift.Bool)
 init NikonRecordingTone()
@@ -2551,6 +2554,7 @@ static func PTPIPSavedCameraRecords.updatingStreamSettings(host: Swift.String, p
 static func PTPIPSavedCameraRecords.updatingWiFiSSID(host: Swift.String, wifiSSID: Swift.String?, in: [PTPIPSavedCameraRecord]) -> [PTPIPSavedCameraRecord]
 static func PTPIPSavedCameraRecords.upserting(host: Swift.String, displayName: Swift.String, transport: Swift.String, lastSeenAt: Foundation.Date?, pairedViaCameraAccessPoint: Swift.Bool?, serialNumber: Swift.String?, path: CameraPath?, into: [PTPIPSavedCameraRecord]) -> [PTPIPSavedCameraRecord]
 static func PTPIPSavedProfileProbePolicy.resolve(applicationModeResponse: PTPResponseCode) -> PTPIPSavedProfileProbeResult
+static func PTPIPTransactionResult.==(_: PTPIPTransactionResult, _: PTPIPTransactionResult) -> Swift.Bool
 static func PTPIPTransport.connect(host: Swift.String, guid: Foundation.Data, friendlyName: Swift.String, onWakeProgress: ((NikonBodyWake.Progress) -> Swift.Void)?) throws -> PTPIPTransport
 static func PTPIPTransport.probeCameraName(host: Swift.String, guid: Foundation.Data, friendlyName: Swift.String, timeoutMilliseconds: Swift.UInt64) throws -> Swift.String?
 static func PTPIPTransport.probePort(host: Swift.String, timeoutMilliseconds: Swift.UInt64) -> HostProbeVerdict
@@ -2979,6 +2983,7 @@ struct NikonOpenCaptureStart: Equatable, Sendable
 struct NikonPictureControlNames: Equatable, Sendable
 struct NikonPresence: Equatable, Hashable, Sendable
 struct NikonPreviewDemand: Equatable, Sendable
+struct NikonPreviewRate: Sendable
 struct NikonRecordingFormatPresentation: Equatable, Sendable
 struct NikonRecordingTone: Equatable, Hashable, Sendable
 struct NikonRelayPresence: Decodable, Encodable, Equatable, Sendable

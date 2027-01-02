@@ -9,6 +9,22 @@ public struct PTPIPTransactionResult: Equatable, Sendable {
 
     public let operationResponse: PTPOperationResponse
     public let data: Data
+    var timing: PTPCommandTiming?
+
+    // Local scheduling does not change the camera's response.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.operationResponse == rhs.operationResponse && lhs.data == rhs.data
+    }
+}
+
+struct PTPCommandTiming: Sendable {
+    let queueMilliseconds: Double
+    let responseMilliseconds: Double
+
+    init(queued: ContinuousClock.Instant, sent: ContinuousClock.Instant, received: ContinuousClock.Instant) {
+        queueMilliseconds = (sent - queued) / .milliseconds(1)
+        responseMilliseconds = (received - sent) / .milliseconds(1)
+    }
 }
 
 /// Validates each packet as it arrives, before retaining any payload or reading another packet.

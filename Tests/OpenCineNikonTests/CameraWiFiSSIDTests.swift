@@ -65,7 +65,7 @@ import Testing
 /// The router regression, caught by a tester: a saved camera record collapses camera-AP, hotspot
 /// and router into one "Wi-Fi" transport, so when the same body was later found on a set router,
 /// the join policy resolved the record's stored SSID and told iOS to LEAVE that router for the
-/// camera's own access point — a join prompt for a camera the phone could already see. Cancelling
+/// camera's own access point - a join prompt for a camera the phone could already see. Cancelling
 /// and retrying "worked" only because the second attempt raced discovery. A discovered camera is
 /// by definition reachable on the network this device is already on, so no join may ever fire.
 @Test func cameraWiFiJoinPolicyNeverJoinsForADiscoveredCamera() {
@@ -78,7 +78,7 @@ import Testing
     )
     let target = CameraWiFiJoinPolicy.joinTargetIfNeeded(
         transportKind: .ptpIP,
-        // On the router's subnet, NOT the camera-AP one — precisely the trap.
+        // On the router's subnet, NOT the camera-AP one - precisely the trap.
         localAddresses: ["10.99.0.7"],
         savedCamera: saved,
         discoveredCamera: DiscoveredCamera(ip: "10.99.0.20", name: "ZR_6001234", source: .bonjour),
@@ -87,7 +87,7 @@ import Testing
     #expect(target == nil)
 }
 
-@Test func cameraWiFiJoinPolicySkipsJoinOnCameraSubnet() {
+@Test func cameraWiFiJoinPolicyOnlySkipsTheSelectedAccessPoint() {
     let saved = PTPIPSavedCameraRecord(
         host: "192.168.1.1",
         displayName: "ZR_6001234",
@@ -103,6 +103,10 @@ import Testing
         connectedSSID: "NIKON_ZR_01234"
     )
     #expect(target == nil)
+    let other = CameraWiFiJoinPolicy.joinTargetIfNeeded(
+        transportKind: .ptpIP, localAddresses: ["192.168.1.42"],
+        savedCamera: saved, discoveredCamera: nil, connectedSSID: "NIKON_ZR_02199")
+    #expect(other == .init(ssid: "NIKON_ZR_01234"))
 }
 
 @Test func cameraWiFiJoinPolicyDoesNotFalsePositiveOnHome1921681Subnet() {
@@ -128,7 +132,7 @@ import Testing
 }
 
 @Test func cameraWiFiJoinPolicySkipsJoinForIPhoneHotspotCameraByTransport() {
-    // The phone hosts its Personal Hotspot and the camera joins it — the phone joins nothing, so
+    // The phone hosts its Personal Hotspot and the camera joins it - the phone joins nothing, so
     // no "Tap Join" Wi-Fi-join phase (and no spurious join of the phone's own hotspot SSID).
     let saved = PTPIPSavedCameraRecords.typed(
         PTPIPSavedCameraRecord(
@@ -226,7 +230,7 @@ import Testing
 }
 
 /// The recurring "join NIKON_…" alert's kill shot: a ROUTER setup can never produce a join
-/// target — not even when the legacy upsert stamped a derived NIKON_… SSID onto its
+/// target - not even when the legacy upsert stamped a derived NIKON_… SSID onto its
 /// presentation (which it did, for years, on every network record it saw).
 @Test func routerSetupNeverProducesAJoinTargetEvenWithAStampedSSID() {
     let router = PTPIPSavedCameraRecord(
@@ -248,7 +252,7 @@ import Testing
 }
 
 /// The poisoned merged record of an existing install, end to end: after migration its router
-/// half stays silent and only its AP half may prompt — and only when the phone is off the AP.
+/// half stays silent and only its AP half may prompt - and only when the phone is off the AP.
 @Test func migratedPoisonedRecordOnlyPromptsThroughItsAccessPointSetup() {
     let poisoned = PTPIPSavedCameraRecord(
         host: "192.168.1.246",
@@ -282,7 +286,7 @@ import Testing
 }
 
 @Test func proactiveJoinSessionPolicyRespectsPersistedUserDenied() {
-    var policy = ProactiveWiFiJoinSessionPolicy()
+    let policy = ProactiveWiFiJoinSessionPolicy()
     let deniedAt = Date(timeIntervalSince1970: 2_000)
     #expect(!policy.shouldAttempt(lastUserDeniedAt: deniedAt, at: deniedAt.addingTimeInterval(60)))
     #expect(policy.shouldAttempt(lastUserDeniedAt: deniedAt, at: deniedAt.addingTimeInterval(301)))
@@ -354,7 +358,7 @@ import Testing
     #expect(joining == .joiningWiFi)
 }
 
-/// A router camera drops off the network and the app used to answer with "join NIKON_…" — leaving
+/// A router camera drops off the network and the app used to answer with "join NIKON_…" - leaving
 /// the shared network to look for a camera that was never on its own AP with this device. Positive
 /// evidence of a non-AP camera suppresses the join even when nothing is currently discovered.
 @Test func cameraWiFiJoinPolicyNeverJoinsForARouterPairedCameraOnDrop() {
@@ -377,10 +381,10 @@ import Testing
     #expect(target == nil)
 }
 
-/// A record with no evidence either way — every record on a device that cannot read SSIDs, and
-/// everything saved before the field existed — must NOT volunteer the join. This was the last
+/// A record with no evidence either way - every record on a device that cannot read SSIDs, and
+/// everything saved before the field existed - must NOT volunteer the join. This was the last
 /// hole in the "join NIKON_…" saga: a router operator's records could never earn `false`, so
-/// the legacy allowance kept prompting them to leave the router forever. Positive proof only —
+/// the legacy allowance kept prompting them to leave the router forever. Positive proof only -
 /// the same rule the proactive path already follows.
 @Test func cameraWiFiJoinPolicyDoesNotJoinForALegacyRecordOnDrop() {
     let saved = PTPIPSavedCameraRecord(
@@ -421,7 +425,7 @@ import Testing
 }
 
 /// The reconnect upsert usually carries no topology evidence; it must not erase what pairing
-/// recorded — nil never clobbers a known value through the canonicalizing merge.
+/// recorded - nil never clobbers a known value through the canonicalizing merge.
 @Test func savedCameraMergePreservesAccessPointEvidenceThroughAnUpsert() {
     let paired = PTPIPSavedCameraRecord(
         host: "10.99.0.20",
@@ -446,7 +450,7 @@ import Testing
 /// The guard this pins used to be a blanket "discovered at all → no join needed". Every record
 /// reaching it is already an access-point setup, so that read as: if the camera is visible on ANY
 /// network, do not join its own one. Switch the body to its router profile and tap Camera AP, and
-/// the ROUTER path's discovery result silently cancelled the ACCESS POINT path's join — the exact
+/// the ROUTER path's discovery result silently cancelled the ACCESS POINT path's join - the exact
 /// cross-path leak the typed setups exist to prevent.
 @Test func apSetupStillJoinsWhenTheCameraIsDiscoveredOnAnotherNetwork() {
     let record = PTPIPSavedCameraRecord(

@@ -1,5 +1,6 @@
 package com.opencapture.opencine.insta360.luna
 
+import com.opencapture.opencine.core.CameraDeviceID
 import com.opencapture.opencine.core.CameraIntegration
 import com.opencapture.opencine.core.CameraProfile
 import com.opencapture.opencine.core.CameraSession
@@ -77,6 +78,8 @@ interface LunaConnectPort : CameraMediaServiceSource {
     val joinedSSID: StateFlow<String?>
     /** The body the last connection identified; null when none was read. */
     val connectedModel: LunaModel? get() = null
+    /** The serial proved on the current control link, absent before verification. */
+    val connectedSerial: String? get() = null
     /** Why the last attempt failed, typed; `null` while none has. */
     val failureDetail: StateFlow<ConnectionFailure?>
     /** `true` while discovery cannot run: radio off, permission denied or the scanner refused. */
@@ -103,6 +106,8 @@ interface LunaConnectPort : CameraMediaServiceSource {
         if (route is LunaRoute.Station) throw UnsupportedOperationException("This camera connects over its own Wi-Fi only.")
         connect(id)
     }
+    /** A saved camera can also supply an identity from before this installation's Wi-Fi cache. */
+    fun connect(id: String, route: LunaRoute, expectedSerial: String?) = connect(id, route)
     /** The password this phone keeps for a Wi-Fi or hotspot setup, read off Main. */
     suspend fun stationPassword(network: String, hotspot: Boolean): String? = null
     /** Keeps a Wi-Fi or hotspot setup's password on this phone, off Main. */
@@ -388,8 +393,10 @@ class LunaIntegration(
             }
         }
         // One backend, one connection: a newer attempt ends the older one (its job is cancelled).
+        val selected = (target as? ConnectTarget.Saved)?.camera ?: (target as? ConnectTarget.AddRoute)?.camera
+        val expectedSerial = selected?.device?.takeUnless { it.isProvisional }?.value
         port.disconnect()
-        port.connect(cameraID, lunaRoute)
+        port.connect(cameraID, lunaRoute, expectedSerial)
         val job = port.attempt
         val outcome = CompletableDeferred<ConnectionEvent?>()
         var last: ConnectionEvent.Progress? = null
@@ -402,7 +409,12 @@ class LunaIntegration(
         val watcher = launch {
             port.phase.collect { phase ->
                 if (moving && phase in MOVING_PHASES) { val _ = savedOnMove() }
-                if (phase == ConnectionPhase.LIVE && job?.isActive == true) {
+                if (phase == ConnectionPhase.LIVE && job?.isActive == true && port.attempt === job) {
+                    if (expectedSerial != null && port.connectedSerial != expectedSerial) {
+                        outcome.complete(ConnectionEvent.Failed(LunaDeviceIdentity.wrongCamera))
+                        port.disconnect()
+                        return@collect
+                    }
                     val media = port.mediaService(session.id)?.takeIf { it.sessionID == session.id }
                     val services = media?.let { CameraServices().plus(CameraMediaService::class, it) }
                         ?: CameraServices()
@@ -428,14 +440,13 @@ class LunaIntegration(
         }
         val ender = launch {
             job?.join()
-            val camera = (target as? ConnectTarget.Saved)?.camera ?: (target as? ConnectTarget.AddRoute)?.camera
             // A failure saves nothing: the record is saved only once the camera starts to move (the
             // watcher's moving phase), as Swift does. The network check and the credential read fail
             // on the network step too, before the camera moves.
             val failure = port.failureDetail.value ?: LunaFailures.connect(port.phase.value)
             outcome.complete(
                 if (job == null || job.isCancelled) null else ConnectionEvent.Failed(
-                    StationRoutes.withRouteActions(failure, usedRoute, camera),
+                    StationRoutes.withRouteActions(failure, usedRoute, selected),
                 ),
             )
         }
@@ -504,6 +515,9 @@ class LunaIntegration(
         if (target is ConnectTarget.AddRoute && route != null) base = StationRoutes.adding(route, base)
         // The sighting could not say which body it is; the connection read it.
         port.connectedModel?.let { base = base.copy(model = it.reportedName) }
+        port.connectedSerial?.takeIf { it.isNotBlank() }?.let {
+            base = base.copy(device = CameraDeviceID.durable(it, id))
+        }
         val network = port.joinedSSID.value
         val index = base.routes.indexOfFirst { it.kind == RouteKind.CAMERA_ACCESS_POINT }
         val routes = if (index >= 0) {

@@ -62,6 +62,20 @@ import Testing
         return await run.result
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func retirementReleasesTheOldJoinAndPreservesTheNewResult() async throws {
+        let clock = ManualHostClock()
+        let events = LunaStationEvents()
+        let old = Task { await events.next(within: .seconds(45), on: clock.clock) }
+        try await clock.waitForSleeps(1)
+        events.clear()
+        #expect(await old.value == nil)
+        let next = Task { await events.next(within: .seconds(45), on: clock.clock) }
+        try await clock.waitForSleeps(1)
+        events.post(Self.result(.joined))
+        #expect(await next.value == Self.result(.joined))
+    }
+
     @Test func theCameraJoinsWhenItAnswersTheJoin() async throws {
         let camera = Camera([.accepted([Self.result(.joined)])])
         let result = try await join(camera).run(Self.network)

@@ -24,9 +24,12 @@ class LunaDeviceIdentityTest {
         }
     }
 
-    @Test fun theRequestedCameraOrAnUnknownSerialIsAccepted() {
+    @Test fun onlyTheRequestedCameraIsAccepted() {
         assertNull(LunaDeviceIdentity.mismatch(options("IAQEB2502ABCDE"), expectedSerial = "IAQEB2502ABCDE"))
-        assertNull(LunaDeviceIdentity.mismatch(options("IAQEB2502FGHIJ"), expectedSerial = null), "saved Wi-Fi without Bluetooth has no serial to check")
+        for (missing in listOf(null, "", " ")) {
+            val failure = LunaDeviceIdentity.mismatch(options("IAQEB2502FGHIJ"), expectedSerial = missing)
+            assertEquals(ConnectionFailure.Reason.WrongCamera, failure?.reason)
+        }
     }
 
     @Test fun theSerialIsReadFromTheReply() {

@@ -39,6 +39,7 @@ public final class FakeLunaPort: LunaConnectPort {
     /// The camera behind every session this port opens.
     public let camera = FakeLuna()
     private var pending: CheckedContinuation<Void, Error>?
+    var onConnect: (() -> Void)?
 
     public init() {}
 
@@ -72,7 +73,10 @@ public final class FakeLunaPort: LunaConnectPort {
         routes.append(route)
         connectSawSighting = seen.contains(camera.id)
         try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { pending = $0 }
+            try await withCheckedThrowingContinuation {
+                pending = $0
+                onConnect?()
+            }
         } onCancel: {
             Task { @MainActor [weak self] in self?.cancelPending() }
         }

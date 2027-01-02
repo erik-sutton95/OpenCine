@@ -1,6 +1,6 @@
 import Foundation
 @testable import Insta360Apple
-import Insta360AppleTestSupport
+@testable import Insta360AppleTestSupport
 import Insta360Protocol
 import OpenCineCore
 import Testing
@@ -193,6 +193,37 @@ import Testing
         await consumer.value
     }
 
+    @Test func legacyCredentialsRequireBluetoothBeforeTheShortcutCanBeUsed() throws {
+        let legacy = Data(#"{"ssid":"LUNA-A","password":"synthetic1"}"#.utf8)
+        var wifi = try JSONDecoder().decode(LunaStoredWiFi.self, from: legacy)
+        #expect(wifi.verifiedSerial == nil)
+        wifi.serial = "SN-A"
+        let saved = try JSONEncoder().encode(wifi)
+        #expect(try JSONDecoder().decode(LunaStoredWiFi.self, from: saved).verifiedSerial == "SN-A")
+    }
+
+    @Test(arguments: ["SN-B", nil] as [String?])
+    func aDifferentApprovedCameraCannotReplaceASavedIdentity(serial: String?) async throws {
+        let luna = integration()
+        let ap = SavedRoute(key: "ap", kind: .cameraAccessPoint, network: "LUNA-A", bluetooth: true)
+        let saved = SavedCamera(
+            id: camera.uuidString, integration: luna.id, device: .durable("SN-A", integration: luna.id),
+            advertisedName: "Luna A", model: LunaProtocol.model, routes: [ap])
+        port.connectedSerial = serial
+        port.onConnect = { [weak port] in port?.finishConnect() }
+        let events = luna.connect(.saved(saved, route: ap.id))
+        var refused = false
+        for await event in events {
+            switch event {
+            case .connected: Issue.record("The other camera was published")
+            case .failed(let failure): refused = failure.reason == .wrongCamera
+            default: break
+            }
+        }
+        #expect(refused)
+        #expect(port.forgotten.isEmpty)
+    }
+
     @Test func aSavedCameraKeepsItsRecord() async throws {
         let luna = integration()
         let ap = SavedRoute(key: "ap", kind: .cameraAccessPoint, network: "LUNA-OLD", bluetooth: true)
@@ -375,6 +406,7 @@ import Testing
         let remembered = try #require(stamped.last, "a saved camera's record remembers the move at once, as Add setup does")
         #expect(remembered.routes.map(\.kind) == [.cameraAccessPoint, .phoneHotspot, .infrastructureNetwork])
         #expect(remembered.device == saved.device)
+        port.connectedSerial = "SN-LUNA"
         port.finishConnect()
         var connected: SavedCamera?
         for await case .connected(let camera) in events { connected = camera.saved }

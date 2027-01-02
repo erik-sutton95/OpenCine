@@ -1,9 +1,7 @@
-import CKcp
 import Darwin
 import Foundation
 import OpenCineCore
 import NetworkExtension
-
 
 /// Qualification limit (STATE-01): one joined camera access point (192.168.42.x) per phone, so
 /// these addresses are process-wide. Sessions own everything else; two simultaneous Luna
@@ -11,24 +9,12 @@ import NetworkExtension
 @MainActor
 enum LunaWiFi {
     static var localAddress: String? {
-        if cameraAddresses.contains(screenAddress) { return screenAddress }
-        return cameraAddresses.first
-    }
-    static var cameraInterface: String? { cameraLink?.interface }
-    static var cameraMAC: [UInt8]? { cameraLink?.mac }
-
-    private static var cameraAddresses: [String] { cameraLink?.addresses ?? [] }
-
-    private static var cameraLink: (addresses: [String], interface: String, mac: [UInt8]?)? {
         var addresses: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&addresses) == 0, let first = addresses else { return nil }
         defer { freeifaddrs(first) }
-        var ips: [String: [String]] = [:]
-        var macs: [String: [UInt8]] = [:]
         var pointer: UnsafeMutablePointer<ifaddrs>? = first
         while let current = pointer {
             defer { pointer = current.pointee.ifa_next }
-            let ifname = String(cString: current.pointee.ifa_name)
             guard let addr = current.pointee.ifa_addr else { continue }
             if addr.pointee.sa_family == UInt8(AF_INET) {
                 var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
@@ -36,25 +22,16 @@ enum LunaWiFi {
                     addr, socklen_t(addr.pointee.sa_len), &buffer, socklen_t(buffer.count), nil, 0,
                     NI_NUMERICHOST) == 0
                 {
-                    let text = String(cString: buffer)
+                    let text = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
                     if text.hasPrefix("192.168.42."), text != "192.168.42.1" {
-                        ips[ifname, default: []].append(text)
-                    }
-                }
-            } else if addr.pointee.sa_family == UInt8(AF_LINK) {
-                let dl = addr.withMemoryRebound(to: sockaddr_dl.self, capacity: 1) { $0.pointee }
-                let nlen = Int(dl.sdl_nlen)
-                let alen = Int(dl.sdl_alen)
-                if alen == 6 {
-                    withUnsafeBytes(of: dl.sdl_data) { bytes in
-                        macs[ifname] = Array(bytes.dropFirst(nlen).prefix(6))
+                        return text
                     }
                 }
             }
         }
-        guard let name = ips.keys.first, let found = ips[name], !found.isEmpty else { return nil }
-        return (found, name, macs[name])
+        return nil
     }
+
     /// `apply` is the backend's scoped hotspot owner; nil keeps the original direct call.
     /// `prompt` is pending from the system request until iOS answers it.
     static func join(
@@ -124,9 +101,7 @@ enum LunaWiFi {
                 "The camera Wi-Fi did not assign an address. Reconnect and accept the Wi-Fi join prompt.",
                 phase: .joiningNetwork)
         }
-        // The camera network is reachable now, before the screen-address claim.
         reachable?()
-        await claimScreenAddress(logPrefix: logPrefix)
     }
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
@@ -162,79 +137,6 @@ enum LunaWiFi {
         return refusal.failure(integration: LunaCameraSession.integration)
     }
     #endif
-
-    /// DHCP-request 192.168.42.253, then ioctl alias. Keep the DHCP address so
-    /// the video TCP socket is not torn down.
-    @discardableResult
-    static func claimScreenAddress(logPrefix: String) async -> Bool {
-        if holdsScreenAddress { return true }
-        guard let name = cameraInterface else { return false }
-        var dhcpNote = "skipped"
-        if let mac = cameraMAC, mac.count == 6 {
-            let requested = screenAddress
-            let dhcp = await Task.detached(priority: .userInitiated) {
-                LunaDHCP.requestScreenAddress(interface: name, mac: mac, requested: requested)
-            }.value
-            dhcpNote =
-                "port=\(dhcp.discoverPort) offer=\(dhcp.offer) ack=\(dhcp.ack) yiaddr=\(dhcp.yiaddr) server=\(dhcp.server)"
-            NSLog("%@ wifi: dhcp %@", logPrefix, dhcpNote)
-        } else {
-            NSLog("%@ wifi: no MAC for DHCP on %@", logPrefix, name)
-        }
-        let result = name.withCString { ifname in
-            screenAddress.withCString { ip in
-                "255.255.255.0".withCString { mask in
-                    luna_add_ipv4_alias(ifname, ip, mask)
-                }
-            }
-        }
-        NSLog(
-            "%@ wifi: ioctl alias \(screenAddress) on \(name) rc=%d held=%@ addrs=%@ dhcp=%@",
-            logPrefix, result, holdsScreenAddress ? "yes" : "no", cameraAddresses.joined(separator: ","),
-            dhcpNote)
-        let payload: [String: Any] = [
-            "utc": ISO8601DateFormatter().string(from: Date()),
-            "interface": name,
-            "mac": (cameraMAC ?? []).map { String(format: "%02x", $0) }.joined(separator: ":"),
-            "dhcp": dhcpNote,
-            "ioctl": result,
-            "held": holdsScreenAddress,
-            "addresses": cameraAddresses,
-        ]
-        if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted]),
-            let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
-                .appendingPathComponent("dhcp-claim.json")
-        {
-            try? data.write(to: url, options: .atomic)
-        }
-        return holdsScreenAddress
-    }
-    /// The camera only ever invites the detachable screen's address, so a client
-    /// that wants the screen RPC has to be at that address. Verified 2026-09-17:
-    /// on an ordinary DHCP lease the camera sends no invitation at all, so there
-    /// is no conversation to prime and Color Recovery cannot be set.
-    static let screenAddress = "192.168.42.253"
-
-    static var holdsScreenAddress: Bool { cameraAddresses.contains(screenAddress) }
-
-    /// Nil when the address is already held, otherwise what the operator must do.
-    /// The app cannot set this itself: Process is unavailable on Mac Catalyst and
-    /// iOS offers no API for a manual address, so this matches how joining the
-    /// camera Wi-Fi is already handled on macOS.
-    static func screenAddressInstruction() -> String? {
-        if holdsScreenAddress { return nil }
-        guard localAddress != nil else { return "Join the camera Wi-Fi first." }
-        #if targetEnvironment(macCatalyst) || os(macOS)
-            return
-                "In System Settings, Wi-Fi, Details for the camera network, set TCP/IP to "
-                + "Configure IPv4 Manually with address \(screenAddress), mask 255.255.255.0, "
-                + "router 192.168.42.1. Then reconnect."
-        #else
-            return
-                "In Settings, Wi-Fi, the camera network, Configure IP, set Manual with address "
-                + "\(screenAddress), mask 255.255.255.0, router 192.168.42.1. Then reconnect."
-        #endif
-    }
 
     /// `remove` is the backend's hotspot owner; nil keeps the original direct call.
     static func leave(ssid: String, remove: (@MainActor (String) -> Void)? = nil) {

@@ -1,25 +1,28 @@
 import Insta360Protocol
 import OpenCineCore
 
-/// Renews open networks only. Firmware v1.2.7 leaves the network about
-/// 60 s after each join, so while the control link is open the join is sent again at once and then
-/// every `LunaProtocol.stationKeepAliveInterval` (`LunaProtocol.stationKeepAliveRequest`). A failed
-/// send is logged and the next one tried on time; the control link's own checks end the connection.
-/// The log never shows the password.
+/// Firmware 1.2.7 leaves station mode about a minute after joining. A 200 only
+/// accepts the request. The matching 8232 tells us whether the lease was renewed.
 @MainActor
 struct LunaStationKeepAlive {
-    /// Sends one request over the control link on the setup's network.
     var send: @MainActor (LunaRequest) async throws -> Void
     var clock: HostClock
-    /// False once the connection this keep-alive belongs to is gone.
     var isCurrent: @MainActor () -> Bool
     var log: @MainActor (String) -> Void
-    var interval: Duration = LunaProtocol.stationKeepAliveInterval
+    var events = LunaStationEvents()
+    var joinedAt: MonotonicInstant?
+    var recover: @MainActor () -> Void = {}
 
-    /// Only 1.2.7 has demonstrated the 60 second timeout. The Bluetooth session
-    /// is gone by now. A join without a required password is not a verified renewal.
+    static func needsRenewal(_ firmware: String?) -> Bool {
+        firmware == "1.2.7" || firmware == "v1.2.7"
+    }
+
+    /// Keep a full command timeout available before the firmware deadline.
+    static let lifetime = Duration.seconds(60)
+    static let responseBudget = Duration.seconds(10)
+
     func run(_ network: LunaStationNetwork, firmware: String?, warn: (String) -> Void) async {
-        guard !Task.isCancelled, isCurrent(), firmware == "1.2.7" || firmware == "v1.2.7" else { return }
+        guard !Task.isCancelled, isCurrent(), Self.needsRenewal(firmware) else { return }
         guard network.password.isEmpty else {
             warn(
                 "This camera may leave Wi-Fi after a minute. Renewal would send the password unencrypted, "
@@ -28,20 +31,46 @@ struct LunaStationKeepAlive {
         }
         guard let request = try? LunaProtocol.stationKeepAliveRequest(ssid: network.ssid, password: "")
         else { return }
+        var expires = (joinedAt ?? clock.now()) + Self.lifetime
         var failures = 0
         while !Task.isCancelled, isCurrent() {
+            let started = clock.now()
+            let deadline = started + Self.responseBudget
+            guard deadline <= expires else { recover(); return }
+            // One outstanding renewal on this link. Keep notifications arriving before the ACK.
+            events.clear()
+            var confirmed = false
             do {
                 try await send(request)
-                if failures > 0 { log("luna: station keep-alive answered again") }
-                failures = 0
-            } catch is CancellationError {
-                return
+                while !Task.isCancelled, isCurrent(), clock.now() < deadline {
+                    guard let event = await events.next(within: deadline - clock.now(), on: clock)
+                    else { break }
+                    guard clock.now() < deadline else { break }
+                    guard case .result(let result) = event, result.ssid == network.ssid,
+                        result.answers(ssid: network.ssid, password: "") else { continue }
+                    confirmed = result.outcome == .joined
+                    break
+                }
             } catch {
                 guard !Task.isCancelled, isCurrent() else { return }
-                failures += 1
-                log("luna: station keep-alive not answered (\(failures) in a row)")
             }
-            do { try await clock.sleep(interval) } catch { return }
+            guard !Task.isCancelled, isCurrent() else { return }
+            let next: MonotonicInstant
+            if confirmed {
+                expires = started + Self.lifetime
+                if failures > 0 { log("luna: station keep-alive answered again") }
+                failures = 0
+                next = started + LunaProtocol.stationKeepAliveInterval
+            } else {
+                failures += 1
+                log("luna: station keep-alive not confirmed (\(failures) in a row)")
+                next = clock.now() + .seconds(5)
+                guard next + Self.responseBudget < expires else { recover(); return }
+            }
+            let delay = next - clock.now()
+            if delay > .zero {
+                do { try await clock.sleep(delay) } catch { return }
+            }
         }
     }
 }

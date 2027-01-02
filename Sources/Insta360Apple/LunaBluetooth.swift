@@ -3,6 +3,106 @@ import Foundation
 import Insta360Protocol
 import OpenCineCore
 
+/// CoreBluetooth acknowledges a characteristic, without a request identifier. Keep
+/// whole frames in order and retire the link if an outstanding ACK becomes ambiguous.
+@MainActor
+final class LunaBluetoothWriter {
+    private struct Frame {
+        let id: UUID
+        let data: Data
+        let size: Int
+        let submit: @MainActor (Data) throws -> Void
+        let abandon: @MainActor () -> Void
+        let completion: CheckedContinuation<Void, Error>
+    }
+
+    private let clock: HostClock
+    private var queue: [Frame] = []
+    private var offset = 0
+    private var deadline: Task<Void, Never>?
+
+    init(clock: HostClock = .live) { self.clock = clock }
+
+    func write(
+        _ data: Data, id: UUID = UUID(), size: Int, submit: @escaping @MainActor (Data) throws -> Void,
+        abandon: @escaping @MainActor () -> Void
+    ) async throws {
+        try Task.checkCancellation()
+        guard !data.isEmpty else { return }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                queue.append(Frame(
+                    id: id, data: data, size: size, submit: submit, abandon: abandon, completion: continuation))
+                if queue.count == 1 { sendNext() }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.cancel(id) }
+        }
+    }
+
+    private func sendNext() {
+        guard let frame = queue.first else { return }
+        let end = min(offset + frame.size, frame.data.count)
+        let chunk = frame.data.subdata(in: offset..<end)
+        offset = end
+        let clock = clock
+        let expires = clock.now() + .seconds(10)
+        deadline = Task { [weak self] in
+            let remaining = expires - clock.now()
+            if remaining > .zero {
+                do { try await clock.sleep(remaining) } catch { return }
+            }
+            guard !Task.isCancelled, self?.queue.first?.id == frame.id else { return }
+            self?.abort(ConnectionFailure.luna(
+                .timedOut, "bluetooth.write-timeout",
+                "The camera did not acknowledge a Bluetooth command.", phase: .link))
+        }
+        do { try frame.submit(chunk) } catch {
+            // Admission failed before the first native write. There is no outstanding ACK.
+            if queue.first?.id == frame.id { complete(error) }
+        }
+    }
+
+    func acknowledge(_ error: Error?) {
+        guard let current = queue.first else { return }
+        deadline?.cancel()
+        if let error { abort(error) }
+        else if offset == current.data.count { complete(nil) }
+        else { sendNext() }
+    }
+
+    private func complete(_ error: Error?) {
+        deadline?.cancel()
+        deadline = nil
+        let frame = queue.removeFirst()
+        offset = 0
+        if let error { frame.completion.resume(throwing: error) }
+        else { frame.completion.resume() }
+        sendNext()
+    }
+
+    func cancel(_ id: UUID) {
+        guard let index = queue.firstIndex(where: { $0.id == id }) else { return }
+        if index == 0 { abort(CancellationError()) }
+        else { queue.remove(at: index).completion.resume(throwing: CancellationError()) }
+    }
+
+    private func abort(_ error: Error) {
+        let abandon = queue.first?.abandon
+        finish(error)
+        abandon?()
+    }
+
+    func finish(_ error: Error) {
+        deadline?.cancel()
+        deadline = nil
+        let pending = queue
+        queue.removeAll()
+        offset = 0
+        for frame in pending { frame.completion.resume(throwing: error) }
+    }
+}
+
 @MainActor
 // CoreBluetooth delegates are explicitly delivered on DispatchQueue.main. The
 // preconcurrency conformance preserves that framework contract across SDK versions.
@@ -23,15 +123,15 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
     private var disconnecting = Set<UUID>()
     private var powerOperation: UUID?
     private var readyOperation: UUID?
-    private var writeOperation: UUID?
+    private let writer = LunaBluetoothWriter()
     private var peripherals: [UUID: CBPeripheral] = [:]
     /// When each camera last advertised: one silent for longer is off or out of range.
     private var advertisedAt: [UUID: ContinuousClock.Instant] = [:]
     private var peripheral: CBPeripheral?
     private var writeCharacteristic: CBCharacteristic?
+    private var notifyCharacteristic: CBCharacteristic?
     private var powerWaiter: CheckedContinuation<Void, Error>?
     private var readyWaiter: CheckedContinuation<Void, Error>?
-    private var writeWaiter: CheckedContinuation<Void, Error>?
     private var deadline: Task<Void, Never>?
     private let service = CBUUID(string: LunaProtocol.bluetoothServiceUUID)
     private let writeID = CBUUID(string: LunaProtocol.bluetoothWriteUUID)
@@ -65,6 +165,7 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation {
                 (continuation: CheckedContinuation<Void, Error>) in
+                powerWaiter?.resume(throwing: CancellationError())
                 powerOperation = operation
                 powerWaiter = continuation
                 setDeadline(
@@ -83,7 +184,9 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
         }
     }
     func connect(id: UUID) async throws {
+        let token = epoch
         try await waitForPower()
+        guard token == epoch else { throw CancellationError() }
         let found = peripherals[id] ?? central.retrievePeripherals(withIdentifiers: [id]).first
         guard let found else {
             throw ConnectionFailure.luna(
@@ -99,6 +202,7 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
         while disconnecting.contains(id), Date() < deadline {
             try Task.checkCancellation()
             try await Task.sleep(for: .milliseconds(50))
+            guard token == epoch else { throw CancellationError() }
             if found.state == .disconnected { disconnecting.remove(id) }
         }
         guard !disconnecting.contains(id) else {
@@ -109,7 +213,6 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
         }
         try Task.checkCancellation()
         let advertisedRecently = advertisedAt[id].map { ContinuousClock.now - $0 < .seconds(30) } ?? false
-        let token = epoch
         let operation = UUID()
         peripheral = found
         found.delegate = self
@@ -131,13 +234,16 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
                 self.disconnect()
             }
         }
+        guard token == epoch else { throw CancellationError() }
         central.stopScan()
     }
-    func write(_ data: Data) async throws {
-        try await write(data, firstDispatch: nil, didDispatch: nil)
+    func cancelWrite(_ operation: UUID) { writer.cancel(operation) }
+
+    func write(_ data: Data, operation: UUID) async throws {
+        try await write(data, operation: operation, firstDispatch: nil, didDispatch: nil)
     }
     func write(
-        _ data: Data, admission: LunaCommandAdmission, source: LunaNativeCommandSource,
+        _ data: Data, operation: UUID, admission: LunaCommandAdmission, source: LunaNativeCommandSource,
         didDispatch: @escaping LunaCommandDidDispatch
     ) async throws {
         try admission.requireCurrent()
@@ -145,11 +251,11 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
             throw LunaCommandAdmissionError.expired
         }
         try await write(
-            data, firstDispatch: .init(admission: admission, source: source),
+            data, operation: operation, firstDispatch: .init(admission: admission, source: source),
             didDispatch: didDispatch)
     }
     private func write(
-        _ data: Data, firstDispatch supplied: LunaCommandFirstDispatch?,
+        _ data: Data, operation: UUID, firstDispatch supplied: LunaCommandFirstDispatch?,
         didDispatch: LunaCommandDidDispatch?
     ) async throws {
         guard let peripheral, let characteristic = writeCharacteristic,
@@ -165,48 +271,22 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
                 .other, "bluetooth.write-size",
                 "The camera did not provide a Bluetooth write size.", phase: .link)
         }
-        var offset = 0
+        let token = epoch
         var firstDispatch = supplied
-        while offset < data.count {
-            try Task.checkCancellation()
-            let end = min(data.count, offset + size)
-            let chunk = data.subdata(in: offset..<end)
-            let token = epoch
-            let operation = UUID()
-            try await withTaskCancellationHandler {
-                try await withCheckedThrowingContinuation {
-                    (continuation: CheckedContinuation<Void, Error>) in
-                    let write = {
-                        self.writeOperation = operation
-                        self.writeWaiter = continuation
-                        self.setDeadline(
-                            seconds: 10,
-                            failure: .luna(
-                                .timedOut, "bluetooth.write-timeout",
-                                "The camera did not acknowledge a Bluetooth command.",
-                                phase: .link))
-                        peripheral.writeValue(chunk, for: characteristic, type: .withResponse)
-                    }
-                    if var first = firstDispatch {
-                        do {
-                            guard let didDispatch else { throw LunaCommandAdmissionError.expired }
-                            try first.perform(
-                                current: { self.commandSource }, native: write, didDispatch: didDispatch)
-                            firstDispatch = first
-                        } catch { continuation.resume(throwing: error) }
-                    } else {
-                        write()
-                    }
-                }
-            } onCancel: {
-                Task { @MainActor [weak self] in
-                    guard let self, self.epoch == token, self.writeOperation == operation else {
-                        return
-                    }
-                    self.disconnect()
-                }
+        try await writer.write(data, id: operation, size: size) { [weak self] chunk in
+            guard let self, token == self.epoch, peripheral === self.peripheral,
+                characteristic === self.writeCharacteristic else { throw ConnectionFailure.lunaBluetoothClosed }
+            let write = { peripheral.writeValue(chunk, for: characteristic, type: .withResponse) }
+            if var first = firstDispatch {
+                guard let didDispatch else { throw LunaCommandAdmissionError.expired }
+                try first.perform(current: { self.commandSource }, native: write, didDispatch: didDispatch)
+                firstDispatch = nil
+            } else {
+                write()
             }
-            offset = end
+        } abandon: { [weak self] in
+            guard let self, self.epoch == token else { return }
+            self.disconnect()
         }
     }
     func disconnect() {
@@ -219,6 +299,7 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
         let old = peripheral
         peripheral = nil
         writeCharacteristic = nil
+        notifyCharacteristic = nil
         if let old, old.state != .disconnected {
             old.delegate = nil
             if Self.awaitsCloseCallback(old.state) { disconnecting.insert(old.identifier) }
@@ -263,16 +344,13 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
         deadline = nil
         powerOperation = nil
         readyOperation = nil
-        writeOperation = nil
         let power = powerWaiter
         powerWaiter = nil
         power?.resume(throwing: error)
         let ready = readyWaiter
         readyWaiter = nil
         ready?.resume(throwing: error)
-        let write = writeWaiter
-        writeWaiter = nil
-        write?.resume(throwing: error)
+        writer.finish(error)
     }
     private func powerFailure(_ state: CBManagerState) -> ConnectionFailure? {
         switch state {
@@ -343,6 +421,7 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
         guard peripheral === self.peripheral else { return }
         self.peripheral = nil
         writeCharacteristic = nil
+        notifyCharacteristic = nil
         failPending(ConnectionFailure.lunaBluetoothClosed)
         onDisconnect?(ConnectionFailure.lunaBluetoothClosed.message)
     }
@@ -381,13 +460,14 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
                     phase: .link))
             return
         }
+        notifyCharacteristic = notify
         peripheral.setNotifyValue(true, for: notify)
     }
     func peripheral(
         _ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic,
         error: Error?
     ) {
-        guard peripheral === self.peripheral, characteristic.uuid == notifyID else { return }
+        guard peripheral === self.peripheral, characteristic === notifyCharacteristic else { return }
         if let error {
             failPending(error)
             return
@@ -410,7 +490,7 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
         _ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic,
         error: Error?
     ) {
-        guard peripheral === self.peripheral, characteristic.uuid == notifyID else { return }
+        guard peripheral === self.peripheral, characteristic === notifyCharacteristic else { return }
         if let error {
             failPending(error)
             return
@@ -420,11 +500,7 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
     func peripheral(
         _ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?
     ) {
-        guard peripheral === self.peripheral, characteristic.uuid == writeID else { return }
-        deadline?.cancel()
-        let waiter = writeWaiter
-        writeWaiter = nil
-        writeOperation = nil
-        if let error { waiter?.resume(throwing: error) } else { waiter?.resume() }
+        guard peripheral === self.peripheral, characteristic === writeCharacteristic else { return }
+        writer.acknowledge(error)
     }
 }
