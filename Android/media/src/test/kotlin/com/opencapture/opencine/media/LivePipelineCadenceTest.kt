@@ -294,9 +294,15 @@ class LivePipelineCadenceTest {
         assertTrue(clock.note(sourceNs = 13, nowMs = 10_100))
         assertFalse(clock.note(sourceNs = 11, nowMs = 10_150))
         assertEquals(10_100, clock.lastPresentedAt)
+        assertEquals(10_100, clock.currentPresentationAt)
         clock.beginEpoch(20)
+        assertNull(clock.currentPresentationAt)
         assertFalse(clock.note(sourceNs = 19, nowMs = 10_200))
         assertEquals(10_100, clock.lastPresentedAt)
+        assertNull(clock.currentPresentationAt)
         assertTrue(clock.note(sourceNs = 20, nowMs = 10_250))
+        assertEquals(10_250, clock.currentPresentationAt)
+        clock.beginProbe(sourceNowNs = 21, nowMs = 10_300)
+        assertNull(clock.currentPresentationAt)
     }
 }

@@ -264,6 +264,10 @@ class PresentedFrameClock {
     private var minimumSourceNs = Long.MIN_VALUE
     @Volatile var lastPresentedAt: Long? = null
         private set
+    /** The retained image remains measurable, but cannot authorize a new input or codec. */
+    val currentPresentationAt: Long?
+        @Synchronized get() = if (sourceTime?.let { it >= minimumSourceNs } == true) lastPresentedAt else null
+
     @Synchronized fun note(sourceNs: Long, nowMs: Long): Boolean {
         if (sourceNs < minimumSourceNs || sourceTime?.let { sourceNs <= it } == true) return false
         sourceTime = sourceNs

@@ -4313,6 +4313,7 @@ public final class com/opencapture/opencine/media/PresentedFrameClock {
 	public fun <init> ()V
 	public final fun beginEpoch (J)V
 	public final fun beginProbe (JJ)J
+	public final fun getCurrentPresentationAt ()Ljava/lang/Long;
 	public final fun getLastPresentedAt ()Ljava/lang/Long;
 	public final fun note (JJ)Z
 	public final fun reset (J)V

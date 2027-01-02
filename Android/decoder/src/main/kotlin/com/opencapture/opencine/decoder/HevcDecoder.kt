@@ -108,6 +108,7 @@ class HevcDecoder(
     /** ElapsedRealtime of the last presented picture. Watchdog stall signal. */
     private val presentedClock = PresentedFrameClock()
     val lastPresentedAt: Long? get() = presentedClock.lastPresentedAt
+    val currentPresentationAt: Long? get() = presentedClock.currentPresentationAt
     /** Native MediaCodec output callback clock, not GLES present. */
     @Volatile var lastDecoderOutputAt: Long? = null
         private set
@@ -422,6 +423,7 @@ class HevcDecoder(
         }
         recovery.invalidateEvidence()
         running = false
+        presentedClock.beginEpoch(System.nanoTime())
         val out = outputThread
         outputThread = null
         val decoder = codec
@@ -504,7 +506,6 @@ class HevcDecoder(
         // replaying a cached IDR from before suspension is not recovery proof.
         synchronized(lock) {
             releaseCodecLocked()
-            presentedClock.beginEpoch(System.nanoTime())
             configured = false
             pendingIdr = null
             randomAccess.reset()

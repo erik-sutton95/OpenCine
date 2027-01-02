@@ -524,9 +524,19 @@ class DatalinkDriver(
 
     /** iOS `completeRegistration`: only after station discovery verifies the BLE identity. */
     fun completeRegistration() {
-        if (closed.get()) return
-        register()
-        subscribe()
+        // Subscriptions have no peer ACK. Do not lend the station endpoint until
+        // every registration datagram has actually been submitted on this bind.
+        var registered = false
+        onTxBlocking {
+            if (!handshakeAcked || rebuilding) throw DatalinkHandshakeException("station handshake unavailable")
+            val submit: (Int, String?) -> Unit = { kind, extra ->
+                if (!sendCommandLocked(kind, extra)) throw DatalinkHandshakeException("station registration failed")
+            }
+            register(submit)
+            subscribe(submit)
+            registered = true
+        }
+        if (!registered || closed.get()) throw DatalinkHandshakeException("station link closed")
     }
 
     fun keepalive() {
@@ -693,7 +703,10 @@ class DatalinkDriver(
         sender: Int = CameraCommands.SENDER_APP,
     ) {
         if (closed.get() || !DjiNative.isAvailable) return
-        enqueueTx { sendDumlLocked(cmdSet, cmdId, payload, flags, receiver, sender) }
+        val source = commandOwner.source
+        enqueueTx {
+            if (commandOwner.admits(source)) sendDumlLocked(cmdSet, cmdId, payload, flags, receiver, sender)
+        }
     }
 
     private fun readNativeProgramFeedback(): NativeGimbalFeedback? =
@@ -1107,19 +1120,19 @@ class DatalinkDriver(
         if (ready) Log.i(TAG, "datalink: TCP 7001 poke ready")
     }
 
-    private fun register() {
-        sendCommand(DjiNative.CMD_APP_DEVICE_INFO)
+    private fun register(send: (Int, String?) -> Unit = ::sendCommand) {
+        send(DjiNative.CMD_APP_DEVICE_INFO, null)
         sendAck()
-        sendCommand(DjiNative.CMD_APP_PRESENCE)
+        send(DjiNative.CMD_APP_PRESENCE, null)
         sendAck()
-        sendCommand(DjiNative.CMD_GIMBAL_INIT)
+        send(DjiNative.CMD_GIMBAL_INIT, null)
         sendAck()
     }
 
-    private fun subscribe() {
+    private fun subscribe(send: (Int, String?) -> Unit = ::sendCommand) {
         var subId = 0x69DFL
         for (key in subscriptionKeys(cameraModel)) {
-            sendCommand(DjiNative.CMD_SUBSCRIBE, "$key\u001f$subId")
+            send(DjiNative.CMD_SUBSCRIBE, "$key\u001f$subId")
             subId += 1
         }
         sendAck()
