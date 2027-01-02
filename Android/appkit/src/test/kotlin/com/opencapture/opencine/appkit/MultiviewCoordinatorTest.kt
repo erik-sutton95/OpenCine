@@ -855,6 +855,77 @@ class MultiviewCoordinatorTest {
     }
 
     @Test
+    fun onlyAnAcceptedLiveViewIsReturnedAndItKeepsTheTileRunning() = runTest {
+        val stage = Fixture(this)
+        val (c, link, member) = stage.liveMember()
+        stage.host.duringOpen = { c.closeLiveView() }
+        assertFalse(c.openLiveView(0))
+        c.closeLiveView()
+        assertEquals(0, stage.host.returns)
+
+        stage.host.opensLiveView = true
+        assertFalse(c.openLiveView(0), "the host accepted after cancellation")
+        assertEquals(1, stage.host.returns)
+        stage.host.duringOpen = null
+        member.recordingAvailable = true
+        assertTrue(c.openLiveView(0))
+        assertFalse(c.openLiveView(0), "a second open would overwrite the borrowed monitor")
+        assertFalse(c.controlsAvailable(0))
+        assertNull(c.openEditorLease(0))
+        member.restoring = true
+        member.controlHost = null
+        member.controlHost = "192.168.1.13"
+        member.restoring = false
+        assertEquals(1, stage.host.returns, "the same camera can repair its link under Live View")
+        c.closeLiveView()
+        c.closeLiveView()
+        assertEquals(2, stage.host.returns)
+        assertTrue(c.controlsAvailable(0))
+        assertTrue(member.publishing && link.openAddress != null)
+        assertTrue(link.fakeSession.wire.isEmpty())
+        c.stop()
+        assertEquals(2, stage.host.returns)
+    }
+
+    @Test
+    fun aReplacedEndpointCannotFinishOpeningLiveView() = runTest {
+        val stage = Fixture(this)
+        val (c, link, _) = stage.liveMember()
+        stage.host.opensLiveView = true
+        stage.host.duringOpen = {
+            val attempt = link.fakeSession.loseLink()
+            link.fakeSession.completeAttempt(attempt)
+        }
+        assertFalse(c.openLiveView(0))
+        assertEquals(1, stage.host.returns, "the host accepted the old endpoint")
+        stage.host.duringOpen = null
+        assertTrue(c.openLiveView(0))
+        c.stop()
+        assertEquals(2, stage.host.returns)
+    }
+
+    @Test
+    fun delayedDismissalCannotReturnALaterBorrowOfTheSameSlot() = runTest {
+        val stage = Fixture(this)
+        val (c, _, member) = stage.liveMember()
+        val camera = assertNotNull(member.camera)
+        stage.host.opensLiveView = true
+        assertTrue(c.openLiveView(0))
+        val first = assertNotNull(c.liveViewLease)
+        c.members[1].camera = FakeStationCamera("Other")
+        assertEquals(0, stage.host.returns)
+        assertTrue(c.remove(0))
+        assertEquals(1, stage.host.returns)
+        c.add(camera, 0)
+        assertTrue(c.openLiveView(0))
+        first.release()
+        assertEquals(1, stage.host.returns)
+        member.camera = FakeStationCamera("Replacement")
+        assertEquals(2, stage.host.returns)
+        c.stop()
+    }
+
+    @Test
     fun removeClearsTheMemberWithoutACameraCommand() = runTest {
         val stage = Fixture(this)
         val (c, link, member) = stage.liveMember()
@@ -1806,8 +1877,10 @@ private class RecordingHost : MultiviewHost {
     val changes = mutableListOf<Pair<Int, MultiviewMemberChange>>()
     val activity = mutableListOf<Boolean>()
     val liveViews = mutableListOf<Int>()
+    var returns = 0
     var editorsClosed = 0
     var opensLiveView = false
+    var duringOpen: (() -> Unit)? = null
     val readings = mutableMapOf<Int, MultiviewTileReadings>()
     val lutChanges = mutableListOf<Int>()
     var autoLUT = false
@@ -1837,9 +1910,14 @@ private class RecordingHost : MultiviewHost {
     override fun admitsControls(slot: Int): Boolean = admits
 
     override fun openLiveView(slot: Int): Boolean {
+        duringOpen?.invoke()
         if (!opensLiveView) return false
         liveViews += slot
         return true
+    }
+
+    override fun closeLiveView() {
+        returns += 1
     }
 
     override fun closeEditors() {

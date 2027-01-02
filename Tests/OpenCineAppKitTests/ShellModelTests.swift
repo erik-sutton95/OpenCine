@@ -297,10 +297,15 @@ import Testing
         var released = 0
         shell.borrow(ConnectedCamera(saved: T.camera, session: member)) { released += 1 }
         #expect(shell.route == .monitor && shell.monitor?.isBorrowed == true)
+        guard case .borrowed(let returnLoan) = shell.monitor?.ownership else {
+            Issue.record("Expected a borrowed monitor")
+            return
+        }
         #expect(await eventually { shell.control.snapshot?.session == member.id })
         shell.open(.settings)
         shell.close()
         shell.close()
+        returnLoan()
         #expect(released == 1 && shell.monitor == nil)
         for _ in 0..<200 { await Task.yield() }
         #expect(await member.closes.isEmpty)

@@ -105,7 +105,9 @@ public class ShellModel(public val cameras: CamerasModel, public val control: Mo
 
     /** Shows a session another owner lends; [close] calls [release] instead of closing it. */
     public fun borrow(camera: ConnectedCamera, release: () -> Unit) {
-        show(Monitor(camera, Ownership.Borrowed(release)))
+        // A retained return callback must not keep the camera or its services alive.
+        val lease = SessionLease(camera.session.id) { release() }
+        show(Monitor(camera, Ownership.Borrowed(lease::release)))
     }
 
     /** Leaves the monitor for the cameras page. Closes the session only when owned. */

@@ -535,6 +535,13 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
     /** Settings-editor leases: one per open editor, asked before every setting change. */
     public val editorLeases: EditorLeases = EditorLeases()
 
+    /** A link can repair in place. Replacing the camera in the borrowed slot ends its presentation. */
+    internal var liveViewLease: SessionLease<LiveViewEndpoint>? by mutableStateOf(null)
+        private set
+    // Reserve the member while the host decides. Only an accepted loan reaches the screen.
+    private var openingLiveView: SessionLease<LiveViewEndpoint>? = null
+    private val borrowedLiveView: SessionLease<LiveViewEndpoint>? get() = liveViewLease ?: openingLiveView
+
     internal var pendingReset: List<MultiviewStageJournal.Camera> by mutableStateOf(emptyList())
 
     private val tasks = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
@@ -571,7 +578,10 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
             val member = this.members[slot]
             links[slot].onStatus = { status -> show(status, slot) }
             member.sameCamera = { old, new -> old?.let { describe(it).id } == new?.let { describe(it).id } }
-            member.onChange = { change -> host?.memberChanged(slot, change) }
+            member.onChange = { change ->
+                if (change == MultiviewMemberChange.CAMERA) returnLiveView(slot)
+                host?.memberChanged(slot, change)
+            }
         }
         bluetooth.othersUsing = { busy || connectingCameras }
         bluetooth.open = { running }
@@ -1232,9 +1242,10 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
     private suspend fun readd(slot: Int) {
         val member = members[slot]
         val camera = member.camera ?: return
+        if (busy || groupRecordingBusy || member.recordingBusy) return
+        returnLiveView(slot)
         val experimental = member.experimental
         val lutEnabled = member.lutEnabled
-        if (busy || groupRecordingBusy || member.recordingBusy) return
         clear(slot)
         member.lutEnabled = lutEnabled
         performAdd(camera, slot, experimental, remembered = null)
@@ -1462,6 +1473,7 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
      */
     public fun remove(slot: Int): Boolean {
         if (busy || groupRecordingBusy || members[slot].recordingBusy) return false
+        returnLiveView(slot)
         interrupt(slot)
         clear(slot)
         return true
@@ -1610,25 +1622,64 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
 
     // Live View and editors
 
+    internal fun canOpenLiveView(slot: Int): Boolean {
+        val member = members[slot]
+        return borrowedLiveView == null && !closing && member.camera != null &&
+            member.controlHost != null && !member.restoring
+    }
+
+    private fun liveViewEndpoint(slot: Int): LiveViewEndpoint? {
+        val member = members[slot]
+        if (closing || member.restoring) return null
+        val camera = member.camera ?: return null
+        val route = member.controlHost ?: return null
+        val session = links[slot].session
+        val snapshot = session.snapshots.value
+        if (snapshot.session != session.id) return null
+        return LiveViewEndpoint(
+            slot, describe(camera).id, member.identity?.toList(), route, snapshot.session, snapshot.epoch,
+        )
+    }
+
     /** Lends [slot]'s member to the app's Live View once its control path is up. Any settings editor closes first. */
     public fun openLiveView(slot: Int): Boolean {
         closeEditors()
-        val member = members[slot]
-        if (member.camera == null || member.controlHost == null || member.restoring) return false
-        return host?.openLiveView(slot) ?: false
+        if (!canOpenLiveView(slot)) return false
+        val lender = host ?: return false
+        val endpoint = liveViewEndpoint(slot) ?: return false
+        val lease = SessionLease(endpoint) { returning ->
+            if (liveViewLease === returning) {
+                liveViewLease = null
+                lender.closeLiveView()
+            }
+        }
+        openingLiveView = lease
+        try {
+            if (!lender.openLiveView(slot)) return false
+            if (lease.isReleased || host !== lender || liveViewEndpoint(slot) != endpoint) {
+                lender.closeLiveView()
+                return false
+            }
+            liveViewLease = lease
+            return true
+        } finally {
+            openingLiveView = null
+        }
+    }
+
+    private fun returnLiveView(slot: Int) {
+        if (borrowedLiveView?.source?.slot == slot) closeLiveView()
     }
 
     public fun closeLiveView() {
-        host?.closeLiveView()
+        borrowedLiveView?.release()
     }
 
-    /**
-     * Whether the stage admits a settings change on [slot] now, with what only the app knows
-     * ([MultiviewHost.admitsControls], such as its link and a borrowed Live View).
-     */
+    /** A borrowed member cannot also take stage edits. The host checks its own link readiness. */
     public fun controlsAvailable(slot: Int): Boolean {
         val member = members[slot]
-        return member.camera != null && member.controlHost != null && !member.connecting && !member.restoring &&
+        return borrowedLiveView?.source?.slot != slot &&
+            member.camera != null && member.controlHost != null && !member.connecting && !member.restoring &&
             !busy && !closing && applicationActive && member.recordingAvailable && !groupRecordingBusy &&
             !member.recordingBusy && host?.admitsControls(slot) != false
     }
@@ -1639,6 +1690,7 @@ public class MultiviewCoordinator<Camera, Link : MultiviewMemberLink<Camera>>(
      */
     public fun openEditorLease(slot: Int): EditorLease? {
         closeEditors()
+        if (borrowedLiveView?.source?.slot == slot) return null
         return runCatching {
             editorLeases.open(members[slot].entryID, multicamGroup(listOf(slot)), multicamSnapshot(listOf(slot)))
         }.getOrNull()

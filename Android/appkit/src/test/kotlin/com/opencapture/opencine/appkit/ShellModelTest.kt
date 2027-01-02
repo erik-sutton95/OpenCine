@@ -333,10 +333,12 @@ class ShellModelTest {
         var released = 0
         shell.borrow(ConnectedCamera(Values.camera, member)) { released += 1 }
         assertTrue(shell.route == ShellModel.Route.MONITOR && shell.monitor?.isBorrowed == true)
+        val returnLoan = (shell.monitor?.ownership as ShellModel.Ownership.Borrowed).release
         assertEquals(member.id, shell.control.state.value.snapshot?.session)
         shell.open(ShellModel.Cover.SETTINGS)
         shell.close()
         shell.close()
+        returnLoan()
         assertTrue(released == 1 && shell.monitor == null)
         runCurrent()
         assertTrue(member.closes.isEmpty())

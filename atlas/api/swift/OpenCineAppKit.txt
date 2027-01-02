@@ -305,6 +305,7 @@ class ReliabilityReportingGate: Sendable
 class ReliabilityReportingRedirectGuard: ObjectiveC.NSObject, CVarArg, CustomDebugStringConvertible, CustomStringConvertible, Equatable, Hashable, Sendable
 class ReliabilityReportingURLProtocol: Foundation.URLProtocol, CVarArg, CustomDebugStringConvertible, CustomStringConvertible, Equatable, Hashable, Sendable
 class SavedCamerasStore: Sendable
+class SessionLease<Source>: Identifiable, Sendable
 class ShellModel: Observable, Sendable
 class VoiceCommandPermit: Sendable
 enum BodyRecordsV0.Dates: Equatable, Hashable, Sendable
@@ -1077,6 +1078,7 @@ func ReliabilityReportingVerification.runIfRequested() -> ()
 func ReliabilityReportingVerification.syntheticIncident(id: Swift.String) -> OpenCineMedia.FeedIncidentBundle?
 func SavedCamerasStore.load() -> ()
 func SavedCamerasStore.save(_: [OpenCineCore.SavedCamera]) -> ()
+func SessionLease.release()<Source> -> ()
 func ShellModel.beginPairing() -> ()
 func ShellModel.borrow(_: OpenCineCore.ConnectedCamera, release: () -> Swift.Void) -> ()
 func ShellModel.close() -> ()
@@ -1381,6 +1383,7 @@ let CameraSettingsPresetsModel.store: CameraSettingsPresetStore
 let CamerasModel.consent: OperatorConsent
 let CamerasModel.entries: [AppIntegration]
 let FeedIncidentSessionSource.sessionID: Swift.String
+let LiveViewEndpoint.slot: Swift.Int
 let MonitorActivityShareSheet.items: [Any]
 let MonitorAssistPreferenceKeys.assist: Swift.String
 let MonitorAssistPreferenceKeys.cleanPins: Swift.String
@@ -1820,6 +1823,7 @@ let ReliabilityReportingVerification.crash: () -> Swift.Void
 let ReliabilityReportingVerification.isActive: () -> Swift.Bool
 let ReliabilityReportingVerification.reporting: ReliabilityReporting
 let ReliabilityReportingVerification.sdkEnabled: () -> Swift.Bool
+let SessionLease.source: Source
 let ShellModel.Monitor.camera: OpenCineCore.ConnectedCamera
 let ShellModel.Monitor.id: Foundation.UUID
 let ShellModel.Monitor.ownership: ShellModel.Monitor.Ownership
@@ -2183,6 +2187,7 @@ struct FeedIncidentProducerContext: Sendable
 struct FeedIncidentStore: Sendable
 struct IntegrationPairingFlow
 struct IntegrationSlots
+struct LiveViewEndpoint: Equatable, Sendable
 struct MonitorActivityShareSheet: Sendable, UIViewControllerRepresentable, View
 struct MonitorAssistDefaults: Equatable, Hashable, Sendable
 struct MonitorAssistPreferenceKeys: Sendable
@@ -3115,6 +3120,7 @@ var MultiviewCoordinator.hasPendingCleanup: Swift.Bool
 var MultiviewCoordinator.host: (any MultiviewHost)?
 var MultiviewCoordinator.hostAddress: Swift.String
 var MultiviewCoordinator.lastCamerasFound: Swift.Int
+var MultiviewCoordinator.liveViewLease: SessionLease<LiveViewEndpoint>?
 var MultiviewCoordinator.lutOn: Swift.Bool
 var MultiviewCoordinator.memberSlots: [Swift.Int]
 var MultiviewCoordinator.networkConfigured: Swift.Bool

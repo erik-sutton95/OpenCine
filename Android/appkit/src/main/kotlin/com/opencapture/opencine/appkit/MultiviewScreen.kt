@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -102,7 +103,6 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewScreen(
     var adding by remember { mutableStateOf<Int?>(null) }
     var showNetwork by remember { mutableStateOf(false) }
     var showLeave by remember { mutableStateOf(false) }
-    var liveSlot by remember { mutableStateOf<Int?>(null) }
     var settingsSlot by remember { mutableStateOf<Int?>(null) }
     // The Timecode Jam panel is open (the TC tool, #454).
     var showTimecode by remember { mutableStateOf(false) }
@@ -139,10 +139,11 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewScreen(
     }
     LaunchedEffect(presentation.layout, presentation.selected) { coordinator.persistStage() }
 
-    val live = liveSlot
-    if (live != null) {
-        DisposableEffect(live) { onDispose { coordinator.closeLiveView() } }
-    }
+    // Let the surface unmount before the host restores the tile. A stale exit changes only
+    // the remembered state of its own lease, even for another borrow of the same slot.
+    val lease = coordinator.liveViewLease
+    var dismissing by remember(lease) { mutableStateOf(false) }
+    val live = lease.takeUnless { dismissing }
 
     BackHandler(enabled = live == null) {
         when {
@@ -172,7 +173,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewScreen(
                 onAdd = { slot ->
                     if (coordinator.networkConfigured) adding = slot else if (coordinator.choosesNetwork) showNetwork = true
                 },
-                onOpenLive = { slot -> liveSlot = slot },
+                onOpenLive = {}, // The screen follows the coordinator's lease.
                 onSettings = { slot -> settingsSlot = slot },
                 onNetwork = { showNetwork = true },
                 onExit = ::exit,
@@ -221,9 +222,10 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewScreen(
             }
         }
     }
-    if (live != null) {
-        BackHandler { liveSlot = null }
-        host.LiveView(live) { liveSlot = null }
+    if (live != null) key(live) {
+        DisposableEffect(live) { onDispose { live.release() } }
+        BackHandler { dismissing = true }
+        host.LiveView(live.source.slot) { dismissing = true }
     }
 
     coordinator.error?.let { message ->
@@ -314,10 +316,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewStageContent(
                         coordinator.persistStage()
                     },
                     openLiveView = { slot ->
-                        val member = coordinator.members[slot]
-                        if (member.controlHost != null && !member.restoring && coordinator.openLiveView(slot)) {
-                            onOpenLive(slot)
-                        }
+                        if (coordinator.openLiveView(slot)) onOpenLive(slot)
                     },
                     add = onAdd,
                     perform = { action, slot ->

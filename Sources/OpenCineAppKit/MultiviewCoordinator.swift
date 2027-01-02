@@ -425,6 +425,12 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     public private(set) var running = false
     /// Settings-editor leases: one per open editor, asked before every setting change.
     @ObservationIgnored public var editorLeases = EditorLeases()
+    /// The one member presented over the stage. Its link can repair in place. Replacing the
+    /// camera in that slot ends the presentation even when the slot itself is reused.
+    package private(set) var liveViewLease: SessionLease<LiveViewEndpoint>?
+    // Reserve the member while the host decides. Only an accepted loan reaches the screen.
+    @ObservationIgnored private var openingLiveView: SessionLease<LiveViewEndpoint>?
+    private var borrowedLiveView: SessionLease<LiveViewEndpoint>? { liveViewLease ?? openingLiveView }
 
     var pendingReset: [Journal.Camera] = []
 
@@ -516,6 +522,7 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
                 old.map { describe($0).id } == new.map { describe($0).id }
             }
             member.onChange = { [weak self] change in
+                if change == .camera { self?.returnLiveView(slot: slot) }
                 self?.host?.memberChanged(slot: slot, change)
             }
         }
@@ -1164,9 +1171,10 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     private func readd(_ slot: Int) async {
         let member = members[slot]
         guard let camera = member.camera else { return }
+        guard !busy, !groupRecordingBusy, !member.recordingBusy else { return }
+        returnLiveView(slot: slot)
         let experimental = member.experimental
         let lutEnabled = member.lutEnabled
-        guard !busy, !groupRecordingBusy, !member.recordingBusy else { return }
         clear(slot)
         member.lutEnabled = lutEnabled
         await performAdd(camera, slot: slot, experimental: experimental, remembered: nil)
@@ -1399,6 +1407,7 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     /// network and keeps recording; no camera command is sent.
     @discardableResult public func remove(slot: Int) -> Bool {
         guard !busy, !groupRecordingBusy, !members[slot].recordingBusy else { return false }
+        returnLiveView(slot: slot)
         interrupt(slot)
         clear(slot)
         return true
@@ -1537,24 +1546,56 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
 
     // MARK: Live View and editors
 
+    func canOpenLiveView(slot: Int) -> Bool {
+        let member = members[slot]
+        return borrowedLiveView == nil && !closing && member.camera != nil
+            && member.controlHost != nil && !member.restoring
+    }
+
+    private func liveViewEndpoint(slot: Int) -> LiveViewEndpoint? {
+        let member = members[slot]
+        guard !closing, !member.restoring, let camera = member.camera, let route = member.controlHost
+        else { return nil }
+        let snapshot = links[slot].snapshot
+        guard snapshot.session == links[slot].session.id else { return nil }
+        return LiveViewEndpoint(
+            slot: slot, cameraID: describe(camera).id, provenIdentity: member.identity,
+            controlHost: route, session: snapshot.session, epoch: snapshot.epoch)
+    }
+
     /// Lends `slot`'s member to the app's Live View once its control path is up. Any settings
     /// editor closes first.
     @discardableResult public func openLiveView(slot: Int) -> Bool {
         closeEditors()
-        let member = members[slot]
-        guard member.camera != nil, member.controlHost != nil, !member.restoring else {
+        guard canOpenLiveView(slot: slot), let host, let endpoint = liveViewEndpoint(slot: slot)
+        else { return false }
+        let lease = SessionLease(endpoint) { [weak self, weak host] returning in
+            guard let self, liveViewLease === returning else { return }
+            liveViewLease = nil
+            host?.closeLiveView()
+        }
+        openingLiveView = lease
+        defer { openingLiveView = nil }
+        guard host.openLiveView(slot: slot) else { return false }
+        guard !lease.isReleased, self.host === host, liveViewEndpoint(slot: slot) == endpoint else {
+            host.closeLiveView()
             return false
         }
-        return host?.openLiveView(slot: slot) ?? false
+        liveViewLease = lease
+        return true
     }
 
-    public func closeLiveView() { host?.closeLiveView() }
+    private func returnLiveView(slot: Int) {
+        if borrowedLiveView?.source.slot == slot { closeLiveView() }
+    }
 
-    /// Whether the stage admits a settings change on `slot` now, with what only the app knows
-    /// (`MultiviewHost.admitsControls`, such as its link and a borrowed Live View).
+    public func closeLiveView() { borrowedLiveView?.release() }
+
+    /// A borrowed member cannot also take stage edits. The host checks its own link readiness.
     public func controlsAvailable(slot: Int) -> Bool {
         let member = members[slot]
-        return member.camera != nil && member.controlHost != nil && !member.connecting
+        return borrowedLiveView?.source.slot != slot
+            && member.camera != nil && member.controlHost != nil && !member.connecting
             && !member.restoring && !busy && !closing && applicationActive
             && member.recordingAvailable && !groupRecordingBusy && !member.recordingBusy
             && host?.admitsControls(slot: slot) ?? true
@@ -1564,6 +1605,7 @@ public final class MultiviewCoordinator<Link: MultiviewMemberLink> where Link.Ca
     /// edited. The lease names the member's session and control epoch.
     public func openEditorLease(slot: Int) -> EditorLease? {
         closeEditors()
+        guard borrowedLiveView?.source.slot != slot else { return nil }
         return try? editorLeases.open(
             members[slot].entryID, in: multicamGroup(of: [slot]), at: multicamSnapshot(of: [slot]))
     }

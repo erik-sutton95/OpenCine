@@ -227,7 +227,7 @@ public fun <Camera, Link : MultiviewMemberLink<Camera>> MultiviewCoordinator<Cam
     val actions = mutableListOf(
         MultiviewCameraAction(
             MultiviewCameraAction.LIVE_VIEW, "Live View",
-            enabled = member.controlHost != null && !member.restoring,
+            enabled = canOpenLiveView(slot),
         ),
         MultiviewCameraAction(
             MultiviewCameraAction.RECORD, if (recording == true) "Stop recording" else "Start recording",
