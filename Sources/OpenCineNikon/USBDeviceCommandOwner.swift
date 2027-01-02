@@ -41,10 +41,12 @@ final class USBDeviceCommandOwner: @unchecked Sendable {
     private var pending: Request?
     private let sleep: @Sendable (ContinuousClock.Instant) async throws -> Void
 
+    private static func defaultSleep(until deadline: ContinuousClock.Instant) async throws {
+        try await ContinuousClock().sleep(until: deadline)
+    }
+
     init(
-        sleep: @escaping @Sendable (ContinuousClock.Instant) async throws -> Void = {
-            try await ContinuousClock().sleep(until: $0)
-        }
+        sleep: @escaping @Sendable (ContinuousClock.Instant) async throws -> Void = defaultSleep
     ) {
         self.sleep = sleep
     }
