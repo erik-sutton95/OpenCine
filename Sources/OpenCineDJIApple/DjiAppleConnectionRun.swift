@@ -222,6 +222,10 @@ public final class DjiAppleConnectionRun {
         try check(attempt)
         let pending = exchange.request(matching: commands, timeout: timeout, consumeHold: consumeHold,
             send: { [weak attempt] in if attempt?.isCurrent == true { send?() } })
+        return try await awaitReply(pending, attempt: attempt)
+    }
+    private func awaitReply(_ pending: DjiAppleControlExchange.Request, attempt: Attempt)
+        async throws -> Duml.Frame {
         defer { pending.cancel(); if attempt.request === pending { attempt.request = nil } }
         try check(attempt)
         attempt.request = pending
@@ -306,7 +310,7 @@ public final class DjiAppleConnectionRun {
         try check(attempt)
         try sendBLE(Commands.session5310(), attempt: attempt)
         do { _ = try await request([(0x53, 0x10)], timeout: .seconds(2), attempt: attempt) }
-        catch Failure.timeout { journal("creds: 0x53/0x10 no reply \u{2014} continuing (Pocket 3 often answers e0/silent)") }
+        catch Failure.timeout { journal("creds: 0x53/0x10 no reply, continuing (Pocket 3 often answers e0/silent)") }
         catch Failure.disconnected { throw Failure.disconnectedDuring("0x53/0x10") }
         if !skipSettle { try await pause(.milliseconds(600), attempt: attempt) }
         let pair = try await wifiCredentials(camera, attempt: attempt)
@@ -326,7 +330,7 @@ public final class DjiAppleConnectionRun {
             try check(attempt)
             let rejected = transport.network.rejectsCredentials(error); try check(attempt)
             if known.skipBLE, rejected {
-                journal("creds: join failed with cached creds \u{2014} dropping cache"); try check(attempt)
+                journal("creds: join failed with cached creds, dropping cache"); try check(attempt)
                 credentials.rejectCached(camera, pair.0); try check(attempt)
             } else if known.skipBLE {
                 journal("creds: join missed the camera address, keeping cache"); try check(attempt)
@@ -346,7 +350,7 @@ public final class DjiAppleConnectionRun {
             else { endpoint = try createEndpoint(camera, host: nil, hotspot: false, attempt: attempt) }
         } else { endpoint = try createEndpoint(camera, host: nil, hotspot: false, attempt: attempt) }
         attempt.endpoint = endpoint
-        try await openAP(endpoint, attempt: attempt)
+        try await openAP(endpoint, camera: camera, attempt: attempt)
         timeline.mark("hs", now: try uptime(attempt))
         if try observe(attempt).initialLiveViewEnableSent == true {
             timeline.mark("enable", now: try uptime(attempt))
@@ -360,29 +364,22 @@ public final class DjiAppleConnectionRun {
     }
     private func exchangeBLE(_ frame: Duml.Frame, timeout: TimeInterval, attempt: Attempt)
         async throws -> Duml.Frame {
-        try await request([(frame.cmdSet, frame.cmdId)], timeout: .seconds(timeout),
+        if frame.cmdSet == 7 {
+            try check(attempt)
+            let pending = exchange.requestBLE(frame, timeout: .seconds(timeout)) {
+                if attempt.isCurrent { self.transport.bluetooth.send(frame) }
+            }
+            return try await awaitReply(pending, attempt: attempt)
+        }
+        return try await request([(frame.cmdSet, frame.cmdId)], timeout: .seconds(timeout),
             consumeHold: false, send: { self.transport.bluetooth.send(frame) }, attempt: attempt)
     }
     private func restoreAccessPoint(_ attempt: Attempt) async throws {
-        let reply = try? await exchangeBLE(
-            MulticamCommands.stationMode(false, seq: nextStationSequence()), timeout: 12, attempt: attempt)
-        try check(attempt)
-        let accepted = reply?.payload == [0] || reply?.payload == [0, 0]
-        journal("wifi: restore camera access point accepted=\(accepted)"); try check(attempt)
-        let started = try wall(attempt)
-        var previous: [UInt8]?
-        for _ in 0..<15 {
-            let role = try? await exchangeBLE(
-                MulticamCommands.wifiWorkMode(seq: nextStationSequence()), timeout: 4, attempt: attempt)
-            try check(attempt)
-            let hex = role?.payload.map { String(format: "%02x", $0) }.joined(separator: " ")
-            let elapsed = try wall(attempt) - started
-            journal("wifi: camera role after restore \(hex ?? "no reply") at \(String(format: "%.1f", elapsed)) s")
-            try check(attempt)
-            if MulticamStationPolicy.accessPointRestored(previous: previous, current: role?.payload) { break }
-            previous = role?.payload
-            try? await pause(.seconds(1), attempt: attempt)
-        }
+        try await AccessPointRestoration.run(
+            next: nextStationSequence,
+            exchange: { try await self.exchangeBLE($0, timeout: $1, attempt: attempt) },
+            pause: { try await self.pause($0, attempt: attempt) },
+            log: { if attempt.isCurrent { self.journal("wifi: \($0)") } })
         try check(attempt)
     }
     private func runStation(_ camera: DJISighting, route: DJIConnectionRoute, saved: SavedPath, attempt: Attempt)
@@ -417,6 +414,9 @@ public final class DjiAppleConnectionRun {
         }
         let identity = try await exchangeBLE(Commands.getWifiSsid(id: nextStationSequence()),
             timeout: 12, attempt: attempt).payload
+        // A truncated or empty SSID cannot distinguish two cameras.
+        guard identity.count > 2, identity[0] == 0, identity[1] > 0,
+            Int(identity[1]) <= identity.count - 2 else { throw StationJoin.Failure.rejected }
         var join = StationJoin(model: camera.model, ssid: network.ssid, password: network.password,
             hotspot: hotspot)
         join.probeExistingStation = true
@@ -487,14 +487,22 @@ public final class DjiAppleConnectionRun {
             native.attach(nil, attempt.path, attempt); try check(attempt)
             let endpoint = try createEndpoint(camera, host: host, hotspot: hotspot, attempt: attempt)
             attempt.endpoint = endpoint
+            guard let station = endpoint as? any DjiAppleStationEndpoint else {
+                journal("station: endpoint cannot verify UDP replies")
+                continue
+            }
+            let admission: DJICommandAdmission
             do {
                 try checkedEndpoint(endpoint, attempt: attempt)
                 try await endpoint.open(identityOnly: true, afterHandshake: nil)
                 try checkedEndpoint(endpoint, attempt: attempt)
-                let reply = try await request([(7, 7)], timeout: .seconds(8), consumeHold: false,
-                    send: { _ = endpoint.send(Commands.getWifiSsid(id: 0)) }, attempt: attempt)
+                admission = DJICommandAdmission(owner: station.commandOwner, isCurrent: { true })
+                defer { station.onStationIdentity = nil }
+                let pending = exchange.requestStationIdentity(on: station, admission: admission,
+                    isCurrent: { attempt.isCurrent })
+                let reply = try await awaitReply(pending, attempt: attempt)
                 try checkedEndpoint(endpoint, attempt: attempt)
-                guard reply.payload == identity else {
+                guard admission.admits(station.commandOwner), reply.payload == identity else {
                     journal("station: an answering device is another camera"); try check(attempt)
                     continue
                 }
@@ -505,9 +513,12 @@ public final class DjiAppleConnectionRun {
                 continue
             }
             journal("station: camera identity verified on the network"); try check(attempt)
+            guard admission.admits(station.commandOwner) else { continue }
             attempt.path.stationHost = host; try pathChanged(attempt)
             try checkedEndpoint(endpoint, attempt: attempt)
+            guard admission.admits(station.commandOwner) else { continue }
             endpoint.completeRegistration(); try checkedEndpoint(endpoint, attempt: attempt)
+            guard admission.admits(station.commandOwner) else { continue }
             native.registered(endpoint, attempt.path, attempt); try checkedEndpoint(endpoint, attempt: attempt)
             return true
         }
@@ -543,11 +554,13 @@ public final class DjiAppleConnectionRun {
         let closed = endpoint.isClosed; try check(attempt)
         guard !closed else { throw CancellationError() }
     }
-    private func openAP(_ endpoint: any DjiAppleConnectionEndpoint, attempt: Attempt) async throws {
-        try checkedEndpoint(endpoint, attempt: attempt)
+    private func openAP(_ initial: any DjiAppleConnectionEndpoint, camera: DJISighting,
+        attempt: Attempt) async throws {
+        let probes = camera.model.datalinkProbes(modelId: camera.modelId, advertisedName: camera.name)
+        var endpoint = initial
         var misses = 0
         while true {
-            try check(attempt)
+            try checkedEndpoint(endpoint, attempt: attempt)
             do {
                 try await endpoint.open(identityOnly: false, afterHandshake: { [weak self, attempt, weak endpoint] in
                     guard let self, let endpoint else { return }
@@ -571,8 +584,19 @@ public final class DjiAppleConnectionRun {
                     info("session: handshake give-up after \(misses) opens"); try check(attempt)
                     throw error
                 }
-                info("session: handshake miss #\(misses) \u{2014} SoftAP up, retry (no kick)")
-                try? await pause(.milliseconds(CameraSoftAP.handshakeRetryPauseMilliseconds), attempt: attempt)
+                info("session: handshake miss #\(misses), SoftAP up, retry (no kick)")
+                try await pause(.milliseconds(CameraSoftAP.handshakeRetryPauseMilliseconds), attempt: attempt)
+                // Spend the existing retry budget. Try each alternate once, then allow
+                // the standard port time to come up. A known body keeps its socket and poke.
+                if probes.count > 1, misses <= probes.count {
+                    try checkedEndpoint(endpoint, attempt: attempt)
+                    native.attach(nil, attempt.path, attempt)
+                    try check(attempt)
+                    var candidate = camera
+                    candidate.model = probes[misses % probes.count]
+                    endpoint = try createEndpoint(candidate, host: nil, hotspot: false, attempt: attempt)
+                    attempt.endpoint = endpoint
+                }
             }
         }
     }
@@ -580,14 +604,14 @@ public final class DjiAppleConnectionRun {
         try check(attempt)
         let known = credentials.resolveWiFi(camera); try check(attempt)
         if known.skipBLE, let ssid = known.ssid, let password = known.password {
-            journal("creds: skipping BLE GetSSID/GetPassword \u{2014} \(known.source) SSID \(ssid)")
+            journal("creds: skipping BLE GetSSID/GetPassword, \(known.source) SSID \(ssid)")
             try check(attempt); return (ssid, password)
         }
         let advertised = camera.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let fallback = [known.ssid, advertised.isEmpty ? nil : advertised].compactMap { $0 }.first { !$0.isEmpty }
         let ssid: String
         if let stored = known.ssid, !stored.isEmpty, known.password == nil {
-            info("creds: skipping GetSSID \u{2014} using \(known.source) SSID \(stored)")
+            info("creds: skipping GetSSID, using \(known.source) SSID \(stored)")
             try check(attempt); ssid = stored
         }
         else {
@@ -604,7 +628,7 @@ public final class DjiAppleConnectionRun {
                     info("creds: GetSSID fallback \(fallback) belongs to another camera"); try check(attempt)
                     throw error
                 }
-                info("creds: GetSSID refused \u{2014} using SSID \(fallback)"); try check(attempt)
+                info("creds: GetSSID refused, using SSID \(fallback)"); try check(attempt)
                 ssid = fallback
             }
         }
@@ -617,7 +641,7 @@ public final class DjiAppleConnectionRun {
             try check(attempt)
             if isDisconnect(error) { throw Failure.disconnectedDuring("GetPassword") }
             if let password = known.password, !password.isEmpty {
-                info("creds: GetPassword refused \u{2014} using \(known.source) password")
+                info("creds: GetPassword refused, using \(known.source) password")
                 try check(attempt); return (ssid, password)
             }
             throw Failure.heldSession
@@ -641,7 +665,7 @@ public final class DjiAppleConnectionRun {
                 }
                 if frame.payload.count <= 1 || (0xe0...0xef).contains(status) {
                     if let cached, !cached.isEmpty {
-                        journal("creds: \(name) status=\(status) (\(frame.payload.count)B) \u{2014} using cached value")
+                        journal("creds: \(name) status=\(status) (\(frame.payload.count)B), using cached value")
                         try check(attempt); return cached
                     }
                     throw Failure.credentialsRefused(name, status)
@@ -656,7 +680,7 @@ public final class DjiAppleConnectionRun {
             try await pause(.milliseconds(400), attempt: attempt)
         }
         if let cached, !cached.isEmpty {
-            journal("creds: \(name) giving up \u{2014} using cached value")
+            journal("creds: \(name) giving up, using cached value")
             try check(attempt); return cached
         }
         throw last

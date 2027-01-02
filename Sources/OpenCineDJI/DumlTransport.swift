@@ -24,8 +24,8 @@ public enum DumlTransport {
         return UInt16(datagram[4]) | (UInt16(datagram[5]) << 8)
     }
 
-    /// Session-open reply. Byte 6 is pktType; do not require our session/seq —
-    /// the camera's 0x00 is the ACK even when those fields differ.
+    /// Session-open reply. Byte 6 identifies the packet type.
+    /// The camera's 0x00 is an ACK even when its session and sequence differ from ours.
     public static func isHandshake(_ datagram: [UInt8]) -> Bool {
         datagram.count >= 8 && datagram[6] == PktType.handshake.rawValue
     }
@@ -49,7 +49,7 @@ public enum DumlTransport {
 
     /// 12-byte routing header (pkt `0x05`): `[u16le ack=seq-8][u16le seq][00 00 00 00][u8 counter][01][drone?60:00][00]`.
     /// Both seq fields are in OUR OWN command-seq space (r2-3 = this seq, r0-1 = previous). Getting this
-    /// wrong silently drops writes while reads keep flowing — see the Osmosis notes.
+    /// wrong silently drops writes while reads keep flowing (see the Osmosis notes).
     public static func routingHeader(seq: UInt16, cmdCounter: UInt8, drone: Bool = false) -> [UInt8]
     {
         let ack = seq &- 8
@@ -71,7 +71,7 @@ public enum DumlTransport {
         ) + payload
     }
 
-    /// The 40-byte handshake payload (sent as pktType 0x00). First two bytes are `baseSeq` LE — a fresh
+    /// The 40-byte handshake payload (sent as pktType 0x00). First two bytes are `baseSeq` LE, a fresh
     /// random 8-aligned value per connect (a fixed base can wedge the peer). The rest is a fixed template
     /// (proposed window 100, MTU 1472).
     public static func handshakePayload(baseSeq: UInt16) -> [UInt8] {
@@ -113,7 +113,7 @@ public enum DumlTransport {
 
         /// Advance group 1 from pktType `0x03` and seed/refresh groups 1–2 from
         /// 34-byte `0x01` telemetry. Video (`0x02`) is tracked separately.
-        /// Group 0 is latest `0x02` seq. A 34-byte `0x01` must not rewind it
+        /// Group 0 is the latest consumed `0x02` seq. A 34-byte `0x01` must not rewind it
         /// after video has been seen (that closed HEVC while HUD stayed live).
         public static func shouldSeedCursorFromTelemetry(hasSeq: Bool) -> Bool {
             !hasSeq
@@ -144,21 +144,24 @@ public enum DumlTransport {
             return (stored, seen)
         }
 
+        /// Group 0 is seeded separately until the first consumed video packet.
+        mutating func merge(telemetry: Self) {
+            // A delayed window must not rewind a command reply or media download.
+            let reliable = Self.advanced(
+                stored: ackedData, seen: hasAckedData, candidate: telemetry.ackedData)
+            ackedData = reliable.stored
+            hasAckedData = reliable.seen
+            extra = telemetry.extra
+            hasExtra = true
+        }
+
         public func advancing(datagram: [UInt8]) -> AckWindows {
             var next = self
             guard datagram.count >= 8 else { return next }
             switch datagram[6] {
             case PktType.telemetry.rawValue:
                 if let w = DumlTransport.ackWindows(fromTelemetry: datagram) {
-                    // `0` is a real 8-aligned seq. Merge command replies and media/download
-                    // telemetry forward-only so a delayed status frame cannot rewind group 1.
-                    let reliable = Self.advanced(
-                        stored: next.ackedData, seen: next.hasAckedData,
-                        candidate: w.ackedData)
-                    next.ackedData = reliable.stored
-                    next.hasAckedData = reliable.seen
-                    next.extra = w.extra
-                    next.hasExtra = true
+                    next.merge(telemetry: w)
                 }
             case PktType.ackedData.rawValue:
                 if let seq = DumlTransport.transportSeq(datagram) {

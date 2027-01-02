@@ -64,11 +64,7 @@ final class SoftAPVideoAssembler: Sendable {
         var lastPacket: Date?
         var lastAU: Date?
         var loggedFirst = false
-        var peerCursor: UInt16 = 0
-        var hasVideoSeq = false
-        /// Telemetry-seeded group 0 before the first `0x02`. Distinct from
-        /// `hasVideoSeq` so later `0x01` cannot rewind after video is seen.
-        var hasGroup0 = false
+        var receivedSequence: UInt16?
         var pending: [Pending] = []
         var awaitingRandomAccess = false
         var discontinuity = false
@@ -92,11 +88,7 @@ final class SoftAPVideoAssembler: Sendable {
             state.packets += 1
             state.packetTiming.note(at: now)
             state.lastPacket = Date()
-            if let seq = DumlTransport.transportSeq(datagram) {
-                state.peerCursor = seq
-                state.hasVideoSeq = true
-                state.hasGroup0 = true
-            }
+            state.receivedSequence = DumlTransport.transportSeq(datagram)
             let first = !state.loggedFirst
             if first { state.loggedFirst = true }
             var completed: [UInt8]?
@@ -215,6 +207,7 @@ final class SoftAPVideoAssembler: Sendable {
             let dropped = max(0, incomplete - state.previousIncomplete)
             let summary =
                 "codec=\(state.codec.map { $0 == .avc ? "avc" : "hevc" } ?? "none") "
+                + "videoSeq=\(state.receivedSequence.map(String.init) ?? "none") "
                 + "videoHz=\(String(format: "%.1f", video?.hertz ?? 0)) "
                 + "videoGapMs=\(Int(video?.maximumGapMilliseconds ?? 0)) "
                 + "auHz=\(String(format: "%.1f", au?.hertz ?? 0)) "
@@ -256,24 +249,7 @@ final class SoftAPVideoAssembler: Sendable {
     }
 
     func peerCursor(fallback: UInt16) -> UInt16 {
-        lock.withLock { state in
-            DumlTransport.AckWindows.windowCursor(
-                stored: state.peerCursor, seen: state.hasGroup0, fallback: fallback)
-        }
-    }
-
-    /// Seed group 0 from telemetry only before the first `0x02`.
-    @discardableResult
-    func seedPeerCursorIfNeeded(_ cursor: UInt16) -> Bool {
-        lock.withLock { state in
-            guard
-                DumlTransport.AckWindows.shouldSeedVideoCursorFromTelemetry(
-                    hasVideoSeq: state.hasVideoSeq)
-            else { return false }
-            state.peerCursor = cursor
-            state.hasGroup0 = true
-            return true
-        }
+        lock.withLock { $0.depacketizer.acknowledgedSequence ?? fallback }
     }
 
     func reset() {
@@ -284,13 +260,8 @@ final class SoftAPVideoAssembler: Sendable {
     /// ACK video cursor (that left 40 Hz group0=0 until the next 0x02).
     func resetDepacketizerKeepingCursor() {
         lock.withLock { state in
-            let cursor = state.peerCursor
-            let has = state.hasVideoSeq
-            let group0 = state.hasGroup0
-            state = State()
-            state.peerCursor = cursor
-            state.hasVideoSeq = has
-            state.hasGroup0 = group0
+            let cursor = state.depacketizer.acknowledgedSequence
+            state = State(depacketizer: HevcDepacketizer(keepingCursor: cursor))
         }
     }
 
@@ -301,6 +272,7 @@ final class SoftAPVideoAssembler: Sendable {
             $0.lastPacket = nil
             $0.lastAU = nil
             $0.depacketizer.reset()
+            $0.receivedSequence = nil
             $0.pending.removeAll()
             $0.hopScheduled = false
             $0.pendingSince = nil

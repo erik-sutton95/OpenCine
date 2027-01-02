@@ -178,7 +178,7 @@ class DjiAppleConnectionRun.Attempt: Sendable
 class DjiAppleConnectionRun: Sendable
 class DjiAppleControlExchange.Request: Sendable
 class DjiAppleControlExchange: Sendable
-class DjiAppleDatalink: DjiAppleConnectionEndpoint, DjiAppleGimbalLink, DjiAppleLiveViewEndpoint, Sendable
+class DjiAppleDatalink: DjiAppleConnectionEndpoint, DjiAppleGimbalLink, DjiAppleLiveViewEndpoint, DjiAppleStationEndpoint, Sendable
 class DjiAppleEditorReconciliation: Sendable
 class DjiAppleFirstPictureFormat: Sendable
 class DjiAppleGimbalControl: Sendable
@@ -444,6 +444,7 @@ func DjiAppleRecoveryEpisode.retry() -> Swift.Bool
 func DjiAppleSessionHeartbeat.resetPathGrace() -> ()
 func DjiAppleSessionHeartbeat.start(monitorMaintenanceEnabled: Swift.Bool) -> ()
 func DjiAppleSessionHeartbeat.stop() -> ()
+func DjiAppleStationEndpoint.send(_: OpenCineDJI.Duml.Frame, admission: OpenCineDJI.DJICommandAdmission) -> DjiAppleCommandWrite
 func DjiAppleSubjectTracking.admits(_: DjiAppleSubjectTracking.Authority) -> Swift.Bool
 func DjiAppleSubjectTracking.cancel(sendClear: Swift.Bool) -> ()
 func DjiAppleSubjectTracking.cancel(sendClear: Swift.Bool, admission: OpenCineDJI.DJICommandAdmission) -> ()
@@ -618,6 +619,7 @@ protocol DjiAppleGimbalLink<Self : AnyObject>
 protocol DjiAppleLiveViewEndpoint<Self : DjiAppleConnectionEndpoint>: DjiAppleConnectionEndpoint
 protocol DjiAppleMediaMutationPort<Self : DjiAppleMediaPort>: DjiAppleMediaPort, Sendable
 protocol DjiAppleMediaPort<Self : AnyObject, Self : Swift.Sendable>: Sendable
+protocol DjiAppleStationEndpoint<Self : DjiAppleConnectionEndpoint>: DjiAppleConnectionEndpoint
 static func DJICameraStreamPublisher.connect(camera: DjiAppleSighting, host: DjiAppleTransportHost, log: (Swift.String) -> Swift.Void) throws -> DJICameraStreamPublisher
 static func DjiAppleBluetoothLink.waitForPower(timeout: Swift.Duration, isPoweredOn: () -> Swift.Bool, awaitingPrompt: () -> Swift.Bool) -> Swift.Bool
 static func DjiAppleDatalink.loopbackForTesting(port: Swift.UInt16, host: DjiAppleTransportHost) -> DjiAppleDatalink
@@ -832,6 +834,7 @@ var DjiAppleDatalink.lastWriteLanded: Swift.Bool?
 var DjiAppleDatalink.needsRebuild: Swift.Bool
 var DjiAppleDatalink.onAccessUnit: (([Swift.UInt8]) -> Swift.Void)?
 var DjiAppleDatalink.onMediaFrame: ((OpenCineDJI.Duml.Frame, DjiAppleMediaIngress?) -> Swift.Void)?
+var DjiAppleDatalink.onStationIdentity: ((OpenCineDJI.Duml.Frame) -> Swift.Void)?
 var DjiAppleDatalink.onStatusFrame: ((OpenCineDJI.Duml.Frame) -> Swift.Void)?
 var DjiAppleDatalink.onVideoDiscontinuity: (() -> Swift.Void)?
 var DjiAppleDatalink.receiveErrorCount: Swift.Int
@@ -992,6 +995,8 @@ var DjiAppleSessionHeartbeat.endpoint: DjiAppleHeartbeatEndpoint
 var DjiAppleSettingsBinding.controlGeneration: Swift.Int
 var DjiAppleSettingsBinding.endpoint: Swift.ObjectIdentifier?
 var DjiAppleSharedWiFiPath.HostNotOnNetwork.errorDescription: Swift.String?
+var DjiAppleStationEndpoint.commandOwner: OpenCineDJI.DJICommandOwner
+var DjiAppleStationEndpoint.onStationIdentity: ((OpenCineDJI.Duml.Frame) -> Swift.Void)?
 var DjiAppleSubjectTracking.Snapshot.active: Swift.Bool
 var DjiAppleSubjectTracking.Snapshot.searchBox: OpenCineCameraVocabulary.TrackingBox?
 var DjiAppleSubjectTracking.Snapshot.subjectBox: OpenCineCameraVocabulary.TrackingBox?

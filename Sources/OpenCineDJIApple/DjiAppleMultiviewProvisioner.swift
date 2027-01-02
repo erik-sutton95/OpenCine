@@ -132,10 +132,17 @@ import OpenCineDJI
 }
 
 extension DjiAppleMultiviewProvisioner {
+    func restoreAccessPoint(host: DjiAppleTransportHost) async throws {
+        try await AccessPointRestoration.run(next: next,
+            exchange: { try await self.exchange($0, timeout: $1) },
+            pause: { try await Task.sleep(for: $0) },
+            log: { host.journal("multiview: \($0)") })
+    }
+
     /// Networks the camera can see, reported as they arrive: Multiview's captured station
     /// role, repeated `07/AB` scans and their `07/AC` reports, until `rounds` finish or the
-    /// caller cancels. `07/48 00` then returns the camera to its own Wi-Fi on the same link,
-    /// even after cancellation. The caller stamps the role change first.
+    /// caller cancels. Request and verify the camera's return to its own Wi-Fi on the same
+    /// link, even after cancellation. The caller stamps the role change first.
     public static func scanNetworks(
         _ camera: DjiAppleSighting, host: DjiAppleTransportHost, rounds: Int = 4,
         beforeStationChange: @escaping @MainActor () throws -> Void = {},
@@ -176,11 +183,12 @@ extension DjiAppleMultiviewProvisioner {
             }
             // Its own task: a cancelled scan must still return the camera to its access point.
             if restoreNeeded {
-                let back = await Task {
-                    try? await client.exchange(
-                        MulticamCommands.stationMode(false, seq: client.next()))
-                }.value
-                restored = back?.payload == [0] || back?.payload == [0, 0]
+                do {
+                    try await Task { try await client.restoreAccessPoint(host: host) }.value
+                    restored = true
+                } catch {
+                    if failure == nil { failure = error }
+                }
                 host.journal("setup: camera scan found=\(seen.count) returned=\(restored)")
             }
         } catch {

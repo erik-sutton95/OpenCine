@@ -124,7 +124,7 @@ public final class DJIStationCommissioner: StationCommissioner {
             onFound: onFound)
     }
 
-    /// One `07/48 00` over a fresh link. A new attempt never shares a link that is still closing.
+    /// Switch and verify over a fresh link. Never reuse a link that is still closing.
     private func restoreOnce(_ record: StationCameraRecord) async throws -> Bool {
         let client = DjiAppleMultiviewProvisioner(host: host)
         var phase = "pairing"
@@ -134,12 +134,9 @@ public final class DJIStationCommissioner: StationCommissioner {
                 model: .resolve(modelId: record.modelId, name: record.name), modelId: record.modelId)
             try await client.connect(camera, pairingTimeout: 12)
             phase = "AP switch"
-            let reply = try await client.exchange(
-                MulticamCommands.stationMode(false, seq: client.next()))
-            let accepted = reply.payload == [0] || reply.payload == [0, 0]
-            host.journal("multiview: return camera Wi-Fi accepted=\(accepted)")
+            try await client.restoreAccessPoint(host: host)
             await client.closeAndWait()
-            return accepted
+            return true
         } catch {
             await client.closeAndWait()
             host.journal(

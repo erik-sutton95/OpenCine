@@ -7,6 +7,17 @@ import Foundation
 /// (the "cancel and try again" workaround). Phases that wait on a human — the Wi-Fi join prompt,
 /// a pairing confirmation on the camera body — return `nil`: hurrying an operator is not a timeout.
 public enum CameraConnectionTimeout {
+    /// Two paths keep the monitor visible. Only an active recovery episode owns the
+    /// attempt's timeout itself. A retry before the first frame is still establishing.
+    public enum Attempt: Equatable, Sendable {
+        case newConnection
+        case preFrameReconnect
+        case sessionRecovery
+
+        public var preservesMonitorSurface: Bool { self != .newConnection }
+        public var usesPhaseWatchdog: Bool { self != .sessionRecovery }
+    }
+
     /// Seconds this phase may run before the attempt is failed, or `nil` when it waits on a person.
     ///
     /// The USB budget is the larger one: ImageCaptureCore's card enumeration gates the session-open

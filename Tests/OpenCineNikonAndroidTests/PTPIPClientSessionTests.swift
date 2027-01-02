@@ -39,10 +39,7 @@ struct PTPIPClientSessionTests {
         strategy: PTPIPClientSession.ConnectionStrategy = .restoreProfileThenPairing,
         onPhase: (CameraConnectionPhase, String) -> Void = { _, _ in }
     ) throws -> PTPIPClientSession {
-        try PTPIPClientSession.connect(
-            host: "127.0.0.1",
-            port: server.port,
-            timeoutMilliseconds: 2_000,
+        try server.connect(
             strategy: strategy,
             onPhase: onPhase)
     }
@@ -1429,8 +1426,10 @@ struct PTPIPClientSessionTests {
         #expect(
             second.controls.vibrationReductionDescriptor.latestAttempt.descriptor?.writable == false
         )
+        let afterMalformedResponse = server.receivedOperations()
         let third = session.refreshAndroidPropertySnapshot(.bootstrap)
         #expect(third.result == .transportFailed)
+        #expect(server.receivedOperations() == afterMalformedResponse)
         #expect(third.controls.vibrationReduction == ["OFF", "ON"])
         #expect(
             third.controls.vibrationReductionDescriptor.observation

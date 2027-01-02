@@ -24,9 +24,7 @@
         @Test func cancellingAReadOnTheWireKeepsTheCameraSession() async throws {
             let camera = try PTPIPLoopbackCamera(clip: Self.clip, hold: .getPartialObject)
             defer { camera.stop() }
-            let transport = try await PTPIPTransport.connectOnce(
-                host: "127.0.0.1", port: camera.port, guid: Data(repeating: 0x11, count: 16),
-                friendlyName: "SIMULATED")
+            let transport = try await camera.connect()
             defer { transport.close() }
 
             // The player's read reaches the camera, which holds its answer.
@@ -49,9 +47,7 @@
         @Test func cancellingAnEstablishmentClosesItsCommandChannel() async throws {
             let camera = try PTPIPLoopbackCamera(clip: Self.clip, hold: .openSession)
             defer { camera.stop() }
-            let transport = try await PTPIPTransport.connectOnce(
-                host: "127.0.0.1", port: camera.port, guid: Data(repeating: 0x11, count: 16),
-                friendlyName: "SIMULATED")
+            let transport = try await camera.connect()
             defer { transport.close() }
 
             let connecting = Task {
@@ -75,6 +71,78 @@
             camera.releaseHeldRead()
         }
 
+        @Test func lateResponseAfterNextRequestPermanentlyRetiresTheChannel() async throws {
+            let camera = try PTPIPLoopbackCamera(clip: Self.clip, hold: nil)
+            defer { camera.stop() }
+            let transport = try await camera.connect()
+            defer { transport.close() }
+            let first = try await read(transport, offset: 0)
+            camera.repeatResponseOnNextRequest(first.operationResponse.transactionID)
+            // The camera sends A's delayed success only after B has arrived.
+            await #expect(throws: NativeCameraSessionError.self) {
+                try await transport.executeTransaction(
+                    operationCode: .deviceReady, transactionID: nil, parameters: [],
+                    dataPhase: .noDataOrDataIn, dataOut: nil, deadline: nil)
+            }
+            await camera.closures.wait(1)
+            #expect(camera.commandChannelClosed)
+            await #expect(throws: NativeCameraSessionError.self) {
+                try await read(transport, offset: 4)
+            }
+        }
+
+        @Test func expiredCommandCannotReleaseItsStreamToAnotherTransaction() async throws {
+            let camera = try PTPIPLoopbackCamera(clip: Self.clip, hold: .getEventEx)
+            defer { camera.stop() }
+            let transport = try await camera.connect()
+            defer { transport.close() }
+            let poll = Task {
+                try await transport.executeTransaction(
+                    operationCode: .getEventEx, transactionID: nil, parameters: [0],
+                    dataPhase: .dataIn, dataOut: nil, deadline: .seconds(15))
+            }
+            await camera.requests.wait(1)
+            // Advance only after the request is on the wire. The reply wakes poll after
+            // the deadline and must not extend the expired transaction's idle budget.
+            camera.advanceCommandClock(by: .seconds(16))
+            camera.releaseHeldRead()
+            do {
+                _ = try await poll.value
+                Issue.record("Accepted a reply after the transaction expired")
+            } catch NativeCameraSessionError.timeout {}
+            await camera.closures.wait(1)
+            #expect(camera.commandChannelClosed)
+            await #expect(throws: NativeCameraSessionError.self) {
+                try await read(transport, offset: 0)
+            }
+        }
+
+        @MainActor @Test func recordingMemberAnswersProbesAcrossMonitorLoans() async throws {
+            let camera = try PTPIPLoopbackCamera(clip: Self.clip, hold: nil)
+            defer { camera.stop() }
+            let session = try await NativeCameraSession.establish(
+                transport: camera.connect(), host: "127.0.0.1", cameraName: "SIMULATED",
+                requestPairing: false)
+            defer { session.close() }
+            try await session.startRecording()
+            // No monitor is attached to the Multiview member. More events than fit in the
+            // subscription buffer must not prevent the probe at the end from being answered.
+            try camera.eventsAndProbe(count: 80)
+            await camera.probeResponses.wait(1)
+            let first = try await session.nextEvent()
+            #expect(first.parameters == [16])
+            let monitor = NikonMonitorRuntime(link: session, ownsLink: false)
+            let received = PTPIPLoopbackSignal()
+            monitor.startEventDrain(
+                receive: { _ in received.bump() }, unexpectedEnd: { Issue.record("Lost member") })
+            await received.wait(63)
+            await monitor.retirePumps()?.value
+            try camera.eventsAndProbe(count: 1)
+            await camera.probeResponses.wait(2)
+            #expect(try await session.nextEvent().parameters == [0])
+            try await session.stopRecording()
+        }
+
         /// A transfer that loses the camera reads as the camera stopping; a refusal does not.
         @Test func aDeadLinkIsALinkFailureAndARefusalIsNot() {
             for error in [
@@ -83,6 +151,9 @@
             ] {
                 #expect(NativeCameraSessionError.isLinkFailure(error))
             }
+            #expect(
+                NativeCameraSessionError.isLinkFailure(
+                    PTPIPTransactionCollectorError.unexpectedPacketType(.endData)))
             #expect(
                 !NativeCameraSessionError.isLinkFailure(
                     NativeCameraSessionError.operationRejected(.getPartialObject, .deviceBusy)))
@@ -141,6 +212,10 @@
         let requests = PTPIPLoopbackSignal()
         /// Bumped when the command channel closes.
         let closures = PTPIPLoopbackSignal()
+        let probeResponses = PTPIPLoopbackSignal()
+        private var eventConnection: Int32 = -1
+        private var repeatedID: UInt32?
+        private var commandTime = ContinuousClock.now
         private let clip: Data
         private let listener: Int32
         /// Written once to release the held answer; a pipe so the holding thread can also watch
@@ -171,6 +246,17 @@
                     bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
                 }
             }
+            if bound < 0, errno == EPERM {
+                // In a sandbox without TCP listeners, run the same PTP-IP handshake and
+                // camera on connected local streams, including real poll, recv and shutdown.
+                close(descriptor)
+                listener = -1
+                port = 0
+                var ends: [Int32] = [0, 0]
+                guard pipe(&ends) == 0 else { throw LoopbackError.socket }
+                release = (ends[0], ends[1])
+                return
+            }
             guard bound == 0, listen(descriptor, 4) == 0 else {
                 close(descriptor)
                 throw LoopbackError.socket
@@ -190,6 +276,50 @@
             Thread.detachNewThread { [self] in acceptLoop() }
         }
 
+        func connect() async throws -> PTPIPTransport {
+            var openStream: (@Sendable () throws -> Int32)?
+            if listener < 0 {
+                openStream = { [self] in
+                    var pair: [Int32] = [-1, -1]
+                    guard socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0 else {
+                        throw LoopbackError.socket
+                    }
+                    var enabled: Int32 = 1
+                    setsockopt(
+                        pair[0], SOL_SOCKET, SO_NOSIGPIPE, &enabled,
+                        socklen_t(MemoryLayout<Int32>.size))
+                    _ = fcntl(pair[0], F_SETFL, O_NONBLOCK)
+                    startServing(pair[1])
+                    return pair[0]
+                }
+            }
+            return try await PTPIPTransport.connectOnce(
+                host: "127.0.0.1", port: port, guid: Data(repeating: 0x11, count: 16),
+                friendlyName: "SIMULATED", openStream: openStream,
+                now: { [self] in lock.withLock { commandTime } })
+        }
+
+        func advanceCommandClock(by elapsed: Duration) {
+            lock.withLock { commandTime += elapsed }
+        }
+
+        func repeatResponseOnNextRequest(_ id: UInt32) {
+            lock.withLock { repeatedID = id }
+        }
+
+        func eventsAndProbe(count: Int) throws {
+            let channel = lock.withLock { dup(eventConnection) }
+            guard channel >= 0 else { throw LoopbackError.closed }
+            defer { close(channel) }
+            for index in 0..<count {
+                let payload =
+                    ByteCoding.uint16LE(PTPEventCode.devicePropChanged.rawValue)
+                    + ByteCoding.uint32LE(0) + ByteCoding.uint32LE(UInt32(index))
+                send(channel, PTPIPPacket(type: .event, payload: Data(payload)))
+            }
+            send(channel, PTPIPPacket(type: .probeRequest, payload: Data([0x55])))
+        }
+
         func releaseHeldRead() {
             var byte: UInt8 = 1
             _ = Darwin.write(release.write, &byte, 1)
@@ -197,9 +327,10 @@
 
         func stop() {
             releaseHeldRead()
-            Darwin.shutdown(listener, SHUT_RDWR)
-            let open = lock.withLock { connections }
-            for connection in open { Darwin.shutdown(connection, SHUT_RDWR) }
+            if listener >= 0 { Darwin.shutdown(listener, SHUT_RDWR) }
+            lock.withLock {
+                for connection in connections { Darwin.shutdown(connection, SHUT_RDWR) }
+            }
         }
 
         deinit {
@@ -212,18 +343,24 @@
             while true {
                 let connection = accept(listener, nil, nil)
                 guard connection >= 0 else { return }
-                var noSigPipe: Int32 = 1
-                setsockopt(
-                    connection, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe,
-                    socklen_t(MemoryLayout<Int32>.size))
-                lock.withLock { connections.append(connection) }
-                Thread.detachNewThread { [self] in serve(connection) }
+                startServing(connection)
             }
+        }
+
+        private func startServing(_ connection: Int32) {
+            var noSigPipe: Int32 = 1
+            setsockopt(
+                connection, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe,
+                socklen_t(MemoryLayout<Int32>.size))
+            lock.withLock { connections.append(connection) }
+            Thread.detachNewThread { [self] in serve(connection) }
         }
 
         private func serve(_ connection: Int32) {
             defer {
                 let command = lock.withLock {
+                    connections.removeAll { $0 == connection }
+                    if connection == eventConnection { eventConnection = -1 }
                     if connection == commandConnection { commandClosed = true }
                     return connection == commandConnection
                 }
@@ -238,7 +375,10 @@
                     payload += [UInt8](repeating: 0xAB, count: 16)
                     payload += PTPIPFriendlyName.encode("SIMULATED")
                     send(connection, PTPIPPacket(type: .initCommandAck, payload: Data(payload)))
+                case .probeResponse:
+                    if packet.payload == Data([0x55]) { probeResponses.bump() }
                 case .initEventRequest:
+                    lock.withLock { eventConnection = connection }
                     send(connection, PTPIPPacket(type: .initEventAck, payload: Data()))
                 case .operationRequest:
                     answer(connection, Array(packet.payload))
@@ -262,7 +402,21 @@
             }
             // Hung up while held: the initiator abandoned the request.
             if held, !waitForRelease(connection) { return }
-            if operation == PTPOperationCode.openSession.rawValue {
+            if let stale = lock.withLock({ () -> UInt32? in
+                defer { repeatedID = nil }
+                return repeatedID
+            }) {
+                respond(connection, code: PTPResponseCode.ok.rawValue, stale)
+            }
+            if operation == PTPOperationCode.getDeviceInfo.rawValue {
+                sendData(connection, transactionID, zrDeviceInfoBytes())
+                return
+            }
+            if [
+                .openSession, .changeApplicationMode, .startMovieRecInCard, .endMovieRec,
+                .deviceReady,
+            ]
+            .contains(where: { (code: PTPOperationCode) in code.rawValue == operation }) {
                 respond(connection, code: PTPResponseCode.ok.rawValue, transactionID)
                 return
             }
@@ -274,7 +428,10 @@
             }
             let start = min(Int(parameters[1]), clip.count)
             let end = min(start + Int(parameters[2]), clip.count)
-            let data = clip.subdata(in: start..<end)
+            sendData(connection, transactionID, clip.subdata(in: start..<end))
+        }
+
+        private func sendData(_ connection: Int32, _ transactionID: UInt32, _ data: Data) {
             send(
                 connection,
                 PTPIPPacket(

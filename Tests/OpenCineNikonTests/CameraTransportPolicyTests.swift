@@ -309,13 +309,16 @@ struct USBICCSessionOpenPolicyTests {
 
     @Test("A connect during attach-time pre-warm waits instead of issuing a duplicate open")
     func waitForInFlightPrewarm() {
-        #expect(
-            USBICCSessionOpenPolicy.decision(
-                hasOpenSession: false,
-                prewarmInFlight: true,
-                recycleFirst: false,
-                recycleCompleted: false
-            ) == .waitForPrewarm)
+        // ICC can flip hasOpenSession before the delegate acknowledges the request.
+        for opened in [false, true] {
+            #expect(
+                USBICCSessionOpenPolicy.decision(
+                    hasOpenSession: opened,
+                    prewarmInFlight: true,
+                    recycleFirst: false,
+                    recycleCompleted: false
+                ) == .waitForPrewarm)
+        }
     }
 
     @Test("The stale-session retry closes before it opens")

@@ -41,7 +41,7 @@ import Testing
             .resolve(modelId: 0x18, name: nil),  // Action 6: zoom `02/B8` encoding differs
             .resolve(modelId: 0x17, name: nil),  // 360
             .resolve(modelId: 0x70, name: nil),  // Mavic 3
-            .resolve(modelId: 0x60, name: "Mystery"),  // unknown drone
+            .resolve(modelId: 0x60, name: "Mystery"),  // unknown high id
             .resolve(modelId: nil, name: "Some Camera"),  // unknown body
             .default,
         ]
@@ -121,7 +121,7 @@ import Testing
         #expect(f.receiver == (2 << 5) | 0x08)  // DM368 id 2
     }
 
-    /// Osmosis §11/12/13a/14 — App → Camera `0x01`, flags `0x40`.
+    /// Osmosis §11/12/13a/14 covers App → Camera `0x01`, flags `0x40`.
     @Test func cameraControlFrames() {
         let rec = Commands.recordStart()
         #expect(rec.receiver == Duml.rxCamera)
@@ -318,7 +318,7 @@ import Testing
         expo[3] = 0x86  // 1/1600 = 0x8640 (denom | 0x8000)
         expo[5] = 0x04  // ISO index 200
         expo[13] = 0xC8
-        expo[14] = 0x00  // leftover 200 — not ISO
+        expo[14] = 0x00  // leftover 200 is unrelated to ISO
         expo[16] = 0xC8
         expo[17] = 0x00  // ISO value 200
         var s = CameraStatus()
@@ -326,8 +326,8 @@ import Testing
             CameraStatusDecoder.applySubscribePush(
                 SubscribePush.pack(name: "cam_expo_param", value: expo), to: &s))
         #expect(s.iso == 200 && s.shutterDenom == 1600 && s.isoIndex == .iso200)
-        #expect(s.expoMode == nil)  // @7 == 0 — not a captured auto/manual value
-        #expect(s.evComp == nil)  // @6 == 0 — outside −3.0…+3.0
+        #expect(s.expoMode == nil)  // @7 == 0 has no captured auto/manual meaning
+        #expect(s.evComp == nil)  // @6 == 0, outside −3.0…+3.0
 
         expo[6] = 0x10
         expo[7] = 0x04

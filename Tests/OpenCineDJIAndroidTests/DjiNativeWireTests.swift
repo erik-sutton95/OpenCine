@@ -39,6 +39,11 @@ struct DjiNativeWireTests {
 
     @Test func action6ModelJSONAndApertureCommand() {
         let json = DjiNativeWire.cameraModelJSON(modelId: 0x18, name: nil)
+        let renamed = DjiNativeWire.cameraModelJSON(modelId: 0x40, name: "PhilipAction6", djiCid: true)
+        #expect(renamed == json)
+        #expect(renamed.contains("\"datalinkPort\":9004"))
+        #expect(renamed.contains("\"tcpPoke\":true"))
+        #expect(renamed.contains("\"isDrone\":false"))
         #expect(json.contains("\"liveViewEnableReceiver\":65"))
         #expect(json.contains("\"sendsLiveViewPrepare\":false"))
         #expect(json.contains("\"supportsAperture\":true"))

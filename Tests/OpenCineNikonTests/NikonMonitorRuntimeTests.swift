@@ -93,6 +93,61 @@ struct NikonMonitorRuntimeTests {
         #expect(runtime.session.refresh().value(of: .iso).value == .iso(.manual(3200)))
     }
 
+    @Test("A failed Kelvin mode write retires its dependent temperature only")
+    func failedModeStopsTemperature() async {
+        for failure in [Link.ModeFailure.refused, .mismatch, .unreadable] {
+            let link = Link()
+            link.modeFailure = failure
+            let runtime = NikonMonitorRuntime(
+                link: link, facts: NikonCameraSessionTests.movieFacts())
+            let kelvin = runtime.session.request(.set(.whiteBalance(.kelvin(4000))))
+            let iso = runtime.session.request(.set(.iso(.manual(1600))))
+            #expect(await runtime.serviceControlSafePoint())
+            let expected: CommandStage =
+                switch failure {
+                case .refused: .rejected(.cameraRefused)
+                case .mismatch: .failed(.notApplied)
+                case .unreadable: .outcomeUnknown
+                }
+            #expect(runtime.session.receipt(of: kelvin.operation)?.stage == expected)
+            #expect(await runtime.serviceControlSafePoint())
+            #expect(runtime.session.receipt(of: iso.operation)?.stage == .confirmed)
+            #expect(!runtime.hasQueuedCommands)
+            #expect(!link.commands.contains("write movieWBColorTemp"))
+        }
+    }
+
+    @Test("Refusing Auto ISO off cancels the manual sensitivity even without a receipt")
+    func refusedAutoISOStopsSensitivity() async {
+        let link = Link()
+        link.modeFailure = .refused
+        var facts = NikonCameraSessionTests.movieFacts()
+        facts.reported = facts.reported.applying(property: .movieISOAutoControl, data: Data([1]))
+        let runtime = NikonMonitorRuntime(link: link, facts: facts)
+        #expect(runtime.queueSettingWrites("1600", for: .iso, operation: nil) == 2)
+        #expect(await runtime.serviceControlSafePoint())
+        #expect(!(await runtime.serviceControlSafePoint()))
+        #expect(link.commands == ["write movieISOAutoControl"])
+    }
+
+    @Test("Replacing Kelvin with a preset while the mode is on the wire cancels its temperature")
+    func supersededModeStopsTemperature() async {
+        let link = Link()
+        link.holdWrite = true
+        let runtime = NikonMonitorRuntime(link: link, facts: NikonCameraSessionTests.movieFacts())
+        let old = runtime.session.request(.set(.whiteBalance(.kelvin(4000))))
+        let service = Task { await runtime.serviceControlSafePoint() }
+        await link.waitUntilHeld()
+        let new = runtime.session.request(.set(.whiteBalance(.preset("Sunny"))))
+        link.holdWrite = false
+        link.releaseWrite()
+        _ = await service.value
+        while runtime.hasQueuedCommands { await runtime.serviceControlSafePoint() }
+        #expect(runtime.session.receipt(of: old.operation)?.stage == .failed(.superseded))
+        #expect(runtime.session.receipt(of: new.operation)?.stage == .confirmed)
+        #expect(link.commands == ["write movieWhiteBalance", "write movieWhiteBalance"])
+    }
+
     @Test("Recovery holds one common session, advances epoch and refuses old editors")
     func recoveryRetainsIdentity() async {
         let runtime = NikonMonitorRuntime(link: Link(), facts: NikonCameraSessionTests.movieFacts())
@@ -165,18 +220,36 @@ struct NikonMonitorRuntimeTests {
         let link = Link()
         link.holdWrite = true
         let runtime = NikonMonitorRuntime(link: link, facts: NikonCameraSessionTests.movieFacts())
-        var projected = 0
-        runtime.onReadback = { _, _ in projected += 1 }
+        var projected: [PTPPropertyCode] = []
+        runtime.onReadback = { write, _ in projected.append(write.property) }
         let pending = runtime.session.request(.set(.iso(.manual(1600))))
         let service = Task { await runtime.serviceControlSafePoint() }
         await link.waitUntilHeld()
         runtime.recovering()
         runtime.replaceLink(Link())
+        let fresh = runtime.session.request(.set(.whiteBalance(.kelvin(4000))))
+        #expect(await runtime.serviceControlSafePoint())
         link.releaseWrite()
         _ = await service.value
-        #expect(projected == 0)
+        #expect(await runtime.serviceControlSafePoint())
+        #expect(projected == [.movieWhiteBalance, .movieWBColorTemp])
+        #expect(runtime.session.receipt(of: fresh.operation)?.stage == .confirmed)
         #expect(runtime.session.receipt(of: pending.operation)?.stage == .outcomeUnknown)
         #expect(runtime.session.refresh().value(of: .iso).value == .iso(.manual(800)))
+    }
+
+    @Test("A mode verified on one link cannot authorize a temperature on its replacement")
+    func partialSelectionDoesNotCrossLinks() async {
+        let old = Link()
+        let runtime = NikonMonitorRuntime(link: old, facts: NikonCameraSessionTests.movieFacts())
+        let pending = runtime.session.request(.set(.whiteBalance(.kelvin(4000))))
+        #expect(await runtime.serviceControlSafePoint())
+        #expect(old.commands == ["write movieWhiteBalance"])
+        let next = Link()
+        runtime.replaceLink(next)
+        #expect(!(await runtime.serviceControlSafePoint()))
+        #expect(next.commands.isEmpty)
+        #expect(runtime.session.receipt(of: pending.operation)?.stage == .outcomeUnknown)
     }
 
     @Test("Borrowed teardown retires controls without closing or stopping the member")
@@ -215,43 +288,48 @@ struct NikonMonitorRuntimeTests {
         #expect(!link.commands.contains("live-stop"))
     }
 
-    @Test("A borrowed pushed-event read drains without cancelling or publishing into retirement")
+    @Test("A quiet USB reader survives background retirement and delivers the next event")
     func retirementDrainsEventReader() async {
         let link = Link()
-        link.holdEvent = true
         let runtime = NikonMonitorRuntime(link: link, ownsLink: false)
         var ended = 0
         runtime.startEventDrain(
             receive: { _ in Issue.record("late event") }, unexpectedEnd: { ended += 1 })
         await link.waitUntilHeld()
-        let retirement = runtime.retirePumps()
+        // The native read stays parked until after retirement and the foreground restart.
+        await runtime.retirePumps()?.value
+        #expect(!runtime.hasBackgroundPumps)
+        #expect(link.activeReaders == 1)
+        let received = AsyncStream<PTPEvent>.makeStream()
+        runtime.startEventDrain(
+            receive: { received.continuation.yield($0) }, unexpectedEnd: { ended += 1 })
         link.releaseWrite()
-        await retirement?.value
+        var iterator = received.stream.makeAsyncIterator()
+        #expect(await iterator.next()?.eventCode == .movieRecordStarted)
+        await link.waitUntilHeld()
+        await runtime.retirePumps()?.value
         #expect(!link.wireWasCancelled)
         #expect(ended == 0)
         #expect(link.closes == 0)
+        link.endEvents()
     }
 
-    @Test("Repeated event-drain starts serialize kept reads and retirement retains both owners")
+    @Test("Repeated event-drain starts keep one native reader across monitor loans")
     func repeatedEventStartsDrainPriorOwner() async {
         let link = Link()
-        link.holdEvent = true
         let runtime = NikonMonitorRuntime(link: link, ownsLink: false)
         runtime.startEventDrain(receive: { _ in Issue.record("late event") }, unexpectedEnd: {})
         await link.waitUntilHeld()
         runtime.startEventDrain(receive: { _ in Issue.record("late event") }, unexpectedEnd: {})
-        await Task.yield()
+        await runtime.retirePumps()?.value
         #expect(link.eventReads == 1)
         link.releaseWrite()
         await link.waitUntilHeld()
         #expect(link.eventReads == 2)
-        let retirement = runtime.retirePumps()
-        link.releaseWrite()
-        await retirement?.value
-        #expect(link.activeReaders == 0)
         #expect(link.maxReaders == 1)
         #expect(!link.wireWasCancelled)
         #expect(link.closes == 0)
+        link.endEvents()
     }
 
     @Test("Repeated keepalive starts drain the kept ping before its successor or borrowed return")
@@ -294,8 +372,14 @@ private final class Link: NikonMonitorLink {
     let serialNumber = "3000123"
     private(set) var commands: [String] = []
     private(set) var closes = 0
+    enum ModeFailure { case refused, mismatch, unreadable }
+    var modeFailure: ModeFailure?
     var holdWrite = false
-    var holdEvent = false
+    private lazy var events = NikonEventReader { [weak self] in
+        guard let self else { throw NativeCameraSessionError.connectionClosed }
+        return try await self.readPushedEvent()
+    }
+    private var eventsEnded = false
     var holdPing = false
     var eventReads = 0
     var pings = 0
@@ -322,24 +406,39 @@ private final class Link: NikonMonitorLink {
         if holdPing { await hold() }
         wireWasCancelled = wireWasCancelled || Task.isCancelled
     }
-    func nextEvent() async throws -> PTPEvent {
+    func nextEvent() async throws -> PTPEvent { try await events.next() }
+    func endEvents() {
+        eventsEnded = true
+        releaseWrite()
+    }
+    private func readPushedEvent() async throws -> PTPEvent {
         eventReads += 1
         activeReaders += 1
         maxReaders = max(maxReaders, activeReaders)
         defer { activeReaders -= 1 }
-        if holdEvent { await hold() }
+        await hold()
         wireWasCancelled = wireWasCancelled || Task.isCancelled
-        throw NativeCameraSessionError.connectionClosed
+        if eventsEnded { throw NativeCameraSessionError.connectionClosed }
+        return PTPEvent(eventCode: PTPEventCode.movieRecordStarted.rawValue, parameters: [])
     }
     func pollStillReleaseReadiness() async throws -> StillReleaseReadiness { .complete }
     func shutdown() async { closes += 1 }
     func writeCameraProperty(_ write: PTPCameraPropertyWrite) async throws {
         commands.append("write \(write.property)")
+        if [.movieWhiteBalance, .movieISOAutoControl].contains(write.property),
+            modeFailure == .refused
+        {
+            throw NativeCameraSessionError.operationRejected(.setDevicePropValue, .invalidStatus)
+        }
         if holdWrite { await hold() }
         wireWasCancelled = wireWasCancelled || Task.isCancelled
         properties[write.property] = write.data
     }
     func readCameraProperty(_ property: PTPPropertyCode) async throws -> Data {
+        if property == .movieWhiteBalance {
+            if modeFailure == .mismatch { return Data([2, 0]) }
+            if modeFailure == .unreadable { throw NativeCameraSessionError.connectionClosed }
+        }
         guard let value = properties[property] else {
             throw NativeCameraSessionError.connectionClosed
         }

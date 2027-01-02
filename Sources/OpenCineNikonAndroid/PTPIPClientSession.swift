@@ -909,12 +909,35 @@ public final class PTPIPClientSession: @unchecked Sendable {
         onPhase: (CameraConnectionPhase, String) -> Void = { _, _ in },
         onConnectTrace: @escaping (String) -> Void = { _ in }
     ) throws -> PTPIPClientSession {
+        try connect(
+            host: host, endpoint: Endpoint(port: port), guid: guid, friendlyName: friendlyName,
+            timeoutMilliseconds: timeoutMilliseconds, strategy: strategy, onPhase: onPhase,
+            onConnectTrace: onConnectTrace)
+    }
+
+    /// The two streams come from the same endpoint. A supplied stream is already connected
+    /// and transfers descriptor ownership to the session, including on handshake failure.
+    struct Endpoint: Sendable {
+        let port: UInt16
+        var openStream: (@Sendable () throws -> Int32)?
+    }
+
+    static func connect(
+        host: String,
+        endpoint: Endpoint,
+        guid: Data = AndroidPTPIPInitiator.appGUID,
+        friendlyName: String = AndroidPTPIPInitiator.friendlyName,
+        timeoutMilliseconds: Int32 = 10_000,
+        strategy: ConnectionStrategy = .restoreProfileThenPairing,
+        onPhase: (CameraConnectionPhase, String) -> Void = { _, _ in },
+        onConnectTrace: @escaping (String) -> Void = { _ in }
+    ) throws -> PTPIPClientSession {
         onPhase(.handshaking, "")
         switch strategy {
         case .savedProfile:
             return try connectSavedProfileSettlingHandoff(
                 host: host,
-                port: port,
+                endpoint: endpoint,
                 guid: guid,
                 friendlyName: friendlyName,
                 timeoutMilliseconds: timeoutMilliseconds,
@@ -924,7 +947,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
         case .firstTimePairing:
             return try connectFirstTimePairing(
                 host: host,
-                port: port,
+                endpoint: endpoint,
                 guid: guid,
                 friendlyName: friendlyName,
                 timeoutMilliseconds: timeoutMilliseconds,
@@ -935,7 +958,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
             do {
                 return try connectSavedProfileSettlingHandoff(
                     host: host,
-                    port: port,
+                    endpoint: endpoint,
                     guid: guid,
                     friendlyName: friendlyName,
                     timeoutMilliseconds: timeoutMilliseconds,
@@ -950,7 +973,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 }
                 return try connectFirstTimePairing(
                     host: host,
-                    port: port,
+                    endpoint: endpoint,
                     guid: guid,
                     friendlyName: friendlyName,
                     timeoutMilliseconds: timeoutMilliseconds,
@@ -970,7 +993,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// pairing wizard must not be re-probed.
     private static func connectSavedProfileSettlingHandoff(
         host: String,
-        port: UInt16,
+        endpoint: Endpoint,
         guid: Data,
         friendlyName: String,
         timeoutMilliseconds: Int32,
@@ -980,7 +1003,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
         do {
             return try connectSavedProfile(
                 host: host,
-                port: port,
+                endpoint: endpoint,
                 guid: guid,
                 friendlyName: friendlyName,
                 timeoutMilliseconds: timeoutMilliseconds,
@@ -991,7 +1014,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
             Thread.sleep(forTimeInterval: 5)
             return try connectSavedProfile(
                 host: host,
-                port: port,
+                endpoint: endpoint,
                 guid: guid,
                 friendlyName: friendlyName,
                 timeoutMilliseconds: timeoutMilliseconds,
@@ -1003,7 +1026,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
 
     private static func connectSavedProfile(
         host: String,
-        port: UInt16,
+        endpoint: Endpoint,
         guid: Data,
         friendlyName: String,
         timeoutMilliseconds: Int32,
@@ -1012,7 +1035,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
     ) throws -> PTPIPClientSession {
         let session = try establishLink(
             host: host,
-            port: port,
+            endpoint: endpoint,
             guid: guid,
             friendlyName: friendlyName,
             timeoutMilliseconds: timeoutMilliseconds,
@@ -1097,7 +1120,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
 
     private static func connectFirstTimePairing(
         host: String,
-        port: UInt16,
+        endpoint: Endpoint,
         guid: Data,
         friendlyName: String,
         timeoutMilliseconds: Int32,
@@ -1106,7 +1129,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
     ) throws -> PTPIPClientSession {
         let session = try establishLink(
             host: host,
-            port: port,
+            endpoint: endpoint,
             guid: guid,
             friendlyName: friendlyName,
             timeoutMilliseconds: timeoutMilliseconds,
@@ -1249,7 +1272,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// handshake; one that stays silent ends with the wake's honest asleep-or-off-network copy.
     private static func establishLink(
         host: String,
-        port: UInt16,
+        endpoint: Endpoint,
         guid: Data,
         friendlyName: String,
         timeoutMilliseconds: Int32,
@@ -1269,7 +1292,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
                 if woke { report(.answered, to: onPhase) }
                 return try establishLinkOnce(
                     host: host,
-                    port: port,
+                    endpoint: endpoint,
                     guid: guid,
                     friendlyName: friendlyName,
                     timeoutMilliseconds: timeoutMilliseconds
@@ -1293,18 +1316,20 @@ public final class PTPIPClientSession: @unchecked Sendable {
     /// `DialFailure`: a handshake refusal means the body is up and must never be woken.
     private static func establishLinkOnce(
         host: String,
-        port: UInt16,
+        endpoint: Endpoint,
         guid: Data,
         friendlyName: String,
         timeoutMilliseconds: Int32
     ) throws -> PTPIPClientSession {
         let command = PosixTCPSocket(
-            host: host, port: port, label: "command", timeoutMilliseconds: timeoutMilliseconds)
+            host: host, port: endpoint.port, label: "command",
+            timeoutMilliseconds: timeoutMilliseconds)
         let event = PosixTCPSocket(
-            host: host, port: port, label: "event", timeoutMilliseconds: timeoutMilliseconds)
+            host: host, port: endpoint.port, label: "event",
+            timeoutMilliseconds: timeoutMilliseconds)
         do {
             do {
-                try command.open()
+                try command.open(using: endpoint.openStream)
             } catch {
                 throw NikonBodyWake.DialFailure(
                     underlying: error,
@@ -1325,7 +1350,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
             }
             let ack = try PTPIPInitCommandAck(payloadBytes: Array(initReply.payload))
 
-            try event.open()
+            try event.open(using: endpoint.openStream)
             try event.send(
                 PTPIPPacket(
                     type: .initEventRequest,
@@ -1710,6 +1735,12 @@ public final class PTPIPClientSession: @unchecked Sendable {
 
         switch request {
         case .bootstrap:
+            // A poisoned channel can fail even the selector read. Preserve the observed
+            // domain but never attribute the previous bootstrap's attempts to this one.
+            for property in [PTPPropertyCode.movieVibrationReduction, .electronicVR] {
+                androidControlCatalog.stabilizationDescriptors[property]?.latestAttempt =
+                    .init(outcome: .notAttempted)
+            }
             // Read the photo/video selector FIRST so a body connected in photo
             // mode seeds the stills set (aperture, metering, shots remaining,
             // quality…) instead of the movie properties it doesn't fill there.
@@ -1719,9 +1750,9 @@ public final class PTPIPClientSession: @unchecked Sendable {
             // Full order; same set as steady-state poll, read back-to-back
             // so the operator does not wait ~30s for focus/lens/subject.
             for property in order where property != .liveViewSelector {
+                guard result != .transportFailed else { break }
                 result = mergedAndroidPropertyRefreshResult(
                     result, refreshAndroidProperty(property))
-                if result == .transportFailed { break }
             }
             if result != .transportFailed {
                 result = mergedAndroidPropertyRefreshResult(result, refreshAndroidStorage())
@@ -5653,6 +5684,10 @@ public final class PTPIPClientSession: @unchecked Sendable {
             operationCode: operationCode,
             transactionID: transactionID,
             parameters: parameters)
+        // A partial send, read timeout or malformed response poisons this channel. Close
+        // before releasing transactionLock so a queued command cannot inherit a late reply.
+        var collected = false
+        defer { if !collected { command.close() } }
         try command.send(
             PTPIPPacket(type: .operationRequest, payload: Data(request.payloadBytes)))
         if let dataOut {
@@ -5670,23 +5705,14 @@ public final class PTPIPClientSession: @unchecked Sendable {
                         PTPDataPayloads.endData(transactionID: transactionID, data: dataOut))))
         }
 
-        var packets: [PTPIPPacket] = []
+        var collector = PTPIPTransactionCollector(request: request)
         while true {
-            let packet = try command.readPacket()
-            packets.append(packet)
-            if packet.type == .operationResponse {
-                let result = try PTPIPTransactionCollector().collect(from: packets)
+            if let result = try collector.consume(command.readPacket()) {
+                collected = true
                 recordRoundTrip(
                     startNanoseconds: roundTripStart,
                     endNanoseconds: Self.monotonicNanoseconds())
                 return result
-            }
-            // Same desync guard as the iOS transport: a stream that never sends
-            // operationResponse must not grow `packets` forever.
-            guard packets.count <= 512 else {
-                throw PTPIPClientSessionError.connectionFailed(
-                    "PTP-IP transaction exceeded 512 packets without a response. Stream desynchronized."
-                )
             }
         }
     }
@@ -5715,7 +5741,7 @@ final class PosixTCPSocket: @unchecked Sendable {
         self.host = host
         self.port = port
         self.label = label
-        self.timeoutMilliseconds = timeoutMilliseconds
+        self.pollTimeout = timeoutMilliseconds
     }
 
     private let host: String
@@ -5736,8 +5762,15 @@ final class PosixTCPSocket: @unchecked Sendable {
         transactionDeadlineNanos = nil
     }
     /// Per-poll timeout; mutable so teardown can shorten it (see `disconnect`).
-    var timeoutMilliseconds: Int32
+    var timeoutMilliseconds: Int32 {
+        get { descriptorLock.withLock { pollTimeout } }
+        set { descriptorLock.withLock { pollTimeout = newValue } }
+    }
+    private var pollTimeout: Int32
     private let descriptorLock = NSLock()
+    // The event drain can still be in poll when teardown interrupts it. Keep the
+    // descriptor allocated through the last send or receive, as on the iOS queue.
+    private let ioLock = NSLock()
     private var descriptor: Int32 = -1
     private var readBuffer = PTPIPReadBuffer()
     /// The errno behind the last `socketError` this socket raised, or 0. The connect wake reads it
@@ -5745,8 +5778,12 @@ final class PosixTCPSocket: @unchecked Sendable {
     /// person reads.
     private(set) var lastErrno: Int32 = 0
 
-    func open() throws {
+    func open(using openStream: (@Sendable () throws -> Int32)? = nil) throws {
         close()
+        if let openStream {
+            storeDescriptor(try openStream())
+            return
+        }
 
         var address = sockaddr_in()
         #if canImport(Darwin)
@@ -5848,6 +5885,8 @@ final class PosixTCPSocket: @unchecked Sendable {
 
         if descriptorToClose >= 0 {
             shutdown(descriptorToClose, Int32(SHUT_RDWR))
+            ioLock.lock()
+            defer { ioLock.unlock() }
             #if canImport(Android)
                 Android.close(descriptorToClose)
             #elseif canImport(Glibc)
@@ -5859,6 +5898,9 @@ final class PosixTCPSocket: @unchecked Sendable {
     }
 
     func send(_ packet: PTPIPPacket) throws {
+        ioLock.lock()
+        defer { ioLock.unlock() }
+        let descriptor = try currentDescriptor()
         let data = Data(packet.serializedBytes)
         #if canImport(Darwin)
             let sendFlags: Int32 = 0
@@ -5869,8 +5911,6 @@ final class PosixTCPSocket: @unchecked Sendable {
         try data.withUnsafeBytes { rawBuffer in
             guard let base = rawBuffer.baseAddress else { return }
             while offset < data.count {
-                // Re-read per iteration; see readExact's fd-reuse note.
-                let descriptor = try currentDescriptor()
                 try waitForDescriptor(descriptor, events: Int16(POLLOUT), label: "\(label) send")
                 let sent = platformSend(
                     descriptor, base.advanced(by: offset), data.count - offset, sendFlags)
@@ -5893,14 +5933,18 @@ final class PosixTCPSocket: @unchecked Sendable {
     /// Reads one length-prefixed PTP-IP packet, with the same framing guards as
     /// the iOS transport (8-byte header, 128 MiB payload ceiling).
     func readPacket() throws -> PTPIPPacket {
-        let header = try readExact(byteCount: 8)
+        ioLock.lock()
+        defer { ioLock.unlock() }
+        let descriptor = try currentDescriptor()
+        let header = try readExact(descriptor, byteCount: 8)
         let headerBytes = Array(header)
         let length = ByteCoding.readUInt32LE(headerBytes, at: 0)
         guard length >= 8 && length <= 128 * 1024 * 1024 else {
             throw PTPIPClientSessionError.invalidPacketLength(length)
         }
         let payloadLength = Int(length) - 8
-        let payload = payloadLength > 0 ? try readExact(byteCount: payloadLength) : Data()
+        let payload =
+            payloadLength > 0 ? try readExact(descriptor, byteCount: payloadLength) : Data()
         // Built from the header we ALREADY parsed plus the payload, not by gluing the two back
         // together and asking the packet to parse them again. The round trip cost three extra
         // copies of a JPEG-sized payload on every frame, concatenate, re-parse, re-slice, to
@@ -5918,12 +5962,8 @@ final class PosixTCPSocket: @unchecked Sendable {
     private lazy var receiveScratch = [UInt8](
         repeating: 0, count: Self.receiveScratchCapacity)
 
-    private func readExact(byteCount: Int) throws -> Data {
+    private func readExact(_ descriptor: Int32, byteCount: Int) throws -> Data {
         while readBuffer.availableCount < byteCount {
-            // Re-read per iteration: a close() from teardown recycles the fd number, and a
-            // stale cached descriptor would silently recv() off whatever socket the OS handed
-            // that number to next; a cross-connection PTP stream desync.
-            let descriptor = try currentDescriptor()
             try waitForDescriptor(descriptor, events: Int16(POLLIN), label: "\(label) receive")
             let remaining = byteCount - readBuffer.availableCount
             let maximumLength = min(max(remaining, 4096), Self.receiveScratchCapacity)
@@ -5969,7 +6009,7 @@ final class PosixTCPSocket: @unchecked Sendable {
             if let deadline = transactionDeadlineNanos {
                 let now = PTPIPClientSession.monotonicNanoseconds()
                 guard deadline > now else {
-                    close()
+                    // The transaction owner closes the channel after I/O unwinds.
                     throw PTPIPClientSessionError.timeout("\(label) transaction deadline")
                 }
                 let remainingMilliseconds = (deadline &- now) / 1_000_000
