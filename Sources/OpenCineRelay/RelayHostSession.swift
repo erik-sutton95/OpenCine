@@ -243,6 +243,8 @@ public final class RelayHostSession<Codec: RelayWireCodec>: @unchecked Sendable 
     public func configure(passcode: String, allowsControl: Bool) {
         self.passcode = passcode
         self.allowsControl = allowsControl
+        // Re-enabling requests must not revive an approval queued before the policy change.
+        if !allowsControl, let request = control.pendingRequest { denyControl(request) }
     }
     public func updateCameraName(_ name: String?) { cameraName = name }
     public func adoptFrameDepth(_ depth: Int) {
@@ -257,6 +259,7 @@ public final class RelayHostSession<Codec: RelayWireCodec>: @unchecked Sendable 
         peers[peer.id] = peer
         peer.reader = RelayStreamBuffer(profile: codec.profile)
         control.register(peer.id, name: peer.name, authorized: peer.delivery.authorized)
+        publishAuthority()
         if policy.introduction == .onAccept {
             sendHello(to: peer)
             if peer.delivery.authorized, let latestState {

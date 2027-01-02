@@ -67,6 +67,43 @@ class RelayPendingRequestDispatchTest {
         host.stop()
     }
 
+    @Test fun queuedLegacyDecisionsCannotConsumeANewerPrompt() = runTest {
+        val sockets = Sockets()
+        val owner = owner(sockets)
+        assertTrue(owner.start(Any(), "host", null))
+        val peer = Socket()
+        sockets.listeners.last().incoming.send(peer)
+        peer.input.send(hello() + message(0x10))
+        runCurrent()
+        val displayed = assertNotNull(owner.pendingRequest)
+        // A repeat is already in transit when the operator answers the displayed prompt.
+        peer.input.send(message(0x10))
+        owner.grantPendingControl()
+        owner.declinePendingControl()
+        runCurrent()
+        assertNotEquals(displayed, assertNotNull(owner.pendingRequest))
+        assertTrue(peer.controls().none { it })
+        owner.stop()
+    }
+
+    @Test fun disablingRequestsRetiresQueuedApprovalBeforeReEnabling() = runTest {
+        val sockets = Sockets()
+        val owner = owner(sockets)
+        assertTrue(owner.start(Any(), "host", null))
+        val peer = Socket()
+        sockets.listeners.last().incoming.send(peer)
+        peer.input.send(hello() + message(0x10))
+        runCurrent()
+        val displayed = assertNotNull(owner.pendingRequest)
+        owner.grantPendingControl(displayed)
+        owner.allowsControlRequests = false
+        owner.allowsControlRequests = true
+        runCurrent()
+        assertNull(owner.pendingRequest)
+        assertTrue(peer.controls().none { it })
+        owner.stop()
+    }
+
     @Test fun queuedOwnerGrantCannotUseReplacementHost() = runTest {
         val sockets = Sockets()
         val owner = owner(sockets)

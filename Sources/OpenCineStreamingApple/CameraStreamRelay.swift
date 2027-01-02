@@ -4,9 +4,18 @@ import CoreVideo
 import Foundation
 import OpenCineStreaming
 
+protocol CameraVideoDecoding: AnyObject {
+    @discardableResult func configure(codec: RTMPReceivedCodec, record: [UInt8]) -> RTMPVideoDecoder.Configuration?
+    func decode(_ frame: RTMPReceivedVideoFrame)
+    func flush()
+    func invalidate()
+}
+
+extension RTMPVideoDecoder: CameraVideoDecoding {}
+
 /// One camera's own publish into this device: the local RTMP listener, the video decoder and the
 /// AAC decoder, reduced to what the live stream needs. Pictures and sound arrive on the
-/// receiver's queue or VideoToolbox's thread; events arrive on the receiver's queue.
+/// receiver's queue or VideoToolbox's thread. The first-picture event accompanies its picture.
 public final class CameraStreamRelay: @unchecked Sendable {
     public enum Event: Sendable, Equatable {
         case listening
@@ -24,11 +33,39 @@ public final class CameraStreamRelay: @unchecked Sendable {
     private let onVideo: @Sendable (CVPixelBuffer) -> Void
     private let onAudio: @Sendable (AVAudioPCMBuffer) -> Void
     private let events: @Sendable (Event) -> Void
-    // Each publication owns fresh decoders. Only the receiver queue admits decoded pictures.
-    private var video: RTMPVideoDecoder?
-    private var audio: RTMPAudioDecoder?
-    private var generation: UUID?
-    private var pictureSeen = false
+    typealias MakeVideo = (@escaping @Sendable (CVPixelBuffer) -> Void) -> any CameraVideoDecoding
+    private let makeVideo: MakeVideo
+
+    // Only the receiver queue owns the publication. Its decoder callbacks can outlive it.
+    private struct Publication {
+        let pictures: PictureAdmission
+        let video: any CameraVideoDecoding
+        let audio: RTMPAudioDecoder
+    }
+    private var publication: Publication?
+
+    private final class PictureAdmission: @unchecked Sendable {
+        private enum State { case awaitingPicture, streaming, retired }
+        private let lock = NSLock()
+        private var state = State.awaitingPicture
+
+        enum Decision { case first, next, drop }
+
+        func admit() -> Decision {
+            lock.withLock {
+                switch state {
+                case .awaitingPicture:
+                    state = .streaming
+                    return .first
+                case .streaming: return .next
+                case .retired: return .drop
+                }
+            }
+        }
+
+        func retire() { lock.withLock { state = .retired } }
+    }
+
     private let lock = NSLock()
     private var boundPort: UInt16?
     private var failure: String?
@@ -41,10 +78,20 @@ public final class CameraStreamRelay: @unchecked Sendable {
     public var listenFailure: String? { lock.withLock { failure } }
 
     /// `port` 0 asks the system for any free port; read it from `listeningPort` once listening.
-    public init(
+    public convenience init(
         port: UInt16 = 1935, token: StreamReceiverToken, video: @escaping @Sendable (CVPixelBuffer) -> Void,
         audio: @escaping @Sendable (AVAudioPCMBuffer) -> Void, events: @escaping @Sendable (Event) -> Void
     ) {
+        self.init(port: port, token: token, video: video, audio: audio, events: events) { deliver in
+            RTMPVideoDecoder(onPicture: { deliver($0.pixelBuffer) }, onError: { _ in })
+        }
+    }
+
+    init(port: UInt16, token: StreamReceiverToken, video: @escaping @Sendable (CVPixelBuffer) -> Void,
+        audio: @escaping @Sendable (AVAudioPCMBuffer) -> Void, events: @escaping @Sendable (Event) -> Void,
+        makeVideo: @escaping MakeVideo
+    ) {
+        self.makeVideo = makeVideo
         final class Owner: @unchecked Sendable { weak var relay: CameraStreamRelay? }
         let owner = Owner()
         self.onVideo = video
@@ -64,19 +111,30 @@ public final class CameraStreamRelay: @unchecked Sendable {
     }
 
     private func retire(notify: Bool) {
-        let active = lock.withLock { generation != nil }
-        guard active else { return }
-        if notify {
-            video?.flush()
-        }
-        lock.withLock {
-            generation = nil
-            pictureSeen = false
-        }
-        video?.invalidate()
-        video = nil
-        audio = nil
+        guard let current = publication else { return }
+        publication = nil
+        // A remote end drains the reorder buffer while this publication still admits pictures.
+        // Operator stop discards the tail. Neither path admits callbacks after invalidation.
+        if notify { current.video.flush() }
+        current.pictures.retire()
+        current.video.invalidate()
         if notify { events(.lost) }
+    }
+
+    private func beginPublication() {
+        retire(notify: true)
+        let pictures = PictureAdmission()
+        let video = makeVideo { [weak self] buffer in
+            guard let self else { return }
+            switch pictures.admit() {
+            case .first: events(.firstPicture)
+            case .next: break
+            case .drop: return
+            }
+            onVideo(buffer)
+        }
+        publication = Publication(pictures: pictures, video: video, audio: RTMPAudioDecoder(onBuffer: onAudio))
+        events(.connected)
     }
 
     func handle(_ event: RTMPLocalReceiver.Event) {
@@ -98,31 +156,11 @@ public final class CameraStreamRelay: @unchecked Sendable {
             retire(notify: true)
         case .session(let session):
             switch session {
-            case .publish:
-                retire(notify: true)
-                let id = UUID()
-                lock.withLock {
-                    generation = id
-                    pictureSeen = false
-                }
-                video = RTMPVideoDecoder(onPicture: { [weak self] picture in
-                    guard let self else { return }
-                    let admitted: (ok: Bool, first: Bool) = lock.withLock {
-                        guard generation == id else { return (false, false) }
-                        let first = !pictureSeen
-                        pictureSeen = true
-                        return (true, first)
-                    }
-                    guard admitted.ok else { return }
-                    if admitted.first { events(.firstPicture) }
-                    onVideo(picture.pixelBuffer)
-                }, onError: { _ in })
-                audio = RTMPAudioDecoder(onBuffer: onAudio)
-                events(.connected)
-            case .videoConfig(let codec, let record, _): video?.configure(codec: codec, record: record)
-            case .videoFrame(let frame): video?.decode(frame)
-            case .audioConfig(let config): audio?.configure(audioSpecificConfig: config)
-            case .audioFrame(_, let bytes): audio?.decode(bytes)
+            case .publish: beginPublication()
+            case .videoConfig(let codec, let record, _): publication?.video.configure(codec: codec, record: record)
+            case .videoFrame(let frame): publication?.video.decode(frame)
+            case .audioConfig(let config): publication?.audio.configure(audioSpecificConfig: config)
+            case .audioFrame(_, let bytes): publication?.audio.decode(bytes)
             default: break
             }
         }

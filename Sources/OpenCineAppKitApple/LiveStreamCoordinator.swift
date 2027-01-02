@@ -92,14 +92,6 @@ extension StreamPublisher: LiveStreamPublishing {}
 /// the monitor, so a stream failure stays inside the stream.
 @available(macOS 14.0, *)
 @MainActor @Observable public final class LiveStreamCoordinator {
-    private struct Running {
-        let publisher: any LiveStreamPublishing
-        let format: StreamOutputFormat
-        let choice: StreamQualityChoice
-        let encrypted: Bool
-        let relay: StatusRelay
-    }
-
     @ObservationIgnored private let host: LiveStreamHost
     @ObservationIgnored private let keys: any LiveStreamKeyStoring
     @ObservationIgnored private let audio: (any LiveStreamAudioCapture)?
@@ -116,35 +108,21 @@ extension StreamPublisher: LiveStreamPublishing {}
     private var keyState: LiveStreamKeyState = .absent
     private var problem: LiveStreamProblem?
     private var showOnMonitor: Bool
-    private var phase: LiveStreamPhase = .idle
-    private var status: LiveStreamStatusState?
-    private var end: LiveStreamEnd?
+    private var session = LiveStreamSession.idle
+    private var phase: LiveStreamPhase { session.phase }
+    private var status: LiveStreamStatusState? { session.status }
+    private var end: LiveStreamEnd? {
+        guard case .ended(let reason) = phase else { return nil }
+        return reason
+    }
+    private var cameraRun: CameraRun? { session.run?.camera }
     private var hot = false
     private var lowBattery = false
-    private var running: Running?
-    /// The camera's own stream while "1080p from camera" runs, from Go live until it is returned.
-    private var cameraRun: CameraRun?
-    private var cameraStatus: LiveStreamCameraStatus?
-    /// Ending the camera's stream (`endPublishing` then `finished`), awaited at termination.
-    @ObservationIgnored private var cameraEnding: Task<Void, Never>?
-    /// Camera ends still running: the camera is not back with the app yet.
-    private var cameraEndsRunning = 0
-    private struct StartIntent: Equatable {
-        let service: String
-        let revision: UInt64
-        let destination: StreamDestination
-        let route: StreamConnectionRoute?
-        let sourceID: String?
-        let source: StreamSourceFormat?
-        let choice: StreamQualityChoice
-        let publishing: CameraStreamPublishing?
-        let network: LiveStreamNetwork?
-    }
+    /// Only one return can be outstanding. A successor camera run waits for it before acquiring.
+    private var cameraReturn: Task<Void, Never>?
 
     @ObservationIgnored private var settingsRevision: UInt64 = 0
     @ObservationIgnored private var confirmationID = UUID()
-    @ObservationIgnored private var confirmed: StartIntent?
-    @ObservationIgnored private var startTask: Task<Void, Never>?
     @ObservationIgnored private var foreground = true
     /// Monitor overlays on screen now; with none, a running stream shows the app-level pill.
     private(set) var monitorControlsOnScreen = 0
@@ -220,8 +198,7 @@ extension StreamPublisher: LiveStreamPublishing {}
 
     /// The remembered choice while it is offered (and usable), else the camera feed.
     private var effectiveQuality: StreamQualityChoice {
-        if let running { return running.choice }
-        if cameraRun != nil { return .camera1080p }
+        if let run = session.run { return run.intent.choice }
         guard offeredQualities.contains(rememberedQuality) else { return .cameraFeed }
         if rememberedQuality == .camera1080p, cameraNetworks.isEmpty { return .cameraFeed }
         return rememberedQuality
@@ -234,8 +211,7 @@ extension StreamPublisher: LiveStreamPublishing {}
     }
 
     private var format: StreamOutputFormat? {
-        if let running { return running.format }
-        if let cameraRun { return cameraRun.format }
+        if let run = session.run { return run.format }
         let choice = effectiveQuality
         if choice == .camera1080p, let publishing = cameraPublishing {
             return StreamOutputFormat.resolve(selected: cameraSource(publishing), connected: [], preset: preset, choice: choice)
@@ -273,7 +249,7 @@ extension StreamPublisher: LiveStreamPublishing {}
 
     /// Whether the saved (or entered) server is encrypted; a fixed preset server always is.
     private var encrypted: Bool {
-        if let running { return running.encrypted }
+        if let run = session.run { return run.intent.destination.isEncrypted }
         return !(preset.allowsPlainRTMP
             && serverDraft.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("rtmp://"))
     }
@@ -300,7 +276,7 @@ extension StreamPublisher: LiveStreamPublishing {}
                 elapsedSeconds: status?.elapsedSeconds ?? 0),
             serviceName: preset.displayName, quality: quality, encrypted: encrypted, status: status, end: end,
             warning: phase.isRunning ? (hot ? .hot : lowBattery ? .lowBattery : nil) : nil,
-            cameraStatus: cameraStatus, networkChoices: networkChoices)
+            cameraStatus: cameraRun?.status, networkChoices: networkChoices)
     }
 
     /// Start buttons per shared network, when the camera's own stream could use more than one.
@@ -312,7 +288,7 @@ extension StreamPublisher: LiveStreamPublishing {}
 
     /// The camera's own stream is running or being started: the app hands the camera to the
     /// stream (no monitoring, no camera controls) until `LiveStreamCameraSource.finished()`.
-    public var cameraStreamActive: Bool { cameraRun != nil || cameraEndsRunning > 0 }
+    public var cameraStreamActive: Bool { cameraRun != nil || cameraReturn != nil }
 
     /// The relayed picture for the app's full-screen camera monitor while the camera streams.
     public var cameraDisplay: LiveStreamCameraDisplay? { cameraRun?.feed.display }
@@ -421,7 +397,7 @@ extension StreamPublisher: LiveStreamPublishing {}
     public func start(network id: String) { captureStart()(id) }
 
     public func restart() {
-        guard foreground, end == .background, let confirmed else { return }
+        guard foreground, case .interrupted(let confirmed) = session else { return }
         schedule(confirmed)
     }
 
@@ -430,8 +406,8 @@ extension StreamPublisher: LiveStreamPublishing {}
     /// Asks the camera to start its stream again (after it was lost or stopped answering); the
     /// outgoing stream stays up meanwhile.
     public func retryCamera() {
-        guard let cameraRun, cameraStatus?.offersRetry == true else { return }
-        cameraStatus = .recovering
+        guard let cameraRun, cameraRun.status.offersRetry else { return }
+        cameraRun.status = .recovering
         cameraRun.task = Task { await runCamera(cameraRun, attempts: 1) }
     }
 
@@ -445,13 +421,11 @@ extension StreamPublisher: LiveStreamPublishing {}
 
     /// Returns once the camera's stream has been ended and the camera handed back (at once when
     /// none is ending), so a background task can cover the camera's end command.
-    public func cameraStreamEnded() async { await cameraEnding?.value }
+    public func cameraStreamEnded() async { await cameraReturn?.value }
 
     public func dismissNotice() {
         guard !isRunning else { return }
-        confirmed = nil
-        end = nil
-        if case .ended = phase { phase = .idle }
+        session = .idle
     }
 
     /// The app left the screen: streaming is foreground only, so the stream ends now and a notice
@@ -464,7 +438,7 @@ extension StreamPublisher: LiveStreamPublishing {}
 
     public func sceneDidBecomeActive() {
         foreground = true
-        if end == .background, let confirmed, intent(networkID: confirmed.network?.id) != confirmed {
+        if case .interrupted(let confirmed) = session, intent(networkID: confirmed.network?.id) != confirmed {
             dismissNotice()
         }
     }
@@ -475,14 +449,14 @@ extension StreamPublisher: LiveStreamPublishing {}
         self.lowBattery = lowBattery
     }
 
-    private func intent(networkID: String?) -> StartIntent? {
+    private func intent(networkID: String?) -> StreamIntent? {
         guard foreground, eligibility.allowsGoLive else { return nil }
         let choice = effectiveQuality
         let network = cameraNetworks.first { $0.id == networkID }
         guard (choice == .camera1080p && network != nil) || (choice != .camera1080p && networkID == nil)
         else { return nil }
         guard let destination = currentDestination() else { return nil }
-        return StartIntent(service: selectedID, revision: settingsRevision, destination: destination,
+        return StreamIntent(service: selectedID, revision: settingsRevision, destination: destination,
             route: host.route(), sourceID: host.sourceID(), source: host.source(), choice: choice,
             publishing: choice == .camera1080p ? cameraPublishing : nil, network: network)
     }
@@ -502,24 +476,24 @@ extension StreamPublisher: LiveStreamPublishing {}
     }
 
     /// Reserve the start before the first task hop, including the permission prompt.
-    private func schedule(_ request: StartIntent) {
+    private func schedule(_ request: StreamIntent) {
         guard foreground, !isRunning else { return }
         dismissNotice()
         guard intent(networkID: request.network?.id) == request else { return }
-        confirmed = request
-        phase = request.network == nil && audio != nil ? .authorizing : .preparing
-        startTask = Task { [weak self] in
+        let task = Task { [weak self] in
             guard !Task.isCancelled else { return }
             await self?.prepare(request)
         }
+        session = request.network == nil && audio != nil
+            ? .authorizing(request, task) : .preparing(request, task)
     }
 
     func begin(networkID: String? = nil) async {
         captureStart()(networkID)
-        await startTask?.value
+        await session.preparation?.value
     }
 
-    private func prepare(_ request: StartIntent) async {
+    private func prepare(_ request: StreamIntent) async {
         let permitted: Bool
         if request.network != nil {
             await cameraStreamEnded()
@@ -527,30 +501,44 @@ extension StreamPublisher: LiveStreamPublishing {}
         } else {
             permitted = audio == nil ? true : await host.microphoneAccess()
         }
-        guard !Task.isCancelled, confirmed == request else { return }
-        startTask = nil
+        guard !Task.isCancelled, session.preparation != nil else { return }
         guard intent(networkID: request.network?.id) == request else {
             return finish(.stopped, stopPublisher: false)
         }
         guard permitted else { return finish(.microphoneDenied, stopPublisher: false) }
-        phase = .preparing
-        if let network = request.network, let publishing = request.publishing, let camera = host.camera {
-            return beginCamera(camera: camera, publishing: publishing, destination: request.destination, network: network)
+
+        let source: StreamSourceFormat
+        let input: LiveStreamRun.Input
+        if let network = request.network {
+            guard let publishing = request.publishing, let camera = host.camera else {
+                return finish(.stopped, stopPublisher: false)
+            }
+            source = cameraSource(publishing)
+            input = .camera(CameraRun(camera: camera, network: network,
+                frameRate: source.frameRate.map { Int($0.doubleValue.rounded()) } ?? 30))
+        } else {
+            source = request.source ?? Self.fallbackSource
+            input = .monitor(host, audio)
         }
-        let format = StreamOutputFormat.resolve(
-            selected: request.source ?? Self.fallbackSource, connected: [], preset: preset, choice: request.choice)
-        let publisher = makePublisher(request.destination, format, preset.aspect == .portrait9x16 ? .centerCrop : .fit)
-        let relay = observe(publisher)
-        running = Running(publisher: publisher, format: format, choice: request.choice,
-            encrypted: request.destination.isEncrypted, relay: relay)
-        phase = .connecting
-        status = LiveStreamStatusState(phase: .connecting, elapsedSeconds: 0, sentBitrateBps: 0, droppedGroups: 0,
-            health: .offline)
-        host.attachPicture(MonitorCleanPictureTap { publisher.submitVideo($0.pixelBuffer) })
-        guard running?.relay === relay else { return }
-        try? audio?.start { publisher.submitAudio($0) }
-        guard running?.relay === relay else { return }
-        publisher.start()
+        let format = StreamOutputFormat.resolve(selected: source, connected: [], preset: preset, choice: request.choice)
+        let run = LiveStreamRun(intent: request, format: format, input: input)
+        session = .connecting(run)
+        if let camera = run.camera {
+            camera.task = Task { await runCamera(camera, attempts: 2) }
+        } else {
+            startPublisher(run)
+        }
+    }
+
+    private func startPublisher(_ run: LiveStreamRun) {
+        guard session.run === run else { return }
+        if run.relay != nil {
+            run.resumeCamera()
+            return
+        }
+        let publisher = makePublisher(run.intent.destination, run.format, preset.aspect == .portrait9x16 ? .centerCrop : .fit)
+        guard session.run === run else { return publisher.stop() }
+        run.start(publisher, relay: observe(publisher))
     }
 
     private func observe(_ publisher: any LiveStreamPublishing) -> StatusRelay {
@@ -566,13 +554,14 @@ extension StreamPublisher: LiveStreamPublishing {}
     }
 
     private func relayed(_ status: StreamRun.Status, at instant: MonotonicInstant, from relay: StatusRelay) {
-        guard running?.relay === relay else { return }
+        guard session.run?.relay === relay else { return }
         receive(status, at: instant)
     }
 
     /// One status from the running stream.
     func receive(_ run: StreamRun.Status, at instant: MonotonicInstant) {
-        guard running != nil else { return }
+        guard let current = session.run, current.relay != nil else { return }
+        let phase: LiveStreamPhase
         switch run.phase {
         case .connecting: phase = .connecting
         case .live: phase = .live
@@ -590,49 +579,37 @@ extension StreamPublisher: LiveStreamPublishing {}
         case .congested: .congested
         case .offline: .offline
         }
-        status = LiveStreamStatusState(phase: phase, elapsedSeconds: max(0, elapsed),
-            sentBitrateBps: run.sentBitrateBps, droppedGroups: run.droppedVideoGroups, health: health)
+        session = .publishing(current, LiveStreamStatusState(phase: phase, elapsedSeconds: max(0, elapsed),
+            sentBitrateBps: run.sentBitrateBps, droppedGroups: run.droppedVideoGroups, health: health))
     }
 
     private func finish(_ reason: LiveStreamEnd, stopPublisher: Bool) {
         confirmationID = UUID()
-        guard isRunning else { return }
-        startTask?.cancel()
-        startTask = nil
-        if reason != .background { confirmed = nil }
-        if let running {
-            running.relay.cancel()
-            if stopPublisher { running.publisher.stop() }
+        let confirmed: StreamIntent
+        let previous = session
+        switch previous {
+        case .authorizing(let intent, _), .preparing(let intent, _): confirmed = intent
+        case .publishing(let run, _): confirmed = run.intent
+        case .idle, .stopping, .interrupted, .ended: return
         }
-        if let cameraRun {
-            endCamera(cameraRun)
-        } else if running != nil {
-            host.attachPicture(nil)
-            audio?.stop()
+        // Fence reentrant host callbacks and any queued status before releasing resources.
+        session = .stopping(previous.phase)
+        previous.preparation?.cancel()
+        previous.run?.close(stopPublisher: stopPublisher)
+        if let camera = previous.run?.camera {
+            cameraReturn = Task { [weak self] in
+                await camera.returnToHost()
+                self?.cameraReturn = nil
+            }
         }
-        self.running = nil
-        cameraRun = nil
-        cameraStatus = nil
-        status = nil
-        phase = reason == .stopped ? .idle : .ended(reason)
-        end = reason == .stopped ? nil : reason
+        switch reason {
+        case .stopped: session = .idle
+        case .background: session = .interrupted(confirmed)
+        default: session = .ended(reason)
+        }
     }
 
     // MARK: 1080p from camera
-
-    private func beginCamera(camera: any LiveStreamCameraSource, publishing: CameraStreamPublishing,
-        destination: StreamDestination, network: LiveStreamNetwork) {
-        let source = cameraSource(publishing)
-        let format = StreamOutputFormat.resolve(selected: source, connected: [], preset: preset, choice: .camera1080p)
-        let run = CameraRun(camera: camera, network: network, destination: destination, format: format,
-            frameRate: source.frameRate.map { Int($0.doubleValue.rounded()) } ?? 30)
-        cameraRun = run
-        cameraStatus = .starting
-        phase = .connecting
-        status = LiveStreamStatusState(phase: .connecting, elapsedSeconds: 0, sentBitrateBps: 0, droppedGroups: 0,
-            health: .offline)
-        run.task = Task { await runCamera(run, attempts: 2) }
-    }
 
     /// Attempts to get the camera's picture: a failed start pauses and tries again; a picture
     /// that went away is tried again at once (`attempts` counts the tries left).
@@ -646,10 +623,11 @@ extension StreamPublisher: LiveStreamPublishing {}
                 return
             case .lost:
                 guard cameraRun === run else { return }
-                cameraStatus = .recovering
+                run.status = .recovering
                 left = 1
                 lastError = nil
             case .failed(let error):
+                guard cameraRun === run, !Task.isCancelled else { return }
                 lastError = error ?? lastError
                 if left > 0 {
                     await pause(.seconds(3))
@@ -658,10 +636,10 @@ extension StreamPublisher: LiveStreamPublishing {}
             }
         }
         guard cameraRun === run, !Task.isCancelled else { return }
-        if run.feed.publisher == nil {
+        if session.run?.relay == nil {
             finish(lastError == .notResponding ? .cameraNotResponding : .cameraDidNotStart, stopPublisher: false)
         } else {
-            cameraStatus = lastError == .notResponding ? .notResponding : .lost
+            run.status = lastError == .notResponding ? .notResponding : .lost
         }
     }
 
@@ -681,10 +659,10 @@ extension StreamPublisher: LiveStreamPublishing {}
     /// Preparing the camera deliberately releases the monitor connection. Its route and feed
     /// can disappear, but an identified replacement, a changed key or a missing network ends consent.
     private func admitsCamera(_ run: CameraRun) -> Bool {
-        guard !Task.isCancelled, foreground, cameraRun === run, let confirmed else { return false }
+        guard !Task.isCancelled, foreground, cameraRun === run, let confirmed = session.run?.intent else { return false }
         let sourceID = host.sourceID()
         guard (sourceID == nil || sourceID == confirmed.sourceID),
-            cameraNetworks.contains(run.network), currentDestination() == run.destination
+            cameraNetworks.contains(run.network), currentDestination() == confirmed.destination
         else {
             finish(.stopped, stopPublisher: true)
             return false
@@ -704,25 +682,24 @@ extension StreamPublisher: LiveStreamPublishing {}
         }
         guard admitsCamera(run) else { return .cancelled }
         let (signals, continuation) = AsyncStream<CameraSignal>.makeStream()
+        defer { continuation.finish() }
         let token = StreamReceiverToken.random()
         let relay = makeCameraRelay()
-        run.relay = relay
         let feed = run.feed
-        let attempt = feed.beginAttempt()
+        let attempt = run.open(relay)
         let now = now
         relay.open(token: token, video: { feed.video($0, attempt: attempt, at: now()) },
             audio: { feed.audio($0, attempt: attempt) },
             events: { continuation.yield(.relay($0)) })
-        run.cameraPublishing = true
         do {
             try await run.camera.startPublishing(
                 to: token.publishURL(host: address), network: run.network, frameRate: run.frameRate)
         } catch {
             if Task.isCancelled { return .cancelled }
-            await tearDownAttempt(run)
+            await run.endAttempt()
             return .failed(error as? LiveStreamCameraError)
         }
-        guard !Task.isCancelled, cameraRun === run else { return .cancelled }
+        guard admitsCamera(run) else { return .cancelled }
         let sleep = sleep
         let timer = Task {
             await sleep(.seconds(60))
@@ -732,7 +709,6 @@ extension StreamPublisher: LiveStreamPublishing {}
         defer {
             watchdog?.cancel()
             timer.cancel()
-            continuation.finish()
         }
         var pictured = false
         for await signal in signals {
@@ -760,76 +736,33 @@ extension StreamPublisher: LiveStreamPublishing {}
                         }
                     }
                 }
-                startCameraPublisher(run)
-                cameraStatus = .live
+                if let current = session.run { startPublisher(current) }
+                run.status = .live
             case .timeout:
                 if pictured { continue }
-                await tearDownAttempt(run)
+                await run.endAttempt()
                 return .failed(nil)
             case .stalled, .relay(.lost), .relay(.listenFailed):
-                await tearDownAttempt(run)
+                await run.endAttempt()
                 return pictured ? .lost : .failed(nil)
             }
         }
         return .cancelled
     }
 
-    /// Closes this try's receiver and ends the camera's publish, so the next try starts clean.
-    private func tearDownAttempt(_ run: CameraRun) async {
-        run.feed.retireAttempt()
-        run.relay?.close()
-        run.relay = nil
-        if run.cameraPublishing {
-            run.cameraPublishing = false
-            // Its own task, so a Stop that cancels this try cannot cancel the camera's end.
-            let camera = run.camera
-            await Task { await camera.endPublishing() }.value
-        }
-    }
-
     /// Waits `duration` unless the task is cancelled first.
     private func pause(_ duration: Duration) async {
         let (done, continuation) = AsyncStream<Void>.makeStream()
         let sleep = sleep
-        Task {
+        let timer = Task {
             await sleep(duration)
             continuation.yield()
         }
-        for await _ in done { break }
-    }
-
-    /// The outgoing stream, once: the camera's pictures and sound, no microphone, no picture tap.
-    private func startCameraPublisher(_ run: CameraRun) {
-        guard run.feed.publisher == nil else { return }
-        let publisher = makePublisher(run.destination, run.format, preset.aspect == .portrait9x16 ? .centerCrop : .fit)
-        let relay = observe(publisher)
-        running = Running(publisher: publisher, format: run.format, choice: .camera1080p,
-            encrypted: run.destination.isEncrypted, relay: relay)
-        run.feed.publisher = publisher
-        publisher.start()
-    }
-
-    /// Stops this camera run now and returns the camera in the background: the receiver closes at
-    /// once, then the camera is told to end its stream, then the app gets it back.
-    private func endCamera(_ run: CameraRun) {
-        let task = run.task
-        task?.cancel()
-        run.feed.retireAttempt()
-        run.relay?.close()
-        run.relay = nil
-        run.feed.publisher = nil
-        let previous = cameraEnding
-        cameraEndsRunning += 1
-        cameraEnding = Task {
-            await previous?.value
-            await task?.value
-            if run.cameraPublishing {
-                run.cameraPublishing = false
-                await run.camera.endPublishing()
-            }
-            run.camera.finished()
-            cameraEndsRunning -= 1
+        defer {
+            timer.cancel()
+            continuation.finish()
         }
+        for await _ in done { break }
     }
 
     private func reloadKey() {
@@ -856,26 +789,57 @@ extension StreamPublisher: LiveStreamPublishing {}
 func liveStreamPause(_ duration: Duration) async { try? await Task.sleep(for: duration) }
 
 /// One "1080p from camera" stream from Go live until the camera is returned.
-@MainActor final class CameraRun {
+@available(macOS 14.0, *)
+@MainActor @Observable final class CameraRun {
     let camera: any LiveStreamCameraSource
     let network: LiveStreamNetwork
-    let destination: StreamDestination
-    let format: StreamOutputFormat
     let frameRate: Int
     let feed = CameraFeed()
-    var task: Task<Void, Never>?
-    /// This try's receiver.
-    var relay: (any LiveStreamCameraRelaying)?
-    /// The camera was asked to publish and has not been told to end.
-    var cameraPublishing = false
+    var status = LiveStreamCameraStatus.starting
+    @ObservationIgnored var task: Task<Void, Never>?
 
-    init(camera: any LiveStreamCameraSource, network: LiveStreamNetwork, destination: StreamDestination,
-        format: StreamOutputFormat, frameRate: Int) {
+    private enum Attempt {
+        case idle
+        case receiving(any LiveStreamCameraRelaying)
+        case awaitingEnd
+    }
+    @ObservationIgnored private var attempt = Attempt.idle
+
+    init(camera: any LiveStreamCameraSource, network: LiveStreamNetwork, frameRate: Int) {
         self.camera = camera
         self.network = network
-        self.destination = destination
-        self.format = format
         self.frameRate = frameRate
+    }
+
+    func open(_ relay: any LiveStreamCameraRelaying) -> UUID {
+        attempt = .receiving(relay)
+        return feed.beginAttempt()
+    }
+
+    private func closeReceiver() {
+        guard case .receiving(let relay) = attempt else { return }
+        attempt = .awaitingEnd
+        feed.retireAttempt()
+        relay.close()
+    }
+
+    func endAttempt() async {
+        closeReceiver()
+        guard case .awaitingEnd = attempt else { return }
+        // Stop may cancel the camera loop during this wait. The end itself must complete.
+        attempt = .idle
+        await Task { await camera.endPublishing() }.value
+    }
+
+    func cancel() {
+        task?.cancel()
+        closeReceiver()
+    }
+
+    func returnToHost() async {
+        await task?.value
+        await endAttempt()
+        camera.finished()
     }
 }
 
@@ -883,12 +847,14 @@ func liveStreamPause(_ duration: Duration) async { try? await Task.sleep(for: du
 /// publisher (once the first picture started it) and the monitor's display.
 final class CameraFeed: @unchecked Sendable {
     private let lock = NSLock()
-    private var _publisher: (any LiveStreamPublishing)?
+    private var publisher: (any LiveStreamPublishing)?
     let display = LiveStreamCameraDisplay()
 
-    var publisher: (any LiveStreamPublishing)? {
-        get { lock.withLock { _publisher } }
-        set { lock.withLock { _publisher = newValue } }
+    /// Each attempt must pass the first-picture consent check, including a reconnect.
+    func publish(to publisher: any LiveStreamPublishing) {
+        lock.withLock {
+            if attempt != nil { self.publisher = publisher }
+        }
     }
 
     private var attempt: UUID?
@@ -905,14 +871,17 @@ final class CameraFeed: @unchecked Sendable {
     }
 
     func retireAttempt() {
-        lock.withLock { attempt = nil }
+        lock.withLock {
+            attempt = nil
+            publisher = nil
+        }
     }
 
     func video(_ buffer: CVPixelBuffer, attempt id: UUID, at instant: MonotonicInstant) {
         lock.withLock {
             guard id == attempt else { return }
             pictureAt = instant
-            _publisher?.submitVideo(buffer)
+            publisher?.submitVideo(buffer)
             display.show(buffer)
         }
     }
@@ -920,7 +889,7 @@ final class CameraFeed: @unchecked Sendable {
     func audio(_ buffer: AVAudioPCMBuffer, attempt id: UUID) {
         lock.withLock {
             guard id == attempt else { return }
-            _publisher?.submitAudio(buffer)
+            publisher?.submitAudio(buffer)
         }
     }
 }

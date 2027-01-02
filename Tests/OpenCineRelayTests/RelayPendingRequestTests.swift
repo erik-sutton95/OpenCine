@@ -4,6 +4,22 @@ import Testing
 
 /// SIMULATED request occurrences do not change the existing control lease revision.
 @Suite struct RelayPendingRequestTests {
+    @Test func aNewRegistrationCannotInheritCommandsOrPrompts() throws {
+        var control = RelayHostControl()
+        let id = UUID()
+        control.register(id, name: "First", authorized: true)
+        control.request(id, allowsControl: true)
+        let first = try #require(control.pendingRequest)
+        control.grantPending(first)
+        let command = try #require(control.admission(for: id))
+        control.request(id, allowsControl: true)
+        let pending = try #require(control.pendingRequest)
+        control.register(id, name: "Second", authorized: true)
+        #expect(!control.admits(command))
+        #expect(control.grantPending(pending) == false)
+        #expect(control.admission(for: id) == nil)
+    }
+
     @Test func rejectedRequestDoesNotAdvanceRequestOrLeaseRevision() {
         var control = RelayHostControl()
         let peer = UUID()

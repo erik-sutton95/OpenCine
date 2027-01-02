@@ -122,34 +122,53 @@ public struct RelayHostControl: Sendable {
     public private(set) var source = UUID()
     public private(set) var revision: UInt64 = 0
     public private(set) var requestRevision: UInt64 = 0
-    public private(set) var holder: UUID?
-    public private(set) var holderName: String?
-    public private(set) var pending: UUID?
-    public var pendingName: String? { pending.flatMap { peers[$0]?.name } }
-    public var pendingRequestRevision: UInt64? { pending == nil ? nil : requestRevision }
-    public var pendingRequest: PendingRequest? {
-        pending.map { PendingRequest(source: source, peer: $0, requestRevision: requestRevision) }
+    // A prompt can coexist with either a holder or a parked claim. It never grants authority.
+    private enum Authority: Sendable {
+        case local
+        case held(UUID)
+        case parked(name: String, lease: RelayParkedControlLease)
     }
+    private var authority = Authority.local
+    private let windowSeconds: TimeInterval
+    private var peers: [UUID: Peer] = [:]
+    public private(set) var pendingRequest: PendingRequest?
+
+    public var holder: UUID? {
+        guard case .held(let id) = authority else { return nil }
+        return id
+    }
+    public var holderName: String? {
+        switch authority {
+        case .local: nil
+        case .held(let id): peers[id]?.name
+        case .parked(let name, _): name
+        }
+    }
+    public var pending: UUID? { pendingRequest?.peer }
+    public var pendingName: String? { pending.flatMap { peers[$0]?.name } }
+    public var pendingRequestRevision: UInt64? { pendingRequest?.requestRevision }
     public func admits(_ request: PendingRequest) -> Bool {
         pendingRequest == request && peers[request.peer]?.authorized == true
     }
     public var holderWatcherID: String? { holder.flatMap { peers[$0]?.watcherID } }
     public var pendingWatcherID: String? { pending.flatMap { peers[$0]?.watcherID } }
-    private var peers: [UUID: Peer] = [:]
-    private var lease: RelayParkedControlLease
+
     public init(windowSeconds: TimeInterval = RelayParkedControlLease.defaultWindowSeconds) {
-        lease = RelayParkedControlLease(windowSeconds: windowSeconds)
+        self.windowSeconds = windowSeconds
+    }
+    private mutating func transition(to next: Authority) {
+        authority = next
+        revision &+= 1
     }
     public mutating func resetSource() {
         source = UUID()
-        revision &+= 1
         peers.removeAll()
-        holder = nil
-        holderName = nil
-        pending = nil
-        lease.clear()
+        reclaim()
     }
     public mutating func register(_ id: UUID, name: String, authorized: Bool) {
+        // Registration starts a new peer lifetime, even when a host reuses an identifier.
+        if holder == id { reclaim() }
+        if pending == id { pendingRequest = nil }
         peers[id] = Peer(name: name, watcherID: nil, authorized: authorized)
     }
     @discardableResult public mutating func introduce(
@@ -159,66 +178,58 @@ public struct RelayHostControl: Sendable {
         guard peers[id] != nil else { return false }
         peers[id] = Peer(name: hello.hostName, watcherID: hello.watcherID, authorized: authorized)
         guard authorized else {
-            if pending == id { pending = nil }
+            if pending == id { pendingRequest = nil }
             if holder == id { reclaim() }
             return false
         }
-        if holder == id { holderName = hello.hostName }
-        if holder == nil && lease.claim(watcherID: hello.watcherID, now: now) {
-            holder = id
-            holderName = hello.hostName
-            revision &+= 1
-            return true
-        }
-        return false
+        guard case .parked(_, let lease) = authority, let watcherID = hello.watcherID,
+            lease.parkedWatcherID(at: now) == watcherID else { return false }
+        transition(to: .held(id))
+        return true
     }
     @discardableResult public mutating func request(_ id: UUID, allowsControl: Bool) -> Bool {
         guard allowsControl, peers[id]?.authorized == true else { return false }
         requestRevision &+= 1
-        pending = id
+        pendingRequest = PendingRequest(source: source, peer: id, requestRevision: requestRevision)
         return true
     }
     @discardableResult public mutating func grantPending() -> Bool {
-        guard let pending, let peer = peers[pending], peer.authorized else { return false }
-        holder = pending
-        holderName = peer.name
-        self.pending = nil
-        lease.clear()
-        revision &+= 1
-        return true
+        guard let pendingRequest else { return false }
+        return grantPending(pendingRequest)
     }
     @discardableResult public mutating func grantPending(_ request: PendingRequest) -> Bool {
         guard admits(request) else { return false }
-        return grantPending()
+        pendingRequest = nil
+        transition(to: .held(request.peer))
+        return true
     }
-    public mutating func declinePending() { pending = nil }
+    public mutating func declinePending() {
+        if let pendingRequest { declinePending(pendingRequest) }
+    }
     @discardableResult public mutating func declinePending(_ request: PendingRequest) -> Bool {
         guard admits(request) else { return false }
-        declinePending()
+        pendingRequest = nil
         return true
     }
     public mutating func reclaim() {
-        holder = nil
-        holderName = nil
-        pending = nil
-        lease.clear()
-        revision &+= 1
+        pendingRequest = nil
+        transition(to: .local)
     }
     /// Returns a revision for the scheduled expiry, or nil when there is no parked claim.
     public mutating func drop(_ id: UUID, now: Date) -> UInt64? {
         guard let departing = peers.removeValue(forKey: id) else { return nil }
-        if pending == id { pending = nil }
+        if pending == id { pendingRequest = nil }
         guard holder == id else { return nil }
-        holder = nil
-        revision &+= 1
-        if departing.authorized && lease.park(watcherID: departing.watcherID, now: now) {
-            return revision
+        var lease = RelayParkedControlLease(windowSeconds: windowSeconds)
+        guard departing.authorized, lease.park(watcherID: departing.watcherID, now: now) else {
+            transition(to: .local)
+            return nil
         }
-        holderName = nil
-        return nil
+        transition(to: .parked(name: departing.name, lease: lease))
+        return revision
     }
     @discardableResult public mutating func expire(expected: UInt64, now: Date) -> Bool {
-        guard expected == revision, holder == nil, holderName != nil, !lease.isParked(at: now)
+        guard expected == revision, case .parked(_, let lease) = authority, !lease.isParked(at: now)
         else { return false }
         reclaim()
         return true
