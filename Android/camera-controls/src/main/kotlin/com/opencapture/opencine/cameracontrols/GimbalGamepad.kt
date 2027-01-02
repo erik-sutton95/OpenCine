@@ -152,12 +152,7 @@ object GimbalGamepad {
         if (!vibrator.hasVibrator()) return
         val duration = 40L
         val amplitude = 200
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createOneShot(duration, amplitude))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(duration)
-        }
+        vibrator.vibrate(VibrationEffect.createOneShot(duration, amplitude))
     }
 
     private fun vibrator(device: InputDevice?): Vibrator? {
@@ -291,6 +286,7 @@ class GimbalGamepadDriver(private val stickPreference: (Context) -> GamepadGimba
             }
         } else {
             padActive = true
+            (model as? GimbalChromeHost)?.headTracking?.stop()
             model.updateGimbalPadStick(x, y)
         }
         zoomY = GimbalGamepad.zoomAxisFrom(event)
@@ -321,6 +317,8 @@ class GimbalGamepadDriver(private val stickPreference: (Context) -> GamepadGimba
         if (event.repeatCount != 0) return true
         if (event.action != KeyEvent.ACTION_DOWN) return true
         if (!model.canDriveGimbalPad()) return true
+        if (action == GamepadOperatorAction.RECENTER || action == GamepadOperatorAction.FLIP ||
+            action == GamepadOperatorAction.TRACK) (model as? GimbalChromeHost)?.headTracking?.stop()
         if (GimbalGamepad.dpad(event.keyCode) != null) {
             fireDpad(model, action)
         } else {

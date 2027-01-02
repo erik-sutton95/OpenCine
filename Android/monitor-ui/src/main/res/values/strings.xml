@@ -145,6 +145,9 @@
     <string name="monitor_gimbal">Gimbal</string>
     <string name="monitor_joystick_sensitivity">Joystick sensitivity</string>
     <string name="monitor_head_tracking_experimental">Head Tracking (Experimental)</string>
+    <string name="monitor_head_tracking_waiting">Waiting for earbud motion.</string>
+    <string name="monitor_head_tracking_off">Head tracking is off.</string>
+    <string name="monitor_head_tracking_recenter">Recenter</string>
     <string name="monitor_on_screen_joystick">On-screen joystick</string>
     <string name="monitor_size">Size</string>
     <string name="monitor_invert_pan">Invert pan</string>

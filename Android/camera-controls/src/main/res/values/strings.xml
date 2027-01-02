@@ -7,7 +7,7 @@
     <string name="controls_choose_the_edge_color_that_stays">Choose the edge color that stays readable over your typical scene.</string>
     <string name="controls_shows_the_picture_in_black_and">Shows the picture in black and white while peaking is on, so the edges stand out. The LUT stays selected.</string>
     <string name="controls_show_a_compact_color_key_over">Show a compact color key over live view while False Color is active.</string>
-    <string name="controls_switch_between_native_0_255_encoded">Switch between native 0-255 encoded codes and a 0-100 monitoring IRE scale.</string>
+    <string name="controls_switch_between_native_0_255_encoded">Switch between native code values from 0 to 255 and a monitoring scale from 0 to 100 IRE.</string>
     <string name="controls_high_zebra_warns_when_bright_detail">High zebra warns when bright detail approaches clipping after the active log curve is compensated.</string>
     <string name="controls_midtone_zebra_gives_a_curve_compensated">Midtone zebra gives a curve-compensated reference band for faces or key subject exposure.</string>
     <string name="controls_encoded_code_percentage_source_calibration_unavailable">Encoded code percentage. Source calibration unavailable.</string>
@@ -26,6 +26,19 @@
     <string name="controls_drag_to_set">drag to set</string>
     <string name="controls_audio_controls_unavailable">Audio controls unavailable</string>
     <string name="controls_gimbal">Gimbal</string>
+    <string name="controls_calibrate_head_lock">Calibrate Head Lock</string>
+    <string name="controls_head_recenter">Recenter</string>
+    <string name="controls_head_yaw">Yaw</string>
+    <string name="controls_head_pitch">Pitch</string>
+    <string name="controls_head_roll">Roll</string>
+    <plurals name="controls_head_axis">
+        <item quantity="one">Head %1$s %2$d degree</item>
+        <item quantity="other">Head %1$s %2$d degrees</item>
+    </plurals>
+    <plurals name="controls_gimbal_axis">
+        <item quantity="one">Gimbal %1$s %2$d degree</item>
+        <item quantity="other">Gimbal %1$s %2$d degrees</item>
+    </plurals>
     <string name="controls_motion_control">Motion Control</string>
     <string name="controls_x_experimental">%1$s · Experimental</string>
     <string name="controls_motion_control_caps">MOTION CONTROL</string>
@@ -131,7 +144,7 @@
     <string name="controls_test_link_speed">Test Link Speed</string>
     <string name="controls_testing">Testing…</string>
     <string name="controls_test">Test</string>
-    <string name="controls_coming_soon">Coming soon...</string>
+    <string name="controls_coming_soon">Coming soon…</string>
     <string name="controls_gyro_logging">Gyro logging</string>
     <string name="controls_log_gyro_with_camera_recordings">Log gyro with camera recordings</string>
     <string name="controls_mount_this_phone_firmly_to_the">Mount this phone firmly to the camera. Synchronize exported logs in Gyroflow.</string>

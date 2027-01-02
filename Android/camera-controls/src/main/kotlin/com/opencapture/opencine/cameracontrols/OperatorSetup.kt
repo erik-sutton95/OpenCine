@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -316,6 +317,8 @@ fun OperatorSetupScreen(model: OperatorSetupModel, state: OperatorSetupState, ap
         consumeVoiceSettingsRequest = app.consumeVoiceSettingsRequest))
 }
 
+private data class HeadTrackingSettings(val enabled: Boolean, val status: String, val canRecenter: Boolean)
+
 /** The deployed apps' settings as one configuration over their model: the same recipe every app builds. */
 @Composable
 private fun operatorSetupConfiguration(
@@ -344,6 +347,14 @@ private fun operatorSetupConfiguration(
         if (next != current) { feedback(); apply(next) }
     }
     val gimbal = state.layout.gimbal
+    val bridge = if (gimbal && state.layout.headTracking) (model as? GimbalChromeHost)?.headTracking else null
+    // The setup screen does not need to recompose on every change of head angle.
+    val head = bridge?.let {
+        val snapshot by it.state.collectAsState()
+        remember(bridge) {
+            derivedStateOf { HeadTrackingSettings(snapshot.enabled, snapshot.statusText, snapshot.canRecenter) }
+        }.value
+    }
     val information = app.information
     val liveStream = app.liveStream?.invoke()
     return MonitorOperatorSettingsConfiguration(
@@ -371,6 +382,15 @@ private fun operatorSetupConfiguration(
             teleprompter = app.teleprompter,
             shutter = model.remoteShutterEnabled?.let { MonitorSettingsRemoteShutter.mediaButtons(it, model::updateRemoteShutterEnabled) },
             motion = MonitorSettingsMotionSource(
+                headTracking = head?.let {
+                    MonitorMotionToggleSetting(it.enabled, MonitorSettingsCopy.headTracking) { enabled ->
+                        feedback()
+                        bridge.setEnabled(enabled)
+                    }
+                },
+                headTrackingStatus = head?.status,
+                headTrackingCanRecenter = head?.canRecenter == true,
+                onHeadTrackingRecenter = bridge?.let { it::recenter },
                 sensitivity = if (!gimbal) null else MonitorMotionIntegerSetting(model.gimbalStickSensitivity, 1..5,
                     app.help.JOYSTICK_SENSITIVITY) { changed(it, model.gimbalStickSensitivity, model::updateGimbalStickSensitivity) },
                 joystick = if (!gimbal) null else MonitorSettingsJoystickSource(

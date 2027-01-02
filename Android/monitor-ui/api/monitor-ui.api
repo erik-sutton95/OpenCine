@@ -6783,7 +6783,7 @@ public final class com/opencapture/monitorui/settings/MonitorMotionChoiceSetting
 
 public final class com/opencapture/monitorui/settings/MonitorMotionControlSettingsKt {
 	public static final fun MonitorControllerSettings (Lcom/opencapture/monitorui/settings/MonitorMotionChoiceSetting;Ljava/lang/String;Ljava/lang/String;Landroidx/compose/runtime/Composer;I)V
-	public static final fun MonitorGimbalSettings (Lcom/opencapture/monitorui/settings/MonitorMotionIntegerSetting;Lcom/opencapture/monitorui/settings/MonitorMotionToggleSetting;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MonitorGimbalSettings (Lcom/opencapture/monitorui/settings/MonitorMotionIntegerSetting;Lcom/opencapture/monitorui/settings/MonitorMotionToggleSetting;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
 	public static final fun MonitorJoystickSettings (Lcom/opencapture/monitorui/settings/MonitorMotionChoiceSetting;Lcom/opencapture/monitorui/settings/MonitorMotionToggleSetting;Lcom/opencapture/monitorui/settings/MonitorMotionToggleSetting;Lcom/opencapture/monitorui/settings/MonitorMotionIntegerSetting;Lcom/opencapture/monitorui/settings/MonitorMotionChoiceSetting;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)V
 }
 
