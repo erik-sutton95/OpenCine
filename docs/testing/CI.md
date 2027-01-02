@@ -12,15 +12,28 @@ deterministic: under about 20 minutes, every job bounded by `timeout-minutes`.
 | --- | --- | --- |
 | Meta checks | gitleaks, hygiene, Sentry tooling, typos, Markdown, offline links, EditorConfig, release-notes and nightly-report tooling tests, actionlint | 30 min |
 | Swift package | strict-concurrency build (its diagnostics are the warnings-as-errors check for the portable targets), host tests, watchOS wrist monitor, Mac Catalyst module host, iOS Simulator and Insta360 device builds with Xcode's compilation cache, Sentry adapter simulator test when the adapter or what it links changed | 45 min |
+| Swift for Android (arm64, release) | Cross-compile, link and stage the shared Swift modules used by all three Android apps | 20 min |
 | Android unit tests and build logic | `test`, build-logic tests | 30 min |
 | Android lint | `lint` | 30 min |
 | Android release assembly, public API, Vulkan and registrars | `assembleRelease`, Kotlin and Android API snapshots, Vulkan sync, release dex registrars | 30 min |
 | Atlas check | registry, direction, cycles, duplication must not grow | 10 min |
 | CI gate | every job above reported `success` | 10 min |
 
-The three Android jobs run in parallel and together execute every task of the former single
+The three Gradle jobs run in parallel and together execute every task of the former single
 `test lint assembleRelease` chain (a task two of them need, such as a debug compile, runs in each).
-Each Android job's summary lists Gradle task timing (`scripts/gradle-task-timing.init.gradle`).
+Each Gradle job's summary lists task timing (`scripts/gradle-task-timing.init.gradle`).
+
+The Android Swift job runs alongside them. Both debug and release APKs use `stageSwiftCore`,
+which always builds Swift with `-c release`. The [CI consumer](../../scripts/ci-android-swift/Package.swift)
+links one dynamic library through the [same staging script](../../scripts/android-stage-swift-core.sh).
+This exercises the Android optimizer on modules such as `OpenCineRelay` and compiles the Android-only
+JNI exports. Each app still tests its own facade and APK packaging when it adopts a new pin.
+
+The Ubuntu 24.04 runner uses Swift 6.3.3, its Android SDK, NDK 27 and
+`aarch64-unknown-linux-android29`. Only the checksum-verified download archives are cached.
+Each run configures the SDK against that runner's NDK and compiles from source. When an app adds
+a shared Swift dependency to its Android facade or portable core, update the CI consumer's product
+list. Keep [the installer](../../scripts/ci-install-swift-android.sh) in step with the apps' pins.
 
 Apps keep their path filters, so a pull request builds only the platforms it touches; a skipped
 job counts as passed in an app's gate. No simulator UI suite, SIMULATED acceptance flow, iPad

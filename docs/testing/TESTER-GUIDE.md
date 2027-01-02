@@ -129,8 +129,8 @@ does not qualify behavior or prove that an interface became simpler.
 | Swift toolchain | swift.org 6.3.3 in `~/Library/Developer/Toolchains/` (or set `SWIFT_EXECUTABLE`) | Swift core in the Android APK |
 | Swift Android SDK | `swift-6.3.3-RELEASE_android`, then its `scripts/setup-android-sdk.sh` with `ANDROID_NDK_HOME` at NDK 27 | same |
 
-Install the Swift Android SDK with the URL and checksum from OpenPocketCine's or OpenInstaCine's
-`scripts/ci-install-swift-android.sh` (OpenZCine has no copy):
+Install the Swift Android SDK with the URL and checksum from any app's
+`scripts/ci-install-swift-android.sh`. OpenCine's [Android Swift CI job](CI.md) uses the same release.
 
 ```sh
 ~/Library/Developer/Toolchains/swift-6.3.3-RELEASE.xctoolchain/usr/bin/swift sdk install \

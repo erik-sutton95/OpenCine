@@ -289,7 +289,53 @@ jobs:
             swift-crash-reports/**/*.txt
           if-no-files-found: warn
 
-  # Android verification runs as three parallel jobs (docs/testing/CI.md). Together they execute
+  # Both debug and release apps run the same optimized stageSwiftCore build. Compile
+  # their shared Swift dependencies once, in parallel with Gradle and the Apple builds.
+  android-swift:
+    name: Swift for Android (arm64, release)
+    # The apps' Swift 6.3.3 toolchain needs Ubuntu 24.04's libxml2.so.2.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Restore Swift toolchain and Android SDK archives
+        id: archives
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/swift-android-archives
+          key: swift-android-ubuntu24.04-${{ runner.arch }}-${{ hashFiles('scripts/ci-install-swift-android.sh') }}
+      - name: Reuse the runner's NDK when it already supplies NDK 27
+        id: preinstalled
+        run: |
+          if [[ -f "${ANDROID_NDK_HOME:-}/source.properties" ]] && grep -q '^Pkg.Revision = 27\.' "$ANDROID_NDK_HOME/source.properties"; then
+            echo "path=$ANDROID_NDK_HOME" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Set up Android NDK 27
+        id: ndk
+        if: steps.preinstalled.outputs.path == ''
+        uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1.6.0
+        with:
+          ndk-version: r27c
+          link-to-sdk: true
+      - name: Install Swift Android SDK
+        env:
+          ANDROID_NDK_HOME: ${{ steps.preinstalled.outputs.path || steps.ndk.outputs.ndk-path }}
+        run: scripts/ci-install-swift-android.sh
+      - name: Stage shared Swift modules and JNI libraries
+        working-directory: scripts/ci-android-swift
+        env:
+          OPENCINE_SWIFT_JOBS: "4"
+        run: ../android-stage-swift-core.sh --product AndroidSwiftCheck --output "$RUNNER_TEMP/arm64-v8a"
+      - name: Save Swift toolchain and Android SDK archives
+        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.archives.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/swift-android-archives
+          key: ${{ steps.archives.outputs.cache-primary-key }}
+
+  # Android Gradle verification runs as three parallel jobs (docs/testing/CI.md). Together they execute
   # every task of the former `./gradlew test lint assembleRelease` chain and its follow-up checks;
   # a task both jobs need (a debug compile, say) runs in each. Every Gradle run records each task's
   # outcome and time (scripts/gradle-task-timing.init.gradle), summarized at the end of each job.
@@ -662,7 +708,7 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [meta, swift, android-test, android-lint, android-release, atlas]
+    needs: [meta, swift, android-swift, android-test, android-lint, android-release, atlas]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

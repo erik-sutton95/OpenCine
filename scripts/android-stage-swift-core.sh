@@ -8,17 +8,19 @@
 set -euo pipefail
 
 readonly SWIFT_VERSION="6.3.3"
-readonly DEFAULT_SWIFT_SDK="swift-6.3.3-RELEASE_android"
+readonly DEFAULT_SWIFT_SDK="swift-${SWIFT_VERSION}-RELEASE_android"
 readonly DEFAULT_TARGET="aarch64-unknown-linux-android29"
 
 usage() {
-    cat <<'EOF'
+    cat <<EOF
 Usage: android-stage-swift-core.sh --product <Swift-product> --output <jniLibs-directory>
 
 Environment overrides:
-  SWIFT_EXECUTABLE       Path to the matching Swift 6.3.3 binary.
-  SWIFT_ANDROID_SDK_ID   Installed Swift SDK ID (default: swift-6.3.3-RELEASE_android).
-  SWIFT_ANDROID_TARGET   Swift target triple (default: aarch64-unknown-linux-android29).
+  SWIFT_EXECUTABLE         Path to the matching Swift $SWIFT_VERSION binary.
+  SWIFT_ANDROID_SDK_ID     Installed Swift SDK ID (default: $DEFAULT_SWIFT_SDK).
+  SWIFT_ANDROID_SDKS_PATH  Optional SwiftPM SDK directory for an isolated install.
+  SWIFT_ANDROID_TARGET     Swift target triple (default: $DEFAULT_TARGET).
+  OPENCINE_SWIFT_JOBS      Optional SwiftPM parallel job limit.
 
 The target is intentionally arm64-only: Android ABI name arm64-v8a.
 Run this from the app root, the directory that contains Package.swift.
@@ -70,8 +72,8 @@ fi
 if [[ -n "${SWIFT_EXECUTABLE:-}" ]]; then
     swift="$SWIFT_EXECUTABLE"
 elif [[ -x "${SWIFT_INSTALLATION:-}/bin/swift" ]]; then
-    # skiptools/swift-android-action exports the installed host toolchain through
-    # GITHUB_ENV as SWIFT_INSTALLATION. Prefer it to the runner's system Swift:
+    # The CI installer exports the host toolchain through GITHUB_ENV as
+    # SWIFT_INSTALLATION. Prefer it to the runner's system Swift:
     # the Android SDK must be driven by its exact matching host toolchain.
     swift="$SWIFT_INSTALLATION/bin/swift"
 elif [[ -x "$HOME/Library/Developer/Toolchains/swift-${SWIFT_VERSION}-RELEASE.xctoolchain/usr/bin/swift" ]]; then
@@ -84,7 +86,7 @@ fi
 [[ -n "$swift" && -x "$swift" ]] || fail \
     "Swift ${SWIFT_VERSION} was not found; set SWIFT_EXECUTABLE to that toolchain's swift binary"
 
-swift_version="$($swift --version)"
+swift_version="$("$swift" --version)"
 [[ "$swift_version" == *"${SWIFT_VERSION}"* ]] || fail \
     "Swift ${SWIFT_VERSION} is required by the Android SDK; found: ${swift_version%%$'\n'*}"
 
@@ -101,7 +103,24 @@ case "$target" in
     *) fail "this app currently ships only arm64-v8a; refusing target $target" ;;
 esac
 
-sdk_configuration="$($swift sdk configure --show-configuration "$sdk_id" "$target")" || fail \
+# Both Gradle variants and OpenCine CI stage an optimized Swift library. Use the same
+# settings to locate it, preserving SwiftPM's defaults for callers without overrides.
+sdk_query=("$swift" sdk configure)
+swift_build=("$swift" build --swift-sdk "$target" -c release)
+if [[ -n "${SWIFT_ANDROID_SDKS_PATH:-}" ]]; then
+    sdk_query+=(--swift-sdks-path "$SWIFT_ANDROID_SDKS_PATH")
+    swift_build+=(--swift-sdks-path "$SWIFT_ANDROID_SDKS_PATH")
+fi
+if [[ -n "${OPENCINE_SWIFT_JOBS:-}" ]]; then
+    swift_build+=(--jobs "$OPENCINE_SWIFT_JOBS")
+fi
+if [[ -n "${OPENCINE_SWIFTPM_PATHS_ROOT:-}" ]]; then
+    swift_build+=(--cache-path "$OPENCINE_SWIFTPM_PATHS_ROOT/cache"
+        --config-path "$OPENCINE_SWIFTPM_PATHS_ROOT/config"
+        --security-path "$OPENCINE_SWIFTPM_PATHS_ROOT/security")
+fi
+
+sdk_configuration="$("${sdk_query[@]}" --show-configuration "$sdk_id" "$target")" || fail \
     "Swift Android SDK $sdk_id is not configured for $target"
 sdk_root="$(awk -F': ' '/^sdkRootPath:/{print $2; exit}' <<<"$sdk_configuration")"
 swift_resources="$(awk -F': ' '/^swiftResourcesPath:/{print $2; exit}' <<<"$sdk_configuration")"
@@ -112,20 +131,8 @@ runtime="$swift_resources/android"
 ndk_libraries="$sdk_root/usr/lib/aarch64-linux-android"
 [[ -d "$ndk_libraries" ]] || fail "Android NDK libraries are missing: $ndk_libraries"
 
-# Optional caller-owned SwiftPM paths keep resource routing outside product configuration.
-# An unset root preserves the toolchain's existing defaults exactly.
-swift_build() {
-    if [[ -n "${OPENCINE_SWIFTPM_PATHS_ROOT:-}" ]]; then
-        "$swift" build --cache-path "$OPENCINE_SWIFTPM_PATHS_ROOT/cache" \
-            --config-path "$OPENCINE_SWIFTPM_PATHS_ROOT/config" \
-            --security-path "$OPENCINE_SWIFTPM_PATHS_ROOT/security" "$@"
-    else
-        "$swift" build "$@"
-    fi
-}
-
-swift_build --swift-sdk "$target" -c release --product "$PRODUCT"
-build_directory="$(swift_build --swift-sdk "$target" -c release --show-bin-path)"
+"${swift_build[@]}" --product "$PRODUCT"
+build_directory="$("${swift_build[@]}" --show-bin-path)"
 product="$build_directory/lib${PRODUCT}.so"
 [[ -f "$product" ]] || fail "Swift product was not built: $product"
 
