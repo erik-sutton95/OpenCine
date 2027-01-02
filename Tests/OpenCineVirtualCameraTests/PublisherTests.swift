@@ -61,14 +61,19 @@ struct PublisherTests {
         do {
             let frame = Frame(1)
             retired = frame
-            mailbox.offer(frame, generation: generation)
+            #expect(mailbox.offer(frame, generation: generation))
         }
-        for number in 2...1_000 { mailbox.offer(Frame(number), generation: generation) }
+        for number in 2...1_000 {
+            #expect(!mailbox.offer(Frame(number), generation: generation))
+        }
         #expect(retired == nil)
         #expect(mailbox.take(canConsume: false) == nil)
         #expect(mailbox.take(canConsume: true)?.frame.number == 1_000)
         #expect(mailbox.take(canConsume: true) == nil)
         #expect(mailbox.snapshot.replaced == 999)
+        #expect(mailbox.offer(Frame(1_001), generation: generation))
+        mailbox.setEnabled(false)
+        #expect(!mailbox.offer(Frame(1_002), generation: generation))
     }
 
     @Test func disableReleasesPendingAndRejectsInflightWork() {

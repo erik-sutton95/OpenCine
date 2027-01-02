@@ -452,6 +452,7 @@ func CamerasModel.rename(_: Swift.String, to: Swift.String?) -> ()
 func CamerasModel.renameRoute(_: OpenCineCore.ConnectionRouteID, of: Swift.String, to: Swift.String?) -> ()
 func CamerasModel.retryLocalNetworkFailures() -> ()
 func CamerasModel.sessionEnded() -> ()
+func CamerasModel.setDiscoveryActive(_: Swift.Bool) -> ()
 func CamerasModel.upsert(_: OpenCineCore.SavedCamera) -> ()
 func Center.point(in: CoreFoundation.CGRect) -> CoreFoundation.CGPoint
 func DiagnosticJournal.appendRedacted(_: Swift.String, logNow: Swift.Bool) -> ()

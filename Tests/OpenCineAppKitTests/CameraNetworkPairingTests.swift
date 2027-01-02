@@ -23,6 +23,7 @@ import Testing
         let store = SavedCamerasStore(document: Defaults([:]).at("document"))
         store.save(saved)
         let model = CamerasModel(integrations: [AppIntegration(fake)], store: store)
+        model.setDiscoveryActive(true)
         let defaults = UserDefaults(suiteName: "CameraNetworkPairingTests.\(UUID())")!
         let choice = CameraNetworkStore(defaults: defaults, key: "cameraNetwork")
         if let network { choice.save(.init(network: network)) }

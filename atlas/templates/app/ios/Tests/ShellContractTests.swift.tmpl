@@ -11,6 +11,7 @@ import Testing
 @Suite struct ShellContract {
     @Test func theFakeCameraConnectsAndCloses() async throws {
         let shell = makeShell(defaults: try #require(UserDefaults(suiteName: "contract-\(UUID())")))
+        shell.cameras.setDiscoveryActive(true)
         #expect(shell.route == .pair, "nothing saved yet")
         let camera = try #require(await settled { shell.cameras.nearby.first })
         shell.cameras.connect(camera)
@@ -199,6 +200,7 @@ import Testing
         let fake = FakeIntegration()
         let shell = makeShell(defaults: defaults, integrationList: [AppIntegration(fake)],
             control: MonitorControlModel(coalescing: .zero, sleep: { _ in }))
+        shell.cameras.setDiscoveryActive(true)
         let nearby = try #require(await settled { shell.cameras.nearby.first })
         shell.cameras.connect(nearby)
         #expect(await settled { shell.control.snapshot?.session == fake.sessions.last?.id && shell.control.snapshot != nil ? true : nil } == true)

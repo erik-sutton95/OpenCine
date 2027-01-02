@@ -47,7 +47,7 @@ class PairingWizardTest {
     ): CamerasModel {
         val store = SavedCamerasStore(Defaults(emptyMap()).at("document"))
         store.save(saved)
-        return CamerasModel(listOf(AppIntegration(fake, IntegrationSlots(nearbyCard = copy))), store, scope)
+        return CamerasModel(listOf(AppIntegration(fake, IntegrationSlots(nearbyCard = copy))), store, scope).also { it.setDiscoveryActive(true) }
     }
 
     @Test

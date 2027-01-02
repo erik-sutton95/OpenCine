@@ -21,17 +21,25 @@ import Testing
         var calls: [String] = []
         var tap: MonitorCleanPictureTap?
         var microphoneAllowed = true
+        var permission: (() async -> Bool)?
+        var sourceID = "camera-a"
         var defaults = UserDefaults(suiteName: "live-stream-\(UUID())")!
         var camera: (any LiveStreamCameraSource)?
 
         var value: LiveStreamHost {
-            LiveStreamHost(
+            var host = LiveStreamHost(
                 keychainService: "test.live-stream", defaults: defaults,
                 route: { [self] in calls.append("route"); return route },
                 source: { [self] in calls.append("source"); return source },
                 attachPicture: { [self] in calls.append($0 == nil ? "detach" : "attach"); tap = $0 },
-                microphoneAccess: { [self] in calls.append("microphone"); return microphoneAllowed },
+                microphoneAccess: { [self] in
+                    calls.append("microphone")
+                    if let permission { return await permission() }
+                    return microphoneAllowed
+                },
                 camera: camera)
+            host.sourceID = { [self] in sourceID }
+            return host
         }
     }
 
@@ -92,7 +100,7 @@ import Testing
     nonisolated static let start = MonotonicInstant(.seconds(1))
 
     @available(macOS 14.0, *)
-    func rig(savedKey: Bool = true, host: Host = Host()) -> Rig {
+    func rig(savedKey: Bool = true, host: Host = Host(), clock: Clock = Clock()) -> Rig {
         let keys = Keys()
         if savedKey { keys.keys["twitch"] = "live_SECRET" }
         let audio = Audio()
@@ -104,7 +112,7 @@ import Testing
                 made.append(publisher)
                 return publisher
             },
-            now: { Self.start })
+            now: { clock.now })
         coordinator.selectService("twitch")
         return Rig(coordinator: coordinator, host: host, keys: keys, audio: audio, publishers: { made })
     }
@@ -113,6 +121,82 @@ import Testing
         health: StreamRun.Health = .good) -> StreamRun.Status {
         StreamRun.Status(phase: phase, liveSince: liveSince, sentBitrateBps: 3_000_000, videoBitrateBps: 3_000_000,
             droppedVideoGroups: 0, droppedAudioPackets: 0, health: health)
+    }
+
+    final class Clock: @unchecked Sendable {
+        private let lock = NSLock()
+        private var instant = LiveStreamCoordinatorTests.start
+        var now: MonotonicInstant { lock.withLock { instant } }
+        func advance(_ duration: Duration) { lock.withLock { instant = instant + duration } }
+    }
+
+    @Test(arguments: ["stop", "background", "source", "key", "terminate"])
+    func suspendedPermissionCannotStartAnInvalidRequest(_ change: String) async {
+        guard #available(macOS 14.0, *) else { return }
+        let r = rig()
+        let (prompts, opened) = AsyncStream<CheckedContinuation<Bool, Never>>.makeStream()
+        r.host.permission = { await withCheckedContinuation { opened.yield($0) } }
+        let request = Task { await r.coordinator.begin() }
+        var iterator = prompts.makeAsyncIterator()
+        let prompt = await iterator.next()
+        #expect(r.coordinator.settingsState.phase == .authorizing)
+        #expect(r.coordinator.settingsState.isLocked)
+        #expect(r.coordinator.monitorState?.control.tap == .confirmStop)
+        r.coordinator.selectService("youtube")
+        #expect(r.coordinator.settingsState.selectedID == "twitch")
+        switch change {
+        case "stop": r.coordinator.stop()
+        case "background":
+            r.coordinator.sceneDidEnterBackground()
+            r.coordinator.start()
+            r.coordinator.sceneDidBecomeActive()
+        case "source": r.host.sourceID = "camera-b"
+        case "key": r.keys.keys["twitch"] = "replacement"
+        default: await r.coordinator.prepareForTermination()
+        }
+        prompt?.resume(returning: true)
+        await request.value
+        #expect(r.publishers().isEmpty && r.host.tap == nil && !r.audio.running)
+        #expect(!r.coordinator.isRunning)
+    }
+
+    @Test func anOldConfirmationCannotFollowAChangedDestinationOrALaterStart() async {
+        guard #available(macOS 14.0, *) else { return }
+        let r = rig()
+        let accept = r.coordinator.captureStart()
+        r.coordinator.saveKey("different")
+        accept(nil)
+        #expect(!r.coordinator.isRunning)
+        await r.coordinator.begin()
+        r.coordinator.sceneDidEnterBackground()
+        r.coordinator.sceneDidBecomeActive()
+        r.coordinator.selectService("youtube")
+        r.coordinator.saveKey("second")
+        r.coordinator.restart()
+        #expect(r.coordinator.monitorState?.end == nil)
+        #expect(r.publishers().count == 1 && !r.coordinator.isRunning)
+    }
+
+    @Test func stopBeforeTheFirstTaskHopCancelsStart() {
+        guard #available(macOS 14.0, *) else { return }
+        let r = rig()
+        r.coordinator.start()
+        #expect(r.coordinator.isRunning)
+        r.coordinator.stop()
+        #expect(!r.coordinator.isRunning && r.publishers().isEmpty)
+    }
+
+    @Test func microphoneStreamReleasesItsStatusClock() async {
+        guard #available(macOS 14.0, *) else { return }
+        weak var released: Clock?
+        do {
+            let clock = Clock()
+            released = clock
+            let r = rig(clock: clock)
+            await r.coordinator.begin()
+            r.coordinator.stop()
+        }
+        #expect(released == nil)
     }
 
     @Test func startStreamsTheSavedKeyAtTheSourcesQuality() async throws {
@@ -161,6 +245,7 @@ import Testing
         #expect(first.stopped && !r.audio.running && r.host.tap == nil)
         #expect(r.coordinator.monitorState?.end == .background)
         #expect(r.coordinator.monitorState?.end?.offersRestart == true)
+        r.coordinator.sceneDidBecomeActive()
         await r.coordinator.begin()
         #expect(r.publishers().count == 2 && r.publishers()[1].started)
         #expect(r.coordinator.monitorState?.end == nil)

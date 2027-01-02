@@ -78,6 +78,7 @@ enum LiveStreamDisplayCopy {
             return String(localized: "Live on \(state.serviceName) for \(elapsed)", bundle: .module)
         case .reconnecting(let attempt):
             return String(localized: "Reconnecting to \(state.serviceName), attempt \(attempt)", bundle: .module)
+        case .authorizing, .preparing: return MonitorLocalization.text(state.title)
         case .connecting, .idle, .ended:
             return String(localized: "Connecting to \(state.serviceName)", bundle: .module)
         }

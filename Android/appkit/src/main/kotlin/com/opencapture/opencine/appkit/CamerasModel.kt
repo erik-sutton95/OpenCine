@@ -142,7 +142,6 @@ public class CamerasModel(
         store.load()
         mutable = MutableStateFlow(State(saved = store.cameras))
         state = mutable.asStateFlow()
-        updateDiscovery()
     }
 
     private inline fun update(change: (State) -> State) {
@@ -151,10 +150,20 @@ public class CamerasModel(
 
     // Discovery
 
+    private var discoveryActive = false
+
+    /** Standalone hosts bracket discovery the same way AppShell does. */
+    public fun setDiscoveryActive(active: Boolean) {
+        if (active == discoveryActive) return
+        discoveryActive = active
+        if (!active) update { it.copy(nearby = emptyList()) }
+        updateDiscovery()
+    }
+
     /** The mode an integration discovers in now; `null` stops it. */
     public fun discoveryMode(integration: CameraIntegration): DiscoveryMode? {
         val now = mutable.value
-        if (now.connected != null || now.attempts.isNotEmpty()) return null
+        if (!discoveryActive || now.connected != null || now.attempts.isNotEmpty()) return null
         if (now.pairing && DiscoveryMode.ACTIVE in integration.discoveryModes) return DiscoveryMode.ACTIVE
         return if (DiscoveryMode.PASSIVE in integration.discoveryModes) DiscoveryMode.PASSIVE else null
     }
@@ -350,8 +359,8 @@ public class CamerasModel(
     public fun perform(action: RecoveryAction, cameraID: String): Request? {
         val now = mutable.value
         when (action) {
-            RecoveryAction.Retry -> now.failures[cameraID]?.let { failure ->
-                integrationOf(failure.target)?.let { start(failure.target, it) }
+            RecoveryAction.Retry -> now.failures[cameraID]?.target?.let(::current)?.let { target ->
+                integrationOf(target)?.let { start(target, it) }
             }
             is RecoveryAction.UseRoute -> now.saved.firstOrNull { it.id == cameraID }?.let { connect(it, action.route) }
             is RecoveryAction.EditRoute ->
@@ -433,7 +442,7 @@ public class CamerasModel(
      */
     public fun reloadSaved() {
         store.load()
-        update { it.copy(saved = store.cameras) }
+        replaceSaved(store.cameras)
     }
 
     /** `null` or a blank name clears the rename. */
@@ -485,6 +494,18 @@ public class CamerasModel(
 
     private fun save(cameras: List<SavedCamera>) {
         store.save(cameras)
-        update { it.copy(saved = cameras) }
+        replaceSaved(cameras)
+    }
+
+    private fun replaceSaved(cameras: List<SavedCamera>) {
+        update { state ->
+            val failures = state.failures.filterValues { failure ->
+                val target = failure.target
+                target !is ConnectTarget.Saved || cameras.any { camera ->
+                    camera.id == target.camera.id && camera.routes.any { it.id == target.route }
+                }
+            }
+            state.copy(saved = cameras, failures = failures)
+        }
     }
 }

@@ -3,13 +3,42 @@ import AVFoundation
 import Foundation
 import OpenCineStreaming
 
+/// Sample-count timestamps resist delivery jitter. A gap beyond a quarter second starts
+/// a fresh segment on the same elapsed clock as video. Input, not encoder priming, detects gaps.
+struct AACStreamTimeline {
+    private var anchor: Int64?
+    private var accepted: Int64 = 0
+    private var emitted: Int64 = 0
+
+    mutating func begin(at startMs: UInt32, sampleRate: Int) -> Bool {
+        let start = Int64(startMs)
+        guard let anchor else {
+            self.anchor = start
+            return false
+        }
+        let expected = anchor + accepted * 1000 / Int64(sampleRate)
+        guard start > expected + 250 else { return false }
+        self.anchor = max(start, anchor + emitted * 1000 / Int64(sampleRate))
+        accepted = 0
+        emitted = 0
+        return true
+    }
+
+    mutating func accept(samples: AVAudioFrameCount) { accepted += Int64(samples) }
+
+    mutating func nextPacket(sampleRate: Int) -> UInt32 {
+        defer { emitted += 1024 }
+        return UInt32(clamping: (anchor ?? 0) + emitted * 1000 / Int64(sampleRate))
+    }
+}
+
 public enum AACStreamEncoderError: Error, Equatable, Sendable {
     case unsupportedFormat
 }
 
 /// AAC-LC for the stream on AVFoundation, at the output format's rate, channels and bitrate.
 /// Input of any PCM format is converted first. The first output is the `.audioConfig`; frame
-/// times follow the sample count from the first buffer's start, so they never drift or jump.
+/// times follow the sample count within each continuous segment of the publisher's clock.
 /// Not thread-safe: call from one audio queue.
 public final class AACStreamEncoder: @unchecked Sendable {
     private let pcmFormat: AVAudioFormat
@@ -19,8 +48,7 @@ public final class AACStreamEncoder: @unchecked Sendable {
     private var resamplerInput: AVAudioFormat?
     private let sampleRate: Int
     private let channels: Int
-    private var anchorMs: UInt32?
-    private var framesOut = 0
+    private var timeline = AACStreamTimeline()
     private var configSent = false
 
     public init(format: StreamOutputFormat) throws {
@@ -51,8 +79,14 @@ public final class AACStreamEncoder: @unchecked Sendable {
 
     /// Encodes one buffer whose first sample plays at `startMs`. Returns the frames that completed.
     public func encode(_ buffer: AVAudioPCMBuffer, startMs: UInt32) -> [StreamMediaPacket] {
-        if anchorMs == nil { anchorMs = startMs }
+        guard buffer.frameLength > 0 else { return [] }
+        if timeline.begin(at: startMs, sampleRate: sampleRate) {
+            // Discard partially filled packets and filter history from the retired segment.
+            encoder.reset()
+            resampler?.reset()
+        }
         guard let input = resampled(buffer), input.frameLength > 0 else { return [] }
+        timeline.accept(samples: input.frameLength)
         var out: [StreamMediaPacket] = []
         if !configSent {
             configSent = true
@@ -80,15 +114,14 @@ public final class AACStreamEncoder: @unchecked Sendable {
     }
 
     private func frames(in compressed: AVAudioCompressedBuffer) -> [StreamMediaPacket] {
-        guard let descriptions = compressed.packetDescriptions, let anchorMs else { return [] }
+        guard let descriptions = compressed.packetDescriptions else { return [] }
         let base = compressed.data.assumingMemoryBound(to: UInt8.self)
         return (0..<Int(compressed.packetCount)).compactMap { index in
             let description = descriptions[index]
             let size = Int(description.mDataByteSize)
             guard size > 0 else { return nil }
             let bytes = Array(UnsafeBufferPointer(start: base + Int(description.mStartOffset), count: size))
-            let ms = anchorMs + UInt32(framesOut * 1024 * 1000 / sampleRate)
-            framesOut += 1
+            let ms = timeline.nextPacket(sampleRate: sampleRate)
             return .audio(raw: bytes, presentMs: ms)
         }
     }

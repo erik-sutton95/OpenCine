@@ -15,7 +15,7 @@ val brand = ShellBrand("__NAME__")
 /**
  * The app's root (Swift `makeShell`): OpenCine's cameras model over this flavor's [integrations]
  * (the shipping list, or the SIMULATED one) and the shell over it. Saved cameras live in
- * [document], a key in this app's own preferences.
+ * [document], a key in this app's own preferences. AppShell activates discovery while mounted.
  */
 fun makeShell(document: StoredString, scope: CoroutineScope, integrationList: List<AppIntegration> = integrations(),
     control: MonitorControlModel = MonitorControlModel(scope)): ShellModel =

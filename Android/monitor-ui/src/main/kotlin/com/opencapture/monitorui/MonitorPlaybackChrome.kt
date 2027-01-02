@@ -3,8 +3,6 @@ package com.opencapture.monitorui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -25,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -39,7 +38,7 @@ import kotlin.math.min
 
 /**
  * Chrome-only metrics from iOS `MonitorPlaybackLayout`.
- * Transport is three 48 pt skip/play/skip controls; four 44 pt option chips
+ * Transport is three 48 pt skip/play/skip controls; up to five 44 pt option chips
  * trail in landscape. Inspector is a 296 pt trailing plate.
  */
 object MonitorPlaybackLayout {
@@ -73,7 +72,7 @@ object MonitorPlaybackLayout {
     const val TRANSPORT_ICON_SIZE = 18f
 
     val transportWidth: Float get() = TRANSPORT_SIZE * 3 + TRANSPORT_SPACING * 2
-    val actionsWidth: Float get() = ACTION_SIZE * 4 + ACTION_SPACING * 3
+    val actionsWidth: Float get() = ACTION_SIZE * 5 + ACTION_SPACING * 4
     val minimumFooterWidth: Float get() = transportWidth + actionsWidth + FOOTER_GAP
 
     fun transportStart(width: Float): Float =
@@ -173,6 +172,17 @@ fun MonitorPlaybackHeader(title: String, subtitle: String, source: String, portr
     }
 }
 
+internal data class PlaybackFooterPositions(val stacked: Boolean, val transportX: Int, val optionsX: Int)
+
+internal fun playbackFooterPositions(
+    width: Int, transport: Int, options: Int, gap: Int, portrait: Boolean,
+): PlaybackFooterPositions {
+    val centered = (width - transport) / 2
+    val space = width - options - gap - transport
+    return if (portrait || space < 0) PlaybackFooterPositions(true, centered, (width - options) / 2)
+    else PlaybackFooterPositions(false, min(centered, space), width - options)
+}
+
 @Composable
 fun MonitorPlaybackFooter(position: String, duration: String, portrait: Boolean,
     modifier: Modifier = Modifier, scrubber: @Composable () -> Unit,
@@ -191,21 +201,23 @@ fun MonitorPlaybackFooter(position: String, duration: String, portrait: Boolean,
                 Text(duration, color = MonitorPalette.secondary, style = MonitorTypography.readout(11f))
             }
             scrubber()
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val footerWidth = maxWidth.value
-                if (portrait || footerWidth < MonitorPlaybackLayout.minimumFooterWidth) {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        transport()
-                        options()
-                    }
-                } else {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.width(MonitorPlaybackLayout.transportStart(footerWidth).dp))
-                        transport()
-                        Spacer(Modifier.weight(1f))
-                        options()
-                    }
+            // Measure each group against the whole footer. A disabled chip still owns its space.
+            Layout(
+                content = { Box { transport() }; Box { options() } },
+                modifier = Modifier.fillMaxWidth(),
+            ) { children, constraints ->
+                val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                val transportRow = children[0].measure(loose)
+                val optionsRow = children[1].measure(loose)
+                val width = constraints.maxWidth
+                val positions = playbackFooterPositions(
+                    width, transportRow.width, optionsRow.width, MonitorPlaybackLayout.FOOTER_GAP.dp.roundToPx(), portrait,
+                )
+                val height = if (positions.stacked) transportRow.height + 2.dp.roundToPx() + optionsRow.height
+                    else max(transportRow.height, optionsRow.height)
+                layout(width, height) {
+                    transportRow.placeRelative(positions.transportX, if (positions.stacked) 0 else (height - transportRow.height) / 2)
+                    optionsRow.placeRelative(positions.optionsX, if (positions.stacked) height - optionsRow.height else (height - optionsRow.height) / 2)
                 }
             }
         }

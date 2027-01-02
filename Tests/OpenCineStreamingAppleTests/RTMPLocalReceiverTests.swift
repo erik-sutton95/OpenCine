@@ -49,9 +49,9 @@ import Testing
         #expect(box.listening.wait(timeout: .now() + 5) == .success)
 
         let camera = try RTMPReceiveFixtures.bytes("h264-aac")
-        let half = camera.count / 2
+        let third = camera.count / 3
         let publisher = Self.connect(port)
-        publisher.send(content: Data(camera[..<half]), completion: .idempotent)
+        publisher.send(content: Data(camera[..<third]), completion: .idempotent)
         #expect(box.published.wait(timeout: .now() + 5) == .success)
         let framesBefore = box.lock.withLock { box.frames }
 
@@ -73,7 +73,7 @@ import Testing
 
         // The camera's second half still arrives as frames.
         while box.frame.wait(timeout: .now()) == .success {}
-        publisher.send(content: Data(camera[half...]), completion: .idempotent)
+        publisher.send(content: Data(camera[third..<(third * 2)]), completion: .idempotent)
         #expect(box.frame.wait(timeout: .now() + 10) == .success)
         box.lock.lock()
         let events = box.events

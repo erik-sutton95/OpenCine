@@ -1,5 +1,32 @@
 import Foundation
 
+/// Mutable producer identity is read on the SDK queue before its actor hop. A retired SDK
+/// delegate owns a different, permanently disarmed gate and cannot borrow its successor's window.
+package final class RelayWatchCallbackWindow: @unchecked Sendable {
+    private let lock = NSLock()
+    private var window: UUID?
+    package init(_ window: UUID) { self.window = window }
+    package func read() -> UUID? {
+        lock.lock()
+        defer { lock.unlock() }
+        return window
+    }
+    package func publish(_ value: UUID?) {
+        lock.lock()
+        window = value
+        lock.unlock()
+    }
+
+    /// Link changes belong to this SDK delegate, even if an earlier change retired its media.
+    /// Preserve the order of callbacks from the serial session queue.
+    package func enqueueLink(_ action: @escaping @MainActor @Sendable () -> Void) {
+        DispatchQueue.main.async { [weak self] in
+            guard self?.read() != nil else { return }
+            action()
+        }
+    }
+}
+
 /// Shared phone lifetime: state coalescing, source retirement, latest-frame admission, encode
 /// reservations and acknowledged pacing. SDK message delivery and image encoding are bounded ports.
 @MainActor public final class RelayWatchPhoneOwner<Codec: RelayWatchCodec, Preview: Sendable> {
@@ -173,6 +200,7 @@ import Foundation
     public private(set) var isSendingCommand = false
     public private(set) var commandMessage: String?
     private var active = false
+    private var resumePending = false
     private var sequence: UInt64 = 0
     private var pending: UInt64?
     private var expiry: (any RelayWatchScheduled)?
@@ -203,9 +231,11 @@ import Foundation
         retireWindow()
         isReachable = reachable
         onChange?()
+        if reachable && resumePending { send(.resume) }
     }
     public func close() {
         active = false
+        resumePending = false
         retireWindow()
         isReachable = false
         onChange?()
@@ -222,11 +252,11 @@ import Foundation
             }
             if state.map(codec.sourceFacts) != codec.sourceFacts(decoded) {
                 retireWindow()
-                if codec.sourceFacts(decoded).connection == .noCamera { frame = nil }
             }
             state = decoded
         case .frame:
-            guard let decoded = try? RelayWatchEnvelope.decode(Codec.Frame.self, from: data) else {
+            guard isReachable, let state, codec.sourceFacts(state).connection == .connected,
+                let decoded = try? RelayWatchEnvelope.decode(Codec.Frame.self, from: data) else {
                 return
             }
             frame = decoded
@@ -236,11 +266,22 @@ import Foundation
     }
 
     public func send(_ action: RelayWatchAction) {
-        guard active, isReachable, !isSendingCommand,
+        guard active else { return }
+        if action == .resume {
+            resumePending = true
+        } else {
+            guard let state, codec.sourceFacts(state).connection == .connected else { return }
+        }
+        guard isReachable, !isSendingCommand,
             let data = try? RelayWatchEnvelope.encode(codec.command(action), kind: .command)
         else { return }
         if action == .resume {
-            deliver(data, { _ in }, {})
+            resumePending = false
+            let window = source
+            deliver(data, { _ in }, { [weak self] in
+                guard let self, self.source == window else { return }
+                self.resumePending = true
+            })
             return
         }
         sequence &+= 1
@@ -280,6 +321,8 @@ import Foundation
     private func retireWindow() {
         source = UUID()
         presentationRevision &+= 1
+        state = nil
+        frame = nil
         pending = nil
         expiry?.cancel()
         expiry = nil

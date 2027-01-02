@@ -6,39 +6,21 @@
         import UIKit
         import WatchConnectivity
 
-        /// Mutable producer identity is read on the SDK queue before its actor hop. A retired SDK
-        /// delegate owns a different, permanently disarmed gate and cannot borrow its successor's window.
-        private final class WatchCallbackWindow: @unchecked Sendable {
-            private let lock = NSLock()
-            private var window: UUID?
-            init(_ window: UUID) { self.window = window }
-            func read() -> UUID? {
-                lock.lock()
-                defer { lock.unlock() }
-                return window
-            }
-            func publish(_ value: UUID?) {
-                lock.lock()
-                window = value
-                lock.unlock()
-            }
-        }
-
         private struct WatchSDKBox<Value>: @unchecked Sendable { let value: Value }
 
         private final class WatchSDKDelegate: NSObject, WCSessionDelegate, @unchecked Sendable {
-            let gate: WatchCallbackWindow
+            let gate: RelayWatchCallbackWindow
             let immediateReply: Bool
             let receive: @Sendable (Data, UUID, (@Sendable (Data) -> Void)?) -> Void
-            let link: @Sendable (Bool, Bool, UUID) -> Void
+            let link: @MainActor @Sendable (Bool, Bool) -> Void
             let context: @Sendable (Data, UUID) -> Void
             init(
                 window: UUID, immediateReply: Bool,
                 receive: @escaping @Sendable (Data, UUID, (@Sendable (Data) -> Void)?) -> Void,
-                link: @escaping @Sendable (Bool, Bool, UUID) -> Void,
+                link: @escaping @MainActor @Sendable (Bool, Bool) -> Void,
                 context: @escaping @Sendable (Data, UUID) -> Void
             ) {
-                gate = WatchCallbackWindow(window)
+                gate = RelayWatchCallbackWindow(window)
                 self.immediateReply = immediateReply
                 self.receive = receive
                 self.link = link
@@ -51,8 +33,9 @@
             ) { changed(session) }
             func sessionReachabilityDidChange(_ session: WCSession) { changed(session) }
             private func changed(_ session: WCSession) {
-                guard let window = gate.read() else { return }
-                link(session.activationState == .activated, session.isReachable, window)
+                let activated = session.activationState == .activated
+                let reachable = session.isReachable
+                gate.enqueueLink { [link] in link(activated, reachable) }
             }
             func session(_ session: WCSession, didReceiveMessageData messageData: Data) {
                 guard let window = gate.read() else { return }
@@ -86,7 +69,7 @@
                 context(data, window)
             }
             #if os(iOS)
-                func sessionDidBecomeInactive(_ session: WCSession) {}
+                func sessionDidBecomeInactive(_ session: WCSession) { changed(session) }
                 func sessionDidDeactivate(_ session: WCSession) {
                     guard gate.read() != nil else { return }
                     session.activate()
@@ -199,11 +182,8 @@
                                 reply?(response)
                             }
                         },
-                        link: { [weak owner] activated, reachable, window in
-                            Task { @MainActor in
-                                guard let owner, owner.source == window else { return }
-                                owner.acceptLink(activated: activated, reachable: reachable)
-                            }
+                        link: { [weak owner] activated, reachable in
+                            owner?.acceptLink(activated: activated, reachable: reachable)
                         }, context: { _, _ in }))
             }
             public func ingestState(_ state: Codec.State) { owner.ingestState(state) }
@@ -266,7 +246,7 @@
                 #endif
             }
             public func activate() {
-                owner.activate(reachable: port.reachable)
+                owner.activate(reachable: port.activated && port.reachable)
                 let owner = self.owner
                 let acceptsContext = self.acceptsContext
                 port.arm(
@@ -275,16 +255,18 @@
                         receive: { [weak owner] data, window, _ in
                             Task { @MainActor in owner?.receive(data, source: window) }
                         },
-                        link: { [weak owner] _, reachable, window in
-                            Task { @MainActor in
-                                owner?.acceptReachability(reachable, source: window)
-                            }
+                        link: { [weak owner] activated, reachable in
+                            guard let owner else { return }
+                            owner.acceptReachability(activated && reachable, source: owner.source)
                         },
                         context: { [weak owner] data, window in
                             guard acceptsContext else { return }
-                            Task { @MainActor in owner?.receive(data, source: window) }
+                            Task { @MainActor in
+                                guard let owner, !owner.isReachable else { return }
+                                owner.receive(data, source: window)
+                            }
                         }))
-                if acceptsContext,
+                if acceptsContext, !owner.isReachable,
                     let data = port.session?.receivedApplicationContext[WatchRelayContext.stateKey]
                         as? Data
                 {
@@ -315,6 +297,8 @@
                         feedImage = image
                     }
                 } else {
+                    lastImageBytes = nil
+                    feedImage = nil
                     frameTimecode = nil
                 }
             }

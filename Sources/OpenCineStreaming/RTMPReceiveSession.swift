@@ -271,6 +271,10 @@ public struct RTMPReceiveSession: Sendable {
                 ])
             if transaction > 0 { output.outbound += reply("_result", transaction, [.null]) }
         case "FCUnpublish", "deleteStream", "closeStream":
+            // One publication per peer. Retire it before any later message in this same read.
+            guard published else { return }
+            published = false
+            state = .closed
             output.events.append(.unpublished(name))
             if transaction > 0 { output.outbound += reply("_result", transaction, [.null]) }
         default:

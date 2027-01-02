@@ -396,45 +396,50 @@
                 }
                 .monospacedDigit().shadow(color: .black, radius: 4)
                 MonitorPlaybackScrubControl(value: value, actions: actions)
-                let arrangement =
-                    portrait
-                    ? AnyLayout(VStackLayout(spacing: 2))
-                    : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
-                arrangement {
-                    if !portrait { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
-                    HStack(spacing: 8) {
-                        transportButton(.skipBack) { seek(by: -15) }
-                            .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.backFifteen))
-                        transportButton(
-                            reachedEnd ? .rotateCw : isPlaying ? .pause : .play, size: 26
-                        ) {
-                            if reachedEnd { restartPlayback() } else { togglePlay() }
-                        }
-                        .accessibilityLabel(
-                            MonitorLocalization.text(MonitorPlaybackCopy.transport(
-                                reachedEnd: reachedEnd, playing: isPlaying)))
-                        transportButton(.skipForward) { seek(by: 15) }
-                            .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.forwardFifteen))
+                let transport = HStack(spacing: 8) {
+                    transportButton(.skipBack) { seek(by: -15) }
+                        .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.backFifteen))
+                    transportButton(
+                        reachedEnd ? .rotateCw : isPlaying ? .pause : .play, size: 26
+                    ) {
+                        if reachedEnd { restartPlayback() } else { togglePlay() }
                     }
-                    HStack(spacing: 8) {
-                        conformButton
-                        actionToggle(.volumeX, .volume2, on: isMuted) { toggleMute() }
-                            .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.muteToggle(muted: isMuted)))
-                        if value.loopAvailable {
-                            Button {
-                                withItem { actions.loop($0, !value.looping) }
-                            } label: {
-                                MonitorPlaybackChip(active: isLooping) { MonitorIcon.repeat }
-                            }
-                            .buttonStyle(MonitorButtonStyle()).accessibilityLabel(
-                                MonitorLocalization.text(MonitorPlaybackCopy.loop)
-                            )
-                            .accessibilityValue(MonitorLocalization.text(MonitorPlaybackCopy.toggleValue(isLooping)))
+                    .accessibilityLabel(
+                        MonitorLocalization.text(MonitorPlaybackCopy.transport(
+                            reachedEnd: reachedEnd, playing: isPlaying)))
+                    transportButton(.skipForward) { seek(by: 15) }
+                        .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.forwardFifteen))
+                }
+                let options = HStack(spacing: 8) {
+                    conformButton
+                    actionToggle(.volumeX, .volume2, on: isMuted) { toggleMute() }
+                        .accessibilityLabel(MonitorLocalization.text(MonitorPlaybackCopy.muteToggle(muted: isMuted)))
+                    if value.loopAvailable {
+                        Button {
+                            withItem { actions.loop($0, !value.looping) }
+                        } label: {
+                            MonitorPlaybackChip(active: isLooping) { MonitorIcon.repeat }
                         }
-                        rotateButton
-                        cleanViewButton
+                        .buttonStyle(MonitorButtonStyle()).accessibilityLabel(
+                            MonitorLocalization.text(MonitorPlaybackCopy.loop)
+                        )
+                        .accessibilityValue(MonitorLocalization.text(MonitorPlaybackCopy.toggleValue(isLooping)))
                     }
-                    .frame(maxWidth: .infinity, alignment: portrait ? .center : .trailing)
+                    rotateButton
+                    cleanViewButton
+                }
+                ViewThatFits(in: .horizontal) {
+                    if !portrait {
+                        HStack(spacing: 10) {
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                            transport.fixedSize()
+                            options.fixedSize().frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                    }
+                    VStack(spacing: 2) {
+                        transport
+                        options
+                    }
                 }
             }
         }

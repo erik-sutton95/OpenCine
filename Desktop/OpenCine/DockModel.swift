@@ -105,6 +105,8 @@ final class DockModel {
             try VirtualCameraSlotTableFile.save(table, to: Self.slotTableURL)
         } catch {
             problem = "The camera input table could not be saved: \(error.localizedDescription)"
+            windowStateChanged()
+            return
         }
         modules = processes
         slotTable = table

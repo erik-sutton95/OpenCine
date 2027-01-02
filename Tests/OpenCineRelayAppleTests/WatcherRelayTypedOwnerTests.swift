@@ -7,6 +7,28 @@ import XCTest
 
 @available(macOS 14, *)
 @MainActor final class WatcherRelayTypedOwnerTests: XCTestCase {
+    func testReadyTransportWithoutHelloTimesOut() async {
+        let (ready, signal) = AsyncStream<Void>.makeStream()
+        let (failures, failed) = AsyncStream<String>.makeStream()
+        let client = RelayAppleClient(
+            codec: SharedMonitorRelayCodec(), watcherID: nil, versionMismatchReason: "version",
+            journal: { _ in signal.yield(()) },
+            sleep: { duration in
+                XCTAssertEqual(duration, 15)
+                for await _ in ready { break }
+                if Task.isCancelled { failed.finish() }
+            })
+        client.startConnection = { connection, _ in connection.stateUpdateHandler?(.ready) }
+        client.onStateChanged = { state in
+            if case .failed(let reason) = state { failed.yield(reason) }
+        }
+        client.connect(to: .hostPort(host: "127.0.0.1", port: 9000))
+        var iterator = failures.makeAsyncIterator()
+        let failure = await iterator.next()
+        XCTAssertNotNil(failure)
+        XCTAssertEqual(client.state, .idle)
+    }
+
     func testRealPeerAdmissionDeliversTypedCommandAndReclaimRetiresCapturedConfirmation()
         async throws
     {

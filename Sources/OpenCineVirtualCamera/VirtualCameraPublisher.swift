@@ -56,15 +56,19 @@
             return sourceGeneration
         }
 
-        func offer(_ frame: Frame, generation: UInt64) {
+        /// Wake the worker once when an empty mailbox gains a frame. While blocked, replacements
+        /// need no further work until the sink signals space or discovery reconnects.
+        @discardableResult func offer(_ frame: Frame, generation: UInt64) -> Bool {
             lock.lock()
             defer { lock.unlock() }
             guard enabled, generation == sourceGeneration else {
                 rejected &+= 1
-                return
+                return false
             }
-            if pending != nil { replaced &+= 1 }
+            let wake = pending == nil
+            if !wake { replaced &+= 1 }
             pending = Entry(frame: frame, generation: self.generation)
+            return wake
         }
 
         func take(canConsume: Bool) -> Entry? {
@@ -195,11 +199,11 @@
         private let log = Logger(subsystem: "com.opencapture.opencine", category: "virtual-camera")
         private let signposter = OSSignposter(
             subsystem: "com.opencapture.opencine", category: "virtual-camera")
-        private var timer: DispatchSourceTimer?
+        private var recovery: DispatchSourceTimer?
+        private var devices: CameraDeviceObserver?
         private var connection: VirtualCameraSink?
         private var timeline = VirtualCameraTimeline()
         private var activeGeneration: UInt64?
-        private var lastDiscovery: UInt64 = 0
         private var lastReport: UInt64 = 0
         private var lastDiagnostics: UInt64 = 0
         private var lastSourceHostTime: CMTime?
@@ -213,13 +217,12 @@
             worker.async { [self] in
                 stop()
                 guard enabled else { return }
+                devices = CameraDeviceObserver(queue: worker) { [weak self] in self?.reconcile() }
+                // A slow safety check recovers missed device or consumer notifications.
                 let timer = DispatchSource.makeTimerSource(queue: worker)
-                timer.schedule(
-                    deadline: .now(), repeating: .nanoseconds(16_666_667), leeway: .milliseconds(1))
-                timer.setEventHandler { [weak self] in
-                    autoreleasepool { self?.tick() }
-                }
-                self.timer = timer
+                timer.schedule(deadline: .now(), repeating: .seconds(5), leeway: .seconds(1))
+                timer.setEventHandler { [weak self] in self?.reconcile() }
+                recovery = timer
                 timer.resume()
             }
         }
@@ -236,58 +239,74 @@
                 activeGeneration = nil
                 timeline.reset()
                 lastSourceHostTime = nil
-                lastDiscovery = 0
+                reconcile()
             }
             return generation
         }
 
         func submit(_ image: CVPixelBuffer, timestamp: CMTime, generation: UInt64?) {
-            mailbox.offer(
+            if mailbox.offer(
                 Frame(picture: .pixelBuffer(image), timestamp: timestamp),
                 generation: generation ?? mailbox.currentGeneration)
+            {
+                wake()
+            }
         }
 
         func submit(_ image: CIImage, timestamp: CMTime, generation: UInt64?) {
-            mailbox.offer(
+            if mailbox.offer(
                 Frame(picture: .image(image), timestamp: timestamp),
                 generation: generation ?? mailbox.currentGeneration)
+            {
+                wake()
+            }
+        }
+
+        private func wake() {
+            worker.async { [weak self] in self?.drain() }
         }
 
         private func stop() {
-            timer?.cancel()
-            timer = nil
+            recovery?.cancel()
+            recovery = nil
+            devices = nil
             connection?.stop()
             connection = nil
             activeGeneration = nil
             timeline.reset()
             lastSourceHostTime = nil
-            lastDiscovery = 0
             lastReport = 0
             converter.reset()
         }
 
-        private func tick() {
-            let now = DispatchTime.now().uptimeNanoseconds
+        /// Only device changes and the slow recovery check query CMIO properties.
+        private func reconcile() {
+            guard recovery != nil else { return }
+            if let connection, !connection.isPresent {
+                connection.stop()
+                self.connection = nil
+                lastSourceHostTime = nil
+                lastReport = 0
+            }
             if connection == nil {
-                guard now - lastDiscovery >= 1_000_000_000 else { return }
-                lastDiscovery = now
-                do { connection = try VirtualCameraSink.connect(slot: slot) } catch {
+                do {
+                    connection = try VirtualCameraSink.connect(slot: slot) { [weak self] in self?.wake() }
+                } catch {
                     report?(error.localizedDescription)
                     return
                 }
             }
+            drain()
+        }
+
+        private func drain() {
             guard let connection else { return }
-            guard connection.isPresent else {
-                connection.stop()
-                self.connection = nil
-                report?("Virtual camera disconnected; waiting for OpenCine Camera Host")
-                return
-            }
             let available = connection.hasSpace
             if !available { queueFull &+= 1 }
             if let entry = mailbox.take(canConsume: available) {
-                publish(entry, to: connection)
+                autoreleasepool { publish(entry, to: connection) }
             }
+            let now = DispatchTime.now().uptimeNanoseconds
             if now - lastReport >= 1_000_000_000 {
                 lastReport = now
                 let hostNow = CMClockGetTime(CMClockGetHostTimeClock())
@@ -463,6 +482,55 @@
         }
     }
 
+    private final class CameraDeviceObserver {
+        private let queue: DispatchQueue
+        private let listener: CMIOObjectPropertyListenerBlock
+        private var address = CMIOObjectPropertyAddress(
+            mSelector: UInt32(kCMIOHardwarePropertyDevices), mScope: UInt32(kCMIOObjectPropertyScopeGlobal),
+            mElement: UInt32(kCMIOObjectPropertyElementMain))
+
+        init(queue: DispatchQueue, changed: @escaping @Sendable () -> Void) {
+            self.queue = queue
+            listener = { _, _ in changed() }
+            _ = CMIOObjectAddPropertyListenerBlock(CMIOObjectID(kCMIOObjectSystemObject), &address, queue, listener)
+        }
+
+        deinit {
+            _ = CMIOObjectRemovePropertyListenerBlock(CMIOObjectID(kCMIOObjectSystemObject), &address, queue, listener)
+        }
+    }
+
+    /// The C callback may already be in flight when an output closes. Its opaque context is
+    /// a registration number, never a pointer to an object whose lifetime it could outlast.
+    private final class SinkNotification: Sendable {
+        private struct Registrations: Sendable {
+            var next = 1
+            var callbacks: [Int: @Sendable () -> Void] = [:]
+        }
+        private static let registrations = OSAllocatedUnfairLock(initialState: Registrations())
+        private let id: Int
+        var context: UnsafeMutableRawPointer? { UnsafeMutableRawPointer(bitPattern: id) }
+
+        init(_ callback: @escaping @Sendable () -> Void) {
+            id = Self.registrations.withLock { state in
+                let id = state.next
+                state.next += 1
+                state.callbacks[id] = callback
+                return id
+            }
+        }
+
+        static func notify(_ context: UnsafeMutableRawPointer?) {
+            let id = Int(bitPattern: context)
+            let callback = registrations.withLock { $0.callbacks[id] }
+            callback?()
+        }
+
+        deinit {
+            Self.registrations.withLock { $0.callbacks[id] = nil }
+        }
+    }
+
     private final class VirtualCameraSink {
         private static func deviceUIDs(_ slot: VirtualCameraSlot) -> Set<String> {
             [slot.legacyDeviceID, slot.deviceUUID.uuidString]
@@ -475,6 +543,7 @@
         private let stream: CMIOStreamID
         private let queue: VirtualCameraSampleQueue
         private var started = true
+        private var notification: SinkNotification?
 
         private init(
             slot: VirtualCameraSlot, device: CMIODeviceID, stream: CMIOStreamID, queue: CMSimpleQueue
@@ -546,7 +615,7 @@
             return nil
         }
 
-        static func connect(slot: VirtualCameraSlot) throws -> VirtualCameraSink {
+        static func connect(slot: VirtualCameraSlot, onSpace: @escaping @Sendable () -> Void) throws -> VirtualCameraSink {
             guard let (device, stream) = find(slot: slot) else { throw VirtualCameraError.unavailable }
             var address = property(kCMIOStreamPropertyOutputBufferQueueSize)
             var count: UInt32 = 1
@@ -562,16 +631,22 @@
                 throw VirtualCameraError.operation("60 fps sink format", configured)
             }
             var bufferQueue: Unmanaged<CMSimpleQueue>?
-            let copied = CMIOStreamCopyBufferQueue(stream, { _, _, _ in }, nil, &bufferQueue)
+            let notification = SinkNotification(onSpace)
+            let copied = CMIOStreamCopyBufferQueue(stream, { _, _, context in
+                SinkNotification.notify(context)
+            }, notification.context, &bufferQueue)
             guard copied == noErr, let bufferQueue else {
                 throw VirtualCameraError.operation("queue connection", copied)
             }
             let queue = bufferQueue.takeRetainedValue()
             let started = CMIODeviceStartStream(device, stream)
             guard started == noErr else {
+                unregister(stream)
                 throw VirtualCameraError.operation("producer start", started)
             }
-            return VirtualCameraSink(slot: slot, device: device, stream: stream, queue: queue)
+            let sink = VirtualCameraSink(slot: slot, device: device, stream: stream, queue: queue)
+            sink.notification = notification
+            return sink
         }
 
         func enqueue(_ sample: CMSampleBuffer) -> Bool {
@@ -582,7 +657,17 @@
         func stop() {
             guard started else { return }
             started = false
+            notification = nil
             _ = CMIODeviceStopStream(device, stream)
+            Self.unregister(stream)
+        }
+
+        deinit { stop() }
+
+        private static func unregister(_ stream: CMIOStreamID) {
+            var queue: Unmanaged<CMSimpleQueue>?
+            _ = CMIOStreamCopyBufferQueue(stream, nil, nil, &queue)
+            queue?.release()
         }
 
         private static func property(_ selector: Int) -> CMIOObjectPropertyAddress {

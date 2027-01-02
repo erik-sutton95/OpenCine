@@ -18,13 +18,15 @@ extension LiveStreamCoordinator {
 
     /// The monitor controls' actions.
     public var monitorActions: LiveStreamMonitorActions {
-        LiveStreamMonitorActions(
+        var actions = LiveStreamMonitorActions(
             start: { [weak self] in self?.start() },
             stop: { [weak self] in self?.stop() },
             restart: { [weak self] in self?.restart() },
             dismissNotice: { [weak self] in self?.dismissNotice() },
             startOnNetwork: { [weak self] in self?.start(network: $0) },
             retryCamera: { [weak self] in self?.retryCamera() })
+        actions.captureStart = { [weak self] in self?.captureStart() ?? { @MainActor _ in } }
+        return actions
     }
 }
 
@@ -113,8 +115,13 @@ extension View {
                     LiveStreamPill(state: pill) { coordinator.stop() }.padding(.top, 4)
                 }
             }
-            .onChange(of: phase) { _, value in
-                guard value == .background, coordinator.isRunning else { return }
+            .onChange(of: phase, initial: true) { _, value in
+                if value == .active { coordinator.sceneDidBecomeActive() }
+                guard value == .background else { return }
+                guard coordinator.isRunning else {
+                    coordinator.sceneDidEnterBackground()
+                    return
+                }
                 // A short task lets the polite goodbye reach the server before suspension.
                 let task = BackgroundTask()
                 task.id = UIApplication.shared.beginBackgroundTask(withName: "live-stream-end") {

@@ -75,6 +75,8 @@ public struct RTMPPublishSession: Sendable {
     private var nextTransaction = 1.0
     private var pendingCommands: [Double: String] = [:]
     private var streamID: UInt32?
+    /// Creation and publish acknowledgement are distinct steps within the public publishing state.
+    var awaitingPublishStart: Bool { state == .publishing && streamID != nil }
 
     private var bytesReceived: UInt32 = 0
     private var lastAcknowledged: UInt32 = 0
@@ -259,7 +261,7 @@ public struct RTMPPublishSession: Sendable {
         case "onStatus":
             guard let info = Self.info(values), let code = info.code else { return }
             if code == "NetStream.Publish.Start" {
-                guard state == .publishing else { return }
+                guard awaitingPublishStart else { return }
                 state = .live
                 output.events.append(.live)
             } else if code == "NetConnection.Connect.Closed" {

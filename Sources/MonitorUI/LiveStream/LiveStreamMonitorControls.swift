@@ -3,6 +3,8 @@ import MonitorPresentation
 import SwiftUI
 
 public struct LiveStreamMonitorActions {
+    /// Capture the exact request when the operator opens the confirmation.
+    package var captureStart: (@MainActor () -> @MainActor (String?) -> Void)?
     public var start: () -> Void
     public var stop: () -> Void
     public var restart: () -> Void
@@ -30,6 +32,7 @@ public struct LiveStreamMonitorActions {
 public struct LiveStreamMonitorControls: View {
     let state: LiveStreamMonitorState
     let actions: LiveStreamMonitorActions
+    @State private var confirmedStart: (@MainActor (String?) -> Void)?
     @State private var confirming: LiveStreamControlState.Tap?
 
     public init(state: LiveStreamMonitorState, actions: LiveStreamMonitorActions) {
@@ -41,6 +44,11 @@ public struct LiveStreamMonitorControls: View {
         VStack(alignment: .trailing, spacing: 6) {
             LiveStreamGoLiveButton(control: state.control,
                 label: LiveStreamDisplayCopy.controlAccessibility(state), hint: LiveStreamDisplayCopy.controlHint(state)) {
+                if state.control.tap == .confirmStart {
+                    confirmedStart = actions.captureStart?() ?? { @MainActor [actions] network in
+                        if let network { actions.startOnNetwork(network) } else { actions.start() }
+                    }
+                }
                 confirming = state.control.tap
             }
             if let status = state.status { LiveStreamStatusLine(status: status, quality: state.quality) }
@@ -56,12 +64,12 @@ public struct LiveStreamMonitorControls: View {
             isPresented: binding(.confirmStart)) {
             if state.networkChoices.count > 1 {
                 ForEach(state.networkChoices) { network in
-                    Button(String(localized: "Go live over \(network.name)", bundle: .module)) { actions.startOnNetwork(network.id) }
+                    Button(String(localized: "Go live over \(network.name)", bundle: .module)) { confirmedStart?(network.id); confirmedStart = nil }
                 }
             } else {
-                Button(MonitorLocalization.text(LiveStreamCopy.startConfirm)) { actions.start() }
+                Button(MonitorLocalization.text(LiveStreamCopy.startConfirm)) { confirmedStart?(nil); confirmedStart = nil }
             }
-            Button(MonitorLocalization.text(LiveStreamCopy.cancel), role: .cancel) {}
+            Button(MonitorLocalization.text(LiveStreamCopy.cancel), role: .cancel) { confirmedStart = nil }
         } message: {
             Text(startMessage)
         }

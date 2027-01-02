@@ -21,13 +21,15 @@ public final class CameraStreamRelay: @unchecked Sendable {
     }
 
     private let receiver: RTMPLocalReceiver
-    private let video: RTMPVideoDecoder
-    private let audio: RTMPAudioDecoder
-    // Touched on the receiver's queue, except `pictureSeen` (under `lock`, VideoToolbox's thread).
-    // The listener fields are read from any thread, so they are under `lock` too.
-    private let lock = NSLock()
-    private var publishing = false
+    private let onVideo: @Sendable (CVPixelBuffer) -> Void
+    private let onAudio: @Sendable (AVAudioPCMBuffer) -> Void
+    private let events: @Sendable (Event) -> Void
+    // Each publication owns fresh decoders. Only the receiver queue admits decoded pictures.
+    private var video: RTMPVideoDecoder?
+    private var audio: RTMPAudioDecoder?
+    private var generation: UUID?
     private var pictureSeen = false
+    private let lock = NSLock()
     private var boundPort: UInt16?
     private var failure: String?
 
@@ -45,19 +47,11 @@ public final class CameraStreamRelay: @unchecked Sendable {
     ) {
         final class Owner: @unchecked Sendable { weak var relay: CameraStreamRelay? }
         let owner = Owner()
-        self.video = RTMPVideoDecoder(
-            onPicture: { picture in
-                guard let relay = owner.relay else { return }
-                let first = relay.lock.withLock { () -> Bool in
-                    defer { relay.pictureSeen = true }
-                    return relay.publishing && !relay.pictureSeen
-                }
-                if first { events(.firstPicture) }
-                video(picture.pixelBuffer)
-            }, onError: { _ in })
-        self.audio = RTMPAudioDecoder(onBuffer: audio)
+        self.onVideo = video
+        self.onAudio = audio
+        self.events = events
         self.receiver = RTMPLocalReceiver(port: port, token: token) { event in
-            owner.relay?.handle(event, events: events)
+            owner.relay?.handle(event)
         }
         owner.relay = self
     }
@@ -66,10 +60,26 @@ public final class CameraStreamRelay: @unchecked Sendable {
 
     public func stop() {
         receiver.stop()
-        receiver.queue.async { [video] in video.invalidate() }
+        receiver.queue.async { [self] in retire(notify: false) }
     }
 
-    private func handle(_ event: RTMPLocalReceiver.Event, events: @Sendable (Event) -> Void) {
+    private func retire(notify: Bool) {
+        let active = lock.withLock { generation != nil }
+        guard active else { return }
+        if notify {
+            video?.flush()
+        }
+        lock.withLock {
+            generation = nil
+            pictureSeen = false
+        }
+        video?.invalidate()
+        video = nil
+        audio = nil
+        if notify { events(.lost) }
+    }
+
+    func handle(_ event: RTMPLocalReceiver.Event) {
         switch event {
         case .listening(let port):
             lock.withLock {
@@ -84,28 +94,35 @@ public final class CameraStreamRelay: @unchecked Sendable {
             }
             events(.listenFailed)
         case .publisherConnected: break
-        case .publisherDisconnected:
-            let was = lock.withLock { () -> Bool in
-                defer {
-                    publishing = false
-                    pictureSeen = false
-                }
-                return publishing
-            }
-            video.reset()
-            if was { events(.lost) }
+        case .publisherDisconnected, .session(.unpublished):
+            retire(notify: true)
         case .session(let session):
             switch session {
             case .publish:
+                retire(notify: true)
+                let id = UUID()
                 lock.withLock {
-                    publishing = true
+                    generation = id
                     pictureSeen = false
                 }
+                video = RTMPVideoDecoder(onPicture: { [weak self] picture in
+                    guard let self else { return }
+                    let admitted: (ok: Bool, first: Bool) = lock.withLock {
+                        guard generation == id else { return (false, false) }
+                        let first = !pictureSeen
+                        pictureSeen = true
+                        return (true, first)
+                    }
+                    guard admitted.ok else { return }
+                    if admitted.first { events(.firstPicture) }
+                    onVideo(picture.pixelBuffer)
+                }, onError: { _ in })
+                audio = RTMPAudioDecoder(onBuffer: onAudio)
                 events(.connected)
-            case .videoConfig(let codec, let record, _): video.configure(codec: codec, record: record)
-            case .videoFrame(let frame): video.decode(frame)
-            case .audioConfig(let config): audio.configure(audioSpecificConfig: config)
-            case .audioFrame(_, let bytes): audio.decode(bytes)
+            case .videoConfig(let codec, let record, _): video?.configure(codec: codec, record: record)
+            case .videoFrame(let frame): video?.decode(frame)
+            case .audioConfig(let config): audio?.configure(audioSpecificConfig: config)
+            case .audioFrame(_, let bytes): audio?.decode(bytes)
             default: break
             }
         }

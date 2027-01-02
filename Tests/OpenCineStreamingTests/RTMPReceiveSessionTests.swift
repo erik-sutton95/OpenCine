@@ -57,6 +57,21 @@ import Testing
         #expect(got.contains(.audioFrame(timestampMs: 21, bytes: [1, 2, 3])))
     }
 
+    @Test(arguments: ["FCUnpublish", "deleteStream", "closeStream"])
+    func unpublishRetiresThePeerWithoutEOF(_ command: String) throws {
+        var publisher = try Self.publisher()
+        var receiver = RTMPReceiveSession(expectedStreamKey: Self.key)
+        #expect(Self.goLive(&publisher, &receiver).live)
+        var writer = RTMPChunkWriter()
+        let end = writer.encode(RTMPMessage(
+            chunkStreamID: 3, typeID: 20, messageStreamID: 1, timestamp: 0,
+            payload: AMF0.encode([.string(command), .number(0), .null, .number(1)])))
+        let media = publisher.send(.audioConfig(audioSpecificConfig: [0x11, 0x90]))
+        #expect(receiver.receive(end + media + end).events == [.unpublished(command)])
+        #expect(receiver.state == .closed)
+        #expect(receiver.receive(media).events.isEmpty)
+    }
+
     @Test func wrongStreamKeyIsRefused() throws {
         var publisher = try Self.publisher(key: "someone-else")
         var receiver = RTMPReceiveSession(expectedStreamKey: Self.key)

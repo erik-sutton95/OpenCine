@@ -53,32 +53,43 @@ public enum VirtualCameraSlotTableError: Error, Equatable, Sendable {
 
 /// The table's file. It is never overwritten with something that could reassign a slot.
 public enum VirtualCameraSlotTableFile {
-    /// A missing file is an empty table. Undecodable content moves to `<name>.corrupt` once, so it
+    /// A missing file is new only if no recovery copy exists. Corrupt content moves to `<name>.corrupt` once, so it
     /// can be recovered, and throws. A newer version throws and leaves the file alone.
     public static func load(from url: URL) throws -> VirtualCameraSlotTable {
+        let aside = url.appendingPathExtension("corrupt")
         let data: Data
         do {
             data = try Data(contentsOf: url)
         } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+            guard !FileManager.default.fileExists(atPath: aside.path) else {
+                throw VirtualCameraSlotTableError.corrupt
+            }
             return VirtualCameraSlotTable()
         }
-        let table: VirtualCameraSlotTable
-        do {
-            table = try JSONDecoder().decode(VirtualCameraSlotTable.self, from: data)
-        } catch {
-            let aside = url.appendingPathExtension("corrupt")
+        let decoder = JSONDecoder()
+        struct Header: Decodable { let version: Int }
+        if let header = try? decoder.decode(Header.self, from: data),
+            header.version != VirtualCameraSlotTable.currentVersion
+        {
+            throw VirtualCameraSlotTableError.unsupportedVersion(header.version)
+        }
+        guard let table = try? decoder.decode(VirtualCameraSlotTable.self, from: data),
+            VirtualCameraSlotTableWire.valid(table)
+        else {
             if !FileManager.default.fileExists(atPath: aside.path) {
                 try? FileManager.default.moveItem(at: url, to: aside)
             }
             throw VirtualCameraSlotTableError.corrupt
         }
-        guard table.version == VirtualCameraSlotTable.currentVersion else {
-            throw VirtualCameraSlotTableError.unsupportedVersion(table.version)
-        }
         return table
     }
 
     public static func save(_ table: VirtualCameraSlotTable, to url: URL) throws {
+        guard VirtualCameraSlotTableWire.valid(table) else { throw VirtualCameraSlotTableError.corrupt }
+        // A writer that missed the failed load cannot silently recreate a quarantined table.
+        if FileManager.default.fileExists(atPath: url.appendingPathExtension("corrupt").path) {
+            _ = try load(from: url)
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(table).write(to: url, options: .atomic)
@@ -109,19 +120,26 @@ public enum VirtualCameraSlotTableWire {
         guard text.utf8.count <= maximumBytes,
             let table = try? JSONDecoder().decode(
                 VirtualCameraSlotTable.self, from: Data(text.utf8)),
-            table.version == VirtualCameraSlotTable.currentVersion
+            valid(table)
         else { return nil }
+        return table
+    }
+
+    fileprivate static func valid(_ table: VirtualCameraSlotTable) -> Bool {
+        guard table.version == VirtualCameraSlotTable.currentVersion,
+            let encoded = try? encode(table), encoded.utf8.count <= maximumBytes
+        else { return false }
         let assignments = table.assignments
         guard Set(assignments.map(\.slot)).count == assignments.count,
             Set(assignments.map(\.moduleID)).count == assignments.count
-        else { return nil }
+        else { return false }
         for assignment in assignments {
             let name = assignment.displayName
-            guard VirtualCameraSlot(number: assignment.slot) != nil, !name.isEmpty,
+            guard VirtualCameraSlot(number: assignment.slot) != nil, !assignment.moduleID.isEmpty, !name.isEmpty,
                 name.count <= maximumNameLength,
                 !name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
-            else { return nil }
+            else { return false }
         }
-        return table
+        return true
     }
 }

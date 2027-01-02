@@ -149,6 +149,28 @@ struct RunHarness {
         #expect(h.run.tick(at: h.now + .seconds(60)).isEmpty)
     }
 
+    @Test(arguments: 0...4)
+    func silentTransportHandshakeConnectCreateOrPublishTimesOut(_ completed: Int) throws {
+        var h = try RunHarness()
+        _ = h.run.start()
+        if completed > 0 {
+            var actions = h.run.connected(at: h.now)
+            for step in 1..<completed {
+                h.at(Double(step * 10))
+                let request = try #require(actions.compactMap { action -> [UInt8]? in
+                    if case .write(let bytes) = action { return bytes }
+                    return nil
+                }.first)
+                actions = h.run.received(try h.server.receive(request), at: h.now)
+            }
+        }
+        let deadline = h.now + .seconds(15)
+        #expect(h.run.tick(at: h.now + .seconds(14)).isEmpty)
+        #expect(h.run.tick(at: deadline) == [.disconnect, .wake(at: deadline + .seconds(1))])
+        #expect(h.run.connected(at: deadline).isEmpty)
+        #expect(h.run.status.phase == .reconnecting(attempt: 1))
+    }
+
     @Test func givesUpAfterTwoMinutes() throws {
         var h = try RunHarness()
         try h.goLive()
@@ -160,10 +182,16 @@ struct RunHarness {
             guard case .wake(let due)? = actions.last else { break }
             wakes.append(due)
             h.now = due
-            #expect(h.run.tick(at: h.now) == [.connect(host: "live.example.com", port: 443)])
+            let next = h.run.tick(at: h.now)
+            if due == .zero + .seconds(220) {
+                #expect(next == [.disconnect])
+                break
+            }
+            #expect(next == [.connect(host: "live.example.com", port: 443)])
         }
         #expect(h.run.status.phase == .ended(.gaveUp))
-        #expect(wakes.allSatisfy { $0 - (.zero + .seconds(100)) <= .seconds(135) })
+        #expect(wakes.last == .zero + .seconds(220))
+        #expect(h.run.tick(at: h.now + .seconds(1)).isEmpty)
         #expect(wakes.count >= 8)
     }
 

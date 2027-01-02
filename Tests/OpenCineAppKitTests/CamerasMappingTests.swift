@@ -15,7 +15,9 @@ import Testing
     func model(_ fake: FakeIntegration, saved: [SavedCamera]) -> CamerasModel {
         let store = SavedCamerasStore(document: Defaults([:]).at("document"))
         store.save(saved)
-        return CamerasModel(integrations: [AppIntegration(fake)], store: store)
+        let model = CamerasModel(integrations: [AppIntegration(fake)], store: store)
+        model.setDiscoveryActive(true)
+        return model
     }
 
     @available(macOS 14, *)

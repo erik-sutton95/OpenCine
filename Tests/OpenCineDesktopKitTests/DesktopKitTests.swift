@@ -65,6 +65,32 @@ import Testing
         }
         let aside = url.appendingPathExtension("corrupt")
         #expect(try String(contentsOf: aside, encoding: .utf8) == "{oops")
+        #expect(throws: VirtualCameraSlotTableError.corrupt) {
+            try VirtualCameraSlotTableFile.load(from: url)
+        }
+    }
+
+    @Test func conflictingAssignmentsRequireRecoveryAcrossLaunches() throws {
+        let url = temporaryFile()
+        var history = VirtualCameraSlotTable()
+        let original = history.assign(moduleID: "z", displayName: "Z")
+        history.assign(moduleID: "a", displayName: "A")
+        let backup = try VirtualCameraSlotTableWire.encode(history)
+        let conflict = backup.replacingOccurrences(of: #""slot":2"#, with: #""slot":1"#)
+        #expect(VirtualCameraSlotTableWire.decode(conflict) == nil)
+        try Data(conflict.utf8).write(to: url)
+        for _ in 1...2 {
+            #expect(throws: VirtualCameraSlotTableError.corrupt) {
+                try VirtualCameraSlotTableFile.load(from: url)
+            }
+        }
+        #expect(throws: VirtualCameraSlotTableError.corrupt) {
+            try VirtualCameraSlotTableFile.save(VirtualCameraSlotTable(), to: url)
+        }
+        try Data(backup.utf8).write(to: url)
+        var restored = try VirtualCameraSlotTableFile.load(from: url)
+        restored.assign(moduleID: "a", displayName: "A")
+        #expect(restored.assign(moduleID: "z", displayName: "Z") == original)
     }
 
     @Test func futureVersionIsRefusedAndUntouched() throws {

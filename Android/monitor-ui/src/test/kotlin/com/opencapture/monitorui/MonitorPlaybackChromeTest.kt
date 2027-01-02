@@ -10,20 +10,26 @@ class MonitorPlaybackChromeTest {
     private val legacySingleSlot = MonitorPlaybackPageSlots({})
     private val legacyPositionalSlots = MonitorPlaybackPageSlots({}, {}, {}, {})
 
-    @Test fun narrowLandscapeKeepsTransportClearOfTrailingOptions() {
-        for (width in listOf(370f, 400f, 500f, 630f, 860f)) {
-            val start = MonitorPlaybackLayout.transportStart(width)
-            val transportEnd = start + MonitorPlaybackLayout.transportWidth
-            val optionsStart = width - MonitorPlaybackLayout.actionsWidth
-            assertTrue("Transport stays on screen at $width", start >= 0f)
-            assertTrue("Transport and options must not overlap at $width",
-                transportEnd + MonitorPlaybackLayout.FOOTER_GAP <= optionsStart)
+    @Test fun landscapePreservesEveryTapTargetIncludingFullscreen() {
+        for (width in listOf(320, 370, 400, 421, 422, 500, 630, 860)) {
+            for (loop in listOf(false, true)) {
+                val actions = listOfNotNull("conform", "mute", "loop".takeIf { loop }, "rotate", "fullscreen")
+                val measured = actions.size * 44 + (actions.size - 1) * 8
+                val layout = playbackFooterPositions(width, 160, measured, 10, portrait = false)
+                assertEquals(width < (if (loop) 422 else 370), layout.stacked)
+                assertTrue(layout.transportX >= 0 && layout.transportX + 160 <= width)
+                if (!layout.stacked) assertTrue(layout.transportX + 170 <= layout.optionsX)
+                actions.forEachIndexed { index, label ->
+                    val left = layout.optionsX + index * 52
+                    assertTrue("$label at $width", left >= 0 && left + 44 <= width)
+                }
+            }
         }
+        assertTrue(playbackFooterPositions(630, 160, 252, 10, portrait = true).stacked)
     }
 
     @Test fun wideLandscapeCentersTransport() {
-        val width = 630f
-        assertEquals(width / 2f,
-            MonitorPlaybackLayout.transportStart(width) + MonitorPlaybackLayout.transportWidth / 2f, 0.01f)
+        assertEquals(350f, MonitorPlaybackLayout.transportStart(860f), 0.01f)
+        assertEquals(350, playbackFooterPositions(860, 160, 252, 10, portrait = false).transportX)
     }
 }

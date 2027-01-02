@@ -42,10 +42,12 @@ case LiveStreamHealth.offline
 case LiveStreamKeyState.absent
 case LiveStreamKeyState.saved
 case LiveStreamKeyState.unavailable
+case LiveStreamPhase.authorizing
 case LiveStreamPhase.connecting
 case LiveStreamPhase.ended(LiveStreamEnd)
 case LiveStreamPhase.idle
 case LiveStreamPhase.live
+case LiveStreamPhase.preparing
 case LiveStreamPhase.reconnecting(Swift.Int)
 case LiveStreamProblem.emptyKey
 case LiveStreamProblem.invalidServer

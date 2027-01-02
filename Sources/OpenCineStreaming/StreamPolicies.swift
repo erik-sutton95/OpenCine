@@ -65,6 +65,7 @@ public struct StreamReconnectPolicy: Sendable {
     private static let maxDelay: Duration = .seconds(15)
 
     private var windowStart: MonotonicInstant?
+    var deadline: MonotonicInstant? { windowStart.map { $0 + Self.window } }
     private var nextDelay = Self.firstDelay
 
     public init(startedAt: MonotonicInstant) {

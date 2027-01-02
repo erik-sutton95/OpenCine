@@ -8,7 +8,7 @@ public struct MonitorPlaybackLayout: Equatable, Sendable {
     public static let actionSize: Double = 44
     public static let actionSpacing: Double = 8
     public static var transportWidth: Double { transportSize * 3 + transportSpacing * 2 }
-    public static var actionsWidth: Double { actionSize * 4 + actionSpacing * 3 }
+    public static var actionsWidth: Double { actionSize * 5 + actionSpacing * 4 }
 
     public let portrait: Bool
     public let contentWidth: Double

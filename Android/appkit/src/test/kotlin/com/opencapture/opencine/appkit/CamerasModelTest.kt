@@ -61,7 +61,7 @@ internal object Values {
     ): CamerasModel {
         val store = SavedCamerasStore(defaults.at("document"))
         store.save(saved)
-        return CamerasModel(integrations.map { AppIntegration(it) }, store, scope, routePolicy)
+        return CamerasModel(integrations.map { AppIntegration(it) }, store, scope, routePolicy).also { it.setDiscoveryActive(true) }
     }
 }
 
@@ -76,6 +76,22 @@ class CamerasModelTest {
         Values.model(listOf(fake, listening), backgroundScope, saved, defaults).also { runCurrent() }
 
     private val CamerasModel.now get() = state.value
+
+    @Test fun discoveryBelongsToTheMountedHost() = runTest {
+        val store = SavedCamerasStore(defaults.at("document"))
+        fun root() = CamerasModel(listOf(AppIntegration(fake)), store, backgroundScope)
+        root()
+        val owner = root()
+        assertTrue(fake.discoveries.isEmpty())
+        owner.setDiscoveryActive(true)
+        owner.setDiscoveryActive(true)
+        runCurrent()
+        assertEquals(listOf(DiscoveryMode.PASSIVE), fake.liveDiscoveries)
+        owner.setDiscoveryActive(false)
+        owner.setDiscoveryActive(false)
+        runCurrent()
+        assertTrue(fake.liveDiscoveries.isEmpty())
+    }
 
     @Test fun aNeutralPromptReachesOneConsumedShellConsent() = runTest {
         val model = model()
@@ -351,10 +367,21 @@ class CamerasModelTest {
         assertEquals(ConnectTarget.Saved(model.now.saved[0], Values.wifi.id), fake.attempts.last().target, "the current record")
         fake.attempts[1].fail(Values.localNetworkDenied)
         runCurrent()
-        model.forgetRoute(Values.wifi.id, "camera-1")
-        model.retryLocalNetworkFailures()
+        model.rename("camera-1", "Another name")
+        model.perform(RecoveryAction.Retry, "camera-1")
         runCurrent()
-        assertEquals(2, fake.attempts.size, "the forgotten route is not dialled")
+        assertEquals(ConnectTarget.Saved(model.now.saved[0], Values.wifi.id), fake.attempts.last().target)
+        fake.attempts[2].fail(Values.localNetworkDenied)
+        runCurrent()
+        model.forgetRoute(Values.wifi.id, "camera-1")
+        assertTrue(model.now.failures.isEmpty())
+        model.retryLocalNetworkFailures()
+        model.perform(RecoveryAction.Retry, "camera-1")
+        runCurrent()
+        assertEquals(3, fake.attempts.size, "the forgotten route is not dialled")
+        model.reloadSaved()
+        assertEquals(listOf(Values.ap), model.now.saved.single().routes)
+        assertEquals("Another name", model.now.saved.single().name)
     }
 
     @Test

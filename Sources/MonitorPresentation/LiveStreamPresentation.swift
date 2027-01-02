@@ -149,14 +149,14 @@ public enum LiveStreamEnd: Hashable, Sendable {
 }
 
 public enum LiveStreamPhase: Hashable, Sendable {
-    case idle, connecting, live
+    case idle, authorizing, preparing, connecting, live
     case reconnecting(attempt: Int)
     case ended(LiveStreamEnd)
 
-    /// Connecting, live or reconnecting: a stream is running and can be stopped.
+    /// Every phase from confirmation through publishing can be stopped.
     public var isRunning: Bool {
         switch self {
-        case .connecting, .live, .reconnecting: true
+        case .authorizing, .preparing, .connecting, .live, .reconnecting: true
         case .idle, .ended: false
         }
     }
@@ -316,6 +316,10 @@ public struct LiveStreamControlState: Hashable, Sendable {
                 tone = .unavailable
             }
             return
+        case .authorizing, .preparing:
+            title = phase == .authorizing ? "Waiting for microphone" : "Preparing stream"
+            accessibilityLabel = title
+            tone = .warning
         case .connecting:
             title = "Connecting"
             accessibilityLabel = "Connecting to \(serviceName)"
@@ -391,6 +395,7 @@ public struct LiveStreamPillState: Hashable, Sendable {
         accessibilityLabel = switch phase {
         case .live: "Live on \(serviceName) for \(LiveStreamCopy.spokenElapsed(elapsedSeconds))"
         case .reconnecting(let attempt): "Reconnecting to \(serviceName), attempt \(attempt)"
+        case .authorizing, .preparing: control.accessibilityLabel
         case .connecting, .idle, .ended: "Connecting to \(serviceName)"
         }
     }

@@ -115,6 +115,7 @@ class RelayHostSessionPeer: Sendable
 class RelayHostSourcePipeline<Codec, Input, Output, Context where Codec : RelayWireCodec, Input : Swift.Sendable, Output : Swift.Sendable, Context : Swift.Sendable>: Sendable
 class RelayLatestPreviewPump<Value where Value : Swift.Sendable>: Sendable
 class RelayStatePoller<State where State : Swift.Sendable>: Sendable
+class RelayWatchCallbackWindow: Sendable
 class RelayWatchPhoneOwner<Codec, Preview where Codec : RelayWatchCodec, Preview : Swift.Sendable>: Sendable
 class RelayWatchReceiverOwner<Codec where Codec : RelayWatchCodec>: Sendable
 enum RelayBroadcastStages.Lane: Equatable, Hashable, Sendable
@@ -269,6 +270,9 @@ func RelayStatePoller.begin(source: Foundation.UUID, read: () -> State?, receive
 func RelayStatePoller.stop()<State where State : Swift.Sendable> -> ()
 func RelayStreamBuffer.append(_: Foundation.Data) throws -> [RelayStreamFraming.Decoded]
 func RelayStreamBuffer.reset() -> ()
+func RelayWatchCallbackWindow.enqueueLink(_: () -> Swift.Void) -> ()
+func RelayWatchCallbackWindow.publish(_: Foundation.UUID?) -> ()
+func RelayWatchCallbackWindow.read() -> Foundation.UUID?
 func RelayWatchCodec.action(_: Self.Command) -> RelayWatchAction
 func RelayWatchCodec.command(_: RelayWatchAction) -> Self.Command
 func RelayWatchCodec.error(_: Self.Result) -> Swift.String?
@@ -398,6 +402,7 @@ init RelayStreamFraming.Decoded(kind: Swift.UInt8, payload: Foundation.Data, con
 init RelayVideoDescription(codec: Swift.Int, isKeyframe: Swift.Bool, parameterSets: [Foundation.Data]?)
 init RelayViewerLookChoice(storedValue: Swift.String?)
 init RelayViewerLookDecision(source: RelayViewerLookSource, hostLookUnavailable: Swift.Bool)
+init RelayWatchCallbackWindow(_: Foundation.UUID)
 init RelayWatchFrameSequence()
 init RelayWatchFreshness(maximumAgeSeconds: Foundation.TimeInterval)
 init RelayWatchPendingCommand(peer: Swift.String, request: Swift.UInt64, source: Foundation.UUID)
