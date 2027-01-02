@@ -104,13 +104,15 @@
             host: String,
             port: UInt16 = UInt16(ptpIPPort),
             guid: Data,
-            friendlyName: String
+            friendlyName: String,
+            openStream: (@Sendable () throws -> Int32)? = nil,
+            now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
         ) async throws -> PTPIPTransport {
-            let command = PTPIPSocket(host: host, port: port, label: "command")
+            let command = PTPIPSocket(host: host, port: port, label: "command", now: now)
             var event: PTPIPSocket?
             do {
                 do {
-                    try await command.start()
+                    try await command.start(openStream: openStream)
                 } catch {
                     throw NikonBodyWake.DialFailure(
                         underlying: error,
@@ -138,7 +140,7 @@
 
                 let eventSocket = PTPIPSocket(host: host, port: port, label: "event")
                 event = eventSocket
-                try await eventSocket.start()
+                try await eventSocket.start(openStream: openStream)
                 try await eventSocket.send(
                     PTPIPPacket(
                         type: .initEventRequest,
@@ -372,49 +374,9 @@
             try Task.checkCancellation()
             try admission?.requireCurrent()
 
-            // Whole-transaction deadline. The send/read calls below block in non-cancellable syscalls
-            // on the socket queue, so task cancellation can't interrupt them. On breach we close the
-            // command socket instead: `closeDescriptor()` does shutdown(SHUT_RDWR), which wakes the
-            // blocked poll and sets the descriptor to -1; the transaction unwinds, the gate frees, and
-            // the next read fails fast rather than reading a desynchronized stream; the session then
-            // reconnects. Live-view fetches pass a finite deadline too: the LiveViewWatchdog only
-            // evaluates BETWEEN completed frames, so an unbounded fetch that never returns would hold
-            // the gate forever and deaden every other command.
-            //
-            // The bound is IDLE time, not elapsed time. On a narrow or congested link; 2.4 GHz with a
-            // neighbour's network on the same channel is the everyday case; one 100 KB frame can
-            // legitimately take several seconds while bytes arrive the whole way. An elapsed-time
-            // bound reads that as death and closes a perfectly live session, which is how ordinary
-            // interference became a dropped connection. A transfer still being DELIVERED is not
-            // stalled, however slow; one that has gone silent for the limit is.
-            //
-            // The absolute ceiling exists because "still trickling" is not the same as "will finish":
-            // a body dribbling a byte a second would otherwise hold the gate forever.
-            command.markReceiveActivity()
-            let deadlineTask: Task<Void, Never>? = deadline.map { limit in
-                Task { [command] in
-                    let startedAt = CFAbsoluteTimeGetCurrent()
-                    let limitSeconds =
-                        Double(limit.components.seconds)
-                        + Double(limit.components.attoseconds) / 1e18
-                    let ceilingSeconds = limitSeconds * Self.idleDeadlineCeilingMultiple
-                    while !Task.isCancelled {
-                        try? await Task.sleep(for: .milliseconds(250))
-                        if Task.isCancelled { return }
-                        let idle = command.secondsSinceLastReceive ?? 0
-                        let elapsed = CFAbsoluteTimeGetCurrent() - startedAt
-                        if idle >= limitSeconds || elapsed >= ceilingSeconds {
-                            command.close()
-                            return
-                        }
-                    }
-                }
-            }
-            defer { deadlineTask?.cancel() }
-
             let transactionID = explicitTransactionID ?? nextTransactionID
             if explicitTransactionID == nil {
-                nextTransactionID += 1
+                nextTransactionID = nextTransactionID == .max ? 1 : nextTransactionID + 1
             }
 
             let request = PTPOperationRequest(
@@ -423,61 +385,19 @@
                 transactionID: transactionID,
                 parameters: parameters
             )
-            // From here the transaction owns the command channel until its response, whatever
-            // happens to the caller's task. Cancelling a caller used to shut the shared command
-            // socket down mid-transaction, which ended the whole camera session: leaving the
-            // player while its clip stream read a chunk cost the connection, and the Share that
-            // followed failed (owner report 2026-10-29). Stopping early instead would leave this
-            // response on the wire for the next transaction to read. The deadline above and the
-            // socket's own poll timeout still bound a camera that stops answering; the caller
-            // sees its cancellation after the transaction completes.
-            try await command.send(
-                PTPIPPacket(type: .operationRequest, payload: Data(request.payloadBytes)),
-                admission: admission, interruptible: false
-            )
-            if let dataOut {
-                try await command.send(
-                    PTPIPPacket(
-                        type: .startData,
-                        payload: Data(
-                            PTPDataPayloads.startData(
-                                transactionID: transactionID,
-                                totalLength: UInt64(dataOut.count)
-                            ))
-                    ),
-                    interruptible: false
-                )
-                try await command.send(
-                    PTPIPPacket(
-                        type: .endData,
-                        payload: Data(
-                            PTPDataPayloads.endData(transactionID: transactionID, data: dataOut))
-                    ),
-                    interruptible: false
-                )
-            }
-
-            var packets: [PTPIPPacket] = []
-            while true {
-                let packet = try await command.readPacket(interruptible: false)
-                packets.append(packet)
-                if packet.type == .operationResponse {
-                    return try PTPIPTransactionCollector().collect(from: packets)
-                }
-                // A desynced (or hostile) stream that never sends operationResponse must not grow
-                // `packets` and hold the gate forever. Each data packet is already bounded to 128 MiB
-                // by the framing layer; a real transaction is a handful of packets.
-                guard packets.count <= Self.maxTransactionPackets else {
-                    throw NativeCameraSessionError.connectionFailed(
-                        "PTP-IP transaction exceeded \(Self.maxTransactionPackets) packets without a response. Stream desynchronized."
-                    )
-                }
+            do {
+                return try await command.transact(
+                    request: request, dataOut: dataOut, deadline: deadline, admission: admission)
+            } catch NativeCameraSessionError.commandAuthorityExpired {
+                // Refused at the queue boundary, before any request bytes.
+                throw NativeCameraSessionError.commandAuthorityExpired
+            } catch {
+                // Even a partial send can leave a late response. Invalidate before releasing
+                // the gate, including when a best-effort caller absorbs this error.
+                close()
+                throw error
             }
         }
-
-        /// Hard cap on packets collected per transaction. Real Nikon transactions are ≤4 packets
-        /// (startData + data + endData + response); generous headroom for chunked data phases.
-        private static let maxTransactionPackets = 512
 
         public func nextEvent() async throws -> PTPEvent {
             // Skip any non-event packet the camera pushes on this channel; socket errors (including
@@ -489,7 +409,14 @@
                     // dead initiator and closes the whole session; operator-visible as an
                     // "event channel ended" drop. This packet was silently swallowed until now.
                     // [verify-on-HW: the ZR probing cadence and whether answering ends the drops]
-                    try await event.send(PTPIPPacket(type: .probeResponse, payload: packet.payload))
+                    do {
+                        try await event.send(
+                            PTPIPPacket(type: .probeResponse, payload: packet.payload))
+                    } catch NativeCameraSessionError.timeout {
+                        // A partial reply cannot be retried like an idle read.
+                        throw NativeCameraSessionError.connectionFailed(
+                            "PTP-IP probe response timed out.")
+                    }
                     Self.connectionLog?("event-channel liveness probe answered")
                     continue
                 }
@@ -504,9 +431,7 @@
             event.close()
         }
 
-        /// Fails any blocked command or event I/O now without freeing the descriptors (see
-        /// `PTPIPSocket.interrupt()`), for an establishment its owner abandoned. Closing instead
-        /// does not wake a read already blocked in `poll`; the owner still closes afterwards.
+        /// Immediately interrupts establishment. Teardown closes the sockets on their queues.
         func interrupt() {
             command.interrupt()
             event.interrupt()
@@ -588,17 +513,22 @@
     // SAFETY: `@unchecked Sendable`; all socket access is serialized on the private
     // `queue` (`DispatchQueue`).
     final class PTPIPSocket: @unchecked Sendable {
-        init(host: String, port: UInt16, label: String, timeoutMilliseconds: UInt64 = 10_000) {
+        init(
+            host: String, port: UInt16, label: String, timeoutMilliseconds: UInt64 = 10_000,
+            now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
+        ) {
             self.host = host
             self.port = port
             self.label = label
             self.timeoutMilliseconds = timeoutMilliseconds
+            self.now = now
         }
 
         private let host: String
         private let port: UInt16
         private let label: String
         private let timeoutMilliseconds: UInt64
+        private let now: @Sendable () -> ContinuousClock.Instant
         private let queue = DispatchQueue(label: "camera.ptpip.socket")
         private let descriptorLock = NSLock()
         private var descriptor: Int32 = -1
@@ -607,28 +537,26 @@
         /// attempt can never proceed to a live init on a channel nobody owns.
         private var interruptRequested = false
         private var readBuffer = PTPIPReadBuffer()
-        /// When this socket last took delivery of any bytes, in `CFAbsoluteTimeGetCurrent` terms.
-        ///
-        /// The transaction deadline reads it to tell a SLOW transfer from a STOPPED one. Its own lock,
-        /// not `descriptorLock`: it is written on the socket queue for every recv and read from the
-        /// deadline task, and it must never contend with descriptor teardown.
-        private let receiveClockLock = NSLock()
-        private var lastReceiveAt: TimeInterval = 0
+        /// Only accessed on the socket queue. No timer can fire after its transaction returns.
+        private struct TransactionDeadline {
+            let idle: Duration
+            let ceiling: ContinuousClock.Instant
+            var lastReceive: ContinuousClock.Instant
 
-        /// Seconds since this socket last received anything, or `nil` if it never has.
-        var secondsSinceLastReceive: TimeInterval? {
-            receiveClockLock.lock()
-            defer { receiveClockLock.unlock() }
-            guard lastReceiveAt > 0 else { return nil }
-            return CFAbsoluteTimeGetCurrent() - lastReceiveAt
+            init(_ limit: Duration, start: ContinuousClock.Instant) {
+                idle = limit
+                lastReceive = start
+                ceiling = start + limit * PTPIPTransport.idleDeadlineCeilingMultiple
+            }
+
+            var expires: ContinuousClock.Instant { min(ceiling, lastReceive + idle) }
         }
+        private var transactionDeadline: TransactionDeadline?
 
-        /// Starts the idle clock without a delivery, so a transfer that has not yet produced its first
-        /// byte is measured from when it was ASKED for rather than from an unrelated earlier read.
-        func markReceiveActivity() {
-            receiveClockLock.lock()
-            lastReceiveAt = CFAbsoluteTimeGetCurrent()
-            receiveClockLock.unlock()
+        private func checkTransactionDeadline() throws {
+            if let transactionDeadline, now() >= transactionDeadline.expires {
+                throw NativeCameraSessionError.timeout("PTP-IP transaction")
+            }
         }
 
         /// Reused `recv` scratch (serial-queue-owned); see `receiveOnQueue` for why.
@@ -641,43 +569,76 @@
         /// should; the wrapped message is what a person reads.
         fileprivate private(set) var lastErrno: Int32 = 0
 
-        func start() async throws {
-            try await performOnQueue { try self.connectOnQueue() }
-        }
-
-        public func close() {
-            closeDescriptor()
-        }
-
-        /// Unblocks any in-flight poll/recv/connect NOW, without freeing the descriptor: shutdown
-        /// makes the fd poll readable-at-EOF, so the serial-queue call returns and throws through
-        /// its own error path, which closes. Closing here instead would race descriptor reuse with
-        /// the blocked call (audit M1); shutdown cannot. This is what makes an ABANDONED
-        /// establishment attempt tear down immediately instead of holding a half-open init channel
-        /// at a one-initiator body while the next attempt opens a second one (audit H4; the
-        /// two-command-channels wedge behind the two-device handoff brick).
-        func interrupt() {
-            descriptorLock.lock()
-            interruptRequested = true
-            let live = descriptor
-            descriptorLock.unlock()
-            if live >= 0 {
-                Darwin.shutdown(live, SHUT_RDWR)
+        func start(openStream: (@Sendable () throws -> Int32)? = nil) async throws {
+            try await performOnQueue {
+                if let openStream {
+                    try self.storeDescriptor(openStream())
+                } else {
+                    try self.connectOnQueue()
+                }
             }
         }
 
-        /// `interruptible: false` is for a started command transaction: its caller's
-        /// cancellation must neither cut the shared socket nor leave a reply unread.
-        func send(
-            _ packet: PTPIPPacket, admission: NikonCommandAdmission? = nil,
-            interruptible: Bool = true
-        ) async throws {
-            try await send(
-                Data(packet.serializedBytes), admission: admission, interruptible: interruptible)
+        func close() {
+            interrupt()
+            queue.async { self.closeDescriptor() }
         }
 
-        func readPacket(interruptible: Bool = true) async throws -> PTPIPPacket {
-            let header = try await readExact(byteCount: 8, interruptible: interruptible)
+        /// Keep the lock across shutdown so the queue cannot release and recycle this fd
+        /// between loading it and interrupting it. Only the queue performs the final close.
+        func interrupt() {
+            descriptorLock.withLock {
+                interruptRequested = true
+                if descriptor >= 0 { Darwin.shutdown(descriptor, SHUT_RDWR) }
+            }
+        }
+
+        /// One queue job owns the transaction, including its monotonic idle clock and ceiling.
+        /// Cancellation of a caller cannot strand a reply. Explicit teardown uses shutdown
+        /// to wake poll, while the queue retains the descriptor until the job has unwound.
+        func transact(
+            request: PTPOperationRequest, dataOut: Data?, deadline: Duration?,
+            admission: NikonCommandAdmission?
+        ) async throws -> PTPIPTransactionResult {
+            try await performOnQueue(interruptible: false) {
+                let packet = PTPIPPacket(
+                    type: .operationRequest, payload: Data(request.payloadBytes))
+                let bytes = Data(packet.serializedBytes)
+                try admission?.requireCurrent()
+                self.transactionDeadline = deadline.map {
+                    TransactionDeadline($0, start: self.now())
+                }
+                defer { self.transactionDeadline = nil }
+                try self.sendOnQueue(bytes)
+                if let dataOut {
+                    let start = PTPDataPayloads.startData(
+                        transactionID: request.transactionID, totalLength: UInt64(dataOut.count))
+                    let end = PTPDataPayloads.endData(
+                        transactionID: request.transactionID, data: dataOut)
+                    try self.sendOnQueue(
+                        Data(PTPIPPacket(type: .startData, payload: Data(start)).serializedBytes))
+                    try self.sendOnQueue(
+                        Data(PTPIPPacket(type: .endData, payload: Data(end)).serializedBytes))
+                }
+                var collector = PTPIPTransactionCollector(request: request)
+                while true {
+                    let packet = try self.readPacketOnQueue()
+                    try self.checkTransactionDeadline()
+                    if let result = try collector.consume(packet) { return result }
+                }
+            }
+        }
+
+        func send(_ packet: PTPIPPacket) async throws {
+            try await performOnQueue { try self.sendOnQueue(Data(packet.serializedBytes)) }
+        }
+
+        func readPacket() async throws -> PTPIPPacket {
+            try await performOnQueue { try self.readPacketOnQueue() }
+        }
+
+        private func readPacketOnQueue() throws -> PTPIPPacket {
+            let header = try readExact(byteCount: 8)
             let headerBytes = Array(header)
             let length = ByteCoding.readUInt32LE(headerBytes, at: 0)
             guard length >= 8 && length <= 128 * 1024 * 1024 else {
@@ -692,10 +653,13 @@
                 throw NativeCameraSessionError.invalidPacketLength(length)
             }
             let payloadLength = Int(length) - 8
-            let payload =
-                payloadLength > 0
-                ? try await readExact(byteCount: payloadLength, interruptible: interruptible)
-                : Data()
+            let payload: Data
+            do {
+                payload = payloadLength > 0 ? try readExact(byteCount: payloadLength) : Data()
+            } catch NativeCameraSessionError.timeout where transactionDeadline == nil {
+                // Only an idle event channel can resume at the next header after a timeout.
+                throw NativeCameraSessionError.connectionFailed("Incomplete PTP-IP packet.")
+            }
             // Build the packet directly from the parsed header + payload Data. The old
             // serialize-then-reparse roundtrip (`headerBytes + Array(payload)` →
             // `init(serializedBytes:)` → `Data(bytes[8..<length])`) copied the whole JPEG-sized
@@ -705,31 +669,14 @@
             return PTPIPPacket(type: type, payload: payload)
         }
 
-        private func send(
-            _ data: Data, admission: NikonCommandAdmission?, interruptible: Bool
-        ) async throws {
-            try await performOnQueue(interruptible: interruptible) {
-                if let admission {
-                    try admission.perform { try self.sendOnQueue(data) }
-                } else {
-                    try self.sendOnQueue(data)
-                }
+        private func readExact(byteCount: Int) throws -> Data {
+            while readBuffer.availableCount < byteCount {
+                let remaining = byteCount - readBuffer.availableCount
+                let chunk = try receiveOnQueue(maximumLength: min(max(remaining, 4096), 256 * 1024))
+                readBuffer.append(chunk)
             }
-        }
-
-        private func readExact(byteCount: Int, interruptible: Bool) async throws -> Data {
-            try await performOnQueue(interruptible: interruptible) {
-                while self.readBuffer.availableCount < byteCount {
-                    // Cap each recv so an oversized/malformed packet length can't drive one huge
-                    // transient allocation; the loop still reads the full `byteCount` across chunks.
-                    let remaining = byteCount - self.readBuffer.availableCount
-                    let chunk = try self.receiveOnQueue(
-                        maximumLength: min(max(remaining, 4096), 256 * 1024))
-                    self.readBuffer.append(chunk)
-                }
-                // SAFETY: the loop guarantees availableCount >= byteCount, so `take` cannot return nil.
-                return self.readBuffer.take(byteCount)!
-            }
+            // The loop guarantees the complete range is available.
+            return readBuffer.take(byteCount)!
         }
 
         private func performOnQueue<T>(
@@ -777,7 +724,7 @@
             guard newDescriptor >= 0 else {
                 throw socketError(errno, context: "\(label) socket")
             }
-            storeDescriptor(newDescriptor)
+            try storeDescriptor(newDescriptor)
 
             var noDelay: Int32 = 1
             setsockopt(
@@ -925,7 +872,8 @@
                 if received > 0 {
                     // Every delivery restarts the idle clock: this is what lets the transaction
                     // deadline distinguish a link that is slow from one that has stopped.
-                    markReceiveActivity()
+                    try checkTransactionDeadline()
+                    transactionDeadline?.lastReceive = now()
                     return receiveScratch.withUnsafeBytes { rawBuffer in
                         Data(bytes: rawBuffer.baseAddress!, count: received)
                     }
@@ -946,18 +894,20 @@
             // signal storm the old recursion grew the stack without bound. The bound is CUMULATIVE
             // across retries; each re-poll used to get the full timeout again, so a stream of
             // spurious wakeups could stretch one "10 s" wait indefinitely (audit finding #13).
-            let deadline = DispatchTime.now().advanced(
-                by: .milliseconds(Int(min(timeoutMilliseconds, 30_000))))
+            let pollLimit = now() + .milliseconds(min(timeoutMilliseconds, 30_000))
+            let deadline = min(pollLimit, transactionDeadline?.expires ?? pollLimit)
             while true {
+                let remaining = deadline - now()
+                guard remaining > .zero else { throw NativeCameraSessionError.timeout(label) }
+                let parts = remaining.components
                 let remainingMilliseconds =
-                    (deadline.uptimeNanoseconds &- DispatchTime.now().uptimeNanoseconds) / 1_000_000
-                guard DispatchTime.now() < deadline, remainingMilliseconds > 0 else {
-                    throw NativeCameraSessionError.timeout(label)
-                }
+                    parts.seconds * 1000
+                    + (parts.attoseconds + 999_999_999_999_999) / 1_000_000_000_000_000
                 var pollDescriptor = pollfd(fd: descriptor, events: events, revents: 0)
                 let result = Darwin.poll(&pollDescriptor, 1, Int32(remainingMilliseconds))
                 if result > 0 {
                     if (pollDescriptor.revents & events) != 0 {
+                        try checkTransactionDeadline()
                         return
                     }
                     if (pollDescriptor.revents & Int16(POLLHUP | POLLERR | POLLNVAL)) != 0 {
@@ -991,27 +941,27 @@
             }
         }
 
-        private func storeDescriptor(_ descriptor: Int32) {
-            descriptorLock.lock()
-            self.descriptor = descriptor
-            let alreadyInterrupted = interruptRequested
-            descriptorLock.unlock()
-            // Cancellation raced descriptor creation: kill the fresh socket immediately, exactly as
-            // if it had existed when `interrupt()` ran. The latch is terminal per socket; a
-            // cancelled attempt stays cancelled.
-            if alreadyInterrupted {
-                Darwin.shutdown(descriptor, SHUT_RDWR)
+        private func storeDescriptor(_ newDescriptor: Int32) throws {
+            try descriptorLock.withLock {
+                guard !interruptRequested else {
+                    Darwin.close(newDescriptor)
+                    throw NativeCameraSessionError.connectionClosed
+                }
+                descriptor = newDescriptor
             }
         }
 
         private func currentDescriptor() throws -> Int32 {
             descriptorLock.lock()
             defer { descriptorLock.unlock() }
-            guard descriptor >= 0 else { throw NativeCameraSessionError.connectionClosed }
+            guard !interruptRequested, descriptor >= 0 else {
+                throw NativeCameraSessionError.connectionClosed
+            }
             return descriptor
         }
 
         private func closeDescriptor() {
+            dispatchPrecondition(condition: .onQueue(queue))
             descriptorLock.lock()
             let descriptorToClose = descriptor
             descriptor = -1

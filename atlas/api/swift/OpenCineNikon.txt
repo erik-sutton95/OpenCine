@@ -19,6 +19,9 @@ case CameraConnectionPhase.readyToJoin
 case CameraConnectionStrategy.firstTimePairing
 case CameraConnectionStrategy.restoreCameraProfileBeforePairing
 case CameraConnectionStrategy.savedProfile
+case CameraConnectionTimeout.Attempt.newConnection
+case CameraConnectionTimeout.Attempt.preFrameReconnect
+case CameraConnectionTimeout.Attempt.sessionRecovery
 case CameraPath.Kind.cameraAccessPoint
 case CameraPath.Kind.hdmiCapture
 case CameraPath.Kind.infrastructure
@@ -784,6 +787,7 @@ enum CameraClockSync.Decision: Equatable, Sendable
 enum CameraConnectionPhase: Equatable, Hashable, Sendable
 enum CameraConnectionStrategy: Equatable, Hashable, Sendable
 enum CameraConnectionTimeout
+enum CameraConnectionTimeout.Attempt: Equatable, Hashable, Sendable
 enum CameraDiscovery
 enum CameraDisplayNamePolicy
 enum CameraMonitorPollPolicy
@@ -1365,6 +1369,7 @@ func PTPDeviceInfo.supports(_: PTPOperationCode) -> Swift.Bool
 func PTPIPReadBuffer.append(_: Foundation.Data) -> ()
 func PTPIPReadBuffer.take(_: Swift.Int) -> Foundation.Data?
 func PTPIPTransactionCollector.collect(from: [PTPIPPacket]) throws -> PTPIPTransactionResult
+func PTPIPTransactionCollector.consume(_: PTPIPPacket) throws -> PTPIPTransactionResult?
 func PTPIPTransport.close() -> ()
 func PTPIPTransport.executeTransaction(operationCode: PTPOperationCode, transactionID: Swift.UInt32?, parameters: [Swift.UInt32], dataPhase: PTPDataPhase, dataOut: Foundation.Data?, deadline: Swift.Duration?) async throws -> PTPIPTransactionResult
 func PTPIPTransport.executeTransaction(operationCode: PTPOperationCode, transactionID: Swift.UInt32?, parameters: [Swift.UInt32], dataPhase: PTPDataPhase, dataOut: Foundation.Data?, deadline: Swift.Duration?, admission: NikonCommandAdmission) async throws -> PTPIPTransactionResult
@@ -1421,6 +1426,7 @@ func USBCameraTransport.executeTransaction(operationCode: PTPOperationCode, tran
 func USBCameraTransport.executeTransaction(operationCode: PTPOperationCode, transactionID: Swift.UInt32?, parameters: [Swift.UInt32], dataPhase: PTPDataPhase, dataOut: Foundation.Data?, deadline: Swift.Duration?, admission: NikonCommandAdmission) async throws -> PTPIPTransactionResult
 func USBCameraTransport.nextEvent() async throws -> PTPEvent
 func USBCameraTransport.open(timeout: Swift.Duration, recycleFirst: Swift.Bool) async throws -> ()
+func USBCameraTransport.open(until: _Concurrency.ContinuousClock.Instant, recycleFirst: Swift.Bool) async throws -> ()
 func ZCameraOperationPolicy.resolvingUnknown(cameraName: Swift.String?) -> ZCameraOperationPolicy
 func ZCameraOperationPolicy.supports(_: PTPOperationCode) -> Swift.Bool
 init BurstFrame(id: Swift.String, storageID: Swift.UInt32?, handle: Swift.UInt32?, captureDate: Swift.String, stem: Swift.String, isRaw: Swift.Bool, formatKey: Swift.String)
@@ -1584,6 +1590,7 @@ init PTPIPSavedCameraPresentation(customName: Swift.String?, borderColor: Swift.
 init PTPIPSavedCameraRecord(host: Swift.String, displayName: Swift.String, transport: Swift.String, lastSeenAt: Foundation.Date?, presentation: PTPIPSavedCameraPresentation?, pairedViaCameraAccessPoint: Swift.Bool?, serialNumber: Swift.String?, path: CameraPath?, streamPreset: LiveViewStreamPreset?, qualityBias: LiveViewQualityBias?, setupName: Swift.String?)
 init PTPIPSessionScript(requestPairing: Swift.Bool)
 init PTPIPTransactionCollector()
+init PTPIPTransactionCollector(request: PTPOperationRequest)
 init PTPIPTransactionResult(operationResponse: PTPOperationResponse, data: Foundation.Data)
 init PTPLevelAngles(roll: Swift.Double, pitch: Swift.Double, yaw: Swift.Double, hasPitch: Swift.Bool, hasYaw: Swift.Bool)
 init PTPLiveViewAFBox(centerX: Swift.Int, centerY: Swift.Int, width: Swift.Int, height: Swift.Int)
@@ -3037,6 +3044,8 @@ var CameraAnnouncedPropertyQueue.isEmpty: Swift.Bool
 var CameraAnnouncedPropertyQueue.pending: [PTPPropertyCode]
 var CameraAnnouncedPropertyQueue.pollStride: Swift.Int
 var CameraCaptureSelector.rawValueUInt8: Swift.UInt8
+var CameraConnectionTimeout.Attempt.preservesMonitorSurface: Swift.Bool
+var CameraConnectionTimeout.Attempt.usesPhaseWatchdog: Swift.Bool
 var CameraDisplayState.availableApertures: [Swift.String]
 var CameraPath.accessPointSSID: Swift.String?
 var CameraPath.displayLabel: Swift.String

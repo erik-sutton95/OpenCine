@@ -18,6 +18,8 @@
         private init(
             host: String,
             transport: any CameraTransport,
+            events: NikonEventReader,
+            usbHandshake: USBEstablishmentDeadline? = nil,
             cameraName: String?,
             establishmentSummary: String,
             identity: NativeCameraIdentity,
@@ -30,6 +32,8 @@
             self.host = host
             self.connectTrace = connectTrace
             self.transport = transport
+            self.events = events
+            self.usbHandshake = usbHandshake
             self.cameraName = cameraName
             self.establishmentSummary = establishmentSummary
             self.identity = identity
@@ -73,6 +77,8 @@
         }
 
         private let transport: any CameraTransport
+        private let events: NikonEventReader
+        private let usbHandshake: USBEstablishmentDeadline?
         /// The establishment's connect-trace sink, kept for the live-view entry line. Lines are
         /// sanitized `ConnectAttemptDiagnostic` tokens.
         private let connectTrace: (@Sendable (String) -> Void)?
@@ -174,9 +180,13 @@
             onEstablishmentDiagnostic: (@Sendable (String) -> Void)? = nil,
             onLiveViewObject: @escaping @Sendable (Data) -> Void = { _ in }
         ) async throws -> NativeCameraSession {
+            let usb = transport as? any USBEstablishingTransport
             let session = NativeCameraSession(
                 host: host,
                 transport: transport,
+                events: NikonEventReader { try await transport.nextEvent() },
+                usbHandshake: transport.kind == .usb
+                    ? usb?.establishmentDeadline ?? USBEstablishmentDeadline() : nil,
                 cameraName: cameraName,
                 establishmentSummary: "",
                 identity: NativeCameraIdentity(
@@ -192,18 +202,24 @@
             )
             do {
                 return try await withTaskCancellationHandler {
-                    try await session.openAndIdentify(
+                    let established = try await session.openAndIdentify(
                         requestPairing: requestPairing,
                         onPairingChallenge: onPairingChallenge,
                         onStage: { onEstablishmentDiagnostic?("stage:\($0)") },
                         onConnectTrace: Self.connectTraceSink(onEstablishmentDiagnostic)
                     )
+                    try Task.checkCancellation()
+                    _ = try session.usbHandshake?.remaining()
+                    usb?.didEstablish()
+                    return established
                 } onCancel: {
                     // A started PTP-IP transaction outlives its caller's cancellation, so an
                     // abandoned Wi-Fi establishment lets go of the body here, at once: a retry must
                     // never open a second command channel to a one-initiator body while this one
-                    // still waits on its OpenSession reply (audit H4). USB keeps ICC's own lifetime.
+                    // still waits on its OpenSession reply (audit H4). The ICC owner keeps
+                    // any submitted native command reserved after the Swift waiter retires.
                     (transport as? PTPIPTransport)?.interrupt()
+                    usb?.close()
                 }
             } catch {
                 if !session.establishmentSummary.isEmpty {
@@ -278,6 +294,7 @@
         public func close() {
             focusRackRuns.requestStopCurrent()
             commandOwner?.retire()
+            events.close()
             transport.close()
         }
 
@@ -308,17 +325,13 @@
             if transport.kind != .usb {
                 _ = try? await transact(operationCode: .closeSession, deadline: .seconds(2))
             }
+            events.close()
             transport.close()
         }
 
-        /// Reads the next event pushed on the camera's event channel. The session owner drains this in
-        /// a loop: the ZR pushes async events (record start/stop `0xC10A`/`0xC108`, DevicePropChanged
-        /// `0x4006`, store-full `0x400A`, …) and an undrained channel backs up the camera's send buffer
-        /// - deep into a long take that can stall or drop the whole session. A routine idle gap
-        /// surfaces as benign `.timeout` (the channel is sparse); a hard failure throws and ends the
-        /// drain so the session can reconnect.
+        /// One cancellable subscription to the session's continuously serviced event channel.
         public func nextEvent() async throws -> PTPEvent {
-            try await transport.nextEvent()
+            try await events.next()
         }
 
         /// Polls the camera's Nikon event queue (`GetEventEx` 0x941C) and returns the events it held.
@@ -1756,16 +1769,9 @@
             onStage: (@Sendable (String) -> Void)? = nil,
             onConnectTrace: (@Sendable (String) -> Void)? = nil
         ) async throws -> NativeCameraSession {
-            // Over USB the first transaction can sit behind ImageCaptureCore's own card enumeration,
-            // which scales with card fullness (thousands of stills = minutes, not seconds) - the 15 s
-            // wedge backstop would mistake that wait for a dead camera. Wi-Fi keeps the short deadline.
-            // [verify-on-HW: ZR over USB-C with a full card]
-            //
-            // USB matches libgphoto2 / Android: GetDeviceInfo is valid outside a session. An
-            // OpenSession-first sequence has been observed to hang unanswered on the cable until
-            // CloseSession; ICC often already opened the session, in which case this probe is a
-            // normal in-session GetDeviceInfo. Keep the deadline short so a wedged probe cannot
-            // eat the 180 s USB first-command budget. [verify-on-HW: Z 6 over USB-C on iPad]
+            // The first USB command can wait behind enumeration. Only a completed PTP
+            // refusal permits an OpenSession fallback. A native error or unresolved probe
+            // ends this attempt without placing another command on the device.
             let isUSB = transport.kind == .usb
             var gatePolicy = ZCameraOperationPolicy(operations: [])
             var usbIccSessionProven = false
@@ -1774,13 +1780,8 @@
                 // with auto-assigned TIDs is a normal in-session command; TID 0 is reserved for
                 // OpenSession and desyncs a session ICC already holds (#254 ZR handshake).
                 onStage?("capability probe")
-                if let probe = try? await transact(
-                    operationCode: .getDeviceInfo,
-                    dataPhase: .dataIn,
-                    deadline: .seconds(8)
-                ),
-                    probe.operationResponse.responseCode == .ok
-                {
+                let probe = try await transact(operationCode: .getDeviceInfo, dataPhase: .dataIn)
+                if probe.operationResponse.responseCode == .ok {
                     usbIccSessionProven = true
                     if let probedInfo = try? PTPDeviceInfo(data: probe.data) {
                         gatePolicy = ZCameraOperationPolicy(deviceInfo: probedInfo)
@@ -1793,8 +1794,7 @@
                 let open = try await transact(
                     operationCode: .openSession,
                     transactionID: 0,
-                    parameters: [1],
-                    deadline: isUSB ? .seconds(180) : Self.commandTransactionTimeout
+                    parameters: [1]
                 )
                 // `Session_Already_Open` is success: over USB, ImageCaptureCore opens the PTP
                 // session itself before handing the device to the app. [VERIFY-ON-HW] on the ZR.
@@ -1816,10 +1816,9 @@
             // yields an unknown policy, then a gen-1 handshake/USB name (#348) takes the property
             // app-mode path instead of pairing. [verify-on-HW: Z 5 / Z 6 over camera AP; ZR unpaired
             // first-connect still reaches the PIN]
-            if !gatePolicy.isKnown {
+            if !gatePolicy.isKnown, !usbIccSessionProven {
                 onStage?("capability probe")
-                if let probe = try? await transact(
-                    operationCode: .getDeviceInfo, dataPhase: .dataIn),
+                if let probe = try await optionalHandshakeRead(.getDeviceInfo),
                     probe.operationResponse.responseCode == .ok,
                     let probedInfo = try? PTPDeviceInfo(data: probe.data)
                 {
@@ -1903,8 +1902,7 @@
                 let parameters: [UInt32] =
                     discovery == .getVendorCodes
                     ? [ZCameraOperationPolicy.vendorCodesPropertyListParameter] : []
-                if let result = try? await transact(
-                    operationCode: discovery, parameters: parameters, dataPhase: .dataIn),
+                if let result = try await optionalHandshakeRead(discovery, parameters: parameters),
                     result.operationResponse.responseCode == .ok
                 {
                     vendorProperties = PTPVendorPropertyCodeList.decode(
@@ -1924,6 +1922,7 @@
             return NativeCameraSession(
                 host: host,
                 transport: transport,
+                events: events,
                 cameraName: cameraName,
                 establishmentSummary: establishmentSummary.trimmingCharacters(in: .whitespaces),
                 identity: updatedIdentity,
@@ -1933,6 +1932,24 @@
                 connectTrace: onConnectTrace,
                 onLiveViewObject: onLiveViewObject
             )
+        }
+
+        /// An unsupported optional dataset can be omitted. An incomplete transaction
+        /// cannot be ignored, even if it is the very last vendor discovery operation.
+        private func optionalHandshakeRead(
+            _ operation: PTPOperationCode, parameters: [UInt32] = []
+        ) async throws -> PTPIPTransactionResult? {
+            do {
+                return try await transact(
+                    operationCode: operation, parameters: parameters, dataPhase: .dataIn)
+            } catch {
+                if error is CancellationError || NativeCameraSessionError.isLinkFailure(error)
+                    || usbHandshake != nil
+                {
+                    throw error
+                }
+                return nil
+            }
         }
 
         private func completePairing(onPairingChallenge: NativePairingChallengeHandler?)
@@ -2075,6 +2092,7 @@
             deadline: Duration? = commandTransactionTimeout,
             admission: NikonCommandAdmission? = nil
         ) async throws -> PTPIPTransactionResult {
+            let deadline = try usbHandshake?.remaining() ?? deadline
             if let admission {
                 try admission.require(owner: commandOwner)
                 return try await transport.executeTransaction(

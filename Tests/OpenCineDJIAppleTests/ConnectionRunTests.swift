@@ -1,6 +1,6 @@
 import Foundation
 import OpenCineDJI
-import OpenCineDJIApple
+@testable import OpenCineDJIApple
 import Testing
 
 @Suite @MainActor
@@ -97,11 +97,50 @@ struct DJIAppleConnectionRunTests {
         await peer.finished()
         let polls = peer.trace.filter { $0 == "BLE 07/39" }.count
         #expect(polls == sequence.polls)
-        // A settled poll joins at once; fifteen unsettled polls each pause a second.
-        let pauses = sequence.polls < 15 ? sequence.polls - 1 : 15
-        #expect(peer.trace.filter { $0 == "sleep 1.0" }.count == pauses)
-        #expect(peer.connected?.joinedSSID == peer.network)
+        #expect(peer.trace.filter { $0 == "sleep 1.0" }.count == sequence.polls - 1)
+        if sequence.roles.last == [0, 1] || sequence.roles.last == [0xe0] {
+            #expect(!peer.trace.contains("BLE AP-wake"))
+            #expect(!peer.trace.contains("join AP"))
+            if case .failure(let error) = peer.result {
+                #expect(error is AccessPointRestoration.Unconfirmed)
+            } else { Issue.record("SIMULATED unconfirmed return was accepted") }
+        } else {
+            #expect(peer.connected?.joinedSSID == peer.network)
+        }
     }
+    @Test func missingRoleReadbacksCannotConfirmAnAcceptedSetter() async {
+        var sequence: UInt16 = 0
+        await #expect(throws: AccessPointRestoration.Unconfirmed.self) {
+            try await AccessPointRestoration.run(next: { sequence &+= 1; return sequence },
+                exchange: { frame, _ in
+                    var reply = frame
+                    if frame.cmdId == 0x48 {
+                        #expect(frame.payload == [0])
+                        reply.payload = [0]
+                    } else {
+                        #expect(frame.cmdId == 0x39)
+                        throw MultiviewFailure.timeout
+                    }
+                    return reply
+                }, pause: { _ in }, log: { _ in })
+        }
+    }
+
+    @Test func missingRoleBreaksConsecutiveReadbackAndLostSetterCanStillBeVerified() async throws {
+        var sequence: UInt16 = 0
+        var replies: [[UInt8]?] = [[0, 8], nil, [0, 8], [0, 0]]
+        try await AccessPointRestoration.run(next: { sequence &+= 1; return sequence },
+            exchange: { frame, _ in
+                guard frame.cmdId == 0x39, let payload = replies.removeFirst() else {
+                    throw DjiAppleConnectionRun.Failure.timeout
+                }
+                var reply = frame
+                reply.payload = payload
+                return reply
+            }, pause: { _ in }, log: { _ in })
+        #expect(replies.isEmpty)
+    }
+
     struct RoleSequence: Sendable, CustomTestStringConvertible {
         let roles: [[UInt8]]
         let polls: Int
@@ -312,6 +351,27 @@ struct DJIAppleConnectionRunTests {
         #expect(peer.connected == nil)
     }
 
+    @Test(arguments: [true, false])
+    func unknownAPProbesOtherTransportsWithinTheOpenBudget(answers: Bool) async {
+        let peer = Peer(); peer.cached = true
+        defer { peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
+        let camera = DJISighting(id: peer.camera.id, name: "Unknown",
+            model: .resolve(modelId: 0x60, name: "Unknown"), modelId: 0x60)
+        peer.onOpen = { [unowned peer] in
+            if !answers || peer.endpointModels.last?.datalinkPort != 9003 {
+                throw SimulatedFailure.handshake
+            }
+        }
+        peer.owner.replace(target: camera, setup: .cameraWiFi)
+        await peer.finished()
+        #expect(peer.endpointModels.map(\.datalinkPort) == (answers ? [9004, 9003] : [9004, 9003, 10004, 9004]))
+        #expect(peer.endpointModels.allSatisfy { !$0.isDrone })
+        #expect(peer.made.dropLast().allSatisfy { $0.isClosed })
+        #expect(peer.trace.filter { $0 == "open AP" }.count == (answers ? 2 : 6))
+        #expect(peer.trace.filter { $0 == "registered" }.count == (answers ? 1 : 0))
+        #expect((peer.connected != nil) == answers)
+    }
+
     @Test func factoryRetirementClosesOnlyItsOwnUnadoptedEndpointOnce() async {
         let peer = Peer(); peer.cached = true
         defer { peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
@@ -385,15 +445,32 @@ struct DJIAppleConnectionRunTests {
         #expect(peer.connected?.joinedSSID == peer.network)
     }
 
+    @Test(arguments: [[0, 0, 0], [0, 4, 65]] as [[UInt8]])
+    func emptyOrTruncatedStationIdentityCannotProveACamera(payload: [UInt8]) async {
+        let peer = Peer(); peer.station = true
+        defer { peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
+        peer.onSend = { [unowned peer] frame in
+            guard frame.cmdSet == 7, frame.cmdId == 7 else { return false }
+            peer.continuation?.yield(.init(sender: frame.receiver, receiver: frame.sender, seq: frame.seq,
+                flags: Duml.flagResponse, cmdSet: 7, cmdId: 7, payload: payload))
+            return true
+        }
+        peer.owner.replace(target: peer.camera, setup: .wifi(network: peer.network, password: nil))
+        await peer.finished()
+        #expect(peer.connected == nil)
+        #expect(!peer.trace.contains("discover"))
+        #expect(!peer.trace.contains("BLE 07/48"))
+    }
+
     @Test func anotherStationIdentityNeverRegistersOrEnables() async {
         let peer = Peer(); peer.station = true
         defer { peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
         // Every UDP answer differs from the actual BLE identity.
-        peer.onSend = { frame in
-            guard frame.cmdSet == 7, frame.cmdId == 7, frame.seq == 0 else { return false }
-            peer.continuation?.yield(.init(sender: 0, receiver: 0, seq: 0, flags: Duml.flagResponse,
-                cmdSet: 7, cmdId: 7, payload: [0] + Duml.packString("OtherBody-SIMULATED")))
-            return true
+        peer.onProbe = { endpoint, reply in
+            var other = reply
+            other.payload = [0] + Duml.packString("OtherBody-SIMULATED")
+            endpoint.onStationIdentity?(other)
+            return .queued(reply.seq)
         }
         peer.owner.replace(target: peer.camera, setup: .wifi(network: peer.network, password: nil))
         await peer.finished()
@@ -406,6 +483,65 @@ struct DJIAppleConnectionRunTests {
         if case .failure(let error) = peer.result {
             #expect(error as? DjiAppleConnectionRun.Failure == .stationCameraMissing(peer.network))
         } else { Issue.record("SIMULATED another station body was accepted") }
+    }
+
+    @Test func onlyTheProbedSocketAndStampedReplyCanVerifyStationIdentity() async {
+        let peer = Peer(); peer.station = true
+        defer { peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
+        peer.onDiscover = { ["198.51.100.1", "198.51.100.2", "198.51.100.3", "198.51.100.4"] }
+        var previous: ((Duml.Frame) -> Void)?
+        peer.onProbe = { [unowned peer] endpoint, reply in
+            switch peer.made.count {
+            case 1:
+                previous = endpoint.onStationIdentity
+                // Even an identical sequence and payload from BLE cannot prove UDP.
+                // The second BLE event is a barrier after delivery of the duplicate.
+                peer.onBLEActivity = {
+                    peer.onBLEActivity = {
+                        peer.onBLEActivity = nil
+                        peer.advance(8)
+                    }
+                }
+                peer.continuation?.yield(reply)
+                peer.continuation?.yield(reply)
+                return .queued(reply.seq)
+            case 2:
+                previous?(reply)
+                peer.exchange.receive(reply)
+                var invalid = reply
+                invalid.seq &-= 1
+                endpoint.onStationIdentity?(invalid)
+                invalid = reply
+                invalid.flags = Duml.flagNotify
+                endpoint.onStationIdentity?(invalid)
+                invalid = reply
+                invalid.cmdId = 0x39
+                endpoint.onStationIdentity?(invalid)
+                invalid = reply
+                invalid.sender = Duml.senderApp
+                endpoint.onStationIdentity?(invalid)
+                // The actual answer to this probe belongs to another camera.
+                invalid = reply
+                invalid.payload = [0] + Duml.packString("OtherBody-SIMULATED")
+                endpoint.onStationIdentity?(invalid)
+                return .queued(reply.seq)
+            case 3:
+                endpoint.onStationIdentity?(reply)
+                endpoint.commandOwner.replaceSource()
+                return .queued(reply.seq)
+            default:
+                // A zero stamp is a real write, distinct from a skipped one.
+                var wrapped = reply
+                wrapped.seq = 0
+                endpoint.onStationIdentity?(wrapped)
+                return .queued(0)
+            }
+        }
+        peer.owner.replace(target: peer.camera, setup: .wifi(network: peer.network, password: nil))
+        await peer.finished()
+        #expect(peer.connected?.stationHost == "198.51.100.4")
+        #expect(peer.trace.filter { $0 == "complete registration" }.count == 1)
+        #expect(peer.made.dropLast().allSatisfy { $0.isClosed })
     }
 
     @Test func nativeOpenCancellationNeverBecomesHandshakeRetry() async {
@@ -548,6 +684,8 @@ struct DJIAppleConnectionRunTests {
         var onDiscover: (() async throws -> [String])?
         var onOpen: (() async throws -> Void)?
         var onSend: ((Duml.Frame) -> Bool)?
+        var onProbe: ((Endpoint, Duml.Frame) -> DjiAppleCommandWrite)?
+        var onBLEActivity: (() -> Void)?
         var onClosedRead: (() -> Void)?
         var onMake: ((Endpoint) -> Void)?
         /// SIMULATED recovery uses one manual clock across native and episode owners.
@@ -555,6 +693,7 @@ struct DJIAppleConnectionRunTests {
         var apReady = true
         var denied = false
         var made: [Endpoint] = []
+        var endpointModels: [CameraModel] = []
         var known: DjiAppleConnectionRun.KnownWiFi?
         var rejectJoin = false
         var evictions = 0
@@ -565,6 +704,7 @@ struct DJIAppleConnectionRunTests {
         var continuation: AsyncStream<Duml.Frame>.Continuation?
         var wakes: [(TimeInterval, @MainActor @Sendable () -> Void)] = []
         var result: Result<DjiAppleConnectionRun.Path, Error>?
+        private var completion: CheckedContinuation<Void, Never>?
         var connected: DjiAppleConnectionRun.Path? {
             if case .success(let path) = result { return path }; return nil
         }
@@ -572,7 +712,9 @@ struct DJIAppleConnectionRunTests {
             timing: .init(now: { [unowned self] in time }, schedule: { [unowned self] delay, wake in
                 let c = delay.components
                 wakes.append((time + Double(c.seconds) + Double(c.attoseconds) / 1e18, wake))
-            }), context: { .init() })
+            }), context: { .init() }, event: { [unowned self] event in
+                if case .bleActivity = event { onBLEActivity?() }
+            })
         lazy var heartbeat = DjiAppleSessionHeartbeat(endpoint: .init(writeBLE: { _ in },
             registerDatalink: {}, transport: { .init() }), timing: .init(wallNow: { [unowned self] in time },
                 uptime: { [unowned self] in time }, schedule: { _, _ in }), context: { .init() }, event: { _ in })
@@ -613,7 +755,10 @@ struct DJIAppleConnectionRunTests {
                         trace.append(String(format: "sleep %.1f", seconds)); time += seconds
                     }), event: { [unowned self] event in
                         switch event {
-                        case .finished(let value, _): result = value
+                        case .finished(let value, _):
+                            result = value
+                            completion?.resume()
+                            completion = nil
                         case .path(let path): currentPath = path
                         case .stage(let stage, _): onStage?(stage)
                         case .progress: break
@@ -640,12 +785,13 @@ struct DJIAppleConnectionRunTests {
                         if let onDiscover { return try await onDiscover() }
                         return station ? ["198.51.100.7"] : []
                     }, subnetSize: { _ in nil }),
-                makeEndpoint: { [unowned self] _, address, _ in
+                makeEndpoint: { [unowned self] camera, address, _ in
+                    endpointModels.append(camera.model)
                     trace.append(address == nil ? "make AP" : "make station")
                     let endpoint = Endpoint(peer: self); made.append(endpoint); onMake?(endpoint); return endpoint
                 }, localNetworkDenied: { [unowned self] _ in denied })
         }
-        func send(_ frame: Duml.Frame, viaUDP: Bool = false) {
+        func send(_ frame: Duml.Frame) {
             let label: String
             switch (frame.cmdSet, frame.cmdId) {
             case (0, 0x2b): label = "wake"
@@ -655,7 +801,7 @@ struct DJIAppleConnectionRunTests {
             case (7, 0x0e): label = "password"
             default: label = String(format: "%02x/%02x", frame.cmdSet, frame.cmdId)
             }
-            trace.append(viaUDP ? "UDP identity" : "BLE \(label)")
+            trace.append("BLE \(label)")
             if onSend?(frame) == true { return }
             let payload: [UInt8]
             switch (frame.cmdSet, frame.cmdId) {
@@ -672,8 +818,8 @@ struct DJIAppleConnectionRunTests {
                 flags: Duml.flagResponse, cmdSet: frame.cmdSet, cmdId: frame.cmdId, payload: payload))
         }
         func finished() async {
-            for _ in 0..<1000 { if result != nil { return }; await Task.yield() }
-            Issue.record("SIMULATED connection did not finish through its public result")
+            guard result == nil else { return }
+            await withCheckedContinuation { completion = $0 }
         }
         func until(_ condition: () -> Bool) async {
             for _ in 0..<1000 { if condition() { return }; await Task.yield() }
@@ -686,7 +832,9 @@ struct DJIAppleConnectionRunTests {
         }
     }
 
-    @MainActor final class Endpoint: DjiAppleConnectionEndpoint {
+    @MainActor final class Endpoint: DjiAppleStationEndpoint {
+        let commandOwner = DJICommandOwner()
+        var onStationIdentity: ((Duml.Frame) -> Void)?
         unowned let peer: Peer
         private var closed = false
         var isClosed: Bool { let value = closed; peer.onClosedRead?(); return value }
@@ -697,7 +845,20 @@ struct DJIAppleConnectionRunTests {
             await afterHandshake?()
             peer.trace.append("open returned")
         }
-        func send(_ frame: Duml.Frame) -> UInt16 { peer.send(frame, viaUDP: true); return frame.seq }
+        func send(_ frame: Duml.Frame) -> UInt16 {
+            _ = peer.onSend?(frame)
+            return frame.seq
+        }
+        func send(_ frame: Duml.Frame, admission: DJICommandAdmission) -> DjiAppleCommandWrite {
+            guard admission.admits(commandOwner) else { return .skipped }
+            peer.trace.append("UDP identity")
+            let reply = Duml.Frame(sender: frame.receiver, receiver: frame.sender, seq: 0xA000,
+                flags: Duml.flagResponse, cmdSet: frame.cmdSet, cmdId: frame.cmdId,
+                payload: [0] + Duml.packString(peer.network))
+            if let onProbe = peer.onProbe { return onProbe(self, reply) }
+            onStationIdentity?(reply)
+            return .queued(reply.seq)
+        }
         func completeRegistration() { peer.trace.append("complete registration") }
         func close() { closed = true; peer.trace.append("close endpoint") }
     }

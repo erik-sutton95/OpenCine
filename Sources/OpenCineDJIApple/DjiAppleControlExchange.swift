@@ -116,6 +116,8 @@ public final class DjiAppleControlExchange {
     @MainActor public final class Request {
         fileprivate let keys: Set<UInt16>
         fileprivate let generation: Int
+        fileprivate var replySource: UUID?
+        fileprivate var replySequence: UInt16?
         fileprivate weak var owner: DjiAppleControlExchange?
         private var result: Result<Duml.Frame, Swift.Error>?
         private var continuations: [CheckedContinuation<Duml.Frame, Swift.Error>] = []
@@ -210,7 +212,8 @@ public final class DjiAppleControlExchange {
             for await frame in frames {
                 guard let self, self.drainIdentity == identity else { return }
                 self.event(.bleActivity)
-                self.receive(frame)
+                guard self.drainIdentity == identity else { return }
+                self.receive(frame, source: identity)
             }
             guard let self, !Task.isCancelled, self.drainIdentity == identity else { return }
             self.failRequests(Error.disconnected)
@@ -227,8 +230,60 @@ public final class DjiAppleControlExchange {
         matching commands: [(UInt8, UInt8)], timeout: Duration = .seconds(8),
         consumeHold: Bool = true, send: (() -> Void)? = nil
     ) -> Request {
+        request(matching: commands, timeout: timeout, consumeHold: consumeHold,
+            source: nil, sequence: nil, send: send)
+    }
+
+    /// Station commands use fresh sequence numbers, unlike the held pairing notifications.
+    func requestBLE(_ frame: Duml.Frame, timeout: Duration, send: @escaping () -> Void) -> Request {
+        guard let source = drainIdentity else {
+            let request = Request(keys: [], owner: self)
+            request.finish(.failure(Error.disconnected))
+            return request
+        }
+        return request(matching: [(frame.cmdSet, frame.cmdId)], timeout: timeout, consumeHold: false,
+            source: source, sequence: frame.seq, send: send)
+    }
+
+    /// The socket stamps the DUML sequence during dispatch. A synchronous peer may
+    /// answer inside send, so hold those frames only until the write receipt is known.
+    func requestStationIdentity(on endpoint: any DjiAppleStationEndpoint,
+        admission: DJICommandAdmission, isCurrent: () -> Bool) -> Request {
+        let query = Commands.getWifiSsid(id: 0)
+        let pending = request(matching: [(query.cmdSet, query.cmdId)], timeout: .seconds(8),
+            consumeHold: false, source: admission.source, sequence: nil, send: nil)
+        var early: [Duml.Frame] = []
+        endpoint.onStationIdentity = { [weak self, weak pending] frame in
+            guard let self, let pending, self.current(pending), admission.isCurrent,
+                frame.cmdSet == query.cmdSet, frame.cmdId == query.cmdId else { return }
+            if pending.replySequence == nil {
+                early.append(frame)
+            } else {
+                self.receive(frame, source: admission.source)
+            }
+        }
+        guard current(pending), admission.admits(endpoint.commandOwner), isCurrent(),
+            case .queued(let sequence) = endpoint.send(query, admission: admission),
+            admission.admits(endpoint.commandOwner), isCurrent()
+        else {
+            finish(pending, .failure(Error.disconnected))
+            return pending
+        }
+        pending.replySequence = sequence
+        for reply in early where current(pending) && admission.isCurrent {
+            receive(reply, source: admission.source)
+        }
+        return pending
+    }
+
+    private func request(
+        matching commands: [(UInt8, UInt8)], timeout: Duration, consumeHold: Bool,
+        source: UUID?, sequence: UInt16?, send: (() -> Void)?
+    ) -> Request {
         let keys = Set(commands.map { Duml.opcodeKey(set: $0.0, cmd: $0.1) })
         let request = Request(keys: keys, owner: self)
+        request.replySource = source
+        request.replySequence = sequence
         if consumeHold {
             for (set, cmd) in commands {
                 if let frame = pairingHold.removeValue(forKey: Duml.opcodeKey(set: set, cmd: cmd)) {
@@ -270,6 +325,10 @@ public final class DjiAppleControlExchange {
 
     /// SET sequence wins over an opcode GET; unsolicited Flip never consumes either.
     public func receive(_ frame: Duml.Frame) {
+        receive(frame, source: nil)
+    }
+
+    private func receive(_ frame: Duml.Frame, source: UUID?) {
         if CameraParam.isSelfieFlipGetReply(
             set: frame.cmdSet, cmd: frame.cmdId, payload: frame.payload)
         {
@@ -293,6 +352,11 @@ public final class DjiAppleControlExchange {
             return
         }
         if let waiter = waiters[key] {
+            if let expected = waiter.replySource {
+                guard source == expected, frame.seq == waiter.replySequence,
+                    Duml.isCommandReply(frame.flags), frame.sender == Duml.rxWifi,
+                    frame.receiver == Duml.senderApp else { return }
+            }
             noteACK(frame, "match")
             finish(waiter, .success(frame))
             return
@@ -512,14 +576,14 @@ public final class DjiAppleControlExchange {
         case .subscribeMatches:
             event(.legacySettlementMatched(name: send.request.name))
             journal(
-                "control: \(send.request.name) \(opcode(send.request.frame)) \u{2014} subscribe already matches"
+                "control: \(send.request.name) \(opcode(send.request.frame)), subscribe already matches"
             )
             send.event(.settled(true))
             launchPending(key)
         case .waitLate:
             late[key] = send
             journal(
-                "control: \(send.request.name) \(opcode(send.request.frame)) \u{2014} awaiting late ACK"
+                "control: \(send.request.name) \(opcode(send.request.frame)), awaiting late ACK"
             )
             send.event(.settled(true))
         case .launchPending:

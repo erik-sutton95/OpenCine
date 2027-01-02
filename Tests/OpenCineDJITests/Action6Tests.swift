@@ -6,6 +6,29 @@ import Testing
 @Suite struct Action6Tests {
     let action6 = CameraModel.resolve(modelId: 0x18, name: nil)
 
+    @Test func action6AdvertisementUsesCameraTransportEvenWithAnUnknownHighID() {
+        // #777 supplied this name and port. Exercise both ends of the old id heuristic.
+        for id in [0x40, 0xFFFF] {
+            let body = CameraModel.resolve(modelId: id, name: "PhilipAction6", brand: .dji)
+            #expect(body == action6)
+            #expect(body.datalinkPort == 9004 && body.tcpPoke)
+            #expect(!body.isDrone && body.pairingToken == "osmo")
+        }
+        let advert = BleAdvert.decode([0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 223, 0])
+        #expect(CameraModel.resolve(modelId: advert.modelId, name: nil) == action6)
+    }
+
+    @Test func onlyRecognizedAircraftIDsSelectDronePairing() {
+        for id in [0x70, 0x7E] {
+            let body = CameraModel.resolve(modelId: id, name: "PhilipAction6")
+            #expect(body.isDrone && body.pairingToken == "DJI FLY")
+            #expect(body.datalinkPort == 9003 && !body.tcpPoke)
+        }
+        let unknown = CameraModel.resolve(modelId: 0x60, name: "Mystery")
+        #expect(!unknown.isDrone && !unknown.verified && unknown.captureProfile == nil)
+        #expect(unknown.datalinkPort == 9004 && unknown.tcpPoke)
+    }
+
     @Test func liveEnableIsNanoReceiverWithoutGateOrPrepare() {
         #expect(CameraModel.resolve(modelId: nil, name: "OsmoAction6-AB12") == action6)
         #expect(action6.isAction6)

@@ -50,27 +50,28 @@ extension CameraModel {
         0x007E: describedModel(name: "DJI Neo 2", datalinkPort: 9003, tcpPoke: false, isDrone: true),
     ]
 
-    /// Xtra's shell-company product names for the DJI models they rebadge, keyed by the shared
-    /// DJI BLE model id — an Xtra advertises the *same* id as the DJI original.
+    /// Xtra product names keyed by the BLE model id shared with the DJI original.
     static let xtraNames: [Int: String] = [
         0x0019: "Xtra Atto",  // rebadged Osmo Nano
         0x0014: "Xtra Edge",  // rebadged Osmo Action 4
-        0x0015: "Xtra Edge Pro",  // rebadged Osmo Action 5 Pro — the only verified Xtra
+        0x0015: "Xtra Edge Pro",  // rebadged Osmo Action 5 Pro, the only verified Xtra
         0x0020: "Xtra Muse",  // rebadged Osmo Pocket 3
     ]
 
     /// Resolve by BLE model id, then by local name (the Pocket 3 sends no manufacturer data, so it
-    /// only resolves by name). Unknown ids at/above 0x40 are treated as drones.
+    /// only resolves by name). A numeric range alone never identifies an aircraft.
     ///
     /// `brand` matters because the whole Xtra line runs a **10004 / no-poke** datalink instead of
-    /// the DJI-standard 9004 + TCP-7001 poke — a rebrand firmware change, not a model difference.
+    /// the DJI-standard 9004 + TCP-7001 poke. This is a firmware difference.
     /// The Edge Pro advertises the same model id `0x0015` as a genuine Action 5 Pro yet speaks
     /// 10004, so the id alone cannot tell them apart; the hardware OUI can. Ported from Osmosis
     /// `ble/CameraModel.kt`, where the Edge Pro is hardware-verified.
     public static func resolve(
         modelId: Int?, name: String?, brand: CameraBrand = .unknown
     ) -> CameraModel {
-        let base = resolveIgnoringBrand(modelId: modelId, name: name)
+        let base = knownModel(modelId: modelId, name: name)
+            ?? CameraModel(name: name.flatMap { $0.isEmpty ? nil : $0 } ?? Self.default.name,
+                datalinkPort: 9004, family: .resolve(modelId: modelId, name: name))
         guard brand == .xtra else { return base }
         let isEdgePro = modelId == 0x0015 || base.name.contains("Action 5")
         let xtraName =
@@ -81,27 +82,34 @@ extension CameraModel {
             wpa3: base.wpa3, verified: isEdgePro, isDrone: base.isDrone)
     }
 
-    private static func resolveIgnoringBrand(modelId: Int?, name: String?) -> CameraModel {
-        if let id = modelId, let m = byId[id] { return m }
-        if let id = modelId, id >= 0x40 {
-            return describedModel(
-                name: name.map { "DJI drone (\($0))" } ?? "DJI drone",
-                datalinkPort: 9003, tcpPoke: false, isDrone: true)
-        }
+    /// Unknown adverts have no catalogue capabilities. A name can still identify a body
+    /// when the firmware sends an unrecognized id (for example PhilipAction6).
+    private static func knownModel(modelId: Int?, name: String?) -> CameraModel? {
+        if let id = modelId, let model = byId[id] { return model }
         let n = (name ?? "").lowercased().replacingOccurrences(of: " ", with: "")
         // "pocket4p" before "pocket4": the Pro's BLE name is OsmoPocket4P-XXXX.
         switch true {
         case n.contains("pocket3"), n.contains("muse"): return byId[0x0020]!
         case n.contains("pocket4p"): return byId[0x0022]!
         case n.contains("pocket4"): return byId[0x0021]!
+        case n.contains("action6"): return byId[0x0018]!
         case n.contains("360"): return byId[0x0017]!
         case n.contains("nano"), n.contains("atto"): return byId[0x0019]!
-        case n.contains("action6"): return byId[0x0018]!
         case n.contains("action5"), n.contains("edgepro"): return byId[0x0015]!
         case n.contains("action4"), n.contains("edge"): return byId[0x0014]!
-        default:
-            return describedModel(name: name?.isEmpty == false ? name! : CameraModel.default.name)
+        default: return nil
         }
+    }
+
+    /// Probe only unresolved APs. A successful transport probe does not establish a model,
+    /// change the pairing identity or grant additional camera capabilities.
+    package func datalinkProbes(modelId: Int?, advertisedName: String) -> [CameraModel] {
+        guard !isDrone, !verified, datalinkPort == 9004, tcpPoke,
+            Self.knownModel(modelId: modelId, name: advertisedName) == nil
+        else { return [self] }
+        let noPoke = CameraModel(name: name, datalinkPort: 9003, tcpPoke: false, wpa3: wpa3,
+            family: family, captureProfile: captureProfile)
+        return [self, noPoke, alternate()]
     }
 
     private static func describedModel(

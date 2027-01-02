@@ -11,6 +11,7 @@ public enum NativeCameraSessionError: Error, LocalizedError {
     /// True when the link to the body failed mid-command (closed, timed out, unreadable), so
     /// the camera stopped answering; never for a refusal or a local precondition.
     public static func isLinkFailure(_ error: any Error) -> Bool {
+        if error is PTPIPTransactionCollectorError { return true }
         switch error as? NativeCameraSessionError {
         case .connectionClosed, .connectionFailed, .timeout, .invalidPacketLength,
             .unexpectedPacket:

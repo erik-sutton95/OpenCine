@@ -82,11 +82,49 @@ final class NanoFrameQueueTests: XCTestCase {
         let split = sized(first, sequence: 88)
         _ = assembler.ingest(Array(split.dropLast(2)))
         _ = assembler.ingest(sized(second, sequence: 104))
+        XCTAssertEqual(assembler.peerCursor(fallback: 0), 88, "104 is still buffered behind 96")
         XCTAssertEqual(assembler.takePending(), [key])
         _ = assembler.ingest(sequenced(96) + split.suffix(2))
+        XCTAssertEqual(assembler.peerCursor(fallback: 0), 104, "Both pictures were consumed")
         let delivery = assembler.takeDelivery()
         XCTAssertEqual(delivery.accessUnits, [first, second])
         XCTAssertFalse(delivery.discontinuity)
+    }
+
+    func testVideoACKIgnoresDuplicatesAndReorderingUntilExplicitRestart() {
+        let assembler = SoftAPVideoAssembler()
+        let picture = start + [0x26, 1]
+        _ = assembler.ingest(sequenced(0x7000))
+        XCTAssertEqual(assembler.peerCursor(fallback: 42), 42, "An empty fragment cannot replace telemetry")
+        for seq: UInt16 in [0x1000, 0x1008, 0x1010, 0x1008, 0x1010, 0x0800] {
+            _ = assembler.ingest(sized(picture, sequence: seq))
+        }
+        XCTAssertEqual(assembler.peerCursor(fallback: 0), 0x1010)
+        XCTAssertEqual(assembler.takePending().count, 3)
+        assembler.resetDepacketizerKeepingCursor()
+        _ = assembler.ingest(sized(picture, sequence: 0x1008))
+        XCTAssertEqual(assembler.peerCursor(fallback: 0), 0x1010)
+        assembler.reset()
+        _ = assembler.ingest(sized(picture, sequence: 0x0800))
+        XCTAssertEqual(assembler.peerCursor(fallback: 0), 0x0800)
+    }
+
+    func testVideoACKWrapsToZeroAndIgnoresLatePreWrapPackets() {
+        let assembler = SoftAPVideoAssembler()
+        for seq: UInt16 in [0xFFF8, 0, 0xFFF8] {
+            _ = assembler.ingest(sized(start + [0x26, 1], sequence: seq))
+        }
+        XCTAssertEqual(assembler.peerCursor(fallback: 123), 0)
+        assembler.noteRebuild()
+        XCTAssertEqual(assembler.peerCursor(fallback: 123), 123)
+        // Legacy unsized fragments still acknowledge only forward progress.
+        for (frame, seq): (UInt8, UInt16) in [(1, 0x1000), (2, 0x1008), (1, 0x1000)] {
+            var fragment = packet(frame, start + [0x26, 1])
+            fragment[4] = UInt8(truncatingIfNeeded: seq)
+            fragment[5] = UInt8(seq >> 8)
+            _ = assembler.ingest(fragment)
+        }
+        XCTAssertEqual(assembler.peerCursor(fallback: 0), 0x1008)
     }
 
     func testDeliveryDiagnosticsTellLossFromReorderingPerWindow() {
@@ -100,9 +138,12 @@ final class NanoFrameQueueTests: XCTestCase {
             assembler.takeDeliveryWindow(at: 1).hasSuffix(
                 "incompleteDrop=0 pktLost=0 pktReordered=1 pktLate=0 pktDup=0 pktJump=0"))
         _ = assembler.ingest(sized(key, sequence: 112))
+        XCTAssertEqual(assembler.peerCursor(fallback: 0), 112, "A fresh picture closes the gap")
         XCTAssertTrue(
             assembler.takeDeliveryWindow(at: 2).hasSuffix(
                 "incompleteDrop=0 pktLost=1 pktReordered=0 pktLate=0 pktDup=0 pktJump=0"))
+        _ = assembler.ingest(sized(key, sequence: 104))
+        XCTAssertEqual(assembler.peerCursor(fallback: 0), 112, "A late fragment cannot reopen the gap")
     }
 
     /// A datagram whose picture declares its size, as the cameras send it.

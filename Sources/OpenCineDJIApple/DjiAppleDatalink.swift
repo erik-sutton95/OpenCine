@@ -12,7 +12,7 @@
     /// counters, the peer-cursor echo).
     ///
     /// Video (pktType 0x02) is best-effort UDP. Mimo keeps the camera's send windows open with a
-    /// pktType-0x04 ACK ~40 times a second: group 0 = latest video seq, group 1 = the
+    /// pktType-0x04 ACK ~40 times a second: group 0 = consumed video seq, group 1 = the
     /// forward-most reliable command/download cursor, group 2 = telemetry extra. Receive is
     /// re-armed on the UDP queue (never the main actor) so a busy UI cannot stall the socket.
     @MainActor
@@ -82,9 +82,6 @@
         private var sessionId: UInt16 = 0
         private var baseSeq: UInt16 = 0
         private var udpSeq: UInt16 = 0
-        private var dumlSeq: UInt16 = 0xA000
-        private var cmdCounter: UInt8 = 0
-        private var peerCursor: UInt16 = 0
         /// Collect the ACK and initial command window on the UDP queue. Registration
         /// needs both; the short ACK payload is not a command sequence.
         nonisolated private let handshakeAdmission = OSAllocatedUnfairLock(
@@ -152,7 +149,6 @@
 
         private struct WireState {
             var sessionId: UInt16 = 0
-            var baseSeq: UInt16 = 0
             var conn: NWConnection?
             var dumlSeq: UInt16 = 0xA000
             var cmdCounter: UInt8 = 0
@@ -160,10 +156,6 @@
             var lastFlipGetAt: TimeInterval = 0
             var liveAccepting = false
             var mediaBrowsing = false
-            var ackedDataCursor: UInt16 = 0
-            var sawAckedData = false
-            var extraCursor: UInt16 = 0
-            var sawExtra = false
             var lastAckedDataLogAt: TimeInterval = 0
             var gimbalAxis0: UInt16 = GimbalStick.center
             var gimbalAxis1: UInt16 = GimbalStick.center
@@ -193,6 +185,8 @@
         /// Called (on the main actor) for every DUML frame the camera pushes.
         /// Status, control ACKs, and media-list chunks (`0x00/0x27`) all arrive here.
         public var onStatusFrame: ((Duml.Frame) -> Void)?
+        /// A short-lived, UDP-only route during station discovery.
+        public var onStationIdentity: ((Duml.Frame) -> Void)?
         /// Query authority is captured on the native receive queue, before the Main hop.
         public nonisolated let mediaIngress = DjiAppleMediaIngressSlot()
         public var onMediaFrame: ((Duml.Frame, DjiAppleMediaIngress?) -> Void)?
@@ -361,7 +355,7 @@
                         throw DatalinkError.noHandshake
                     }
                     udpSeq = initial
-                    primeWireSeqs()
+                    wire.withLock { $0.udpSeq = initial }
                     sendAck()
                     if !identityOnly { completeRegistration() }
                     startAckPump()
@@ -434,10 +428,8 @@
             sessionId = UInt16.random(in: 0x1000...0xFFFE)
             baseSeq = UInt16.random(in: 0x1000...0xF000) & 0xFFF8  // 8-aligned; fresh per connect
             udpSeq = 0
-            dumlSeq = 0xA000
-            cmdCounter = 0
-            let handshakeEpoch = udpGeneration
-            handshakeAdmission.withLock { $0.reset(epoch: handshakeEpoch) }
+            // The first bind starts with empty admission. discardUDP advances and
+            // clears it for every subsequent bind, before a new receiver can run.
             handshakeInbound.withLock { $0 = 0 }
             videoGate.withLock { $0 = VideoGate() }
             videoAssembler.reset()
@@ -447,7 +439,13 @@
             lastCommandWriteLanded = nil
             lastSelfieFlipSendAt = nil
             lastSelfieFlipReply.withLock { $0 = nil }
-            primeWireSeqs()
+            wire.withLock {
+                $0.dumlSeq = 0xA000
+                $0.cmdCounter = 0
+                $0.udpSeq = 0
+                $0.lastFlipGetAt = 0
+                $0.lastAckedDataLogAt = 0
+            }
         }
 
         /// Keep an already-ready 7001 poke. A second connect after a miss used to
@@ -1149,6 +1147,7 @@
         /// restore the gimbal, stop a move.
         private func discardUDP(finishingWrites: Bool = false) {
             commandOwner.replaceSource()
+            onStationIdentity = nil
             udpGeneration += 1
             let handshakeEpoch = udpGeneration
             ingressMetrics.withLock { $0.reset(generation: handshakeEpoch) }
@@ -1272,7 +1271,6 @@
                 w.udpSeq &+= 8
                 return (seq, out)
             }
-            dumlSeq = stamped &+ 1
             let dispatched = writeOnQueue(
                 pkt, trackCommand: trackCommand, suppliedAdmission: suppliedAdmission)
             if dispatched, frame.cmdSet == 0, frame.cmdId == 0x88 {
@@ -1295,24 +1293,22 @@
             }
         }
 
-        /// pktType-0x04 window ACK, sent with seq 0 (echoes the peer's cursor so it opens its downlink).
+        /// Sample on the UDP queue at submission, so a queued registration ACK cannot
+        /// overtake newer receive evidence and rewind the periodic ACK pump.
+        nonisolated private func windowAck(session: UInt16) -> (packet: [UInt8], video: UInt16)? {
+            guard let windows = handshakeAdmission.withLock({ $0.ackWindows }) else { return nil }
+            let cursor = videoAssembler.peerCursor(fallback: windows.video)
+            let payload = DumlTransport.ackPayload(peerCursor: cursor,
+                ackedDataCursor: windows.ackedData, extraCursor: windows.extra)
+            let packet = DumlTransport.transportHeader(
+                pktType: 0x04, payloadLen: payload.count, sessionId: session, seq: 0) + payload
+            return (packet, cursor)
+        }
+
         private func sendAck() {
-            peerCursor = videoAssembler.peerCursor(fallback: peerCursor)
-            let (acked, extra) = wire.withLock {
-                (
-                    DumlTransport.AckWindows.windowCursor(
-                        stored: $0.ackedDataCursor, seen: $0.sawAckedData, fallback: $0.baseSeq),
-                    DumlTransport.AckWindows.windowCursor(
-                        stored: $0.extraCursor, seen: $0.sawExtra, fallback: $0.baseSeq)
-                )
+            onUDPQueueSync {
+                if let ack = self.windowAck(session: self.sessionId) { self.writeOnQueue(ack.packet) }
             }
-            let payload = DumlTransport.ackPayload(
-                peerCursor: peerCursor, ackedDataCursor: acked, extraCursor: extra)
-            let pkt =
-                DumlTransport.transportHeader(
-                    pktType: 0x04, payloadLen: payload.count,
-                    sessionId: sessionId, seq: 0) + payload
-            onUDPQueueSync { self.writeOnQueue(pkt) }
         }
 
         private func write(_ bytes: [UInt8], trackCommand: Bool = false) {
@@ -1345,7 +1341,7 @@
                 if trackCommand {
                     lastCommandWriteLanded = false
                     log.info(
-                        "datalink: skip write \u{2014} UDP not ready (\(String(describing: conn.state), privacy: .public))"
+                        "datalink: skip write, UDP not ready (\(String(describing: conn.state), privacy: .public))"
                     )
                     return false
                 }
@@ -1399,11 +1395,11 @@
             let t = DispatchSource.makeTimerSource(queue: q)
             t.schedule(deadline: .now() + .milliseconds(25), repeating: .milliseconds(25))
             t.setEventHandler { @Sendable [weak self] in
-                self?.sendWindowAck()
+                let videoAck = self?.sendWindowAck()
                 self?.tickSelfieFlipGET()
                 self?.tickGimbalStick()
                 self?.tickNativeTarget()
-                self?.logDeliveryHealth()
+                self?.logDeliveryHealth(videoAck: videoAck)
             }
             t.resume()
             ackTimer = t
@@ -1435,34 +1431,20 @@
         }
 
         /// Window ACK from the UDP queue. Does not hop to MainActor.
-        nonisolated private func sendWindowAck() {
-            let cursor = videoAssembler.peerCursor(fallback: 0)
-            let (session, _, conn, acked, extra) = wire.withLock {
-                (
-                    $0.sessionId, $0.baseSeq, $0.conn,
-                    DumlTransport.AckWindows.windowCursor(
-                        stored: $0.ackedDataCursor, seen: $0.sawAckedData, fallback: $0.baseSeq),
-                    DumlTransport.AckWindows.windowCursor(
-                        stored: $0.extraCursor, seen: $0.sawExtra, fallback: $0.baseSeq)
-                )
-            }
-            guard let conn, case .ready = conn.state else { return }
-            let payload = DumlTransport.ackPayload(
-                peerCursor: cursor, ackedDataCursor: acked, extraCursor: extra)
-            let pkt =
-                DumlTransport.transportHeader(
-                    pktType: 0x04, payloadLen: payload.count, sessionId: session, seq: 0
-                ) + payload
-            conn.send(content: Data(pkt), completion: noteSendError(on: conn))
+        nonisolated private func sendWindowAck() -> UInt16? {
+            let (session, conn) = wire.withLock { ($0.sessionId, $0.conn) }
+            guard let conn, case .ready = conn.state, let ack = windowAck(session: session) else { return nil }
+            conn.send(content: Data(ack.packet), completion: noteSendError(on: conn))
             wire.withLock {
                 $0.ackTiming.note(at: ProcessInfo.processInfo.systemUptime)
                 $0.totalACKs += 1
             }
+            return ack.video
         }
 
         /// Submission cadence, receive cadence and UI delivery pressure are separate
         /// signals. ACK counts are local writes, not proof of camera receipt.
-        nonisolated private func logDeliveryHealth() {
+        nonisolated private func logDeliveryHealth(videoAck: UInt16?) {
             let now = ProcessInfo.processInfo.systemUptime
             let sample = wire.withLock { w -> (DeliveryCadence.Window, Int, Int)? in
                 guard now - w.lastDeliveryLogAt >= 1,
@@ -1478,6 +1460,7 @@
             let delivery = videoAssembler.takeDeliveryWindow(at: now)
             host.journal(
                 "feed: delivery ackHz=\(String(format: "%.1f", ack.hertz)) ackGapMs=\(Int(ack.maximumGapMilliseconds)) "
+                    + "videoAck=\(videoAck.map(String.init) ?? "none") "
                     + "\(delivery) stickWrites=\(stick) nativeWrites=\(native)")
         }
 
@@ -1639,7 +1622,6 @@
 
         private func syncWire() {
             let sid = sessionId
-            let base = baseSeq
             let socket = conn
             wire.withLock {
                 if $0.conn !== socket {
@@ -1647,62 +1629,19 @@
                     $0.lastSendErrorCode = nil
                 }
                 $0.sessionId = sid
-                $0.baseSeq = base
                 $0.conn = socket
             }
         }
 
-        /// Handshake / reset only. Live `syncWire` must not rewind GET seqs.
-        private func primeWireSeqs() {
-            let sid = sessionId
-            let base = baseSeq
-            let socket = conn
-            let ds = dumlSeq
-            let cc = cmdCounter
-            let us = udpSeq
-            wire.withLock {
-                $0.sessionId = sid
-                $0.baseSeq = base
-                if $0.conn !== socket {
-                    $0.lastSendErrorAt = nil
-                    $0.lastSendErrorCode = nil
-                }
-                $0.conn = socket
-                $0.dumlSeq = ds
-                $0.cmdCounter = cc
-                $0.udpSeq = us
-                $0.lastFlipGetAt = 0
-                $0.ackedDataCursor = 0
-                $0.sawAckedData = false
-                $0.extraCursor = 0
-                $0.sawExtra = false
-                $0.lastAckedDataLogAt = 0
+        nonisolated private func logWindowAdvance(_ windows: DumlTransport.AckWindows) {
+            let now = CFAbsoluteTimeGetCurrent()
+            let logIt = wire.withLock { state in
+                guard now - state.lastAckedDataLogAt >= 1 else { return false }
+                state.lastAckedDataLogAt = now
+                return true
             }
-        }
-
-        /// Group 1 is shared by pktType `0x03` command replies and media downloads advertised
-        /// through telemetry. Merge both forward-only; a delayed status frame cannot rewind it.
-        nonisolated private func noteAckWindows(_ bytes: [UInt8]) {
-            let next = wire.withLock { w -> (DumlTransport.AckWindows, Bool) in
-                let prev = w.ackedDataCursor
-                let advanced = DumlTransport.AckWindows(
-                    ackedData: w.ackedDataCursor, extra: w.extraCursor,
-                    hasAckedData: w.sawAckedData, hasExtra: w.sawExtra
-                ).advancing(datagram: bytes)
-                w.ackedDataCursor = advanced.ackedData
-                w.sawAckedData = advanced.hasAckedData
-                w.extraCursor = advanced.extra
-                w.sawExtra = advanced.hasExtra
-                let now = CFAbsoluteTimeGetCurrent()
-                let logIt =
-                    advanced.ackedData != prev
-                    && (w.lastAckedDataLogAt == 0 || now - w.lastAckedDataLogAt >= 1)
-                if logIt { w.lastAckedDataLogAt = now }
-                return (advanced, logIt)
-            }
-            if next.1 {
-                host.journal(
-                    "flip: window 0x03 seq=\(next.0.ackedData) extra=\(next.0.extra)")
+            if logIt {
+                host.journal("flip: window 0x03 seq=\(windows.ackedData) extra=\(windows.extra)")
             }
         }
 
@@ -1752,7 +1691,7 @@
                         else { return }
                         self.receiveErrors += 1
                         self.log.info(
-                            "datalink: UDP receive error #\(self.receiveErrors, privacy: .public) (\(message, privacy: .public)) \u{2014} re-arm"
+                            "datalink: UDP receive error #\(self.receiveErrors, privacy: .public) (\(message, privacy: .public)), re-arm"
                         )
                     }
                 },
@@ -1779,8 +1718,12 @@
                             self?.log.info("datalink: handshake reply pktType=0x00")
                         }
                     }
-                    handshake.withLock { $0.receive(bytes, epoch: generation) }
-                    self?.noteAckWindows(bytes)
+                    let advanced = handshake.withLock { state -> DumlTransport.AckWindows? in
+                        let previous = state.ackWindows?.ackedData
+                        state.receive(bytes, epoch: generation)
+                        return state.ackWindows?.ackedData == previous ? nil : state.ackWindows
+                    }
+                    if let advanced { self?.logWindowAdvance(advanced) }
                     if video {
                         let accept = gate.withLock { $0.accepting }
                         if !CameraSoftAP.shouldIngestLiveVideo(ingestArmed: accept) {
@@ -1849,7 +1792,7 @@
                                 UInt16(frame.payload[3]) | (UInt16(frame.payload[4]) << 8)
                             pid = String(format: "0x%04X?", raw)
                         } else {
-                            pid = "\u{2014}"
+                            pid = "unknown"
                         }
                         host.journal(
                             "flip: udp 0x8E pkt=0x\(String(format: "%02x", pktType)) seq=\(frame.seq) flags=0x\(String(frame.flags, radix: 16)) pid=\(pid) payload=\(Duml.hex(frame.payload))"
@@ -1862,9 +1805,8 @@
                     if flipReply {
                         flipReplyAt.withLock { $0 = Date() }
                     }
-                    // Main only needs DUML frames and the 34-byte telemetry cursor.
-                    // Hand over the frames scanned here instead of rescanning on Main.
-                    guard !frames.isEmpty || Self.carriesTelemetryCursor(bytes) else { return }
+                    // Window telemetry was consumed on this queue. Only DUML needs main.
+                    guard !frames.isEmpty else { return }
                     let mediaAdmission = self?.mediaIngress.capture()
                     let hop = statusHops.offer(.init(bytes: bytes, frames: frames,
                         mediaAdmission: mediaAdmission, generation: generation, socket: socket))
@@ -1912,23 +1854,10 @@
             }
         }
 
-        nonisolated private static func carriesTelemetryCursor(_ datagram: [UInt8]) -> Bool {
-            datagram.count == 34 && datagram[6] == 0x01
-        }
-
         private func ingest(
             _ datagram: [UInt8], frames: [Duml.Frame],
-            mediaAdmission: DjiAppleMediaIngress?
+            mediaAdmission: DjiAppleMediaIngress?, generation: Int
         ) {
-            // 0x01 telemetry carries a cursor at [10:12]. Video (0x02) has no such field - Mimo echoes
-            // the video packet's own transport seq (bytes 4-5) instead, 96% of ACKs in the capture.
-            if Self.carriesTelemetryCursor(datagram) {
-                let cursor = UInt16(datagram[10]) | (UInt16(datagram[11]) << 8)
-                if videoAssembler.seedPeerCursorIfNeeded(cursor) {
-                    peerCursor = cursor
-                }
-            }
-
             // Video is assembled on the UDP queue. A stray main-actor copy must not
             // double-count packets or hop the datagram again.
             if datagram.count > 20, datagram[6] == 0x02 {
@@ -1940,6 +1869,11 @@
                 noteInboundTraffic()
             }
             for frame in frames {
+                guard !closed, generation == udpGeneration else { return }
+                if frame.cmdSet == 7, frame.cmdId == 7, let onStationIdentity {
+                    onStationIdentity(frame)
+                    continue
+                }
                 if CameraParam.isSelfieFlipGetReply(
                     set: frame.cmdSet, cmd: frame.cmdId, payload: frame.payload)
                 {
@@ -1956,7 +1890,8 @@
             let batch = statusHops.drain { isLiveStatus($0) }
             // A status callback may close or replace the link; later datagrams check again.
             for datagram in batch where isLiveStatus(datagram) {
-                ingest(datagram.bytes, frames: datagram.frames, mediaAdmission: datagram.mediaAdmission)
+                ingest(datagram.bytes, frames: datagram.frames, mediaAdmission: datagram.mediaAdmission,
+                    generation: datagram.generation)
             }
         }
 
@@ -2121,7 +2056,7 @@
                     } else if !self.writeHealthy {
                         self.writeHealthy = true
                         self.log.info(
-                            "datalink: camera 192.168.2.x returned \u{2014} write health restored")
+                            "datalink: camera 192.168.2.x returned, write health restored")
                     }
                 }
             }

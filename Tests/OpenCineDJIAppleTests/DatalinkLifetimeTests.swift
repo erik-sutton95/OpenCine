@@ -233,19 +233,25 @@ struct DJIAppleDatalinkLifetimeTests {
         try await withCheckedThrowingContinuation { peer.timedStop.install($0) }
     }
 
-    @Test func simulatedInitialWindowOrdersRegistrationBeforeEnable() async throws {
-        let peer = try SimulatedDjiApplePeer(holdInitialWindow: true)
+    @Test(arguments: [true, false])
+    func simulatedInitialWindowOrdersRegistrationBeforeEnable(telemetryFirst: Bool) async throws {
+        let peer = try SimulatedDjiApplePeer(holdInitialWindow: !telemetryFirst,
+            telemetryFirst: telemetryFirst)
         let journal = Journal()
         let host = DjiAppleTransportHost(journal: { journal.append($0) })
         let driver = DjiAppleDatalink.loopbackForTesting(port: try await peer.start(), host: host)
         let opening = Task { try await driver.open() }
         defer { opening.cancel(); driver.close(); peer.close() }
         await peer.waitForHandshake()
-        #expect(peer.snapshot.commandFrames.isEmpty,
-            "The short 0x00 reply cannot qualify a registration sequence")
-        peer.releaseInitialWindow()
+        if !telemetryFirst {
+            #expect(peer.snapshot.commandFrames.isEmpty,
+                "The short 0x00 reply cannot qualify a registration sequence")
+            peer.releaseInitialWindow()
+        }
         try await opening.value
         await peer.waitForRegistration()
+        #expect(peer.snapshot.firstAck == DumlTransport.ackPayload(
+            peerCursor: 0x6000, ackedDataCursor: 0, extraCursor: 0x3890))
         #expect(peer.snapshot.registrationSequences == [0x6008])
         #expect(!peer.snapshot.commandFrames.contains { $0.cmdSet == 9 && $0.cmdId == 0xa8 },
             "Transport open leaves live enable with its session owner")
@@ -298,6 +304,7 @@ private final class Journal: Sendable {
 private final class SimulatedDjiApplePeer: Sendable {
     struct Snapshot: Sendable {
         var acknowledgements = 0
+        var firstAck: [UInt8]?
         var presences = 0
         var handshakes = 0
         var registrationSequences: [UInt16] = []
@@ -316,10 +323,12 @@ private final class SimulatedDjiApplePeer: Sendable {
     }
     private let listener: NWListener
     let timedStop = DjiAppleCallbackWaiter<Void>()
+    private let telemetryFirst: Bool
     private let queue = DispatchQueue(label: "test.simulated-dji-apple-peer")
     private let state: OSAllocatedUnfairLock<State>
 
-    init(holdInitialWindow: Bool = false, echoControls: Bool = false) throws {
+    init(holdInitialWindow: Bool = false, echoControls: Bool = false, telemetryFirst: Bool = false) throws {
+        self.telemetryFirst = telemetryFirst
         listener = try NWListener(using: .udp)
         state = OSAllocatedUnfairLock(initialState: State(holdInitialWindow: holdInitialWindow, echoControls: echoControls))
     }
@@ -416,7 +425,7 @@ private final class SimulatedDjiApplePeer: Sendable {
     }
 
     private func sendInitialWindow(_ peer: NWConnection) {
-        let window = DumlTransport.ackPayload(peerCursor: 0x6000, baseSeq: 0x6000)
+        let window = DumlTransport.ackPayload(peerCursor: 0x6000, ackedDataCursor: 0, extraCursor: 0x3890)
         let bytes = DumlTransport.transportHeader(pktType: 1, payloadLen: window.count,
             sessionId: 1, seq: 8) + window
         peer.send(content: Data(bytes), completion: .idempotent)
@@ -437,13 +446,15 @@ private final class SimulatedDjiApplePeer: Sendable {
             }
             let reply = DumlTransport.transportHeader(pktType: 0, payloadLen: 7,
                 sessionId: 1, seq: 0) + [1, 0, 0, 0, 0, 0, 0]
+            if telemetryFirst { sendInitialWindow(connection) }
             connection.send(content: Data(reply), completion: .idempotent)
-            if !result.0 { sendInitialWindow(connection) }
+            if !telemetryFirst && !result.0 { sendInitialWindow(connection) }
             result.1.forEach { $0.resume() }
             return
         }
         if bytes.count > 6, bytes[6] == 4 {
             let waiters = state.withLock { state in
+                if state.snapshot.firstAck == nil { state.snapshot.firstAck = Array(bytes.dropFirst(8)) }
                 state.snapshot.acknowledgements += 1
                 let waiters = state.ackWaiters.filter { $0.count <= state.snapshot.acknowledgements }
                 state.ackWaiters.removeAll { $0.count <= state.snapshot.acknowledgements }
