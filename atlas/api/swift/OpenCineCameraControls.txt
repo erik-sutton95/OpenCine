@@ -176,6 +176,7 @@ enum MonitorLutPackNetwork: Equatable, Hashable, Sendable
 enum MonitorLutPackOutcome: Equatable, Sendable
 enum MonitorMediaGalleryFilterAction: Sendable
 enum MonitorMediaGalleryNavigation: Sendable
+enum MonitorMediaSourceCopy
 enum MonitorOperatorExposureGeometry
 enum MonitorOperatorFocusInk: Equatable, Hashable, Sendable
 enum MonitorOperatorInteraction.Panel: Equatable, Hashable
@@ -1296,6 +1297,10 @@ static func MonitorDefaultLivePalette.chromeColor(red: CoreGraphics.CGFloat, gre
 static func MonitorHeaderReadoutPolicy.plan(format: [MonitorOperatorLiveReadout<Key, Section>], color: MonitorOperatorLiveReadout<Key, Section>?, mode: MonitorOperatorLiveReadout<Key, Section>?, accent: OpenCineCameraVocabulary.MonitorHeaderAccent, portrait: Swift.Bool, photo: Swift.Bool, isMounted: (Section) -> Swift.Bool, codecSection: Section)<Key, Section where Key : Swift.Hashable, Section : Swift.Hashable> -> MonitorHeaderReadoutPlan<Key, Section>
 static func MonitorLivePictureApp.scopeDisplay(_: MetalKit.MTKView) -> MonitorUI.MonitorScopeDisplayOptions
 static func MonitorLiveScreenHost.headphoneBridge() -> OpenCineAppKitApple.HeadphoneMotionBridge
+static func MonitorMediaSourceCopy.filesHeldClip(computer: Swift.Bool) -> Swift.String
+static func MonitorMediaSourceCopy.filesHeldEmpty(hidden: Swift.Int, computer: Swift.Bool) -> Swift.String
+static func MonitorMediaSourceCopy.filesHeldEmptyTitle(device: Swift.String, items: Swift.String) -> Swift.String
+static func MonitorMediaSourceCopy.filesHeldNotice(device: Swift.String, hidden: Swift.Int, computer: Swift.Bool) -> Swift.String
 static func MonitorMotionPreferences.camera(storage: Foundation.UserDefaults, prefix: Swift.String) -> OpenCineAppKit.MonitorMotionPreferences
 static func MonitorOperatorCaptureInputs.captureSheetHost(_: Host, section: Section?, columns: Swift.Int?, presentedSheet: (() -> CaptureSheet?)?, open: ((CaptureSheet) -> Swift.Void)?, dismiss: (() -> Swift.Void)?)<Key, Section, NativeIdentity, Host where Key == CaptureSheet, Section : Swift.Hashable, NativeIdentity == MonitorOperatorLegacyCaptureIdentity, Host : CaptureSheetHost> -> OpenCineAppKit.MonitorOperatorCaptureInputs<Key, Section, NativeIdentity>
 static func MonitorOperatorExposureGeometry.frame(in: CoreFoundation.CGRect, avoiding: CoreFoundation.CGRect?) -> CoreFoundation.CGRect
@@ -1668,6 +1673,7 @@ static var MonitorDefaultLivePalette.text: SwiftUI.Color
 static var MonitorLiveOperatorHost.assistStores: AssistPanelStores
 static var MonitorLiveOperatorHost.falseColorLooks: FalseColorLooks
 static var MonitorLiveOperatorHost.operatorHaptics: OperatorHaptics
+static var MonitorMediaSourceCopy.useCameraWiFi: Swift.String
 static var MonitorWatcherLiveHost.watcherBrand: MonitorWatcherLiveBrand
 static var NDAssist.notationOptions: [Swift.String]
 static var StartupColors.backdrop: some SwiftUI.View

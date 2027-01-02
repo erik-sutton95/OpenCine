@@ -10,9 +10,19 @@
             "value" : "%1$@ %2$@"
           }
         }
+      },
+      "shouldTranslate" : false
+    },
+    "%@ Hz" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Hz"
+          }
+        }
       }
     },
-    "%@ Hz" : {},
     "%@ is removed from this phone. The camera is unchanged." : {
       "localizations" : {
         "zh-Hans" : {
@@ -79,7 +89,16 @@
         }
       }
     },
-    "%@ s" : {},
+    "%@ s" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 秒"
+          }
+        }
+      }
+    },
     "%@ s after REC" : {
       "localizations" : {
         "zh-Hans" : {
@@ -100,7 +119,16 @@
         }
       }
     },
-    "%@ s with zoom" : {},
+    "%@ s with zoom" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 秒 · 含变焦"
+          }
+        }
+      }
+    },
     "%@ takes the monitor as it is now." : {
       "localizations" : {
         "zh-Hans" : {
@@ -119,7 +147,8 @@
             "value" : "%1$@ · %2$@"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "%@%%" : {
       "localizations" : {
@@ -163,7 +192,9 @@
         }
       }
     },
-    "%lld" : {},
+    "%lld" : {
+      "shouldTranslate" : false
+    },
     "%lld clips" : {
       "localizations" : {
         "zh-Hans" : {
@@ -184,7 +215,9 @@
         }
       }
     },
-    "%lld%%" : {},
+    "%lld%%" : {
+      "shouldTranslate" : false
+    },
     "--" : {
       "localizations" : {
         "zh-Hans" : {
@@ -195,8 +228,12 @@
         }
       }
     },
-    "0 B" : {},
-    "0 Hz" : {},
+    "0 B" : {
+      "shouldTranslate" : false
+    },
+    "0 Hz" : {
+      "shouldTranslate" : false
+    },
     "1 clip" : {
       "localizations" : {
         "zh-Hans" : {
@@ -217,9 +254,29 @@
         }
       }
     },
-    "1080p, for sending and review" : {},
-    "120 s reached. Save or cancel this path." : {},
-    "5600K" : {},
+    "1080p, for sending and review" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1080p，适合发送和审片"
+          }
+        }
+      }
+    },
+    "120 s reached. Save or cancel this path." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已达到 120 秒上限，请保存或放弃这段运镜。"
+          }
+        }
+      }
+    },
+    "5600K" : {
+      "shouldTranslate" : false
+    },
     "A to B duration" : {
       "localizations" : {
         "zh-Hans" : {
@@ -240,8 +297,26 @@
         }
       }
     },
-    "About %@" : {},
-    "Add credentials in Settings → Storage first." : {},
+    "About %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "约 %@"
+          }
+        }
+      }
+    },
+    "Add credentials in Settings → Storage first." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先在“设置”→“存储”中配置账号。"
+          }
+        }
+      }
+    },
     "AF Box" : {
       "localizations" : {
         "zh-Hans" : {
@@ -272,8 +347,26 @@
         }
       }
     },
-    "Arm R3, then click the right stick to start. Click again to stop." : {},
-    "As shot" : {},
+    "Arm R3, then click the right stick to start. Click again to stop." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先启用 R3，再按下右摇杆开始运镜，再按一次停止。"
+          }
+        }
+      }
+    },
+    "As shot" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保持原样"
+          }
+        }
+      }
+    },
     "AUDIO" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1256,7 +1349,9 @@
         }
       }
     },
-    "DLM ≈" : {},
+    "DLM ≈" : {
+      "shouldTranslate" : false
+    },
     "Decline" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1983,9 +2078,36 @@
         }
       }
     },
-    "Full size, about half the bit rate" : {},
-    "Full size, about the clip's own bit rate" : {},
-    "Getting ready" : {},
+    "Full size, about half the bit rate" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保持原分辨率，码率约为原片的一半"
+          }
+        }
+      }
+    },
+    "Full size, about the clip's own bit rate" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保持原分辨率，码率接近原片"
+          }
+        }
+      }
+    },
+    "Getting ready" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备"
+          }
+        }
+      }
+    },
     "GIMBAL" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2216,8 +2338,19 @@
         }
       }
     },
-    "High" : {},
-    "HLG" : {},
+    "High" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高"
+          }
+        }
+      }
+    },
+    "HLG" : {
+      "shouldTranslate" : false
+    },
     "Hidden" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2298,7 +2431,16 @@
         }
       }
     },
-    "Hold the phone still, then tap Steer." : {},
+    "Hold the phone still, then tap Steer." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保持设备静止，再轻点“开始控制”。"
+          }
+        }
+      }
+    },
     "Hop" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2329,8 +2471,19 @@
         }
       }
     },
-    "IMU" : {},
-    "Into this device's photo library" : {},
+    "IMU" : {
+      "shouldTranslate" : false
+    },
+    "Into this device's photo library" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存到此设备的照片图库"
+          }
+        }
+      }
+    },
     "IRE" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2351,7 +2504,9 @@
         }
       }
     },
-    "ISO %@" : {},
+    "ISO %@" : {
+      "shouldTranslate" : false
+    },
     "ISO, shutter, white balance, and the rest of the capture strip." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2492,7 +2647,9 @@
         }
       }
     },
-    "L3G10" : {},
+    "L3G10" : {
+      "shouldTranslate" : false
+    },
     "LOG" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2503,7 +2660,16 @@
         }
       }
     },
-    "Low" : {},
+    "Low" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低"
+          }
+        }
+      }
+    },
     "LUT" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2714,7 +2880,16 @@
         }
       }
     },
-    "LUT baked in" : {},
+    "LUT baked in" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用 LUT"
+          }
+        }
+      }
+    },
     "METER" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2945,8 +3120,26 @@
         }
       }
     },
-    "MP4 opens in more apps; the picture is the same in both." : {},
-    "Names, format and metadata" : {},
+    "MP4 opens in more apps; the picture is the same in both." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MP4 兼容更多应用，两种格式的画质相同。"
+          }
+        }
+      }
+    },
+    "Names, format and metadata" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件名、格式和元数据"
+          }
+        }
+      }
+    },
     "ND Suggestion" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2987,7 +3180,16 @@
         }
       }
     },
-    "No gimbal position from the camera. Try again." : {},
+    "No gimbal position from the camera. Try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未收到云台位置，请重试。"
+          }
+        }
+      }
+    },
     "No LUT selected. Pick one in view assists." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3058,7 +3260,16 @@
         }
       }
     },
-    "No path saved. Steer a little longer with the live view running." : {},
+    "No path saved. Steer a little longer with the live view running." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能保存运镜。请在有实时画面时，多操控一会儿再保存。"
+          }
+        }
+      }
+    },
     "No shooting data in this file" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3219,8 +3430,26 @@
         }
       }
     },
-    "Original" : {},
-    "Original: the camera file, unchanged." : {},
+    "Original" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原文件"
+          }
+        }
+      }
+    },
+    "Original: the camera file, unchanged." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接使用相机原始文件，不做修改。"
+          }
+        }
+      }
+    },
     "Originals and playback proxies downloaded from the camera." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3261,13 +3490,76 @@
         }
       }
     },
-    "Path finished" : {},
-    "Path ready. Save or cancel it." : {},
-    "Path saved" : {},
-    "Phone" : {},
-    "Phone and waypoints · Experimental" : {},
-    "Photos leave as the camera took them." : {},
-    "Pick a LUT in view assists to bake it in." : {},
+    "Path finished" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运镜已完成"
+          }
+        }
+      }
+    },
+    "Path ready. Save or cancel it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运镜已录好，请保存或放弃。"
+          }
+        }
+      }
+    },
+    "Path saved" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运镜已保存"
+          }
+        }
+      }
+    },
+    "Phone" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "体感"
+          }
+        }
+      }
+    },
+    "Phone and waypoints · Experimental" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "体感控制与路径点 · 实验功能"
+          }
+        }
+      }
+    },
+    "Photos leave as the camera took them." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片按相机原始文件导出。"
+          }
+        }
+      }
+    },
+    "Pick a LUT in view assists to bake it in." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先在“监看辅助”中选择要应用的 LUT。"
+          }
+        }
+      }
+    },
     "PITCH" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3278,7 +3570,16 @@
         }
       }
     },
-    "Play path" : {},
+    "Play path" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回放运镜"
+          }
+        }
+      }
+    },
     "PROJECT" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3469,7 +3770,16 @@
         }
       }
     },
-    "Re-upload already uploaded" : {},
+    "Re-upload already uploaded" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新上传已上传的文件"
+          }
+        }
+      }
+    },
     "REC" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4056,10 +4366,46 @@
         }
       }
     },
-    "Same as clip" : {},
-    "Save path" : {},
-    "Saved path" : {},
-    "Saving a new path replaces this one." : {},
+    "Same as clip" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与原片相同"
+          }
+        }
+      }
+    },
+    "Save path" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存运镜"
+          }
+        }
+      }
+    },
+    "Saved path" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存的运镜"
+          }
+        }
+      }
+    },
+    "Saving a new path replaces this one." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存新的运镜将替换当前运镜。"
+          }
+        }
+      }
+    },
     "Saving full quality: %@ %@" : {
       "localizations" : {
         "en" : {
@@ -4067,12 +4413,45 @@
             "state" : "new",
             "value" : "Saving full quality: %1$@ %2$@"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在保存原片：%1$@ %2$@"
+          }
         }
       }
     },
-    "Saving path" : {},
-    "Saving path and zoom · %@ / 120 s" : {},
-    "Saving path · %@ / 120 s" : {},
+    "Saving path" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在记录运镜"
+          }
+        }
+      }
+    },
+    "Saving path and zoom · %@ / 120 s" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在记录运镜与变焦 · %@ / 120 秒"
+          }
+        }
+      }
+    },
+    "Saving path · %@ / 120 s" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在记录运镜 · %@ / 120 秒"
+          }
+        }
+      }
+    },
     "SET" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4733,7 +5112,16 @@
         }
       }
     },
-    "Steering. Turn or tilt the phone." : {},
+    "Steering. Turn or tilt the phone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在控制云台，请转动或倾斜设备。"
+          }
+        }
+      }
+    },
     "Step %@ done" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4874,7 +5262,16 @@
         }
       }
     },
-    "Switch to %@" : {},
+    "Switch to %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换为%@"
+          }
+        }
+      }
+    },
     "Switches between Matrix and Face Priority metering" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4885,7 +5282,16 @@
         }
       }
     },
-    "Switching mode…" : {},
+    "Switching mode…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在切换模式…"
+          }
+        }
+      }
+    },
     "Switching networks…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5006,9 +5412,36 @@
         }
       }
     },
-    "The camera did not switch to %@. Set it on the camera, or try again." : {},
-    "The camera file, unchanged" : {},
-    "The camera has not confirmed its gimbal mode yet. Try again." : {},
+    "The camera did not switch to %@. Set it on the camera, or try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能切换为%@。请在相机上设置，或重试。"
+          }
+        }
+      }
+    },
+    "The camera file, unchanged" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接使用相机原始文件"
+          }
+        }
+      }
+    },
+    "The camera has not confirmed its gimbal mode yet. Try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未确认云台模式，请重试。"
+          }
+        }
+      }
+    },
     "The camera is in %@. Phone Control needs %@." : {
       "localizations" : {
         "en" : {
@@ -5016,15 +5449,75 @@
             "state" : "new",
             "value" : "The camera is in %1$@. Phone Control needs %2$@."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "云台当前为%1$@，体感控制需要使用%2$@。"
+          }
         }
       }
     },
-    "The camera reports a gimbal mode this app does not know. Switch to %@." : {},
-    "The camera's picture and sound, not encoded again" : {},
-    "The gimbal did not follow. Make sure it can move, then try again." : {},
-    "The gimbal is already moving. Stop it, then try again." : {},
-    "The gimbal is past its range. Recenter it, then try again." : {},
-    "The gimbal is still turning. Try again." : {},
+    "The camera reports a gimbal mode this app does not know. Switch to %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法识别当前云台模式，请切换为%@。"
+          }
+        }
+      }
+    },
+    "The camera's picture and sound, not encoded again" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留相机原始画面和声音，不重新编码"
+          }
+        }
+      }
+    },
+    "The gimbal did not follow. Make sure it can move, then try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "云台没有响应。请确认云台活动不受阻挡，再重试。"
+          }
+        }
+      }
+    },
+    "The gimbal is already moving. Stop it, then try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "云台正在执行其他动作，请停止后重试。"
+          }
+        }
+      }
+    },
+    "The gimbal is past its range. Recenter it, then try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "云台已超出活动范围，请回中后重试。"
+          }
+        }
+      }
+    },
+    "The gimbal is still turning. Try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "云台仍在转动，请稍后重试。"
+          }
+        }
+      }
+    },
     "The LUT could not be deleted." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5095,7 +5588,16 @@
         }
       }
     },
-    "The saved path does not fit the camera's current zoom or range." : {},
+    "The saved path does not fit the camera's current zoom or range." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前变焦或云台活动范围无法执行已保存的运镜。"
+          }
+        }
+      }
+    },
     "The view-assist strip under the feed." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5106,7 +5608,16 @@
         }
       }
     },
-    "This app cannot read the gimbal position from this camera firmware yet." : {},
+    "This app cannot read the gimbal position from this camera firmware yet." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂不支持读取此相机固件的云台位置。"
+          }
+        }
+      }
+    },
     "This clip is not cached on the phone." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5397,7 +5908,16 @@
         }
       }
     },
-    "Wait for the live view, then try again." : {},
+    "Wait for the live view, then try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请等实时画面出现后重试。"
+          }
+        }
+      }
+    },
     "WAITING FOR LIVE VIEW" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5578,8 +6098,26 @@
         }
       }
     },
-    "Writes %@ into the picture." : {},
-    "Writes the selected LUT into the picture." : {},
+    "Writes %@ into the picture." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将%@应用到导出画面。"
+          }
+        }
+      }
+    },
+    "Writes the selected LUT into the picture." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将所选 LUT 应用到导出画面。"
+          }
+        }
+      }
+    },
     "YAW" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5680,7 +6218,9 @@
         }
       }
     },
-    "delete." : {},
+    "delete." : {
+      "shouldTranslate" : false
+    },
     "not calibrated" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5691,8 +6231,12 @@
         }
       }
     },
-    "over." : {},
-    "rename." : {},
+    "over." : {
+      "shouldTranslate" : false
+    },
+    "rename." : {
+      "shouldTranslate" : false
+    },
     "Delete “%@”?" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6980,7 +7524,16 @@
         }
       }
     },
-    "Zoom is still moving. Try again." : {},
+    "Zoom is still moving. Try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "镜头仍在变焦，请稍后重试。"
+          }
+        }
+      }
+    },
     "Zoom locked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8314,6 +8867,248 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稳定性报告（可选）\n经你同意后，支持此功能的版本会通过 Sentry 发送崩溃、卡死、图传和连接失败的诊断信息，以及 App、系统和设备的版本信息和每次使用期间的运行统计。连接失败时只发送预先定义的故障类别，不发送错误原文。开启报告时会生成随机的安装标识，随报告一同发送；关闭时会删除该标识。\n\n自动报告不包含任何图片、视频、截屏、相机原始数据包或 GPS 位置。Sentry 会收到当前连接的 IP 地址。事件数据存储在德国，部分服务商可能在其他国家或地区处理这些数据。\n\n你可以随时在 App 内的“操作设置”→“系统”中关闭报告，不影响其他功能。关闭后，SDK 中待上传的报告和安装标识会被清除，但已经收到的报告不会自动删除。如需删除，请私下联系我们。数据保留期限、跨境传输和你的相关权利详见网站隐私政策。"
+          }
+        }
+      }
+    },
+    "%lld are on the camera and open on its own Wi-Fi." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %lld 个片段保存在相机中，请连接相机热点后打开。"
+          }
+        }
+      }
+    },
+    "%lld are on the camera, which does not share its clips on this network." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %lld 个片段保存在相机中，无法通过当前网络读取。"
+          }
+        }
+      }
+    },
+    "%lld more are on the camera and open on its own Wi-Fi." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %lld 个片段保存在相机中，请连接相机热点后打开。"
+          }
+        }
+      }
+    },
+    "%lld more are on the camera, which does not share its clips on this network." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %lld 个片段保存在相机中，无法通过当前网络读取。"
+          }
+        }
+      }
+    },
+    "1 is on the camera and opens on its own Wi-Fi." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 1 个片段保存在相机中，请连接相机热点后打开。"
+          }
+        }
+      }
+    },
+    "1 is on the camera, which does not share its clips on this network." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 1 个片段保存在相机中，无法通过当前网络读取。"
+          }
+        }
+      }
+    },
+    "1 more is on the camera and opens on its own Wi-Fi." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 1 个片段保存在相机中，请连接相机热点后打开。"
+          }
+        }
+      }
+    },
+    "1 more is on the camera, which does not share its clips on this network." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 1 个片段保存在相机中，无法通过当前网络读取。"
+          }
+        }
+      }
+    },
+    "New clips open on the camera’s own Wi-Fi." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请连接相机热点后打开新拍的片段。"
+          }
+        }
+      }
+    },
+    "No %@ on %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ 上没有%1$@"
+          }
+        }
+      }
+    },
+    "Only clips on %@ are shown." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅显示保存在%@ 上的片段。"
+          }
+        }
+      }
+    },
+    "This camera does not share its clips on this network." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机无法通过当前网络提供片段文件。"
+          }
+        }
+      }
+    },
+    "This clip is still on the camera, which does not share its clips on this network." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此片段仍保存在相机中，无法通过当前网络读取。"
+          }
+        }
+      }
+    },
+    "This clip is still on the camera. It plays on the camera’s own Wi-Fi." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此片段仍保存在相机中，请连接相机热点后播放。"
+          }
+        }
+      }
+    },
+    "Use Camera Wi-Fi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接相机热点"
+          }
+        }
+      }
+    },
+    "clips" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "片段"
+          }
+        }
+      }
+    },
+    "this Mac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Mac"
+          }
+        }
+      }
+    },
+    "this iPad" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 iPad"
+          }
+        }
+      }
+    },
+    "this iPhone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 iPhone"
+          }
+        }
+      }
+    },
+    "favorites" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏的项目"
+          }
+        }
+      }
+    },
+    "photos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片"
+          }
+        }
+      }
+    },
+    "videos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频"
           }
         }
       }

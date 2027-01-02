@@ -700,3 +700,7 @@ While armed, the Lucide mic stays visible and tappable in the collapsed palette
 without changing saved favorites. Its accessibility label
 is “Voice control” and its value is Preparing, Listening or Off. Voice feedback uses
 the monitor's existing note toast, with camera messages taking priority.
+
+## Camera file availability copy
+
+Apple gallery hosts use MonitorMediaSourceCopy from OpenCineCameraControls for the held-file notice, empty state, blocked-clip reason and camera Wi-Fi action. The helper resolves complete sentences and count arguments in the same module catalog as the gallery. Camera addresses, routing keys and accessibility identifiers remain raw values. Android uses its native resources; this Apple localization change does not alter Android behavior. OpenPocketCine needs the new helper at its next pin move; existing callers of MonitorMediaGalleryCopy remain source-compatible.

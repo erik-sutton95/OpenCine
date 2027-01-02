@@ -71,7 +71,9 @@
         }
       }
     },
-    "%@K" : {},
+    "%@K" : {
+      "shouldTranslate" : false
+    },
     "%@s" : {
       "localizations" : {
         "zh-Hans" : {
@@ -132,7 +134,16 @@
         }
       }
     },
-    "AirDrop, Files and other apps" : {},
+    "AirDrop, Files and other apps" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隔空投送、“文件”及其他应用"
+          }
+        }
+      }
+    },
     "AUDIO" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1013,7 +1024,9 @@
         }
       }
     },
-    "EV %@" : {},
+    "EV %@" : {
+      "shouldTranslate" : false
+    },
     "Each camera will join %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1274,8 +1287,12 @@
         }
       }
     },
-    "HDMI" : {},
-    "HH:MM:SS:FF" : {},
+    "HDMI" : {
+      "shouldTranslate" : false
+    },
+    "HH:MM:SS:FF" : {
+      "shouldTranslate" : false
+    },
     "HOLD" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1366,7 +1383,9 @@
         }
       }
     },
-    "ISO %@" : {},
+    "ISO %@" : {
+      "shouldTranslate" : false
+    },
     "Image Area" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1613,7 +1632,9 @@
         }
       }
     },
-    "MF" : {},
+    "MF" : {
+      "shouldTranslate" : false
+    },
     "Media" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2511,7 +2532,15 @@
       }
     },
     "Say “%@”" : {
-      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases."
+      "comment" : "Keep the quoted commands in English. Voice control listens for English phrases.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请说“%@”"
+          }
+        }
+      }
     },
     "Scales the camera values along the bottom, 70 to 160%. The record button keeps its size." : {
       "localizations" : {
@@ -2853,7 +2882,9 @@
         }
       }
     },
-    "TC" : {},
+    "TC" : {
+      "shouldTranslate" : false
+    },
     "Take photo" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3304,7 +3335,16 @@
         }
       }
     },
-    "Wi-Fi “%@”" : {},
+    "Wi-Fi “%@”" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi“%@”"
+          }
+        }
+      }
+    },
     "Your network" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3355,7 +3395,9 @@
         }
       }
     },
-    "edit:%@" : {},
+    "edit:%@" : {
+      "shouldTranslate" : false
+    },
     "iOS asks to join the camera network" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3366,7 +3408,9 @@
         }
       }
     },
-    "integration:%@" : {},
+    "integration:%@" : {
+      "shouldTranslate" : false
+    },
     "link dropped before it confirmed" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3377,7 +3421,9 @@
         }
       }
     },
-    "multiview.tool.%@" : {},
+    "multiview.tool.%@" : {
+      "shouldTranslate" : false
+    },
     "nearby" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3508,7 +3554,9 @@
         }
       }
     },
-    "route:%@" : {},
+    "route:%@" : {
+      "shouldTranslate" : false
+    },
     "unknown size" : {
       "localizations" : {
         "zh-Hans" : {

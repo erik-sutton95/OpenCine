@@ -11,7 +11,9 @@
         }
       }
     },
-    "%lld" : {},
+    "%lld" : {
+      "shouldTranslate" : false
+    },
     "Allow Location to show this Mac’s Wi-Fi" : {
       "localizations" : {
         "zh-Hans" : {
