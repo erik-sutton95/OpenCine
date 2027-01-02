@@ -31,7 +31,8 @@ public final class MonitorAssistEngine: @unchecked Sendable {
     private let scopeNow: @Sendable () -> CFAbsoluteTime
     private let configuration: MonitorAssistConfiguration
     private let log: Logger
-    private let raster = MonitorWorkingRaster()
+    // Native context setup belongs to the serial assist worker too.
+    private lazy var raster = MonitorWorkingRaster()
     private let falseColorMapper: MonitorFalseColorMapper
     struct Admission: Sendable {
         let ticket: LatestFrameMailbox.Ticket

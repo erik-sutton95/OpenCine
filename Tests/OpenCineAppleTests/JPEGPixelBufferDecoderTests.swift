@@ -24,7 +24,7 @@
     }
 
     /// SHELL-04: the hardware JPEG decoder lends its frames as decoded-frame leases.
-    @Suite struct JPEGPixelBufferDecoderTests {
+    @NativeFrameWorker @Suite struct JPEGPixelBufferDecoderTests {
         @Test func aDecodedFrameIsALeaseOfTheCurrentGeneration() throws {
             let decoder = JPEGPixelBufferDecoder()
             let lease = try #require(

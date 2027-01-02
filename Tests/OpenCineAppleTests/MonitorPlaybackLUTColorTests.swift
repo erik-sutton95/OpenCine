@@ -11,7 +11,7 @@ import Testing
 /// Rec.709 cube lands on mid grey. OpenZCine build 317 drew a Nikon ZR RED Log3G10 clip (1920 px,
 /// wider than the working raster) nearly black because the raster handed the cube linear light.
 /// SIMULATED frames and a tiny analytic cube; no vendor LUT is bundled.
-@Suite struct MonitorPlaybackLUTColorTests {
+@NativeFrameWorker @Suite struct MonitorPlaybackLUTColorTests {
     /// RED Log3G10 (IPP2) decode to scene linear.
     static func log3G10Linear(_ code: Double) -> Double {
         (pow(10, code / 0.224282) - 1) / 155.975327 - 0.01

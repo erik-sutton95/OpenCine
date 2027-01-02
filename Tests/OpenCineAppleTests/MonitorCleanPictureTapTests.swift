@@ -5,7 +5,6 @@ import Foundation
 import VideoToolbox
 import OpenCineMedia
 import Testing
-import os
 
 @testable import OpenCineApple
 
@@ -68,21 +67,42 @@ import os
         return effects
     }
 
-    @Test func assistsNeverReachTheCleanPicture() throws {
-        let tap = MonitorCleanPictureTap { _ in }
+    /// Exercise the same queued render as streaming. Keep the native renders on
+    /// one serial worker, with a separate tap, pool and delivery history per test.
+    private struct CleanOutput {
+        private let frames = FrameRecorder<MonitorCleanFrame>(queue: NativeFrameWorker.shared.queue)
+        let tap: MonitorCleanPictureTap
+
+        init(maxWidth: Int = 1920) {
+            tap = MonitorCleanPictureTap(maxWidth: maxWidth, queue: frames.queue, deliver: frames.record)
+        }
+
+        func frame() async throws -> MonitorCleanFrame {
+            let delivered = await frames.take()
+            return try #require(delivered.first, "Clean render finished without a picture")
+        }
+
+        func render(_ source: CVPixelBuffer, effects: MonitorImageEffects) async throws -> CVPixelBuffer {
+            tap.submit(source, effects: effects, timeNs: nil)
+            return try await frame().pixelBuffer
+        }
+    }
+
+    @Test func assistsNeverReachTheCleanPicture() async throws {
+        let output = CleanOutput()
         let source = try Self.buffer()
         for base in [MonitorImageEffects(), Self.inverting()] {
-            let clean = try #require(tap.render(source, effects: base))
-            let assisted = try #require(tap.render(source, effects: Self.withAssists(base)))
+            let clean = try await output.render(source, effects: base)
+            let assisted = try await output.render(source, effects: Self.withAssists(base))
             #expect(Self.bytes(assisted) == Self.bytes(clean))
         }
     }
 
-    @Test func theLUTReachesTheCleanPicture() throws {
-        let tap = MonitorCleanPictureTap { _ in }
+    @Test func theLUTReachesTheCleanPicture() async throws {
+        let output = CleanOutput()
         let source = try Self.buffer()
-        let plain = try #require(tap.render(source, effects: MonitorImageEffects()))
-        let graded = try #require(tap.render(source, effects: Self.inverting()))
+        let plain = try await output.render(source, effects: MonitorImageEffects())
+        let graded = try await output.render(source, effects: Self.inverting())
         #expect(CVPixelBufferGetWidth(graded) == Self.width && CVPixelBufferGetHeight(graded) == Self.height)
         let red = Self.pixel(plain, x: 10, y: 45)
         #expect(red.r > 200 && red.g < 40 && red.b < 40)
@@ -92,77 +112,74 @@ import os
 
     /// A source that decodes to still images (a JPEG live view, a capture card's frames once drawn)
     /// gets the same clean look as a decoded buffer.
-    @Test func aStillImageSourceGetsTheSameLook() throws {
-        let tap = MonitorCleanPictureTap { _ in }
+    @Test @NativeFrameWorker func aStillImageSourceGetsTheSameLook() async throws {
+        let output = CleanOutput()
         let source = try Self.buffer()
         var cgImage: CGImage?
         VTCreateCGImageFromCVPixelBuffer(source, options: nil, imageOut: &cgImage)
         let still = try #require(cgImage)
-        let graded = try #require(tap.render(still, effects: Self.withAssists(Self.inverting())))
+        output.tap.submit(still, effects: Self.withAssists(Self.inverting()), timeNs: nil)
+        let graded = try await output.frame().pixelBuffer
         #expect(CVPixelBufferGetWidth(graded) == Self.width && CVPixelBufferGetHeight(graded) == Self.height)
         let inverted = Self.pixel(graded, x: 10, y: 45)
         #expect(inverted.r < 60 && inverted.g > 200 && inverted.b > 200)
     }
 
-    @Test func wideSourcesAreCapped() throws {
-        let tap = MonitorCleanPictureTap(maxWidth: 80) { _ in }
-        let out = try #require(tap.render(try Self.buffer(), effects: MonitorImageEffects()))
+    @Test func wideSourcesAreCapped() async throws {
+        let output = CleanOutput(maxWidth: 80)
+        let out = try await output.render(try Self.buffer(), effects: MonitorImageEffects())
         #expect(CVPixelBufferGetWidth(out) == 80 && CVPixelBufferGetHeight(out) == 44)  // even sizes for the encoder
     }
 
     /// A 1080p source keeps its full width with a LUT on: the monitor's narrower working width is
     /// for the screen, not for the outgoing picture.
-    @Test func aFullHDSourceKeepsItsWidthWithALUT() throws {
+    @Test func aFullHDSourceKeepsItsWidthWithALUT() async throws {
         var created: CVPixelBuffer?
         CVPixelBufferCreate(kCFAllocatorDefault, 1920, 1080, kCVPixelFormatType_32BGRA, nil, &created)
         let source = try #require(created)
-        let tap = MonitorCleanPictureTap { _ in }
-        let graded = try #require(tap.render(source, effects: Self.inverting()))
+        let output = CleanOutput()
+        let graded = try await output.render(source, effects: Self.inverting())
         #expect(CVPixelBufferGetWidth(graded) == 1920 && CVPixelBufferGetHeight(graded) == 1080)
     }
 
     @Test func stalledDeliveryKeepsOnlyTheNewestWaitingFrame() async {
-        let queue = LatestFrameMailbox(queue: DispatchQueue(label: "opencine.test.clean-picture"))
-        let frames = AsyncStream<Int>.makeStream()
-        let resume = DispatchSemaphore(value: 0)
-        let deliver: @Sendable (Int) -> Void = { frame in
-            frames.continuation.yield(frame)
-            if frame == 1 { resume.wait() }
+        let frames = FrameRecorder<Int>()
+        let mailbox = LatestFrameMailbox(queue: frames.queue)
+        mailbox.enqueue(mailbox.reserve()) {
+            frames.record(1)
+            // Submit the entire burst while the first delivery still owns the worker.
+            for time in 2...5 {
+                mailbox.enqueue(mailbox.reserve()) { frames.record(time) }
+            }
         }
-        var iterator = frames.stream.makeAsyncIterator()
-        queue.enqueue(queue.reserve()) { deliver(1) }
-        #expect(await iterator.next() == 1)
-        for t in 2...5 { queue.enqueue(queue.reserve()) { deliver(t) } }
-        resume.signal()
-        #expect(await iterator.next() == 5)
+        // First finish the delivery that submits the burst, then its pending work.
+        await frames.finishSubmittedWork()
+        #expect(await frames.take() == [1, 5])
     }
 
-    @Test func stalledAssistWorkerRetainsOnlyTheNewestWaitingSource() throws {
-        let queue = DispatchQueue(label: "opencine.test.assist-overload")
-        let engine = MonitorAssistEngine(scopeNow: { 100 }, queue: queue)
+    @Test func stalledAssistWorkerRetainsOnlyTheNewestWaitingSource() async throws {
+        let delivered = FrameRecorder<MonitorTransfer>()
+        let engine = MonitorAssistEngine(scopeNow: { 100 }, queue: delivered.queue)
         let replaced = try Self.buffer()
         let latest = makeBuffer(width: 1920, height: 1080)
         let held = CFGetRetainCount(replaced)
-        let delivered = OSAllocatedUnfairLock(initialState: [MonitorTransfer]())
-        queue.suspend()
+        delivered.queue.suspend()
         engine.submit(replaced) { _ in Issue.record("Superseded picture delivered") }
         engine.updatePolicy(effects: .init(), transfer: .log3G10)
         engine.submit(latest) { result in
             #expect(CVPixelBufferGetWidth(result.source) == 1920)
-            delivered.withLock { $0.append(result.transfer) }
+            delivered.record(result.transfer)
         }
         #expect(CFGetRetainCount(replaced) == held)
-        queue.resume()
-        queue.sync {}
-        #expect(delivered.withLock { $0 } == [.log3G10])
+        delivered.queue.resume()
+        #expect(await delivered.take() == [.log3G10])
     }
 
-    @Test func retiredOrReorderedDecodeCannotDisplaceANewerPicture() {
-        let queue = DispatchQueue(label: "opencine.test.assist-reorder")
-        let engine = MonitorAssistEngine(scopeNow: { 100 }, queue: queue)
-        let delivered = OSAllocatedUnfairLock(initialState: [Int64]())
+    @Test func retiredOrReorderedDecodeCannotDisplaceANewerPicture() async {
+        let delivered = FrameRecorder<Int64>()
+        let engine = MonitorAssistEngine(scopeNow: { 100 }, queue: delivered.queue)
         let old = engine.reserveFrame()
-        queue.suspend()
+        delivered.queue.suspend()
         engine.submit(makeBuffer(), timeNs: 10) { _ in Issue.record("Reset leaked a waiting frame") }
         engine.reset()
         let early = engine.reserveFrame()
@@ -172,63 +189,77 @@ import os
         for (frame, time) in [(later, 2), (early, 1), (old, 30)] {
             engine.submit(makeBuffer(), admission: frame, effects: nil, transfer: nil, timeNs: Int64(time),
                 isCurrent: { true }) { result in
-                if let time = result.timeNs { delivered.withLock { $0.append(time) } }
+                if let time = result.timeNs { delivered.record(time) }
             }
         }
-        queue.resume()
-        queue.sync {}
-        #expect(delivered.withLock { $0 } == [2])
+        delivered.queue.resume()
+        #expect(await delivered.take() == [2])
     }
 
-    @Test func resetDuringPresentationRetiresOnlyTheOldScopeBundle() throws {
-        let queue = DispatchQueue(label: "opencine.test.assist-reset")
-        let engine = MonitorAssistEngine(scopeNow: { 100 }, queue: queue)
+    @Test func resetDuringPresentationRetiresOnlyTheOldScopeBundle() async throws {
+        let deliveries = FrameRecorder<String>()
+        let engine = MonitorAssistEngine(scopeNow: { 100 }, queue: deliveries.queue)
         var policy = MonitorAssistPolicy()
         policy.histogram = true
-        let deliveries = OSAllocatedUnfairLock(initialState: [String]())
         let buffer = try Self.buffer()
+        var observed: [String] = []
         for time in 1...2 {
             engine.submit(buffer, effects: policy, timeNs: Int64(time)) { result in
                 if result.shouldPresent {
-                    deliveries.withLock { $0.append("picture \(time)") }
+                    deliveries.record("picture \(time)")
                     if time == 1 { engine.reset() }
                 } else if result.bundle != nil {
-                    deliveries.withLock { $0.append("scopes \(time)") }
+                    deliveries.record("scopes \(time)")
                 }
             }
-            queue.sync {}
+            observed += await deliveries.take()
         }
-        #expect(deliveries.withLock { $0 } == ["picture 1", "picture 2", "scopes 2"])
+        #expect(observed == ["picture 1", "picture 2", "scopes 2"])
+    }
+
+    @Test func reattachingTheSameTapCannotReviveAQueuedPicture() async {
+        let presentations = FrameRecorder<Int64>()
+        let clean = FrameRecorder<MonitorCleanFrame>()
+        let engine = MonitorAssistEngine(scopeNow: { 100 }, queue: presentations.queue)
+        let tap = MonitorCleanPictureTap(maxWidth: 1920, queue: clean.queue, deliver: clean.record)
+        engine.setCleanPictureTap(tap)
+
+        clean.queue.suspend()
+        engine.submit(makeBuffer(), timeNs: 7) { result in
+            if result.shouldPresent, let time = result.timeNs { presentations.record(time) }
+        }
+        // The assist worker has forwarded the picture, but its render cannot start yet.
+        let presented = await presentations.take()
+        engine.setCleanPictureTap(nil)
+        engine.setCleanPictureTap(tap)
+        clean.queue.resume()
+        #expect(presented == [7])
+        #expect(await clean.take().isEmpty)
     }
 
     @Test func submittedFramesArriveWithTheirTime() async throws {
-        let frames = AsyncStream<MonitorCleanFrame>.makeStream()
-        let tap = MonitorCleanPictureTap { frames.continuation.yield($0) }
-        tap.submit(try Self.buffer(), effects: Self.withAssists(MonitorImageEffects()), timeNs: 42)
-        var iterator = frames.stream.makeAsyncIterator()
-        let frame = try #require(await iterator.next())
+        let output = CleanOutput()
+        output.tap.submit(try Self.buffer(), effects: Self.withAssists(MonitorImageEffects()), timeNs: 42)
+        let frame = try await output.frame()
         #expect(frame.timeNs == 42)
         #expect(CVPixelBufferGetWidth(frame.pixelBuffer) == Self.width)
     }
 
     @Test func theEngineKeepsFullSizeSourceAndCleanPixelsWhileRenderingSmallerAssists() async throws {
-        let engine = MonitorAssistEngine()
-        let frames = AsyncStream<MonitorCleanFrame>.makeStream()
-        let tap = MonitorCleanPictureTap { frames.continuation.yield($0) }
-        let results = AsyncStream<MonitorAssistEngine.Result>.makeStream()
+        let results = FrameRecorder<MonitorAssistEngine.Result>()
+        let engine = MonitorAssistEngine(scopeNow: { 100 }, queue: results.queue)
+        let output = CleanOutput()
         var policy = MonitorAssistPolicy()
         policy.image.peaking = true
-        engine.setCleanPictureTap(tap)
+        engine.setCleanPictureTap(output.tap)
         let original = makeBuffer(width: 1920, height: 1080)
-        engine.submit(original, effects: policy, transfer: .rec709, timeNs: 7) { results.continuation.yield($0) }
-        var iterator = frames.stream.makeAsyncIterator()
-        let clean = try #require(await iterator.next())
-        #expect(clean.timeNs == 7)
-        #expect(CVPixelBufferGetWidth(clean.pixelBuffer) == 1920)
-        var resultIterator = results.stream.makeAsyncIterator()
-        let result = try #require(await resultIterator.next())
+        engine.submit(original, effects: policy, transfer: .rec709, timeNs: 7, completion: results.record)
+        let result = try #require(await results.take().first, "Assist work finished without a picture")
         #expect(result.source === original)
         #expect(result.output.extent.width == CGFloat(FeedPresentPolicy.maxWorkingWidth))
+        let clean = try await output.frame()
+        #expect(clean.timeNs == 7)
+        #expect(CVPixelBufferGetWidth(clean.pixelBuffer) == 1920)
     }
 }
 #endif

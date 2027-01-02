@@ -20,15 +20,22 @@ public struct MonitorCleanFrame: @unchecked Sendable {
 public final class MonitorCleanPictureTap: @unchecked Sendable {
     private let maxWidth: Int
     private let deliver: @Sendable (MonitorCleanFrame) -> Void
-    private let queue = LatestFrameMailbox(
-        queue: DispatchQueue(label: "opencine.monitor.clean-picture", qos: .userInitiated))
-    private let managed = CIContext(options: MonitorWorkingSpace.displayContextOptions)
-    private let unmanaged = CIContext(options: MonitorWorkingSpace.contextOptions)
+    private let queue: LatestFrameMailbox
     private let rec709 = CGColorSpace(name: CGColorSpace.itur_709) ?? CGColorSpaceCreateDeviceRGB()
-    // Touched only on `queue`.
+    // Create contexts and render only on the serial worker, never on the submitting thread.
+    private lazy var managed = CIContext(options: MonitorWorkingSpace.displayContextOptions)
+    private lazy var unmanaged = CIContext(options: MonitorWorkingSpace.contextOptions)
     private var pool: (pool: CVPixelBufferPool, width: Int, height: Int)?
-    public init(maxWidth: Int = 1920, deliver: @escaping @Sendable (MonitorCleanFrame) -> Void) {
+
+    public convenience init(maxWidth: Int = 1920, deliver: @escaping @Sendable (MonitorCleanFrame) -> Void) {
+        self.init(maxWidth: maxWidth,
+            queue: DispatchQueue(label: "opencine.monitor.clean-picture", qos: .userInitiated),
+            deliver: deliver)
+    }
+
+    init(maxWidth: Int, queue: DispatchQueue, deliver: @escaping @Sendable (MonitorCleanFrame) -> Void) {
         self.maxWidth = maxWidth
+        self.queue = LatestFrameMailbox(queue: queue)
         self.deliver = deliver
     }
 
@@ -62,14 +69,6 @@ public final class MonitorCleanPictureTap: @unchecked Sendable {
 
     /// The clean picture of one frame, at the source size capped to `maxWidth` (also with a LUT on:
     /// the monitor's narrower working width does not apply here), BGRA tagged Rec.709.
-    func render(_ buffer: CVPixelBuffer, effects: MonitorImageEffects) -> CVPixelBuffer? {
-        render(.buffer(buffer), effects: effects)
-    }
-
-    func render(_ image: CGImage, effects: MonitorImageEffects) -> CVPixelBuffer? {
-        render(.image(image), effects: effects)
-    }
-
     private func render(_ input: Input, effects: MonitorImageEffects) -> CVPixelBuffer? {
         var look = MonitorImageEffects()
         look.lutDimension = effects.lutDimension

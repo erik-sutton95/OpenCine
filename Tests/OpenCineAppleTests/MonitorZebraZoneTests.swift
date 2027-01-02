@@ -28,7 +28,7 @@ import Testing
         #expect(off.thresholds == none)
     }
 
-    @Test func aClippedChannelUnderLowLumaIsStriped() {
+    @Test @NativeFrameWorker func aClippedChannelUnderLowLumaIsStriped() {
         let extent = CGRect(x: 0, y: 0, width: 16, height: 16)
         // Saturated blue: blue 200 is over the 173 shelf, luma is about 66.
         let source = CIImage(color: CIColor(red: 40 / 255, green: 60 / 255, blue: 200 / 255))

@@ -9,7 +9,7 @@
     /// An HDMI capture frame from any UVC capture device decodes to its code values with the
     /// measured HDMI correction applied to the codes themselves; the camera's live-view JPEG
     /// decodes exactly as it did without one.
-    @Suite struct CaptureCalibrationTests {
+    @NativeFrameWorker @Suite struct CaptureCalibrationTests {
         typealias Fixture = CaptureFrameColorimetryTests
 
         /// The capture dongle measured on 2026-11-01 (USB 345F:2130), as AVFoundation names it.

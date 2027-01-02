@@ -20,20 +20,18 @@ import os
         #expect(chain.decoded == 6)
     }
 
-    @Test func lateScopesFollowOnlyTheirOwnPictureWhilePresentationIsStalled() {
-        let queue = DispatchQueue(label: "opencine.test.present-mailbox")
-        let output = LatestFrameMailbox(queue: queue)
-        let deliveries = OSAllocatedUnfairLock(initialState: [String]())
+    @Test func lateScopesFollowOnlyTheirOwnPictureWhilePresentationIsStalled() async {
+        let deliveries = FrameRecorder<String>()
+        let output = LatestFrameMailbox(queue: deliveries.queue)
         let old = output.reserve()
         let next = output.reserve()
-        queue.suspend()
-        output.enqueue(old) { deliveries.withLock { $0.append("old") } }
-        output.enqueue(next) { deliveries.withLock { $0.append("picture") } }
-        output.enqueue(next, supplement: true) { deliveries.withLock { $0.append("scopes") } }
-        output.enqueue(old, supplement: true) { deliveries.withLock { $0.append("old scopes") } }
-        queue.resume()
-        queue.sync {}
-        #expect(deliveries.withLock { $0 } == ["picture", "scopes"])
+        deliveries.queue.suspend()
+        output.enqueue(old) { deliveries.record("old") }
+        output.enqueue(next) { deliveries.record("picture") }
+        output.enqueue(next, supplement: true) { deliveries.record("scopes") }
+        output.enqueue(old, supplement: true) { deliveries.record("old scopes") }
+        deliveries.queue.resume()
+        #expect(await deliveries.take() == ["picture", "scopes"])
     }
 
     @Test func suspendedOutputCannotReachAReplacementOrClosedSink() {
