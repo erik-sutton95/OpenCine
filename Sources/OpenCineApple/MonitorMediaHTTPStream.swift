@@ -46,10 +46,11 @@ public final class MonitorMediaHTTPStream: @unchecked Sendable {
             }
             try Task.checkCancellation()
             guard written > 0 else { throw MonitorMediaHTTPError.empty }
-            if let expected = request.expected, written != expected {
+            let receipt = MediaTransferReceipt(byteCount: written, expectedByteCount: request.expected)
+            guard receipt.confirms(written, catalogSize: expectedByteCount) else {
                 throw URLError(.badServerResponse)
             }
-            return .init(byteCount: written, expectedByteCount: request.expected)
+            return receipt
         } onCancel: { request.cancel() }
     }
 }

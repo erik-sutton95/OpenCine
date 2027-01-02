@@ -231,7 +231,24 @@ class MonitorMediaCacheTest {
         try {
             val writer = directory.beginWrite("files/take.mov"); writer.write(byteArrayOf(1, 2))
             assertEquals(MonitorMediaCacheFailure.INVALID_RECEIPT, assertFailsWith<MonitorMediaCacheException> { writer.commit(MediaTransferReceipt(4)) }.failure)
+            assertEquals(MonitorMediaCacheFailure.INVALID_RECEIPT, assertFailsWith<MonitorMediaCacheException> {
+                writer.commit(MediaTransferReceipt(2, 3))
+            }.failure)
             writer.abort(); assertNull(directory.existing("files/take.mov")); assertEquals(0L, directory.totalByteCount())
+        } finally { parent.deleteRecursively() }
+    }
+    @Test fun aShortDiskWriteCannotReplaceAnExistingOriginal() = runTest {
+        val (parent, directory) = directory()
+        try {
+            directory.write(byteArrayOf(7, 8), "take.mov")
+            directory.beginWrite("take.mov") { stream, bytes -> stream.write(bytes, 0, 1) }.use { writer ->
+                writer.write(byteArrayOf(1, 2))
+                assertEquals(MonitorMediaCacheFailure.INVALID_RECEIPT, assertFailsWith<MonitorMediaCacheException> {
+                    writer.commit(MediaTransferReceipt(2, 2))
+                }.failure)
+            }
+            assertContentEquals(byteArrayOf(7, 8), directory.read("take.mov"))
+            assertEquals(listOf("take.mov"), directory.root.list().orEmpty().toList())
         } finally { parent.deleteRecursively() }
     }
     @Test fun explicitAddressCannotEscapeTheOwnedRoot() {

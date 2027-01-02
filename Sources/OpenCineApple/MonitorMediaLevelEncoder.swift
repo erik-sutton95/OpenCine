@@ -17,14 +17,12 @@
             quality: MediaExportQuality, look: MonitorMediaExporter.Look?,
             progress: @escaping @Sendable (Double) -> Void
         ) async throws {
-            let asset = AVURLAsset(
-                url: sourceURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+            let asset = try await MonitorMovieFile.openAsset(sourceURL, preciseTiming: true)
             guard let track = try await asset.loadTracks(withMediaType: .video).first else {
                 throw ExportError.sessionSetupFailed
             }
             let picture = try await Picture(track: track)
             progress(0.05)
-            try? FileManager.default.removeItem(at: outputURL)
             let writer = try AVAssetWriter(outputURL: outputURL, fileType: format.avFileType)
             writer.metadata = try await MonitorMediaExporter.metadata(of: asset, replacing: look?.metadataReplacement)
             var lanes = [
@@ -46,13 +44,11 @@
             } catch {
                 lanes.forEach { $0.reader.cancelReading() }
                 writer.cancelWriting()
-                try? FileManager.default.removeItem(at: outputURL)
                 throw error
             }
             writer.endSession(atSourceTime: duration)
             await writer.finishWriting()
             guard writer.status == .completed else {
-                try? FileManager.default.removeItem(at: outputURL)
                 throw writer.error ?? ExportError.failed("export")
             }
             await MonitorMovieTimecode.copySourceTimecodeTrack(from: sourceURL, to: outputURL, as: format.avFileType)
@@ -254,19 +250,16 @@
                 track: track, outputSettings: copies ? nil : [AVFormatIDKey: kAudioFormatLinearPCM])
             output.alwaysCopiesSampleData = false
             let channels = min(2, max(1, Int(stream.mChannelsPerFrame)))
-            let input = AVAssetWriterInput(
-                mediaType: .audio,
-                outputSettings: copies
+            guard reader.canAdd(output) else { throw ExportError.sessionSetupFailed }
+            let input = try await MonitorMovieFile.addAudioInput(
+                to: writer, settings: copies
                     ? nil
                     : [
                         AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: channels,
                         AVSampleRateKey: min(48_000, stream.mSampleRate > 0 ? stream.mSampleRate : 48_000),
                         AVEncoderBitRateKey: 128_000 * channels,
                     ], sourceFormatHint: description)
-            input.expectsMediaDataInRealTime = false
-            guard reader.canAdd(output), writer.canAdd(input) else { throw ExportError.sessionSetupFailed }
             reader.add(output)
-            writer.add(input)
             return .init(reader: reader, output: output, input: input, isVideo: false) { input.append($0) }
         }
 
