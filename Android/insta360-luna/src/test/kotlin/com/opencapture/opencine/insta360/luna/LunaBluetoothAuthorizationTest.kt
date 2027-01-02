@@ -19,7 +19,8 @@ class LunaBluetoothAuthorizationTest {
         val identified = mutableListOf<LunaModel>()
         private val key = LunaWire.keyPair()
 
-        fun authorization() = LunaBluetoothAuthorization(
+        fun authorization(expected: String? = null) = LunaBluetoothAuthorization(
+            expectedSerial = expected,
             request = { code, body, _ -> answer(code, body) }, agreed = {},
             approvals = { LunaWire.Message(8209, 1, LunaWire.integer(1, 0) + LunaWire.integer(2, 0), false) },
             identified = { model, _ -> identified += model },
@@ -48,6 +49,16 @@ class LunaBluetoothAuthorizationTest {
             assertEquals(listOf(model), camera.identified)
             assertTrue(241 in camera.sent && 39 in camera.sent)
         }
+    }
+
+    @Test fun aDifferentSavedSerialStopsBeforeApprovalOrCredentialRead() = runTest {
+        val camera = Camera(LunaModel.supported.first().reportedName)
+        val refused = assertFailsWith<LunaStationFailure> {
+            camera.authorization("SN-OTHER").run(byteArrayOf(1))
+        }
+        assertEquals(ConnectionFailure.Reason.WrongCamera, refused.failure.reason)
+        assertEquals(listOf(8), camera.sent)
+        assertTrue(camera.identified.isEmpty())
     }
 
     @Test fun anotherInsta360CameraIsRefusedByName() = runTest {

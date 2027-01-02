@@ -154,6 +154,18 @@ import Testing
     @Test func aRecordingMembersStallLeavesTheTakeAlone() async throws {
         let port = FakeLunaStationPort()
         let link = try await Self.live(port)
+        port.camera.reportDevice()
+        port.camera.reportSettings()
+        port.camera.reportCapture()
+        port.camera.ignoresWrites = true
+        let command = CameraCommand(.startRecording, preconditions: CommandPreconditions(link.lunaSession.current))
+        let receipt = await link.lunaSession.submit(command)
+        #expect(receipt.stage == .awaitingObservation)
+        port.secondsSinceVideo = 7
+        guard case .handled = link.repair(MultiviewRepairContext()) else {
+            Issue.record("a pending record start protects the take")
+            return
+        }
         port.camera.captureState = 1
         port.camera.reportCapture()
         await link.keepalive()
@@ -174,6 +186,20 @@ import Testing
             return
         }
         #expect(statuses == [.reconnecting])
+    }
+
+    @Test func aQueuedRepairCannotDisconnectAReopenedMember() async throws {
+        let port = FakeLunaStationPort()
+        let link = try await Self.live(port)
+        port.dropLink()
+        guard case .repair(let repair) = link.repair(MultiviewRepairContext()) else {
+            Issue.record("a lost link repairs")
+            return
+        }
+        _ = try await link.open(Self.sighting, at: "192.168.1.31", expecting: Self.lunaA, on: Self.studio)
+        try await link.startPreview(Self.sighting)
+        #expect(await repair() == .done)
+        #expect(port.isControlReady)
     }
 
     @Test func aRepairCancelledInItsBluetoothTurnReleasesTheTurn() async throws {

@@ -27,8 +27,15 @@ public final class LunaMemberLink: MultiviewMemberLink {
     private let clock: HostClock
     private let conversion: @MainActor (String) -> String?
     private let preview: @MainActor (String) -> String
-    /// What the last `open` reached: the camera, its address, the network and its serial.
-    private var opened: (camera: NearbyCamera, address: String, network: StationNetwork, serial: String)?
+    /// A repair can be queued across a reopen of the very same camera and address.
+    private struct Opened {
+        let id = UUID()
+        let camera: NearbyCamera
+        let address: String
+        let network: StationNetwork
+        let serial: String
+    }
+    private var opened: Opened?
     private var previewing = false
     private var previewStartedAt: MonotonicInstant?
     private var reportedLive = false
@@ -81,8 +88,15 @@ public final class LunaMemberLink: MultiviewMemberLink {
         onStatus?(.opening)
         let host = LunaStationHost(
             network: network.ssid, hotspot: network.hotspot, host: address, serial: serial)
-        try await port.connect(to: LunaMultiview.monitorCamera(camera), at: host, on: Self.luna(network))
-        opened = (camera, address, network, serial)
+        let opening = Opened(camera: camera, address: address, network: network, serial: serial)
+        opened = opening
+        do {
+            try await port.connect(to: LunaMultiview.monitorCamera(camera), at: host, on: Self.luna(network))
+        } catch {
+            if opened?.id == opening.id { opened = nil }
+            throw error
+        }
+        guard opened?.id == opening.id else { throw CancellationError() }
         return LunaMultiview.identity(serial: port.connectedSerial ?? serial)
     }
 
@@ -110,9 +124,9 @@ public final class LunaMemberLink: MultiviewMemberLink {
     }
 
     public func close() {
-        port.disconnect()
         opened = nil
         previewing = false
+        port.disconnect()
         previewStartedAt = nil
         reportedLive = false
         recordReport = nil
@@ -127,13 +141,13 @@ public final class LunaMemberLink: MultiviewMemberLink {
     /// onto the network over Bluetooth (in the coordinator's Bluetooth turn), then the coordinator
     /// rejoins it, LAN only.
     public func repair(_ context: MultiviewRepairContext) -> MultiviewRepairStep {
-        guard previewing, let opened else { return .healthy }
+        guard previewing, let opened, context.applicationActive() else { return .healthy }
         if port.isControlReady {
             let silence = silenceSeconds()
             let now = Self.seconds(clock.now())
             // A recording camera is restarted only past the long recording bound: a restart
             // mid-take can end the take (`LunaFeedStall`).
-            let recording = lunaSession.current.recording.value == .recording
+            let recording = silence > LunaFeedStall.restartAfter && protectingTake
             switch stall.tick(silence: silence, now: now, recording: recording) {
             case .none:
                 let healthy = silence <= LunaFeedStall.keyframeAfter
@@ -141,8 +155,10 @@ public final class LunaMemberLink: MultiviewMemberLink {
                 return healthy ? .healthy : .handled
             case .requestKeyframe:
                 context.observeHealth(false)
-                let port = port
-                Task { await port.requestKeyframe() }
+                Task { [weak self] in
+                    guard let self, self.canRepair(opened, context) else { return }
+                    await self.port.requestKeyframe()
+                }
                 return .handled
             case .restartLive:
                 context.observeHealth(false)
@@ -150,9 +166,12 @@ public final class LunaMemberLink: MultiviewMemberLink {
                 reportedLive = false
                 onStatus?(.reconnecting)
                 return .repair { [weak self] in
-                    guard let self else { return .done }
+                    guard let self, self.opened?.id == opened.id else { return .done }
+                    defer { if self.opened?.id == opened.id { self.stall.restartFinished() } }
+                    guard self.canRepair(opened, context),
+                        !self.protectingTake || self.silenceSeconds() > LunaFeedStall.recordingRestartAfter
+                    else { return .done }
                     try? await self.port.restartLive()
-                    self.stall.restartFinished()
                     return .done
                 }
             case .escalate:
@@ -168,26 +187,45 @@ public final class LunaMemberLink: MultiviewMemberLink {
         onStatus?(.reconnecting)
         return .repair { [weak self] in
             guard let self else { return .done }
-            return await self.findAgain(opened.camera, address: opened.address, on: opened.network, context)
+            return await self.findAgain(opened, context)
         }
+    }
+
+    private var protectingTake: Bool {
+        lunaSession.current.recording.value == .recording || lunaSession.recordingPending
+    }
+
+    private func canRepair(_ member: Opened, _ context: MultiviewRepairContext) -> Bool {
+        opened?.id == member.id && !Task.isCancelled && context.running()
+            && context.applicationActive() && context.foregroundUnchanged()
     }
 
     /// The camera at its address answers: the coordinator rejoins it there. Otherwise it is moved
     /// onto the network again over Bluetooth, in the coordinator's turn, and then rejoined. A camera
     /// that refuses this phone waits for the operator.
-    private func findAgain(
-        _ camera: NearbyCamera, address: String, on network: StationNetwork,
-        _ context: MultiviewRepairContext
-    ) async -> MultiviewRepairResult {
+    private func findAgain(_ member: Opened, _ context: MultiviewRepairContext) async -> MultiviewRepairResult {
+        guard canRepair(member, context) else { return .done }
         port.disconnect()
-        if await port.probeStation(address, on: Self.luna(network)) { return .rejoin }
-        guard context.running(), let release = await context.bluetoothTurn() else { return .done }
+        let network = Self.luna(member.network)
+        let answers = await port.probeStation(member.address, on: network)
+        guard canRepair(member, context) else { return .done }
+        if answers { return .rejoin }
+        guard let release = await context.bluetoothTurn() else { return .done }
         defer { release() }
+        guard canRepair(member, context) else { return .done }
         do {
-            _ = try await port.authorizeForStation(LunaMultiview.monitorCamera(camera))
-            _ = try await port.moveOntoStation(Self.luna(network))
-            return .rejoin
+            var camera = LunaMultiview.monitorCamera(member.camera)
+            camera.savedSerial = member.serial
+            let serial = try await port.authorizeForStation(camera)
+            guard opened?.id == member.id else { return .done }
+            guard canRepair(member, context), serial == member.serial else {
+                port.disconnect()
+                return .done
+            }
+            _ = try await port.moveOntoStation(network)
+            return canRepair(member, context) ? .rejoin : .done
         } catch {
+            guard opened?.id == member.id else { return .done }
             port.disconnect()
             if error is CancellationError { return .done }
             if let failure = error as? ConnectionFailure,

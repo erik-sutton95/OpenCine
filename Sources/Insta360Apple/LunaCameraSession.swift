@@ -599,6 +599,11 @@ public final class LunaCameraSession: OpenCineCore.CameraSession {
         }
     }
 
+    /// Keep a stalled preview from interrupting a take while its report is outstanding.
+    var recordingPending: Bool {
+        receipts.values.contains { !$0.isFinished && $0.intent.key == .recording }
+    }
+
     public func receipt(of operation: OperationID) -> CommandReceipt? { receipts[operation] }
 
     /// Never sends a camera command; in particular it never stops a recording.

@@ -121,6 +121,7 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
     }()
     private var epoch = 0
     private var disconnecting = Set<UUID>()
+    private var scanOperation: UUID?
     private var powerOperation: UUID?
     private var readyOperation: UUID?
     private let writer = LunaBluetoothWriter()
@@ -145,7 +146,10 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
     }
 
     func startScan() async throws {
-        try await waitForPower()
+        let operation = UUID()
+        scanOperation = operation
+        try await waitForPower(operation)
+        guard scanOperation == operation else { throw CancellationError() }
         central.scanForPeripherals(
             withServices: [service], options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
     }
@@ -153,15 +157,17 @@ final class LunaBluetooth: NSObject, @preconcurrency CBCentralManagerDelegate,
     func hasSeen(_ id: UUID) -> Bool { peripherals[id] != nil }
 
     func stopScan() {
+        // A pending scan must not start when power returns during the next dial.
+        if let scanOperation, powerOperation == scanOperation { failPending(CancellationError()) }
+        scanOperation = nil
         guard centralWasCreated else { return }
         central.stopScan()
     }
-    private func waitForPower() async throws {
+    private func waitForPower(_ operation: UUID = UUID()) async throws {
         try Task.checkCancellation()
         if central.state == .poweredOn { return }
         if let failure = powerFailure(central.state) { throw failure }
         let token = epoch
-        let operation = UUID()
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation {
                 (continuation: CheckedContinuation<Void, Error>) in
