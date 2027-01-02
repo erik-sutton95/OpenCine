@@ -348,7 +348,7 @@ later app adapter or lifetime changes.
 | UI 2.0 design system (synced copy of Pocket's) | `MonitorUI`, `MonitorPresentation` / `monitor-ui` | `5245b5f`, `464f902`, `b7783ba` | |
 | Camera control seam (ISO, shutter, white balance, record); command half of `MonitorContracts` dropped | `OpenCineCore` / `core` | `4992775`, `6247344`, `04f6413`, `7fbdd3a`, `7353aa7` | |
 | Media math (scope ceilings, NAL, present policy, decoder policy) | `OpenCineMedia` / `media` | `ca1d77b`, `e93c48f`, `e2d0bf7` | |
-| Luna protocol and Apple transport (`Adapters/Insta360Protocol`, `Adapters/Insta360Apple`) | `Insta360Protocol`, `Insta360Apple` (+ `CKcp`) | `842eb18` | |
+| Luna protocol and Apple transport (`Adapters/Insta360Protocol`, `Adapters/Insta360Apple`) | `Insta360Protocol`, `Insta360Apple` | `842eb18` | |
 | Android shell contract and Luna adapter | `insta360-shell`, `insta360-luna` | `9f5ee09` | |
 | Live video decode and render | `OpenCineApple` / `decoder`, `vulkan` | `b1e6984`, `65ff59b`, `e3e03ce` | |
 | Native runtime: GLES effects, assist rasters, presenter, scoped previews, live video | `OpenCineApple` / `native-runtime`, `vulkan` | `8b1a087`, `fb33db1`, `56a1024`, `a86ea78`, `ef2b1ec`, `a174945` | |

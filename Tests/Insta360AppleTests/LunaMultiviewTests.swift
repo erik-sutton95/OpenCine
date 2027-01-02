@@ -1,6 +1,6 @@
 import Foundation
 import Insta360Apple
-import Insta360AppleTestSupport
+@testable import Insta360AppleTestSupport
 import OpenCineCore
 import OpenCineCoreTestSupport
 import Testing
@@ -177,14 +177,19 @@ import Testing
         #expect(away.steps.filter { $0 == .returnToAccessPoint(Self.peripheral) }.count == 3)
     }
 
-    @Test func aCancelledReturnStaysJournaled() async {
-        let gate = FakeGate()
+    @Test(.timeLimit(.minutes(1))) func aCancelledReturnStaysJournaled() async throws {
+        let entered = LunaTestSignal(), gate = FakeGate()
         let port = FakeLunaStationPort()
-        port.during = { step in if case .returnToAccessPoint = step { await gate.wait() } }
+        port.during = { step in
+            if step == .returnToAccessPoint(Self.peripheral) {
+                entered.signal()
+                await gate.wait()
+            }
+        }
         let record = LunaMultiview.record(Self.sighting)
         let commissioner = Self.commissioner(port)
         let pending = Task { await commissioner.restoreAccessPoint(record) }
-        while !port.steps.contains(.returnToAccessPoint(Self.peripheral)) { await Task.yield() }
+        try await entered.wait()
         pending.cancel()
         gate.open()
         #expect(await pending.value == .failed)

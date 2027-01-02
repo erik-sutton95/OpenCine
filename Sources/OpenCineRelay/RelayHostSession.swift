@@ -243,6 +243,8 @@ public final class RelayHostSession<Codec: RelayWireCodec>: @unchecked Sendable 
     public func configure(passcode: String, allowsControl: Bool) {
         self.passcode = passcode
         self.allowsControl = allowsControl
+        // Re-enabling requests must not revive an approval queued before the policy change.
+        if !allowsControl, let request = control.pendingRequest { denyControl(request) }
     }
     public func updateCameraName(_ name: String?) { cameraName = name }
     public func adoptFrameDepth(_ depth: Int) {
@@ -257,6 +259,7 @@ public final class RelayHostSession<Codec: RelayWireCodec>: @unchecked Sendable 
         peers[peer.id] = peer
         peer.reader = RelayStreamBuffer(profile: codec.profile)
         control.register(peer.id, name: peer.name, authorized: peer.delivery.authorized)
+        publishAuthority()
         if policy.introduction == .onAccept {
             sendHello(to: peer)
             if peer.delivery.authorized, let latestState {
@@ -509,11 +512,16 @@ public final class RelayHostSession<Codec: RelayWireCodec>: @unchecked Sendable 
     }
     private func publishAuthority() {
         guard let commandPublication else { return }
+        // Swift 6.3.3 crashes optimizing holder.flatMap in conditional arguments on Android.
+        var admission: RelayHostControl.Admission?
+        var watcherID: String?
+        if lifetime.active, let holder = control.holder {
+            admission = control.admission(for: holder)
+            watcherID = control.holderWatcherID
+        }
         commandGate.publish(
             commandPublication, source: control.source, revision: control.revision,
-            admission: lifetime.active
-                ? control.holder.flatMap { control.admission(for: $0) } : nil,
-            watcherID: lifetime.active ? control.holderWatcherID : nil
+            admission: admission, watcherID: watcherID
         )
     }
     private func current(_ peer: RelayHostSessionPeer) -> Bool {

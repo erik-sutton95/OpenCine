@@ -70,7 +70,7 @@ import Testing
         }
     }
 
-    @Test @MainActor func allowingLocalNetworkDuringTheSearchStillFindsTheCamera() async throws {
+    @Test(.timeLimit(.minutes(1))) @MainActor func allowingLocalNetworkDuringTheSearchStillFindsTheCamera() async throws {
         let time = ManualHostClock()
         let allowed = Flag()
         let search = Task { @MainActor in
@@ -82,16 +82,8 @@ import Testing
                     await allowed.isSet ? (host == "172.20.10.4" ? .camera : .absent) : .localNetworkDenied
                 })
         }
-        var turns = 0
-        while time.pendingSleeps == 0, turns < 1_000_000 {  // the first round ended, held back
-            turns += 1
-            await Task.yield()
-        }
-        guard time.pendingSleeps > 0 else {
-            search.cancel()
-            Issue.record("the search never paused after its held-back round")
-            return
-        }
+        defer { search.cancel() }
+        try await time.waitForSleeps(1)  // The held-back round has finished.
         await allowed.set()
         time.advance(by: .seconds(1))
         #expect(try await search.value == "172.20.10.4")

@@ -41,81 +41,108 @@ class StreamPublisher(
     @Volatile var encrypted: Boolean = true
         private set
 
-    private var created: Triple<String, String, String>? = Triple(presetId, enteredServerUrl, streamKey)
+    // The caller reserves the native owner synchronously. The scheduler alone acquires and
+    // releases the media resources. Stop can retire the reservation before begin runs.
+    private sealed class Lifetime(val owner: String? = null) {
+        class Ready(val preset: String, val server: String, val key: String) : Lifetime()
+        class Starting(val id: String) : Lifetime(id)
+        class Running(val id: String, val startNs: Long) : Lifetime(id)
+        class Stopping(owner: String?) : Lifetime(owner)
+        data object Closed : Lifetime()
+    }
+
+    @Volatile private var lifetime: Lifetime = Lifetime.Ready(presetId, enteredServerUrl, streamKey)
+    private val owner: String? get() = (lifetime as? Lifetime.Running)?.id
 
     // Confined to the scheduler thread.
-    private var owner: String? = null
     private var connection: StreamConnection? = null
     private var generation = 0
-    @Volatile private var startedNs: Long? = null
     private val pacer = StreamFramePacer()
+    private var attached: StreamPictureSource? = null
     private var frameTimer: StreamScheduler.Cancellable? = null
     private var tickTimer: StreamScheduler.Cancellable? = null
-    private val wakes = mutableListOf<StreamScheduler.Cancellable>()
-    private var finished = false
+    private var wake: StreamScheduler.Cancellable? = null
 
-    /**
-     * Checks the destination and starts connecting. An invalid destination starts nothing and
-     * ends the status at once. Call once.
-     */
+    /** Checks the destination once. A rejected request also releases the supplied encoders. */
+    @Synchronized
     fun start(): StreamDestinationCheck {
-        val (preset, server, key) = created
+        val request = lifetime as? Lifetime.Ready
             ?: return StreamDestinationCheck.Invalid(StreamDestinationProblem.INVALID_SERVER_URL)
-        created = null
-        val reply = runCatching { JSONObject(native.create(preset, server, key, format.toJson(), clock())) }.getOrNull()
+        val reply = runCatching {
+            JSONObject(native.create(request.preset, request.server, request.key, format.toJson(), clock()))
+        }.getOrNull()
         val id = reply?.optString("owner")?.takeIf { it.isNotEmpty() }
         if (reply == null || id == null) {
+            stop()
             mutableStatus.value = StreamStatus.ENDED
             return StreamDestinationCheck.Invalid(StreamDestinationProblem.fromWire(reply?.optString("error")))
         }
         encrypted = reply.optBoolean("tls", true)
-        scheduler.execute { begin(id) }
+        val reservation = Lifetime.Starting(id)
+        lifetime = reservation
+        scheduler.execute { begin(reservation) }
         return StreamDestinationCheck.Ok(encrypted)
     }
 
-    /** Ends the stream politely. Safe to call at any time and more than once. */
+    /** Ends the stream politely. Safe before start, during acquisition and after release. */
+    @Synchronized
     fun stop() {
+        val current = lifetime
+        if (current is Lifetime.Stopping || current is Lifetime.Closed) return
+        val id = current.owner
+        lifetime = Lifetime.Stopping(id)
         scheduler.execute {
-            val id = owner ?: return@execute finish()
-            apply(native.stop(id, clock()))
+            if (lifetime !is Lifetime.Stopping) return@execute
+            try {
+                id?.let { apply(native.stop(it, clock())) }
+            } finally {
+                finish()
+            }
         }
     }
 
     /** Interleaved 16-bit PCM at the format's rate and channels, from any thread. */
     fun submitAudio(pcm: ShortArray, frames: Int) {
-        val start = startedNs ?: return
-        if (finished) return
-        audio?.encode(pcm, frames, ((clock() - start) / 1_000_000).toInt())
+        val running = lifetime as? Lifetime.Running ?: return
+        audio?.encode(pcm, frames, ((clock() - running.startNs) / 1_000_000).toInt())
     }
 
-    private fun begin(id: String) {
-        owner = id
+    private fun begin(reservation: Lifetime.Starting) {
+        if (lifetime !== reservation) return
         val start = clock()
-        startedNs = start
         try {
             video.start(start) { packet -> scheduler.execute { publish(packet) } }
+            if (lifetime !== reservation) return
             audio?.start { packet -> scheduler.execute { publish(packet) } }
+            if (lifetime !== reservation) return
             val surface = video.inputSurface
             if (picture != null && surface != null) {
+                // A failed attach can already have installed a surface. An unattempted one
+                // belongs to another run and must never be detached here.
+                attached = picture
                 picture.attach(surface, format.width, format.height, crop) {
                     scheduler.execute { pacer.submit(clock()) }
                 }
             }
+            synchronized(this) {
+                if (lifetime !== reservation) return
+                lifetime = Lifetime.Running(reservation.id, start)
+            }
+            apply(native.start(reservation.id))
+            if (owner == null) return
+            val frameNs = (1_000_000_000.0 / format.framesPerSecond.coerceAtLeast(1.0)).toLong()
+            frameTimer = scheduler.repeat(frameNs) { emitFrame() }
+            tickTimer = scheduler.repeat(1_000_000_000) { owner?.let { apply(native.tick(it, clock())) } }
         } catch (error: Exception) {
-            Log.w(TAG, "stream encoders did not start", error)
-            apply(native.stop(id, clock()))
-            return
+            finish()
+            Log.w(TAG, "stream did not start (${error.javaClass.simpleName})")
         }
-        apply(native.start(id))
-        val frameNs = (1_000_000_000.0 / format.framesPerSecond.coerceAtLeast(1.0)).toLong()
-        frameTimer = scheduler.repeat(frameNs) { emitFrame() }
-        tickTimer = scheduler.repeat(1_000_000_000) { owner?.let { apply(native.tick(it, clock())) } }
     }
 
     private fun emitFrame() {
-        if (status.value.phase != StreamPhase.Live) return
+        if (owner == null || status.value.phase != StreamPhase.Live) return
         val now = clock()
-        picture?.draw(now, slate = pacer.frame(now) == StreamFramePacer.Frame.SLATE)
+        attached?.draw(now, slate = pacer.frame(now) == StreamFramePacer.Frame.SLATE)
     }
 
     private fun publish(packet: StreamMediaPacket) {
@@ -148,7 +175,7 @@ class StreamPublisher(
     }
 
     private fun apply(bytes: ByteArray) {
-        if (finished) return
+        if (lifetime is Lifetime.Closed) return
         val reply = StreamRunReply.decode(bytes)
         for (action in reply.actions) {
             when (action) {
@@ -169,33 +196,37 @@ class StreamPublisher(
                 is StreamAction.SetVideoBitrate -> video.setBitrate(action.bps)
                 StreamAction.RequestKeyframe -> video.requestKeyframe()
                 is StreamAction.Wake -> {
-                    val wake = scheduler.schedule(action.atNs - clock()) {
+                    wake?.cancel()
+                    wake = scheduler.schedule(action.atNs - clock()) {
                         owner?.let { apply(native.tick(it, clock())) }
                     }
-                    wakes += wake
                 }
             }
         }
-        mutableStatus.value = reply.status
-        if (reply.status.phase is StreamPhase.Ended) finish()
+        if (reply.status.phase is StreamPhase.Ended) finish(reply.status)
+        else if (owner != null) mutableStatus.value = reply.status
     }
 
-    /** Releases everything once the run has ended. */
-    private fun finish() {
-        if (finished) return
-        finished = true
+    /** Retire admission first. Publish the terminal status only after the tap is reusable. */
+    private fun finish(status: StreamStatus = StreamStatus.ENDED) {
+        val id = synchronized(this) {
+            val current = lifetime
+            if (current is Lifetime.Closed) return
+            lifetime = Lifetime.Closed
+            current.owner
+        }
         frameTimer?.cancel()
         tickTimer?.cancel()
-        wakes.forEach { it.cancel() }
-        wakes.clear()
+        wake?.cancel()
         generation += 1
-        connection?.close()
+        val _ = runCatching { connection?.close() }
         connection = null
-        val _ = runCatching { picture?.detach() }
-        val _ = runCatching { video.release() }
+        val _ = runCatching { attached?.detach() }
+        attached = null
         val _ = runCatching { audio?.release() }
-        owner?.let { native.close(it) }
-        if (mutableStatus.value.phase !is StreamPhase.Ended) mutableStatus.value = StreamStatus.ENDED
+        val _ = runCatching { video.release() }
+        val _ = runCatching { id?.let { native.close(it) } }
+        mutableStatus.value = status
         scheduler.shutdown()
     }
 

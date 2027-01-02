@@ -3,7 +3,7 @@ Copyright 2026 Erik Sutton and OpenCine contributors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 Third-party software distributed with this product is listed in THIRD-PARTY-NOTICES.md
-(Sora, Lucide, Tabler-derived View Assist glyphs, KCP, Luna protocol reference).
+(Sora, Lucide, Tabler-derived View Assist glyphs, Luna protocol reference).
 
 OpenCine combines the former OpenCineCore, OpenCineUI, OpenCineMulticam, OpenCineDJI,
 OpenCineNikon, OpenCineInsta360 and OpenCineHarness repositories and the opencapture-atlas
@@ -87,11 +87,11 @@ Nikon integration (OpenCineNikon)
 ---------------------------------
 Sources moved from OpenZCine (Apache 2.0, same authors).
 
-Insta360 integration (Insta360Protocol, CKcp, Insta360Apple, Insta360AppleTestSupport;
+Insta360 integration (Insta360Protocol, Insta360Apple, Insta360AppleTestSupport;
 Android insta360-shell, insta360-luna)
 --------------------------------------
-Third-party software distributed with this product is listed in THIRD-PARTY-NOTICES.md
-(KCP, MIT, in Sources/CKcp; Luna protocol implementation reference luna-ai-cut, MIT).
+THIRD-PARTY-NOTICES.md credits the Luna protocol implementation reference luna-ai-cut
+(MIT). The retired KCP experiment's MIT license remains in Sources/CKcp/LICENSE.
 
 The sources moved here from OpenInstaCine (Adapters/Insta360Protocol, Adapters/Insta360Apple and
 the CameraBackend seam formerly in Sources/MonitorContracts), Apache 2.0, same authors, at

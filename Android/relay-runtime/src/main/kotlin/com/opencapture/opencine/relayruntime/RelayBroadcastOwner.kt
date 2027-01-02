@@ -111,11 +111,7 @@ public class RelayBroadcastOwner<Source : Any, Input, State, Metadata, Command, 
             field = value
             val target = current() ?: return
             target.host.allowsControlRequests = value
-            scope.launch {
-                if (!owns(target)) return@launch
-                if (!value) target.host.declinePendingControl()
-                if (owns(target)) publishState(target)
-            }
+            scope.launch { if (owns(target)) publishState(target) }
         }
 
     public fun start(source: Source, cameraName: String?, servedCameraHost: String?): Boolean {
@@ -202,8 +198,9 @@ public class RelayBroadcastOwner<Source : Any, Input, State, Metadata, Command, 
         return owns(target)
     }
 
-    public fun grantPendingControl(): Unit = control { it.grantPendingControl() }
-    public fun declinePendingControl(): Unit = control { it.declinePendingControl() }
+    // Even legacy callers must bind the decision before it crosses the coroutine queue.
+    public fun grantPendingControl(): Unit { pendingRequest?.let { grantPendingControl(it) } }
+    public fun declinePendingControl(): Unit { pendingRequest?.let { declinePendingControl(it) } }
     public fun grantPendingControl(request: RelayHostControl.PendingRequest): Unit = pendingControl(request) {
         it.grantPendingControl(request)
     }

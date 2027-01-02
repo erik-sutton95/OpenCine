@@ -21,12 +21,15 @@ public final class StreamPublisher: @unchecked Sendable {
     private let now: @Sendable () -> MonotonicInstant
     private let drivesTimers: Bool
 
+    // Replace the waiting picture at ingress. A blocked publisher queue holds no list of frames.
+    private let pictureLock = NSLock()
+    private var pacer: StreamFramePacer<PixelInput>? = StreamFramePacer()
+
     // Touched only on `queue`.
     private var run: StreamRun
     private var connection: (any StreamConnection)?
     private var connectionGeneration = 0
     private var startedAt: MonotonicInstant?
-    private var pacer = StreamFramePacer<PixelInput>()
     private var forceKeyframe = false
     private var frameTimer: DispatchSourceTimer?
     private var tickTimer: DispatchSourceTimer?
@@ -73,7 +76,7 @@ public final class StreamPublisher: @unchecked Sendable {
 
     public func start() {
         queue.async { [self] in
-            guard startedAt == nil else { return }
+            guard startedAt == nil, case .connecting = run.status.phase else { return }
             startedAt = now()
             apply(run.start())
             if drivesTimers { startTimers() }
@@ -82,18 +85,14 @@ public final class StreamPublisher: @unchecked Sendable {
 
     public func stop() {
         queue.async { [self] in
+            if case .ended = run.status.phase { return }
             apply(run.stop(at: now()))
-            frameTimer?.cancel()
-            tickTimer?.cancel()
-            frameTimer = nil
-            tickTimer = nil
         }
     }
 
     /// A clean picture of any size. The newest one goes out at the next output frame.
     public func submitVideo(_ buffer: CVPixelBuffer) {
-        let input = PixelInput(buffer: buffer)
-        queue.async { [self] in pacer.submit(input, at: now()) }
+        pictureLock.withLock { pacer?.submit(PixelInput(buffer: buffer), at: now()) }
     }
 
     /// PCM audio of any format; it is converted to the stream's rate and channels.
@@ -118,7 +117,8 @@ public final class StreamPublisher: @unchecked Sendable {
     func emitFrame(at instant: MonotonicInstant) {
         guard let start = startedAt, case .live = run.status.phase else { return }
         let picture: CVPixelBuffer?
-        switch pacer.frame(at: instant) {
+        guard let frame = pictureLock.withLock({ pacer?.frame(at: instant) }) else { return }
+        switch frame {
         case .picture(let input): picture = fitter.fit(input.buffer)
         case .slate: picture = fitter.slate()
         }
@@ -180,7 +180,23 @@ public final class StreamPublisher: @unchecked Sendable {
                 }
             }
         }
-        statusHandler?(run.status)
+        let handler = statusHandler
+        if case .ended = run.status.phase {
+            // Refusal, exhausted retries and Stop all retire the same resources.
+            guard pictureLock.withLock({
+                guard pacer != nil else { return false }
+                pacer = nil
+                return true
+            }) else { return }
+            frameTimer?.cancel()
+            tickTimer?.cancel()
+            frameTimer = nil
+            tickTimer = nil
+            startedAt = nil
+            video.invalidate()
+            statusHandler = nil
+        }
+        handler?(run.status)
     }
 
     private func startTimers() {

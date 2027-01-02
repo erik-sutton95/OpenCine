@@ -3,6 +3,7 @@ import OpenCineCore
 import OpenCineCoreTestSupport
 import Testing
 @testable import Insta360Apple
+@testable import Insta360AppleTestSupport
 
 /// Device cell 7c (DEF-Z3FIX-7C-SECOND-PROMPT): the operator answers the system Join alert
 /// after the attempt timeout. iOS withholds the apply completion while that alert is up. The
@@ -19,35 +20,18 @@ import Testing
         var leaves = 0
         var lines: [String] = []
         /// Opens once the attempt shows the system Join alert.
-        let prompted = Gate()
+        let prompted = LunaTestSignal()
         /// The operator's answer to the alert.
-        let answered = Gate()
+        let answered = FakeGate()
         /// Opens once the join has seen the answer.
-        let resumed = Gate()
-    }
-
-    /// A one-shot signal between the test and the scripted join.
-    @MainActor final class Gate {
-        private var waiters: [CheckedContinuation<Void, Never>] = []
-        private var isOpen = false
-
-        func wait() async {
-            if isOpen { return }
-            await withCheckedContinuation { waiters.append($0) }
-        }
-
-        func open() {
-            isOpen = true
-            let ready = waiters
-            waiters = []
-            for waiter in ready { waiter.resume() }
-        }
+        let resumed = LunaTestSignal()
     }
 
     /// A join that never completes on its own (iOS keeps the request): only cancellation (the
     /// attempt timing out, the connect ending) ends it, never the wall clock.
     static func hang() async throws {
-        try await Task.sleep(for: .seconds(86_400))
+        // Independent of the attempt clock. This clock is never advanced.
+        try await ManualHostClock().clock.sleep(.seconds(1))
     }
 
     static func run(_ probe: Probe, clock: ManualHostClock, budget: Duration = .seconds(5),
@@ -82,13 +66,13 @@ import Testing
             try await Self.run(probe, clock: clock) { _, prompt in
                 if probe.joins > 1 { probe.onNetwork = true; return }
                 prompt.begin()
-                probe.prompted.open()
+                probe.prompted.signal()
                 await probe.answered.wait()
                 prompt.end()
                 probe.onNetwork = true
             }
         }
-        await probe.prompted.wait()
+        try await probe.prompted.wait()
         // Three attempts' worth of time with the alert up.
         try await Self.tick(clock, Self.ticksPerAttempt * 3)
         probe.answered.open()
@@ -108,19 +92,19 @@ import Testing
         let run = Task { @MainActor in
             try await Self.run(probe, clock: clock, budget: .zero) { _, prompt in
                 prompt.begin()
-                probe.prompted.open()
+                probe.prompted.signal()
                 await probe.answered.wait()
                 prompt.end()
-                probe.resumed.open()
+                probe.resumed.signal()
                 try await Self.hang()
             }
         }
-        await probe.prompted.wait()
+        try await probe.prompted.wait()
         try await Self.tick(clock, 5)
         // The timer has looked at the prompt for the last tick and waits for the next one.
         try await clock.waitForSleeps(1)
         probe.answered.open()
-        await probe.resumed.wait()
+        try await probe.resumed.wait()
         try await Self.tick(clock, Self.ticksPerAttempt)
         await #expect(throws: LunaJoinAttempts.timeoutFailure) { try await run.value }
         #expect(probe.joins == 1)
@@ -159,12 +143,12 @@ import Testing
             try await Self.run(probe, clock: clock, budget: .zero) { _, prompt in
                 prompt.begin()
                 defer { prompt.end() }
-                probe.prompted.open()
+                probe.prompted.signal()
                 await probe.answered.wait()
                 throw refused
             }
         }
-        await probe.prompted.wait()
+        try await probe.prompted.wait()
         try await Self.tick(clock, Self.ticksPerAttempt * 2)
         probe.answered.open()
         await #expect(throws: refused) { try await run.value }

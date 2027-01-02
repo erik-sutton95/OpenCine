@@ -1,8 +1,9 @@
 import Foundation
 @testable import Insta360Apple
-import Insta360AppleTestSupport
+@testable import Insta360AppleTestSupport
 import Insta360Protocol
 import OpenCineCore
+import OpenCineCoreTestSupport
 import OpenCineMedia
 import Testing
 
@@ -13,7 +14,8 @@ import Testing
     var requests: [LunaRequest] = []
     var holdNext: LunaCommand?
     var failNext: LunaCommand?
-    var held: CheckedContinuation<Data, Error>?
+    let entered = LunaTestSignal()
+    private var held: CheckedContinuation<Data, Error>?
     var prepared: [MediaBrowseBinding] = []
     var activeBrowse: MediaBrowseBinding?
     func mediaBrowseChanged(_ active: Bool, binding: MediaBrowseBinding, source: LunaMediaSourceState) {
@@ -39,7 +41,7 @@ import Testing
         }
         if request.command == holdNext {
             holdNext = nil
-            return try await withCheckedThrowingContinuation { held = $0 }
+            return try await withCheckedThrowingContinuation { held = $0; entered.signal() }
         }
         if request.command == .getOptions {
             if malformedInventory { return Data([0x80]) }
@@ -59,7 +61,7 @@ import Testing
                 if failSDList { throw URLError(.cannotConnectToHost) }
                 if holdSDList {
                     holdSDList = false
-                    return try await withCheckedThrowingContinuation { held = $0 }
+                    return try await withCheckedThrowingContinuation { held = $0; entered.signal() }
                 }
             }
             let bank = location == 2 ? paths : sdPaths
@@ -80,10 +82,11 @@ import Testing
 }
 
 @MainActor private final class MediaIO: LunaMediaIO {
-    var held: CheckedContinuation<Void, Never>?
+    let entered = LunaTestSignal()
+    private var held: CheckedContinuation<Void, Never>?
     func jpeg(_ thumbnail: LunaThumbnail) async throws -> Data { Data([1]) }
     func transfer(from url: URL, into sink: any MediaByteSink) async throws -> MediaTransferReceipt {
-        await withCheckedContinuation { held = $0 }
+        await withCheckedContinuation { held = $0; entered.signal() }
         try await sink.write(Data([1]))
         return .init(byteCount: 1)
     }
@@ -108,7 +111,7 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
     }
 }
 
-@MainActor @Suite struct LunaMediaServiceTests {
+@MainActor @Suite(.timeLimit(.minutes(1))) struct LunaMediaServiceTests {
     @Test func catalogCombinesInternalAndSDWithLocationMetadataAndFullURIIdentity() async throws {
         let port = MediaPort(); port.reportedSDState = 0
         let inner = "/storage_internal/DCIM/Camera01/VID_same.mp4"
@@ -208,7 +211,7 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
         let browse = try await service.openBrowse(); let cursor = try await browse.catalog()
         port.requests.removeAll(); port.holdNext = .getOptions
         let pending = Task { try await cursor.next() }
-        #expect(await eventually { port.held != nil })
+        try await port.entered.wait()
         port.mediaSourceState = .init(session: browse.binding.session, epoch: browse.binding.epoch.next(), connection: 1)
         port.release()
         await #expect(throws: MediaServiceError.retired) { try await pending.value }
@@ -220,7 +223,7 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
         let service = port.service(); defer { service.retire() }
         let browse = try await service.openBrowse(); let cursor = try await browse.catalog()
         let pending = Task { try await cursor.next() }
-        #expect(await eventually { port.held != nil })
+        try await port.entered.wait()
         port.mediaSourceState = .init(session: browse.binding.session, epoch: browse.binding.epoch.next(), connection: 1)
         port.release()
         await #expect(throws: MediaServiceError.retired) { try await pending.value }
@@ -235,7 +238,7 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
         port.reportedSDState = 0; port.holdSDList = true
         port.paths = ["/storage_internal/DCIM/IMG_uncommitted.jpg"]
         let cursor = try await browse.catalog(); let pending = Task { try await cursor.next() }
-        #expect(await eventually { port.held != nil })
+        try await port.entered.wait()
         pending.cancel(); port.release()
         await #expect(throws: CancellationError.self) { try await pending.value }
         #expect(service.catalogRecord(old.upserts[0].id, binding: browse.binding) != nil)
@@ -261,17 +264,18 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
         let old = try await service.openBrowse()
         let asset = try #require(try await (try await old.catalog()).next()?.upserts.first)
         let captured = try #require(service.catalogRecord( asset.id, binding: old.binding))
-        var release: CheckedContinuation<Void, Never>?
+        let entered = LunaTestSignal(), release = FakeGate()
         let encoding = Task {
-            await withCheckedContinuation { release = $0 }
+            entered.signal()
+            await release.wait()
             return captured.file.uri
         }
-        #expect(await eventually { release != nil })
+        try await entered.wait()
         let current = try await service.openBrowse()
         port.paths = ["/storage_internal/DCIM/Camera01/IMG_successor.jpg"]
         _ = try await (try await current.catalog()).next()
         #expect(service.catalogRecord( asset.id, binding: old.binding) == nil)
-        release?.resume()
+        release.open()
         #expect(await encoding.value == "/storage_internal/DCIM/Camera01/VID_20260916_124229_002.mp4")
         #expect(captured.asset == asset.id, "encoding owns A's immutable value, not a latest-catalog lookup")
         await current.close()
@@ -295,7 +299,7 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
         let representation = try #require(try await (try await browse.catalog()).next()?.upserts.first?.representations.first)
         let transfer = try #require(browse.transfers); let sink = MediaSink()
         let old = Task { try await transfer.transfer(representation.id, into: sink) }
-        #expect(await eventually { io.held != nil })
+        try await io.entered.wait()
         port.paths = ["/storage_internal/DCIM/Camera01/IMG_successor.jpg"]
         _ = try await (try await browse.catalog()).next()
         io.release()
@@ -312,7 +316,7 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
         let transfer = try #require(browse.transfers)
         let sink = MediaSink()
         let download = Task { try await transfer.transfer(representation.id, into: sink) }
-        #expect(await eventually { io.held != nil })
+        try await io.entered.wait()
         port.mediaSourceState = nil
         io.release()
         await #expect(throws: MediaServiceError.retired) { try await download.value }
@@ -324,7 +328,7 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
         let old = try await service.openBrowse()
         port.requests.removeAll(); port.holdNext = .stopLive
         let close = Task { await old.close() }
-        #expect(await eventually { port.held != nil })
+        try await port.entered.wait()
         let current = try await service.openBrowse()
         port.release()
         await close.value
@@ -338,7 +342,7 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
         let browse = try await service.openBrowse()
         port.requests.removeAll(); port.holdNext = .setAccessCameraFileState
         let close = Task { await browse.close() }
-        #expect(await eventually { port.held != nil })
+        try await port.entered.wait()
         port.mediaSourceState = .init(session: browse.binding.session, epoch: browse.binding.epoch, connection: 2)
         port.release(); await close.value
         #expect(port.requests.map(\.command) == [.stopLive, .setAccessCameraFileState])
@@ -354,7 +358,7 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
         let cursor = try await browse.catalog()
         port.requests.removeAll(); port.holdNext = .setAccessCameraFileState
         let page = Task { try await cursor.next() }
-        #expect(await eventually { port.held != nil })
+        try await port.entered.wait()
         port.mediaSourceState = .init(session: browse.binding.session, epoch: browse.binding.epoch.next(), connection: 1)
         port.release()
         await #expect(throws: MediaServiceError.retired) { try await page.value }
@@ -368,7 +372,7 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
         let previous = try await browse.catalog()
         port.holdNext = .getFileList
         let old = Task { try await previous.next() }
-        #expect(await eventually { port.held != nil })
+        try await port.entered.wait()
         let current = try await browse.catalog()
         port.paths = ["/storage_internal/DCIM/Camera01/IMG_current.jpg"]
         let page = try #require(try await current.next())
@@ -401,15 +405,16 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
 
     @Test func actualSessionRejectsMediaReplyFromRetiredEpoch() async throws {
         var sent = 0
+        let entered = LunaTestSignal()
         var waiter: CheckedContinuation<Data, Error>?
         let session = LunaCameraSession(send: { _ in
             sent += 1
-            return try await withCheckedThrowingContinuation { waiter = $0 }
+            return try await withCheckedThrowingContinuation { waiter = $0; entered.signal() }
         }, functionMode: { 7 }, readSettings: {}, readCapture: {})
         session.linkChanged(.streaming, serial: nil)
         let epoch = session.current.epoch
         let reply = Task { try await session.mediaRequest(LunaProtocol.stopLiveRequest, epoch: epoch) }
-        #expect(await eventually { waiter != nil })
+        try await entered.wait()
         session.linkChanged(.streaming, serial: nil)
         waiter?.resume(returning: Data())
         await #expect(throws: CancellationError.self) { try await reply.value }
@@ -432,7 +437,7 @@ private func mediaInfo(uri: String, size: UInt64) throws -> Data {
             let integration = LunaIntegration(port: port)
             let events = integration.connect(.nearby(.init(id: UUID().uuidString, name: "SIMULATED", model: "",
                 routes: [.cameraAccessPoint])))
-            #expect(await eventually { port.connects.count == 1 })
+            try await port.waitForActivity { port.connects.count == 1 }
             port.finishConnect()
             var camera: ConnectedCamera?
             for await case .connected(let connected) in events { camera = connected }

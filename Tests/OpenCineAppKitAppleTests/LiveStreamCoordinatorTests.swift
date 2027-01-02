@@ -20,6 +20,7 @@ import Testing
         var source: StreamSourceFormat? = StreamSourceFormat(width: 1280, height: 720, frameRate: Rational(30, 1))
         var calls: [String] = []
         var tap: MonitorCleanPictureTap?
+        var onAttach: (() -> Void)?
         var microphoneAllowed = true
         var permission: (() async -> Bool)?
         var sourceID = "camera-a"
@@ -31,7 +32,11 @@ import Testing
                 keychainService: "test.live-stream", defaults: defaults,
                 route: { [self] in calls.append("route"); return route },
                 source: { [self] in calls.append("source"); return source },
-                attachPicture: { [self] in calls.append($0 == nil ? "detach" : "attach"); tap = $0 },
+                attachPicture: { [self] in
+                    calls.append($0 == nil ? "detach" : "attach")
+                    tap = $0
+                    if tap != nil { onAttach?() }
+                },
                 microphoneAccess: { [self] in
                     calls.append("microphone")
                     if let permission { return await permission() }
@@ -184,6 +189,16 @@ import Testing
         #expect(r.coordinator.isRunning)
         r.coordinator.stop()
         #expect(!r.coordinator.isRunning && r.publishers().isEmpty)
+    }
+
+    @Test func stopDuringAttachmentRollsBackBeforeAudioOrPublish() async throws {
+        guard #available(macOS 14.0, *) else { return }
+        let r = rig()
+        r.host.onAttach = { [weak coordinator = r.coordinator] in coordinator?.stop() }
+        await r.coordinator.begin()
+        let publisher = try #require(r.publishers().first)
+        #expect(publisher.stopped && !publisher.started)
+        #expect(!r.audio.running && r.host.tap == nil && !r.coordinator.isRunning)
     }
 
     @Test func microphoneStreamReleasesItsStatusClock() async {

@@ -240,7 +240,7 @@ let package = Package(
             ]),
         // The Apple side of the app shell both camera apps share (head tracking, the watcher's
         // Wi-Fi join code, the HDR display state). App differences arrive as host values and
-        // protocols; iOS only, empty elsewhere.
+        // protocols. The delivery lifetime also runs on macOS, independently of Photos and UIKit.
         .target(
             name: "OpenCineAppKitApple",
             dependencies: ["OpenCineAppKit", "MonitorUI", "MonitorPresentation", "OpenCineApple", "OpenCineCore", "OpenCineMedia", "OpenCineMotion", "OpenCineRelay", "OpenCineRelayApple", "OpenCineStreaming", "OpenCineStreamingApple"],
@@ -356,8 +356,6 @@ let package = Package(
         // OpenCineMedia: the Luna preview clip calibration over the portable scope ceiling.
         .target(name: "Insta360Protocol", dependencies: ["OpenCineMedia"]),
         .testTarget(name: "Insta360ProtocolTests", dependencies: ["Insta360Protocol", "OpenCineMedia"]),
-        // Standalone developer target only. No library product links the KCP or address shims.
-        .target(name: "CKcp", exclude: ["LICENSE"]),
         .target(
             name: "Insta360Apple",
             dependencies: [

@@ -45,16 +45,20 @@ import Testing
         var networks: [LiveStreamNetwork] = [LiveStreamNetwork(id: "hotspot", name: "Phone hotspot", isHotspot: true)]
         /// Errors the next `startPublishing` calls throw, in order.
         var startErrors: [any Error] = []
+        var hold: String?
+        var resume: CheckedContinuation<Void, Never>?
 
         init(log: Log) { self.log = log }
 
         func prepare(_ network: LiveStreamNetwork) async throws -> String {
             log.add("prepare \(network.id)")
+            if hold == "prepare" { await withCheckedContinuation { resume = $0 } }
             return "172.20.10.1"
         }
 
         func startPublishing(to url: String, network: LiveStreamNetwork, frameRate: Int) async throws {
             log.add("startPublishing \(url) \(frameRate)")
+            if hold == "startPublishing" { await withCheckedContinuation { resume = $0 } }
             if !startErrors.isEmpty { throw startErrors.removeFirst() }
         }
 
@@ -312,8 +316,12 @@ import Testing
         #expect(!publisher.stopped && r.coordinator.isRunning)
         r.coordinator.retryCamera()
         await r.log.wait(for: "startPublishing", count: 3)
+        r.relay.video?(r.picture())
+        #expect(publisher.videoFrames == 0, "A new camera attempt has not yet passed its consent check")
         r.relay.events?(.firstPicture)
         await until { r.coordinator.monitorState?.cameraStatus == .live }
+        r.relay.video?(r.picture())
+        #expect(publisher.videoFrames == 1)
         #expect(r.publishers().count == 1)
     }
 
@@ -369,6 +377,23 @@ import Testing
         #expect(r.coordinator.settingsState.phase == .idle)
         #expect(!r.coordinator.cameraStreamActive)
         #expect(r.coordinator.monitorState?.cameraStatus == nil)
+    }
+
+    @Test(arguments: ["prepare", "startPublishing"])
+    func stoppingDuringCameraAcquisitionReturnsOnlyWhatWasAcquired(_ step: String) async {
+        guard #available(macOS 14.0, *) else { return }
+        let r = rig()
+        r.camera.hold = step
+        r.coordinator.start()
+        await r.log.wait(for: step)
+        r.coordinator.stop()
+        r.coordinator.stop()
+        #expect(r.coordinator.cameraStreamActive && !r.coordinator.isRunning)
+        r.camera.resume?.resume()
+        await r.coordinator.cameraStreamEnded()
+        #expect(r.log.count("finished") == 1)
+        #expect(r.log.count("endPublishing") == (step == "prepare" ? 0 : 1))
+        #expect(r.publishers().isEmpty && !r.coordinator.cameraStreamActive)
     }
 
     @Test func stopWhileTheCameraStartsStillEndsIt() async {

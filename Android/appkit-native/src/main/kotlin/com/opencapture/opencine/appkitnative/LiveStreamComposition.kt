@@ -106,7 +106,7 @@ object LiveStreamComposition {
             source = source,
             publisherFactory = { request ->
                 val video = H264StreamEncoder(request.format)
-                val audio = runCatching { AacStreamEncoder(request.format) }.getOrNull()
+                val audio = AacStreamEncoder(request.format)
                 StreamPublisher(native, request.format, request.presetId, request.enteredServerUrl,
                     request.streamKey, request.crop, picture, video, audio)
             },
@@ -159,6 +159,49 @@ fun LiveStreamHostEffects(coordinator: LiveStreamCoordinator) {
     }
 }
 
+/** Keep the permission result tied to the start confirmed on this overlay. */
+@Composable
+private fun rememberStreamStart(coordinator: LiveStreamCoordinator): () -> Unit {
+    var pending by remember(coordinator) { mutableStateOf<LiveStreamCoordinator.Confirmation?>(null) }
+    fun resumeStart() {
+        val request = pending ?: return
+        pending = null
+        request.resume()
+    }
+    val microphone = rememberPermissionGate(
+        label = "livestream.microphone",
+        needed = listOf(Manifest.permission.RECORD_AUDIO),
+        preferencesName = coordinator.permissionPreferences,
+        log = { line -> Log.i("OpenCineStream", line) },
+    ) {
+        resumeStart()
+    }
+    // The system dialog returns on resume, after the gate's own observer (registered first). A
+    // start still waiting then was refused: the coordinator shows the microphone notice.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, coordinator) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumeStart()
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            pending?.let { it.cancel() }
+            pending = null
+        }
+    }
+    return {
+        if (microphone.granted) {
+            coordinator.goLive()
+        } else {
+            coordinator.captureStart()?.let {
+                pending = it
+                microphone.request()
+            }
+        }
+    }
+}
+
 /**
  * The Go live control, status, notice and warnings, hanging from the top end of [modifier]'s box:
  * an app places that box so its top end corner is at `LiveStreamOverlayPlacement.anchor`, under
@@ -172,30 +215,7 @@ fun LiveStreamHostEffects(coordinator: LiveStreamCoordinator) {
 @Composable
 fun LiveStreamOverlay(coordinator: LiveStreamCoordinator, modifier: Modifier = Modifier, hidden: Boolean = false, teleprompter: MonitorTeleprompterModel? = null) {
     val state by coordinator.state.collectAsState()
-    var startWhenGranted by remember { mutableStateOf(false) }
-    val microphone = rememberPermissionGate(
-        label = "livestream.microphone",
-        needed = listOf(Manifest.permission.RECORD_AUDIO),
-        preferencesName = coordinator.permissionPreferences,
-        log = { line -> Log.i("OpenCineStream", line) },
-    ) {
-        if (startWhenGranted) {
-            startWhenGranted = false
-            coordinator.goLive()
-        }
-    }
-    // The system dialog returns on resume, after the gate's own observer (registered first). A
-    // start still waiting then was refused: the coordinator shows the microphone notice.
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, coordinator) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event != Lifecycle.Event.ON_RESUME || !startWhenGranted) return@LifecycleEventObserver
-            startWhenGranted = false
-            coordinator.goLive()
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
+    val start = rememberStreamStart(coordinator)
     // While this overlay is on screen the root pill stays hidden: the monitor shows the stream.
     DisposableEffect(coordinator) {
         coordinator.monitorControlsAppeared()
@@ -208,14 +228,7 @@ fun LiveStreamOverlay(coordinator: LiveStreamCoordinator, modifier: Modifier = M
         teleprompter.streamControlsInRoot = it.boundsInRoot().takeUnless { frame -> frame.isEmpty }
     } else Modifier
     Box(modifier) {
-        LiveStreamMonitorControls(state, coordinator, Modifier.align(Alignment.TopEnd).then(bounds).monitorChromeHidden(hidden)) {
-            if (microphone.granted) {
-                coordinator.goLive()
-            } else {
-                startWhenGranted = true
-                microphone.request()
-            }
-        }
+        LiveStreamMonitorControls(state, coordinator, Modifier.align(Alignment.TopEnd).then(bounds).monitorChromeHidden(hidden), start)
     }
 }
 

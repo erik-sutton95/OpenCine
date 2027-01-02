@@ -1110,6 +1110,7 @@ func VoicePauseDetector.hear(_: Swift.String, isFinal: Swift.Bool) -> ()
 func VoicePauseDetector.speechEnded(by: Swift.Double) -> Swift.Bool
 func VoiceUtteranceGate.hear(_: Swift.String, start: Swift.Double, end: Swift.Double, isFinal: Swift.Bool, speechEnded: Swift.Bool, now: Swift.Double) -> ()
 func VoiceUtteranceGate.take(now: Swift.Double, running: VoiceCommand?, allows: (VoiceCommand) -> Swift.Bool) -> VoiceUtteranceGate.Utterance?
+func waitForMonitorState(_: () -> Swift.Bool) async throws -> ()
 init AddSetupChooser(title: Swift.String, detail: Swift.String, options: [AddSetupOption], footer: Swift.String?, identifierPrefix: Swift.String, notice: AddSetupNotice?)
 init AddSetupChooserView(chooser: AddSetupChooser, onSelect: (AddSetupOption) -> Swift.Void, horizontal: Swift.Bool, onNoticeAction: (Swift.String) -> Swift.Void)
 init AddSetupFlow(chooser: AddSetupChooser, onSelect: (AddSetupOption) -> Swift.Void, destination: ((AddSetupOption) -> SwiftUI.AnyView)?, initialSelection: Swift.String?, onDismiss: () -> Swift.Void, onNoticeAction: (Swift.String) -> Swift.Void, onCancel: () -> Swift.Void, cancelTitle: Swift.String?)

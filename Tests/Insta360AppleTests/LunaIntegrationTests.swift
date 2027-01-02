@@ -3,13 +3,14 @@ import Foundation
 @testable import Insta360AppleTestSupport
 import Insta360Protocol
 import OpenCineCore
+import OpenCineCoreTestSupport
 import Testing
 
 /// The Luna `CameraIntegration` against a scripted backend (SHELL-02 step 4). Kotlin mirror:
 /// `LunaIntegrationTest`, same method names; the sighting title and scan-failure tests are Swift
 /// only (Android shows the advertised name and its app gates permissions and Bluetooth).
 @MainActor
-@Suite struct LunaIntegrationTests {
+@Suite(.timeLimit(.minutes(1))) struct LunaIntegrationTests {
     let port = FakeLunaPort()
     let camera = UUID(uuidString: "6F9619FF-8B86-D011-B42D-00C04FC964FF")!
     let when = Date(timeIntervalSince1970: 1_759_307_200)
@@ -20,7 +21,7 @@ import Testing
         NearbyCamera(id: camera.uuidString, name: "Luna 1A2B", model: "Luna", routes: [.cameraAccessPoint])
     }
 
-    @Test func discoveryListensPassivelyOverBluetooth() async {
+    @Test func discoveryListensPassivelyOverBluetooth() async throws {
         let luna = integration()
         #expect(luna.discoveryModes == [.passive])
         var active = 0
@@ -32,12 +33,13 @@ import Testing
         #expect(await iterator.next() == [])
         port.emit(.discovered(MonitorCamera(id: camera, name: "Luna 1A2B", model: LunaProtocol.model, capabilities: [])))
         #expect(await iterator.next() == [sighting()])
+        try await port.waitForActivity { port.scans == 1 }
         #expect(port.scans == 1 && port.connects.isEmpty, "listening never connects")
 
         let consumer = Task { for await _ in lists {} }
         consumer.cancel()
         await consumer.value
-        #expect(await eventually { port.scanStops == 1 })
+        try await port.waitForActivity { port.scanStops == 1 }
     }
 
     /// A Luna advertises its serial's end and no model, so a sighting reads "Luna", never a body
@@ -64,7 +66,7 @@ import Testing
         for model in LunaModel.supported {
             port.connectedModel = model
             let events = luna.connect(.nearby(sighting()))
-            #expect(await eventually { port.connects.count == LunaModel.supported.firstIndex(of: model)! + 1 })
+            try await port.waitForActivity { port.connects.count == LunaModel.supported.firstIndex(of: model)! + 1 }
             port.finishConnect()
             var saved: SavedCamera?
             for await case .connected(let camera) in events { saved = camera.saved }
@@ -72,26 +74,32 @@ import Testing
         }
         port.connectedModel = nil
         let events = luna.connect(.nearby(sighting()))
-        #expect(await eventually { port.connects.count == 3 })
+        try await port.waitForActivity { port.connects.count == 3 }
         port.finishConnect()
         var saved: SavedCamera?
         for await case .connected(let camera) in events { saved = camera.saved }
         #expect(saved?.model == "Luna", "a port that cannot identify the body keeps the family name")
     }
 
-    @Test func aScanThatCannotStartIsReportedAndRetried() async {
+    @Test func aScanThatCannotStartIsReportedAndRetried() async throws {
         let luna = integration()
         var reported: [ConnectionFailure?] = []
-        luna.onDiscoveryFailure = { reported.append($0) }
+        let failed = LunaTestSignal(), recovered = LunaTestSignal()
+        luna.onDiscoveryFailure = { failure in
+            reported.append(failure)
+            if failure == nil { recovered.signal() } else { failed.signal() }
+        }
         let off = ConnectionFailure.luna(.radioOff(.bluetooth), "bluetooth.off", "off", actions: [.openSettings, .retry])
         port.scanFailure = off
         let lists = luna.discover(.passive)
         var iterator = lists.makeAsyncIterator()
         #expect(await iterator.next() == [])
-        #expect(await eventually { luna.discoveryFailure == off })
+        try await failed.wait()
+        #expect(luna.discoveryFailure == off)
         port.scanFailure = nil
         luna.retryDiscovery()
-        #expect(await eventually { luna.discoveryFailure == nil })
+        try await recovered.wait()
+        #expect(luna.discoveryFailure == nil)
         #expect(port.scans == 2 && reported == [off, nil])
         port.emit(.discovered(MonitorCamera(id: camera, name: "Luna 1A2B", model: LunaProtocol.model, capabilities: [])))
         #expect(await iterator.next() == [sighting()], "discovery stayed subscribed")
@@ -108,7 +116,7 @@ import Testing
         port.emit(.phase(.openingVideo))
         port.emit(.phase(.streaming))
         port.connectedSerial = "SN-LUNA"
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         port.finishConnect()
 
         var seen: [String] = []
@@ -140,30 +148,35 @@ import Testing
     /// advertised; only then did it dial saved Wi-Fi. The shared model dialled saved Wi-Fi at once.
     @Test func aSavedReconnectWaitsForTheBluetoothAdvertBeforeSavedWiFi() async throws {
         let port = FakeLunaPort()
-        let gate = StepGate()
-        let luna = LunaIntegration(port: port, now: { [when] in when }, sleep: { _ in await gate.wait() })
+        let entered = LunaTestSignal(), gate = FakeGate()
+        let luna = LunaIntegration(port: port, now: { [when] in when }, sleep: { _ in
+            entered.signal()
+            await gate.wait()
+        })
         port.savedWiFi.insert(camera)
         let ap = SavedRoute(key: "ap", kind: .cameraAccessPoint, network: "LUNA-1A2B", bluetooth: true)
         let saved = SavedCamera(
             id: camera.uuidString, integration: luna.id, advertisedName: "Luna 1A2B",
             model: LunaProtocol.model, routes: [ap], preferredRoute: ap.id)
         let events = luna.connect(.saved(saved, route: ap.id))
+        let looking = LunaTestSignal()
         var seen: [(phase: ConnectionPhase, note: String?)] = []
         let consumer = Task {
             for await case .progress(let progress, _) in events {
                 seen.append((progress.phase, progress.note))
+                if progress.note == "Looking for the camera" { looking.signal() }
             }
         }
         // The grace is running: no Wi-Fi dial yet, and the card says it is looking.
-        #expect(await eventually { gate.waits == 1 })
+        try await entered.wait()
         #expect(port.connects.isEmpty, "the saved Wi-Fi path must wait for the advert")
-        #expect(await eventually { seen.contains { $0.note == "Looking for the camera" } })
+        try await looking.wait()
         // The camera now advertises: Bluetooth is the route the backend takes.
         port.seen.insert(camera)
         port.emit(.discovered(MonitorCamera(
             id: camera, name: "Luna 1A2B", model: LunaProtocol.model, capabilities: [])))
-        gate.release()
-        #expect(await eventually { port.connects.count == 1 })
+        gate.open()
+        try await port.waitForActivity { port.connects.count == 1 }
         port.finishConnect()
         await consumer.value
         #expect(port.connectSawSighting == true, "the advert chose the Bluetooth bootstrap")
@@ -172,23 +185,26 @@ import Testing
 
     @Test func theSightingGraceKeepsTheScanWhenTheLastListenerLeaves() async throws {
         let port = FakeLunaPort()
-        let gate = StepGate()
-        let luna = LunaIntegration(port: port, now: { [when] in when }, sleep: { _ in await gate.wait() })
+        let entered = LunaTestSignal(), gate = FakeGate()
+        let luna = LunaIntegration(port: port, now: { [when] in when }, sleep: { _ in
+            entered.signal()
+            await gate.wait()
+        })
         port.savedWiFi.insert(camera)
         let listening = Task { for await _ in luna.discover(.passive) {} }
-        #expect(await eventually { port.scans == 1 })
+        try await port.waitForActivity { port.scans == 1 }
         let ap = SavedRoute(key: "ap", kind: .cameraAccessPoint, network: "LUNA-1A2B", bluetooth: true)
         let saved = SavedCamera(
             id: camera.uuidString, integration: luna.id, advertisedName: "Luna 1A2B",
             model: LunaProtocol.model, routes: [ap], preferredRoute: ap.id)
         let consumer = Task { for await _ in luna.connect(.saved(saved, route: ap.id)) {} }
-        #expect(await eventually { gate.waits == 1 })
+        try await entered.wait()
         listening.cancel()
         await listening.value
         #expect(port.scanStops == 0, "the grace still needs the scan after the last listener leaves")
         port.seen.insert(camera)
-        gate.release()
-        #expect(await eventually { port.connects.count == 1 })
+        gate.open()
+        try await port.waitForActivity { port.connects.count == 1 }
         port.finishConnect()
         await consumer.value
     }
@@ -231,7 +247,8 @@ import Testing
             id: camera.uuidString, integration: luna.id, name: "A cam", advertisedName: "Luna 1A2B",
             model: LunaProtocol.model, routes: [ap], extras: ["lastSetup": "wifi"])
         let events = luna.connect(.saved(saved, route: ap.id))
-        #expect(await eventually { port.connects.map(\.id) == [camera] })
+        try await port.waitForActivity { !port.connects.isEmpty }
+        try #require(port.connects.map(\.id) == [camera])
         port.finishConnect()
         var record: SavedCamera?
         for await case .connected(let camera) in events { record = camera.saved }
@@ -267,7 +284,7 @@ import Testing
             model: LunaProtocol.model, routes: [ap], preferredRoute: ap.id)
         let events = luna.connect(
             .addRoute(saved, RouteDraft(kind: .infrastructureNetwork, network: "Studio", secret: "synthetic1")))
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         #expect(port.routes == [station("Studio", "synthetic1")])
         #expect(port.stationPassword(for: "Studio", hotspot: false) == "synthetic1")
         let remembered = try #require(stamped.last)
@@ -302,7 +319,7 @@ import Testing
         let saved = SavedCamera(id: camera.uuidString, integration: luna.id, advertisedName: "", model: "")
         let events = luna.connect(
             .addRoute(saved, RouteDraft(kind: .phoneHotspot, network: "Rig iPhone", secret: "synthetic2")))
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         #expect(port.routes == [station("Rig iPhone", "synthetic2", hotspot: true)])
         port.finishConnect()
         var record: SavedCamera?
@@ -321,7 +338,7 @@ import Testing
         luna.saveRecord = { stamped.append($0) }
         let events = luna.connect(
             sighting(), onto: LunaStationNetwork(ssid: "Studio", password: "synthetic1", hotspot: false))
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         #expect(port.connects.map(\.id) == [camera] && port.routes == [station("Studio", "synthetic1")])
         #expect(port.stationPassword(for: "Studio", hotspot: false) == "synthetic1")
         port.emit(.phase(.connecting))
@@ -355,7 +372,7 @@ import Testing
         luna.saveRecord = { stamped.append($0) }
         let events = luna.connect(
             sighting(), onto: LunaStationNetwork(ssid: "Studio", password: "synthetic1", hotspot: false))
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         port.emit(.phase(.connecting))
         port.emit(.phase(.awaitingApproval))
         port.finishConnect(throwing: ConnectionFailure.lunaHeldElsewhere)
@@ -370,7 +387,7 @@ import Testing
         do { try LunaStationJoin.check(unusable) } catch let refused as ConnectionFailure { checked = refused }
         let refused = try #require(checked)
         let again = luna.connect(sighting(), onto: unusable)
-        #expect(await eventually { port.connects.count == 2 })
+        try await port.waitForActivity { port.connects.count == 2 }
         port.finishConnect(throwing: refused)
         var code: String?
         for await case .failed(let failed) in again { code = failed.code }
@@ -401,7 +418,7 @@ import Testing
         #expect(refused != nil && port.connects.isEmpty && stamped.isEmpty, "the saved camera is never replaced")
 
         let events = luna.connect(nearby, onto: studio, saved: saved)
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         #expect(port.routes == [station("Studio", "synthetic1")])
         let remembered = try #require(stamped.last, "a saved camera's record remembers the move at once, as Add setup does")
         #expect(remembered.routes.map(\.kind) == [.cameraAccessPoint, .phoneHotspot, .infrastructureNetwork])
@@ -420,7 +437,7 @@ import Testing
         let luna = integration()
         let events = luna.connect(
             sighting(), onto: LunaStationNetwork(ssid: "Rig iPhone", password: "synthetic2", hotspot: true))
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         #expect(port.routes == [station("Rig iPhone", "synthetic2", hotspot: true)])
         port.finishConnect()
         var record: SavedCamera?
@@ -449,7 +466,7 @@ import Testing
             id: camera.uuidString, integration: luna.id, advertisedName: "Luna 1A2B", model: LunaProtocol.model,
             routes: [ap, wifi], preferredRoute: ap.id)
         let events = luna.connect(.saved(saved, route: wifi.id))
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         #expect(port.routes == [station("Studio", "synthetic1")])
         port.finishConnect()
         var record: SavedCamera?
@@ -480,7 +497,7 @@ import Testing
             routes: [ap], preferredRoute: ap.id)
         let events = luna.connect(
             .addRoute(saved, RouteDraft(kind: .infrastructureNetwork, network: "Studio", secret: "wrongpass")))
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         port.finishConnect(throwing: ConnectionFailure.luna(
             .notFound, "station.wrong-password", "The camera could not join “Studio”. Check the password.",
             phase: .joiningNetwork))
@@ -501,7 +518,7 @@ import Testing
             id: camera.uuidString, integration: luna.id, advertisedName: "Luna 1A2B", model: LunaProtocol.model,
             routes: [ap, wifi], preferredRoute: wifi.id)
         let events = luna.connect(.saved(saved, route: ap.id))
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         #expect(port.routes == [.cameraWiFi(restoreAccessPoint: true)])
         port.finishConnect()
         var record: SavedCamera?
@@ -509,7 +526,7 @@ import Testing
         #expect(record?.preferredRoute == ap.id)
 
         let nearby = luna.connect(.nearby(sighting()))
-        #expect(await eventually { port.connects.count == 2 })
+        try await port.waitForActivity { port.connects.count == 2 }
         #expect(port.routes.last == .cameraWiFi(restoreAccessPoint: false), "a camera never moved stays put")
         port.finishConnect()
         for await _ in nearby {}
@@ -536,7 +553,7 @@ import Testing
         let luna = integration()
         let approval = luna.connect(.nearby(sighting()))
         port.emit(.phase(.awaitingApproval))
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         port.finishConnect(throwing: ConnectionFailure(
             reason: .notApproved, title: "t", message: "Approval timed out.", actions: [.retry], code: "c"))
         let first = try #require(await failure(of: approval))
@@ -545,7 +562,7 @@ import Testing
         #expect(first.message.hasPrefix("The camera didn't respond in time. Check Bluetooth, force quit the Insta360 app"))
 
         let other = luna.connect(.nearby(sighting()))
-        #expect(await eventually { port.connects.count == 2 })
+        try await port.waitForActivity { port.connects.count == 2 }
         port.finishConnect(throwing: URLError(.timedOut))
         let second = try #require(await failure(of: other))
         #expect(second.reason == .other && second.phase == .link)
@@ -556,12 +573,12 @@ import Testing
         #expect(LunaIntegration.operatorMessage("The camera is no longer nearby.") == "The camera is no longer nearby.")
     }
 
-    @Test func aNewerAttemptEndsTheOlder() async {
+    @Test func aNewerAttemptEndsTheOlder() async throws {
         let luna = integration()
         let a = luna.connect(.nearby(sighting()))
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         let b = luna.connect(.nearby(sighting()))
-        #expect(await eventually { port.connects.count == 2 })
+        try await port.waitForActivity { port.connects.count == 2 }
         port.emit(.phase(.awaitingApproval))
         var eventsA = 0
         for await _ in a { eventsA += 1 }
@@ -572,13 +589,14 @@ import Testing
         #expect(phases == [.link, .awaitingApproval])
     }
 
-    @Test func replacingBeforeTheTaskStartsDoesNotConnectTheOldCamera() async {
+    @Test func replacingBeforeTheTaskStartsDoesNotConnectTheOldCamera() async throws {
         let luna = integration()
         let previous = luna.connect(.nearby(sighting()))
         var replacement = sighting()
         replacement.id = UUID().uuidString
         let current = luna.connect(.nearby(replacement))
-        #expect(await eventually { port.connects.last?.id.uuidString == replacement.id })
+        try await port.waitForActivity { !port.connects.isEmpty }
+        try #require(port.connects.last?.id.uuidString == replacement.id)
         #expect(port.connects.map(\.id.uuidString) == [replacement.id])
         port.finishConnect()
         var connectedIDs: [String] = []
@@ -589,14 +607,14 @@ import Testing
         }
     }
 
-    @Test func cancellingTheConsumerDisconnects() async {
+    @Test func cancellingTheConsumerDisconnects() async throws {
         let luna = integration()
         let events = luna.connect(.nearby(sighting()))
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         let consumer = Task { for await _ in events {} }
         consumer.cancel()
         await consumer.value
-        #expect(await eventually { port.disconnects == 1 })
+        try await port.waitForActivity { port.disconnects == 1 }
     }
 
     /// Multiview's close asks each camera back onto its own Wi-Fi. One backend, one link: an
@@ -605,7 +623,7 @@ import Testing
     @Test func returningToTheAccessPointEndsAnAttemptAndAsksTheBackend() async throws {
         let luna = integration()
         let events = luna.connect(.nearby(sighting()))
-        #expect(await eventually { port.connects.count == 1 })
+        try await port.waitForActivity { port.connects.count == 1 }
         let busy = LunaAccessPointReturn.deferred(LunaAccessPointReturn.cameraBusy)
         port.accessPointReturns = [busy]
         let saved = SavedCamera(
@@ -637,29 +655,4 @@ import Testing
         case .integration(let prompt): "integration: \(prompt.fallbackText)"
         }
     }
-}
-
-/// A controlled sleep: `wait()` suspends until the test releases it, so a grace loop can be
-/// observed and released without wall-clock waiting.
-@MainActor
-private final class StepGate {
-    private(set) var waits = 0
-    private var waiter: CheckedContinuation<Void, Never>?
-
-    func wait() async {
-        waits += 1
-        await withCheckedContinuation { waiter = $0 }
-    }
-
-    func release() {
-        waiter?.resume()
-        waiter = nil
-    }
-}
-
-/// Yields until `condition` holds (other suites share the main actor). Tests never sleep.
-@MainActor
-func eventually(_ condition: () -> Bool) async -> Bool {
-    for _ in 0..<10_000 where !condition() { await Task.yield() }
-    return condition()
 }
