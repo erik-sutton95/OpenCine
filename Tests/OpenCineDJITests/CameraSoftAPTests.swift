@@ -326,60 +326,37 @@ import Testing
             "already-flowing HEVC must not PLI at 5s")
     }
 
-    @Test func firstPicturePokesRecordingFormatOnPocket3() {
-        #expect(
+    @Test func firstPictureKeepsRecordingSettingsEvenWhenTheModelRequestsAFormatChange() {
+        func step(
+            _ sends: Int, _ elapsed: Double, videoAge: Double? = nil, sinceRebuild: Double? = nil
+        ) -> CameraSoftAP.FirstPictureStep {
             CameraSoftAP.firstPictureStep(
-                videoPackets: 0, enableSends: 1, secondsSinceLastEnable: 2,
-                needsRecordingFormatPoke: true) == .pokeRecordingFormat,
-            "P3 4K 25/30 boot: format poke before a second enable")
-        #expect(
-            CameraSoftAP.firstPictureStep(
-                videoPackets: 0, enableSends: 1, secondsSinceLastEnable: 2) == .wait,
-            "Pocket 4 keeps the enable ladder — IDR grace, not a 2s second enable")
-        #expect(
-            CameraSoftAP.firstPictureStep(
-                videoPackets: 0, enableSends: 2, secondsSinceLastEnable: 2,
-                needsRecordingFormatPoke: true) == .pokeRecordingFormat,
-            "poke before tearing UDP")
-        #expect(
-            CameraSoftAP.firstPictureStep(
-                videoPackets: 0, enableSends: 1, secondsSinceLastEnable: 2,
-                needsRecordingFormatPoke: true, alreadyPokedRecordingFormat: true)
-                == .wait)
-        #expect(
-            CameraSoftAP.firstPictureStep(
-                videoPackets: 0, enableSends: 1, secondsSinceLastEnable: 2,
-                needsRecordingFormatPoke: true, recordingFormatPokeInFlight: true) == .wait)
-        #expect(
-            CameraSoftAP.firstPictureStep(
-                videoPackets: 0, enableSends: 1, secondsSinceLastEnable: 2,
-                needsRecordingFormatPoke: true, isRecording: true) == .wait)
-        #expect(
-            CameraSoftAP.firstPictureStep(
-                videoPackets: 800, enableSends: 1, secondsSinceLastEnable: 3,
-                secondsSinceLastVideo: 0.2, needsRecordingFormatPoke: true) == .wait,
-            "P-frames still climbing — wait the GOP gap, then poke")
-        #expect(
-            CameraSoftAP.firstPictureStep(
-                videoPackets: 800, enableSends: 1, secondsSinceLastEnable: 5,
-                secondsSinceLastVideo: 0.2, needsRecordingFormatPoke: true)
-                == .pokeRecordingFormat,
-            "no picture after 5s of packets — poke instead of a second enable")
+                videoPackets: videoAge == nil ? 0 : 800, enableSends: sends,
+                secondsSinceLastEnable: elapsed, secondsSinceLastVideo: videoAge,
+                secondsSinceLastRebuild: sinceRebuild, needsRecordingFormatPoke: true)
+        }
+
+        #expect(step(0, 0) == .resendEnable)
+        #expect(step(1, 2) == .wait)
+        #expect(step(2, 2) == .wait)
+        #expect(step(1, 8) == .resendEnable)
+        #expect(step(2, 8) == .rebuildUDP)
+        #expect(step(2, 8, sinceRebuild: 0.1) == .wait)
+        #expect(step(4, 8) == .rejoin)
+        #expect(step(1, 3, videoAge: 0.2) == .wait)
+        #expect(step(1, 5, videoAge: 0.2) == .resendEnable)
+    }
+
+    @Test func legacyFormatRequestsStayBlockedEvenPastFirstPictureGrace() {
         #expect(
             !CameraSoftAP.shouldPokeRecordingFormat(
-                needsPoke: false, alreadyPoked: false, isRecording: false,
-                hadVideo: false, enableSends: 1, secondsSinceLastEnable: 2))
-        #expect(
-            CameraSoftAP.shouldDeferRecordingFormatPoke(
-                hasKnownRecordingFormat: false, secondsSinceLastEnable: 2),
-            "wait for camcap before burning the one-shot poke")
-        #expect(
-            !CameraSoftAP.shouldDeferRecordingFormatPoke(
-                hasKnownRecordingFormat: true, secondsSinceLastEnable: 2))
-        #expect(
-            !CameraSoftAP.shouldDeferRecordingFormatPoke(
-                hasKnownRecordingFormat: false, secondsSinceLastEnable: 8),
-            "camcap never arrived — poke the fallback")
+                needsPoke: true, alreadyPoked: false, isRecording: false,
+                hadVideo: false, enableSends: 1, secondsSinceLastEnable: 8))
+        for known in [false, true] {
+            #expect(
+                CameraSoftAP.shouldDeferRecordingFormatPoke(
+                    hasKnownRecordingFormat: known, secondsSinceLastEnable: 60))
+        }
     }
 
     /// A keepalive / handshake leftover rebuild must not eat the first enable.

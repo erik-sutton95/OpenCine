@@ -1,7 +1,9 @@
 import Foundation
 import OpenCineDJI
 
-/// The existing two-format first-picture recovery sequence, independent of native editor pins.
+/// Compatibility for hosts that still construct the old first-picture format controller.
+/// Live View recovery belongs to CameraSoftAP. It cannot safely restore a recording
+/// format across a lost endpoint, so this controller never retains a camera writer.
 @MainActor public final class DjiAppleFirstPictureFormat {
     public struct Facts {
         public var status: CameraStatus
@@ -24,14 +26,7 @@ import OpenCineDJI
     }
     public private(set) var snapshot = Snapshot()
     public private(set) var revision: UInt64 = 0
-    private let binding: () -> DjiAppleSettingsBinding
-    private let facts: () -> Facts
-    private let setFormat: (VideoFormat) -> Void
-    private let enable: () -> Void
-    private let timing: DjiAppleTrackingTiming
     private let event: (Event) -> Void
-    private var generation: UInt64 = 0
-    private var task: Task<Void, Never>?
 
     public init(
         binding: @escaping () -> DjiAppleSettingsBinding,
@@ -39,99 +34,17 @@ import OpenCineDJI
         enable: @escaping () -> Void, timing: DjiAppleTrackingTiming = .continuous,
         event: @escaping (Event) -> Void = { _ in }
     ) {
-        self.binding = binding
-        self.facts = facts
-        self.setFormat = setFormat
-        self.enable = enable
-        self.timing = timing
         self.event = event
     }
 
-    /// Local retirement cannot restore a format or enable a replacement endpoint.
     public func reset() {
-        generation &+= 1
-        let previous = task
-        task = nil
-        commit(.init())
-        previous?.cancel()
-    }
-
-    public func start() {
-        guard task == nil, !snapshot.running else { return }
-        generation &+= 1
-        let token = generation
-        let source = binding()
-        var next = snapshot
-        next.running = true
-        let publication = commit(next)
-        guard current(token, source: source), revision == publication else { return }
-        task = Task { @MainActor [weak self] in
-            guard let self else { return }
-            await self.execute(token, source: source)
-            guard self.generation == token else { return }
-            self.task = nil
-            var next = self.snapshot
-            next.running = false
-            self.commit(next)
-        }
-    }
-
-    public func waitForPending() async { await task?.value }
-
-    private func commit(_ next: Snapshot) -> UInt64 {
-        snapshot = next
         revision &+= 1
-        let publication = revision
-        event(.changed(next, revision: publication))
-        return publication
+        event(.changed(snapshot, revision: revision))
     }
-    private func current(_ token: UInt64, source: DjiAppleSettingsBinding) -> Bool {
-        generation == token && binding() == source && !Task.isCancelled
-    }
-    private func execute(_ token: UInt64, source: DjiAppleSettingsBinding) async {
-        guard current(token, source: source) else { return }
-        let captured = facts()
-        guard !captured.status.isRecording, !captured.browsing else { return }
-        let original = VideoFormat.firstPictureOriginal(
-            format: captured.status.videoFormat, resolution: captured.status.videoResolution,
-            fps: captured.status.fps)
-        let kick = VideoFormat.firstPictureEncoderKick(
-            from: original, available: captured.status.availableVideoFormats)
-        var next = snapshot
-        next.poked = true
-        let publication = commit(next)
-        guard current(token, source: source), revision == publication else { return }
-        event(
-            .preparing(
-                original: original, kick: kick,
-                legal: captured.status.availableVideoFormats.isEmpty
-                    || captured.status.availableVideoFormats.contains(kick),
-                availableCount: captured.status.availableVideoFormats.count))
-        guard current(token, source: source), revision == publication else { return }
-        setFormat(kick)
-        guard await settle(token, source: source) else { return }
-        setFormat(original)
-        guard await settle(token, source: source), !facts().browsing else { return }
-        enable()
-    }
-    private func settle(_ token: UInt64, source: DjiAppleSettingsBinding) async -> Bool {
-        guard current(token, source: source) else { return false }
-        let start = timing.now()
-        while facts().formatPinned,
-            timing.now().timeIntervalSince(start) < CameraSoftAP.firstPictureFormatPokePinWait
-        {
-            do { try await timing.wait(.milliseconds(50)) } catch { return false }
-            guard current(token, source: source) else { return false }
-        }
-        let elapsed = timing.now().timeIntervalSince(start)
-        if elapsed < CameraSoftAP.firstPictureFormatPokeMinSettle {
-            do {
-                try await timing.wait(
-                    .seconds(CameraSoftAP.firstPictureFormatPokeMinSettle - elapsed))
-            } catch { return false }
-        }
-        return current(token, source: source)
-    }
+
+    /// An older host may still dispatch the retired action. Leave the camera untouched.
+    public func start() {}
+    public func waitForPending() async {}
 }
 
 /// Actual D-Log report admission, pending zoom writes and parked-wide color restoration.

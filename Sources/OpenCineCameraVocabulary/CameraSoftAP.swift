@@ -267,8 +267,7 @@ extension CameraSoftAP {
     public enum FirstPictureStep: String, Equatable, Sendable {
         case wait
         case resendEnable
-        /// Pocket 3 only: SET 1080 then the boot 4K (`0x02/0x18`) so the live
-        /// encoder actually starts. HUD/gimbal already work; enable does not.
+        /// Kept for older clients with exhaustive switches. Recovery never returns this case.
         case pokeRecordingFormat
         case rebuildUDP
         case rejoin
@@ -280,11 +279,12 @@ extension CameraSoftAP {
     public static let firstPictureIDRGrace: TimeInterval = 8
     /// One extra IDR request if P-frames keep arriving with no picture.
     public static let firstPictureResendWhileLive: TimeInterval = 5
-    /// Floor after each first-picture `0x02/0x18` so the encoder can cut a GOP.
+    /// Legacy timing values retained for source compatibility.
     public static let firstPictureFormatPokeMinSettle: TimeInterval = 0.8
-    /// Pin wait for that SET. Matches `CameraSetMailbox` settle.
     public static let firstPictureFormatPokePinWait: TimeInterval = 2
 
+    /// First picture can repair the live feed and transport only. Older callers
+    /// may still report a format write in flight, which must be allowed to finish.
     /// `enableSends` counts every `0x09/0xa8` including the initial one.
     /// A non-zero `videoPackets` is not alive — the first burst can freeze
     /// (272 then silence) while the counter stays huge.
@@ -314,16 +314,6 @@ extension CameraSoftAP {
         guard secondsSinceLastEnable >= 2 else { return .wait }
         let hadVideo = FeedWatchdog.hadVideo(
             videoPackets: videoPackets, lastVideoPacketAge: secondsSinceLastVideo)
-        if shouldPokeRecordingFormat(
-            needsPoke: needsRecordingFormatPoke,
-            alreadyPoked: alreadyPokedRecordingFormat,
-            isRecording: isRecording,
-            hadVideo: hadVideo,
-            enableSends: enableSends,
-            secondsSinceLastEnable: secondsSinceLastEnable)
-        {
-            return .pokeRecordingFormat
-        }
         let videoFresh =
             hadVideo
             && (secondsSinceLastVideo ?? .infinity) < FeedWatchdog.stallThreshold
@@ -372,9 +362,7 @@ extension CameraSoftAP {
         return .rebuildUDP
     }
 
-    /// Pocket 3 boots 4K 25/30 with chrome live and no HEVC until the operator
-    /// SETs 1080 then 4K. Same-tab FORMAT is a no-op, so the boot 4K never
-    /// leaves the wire. One poke, before UDP rebuild. Not Pocket 4.
+    /// Compatibility for clients that still ask about the retired recovery action.
     public static func shouldPokeRecordingFormat(
         needsPoke: Bool,
         alreadyPoked: Bool,
@@ -383,20 +371,15 @@ extension CameraSoftAP {
         enableSends: Int,
         secondsSinceLastEnable: TimeInterval
     ) -> Bool {
-        guard needsPoke, !alreadyPoked, !isRecording, enableSends >= 1 else { return false }
-        guard secondsSinceLastEnable >= 2 else { return false }
-        if !hadVideo { return true }
-        return secondsSinceLastEnable >= firstPictureResendWhileLive
+        false
     }
 
-    /// Do not SET a guessed 4K 30 (and burn the one-shot poke) before
-    /// `cam_video_param_v2` / `camcap_video_format` land. After IDR grace
-    /// poke anyway — camcap may never arrive.
+    /// Neither an observed format nor an elapsed timeout authorizes a recording SET.
     public static func shouldDeferRecordingFormatPoke(
         hasKnownRecordingFormat: Bool,
         secondsSinceLastEnable: TimeInterval
     ) -> Bool {
-        !hasKnownRecordingFormat && secondsSinceLastEnable < firstPictureIDRGrace
+        true
     }
 
     /// After a UDP rebuild, first picture must put `0x09/0xa8` on the new

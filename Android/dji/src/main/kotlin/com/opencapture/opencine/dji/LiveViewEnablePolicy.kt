@@ -40,6 +40,7 @@ object LiveViewEnablePolicy {
     const val COMMAND_TIMEOUT_WINDOW_MS = 5_000L
     const val COMMAND_TIMEOUT_REBUILD_COUNT = 2
     const val FIRST_PICTURE_RESEND_MS = 2_000L
+    // Legacy timing values retained for source compatibility.
     const val FORMAT_POKE_MIN_SETTLE_MS = 800L
     const val FORMAT_STALL_MS = 2_000L
     const val HANDSHAKE_RETRY_PAUSE_MS = 500L
@@ -93,6 +94,7 @@ object LiveViewEnablePolicy {
     enum class FirstPictureStep {
         WAIT,
         RESEND_ENABLE,
+        // Retained for older clients. First-picture recovery never writes recording settings.
         POKE_RECORDING_FORMAT,
         REBUILD_UDP,
         REJOIN,
@@ -396,17 +398,11 @@ object LiveViewEnablePolicy {
             presentedAgeMs == null || presentedAgeMs >= STALL_MS
         }
 
+    /** Legacy clients must leave recording settings alone even after IDR grace. */
     fun shouldDeferRecordingFormatPoke(
         hasKnownRecordingFormat: Boolean,
         sinceEnableMs: Long,
-    ): Boolean =
-        coreFlag(
-            "shouldDeferRecordingFormatPoke",
-            "{" +
-                "\"hasKnownRecordingFormat\":$hasKnownRecordingFormat," +
-                "\"secondsSinceLastEnable\":${sinceEnableMs / 1000.0}" +
-                "}",
-        ) { !hasKnownRecordingFormat && sinceEnableMs < GOP_GRACE_MS }
+    ): Boolean = true
 
     fun shouldMarkFirstPictureSettled(presentedAgeMs: Long?, sinceEnableMs: Long): Boolean =
         coreFlag(
@@ -443,6 +439,10 @@ object LiveViewEnablePolicy {
             since >= GOP_GRACE_MS
         }
 
+    /**
+     * Only the live feed and transport can be repaired here. Omit legacy format hints
+     * so older native libraries also take the normal enable, rebuild and rejoin path.
+     */
     fun firstPictureStep(
         videoPackets: Int,
         enableSends: Int,
@@ -464,8 +464,6 @@ object LiveViewEnablePolicy {
                     "\"secondsSinceLastEnable\":${sinceEnableMs / 1000.0}," +
                     "\"secondsSinceLastVideo\":${secJson(videoAgeMs)}," +
                     "\"secondsSinceLastRebuild\":${secJson(sinceRebuildMs)}," +
-                    "\"needsRecordingFormatPoke\":$needsRecordingFormatPoke," +
-                    "\"alreadyPokedRecordingFormat\":$alreadyPokedRecordingFormat," +
                     "\"recordingFormatPokeInFlight\":$recordingFormatPokeInFlight," +
                     "\"isRecording\":$isRecording," +
                     "\"hasPresentedPicture\":$hasPresentedPicture" +
@@ -474,7 +472,6 @@ object LiveViewEnablePolicy {
         ) {
             "wait" -> return FirstPictureStep.WAIT
             "resendEnable" -> return FirstPictureStep.RESEND_ENABLE
-            "pokeRecordingFormat" -> return FirstPictureStep.POKE_RECORDING_FORMAT
             "rebuildUDP" -> return FirstPictureStep.REBUILD_UDP
             "rejoin" -> return FirstPictureStep.REJOIN
         }
@@ -483,17 +480,6 @@ object LiveViewEnablePolicy {
         if (recordingFormatPokeInFlight) return FirstPictureStep.WAIT
         if (sinceEnableMs < FIRST_PICTURE_RESEND_MS) return FirstPictureStep.WAIT
         val had = hadVideo(videoPackets, videoAgeMs)
-        if (shouldPokeRecordingFormat(
-                needsPoke = needsRecordingFormatPoke,
-                alreadyPoked = alreadyPokedRecordingFormat,
-                isRecording = isRecording,
-                hadVideo = had,
-                enableSends = enableSends,
-                sinceEnableMs = sinceEnableMs,
-            )
-        ) {
-            return FirstPictureStep.POKE_RECORDING_FORMAT
-        }
         val videoFresh = had && (videoAgeMs ?: Long.MAX_VALUE) < STALL_MS
         if (!had) {
             if (sinceEnableMs < GOP_GRACE_MS) return FirstPictureStep.WAIT
@@ -525,7 +511,7 @@ object LiveViewEnablePolicy {
         return FirstPictureStep.REBUILD_UDP
     }
 
-    /** Pocket 3: SET 1080 then boot 4K before tearing UDP. Not Pocket 4. */
+    /** Compatibility for clients that still ask about the retired recovery action. */
     fun shouldPokeRecordingFormat(
         needsPoke: Boolean,
         alreadyPoked: Boolean,
@@ -533,23 +519,7 @@ object LiveViewEnablePolicy {
         hadVideo: Boolean,
         enableSends: Int,
         sinceEnableMs: Long,
-    ): Boolean =
-        coreFlag(
-            "shouldPokeRecordingFormat",
-            "{" +
-                "\"needsPoke\":$needsPoke," +
-                "\"alreadyPoked\":$alreadyPoked," +
-                "\"isRecording\":$isRecording," +
-                "\"hadVideo\":$hadVideo," +
-                "\"enableSends\":$enableSends," +
-                "\"secondsSinceLastEnable\":${sinceEnableMs / 1000.0}" +
-                "}",
-        ) {
-            if (!needsPoke || alreadyPoked || isRecording || enableSends < 1) return@coreFlag false
-            if (sinceEnableMs < FIRST_PICTURE_RESEND_MS) return@coreFlag false
-            if (!hadVideo) return@coreFlag true
-            sinceEnableMs >= ESCALATE_MS
-        }
+    ): Boolean = false
 
     /**
      * Leftover TRAIL P-frames still arriving: ask for IDR, keep the socket.

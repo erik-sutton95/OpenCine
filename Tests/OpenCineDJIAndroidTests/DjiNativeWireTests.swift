@@ -377,6 +377,12 @@ struct DjiNativeWireTests {
             DjiNativeWire.cameraSoftAPDecision(
                 kind: "firstPictureStep",
                 requestJSON:
+                    #"{"videoPackets":0,"enableSends":1,"secondsSinceLastEnable":8,"needsRecordingFormatPoke":true}"#
+            ) == "resendEnable")
+        #expect(
+            DjiNativeWire.cameraSoftAPDecision(
+                kind: "firstPictureStep",
+                requestJSON:
                     "{\"videoPackets\":0,\"enableSends\":0,\"secondsSinceLastEnable\":0,\"hasPresentedPicture\":false}"
             ) == "resendEnable")
         #expect(

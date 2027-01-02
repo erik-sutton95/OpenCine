@@ -491,8 +491,6 @@ class PocketCameraSession(
     private var rawAccessUnits = 0
     private var lastIdrRequest = 0L
     private var liveViewEnableSends = 0
-    private var firstPictureFormatPoked = false
-    private var firstPictureFormatPokeJob: Job? = null
     private val liveEnableGate = SerialSessionGate()
     private var idrHoldEnableCount = 0
     private var firstPictureSettled = false
@@ -1117,7 +1115,6 @@ class PocketCameraSession(
         lastKeyframeAge = "—"
         streamStartedAt = null
         liveViewEnableSends = 0
-        resetFirstPictureFormatPoke()
         idrHoldEnableCount = 0
         firstPictureSettled = false
         focusTrackPending = false
@@ -1145,7 +1142,6 @@ class PocketCameraSession(
         rawAccessUnits = 0
         lastIdrRequest = 0L
         liveViewEnableSends = 0
-        resetFirstPictureFormatPoke()
         idrHoldEnableCount = 0
         firstPictureSettled = false
         focusTrackPending = true
@@ -1963,58 +1959,6 @@ class PocketCameraSession(
         applyFeedWatchdog(now, packets)
     }
 
-    private fun resetFirstPictureFormatPoke() {
-        firstPictureFormatPokeJob?.cancel()
-        firstPictureFormatPokeJob = null
-        firstPictureFormatPoked = false
-    }
-
-    private fun startFirstPictureFormatPoke() {
-        if (firstPictureFormatPokeJob?.isActive == true) return
-        firstPictureFormatPokeJob =
-            scope.launch {
-                try {
-                    runFirstPictureFormatPoke()
-                } finally {
-                    firstPictureFormatPokeJob = null
-                }
-            }
-    }
-
-    private suspend fun runFirstPictureFormatPoke() {
-        val live = _status.value
-        if (live.isRecording || isBrowsingMedia) return
-        val original = VideoFormat.firstPictureOriginal(live)
-        val kick = VideoFormat.firstPictureEncoderKick(original, live.availableVideoFormats)
-        firstPictureFormatPoked = true
-        val legal = live.availableVideoFormats.isEmpty() || kick in live.availableVideoFormats
-        Log.i(
-            TAG,
-            "live: Pocket 3 first-picture format poke ${original.chipLabel} → " +
-                "${kick.chipLabel} → ${original.chipLabel} legal=${if (legal) 1 else 0} " +
-                "formats=${live.availableVideoFormats.size}",
-        )
-        setVideoFormat(kick, fromOperator = false)
-        waitForRecordingFormatPokeSettle()
-        if (!coroutineContext.isActive) return
-        setVideoFormat(original, fromOperator = false)
-        waitForRecordingFormatPokeSettle()
-        if (!coroutineContext.isActive || isBrowsingMedia) return
-        sendCapturedLiveView("first-picture format poke")
-    }
-
-    private suspend fun waitForRecordingFormatPokeSettle() {
-        val start = SystemClock.elapsedRealtime()
-        while (formatPin != null &&
-            SystemClock.elapsedRealtime() - start < LiveViewEnablePolicy.FORMAT_STALL_MS
-        ) {
-            delay(50)
-        }
-        val elapsed = SystemClock.elapsedRealtime() - start
-        val min = LiveViewEnablePolicy.FORMAT_POKE_MIN_SETTLE_MS
-        if (elapsed < min) delay(min - elapsed)
-    }
-
     private fun recoverFirstPictureIfNeeded(
         now: Long, packets: Int, currentRepairOwnsPicture: Boolean = false,
     ) {
@@ -2027,28 +1971,14 @@ class PocketCameraSession(
                 sinceEnableMs = sinceEnable,
                 videoAgeMs = datalink?.lastVideoPacketAt?.let { now - it },
                 sinceRebuildMs = datalink?.lastRebuildAt?.let { now - it },
-                needsRecordingFormatPoke =
-                    connectedCamera?.model?.needsFirstPictureFormatPoke == true,
-                alreadyPokedRecordingFormat = firstPictureFormatPoked,
-                recordingFormatPokeInFlight = firstPictureFormatPokeJob?.isActive == true,
-                isRecording = _status.value.isRecording,
                 hasPresentedPicture =
                     decoder.lastPresentedAt?.let { now - it }?.let { it >= 0 && it < LiveViewEnablePolicy.STALL_MS }
                         == true,
             )
-        val live = _status.value
-        val deferPoke =
-            step == LiveViewEnablePolicy.FirstPictureStep.POKE_RECORDING_FORMAT &&
-                LiveViewEnablePolicy.shouldDeferRecordingFormatPoke(
-                    hasKnownRecordingFormat = VideoFormat.hasKnownRecordingFormat(live),
-                    sinceEnableMs = sinceEnable,
-                )
-        logFirstPicture(now, packets, step, deferPoke)
+        logFirstPicture(now, packets, step)
         when (step) {
-            LiveViewEnablePolicy.FirstPictureStep.WAIT -> {}
-            LiveViewEnablePolicy.FirstPictureStep.POKE_RECORDING_FORMAT -> {
-                if (!deferPoke) startFirstPictureFormatPoke()
-            }
+            LiveViewEnablePolicy.FirstPictureStep.WAIT,
+            LiveViewEnablePolicy.FirstPictureStep.POKE_RECORDING_FORMAT -> Unit
             LiveViewEnablePolicy.FirstPictureStep.RESEND_ENABLE -> {
                 // Do not route through sendRecoverEnable; inPlayback / decoder-ready
                 // holds skipped the only PLI and sat on WAITING FOR LIVE VIEW.
@@ -2285,16 +2215,8 @@ class PocketCameraSession(
         now: Long,
         packets: Int,
         step: LiveViewEnablePolicy.FirstPictureStep,
-        deferred: Boolean,
     ) {
-        val live = _status.value
-        val original = VideoFormat.firstPictureOriginal(live)
-        val kick = VideoFormat.firstPictureEncoderKick(original, live.availableVideoFormats)
-        val known = VideoFormat.hasKnownRecordingFormat(live)
-        val legal = live.availableVideoFormats.isEmpty() || kick in live.availableVideoFormats
-        val needs = connectedCamera?.model?.needsFirstPictureFormatPoke == true
-        val signature =
-            "${step.name}.$deferred.$needs.$firstPictureFormatPoked.$known.$packets.$liveViewEnableSends.${decoder.hasFormat}"
+        val signature = "${step.name}.$packets.$liveViewEnableSends.${decoder.hasFormat}"
         if (signature == lastFirstPictureSignature && now - lastFirstPictureLogAt < 3_000L) return
         lastFirstPictureSignature = signature
         lastFirstPictureLogAt = now
@@ -2302,12 +2224,8 @@ class PocketCameraSession(
         val presented = decoder.lastPresentedAt?.let { now - it }
         Log.i(
             TAG,
-            "feed: first-picture step=${step.name} defer=${if (deferred) 1 else 0} " +
-                "needsPoke=${if (needs) 1 else 0} poked=${if (firstPictureFormatPoked) 1 else 0} " +
-                "inFlight=${if (firstPictureFormatPokeJob?.isActive == true) 1 else 0} " +
-                "known=${if (known) 1 else 0} model=${connectedCamera?.model?.name ?: "none"} " +
-                "boot=${original.chipLabel} kick=${kick.chipLabel} legal=${if (legal) 1 else 0} " +
-                "formats=${live.availableVideoFormats.size} enables=$liveViewEnableSends " +
+            "feed: first-picture step=${step.name} model=${connectedCamera?.model?.name ?: "none"} " +
+                "enables=$liveViewEnableSends " +
                 "videoPkts=$packets lastVideo=${videoAge ?: -1}ms presented=${presented ?: -1}ms " +
                 "decoderFmt=${if (decoder.hasFormat) 1 else 0} " +
                 "idrHold=${if (decoder.awaitingIdr) 1 else 0}",
@@ -2534,7 +2452,6 @@ class PocketCameraSession(
                 _status.value = _status.value.copy(meteredEv = -1)
                 retireEndpointCommands()
                 liveViewEnableSends = 0
-                resetFirstPictureFormatPoke()
                 idrHoldEnableCount = 0
                 firstPictureSettled = false
                 focusTrackPending = true
@@ -2717,7 +2634,6 @@ class PocketCameraSession(
         disposeDatalink()
         withContext(Dispatchers.IO) { decoder.prepareAfterForeground() }
         liveViewEnableSends = 0
-        resetFirstPictureFormatPoke()
         idrHoldEnableCount = 0
         firstPictureSettled = false
         focusTrackPending = true
@@ -2890,7 +2806,6 @@ class PocketCameraSession(
         hasVideoFormat = false
         streamStartedAt = null
         liveViewEnableSends = 0
-        resetFirstPictureFormatPoke()
         idrHoldEnableCount = 0
         firstPictureSettled = false
         focusTrackPending = false
@@ -4601,12 +4516,7 @@ class PocketCameraSession(
      */
     fun setVideoFormat(format: VideoFormat, fromOperator: Boolean = true): Boolean {
         val previous = _status.value
-        if (CameraCommands.isPhotoMode(previous.shootingMode)) return false
-        if (fromOperator &&
-            !VideoFormat.allowsOperatorSet(
-                format, previous.availableVideoFormats, connectedCamera?.model, previous.shootingMode,
-            )
-        ) return false
+        val extra = format.admittedCommandExtra(previous, connectedCamera?.model, fromOperator) ?: return false
         val modeAtSet = previous.shootingMode
         val rematch = ShutterAngle.formatRematch(
             degrees = formatPin?.shutterAngle ?: appHost.shutterAngleDegrees(),
@@ -4636,7 +4546,7 @@ class PocketCameraSession(
             )
         fireKind(
             DjiNative.CMD_SET_VIDEO_FORMAT,
-            format.commandExtra(previous.shootingMode, connectedCamera?.model?.name),
+            extra,
             format.chipLabel,
             onFail = {
                 if (formatPin !== pin) return@fireKind

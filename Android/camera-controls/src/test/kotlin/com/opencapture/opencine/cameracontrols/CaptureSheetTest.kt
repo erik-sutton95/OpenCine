@@ -1059,11 +1059,7 @@ class CaptureSheetTest {
                 ),
             ),
         )
-        assertEquals(
-            VideoFormat(VideoResolution.P4K, VideoFrameRate.FPS30),
-            VideoFormat.firstPictureOriginal(CameraStatus()),
-            "unknown falls back to 4K 30, not 1080 24",
-        )
+        assertNull(VideoFormat.firstPictureOriginal(CameraStatus()))
         assertEquals(VideoResolution.P4K, VideoResolution.fromTabIndex(1))
         assertEquals(VideoResolution.P1080, VideoResolution.fromTabIndex(0))
         assertEquals(

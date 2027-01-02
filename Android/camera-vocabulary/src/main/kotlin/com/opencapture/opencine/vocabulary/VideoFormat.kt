@@ -194,20 +194,10 @@ data class VideoFormat(val resolution: VideoResolution, val frameRate: VideoFram
             return naive
         }
 
-        /** True when a FORMAT SET would use a reported pair, not the 4K 30 guess. */
-        fun hasKnownRecordingFormat(status: CameraStatus): Boolean {
-            if (parse(status.resolutionCode, status.fpsIndex) != null) return true
-            if (status.availableVideoFormats.isNotEmpty()) return true
-            return VideoResolution.fromRaw(status.resolutionCode) != null && status.fps > 0
-        }
+        /** A capability list describes choices. Only a reported pair identifies the current format. */
+        fun hasKnownRecordingFormat(status: CameraStatus): Boolean = current(status) != null
 
-        /** Reported P3 boot is 4K 25/30. Unknown falls back to 4K 30, not 1080 24. */
-        fun firstPictureOriginal(status: CameraStatus): VideoFormat {
-            parse(status.resolutionCode, status.fpsIndex)?.let { return it }
-            val res = VideoResolution.fromRaw(status.resolutionCode) ?: VideoResolution.P4K
-            val rate = VideoFrameRate.fromFps(status.fps) ?: VideoFrameRate.FPS30
-            return VideoFormat(res, rate)
-        }
+        fun firstPictureOriginal(status: CameraStatus): VideoFormat? = current(status)
 
         /** iOS `LiveTopChrome.recFormatLabel`. */
         fun chipLabel(status: CameraStatus): String {

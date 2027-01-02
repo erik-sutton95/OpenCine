@@ -42,9 +42,8 @@ extension CameraModel {
     /// absent from every Action 6 Mimo startup.
     public var sendsLiveViewPrepare: Bool { !usesNanoLiveViewGate && !isAction6 }
 
-    /// Pocket 3 first picture needs a 1080→boot-4K `0x02/0x18` after enable.
-    /// Pocket 4 / 4 Pro first picture is captured — do not GOP-cut them.
-    public var needsFirstPictureFormatPoke: Bool { isPocket3 }
+    /// Legacy model field. No camera should request a recording SET for Live View.
+    public var needsFirstPictureFormatPoke: Bool { false }
 
     /// The other datalink config to try when `datalinkPort` never answers (9004+poke <-> 10004).
     public func alternate() -> CameraModel {

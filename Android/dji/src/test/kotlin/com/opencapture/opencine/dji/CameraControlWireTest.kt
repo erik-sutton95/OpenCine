@@ -803,17 +803,17 @@ class CameraControlWireTest {
     }
 
     @Test
-    fun cameraModelJsonParsesPocket3FormatPoke() {
+    fun cameraModelJsonIgnoresLegacyFormatPokeAndNeverInfersItFromTheName() {
         val parsed =
             CameraModel.fromJson(
                 """{"name":"Osmo Pocket 3","family":"pocket","needsFirstPictureFormatPoke":true}""",
             )
-        assertEquals(true, parsed.needsFirstPictureFormatPoke)
+        assertEquals(false, parsed.needsFirstPictureFormatPoke)
         val byName =
             CameraModel.fromJson(
                 """{"name":"OsmoPocket3-AAAA","family":"pocket"}""",
             )
-        assertEquals(true, byName.needsFirstPictureFormatPoke)
+        assertEquals(false, byName.needsFirstPictureFormatPoke)
         assertEquals(true, CameraModel.looksLikePocket3("Osmo Pocket 3"))
         assertEquals(false, CameraModel.looksLikePocket3("Osmo Pocket 4"))
         assertEquals(50, CameraModel.isoAutoRangeFloorFor("Osmo Pocket 3"))

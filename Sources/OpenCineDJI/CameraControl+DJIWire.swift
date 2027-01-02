@@ -517,20 +517,18 @@ extension VideoFormat {
         return naive
     }
 
-    /// True when a FORMAT SET would use a reported pair, not the 4K 30 guess.
+    /// A capability list describes choices. Only a reported pair identifies the current format.
     public static func hasKnownRecordingFormat(
         format: VideoFormat?,
         resolution: VideoResolution?,
         fps: Int,
         availableCount: Int
     ) -> Bool {
-        if format != nil { return true }
-        if availableCount > 0 { return true }
-        if resolution != nil && fps > 0 { return true }
-        return false
+        format != nil || (resolution != nil && VideoFrameRate.fromFps(fps) != nil)
     }
 
-    /// Reported P3 boot is 4K 25/30. Unknown falls back to 4K 30, not 1080 24.
+    /// Legacy nonoptional value for existing diagnostic displays. Its fallback
+    /// is not an observation and must never be used to set a recording format.
     public static func firstPictureOriginal(
         format: VideoFormat?,
         resolution: VideoResolution?,

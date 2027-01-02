@@ -74,6 +74,27 @@ class CameraControlTest {
     }
 
     @Test
+    fun recordingFormatRequiresAReportedPairEvenWhenCapabilitiesAreAvailable() {
+        val reported = VideoFormat(VideoResolution.P2_7K, VideoFrameRate.FPS50)
+        val capabilities = CameraStatus(availableVideoFormats = listOf(reported))
+        val resolutionOnly = capabilities.copy(resolutionCode = reported.resolution.rawValue)
+        for (unknown in listOf(
+            CameraStatus(), capabilities, resolutionOnly, capabilities.copy(fps = 50),
+            resolutionOnly.copy(fps = 999),
+        )) {
+            assertFalse(VideoFormat.hasKnownRecordingFormat(unknown))
+            assertNull(VideoFormat.firstPictureOriginal(unknown))
+        }
+        for (observed in listOf(
+            resolutionOnly.copy(fpsIndex = reported.frameRate.rawValue),
+            resolutionOnly.copy(fps = 50),
+        )) {
+            assertTrue(VideoFormat.hasKnownRecordingFormat(observed))
+            assertEquals(reported, VideoFormat.firstPictureOriginal(observed))
+        }
+    }
+
+    @Test
     fun formatPinHoldsOptimisticUntilSubscribeMatches() {
         val expected = VideoFormat(VideoResolution.P4K, VideoFrameRate.FPS25)
         val pin = FormatPin(expected, deadlineElapsedRealtime = 2_000L)
