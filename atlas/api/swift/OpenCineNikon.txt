@@ -1371,7 +1371,7 @@ func PTPDeviceInfo.supports(_: PTPOperationCode) -> Swift.Bool
 func PTPIPReadBuffer.append(_: Foundation.Data) -> ()
 func PTPIPReadBuffer.take(_: Swift.Int) -> Foundation.Data?
 func PTPIPTransactionCollector.collect(from: [PTPIPPacket]) throws -> PTPIPTransactionResult
-func PTPIPTransactionCollector.consume(_: PTPIPPacket) throws -> PTPIPTransactionResult?
+func PTPIPTransactionEngine.execute(operationCode: PTPOperationCode, transactionID: Swift.UInt32?, parameters: [Swift.UInt32], dataPhase: PTPDataPhase, dataOut: Foundation.Data?, send: (PTPIPPacket) throws -> Swift.Void, receive: () throws -> PTPIPPacket) throws -> PTPIPTransactionResult
 func PTPIPTransport.close() -> ()
 func PTPIPTransport.executeTransaction(operationCode: PTPOperationCode, transactionID: Swift.UInt32?, parameters: [Swift.UInt32], dataPhase: PTPDataPhase, dataOut: Foundation.Data?, deadline: Swift.Duration?) async throws -> PTPIPTransactionResult
 func PTPIPTransport.executeTransaction(operationCode: PTPOperationCode, transactionID: Swift.UInt32?, parameters: [Swift.UInt32], dataPhase: PTPDataPhase, dataOut: Foundation.Data?, deadline: Swift.Duration?, admission: NikonCommandAdmission) async throws -> PTPIPTransactionResult
@@ -1594,6 +1594,7 @@ init PTPIPSavedCameraRecord(host: Swift.String, displayName: Swift.String, trans
 init PTPIPSessionScript(requestPairing: Swift.Bool)
 init PTPIPTransactionCollector()
 init PTPIPTransactionCollector(request: PTPOperationRequest)
+init PTPIPTransactionEngine()
 init PTPIPTransactionResult(operationResponse: PTPOperationResponse, data: Foundation.Data)
 init PTPLevelAngles(roll: Swift.Double, pitch: Swift.Double, yaw: Swift.Double, hasPitch: Swift.Bool, hasYaw: Swift.Bool)
 init PTPLiveViewAFBox(centerX: Swift.Int, centerY: Swift.Int, width: Swift.Int, height: Swift.Int)
@@ -3016,6 +3017,7 @@ struct PTPIPSavedCameraPresentation: Decodable, Encodable, Equatable, Sendable
 struct PTPIPSavedCameraRecord: Decodable, Encodable, Equatable, Identifiable, Sendable
 struct PTPIPSessionScript: Equatable, Sendable
 struct PTPIPTransactionCollector: Sendable
+struct PTPIPTransactionEngine: Sendable
 struct PTPIPTransactionResult: Equatable, Sendable
 struct PTPLevelAngles: Equatable, Sendable
 struct PTPLiveViewAFBox: Equatable, Sendable

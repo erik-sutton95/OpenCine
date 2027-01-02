@@ -9,25 +9,42 @@
         category: "camera-usb"
     )
 
-    /// Enumerates USB-attached PTP cameras via ImageCaptureCore's `ICDeviceBrowser` and vends the
-    /// live `ICCameraDevice` for a discovered host key. The discovery loop polls `attachedCameras()`,
-    /// so plugging a camera in surfaces it on the next pass (effectively instantly).
-    // SAFETY: `@unchecked Sendable`; `devices` and `authorizationStatus` are guarded by `lock`
-    // (`NSLock`); ICDeviceBrowser delegate callbacks and readers never touch them off it.
-    /// Delegate for the attach-time pre-warm window, before a transport adopts the device: absorbs the
-    /// required callbacks and vetoes ICC's proactive per-item thumbnail/metadata fetches (the default
-    /// with no veto is to request both for EVERY item during cataloging; the bulk of a full card's
-    /// connect delay). The transport repeats the vetoes once it takes the delegate over.
-    private final class USBPrewarmDelegate: NSObject, ICCameraDeviceDelegate, @unchecked Sendable {
-        func device(_ device: ICDevice, didOpenSessionWithError error: (any Error)?) {
-            USBCameraDeviceBrowser.shared.completed(.open, device: device, error: error)
+    // SAFETY: this immutable adapter talks to the same ICC object for one attachment.
+    private struct ImageCaptureDevice: USBSessionDevice, @unchecked Sendable {
+        let camera: ICCameraDevice
+
+        var status: (open: Bool, catalogPercent: Int) {
+            guard camera.hasOpenSession else { return (false, 0) }
+            return (true, camera.contentCatalogPercentCompleted)
         }
+
+        func request(
+            _ change: USBSessionChange, completion: @escaping @Sendable ((any Error)?) -> Void
+        ) {
+            switch change {
+            case .open: camera.requestOpenSession(options: nil, completion: completion)
+            case .close: camera.requestCloseSession(options: nil, completion: completion)
+            }
+        }
+    }
+
+    /// The delegate stays installed from attachment through removal. Requested changes
+    /// use ICC's per-request completions. A delegate close can also mean loss of control.
+    extension USBDeviceSessionCoordinator: ICCameraDeviceDelegate {
+        func device(_ device: ICDevice, didOpenSessionWithError error: (any Error)?) {}
         func device(_ device: ICDevice, didCloseSessionWithError error: (any Error)?) {
-            USBCameraDeviceBrowser.shared.completed(.close, device: device, error: error)
+            nativeSessionEnded(confirmed: error == nil)
         }
-        func didRemove(_ device: ICDevice) {}
+        func didRemove(_ device: ICDevice) { detach() }
         func deviceDidBecomeReady(withCompleteContentCatalog device: ICCameraDevice) {}
-        func cameraDevice(_ camera: ICCameraDevice, didReceivePTPEvent eventData: Data) {}
+        func cameraDevice(_ camera: ICCameraDevice, didReceivePTPEvent eventData: Data) {
+            guard let event = try? PTPUSBTransaction.event(from: eventData) else {
+                usbLogger.debug(
+                    "Unparsable USB PTP event (\(eventData.count, privacy: .public) bytes)")
+                return
+            }
+            deliver(event)
+        }
         func cameraDevice(_ camera: ICCameraDevice, didAdd items: [ICCameraItem]) {}
         func cameraDevice(_ camera: ICCameraDevice, didRemove items: [ICCameraItem]) {}
         func cameraDevice(
@@ -98,26 +115,18 @@
         case cameraDetached
     }
 
+    /// Discovers local ICC devices. Host keys can be reused after a cable pull, so
+    /// ownership follows the attached object and never a saved camera name or key.
+    // SAFETY: lock guards the list, coordinators, authorization and callbacks.
     public final class USBCameraDeviceBrowser: NSObject, ICDeviceBrowserDelegate,
         @unchecked Sendable
     {
         public static let shared = USBCameraDeviceBrowser()
 
         private let browser = ICDeviceBrowser()
-        private let prewarmDelegate = USBPrewarmDelegate()
         private let lock = NSLock()
         private var devices: [ICCameraDevice] = []
-        fileprivate enum SessionChange { case open, close }
-
-        /// One attachment owns the ICC delegate, native request and session transitions.
-        /// Host keys can be reused after a detach, so callbacks use device object identity.
-        private final class Attachment {
-            let commands = USBDeviceCommandOwner()
-            weak var transport: USBCameraTransport?
-            var changing: SessionChange?
-            var requestedBy: UUID?
-        }
-        private var attachments: [ObjectIdentifier: Attachment] = [:]
+        private var sessions: [ObjectIdentifier: USBDeviceSessionCoordinator] = [:]
         private var isStarted = false
         private var authorizationStatus: ICAuthorizationStatus = .notDetermined
 
@@ -226,20 +235,17 @@
             _ browser: ICDeviceBrowser, didAdd device: ICDevice, moreComing: Bool
         ) {
             guard let camera = device as? ICCameraDevice else { return }
-            let prewarm = !camera.hasOpenSession
+            let session = USBDeviceSessionCoordinator(device: ImageCaptureDevice(camera: camera))
             let added = lock.withLock {
-                guard !devices.contains(where: { $0 === camera }) else { return false }
-                let attachment = Attachment()
-                attachments[ObjectIdentifier(camera)] = attachment
-                if prewarm {
-                    camera.delegate = prewarmDelegate
-                    attachment.changing = .open
-                }
+                let key = ObjectIdentifier(camera)
+                guard sessions[key] == nil else { return false }
+                sessions[key] = session
+                camera.delegate = session
                 devices.append(camera)
                 return true
             }
             guard added else { return }
-            if prewarm { camera.requestOpenSession() }
+            session.prewarm()
             usbLogger.info(
                 "USB camera attached: \(device.name ?? "unnamed", privacy: .private(mask: .hash))")
             onEvent?(.cameraAttached)
@@ -249,102 +255,27 @@
         public func deviceBrowser(
             _ browser: ICDeviceBrowser, didRemove device: ICDevice, moreGoing: Bool
         ) {
-            lock.lock()
-            devices.removeAll { $0 === device }
-            let transport = attachments.removeValue(forKey: ObjectIdentifier(device))?.transport
-            lock.unlock()
-            // The cable was pulled. This browser callback is the removal signal ImageCaptureCore is
-            // relied on to deliver; the session's own `didRemove` was the ONLY thing wired to teardown
-            // and in the field it never arrived, so the event stream stayed open, nothing reached
-            // `recoverFromEndedEventChannel`, and the monitor sat on a dead session until the operator
-            // force-quit (#254). Outside the lock, and identity-matched inside `closeIfDetached` so
-            // unplugging a second, unrelated camera cannot kill a live session; `close()` is idempotent
-            // so both callbacks arriving is harmless. [verify-on-HW: ZR, pull the USB-C cable]
-            transport?.closeIfDetached(device)
+            let session = lock.withLock {
+                devices.removeAll { $0 === device }
+                let session = sessions.removeValue(forKey: ObjectIdentifier(device))
+                if let session, device.delegate === session { device.delegate = nil }
+                return session
+            }
+            // ICC does not always deliver the device delegate's removal (#254).
+            // The browser signal independently ends this attachment's commands and events.
+            session?.detach()
             usbLogger.info(
                 "USB camera detached: \(device.name ?? "unnamed", privacy: .private(mask: .hash))")
             onEvent?(.cameraDetached)
             onDeviceListChanged?()
         }
 
-        fileprivate func adoptSession(_ transport: USBCameraTransport) throws
-            -> USBDeviceCommandOwner
-        {
+        fileprivate func session(for device: ICCameraDevice) throws -> USBDeviceSessionCoordinator {
             try lock.withLock {
-                guard let attachment = attachments[ObjectIdentifier(transport.device)] else {
+                guard let session = sessions[ObjectIdentifier(device)] else {
                     throw NativeCameraSessionError.connectionClosed
                 }
-                try attachment.commands.adopt(transport.sessionID)
-                attachment.transport = transport
-                transport.device.delegate = transport
-                return attachment.commands
-            }
-        }
-
-        fileprivate func parkSession(for transport: USBCameraTransport) {
-            lock.withLock {
-                guard let attachment = attachments[ObjectIdentifier(transport.device)],
-                    attachment.transport === transport
-                else { return }
-                attachment.transport = nil
-                transport.device.delegate = prewarmDelegate
-            }
-        }
-
-        fileprivate func changingSession(_ transport: USBCameraTransport) throws -> Bool {
-            try lock.withLock {
-                guard let attachment = attachments[ObjectIdentifier(transport.device)],
-                    attachment.transport === transport
-                else {
-                    throw NativeCameraSessionError.connectionClosed
-                }
-                return attachment.changing != nil
-            }
-        }
-
-        fileprivate func request(_ change: SessionChange, for transport: USBCameraTransport) throws
-        {
-            try lock.withLock {
-                guard let attachment = attachments[ObjectIdentifier(transport.device)],
-                    attachment.transport === transport, attachment.changing == nil
-                else {
-                    throw NativeCameraSessionError.connectionClosed
-                }
-                attachment.changing = change
-                attachment.requestedBy = transport.sessionID
-            }
-            switch change {
-            case .open: transport.device.requestOpenSession()
-            case .close: transport.device.requestCloseSession()
-            }
-        }
-
-        /// ICC may deliver the acknowledgement to either delegate after a timeout or handoff.
-        /// Only the transport that requested the change gets its result.
-        @discardableResult
-        fileprivate func completed(_ change: SessionChange, device: ICDevice, error: (any Error)?)
-            -> Bool
-        {
-            lock.withLock {
-                guard let attachment = attachments[ObjectIdentifier(device)] else { return false }
-                guard attachment.changing == change else {
-                    // A spontaneous ICC close may arrive at the parked delegate after
-                    // a command timed out. A live recycle keeps its adopter instead.
-                    if change == .close, error == nil, !device.hasOpenSession,
-                        attachment.changing == nil
-                    {
-                        attachment.commands.nativeSessionEnded()
-                    }
-                    return false
-                }
-                if let transport = attachment.transport,
-                    transport.sessionID == attachment.requestedBy
-                {
-                    transport.sessionChanged(change, error: error)
-                }
-                attachment.changing = nil
-                attachment.requestedBy = nil
-                return true
+                return session
             }
         }
 
@@ -357,13 +288,9 @@
         }
     }
 
-    /// USB-C camera transport over ImageCaptureCore: `requestSendPTPCommand` maps one call onto one
-    /// PTP transaction (PIMA 15740 generic containers), and `didReceivePTPEvent` delegate callbacks
-    /// feed the event channel. ICC owns the USB endpoints and the underlying PTP session; unplugging
-    /// the cable is surfaced by `USBCameraDeviceBrowser`'s removal callback closing this transport,
-    /// which ends the event stream and fails the in-flight command with `connectionClosed`.
-    // SAFETY: `@unchecked Sendable`; mutable state (`nextTransactionID`, continuations, event
-    // buffer) is guarded by `lock`; transactions are serialized by `transactionGate`.
+    /// One adopter of the device's ICC session. Commands and events are scoped to
+    /// this transport even when the underlying session stays warm between connections.
+    // SAFETY: lock guards the binding. The session has one event reader.
     public final class USBCameraTransport: NSObject, CameraTransport, ICCameraDeviceDelegate,
         @unchecked Sendable
     {
@@ -383,18 +310,25 @@
         /// Stable `usb:<device-id>` host key for this transport's device.
         public var hostKey: String { USBCameraDeviceBrowser.hostKey(for: device) }
 
-        private let transactionGate = AsyncSerialGate()
         private let lock = NSLock()
-        private var nextTransactionID: UInt32 = 1
+        private let sessionID = UUID()
+        private var coordinator: USBDeviceSessionCoordinator?
         private var isClosed = false
-        fileprivate let sessionID = UUID()
-        private var deviceCommands: USBDeviceCommandOwner?
-        private var handshake: USBEstablishmentDeadline?
-        private var openError: NativeCameraSessionError?
-        private var didOpenSession = false
 
-        var establishmentDeadline: USBEstablishmentDeadline? { lock.withLock { handshake } }
-        func didEstablish() { lock.withLock { handshake = nil } }
+        var establishmentDeadline: USBEstablishmentDeadline? {
+            lock.withLock { coordinator }?.deadline(for: sessionID)
+        }
+
+        func didEstablish() throws {
+            try boundSession().didEstablish(sessionID)
+        }
+
+        private func boundSession() throws -> USBDeviceSessionCoordinator {
+            try lock.withLock {
+                guard let coordinator else { throw NativeCameraSessionError.connectionClosed }
+                return coordinator
+            }
+        }
 
         // Events are pushed by delegate callbacks and pulled by the session's drain loop (a single
         // consumer), buffered so a sparse reader never loses a record start/stop notification.
@@ -402,7 +336,7 @@
         private let eventContinuation: AsyncStream<PTPEvent>.Continuation
 
         /// The native open, any prior open or recycle and the subsequent PTP handshake
-        /// consume the same deadline. A parked delegate still receives late acknowledgements.
+        /// consume the same deadline, including late acknowledgements after a handoff.
         public func open(
             timeout: Duration = CameraConnectionTimeout.usbSessionOpen, recycleFirst: Bool = false
         ) async throws {
@@ -414,79 +348,22 @@
             async throws
         {
             let deadline = USBEstablishmentDeadline(end: end)
-            let browser = USBCameraDeviceBrowser.shared
             try Task.checkCancellation()
             _ = try deadline.remaining()
-            let commands = try browser.adoptSession(self)
-            let closed = lock.withLock {
-                deviceCommands = commands
-                handshake = deadline
-                return isClosed
-            }
-            if closed {
-                browser.parkSession(for: self)
-                commands.release(sessionID)
-                throw NativeCameraSessionError.connectionClosed
-            }
-            var recycled = false
-            var waitedForCardScan = false
-            while true {
-                try Task.checkCancellation()
-                let remaining = try deadline.remaining()
-                let changing = try browser.changingSession(self)
-                let opened = try lock.withLock {
-                    if isClosed { throw NativeCameraSessionError.connectionClosed }
-                    if let openError { throw openError }
-                    return didOpenSession
+            let session = try USBCameraDeviceBrowser.shared.session(for: device)
+            try lock.withLock {
+                guard !isClosed, coordinator == nil else {
+                    throw NativeCameraSessionError.connectionClosed
                 }
-                if opened { return }
-                switch USBICCSessionOpenPolicy.decision(
-                    hasOpenSession: device.hasOpenSession, prewarmInFlight: changing,
-                    recycleFirst: recycleFirst, recycleCompleted: recycled,
-                    cardScanRunning: Self.isCardScanRunning(device),
-                    waitedForCardScan: waitedForCardScan
-                ) {
-                case .waitForPrewarm:
-                    try await Task.sleep(for: min(remaining, .milliseconds(100)))
-                case .waitForCardScan:
-                    waitedForCardScan = true
-                    try await Task.sleep(for: min(remaining, .milliseconds(250)))
-                case .recycleThenOpen:
-                    try browser.request(.close, for: self)
-                    recycled = true
-                case .failStillOpenAfterRecycle:
-                    throw NativeCameraSessionError.connectionFailed(
-                        "The USB link got stuck. Unplug the cable, plug it back in, and try again.")
-                case .adoptExisting:
-                    try lock.withLock {
-                        guard !isClosed else { throw NativeCameraSessionError.connectionClosed }
-                        didOpenSession = true
-                    }
-                    return
-                case .requestOpen:
-                    try browser.request(.open, for: self)
-                }
+                try session.adopt(sessionID, deadline: deadline, events: eventContinuation)
+                coordinator = session
             }
-        }
-
-        fileprivate func sessionChanged(
-            _ change: USBCameraDeviceBrowser.SessionChange, error: (any Error)?
-        ) {
-            lock.withLock {
-                if let error {
-                    openError = .connectionFailed(
-                        "The camera refused the USB session: \(error.localizedDescription)")
-                } else {
-                    didOpenSession = change == .open
-                }
+            do {
+                try await session.open(sessionID, recycleFirst: recycleFirst)
+            } catch {
+                close()
+                throw error
             }
-        }
-
-        /// ICC is part way through enumerating the card of an open session. A scan that has not
-        /// reported progress yet (no card, or not started) does not count, so it never holds a
-        /// stale-session recycle back.
-        private static func isCardScanRunning(_ device: ICCameraDevice) -> Bool {
-            device.hasOpenSession && (1...99).contains(device.contentCatalogPercentCompleted)
         }
 
         public func executeTransaction(
@@ -499,7 +376,7 @@
         ) async throws -> PTPIPTransactionResult {
             try await executeTransactionAdmitted(
                 operationCode: operationCode, transactionID: explicitTransactionID,
-                parameters: parameters, dataPhase: dataPhase, dataOut: dataOut,
+                parameters: parameters, dataOut: dataOut,
                 deadline: deadline, admission: nil)
         }
 
@@ -510,40 +387,21 @@
         ) async throws -> PTPIPTransactionResult {
             try await executeTransactionAdmitted(
                 operationCode: operationCode, transactionID: transactionID,
-                parameters: parameters, dataPhase: dataPhase, dataOut: dataOut,
+                parameters: parameters, dataOut: dataOut,
                 deadline: deadline, admission: admission)
         }
 
         private func executeTransactionAdmitted(
             operationCode: PTPOperationCode, transactionID explicitTransactionID: UInt32?,
-            parameters: [UInt32], dataPhase: PTPDataPhase, dataOut: Data?, deadline: Duration?,
+            parameters: [UInt32], dataOut: Data?, deadline: Duration?,
             admission: NikonCommandAdmission?
         ) async throws -> PTPIPTransactionResult {
-            // Throws `CancellationError` if this task is cancelled while queued; the gate was never
-            // acquired, so no `signal()` (the defer below is only registered after acquisition).
-            let queued = ContinuousClock.now
-            try await transactionGate.wait()
-            defer { transactionGate.signal() }
-            try Task.checkCancellation()
-            try admission?.requireCurrent()
-
-            let (commands, transactionID) = try claimTransactionID(explicit: explicitTransactionID)
-
-            // The USB command container has no DataPhaseInfo field (PTP-IP-specific); ICC infers the
-            // data direction from `outData` and the operation itself.
-            _ = dataPhase
-            let command = PTPUSBTransaction.commandContainer(
-                operationCode: operationCode,
-                transactionID: transactionID,
-                parameters: parameters
-            )
-
-            let end = establishmentDeadline?.end ?? deadline.map { ContinuousClock.now + $0 }
-            let sent = ContinuousClock.now
-            var result: PTPIPTransactionResult = try await commands.execute(
-                owner: sessionID, until: end, label: "USB \(operationCode) transaction",
-                admission: admission
-            ) { complete in
+            // ICC infers direction from the operation and outData. USB has no
+            // PTP-IP DataPhaseInfo field.
+            try await boundSession().execute(
+                owner: sessionID, operation: operationCode, transactionID: explicitTransactionID,
+                parameters: parameters, timeout: deadline, admission: admission
+            ) { command, complete in
                 device.requestSendPTPCommand(command, outData: dataOut) { first, second, error in
                     if let error { return complete(.failure(error)) }
                     complete(
@@ -553,8 +411,6 @@
                         })
                 }
             }
-            result.timing = PTPCommandTiming(queued: queued, sent: sent, received: .now)
-            return result
         }
 
         public func nextEvent() async throws -> PTPEvent {
@@ -572,17 +428,16 @@
             close()
         }
 
+        deinit { close() }
+
         public func close() {
-            lock.lock()
-            let alreadyClosed = isClosed
-            isClosed = true
-            let commands = deviceCommands
-            lock.unlock()
-            guard !alreadyClosed else { return }
+            let session = lock.withLock {
+                isClosed = true
+                defer { coordinator = nil }
+                return coordinator
+            }
+            session?.release(sessionID)
             eventContinuation.finish()
-            // Park before releasing ownership so a superseded close cannot steal a delegate.
-            USBCameraDeviceBrowser.shared.parkSession(for: self)
-            commands?.release(sessionID)
         }
 
         /// Identifies which completion blob is the response container and decodes the pair.
@@ -600,42 +455,17 @@
                 operationCode: operationCode, responseBytes: first, dataBytes: second)
         }
 
-        /// A command may only be submitted after ICC has acknowledged the open or a
-        /// warm session was successfully adopted, never during a pending recycle.
-        private func claimTransactionID(explicit: UInt32?) throws -> (
-            commands: USBDeviceCommandOwner, transactionID: UInt32
-        ) {
-            lock.lock()
-            defer { lock.unlock() }
-            guard !isClosed, didOpenSession, let deviceCommands else {
-                throw NativeCameraSessionError.connectionClosed
-            }
-            let transactionID = explicit ?? nextTransactionID
-            if explicit == nil {
-                nextTransactionID = nextTransactionID == .max ? 1 : nextTransactionID + 1
-            }
-            return (deviceCommands, transactionID)
-        }
-
-        // MARK: - ICDeviceDelegate
-
-        public func device(_ device: ICDevice, didOpenSessionWithError error: (any Error)?) {
-            USBCameraDeviceBrowser.shared.completed(.open, device: device, error: error)
-        }
+        // Keep the public delegate conformance for existing clients. The browser
+        // installs only the attachment's coordinator, never an individual transport.
+        public func device(_ device: ICDevice, didOpenSessionWithError error: (any Error)?) {}
 
         public func deviceDidBecomeReady(_ device: ICDevice) {}
 
         public func device(_ device: ICDevice, didCloseSessionWithError error: (any Error)?) {
-            if !USBCameraDeviceBrowser.shared.completed(.close, device: device, error: error) {
-                close()
-            }
+            closeIfDetached(device)
         }
 
         public func didRemove(_ device: ICDevice) {
-            // Unplugged: end the event stream (the drain loop surfaces connectionClosed) and fail
-            // any in-flight open. NOT the load-bearing detach path; field testing showed a cable pull
-            // that never reached here; the browser's own `didRemove` drives teardown and this is the
-            // duplicate that arrives when ICC does deliver it.
             closeIfDetached(device)
         }
 

@@ -39,4 +39,8 @@ import Testing
     // And it threw on the deadline's clock, not the dribble's: well before the ~3.5 s the full
     // response would take. The margin over 0.5 s absorbs poll granularity and CI scheduling.
     #expect(elapsedMilliseconds < 2_000)
+    // The unread tail of the timed-out reply must never reach the next command.
+    #expect(throws: PTPIPClientSessionError.connectionClosed) {
+        try session.executeTransaction(.deviceReady)
+    }
 }
