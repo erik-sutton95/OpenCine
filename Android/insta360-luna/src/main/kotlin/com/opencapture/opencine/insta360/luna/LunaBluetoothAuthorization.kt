@@ -29,6 +29,7 @@ internal class LunaBluetoothAuthorization(
     private val identified: (model: LunaModel, firmware: String) -> Unit = { _, _ -> },
     /** The app's name in the unsupported-camera message. */
     private val appName: String = "This app",
+    private val expectedSerial: String? = null,
 ) {
     /**
      * The serial Bluetooth read and the credential read's reply. A camera that does not approve this
@@ -41,6 +42,7 @@ internal class LunaBluetoothAuthorization(
         val model = LunaModel.identify(reported)
             ?: throw LunaUnsupportedCamera("Unexpected camera model", LunaFailures.unsupportedModel(reported, appName))
         val serial = LunaDeviceIdentity.serial(initial) ?: throw LunaStationFailure(LunaDeviceIdentity.serialMissing)
+        if (expectedSerial != null && serial != expectedSerial) throw LunaStationFailure(LunaDeviceIdentity.wrongCamera)
         identified(model, LunaWire.text(initial, 30))
         phase(ConnectionPhase.PAIRING)
         val schemes = LunaWire.schemes(request(240, ByteArray(0), false))

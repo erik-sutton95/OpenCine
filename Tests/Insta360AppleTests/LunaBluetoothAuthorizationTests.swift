@@ -55,6 +55,20 @@ import Testing
         }
     }
 
+    @Test func aDifferentSavedSerialStopsBeforeApprovalOrCredentialRead() async throws {
+        let camera = Camera(model: LunaModel.ultra.reportedName)
+        var authorization = camera.authorization()
+        authorization.expectedSerial = "SN-OTHER"
+        do {
+            _ = try await authorization.run(identity: UUID())
+            Issue.record("A different saved camera was authorized")
+        } catch let failure as ConnectionFailure {
+            #expect(failure.reason == .wrongCamera)
+        }
+        #expect(camera.sent == [.getOptions])
+        #expect(camera.identified.isEmpty)
+    }
+
     @Test func anotherInsta360CameraIsRefusedByName() async throws {
         for (model, message) in [
             ("Insta360 ONE RS", "This camera is Insta360 ONE RS. OpenInstaCine currently supports the Insta360 Luna Ultra and Luna Pro."),

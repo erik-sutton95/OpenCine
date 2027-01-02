@@ -232,6 +232,8 @@ class LunaIntegration(
         IntegrationPresentation(nearbyTap = IntegrationPresentation.NearbyTap.CONNECT, namesSetups = false)
 
     private var listening = 0
+    // A saved camera can still be waiting for an advert when the next selection arrives.
+    private var pendingDial: ConnectionAttemptID? = null
 
     /**
      * Stores a record before an attempt that moves the camera: the setup being added and the move
@@ -315,6 +317,10 @@ class LunaIntegration(
     override val discoveryRunning: Flow<Boolean> = port.scanBlocked.map { !it }.distinctUntilChanged()
 
     override fun connect(target: ConnectTarget): Flow<ConnectionEvent> = channelFlow {
+        val previous = port.attempt
+        val attempt = ConnectionAttemptID()
+        pendingDial = attempt
+        fun canDial() = pendingDial == attempt && port.attempt === previous
         val unsupported = LunaFailures.failure(ConnectionFailure.Reason.Unsupported, "route.unsupported", "This setup cannot be added.")
         val cameraID = when (target) {
             is ConnectTarget.Saved -> target.camera.id
@@ -334,6 +340,7 @@ class LunaIntegration(
                     val hotspot = saved.kind == RouteKind.PHONE_HOTSPOT
                     val network = saved.network
                     val password = network?.let { port.stationPassword(it, hotspot) }
+                    if (!canDial()) return@channelFlow
                     if (network == null || password == null) {
                         val missing = LunaFailures.failure(
                             ConnectionFailure.Reason.Other, "station.password-missing",
@@ -361,6 +368,7 @@ class LunaIntegration(
                 route = added
                 lunaRoute = LunaRoute.Station(station)
                 port.saveStation(station)
+                if (!canDial()) return@channelFlow
                 val remembered = StationRoutes.stamping(StationRoutes.adding(added, target.camera), added.kind)
                 // Every record this integration saves has the camera's own Wi-Fi route, so one without
                 // routes was made from a sighting: it is saved once the camera moves.
@@ -369,12 +377,10 @@ class LunaIntegration(
         }
         val moving = route?.let { StationRoutes.moves(it.kind) } == true
         val usedRoute = route
-        val attempt = ConnectionAttemptID()
-        val session = port.openSession()
-        // The baseline grace, before a newer attempt retires the old one: a saved camera that has
-        // not advertised yet gets Bluetooth first, because an advert proves it is awake and waking
-        // its Wi-Fi is quicker than dialling a sleeping access point.
+        // Wait briefly for a saved camera to advertise. Bluetooth wakes its access point.
+        if (!canDial()) return@channelFlow
         if (!moving && target is ConnectTarget.Saved && port.hasSavedWiFi(cameraID) && !port.hasSeen(cameraID)) {
+            if (!canDial()) return@channelFlow
             progress(attempt, ConnectionPhase.SCANNING, usedRoute)?.let { send(it) }
             // A radio that cannot scan still has the saved Wi-Fi route (the baseline did the same).
             // The grace holds the scan like a listener, so a discovery page closing meanwhile
@@ -385,17 +391,22 @@ class LunaIntegration(
             try {
                 val deadline = now() + SIGHTING_GRACE_MS
                 while (!port.hasSeen(cameraID) && now() < deadline) {
+                    if (!canDial()) return@channelFlow
                     sleep(SIGHTING_STEP_MS)
                 }
-                waited = true
+                waited = canDial()
             } finally {
                 if (--listening == 0 && !waited) port.stopScan()
             }
         }
-        // One backend, one connection: a newer attempt ends the older one (its job is cancelled).
+        // Discovery has no transport yet. It must not replace a more recent selection
+        // or a recovery dial that already acquired this backend.
+        if (!canDial()) return@channelFlow
+        pendingDial = null
         val selected = (target as? ConnectTarget.Saved)?.camera ?: (target as? ConnectTarget.AddRoute)?.camera
         val expectedSerial = selected?.device?.takeUnless { it.isProvisional }?.value
         port.disconnect()
+        val session = port.openSession()
         port.connect(cameraID, lunaRoute, expectedSerial)
         val job = port.attempt
         val outcome = CompletableDeferred<ConnectionEvent?>()
@@ -408,6 +419,7 @@ class LunaIntegration(
         }
         val watcher = launch {
             port.phase.collect { phase ->
+                if (port.attempt !== job) return@collect
                 if (moving && phase in MOVING_PHASES) { val _ = savedOnMove() }
                 if (phase == ConnectionPhase.LIVE && job?.isActive == true && port.attempt === job) {
                     if (expectedSerial != null && port.connectedSerial != expectedSerial) {
@@ -431,6 +443,7 @@ class LunaIntegration(
         // A setup's live text is the card's caption while it moves and finds the camera.
         val notes = if (!moving) null else launch {
             port.stationNote.collect {
+                if (port.attempt !== job) return@collect
                 val progress = progress(attempt, port.phase.value, usedRoute) ?: return@collect
                 if (progress != last) {
                     last = progress
@@ -445,7 +458,7 @@ class LunaIntegration(
             // on the network step too, before the camera moves.
             val failure = port.failureDetail.value ?: LunaFailures.connect(port.phase.value)
             outcome.complete(
-                if (job == null || job.isCancelled) null else ConnectionEvent.Failed(
+                if (job == null || job.isCancelled || port.attempt !== job) null else ConnectionEvent.Failed(
                     StationRoutes.withRouteActions(failure, usedRoute, selected),
                 ),
             )
@@ -457,7 +470,7 @@ class LunaIntegration(
             notes?.cancel()
             ender.cancel()
             // The consumer stopped listening before an outcome: cancel the attempt.
-            if (!outcome.isCompleted) port.disconnect()
+            if (!outcome.isCompleted && port.attempt === job) port.disconnect()
         }
     }
 
@@ -476,6 +489,7 @@ class LunaIntegration(
     suspend fun returnToAccessPoint(camera: SavedCamera): LunaAccessPointReturn {
         // A record whose id is no Bluetooth address is no Luna this backend can reach (Swift: no UUID).
         if (!BLUETOOTH_ADDRESS.matches(camera.id)) return LunaAccessPointReturn.Failed(LunaAccessPointReturn.unsupported)
+        pendingDial = null
         port.disconnect()
         return port.returnToAccessPoint(camera.id)
     }

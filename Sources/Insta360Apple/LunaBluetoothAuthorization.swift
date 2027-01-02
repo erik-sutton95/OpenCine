@@ -18,6 +18,7 @@ struct LunaBluetoothAuthorization {
     var awaitApproval: @MainActor (UUID) async throws -> Void
     /// The app's name in the unsupported-camera message.
     var appName: String
+    var expectedSerial: String?
     /// The connect phase each step starts; a return to the access point reports none.
     var phase: @MainActor (CameraConnectionPhase) -> Void = { _ in }
     /// The camera's identity once Bluetooth read it.
@@ -41,6 +42,7 @@ struct LunaBluetoothAuthorization {
                 "The camera did not provide an identity to verify its Wi-Fi handoff.",
                 phase: .negotiating)
         }
+        if let expectedSerial, expectedSerial != serial { throw ConnectionFailure.lunaSerialMismatch }
         identified(info)
         let schemes = try LunaProtocol.encryptionSchemes(
             response: await send(LunaProtocol.encryptionCapabilitiesRequest))

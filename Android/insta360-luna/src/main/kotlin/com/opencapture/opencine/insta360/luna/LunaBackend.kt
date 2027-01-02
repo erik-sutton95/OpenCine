@@ -25,11 +25,11 @@ import com.opencapture.opencine.platform.SharedWiFiPath
 import com.opencapture.opencine.platform.WifiLowLatencyLock
 import com.opencapture.opencine.platform.withCredentialIO
 import com.opencapture.opencine.insta360.shell.*
+import com.opencapture.opencine.insta360.luna.LunaConnectionAttempt.Authorized
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
@@ -84,11 +84,9 @@ class LunaBackend(
             reassociationGraceMillis = 0,
             log = { _, _, message -> android.util.Log.i("LunaBackend", message) },
         ),
-    ).also { it.onPathLost = { tcp?.fail(IllegalStateException("Camera Wi-Fi disconnected")) } }
+    )
     /** This phone on a Wi-Fi or hotspot setup's network (iOS `LunaStationPath`). */
     private val station = stationPath ?: SharedWiFiPath(context, log = { _, _, message -> android.util.Log.i("LunaBackend", "luna: $message") })
-    /** True while a connect over a setup's network runs: it never used the camera access point. */
-    private var stationConnect = false
     private val wifiLock = WifiLowLatencyLock(context)
     /** Serializes the host's blocking credential reads and writes (Keystore). */
     private val credentialTransaction = Mutex()
@@ -120,7 +118,10 @@ class LunaBackend(
     /** [failure] typed: reason, phase, the same copy and the recovery actions. */
     private val _failureDetail = MutableStateFlow<ConnectionFailure?>(null)
     override val failureDetail = _failureDetail.asStateFlow()
-    override val attempt: Job? get() = connectJob
+    private val connections = LunaConnectionSupervisor(scope)
+    override val attempt: Job? get() = connections.current?.job
+    override val frameConnectionGeneration: Long get() = connections.generation
+    private val tcp: LunaChannel? get() = connections.current?.takeIf { it.active }?.channel
     private val _radioOn = MutableStateFlow(bluetooth?.adapter?.isEnabled == true)
     override val radioOn = _radioOn.asStateFlow()
     private val _scanBlocked = MutableStateFlow(false)
@@ -163,27 +164,20 @@ class LunaBackend(
     override val trackFrames: Flow<CameraTrackFrame> = trackFlow.asSharedFlow()
     private val noticeFlow = MutableSharedFlow<CameraNotice>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     override val notices: Flow<CameraNotice> = noticeFlow.asSharedFlow()
-    /** Receive thread only. The camera repeats the frame with every video frame; only changes go out. */
-    private var lastTrack: LunaTrackFrame? = null
-    private var connectJob: Job? = null
-    private var keyframeJob: Job? = null
-
     /** Thread-safe. One outstanding request per connection, including a short cooldown. */
     fun requestKeyframe(generation: Long) {
         scope.launch {
-            val channel = tcp ?: return@launch
-            if (generation != mediaConnectionGeneration || _phase.value != ConnectionPhase.LIVE ||
-                livePaused || connectJob?.isActive != true || keyframeJob?.isActive == true) return@launch
-            keyframeJob = launch {
-                runCatching { channel.request(LunaControl.keyframe.code, LunaControl.keyframe.body) }
+            val owner = connections.current ?: return@launch
+            val channel = owner.channel ?: return@launch
+            if (owner.generation != generation || !owner.active || _phase.value != ConnectionPhase.LIVE ||
+                !owner.sceneActive || owner.livePaused || owner.keyframeJob?.isActive == true) return@launch
+            owner.keyframeJob = launch {
+                val _ = runCatching { channel.request(LunaControl.keyframe.code, LunaControl.keyframe.body) }
                 delay(1_000)
             }
         }
     }
     private var scanActive = false
-    @Volatile private var socket: Socket? = null
-    @Volatile private var tcp: LunaChannel? = null
-    private var gatt: LunaGatt? = null
     // Status, merged across partial reads like the iOS session. Main thread only.
     private var settings: LunaPhotographySettings? = null
     private var device: LunaDeviceStatus? = null
@@ -191,13 +185,10 @@ class LunaBackend(
     /** Active shooting mode (video until the camera says otherwise); its settings bank is [functionMode]. */
     private var mode = LunaShootingMode.VIDEO
     private val functionMode get() = mode.functionMode
-    private var settingsRefresh: Job? = null
     private val _readout = MutableStateFlow(CameraReadout())
     override val readout = _readout.asStateFlow()
     /** OpenCineCore session for the current camera: recording, ISO, shutter and WB go through it. */
     private var session: LunaCameraSession? = null
-    @Volatile private var mediaConnectionGeneration = 0L
-    override val frameConnectionGeneration: Long get() = mediaConnectionGeneration
     private var connectedMedia: LunaMediaService? = null
     /** Native host preparation must validate this captured session/epoch before acting. */
     var prepareMediaLiveReturn: (suspend (MediaBrowseBinding) -> Unit)? = null
@@ -207,7 +198,7 @@ class LunaBackend(
             val snapshot = currentSession.snapshots.value
             if (tcp == null || _phase.value != ConnectionPhase.LIVE ||
                 snapshot.connection != ConnectionState.Ready || snapshot.authority != ControlAuthority.Owner) return null
-            return LunaMediaSourceState(currentSession.id, snapshot.epoch, mediaConnectionGeneration, cameraHost)
+            return LunaMediaSourceState(currentSession.id, snapshot.epoch, frameConnectionGeneration, cameraHost)
         }
     private val mediaPort = object : LunaMediaSourcePort {
         override val mediaSourceState: LunaMediaSourceState? get() = this@LunaBackend.mediaSourceState
@@ -221,19 +212,19 @@ class LunaBackend(
             prepareMediaLiveReturn?.invoke(binding)
         }
         override fun mediaBrowseChanged(active: Boolean, binding: MediaBrowseBinding, source: LunaMediaSourceState) {
+            val owner = connections.current ?: return
             if (mediaSourceState != source) return
-            if (active) { mediaPausedBinding = binding; livePaused = true }
-            else if (mediaPausedBinding == binding) {
-                mediaPausedBinding = null
-                // Preserve the donor's restart grace; this timer is not a new source frame report.
-                lastVideoAt.set(android.os.SystemClock.elapsedRealtime()); livePaused = false
+            if (active) {
+                owner.mediaPausedBinding = binding
+                owner.livePaused = true
+            } else if (owner.mediaPausedBinding == binding) {
+                owner.mediaPausedBinding = null
+                // Preserve the donor's restart grace. This is not a new source frame report.
+                owner.lastVideoAt.set(android.os.SystemClock.elapsedRealtime())
+                owner.livePaused = false
             }
         }
     }
-    private val lastVideoAt = java.util.concurrent.atomic.AtomicLong()
-    /** Live video is stopped on purpose while the album is open; the watchdog must not fire. */
-    @Volatile private var livePaused = false
-    private var mediaPausedBinding: MediaBrowseBinding? = null
     private val scanner = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             val record = result.scanRecord ?: return
@@ -243,10 +234,16 @@ class LunaBackend(
             val identity = CameraIdentity(result.device.address, name, LunaModel.FAMILY_REPORTED_NAME)
             _found.update { cameras -> (cameras.filterNot { it.id == identity.id } + identity).sortedBy { it.advertisedName } }
         }
-        override fun onScanFailed(code: Int) { scanActive = false; _scanBlocked.value = true; fail(LunaFailures.scanFailed(code)); setPhase(ConnectionPhase.FAILED) }
+        override fun onScanFailed(code: Int) {
+            if (!scanActive) return
+            scanActive = false
+            _scanBlocked.value = true
+            fail(LunaFailures.scanFailed(code))
+            setPhase(ConnectionPhase.FAILED)
+        }
     }
     override fun startScan() {
-        if (connectJob?.isActive == true) return
+        if (attempt?.isActive == true) return
         _radioOn.value = bluetooth?.adapter?.isEnabled == true
         if (!_radioOn.value) { _scanBlocked.value = true; setPhase(ConnectionPhase.IDLE); return }
         _failure.value = null; _failureDetail.value = null
@@ -297,46 +294,45 @@ class LunaBackend(
     /** The connect over [route]; [lanOnly] opens a Wi-Fi or hotspot setup's camera at that address only. */
     private fun start(id: String, route: LunaRoute, lanOnly: LunaStationHost?, expectedSerial: String?) {
         connectedMedia?.retire()
-        mediaConnectionGeneration += 1
-        val frameGeneration = mediaConnectionGeneration
-        val previous = connectJob
-        previous?.cancel()
-        socket?.close()
         stopScan()
-        connectJob = scope.launch {
-            previous?.join()
+        val owner = connections.replace(id, route)
+        // The previous phase may still be LIVE while its socket unwinds.
+        connectedSerial = null
+        if (_phase.value == ConnectionPhase.LIVE) setPhase(ConnectionPhase.IDLE)
+        connections.start(owner) {
             _failure.value = null; _failureDetail.value = null; _stationNote.value = null
             cameraHost = CAMERA_HOST
             connectedModel = null
             connectedSerial = null
             _connected.value = _found.value.firstOrNull { it.id == id } ?: CameraIdentity(id, LunaModel.FAMILY_NAME, LunaModel.FAMILY_REPORTED_NAME)
-            try { runCamera(id, frameGeneration, route, lanOnly, expectedSerial) }
+            try { runCamera(lanOnly, expectedSerial) }
             catch (error: Exception) {
                 // A withTimeout inside (GATT, greeting) is a CancellationException too; only a real cancel propagates.
                 currentCoroutineContext().ensureActive()
-                if (frameGeneration != mediaConnectionGeneration) return@launch
+                if (connections.current !== this) return@start
                 fail((error as? LunaStationFailure)?.failure ?: (error as? LunaUnsupportedCamera)?.failure
                     ?: LunaFailures.connect(_phase.value, advertising = _found.value.any { it.id == id }))
                 setPhase(ConnectionPhase.FAILED)
             } finally { cleanup() }
         }
     }
-    private suspend fun runCamera(
-        id: String, frameGeneration: Long, route: LunaRoute, lanOnly: LunaStationHost?, expectedSerial: String?,
+    private suspend fun LunaConnectionAttempt.runCamera(
+        lanOnly: LunaStationHost?, expectedSerial: String?,
     ): Unit = coroutineScope {
+        val id = camera
+        val route = checkNotNull(route)
         val identity = clientIdentity.toByteArray()
         // Initiator 1 follows the hardware-verified bootstrap; IDs are this installation's own.
         val authBody = LunaWire.blob(1, identity) + LunaWire.integer(2, 1) + LunaWire.blob(3, identity)
         // iOS `connect`: Bluetooth first whenever the camera advertises (it wakes the camera AP, which the
         // Luna turns off when idle); saved Wi-Fi is the fallback for a camera this run has not seen.
-        val current = { frameGeneration == mediaConnectionGeneration }
+        val current = { active && connections.current === this@runCamera }
         val cached = withCredentialIO(current, transaction = credentialTransaction) { savedSerial(id) }
         if (expectedSerial != null && cached != null && expectedSerial != cached) {
             throw LunaStationFailure(LunaDeviceIdentity.wrongCamera)
         }
         val requiredSerial = expectedSerial ?: cached
         if (route is LunaRoute.Station) {
-            stationConnect = true
             val network = route.network
             var live = false
             val remember = { host: String, serial: String ->
@@ -344,7 +340,7 @@ class LunaBackend(
                 stationHosts[id] = LunaStationHost(network.ssid, network.hotspot, host, serial)
             }
             if (lanOnly != null) {
-                openAtKnownHost(authBody, frameGeneration, network, lanOnly) { remember(lanOnly.host, lanOnly.serial) }
+                openAtKnownHost(authBody, network, lanOnly) { remember(lanOnly.host, lanOnly.serial) }
                 return@coroutineScope
             }
             // LAN first: a camera last reached on this network is opened at its address there,
@@ -353,9 +349,9 @@ class LunaBackend(
             LunaStationReconnect.run(
                 known, network, stationHostsHeld, reached = { live },
                 log = { android.util.Log.i("LunaBackend", it) },
-                direct = { host -> openAtKnownHost(authBody, frameGeneration, network, host) { remember(host.host, host.serial) } },
+                direct = { host -> openAtKnownHost(authBody, network, host) { remember(host.host, host.serial) } },
                 move = {
-                    moveAndFind(id, authBody, frameGeneration, network, current, requiredSerial, known?.takeIf { it.isOn(network) }?.host, remember)
+                    moveAndFind(id, authBody, network, current, requiredSerial, known?.takeIf { it.isOn(network) }?.host, remember)
                 },
             )
             return@coroutineScope
@@ -382,11 +378,9 @@ class LunaBackend(
         // client, as for DJI. Live view pulls frame by frame, so the radio must not doze.
         wifiLock.acquire()
         setPhase(ConnectionPhase.OPENING_DATALINK)
-        val cameraSocket = withContext(Dispatchers.IO) {
-            network.socketFactory.createSocket().also { socket = it; it.tcpNoDelay = true; it.soTimeout = 10_000; it.connect(InetSocketAddress(CAMERA_HOST, CONTROL_PORT), 8_000) }
-        }
+        val cameraSocket = openSocket(CAMERA_HOST, CONTROL_PORT) { network.socketFactory.createSocket() }
         // On its own access point, the camera's address on a setup's network is gone.
-        runLive(cameraSocket, authBody, frameGeneration, verifiedSerial) { stationHosts.remove(id) }
+        runLive(cameraSocket, authBody, verifiedSerial) { stationHosts.remove(id) }
     }
 
     /**
@@ -394,19 +388,20 @@ class LunaBackend(
      * the serial Bluetooth read and the joined network.
      * [restoreAccessPoint] first asks a camera a setup may have moved back onto its own access point.
      */
-    private suspend fun bootstrapOverBluetooth(
+    private suspend fun LunaConnectionAttempt.bootstrapOverBluetooth(
         id: String, authBody: ByteArray, current: () -> Boolean, restoreAccessPoint: Boolean, expectedSerial: String?,
     ): Pair<String, Network> {
-        val (link, serial, reply) = authorizeOverBluetooth(id, authBody)
-        val (ssid, password) = saveCameraWiFi(id, serial, reply, expectedSerial, current)
+        val authorized = authorizeOverBluetooth(id, authBody, expectedSerial)
+        val reply = authorized.credentials
+        val (ssid, password) = saveCameraWiFi(id, authorized.serial, reply, expectedSerial, current)
         if (restoreAccessPoint) {
             android.util.Log.i("LunaBackend", "luna: asking the camera back onto its own Wi-Fi")
-            link.request(LunaStationWire.SET_WIFI_MODE, LunaStationWire.wifiMode(LunaStationWire.Mode.ACCESS_POINT, LunaStationWire.countryCode(reply)), encrypted = true)
+            authorized.link.request(LunaStationWire.SET_WIFI_MODE, LunaStationWire.wifiMode(LunaStationWire.Mode.ACCESS_POINT, LunaStationWire.countryCode(reply)), encrypted = true)
         }
-        gatt?.close(); gatt = null
+        closeBluetooth()
         setPhase(ConnectionPhase.JOINING_WIFI)
         // iOS joins for up to 120 s after the BLE handoff: the AP can take most of a minute to come up.
-        return serial to joinRetrying(ssid, password, budgetMs = 120_000).also { _joinedSSID.value = ssid }
+        return authorized.serial to joinRetrying(ssid, password, budgetMs = 120_000).also { _joinedSSID.value = ssid }
     }
 
     private fun savedSerial(id: String): String? =
@@ -439,7 +434,7 @@ class LunaBackend(
      * its last connect proved ([runLive] refuses another camera before anything else is sent to it).
      * [onLive] runs once the camera is live.
      */
-    private suspend fun openAtKnownHost(authBody: ByteArray, frameGeneration: Long, network: LunaStationNetwork, known: LunaStationHost, onLive: () -> Unit) {
+    private suspend fun LunaConnectionAttempt.openAtKnownHost(authBody: ByteArray, network: LunaStationNetwork, known: LunaStationHost, onLive: () -> Unit) {
         var setup: StationSetup? = null
         LunaStationOpen.run(
             known, network, stationHostsHeld,
@@ -455,10 +450,8 @@ class LunaBackend(
                 setPhase(ConnectionPhase.OPENING_DATALINK)
                 var live = false
                 try {
-                    val cameraSocket = withContext(Dispatchers.IO) {
-                        checkNotNull(setup).open().also { socket = it; it.tcpNoDelay = true; it.soTimeout = 10_000; it.connect(InetSocketAddress(host, CONTROL_PORT), 8_000) }
-                    }
-                    runLive(cameraSocket, authBody, frameGeneration, serial, station = network) { live = true; onLive() }
+                    val cameraSocket = openSocket(host, CONTROL_PORT, checkNotNull(setup).open)
+                    runLive(cameraSocket, authBody, serial, station = network) { live = true; onLive() }
                 } catch (error: Exception) {
                     if (!live) {
                         if ((error as? LunaStationFailure)?.failure?.reason == ConnectionFailure.Reason.WrongCamera) {
@@ -477,8 +470,8 @@ class LunaBackend(
      * camera searched for there ([preferred] after any address the camera reported). [onLive] gets
      * the camera's address and serial once it is live.
      */
-    private suspend fun moveAndFind(
-        id: String, authBody: ByteArray, frameGeneration: Long, network: LunaStationNetwork, current: () -> Boolean,
+    private suspend fun LunaConnectionAttempt.moveAndFind(
+        id: String, authBody: ByteArray, network: LunaStationNetwork, current: () -> Boolean,
         expectedSerial: String?, preferred: String?, onLive: (host: String, serial: String) -> Unit,
     ) {
         var joinedAtMs: Long? = null
@@ -504,11 +497,9 @@ class LunaBackend(
             cameraHost = host
             android.util.Log.i("LunaBackend", "luna: camera found on the setup's network")
             setPhase(ConnectionPhase.OPENING_DATALINK)
-            val cameraSocket = withContext(Dispatchers.IO) {
-                setup.open().also { socket = it; it.tcpNoDelay = true; it.soTimeout = 10_000; it.connect(InetSocketAddress(host, CONTROL_PORT), 8_000) }
-            }
+            val cameraSocket = openSocket(host, CONTROL_PORT, setup.open)
             try {
-                runLive(cameraSocket, authBody, frameGeneration, serial, station = network, joinedAtMs = joinedAtMs) { onLive(host, serial) }
+                runLive(cameraSocket, authBody, serial, station = network, joinedAtMs = joinedAtMs) { onLive(host, serial) }
             } catch (failure: LunaStationFailure) {
                 if (failure.failure.reason == ConnectionFailure.Reason.WrongCamera) {
                     android.util.Log.i("LunaBackend", "luna: another camera answered on the setup's network; searching on")
@@ -529,12 +520,12 @@ class LunaBackend(
      * The camera AP is never joined. Returns the serial Bluetooth read and any address the camera
      * reported.
      */
-    private suspend fun moveToStation(
+    private suspend fun LunaConnectionAttempt.moveToStation(
         id: String, authBody: ByteArray, network: LunaStationNetwork, current: () -> Boolean,
         expectedSerial: String?, joined: () -> Unit,
     ): Pair<String, String?> {
         LunaStationJoin.check(network)
-        val authorized = authorizeOverBluetooth(id, authBody)
+        val authorized = authorizeOverBluetooth(id, authBody, expectedSerial)
         saveCameraWiFi(id, authorized.serial, authorized.credentials, expectedSerial, current)
         return authorized.serial to moveAuthorized(authorized, network, joined)
     }
@@ -544,7 +535,7 @@ class LunaBackend(
      * the join ([LunaStationJoin]) and the camera's remembered network; Bluetooth then closes.
      * Returns any address the camera reported.
      */
-    private suspend fun moveAuthorized(authorized: Authorized, network: LunaStationNetwork, joined: () -> Unit = {}): String? {
+    private suspend fun LunaConnectionAttempt.moveAuthorized(authorized: Authorized, network: LunaStationNetwork, joined: () -> Unit = {}): String? {
         val link = authorized.link
         val reply = authorized.credentials
         setPhase(ConnectionPhase.JOINING_WIFI)
@@ -568,12 +559,9 @@ class LunaBackend(
         android.util.Log.i("LunaBackend", "luna: station join $result")
         runCatching { link.request(LunaStationWire.SET_AVAILABLE_WIFI, LunaStationWire.remember(ssid, network.password), encrypted = true) }
             .onFailure { if (it is CancellationException && !currentCoroutineContext().isActive) throw it }
-        gatt?.close(); gatt = null
+        closeBluetooth()
         return result.address
     }
-
-    /** The Bluetooth authorization [authorizeForStation] left open for [moveOntoStation]. */
-    private var stationAuthorization: Authorized? = null
 
     /**
      * A Multiview add's first step ([LunaStationCommissioner], Swift `authorizeForStation(_:)`): this
@@ -584,31 +572,21 @@ class LunaBackend(
      * it. Main thread. Hardware-untested.
      */
     override suspend fun authorizeForStation(id: String): String {
+        currentCoroutineContext().ensureActive()
         val identity = clientIdentity.toByteArray()
         val authBody = LunaWire.blob(1, identity) + LunaWire.integer(2, 1) + LunaWire.blob(3, identity)
-        val previous = connectJob
-        disconnect()
-        val job = scope.async {
-            previous?.join()
+        val owner = beginBluetooth(id)
+        val authorized = connections.step(owner) {
             try {
-                val authorized = authorizeOverBluetooth(id, authBody)
-                saveCameraWiFi(id, authorized.serial, authorized.credentials) { true }
-                authorized
+                val result = authorizeOverBluetooth(id, authBody)
+                saveCameraWiFi(id, result.serial, result.credentials) { active }
+                result
             } catch (error: Exception) {
-                gatt?.close(); gatt = null
-                if (error is CancellationException && !isActive) throw error
-                throw LunaStationStepFailure(stationStepFailure(error, advertising = _found.value.any { it.id == id }))
+                currentCoroutineContext().ensureActive()
+                throw LunaStationStepFailure(stationStepFailure(error, advertising = hasSeen(id)))
             }
         }
-        connectJob = job
-        val authorized = try { job.await() } catch (cancelled: CancellationException) {
-            job.cancel()
-            // The authorization finished as the caller was cancelled: its Bluetooth link was never
-            // handed over, so it closes here.
-            if (job.isCompleted && !job.isCancelled) { gatt?.close(); gatt = null }
-            throw cancelled
-        }
-        stationAuthorization = authorized
+        owner.stationAuthorization = authorized
         return authorized.serial
     }
 
@@ -619,22 +597,23 @@ class LunaBackend(
      * control link. Returns any address the camera reported. Main thread. Hardware-untested.
      */
     override suspend fun moveOntoStation(network: LunaStationNetwork): String? {
-        val authorized = stationAuthorization ?: throw LunaStationStepFailure(stationFailure(
+        currentCoroutineContext().ensureActive()
+        val owner = connections.current
+        val authorized = owner?.stationAuthorization ?: throw LunaStationStepFailure(stationFailure(
             ConnectionFailure.Reason.Other, "station.not-authorized", "The camera is not connected over Bluetooth. Add it again.",
         ))
-        stationAuthorization = null
-        val job = scope.async {
+        owner.stationAuthorization = null
+        return connections.step(owner) {
             try {
                 LunaStationJoin.check(network)
                 moveAuthorized(authorized, network)
             } catch (error: Exception) {
-                gatt?.close(); gatt = null
-                if (error is CancellationException && !isActive) throw error
-                throw LunaStationStepFailure((error as? LunaStationFailure)?.failure ?: stationStepFailure(error, advertising = true))
-            } finally { _stationNote.value = null }
+                currentCoroutineContext().ensureActive()
+                throw LunaStationStepFailure(stationStepFailure(error, advertising = true))
+            } finally {
+                if (connections.current === this) _stationNote.value = null
+            }
         }
-        connectJob = job
-        return try { job.await() } catch (cancelled: CancellationException) { job.cancel(); throw cancelled }
     }
 
     /** A station step's failure with the copy the backend shows for its phase. */
@@ -656,14 +635,17 @@ class LunaBackend(
 
     /** Seconds since the last video unit while the camera is live; null otherwise. */
     override val secondsSinceVideo: Double?
-        get() = if (_phase.value != ConnectionPhase.LIVE) null
-        else (android.os.SystemClock.elapsedRealtime() - lastVideoAt.get()) / 1_000.0
+        get() {
+            val owner = connections.current ?: return null
+            if (!owner.active || owner.channel == null || _phase.value != ConnectionPhase.LIVE) return null
+            return (android.os.SystemClock.elapsedRealtime() - owner.lastVideoAt.get()) / 1_000.0
+        }
 
     /**
      * This phone on [network] (or its own hotspot), the process bound to it for media, and the hosts
      * to search there: [preferred] first, then the subnet nearest first. Never the camera's own network.
      */
-    private suspend fun joinStationNetwork(network: LunaStationNetwork, preferred: List<String>): StationSetup {
+    private suspend fun LunaConnectionAttempt.joinStationNetwork(network: LunaStationNetwork, preferred: List<String>): StationSetup {
         val (local, prefix) = joinPhone(network)
         _joinedSSID.value = network.ssid
         val factory = if (network.hotspot) null else station.network()?.socketFactory
@@ -683,7 +665,7 @@ class LunaBackend(
      * This phone on [network] (a router's Wi-Fi; a hotspot is this phone's own) and its address and
      * prefix there. Never the camera's own network.
      */
-    private suspend fun joinPhone(network: LunaStationNetwork): Pair<String, Int> {
+    private suspend fun LunaConnectionAttempt.joinPhone(network: LunaStationNetwork): Pair<String, Int> {
         fun usable(address: Pair<String, Int>?) = address?.takeIf { !it.first.startsWith("169.254.") && !it.first.startsWith("192.168.42.") }
         station.hotspot = network.hotspot
         if (network.hotspot) {
@@ -723,44 +705,40 @@ class LunaBackend(
     private fun stationFailure(reason: ConnectionFailure.Reason, code: String, message: String, actions: List<RecoveryAction> = listOf(RecoveryAction.Retry)) =
         LunaFailures.failure(reason, code, message, CorePhase.JOINING_NETWORK, actions)
 
-    /** What Bluetooth bootstrapping yields: the link, the camera's serial and the credential read's reply. */
-    private data class Authorized(val link: LunaChannel, val serial: String, val credentials: ByteArray)
-
     /**
      * Bluetooth through the camera's approval and the encrypted credential read. The serial read
      * here is checked on the Wi-Fi link (Swift `authorizeOverBluetooth`).
      */
-    private suspend fun authorizeOverBluetooth(id: String, authBody: ByteArray): Authorized =
-        authorizeLink(reachOverBluetooth(id), authBody)
+    private suspend fun LunaConnectionAttempt.authorizeOverBluetooth(
+        id: String, authBody: ByteArray, expectedSerial: String? = null,
+    ): Authorized {
+        val serial = expectedSerial ?: withCredentialIO({ active }, transaction = credentialTransaction) { savedSerial(id) }
+        val link = reachOverBluetooth(id)
+        val (verified, credentials) = bluetoothAuthorization(link, serial, reports = true).run(authBody)
+        return Authorized(link, verified, credentials)
+    }
 
     /**
      * The camera's Bluetooth link (GATT). [reports] false keeps the connect phases out of it (a
      * return to the access point is no connection).
      */
-    private suspend fun reachOverBluetooth(id: String, reports: Boolean = true): LunaChannel {
+    private suspend fun LunaConnectionAttempt.reachOverBluetooth(id: String, reports: Boolean = true): LunaChannel {
         if (reports) setPhase(ConnectionPhase.CONNECTING_GATT)
         val ble = LunaGatt(context); gatt = ble
         ble.connect(checkNotNull(bluetooth?.adapter).getRemoteDevice(id))
         return ble.channel
     }
 
-    /**
-     * On the Bluetooth link: the camera's identity, the encrypted session, this phone's approval and
-     * the encrypted credential read. [reports] false keeps the connect phases and the snapshot out
-     * of it. A camera that does not approve this phone throws [LunaNotApproved].
-     */
-    private suspend fun authorizeLink(link: LunaChannel, authBody: ByteArray, reports: Boolean = true): Authorized {
-        val (serial, credentials) = bluetoothAuthorization(link, reports).run(authBody)
-        return Authorized(link, serial, credentials)
-    }
-
-    /** The authorization on [link] ([authorizeLink], a return to the access point). */
-    private fun bluetoothAuthorization(link: LunaChannel, reports: Boolean) = LunaBluetoothAuthorization(
+    /** Bluetooth approval and access-point return use the same identity gate. */
+    private fun LunaConnectionAttempt.bluetoothAuthorization(
+        link: LunaChannel, expectedSerial: String?, reports: Boolean,
+    ) = LunaBluetoothAuthorization(
+        expectedSerial = expectedSerial,
         request = { code, body, encrypted -> link.request(code, body, encrypted) },
         agreed = { link.key = it },
         approvals = { link.approvals.receive() },
-        phase = { if (reports) setPhase(it) },
-        identified = { model, firmware -> if (reports) { identified(model); _snapshot.value = CameraSnapshot(firmware = firmware) } },
+        phase = { if (reports && active) setPhase(it) },
+        identified = { model, firmware -> if (reports && active) { identified(model); _snapshot.value = CameraSnapshot(firmware = firmware) } },
         appName = appName,
     )
 
@@ -776,14 +754,17 @@ class LunaBackend(
      * Wi-Fi or hotspot setup ([station]) the camera is asked to stay on that network
      * ([LunaStationKeepAlive]).
      */
-    private suspend fun runLive(
-        cameraSocket: Socket, authBody: ByteArray, frameGeneration: Long, expectedSerial: String,
+    private suspend fun LunaConnectionAttempt.runLive(
+        cameraSocket: Socket, authBody: ByteArray, expectedSerial: String,
         station: LunaStationNetwork? = null, joinedAtMs: Long? = null, onLive: () -> Unit = {},
     ): Unit = coroutineScope {
+        val owner = this@runLive
+        val frameGeneration = generation
+        var lastTrack: LunaTrackFrame? = null
         lastVideoAt.set(android.os.SystemClock.elapsedRealtime())
         // A camera on a shared network can send unsolicited packets before it is identified.
         val authorized = java.util.concurrent.atomic.AtomicBoolean(false)
-        fun acceptsMedia() = authorized.get() && isActive && frameGeneration == mediaConnectionGeneration
+        fun acceptsMedia() = authorized.get() && isActive && owner.active
         var sequence = 0L // Only the TCP receive loop calls video.
         val channel = LunaChannel(
             send = { bytes -> withContext(Dispatchers.IO) { cameraSocket.getOutputStream().write(bytes); cameraSocket.getOutputStream().flush() } },
@@ -812,8 +793,9 @@ class LunaBackend(
                 imuAt = now
             },
         )
-        lastTrack = null
-        tcp = channel
+        if (station == null) {
+            joiner.onPathLost = { channel.fail(IllegalStateException("Camera Wi-Fi disconnected")) }
+        }
         val receiver = launch(Dispatchers.IO) {
             try {
                 val buffer = ByteArray(65536)
@@ -837,7 +819,7 @@ class LunaBackend(
             LunaDeviceIdentity.mismatch(tcpInfo, expectedSerial)?.let { throw LunaStationFailure(it) }
             check(LunaWire.number(channel.request(39, authBody), 1) == 0L) { "TCP identity was not authorized" }
             currentCoroutineContext().ensureActive()
-            check(frameGeneration == mediaConnectionGeneration)
+            if (!owner.active) throw CancellationException()
             authorized.set(true)
             identified(tcpModel)
             if (station != null && LunaStationKeepAlive.needsRenewal(LunaWire.text(tcpInfo, 30))) {
@@ -859,8 +841,9 @@ class LunaBackend(
             val _ = runCatching { channel.request(wake.code, wake.body) }
             channel.request(1, LunaWire.liveBody)
             currentCoroutineContext().ensureActive()
-            check(frameGeneration == mediaConnectionGeneration)
+            if (!owner.active) throw CancellationException()
             // Connected admits the monitor surface. A decoded presentation establishes video.
+            owner.channel = channel
             connectedSerial = expectedSerial
             setPhase(ConnectionPhase.LIVE)
             onLive()
@@ -874,20 +857,14 @@ class LunaBackend(
             // While the camera records, only keyframes until the long recording bound: a restart
             // or session recovery mid-take can end it (OPENINSTACINE-IOS-S).
             watchdog = launch {
-                val stall = LunaFeedStall()
                 while (isActive) {
                     delay(1_000)
                     val now = android.os.SystemClock.elapsedRealtime()
-                    val silence = if (livePaused) 0.0 else (now - lastVideoAt.get()) / 1_000.0
-                    when (stall.tick(silence, now / 1_000.0, recording = capture?.isRecording == true)) {
+                    val action = owner.repair(now) { capture?.isRecording == true || session?.recordingPending == true }
+                    when (action) {
                         LunaFeedStall.Action.NONE -> {}
                         LunaFeedStall.Action.REQUEST_KEYFRAME -> requestKeyframe(frameGeneration)
-                        LunaFeedStall.Action.RESTART_LIVE -> launch {
-                            val _ = runCatching { channel.request(LunaControl.stopLive.code, LunaControl.stopLive.body) }
-                            val _ = runCatching { channel.request(wake.code, wake.body) }
-                            val _ = runCatching { channel.request(LunaControl.startLive.code, LunaControl.startLive.body) }
-                            stall.restartFinished()
-                        }
+                        LunaFeedStall.Action.RESTART_LIVE -> launch(start = CoroutineStart.UNDISPATCHED) { owner.restartLive() }
                         LunaFeedStall.Action.ESCALATE -> {
                             channel.fail(IllegalStateException("No live video received"))
                             break
@@ -911,11 +888,12 @@ class LunaBackend(
             }
             throw channel.failure.await()
         } finally {
+            owner.channel = null
             keyframeJob?.cancel()
             keyframeJob = null
             // Another camera gets nothing beyond the identity read.
             if (authorized.getAndSet(false)) withContext(NonCancellable) { withTimeoutOrNull(1_500) { runCatching { channel.request(2) } } }
-            poll?.cancel(); watchdog?.cancel(); heartbeat?.cancel(); keepAlive?.cancel(); cameraSocket.close(); receiver.cancel(); channel.close(); tcp = null
+            poll?.cancel(); watchdog?.cancel(); heartbeat?.cancel(); keepAlive?.cancel(); closeSocket(); receiver.cancel(); channel.close()
             settingsRefresh?.cancel(); livePaused = false; mediaPausedBinding = null
             settings = null; device = null; capture = null; mode = LunaShootingMode.VIDEO; publish()
         }
@@ -943,25 +921,36 @@ class LunaBackend(
         withTimeoutOrNull(36_000) {
             joiner.join(ssid, password, timeoutMillis = 35_000, hidden = hidden, preScanMillis = 0)
         } == true
-    private fun cleanup() {
-        gatt?.close(); gatt = null
-        val _ = runCatching { socket?.close() }; socket = null
-        // A setup's connect never joined the camera access point; releasing the joiner would
-        // unbind the process from the network other cameras still use.
-        if (!stationConnect) joiner.release()
-        stationConnect = false
-        if (station.release(owner = this)) station.hotspot = false
+    private fun LunaConnectionAttempt.cleanup() {
+        // Only a camera-AP connection owns the process binding through CameraApJoiner.
+        if (route is LunaRoute.CameraWiFi) {
+            joiner.onPathLost = null
+            joiner.release()
+        }
+        if (route is LunaRoute.Station && station.release(owner = this)) station.hotspot = false
         wifiLock.release()
         _joinedSSID.value = null
         connectedSerial = null
         _stationNote.value = null
     }
+
+    private fun beginBluetooth(id: String): LunaConnectionAttempt {
+        connectedMedia?.retire()
+        stopScan()
+        val owner = connections.replace(id, route = null)
+        setPhase(ConnectionPhase.IDLE)
+        _failure.value = null
+        _failureDetail.value = null
+        return owner
+    }
+
     override fun disconnect() {
-        // A station step's Bluetooth link is no connection job's: it closes here.
-        if (stationAuthorization != null) { stationAuthorization = null; gatt?.close(); gatt = null }
-        connectedMedia?.retire(); mediaConnectionGeneration += 1
-        stopScan(); connectJob?.cancel(); val _ = runCatching { socket?.close() }
-        setPhase(ConnectionPhase.IDLE); _failure.value = null; _failureDetail.value = null
+        connectedMedia?.retire()
+        connections.disconnect()
+        stopScan()
+        setPhase(ConnectionPhase.IDLE)
+        _failure.value = null
+        _failureDetail.value = null
     }
     /** Wi-Fi and hotspot setups this phone keeps (the setup wizard's saved networks), oldest first. */
     suspend fun stations(): List<LunaStationNetwork> =
@@ -996,36 +985,33 @@ class LunaBackend(
     override suspend fun returnToAccessPoint(id: String): LunaAccessPointReturn {
         val identity = clientIdentity.toByteArray()
         val authBody = LunaWire.blob(1, identity) + LunaWire.integer(2, 1) + LunaWire.blob(3, identity)
-        // One job owns the Bluetooth link: the return takes the connection's place synchronously, as
-        // [connect] does, so a connect started meanwhile cancels it instead of sharing the link.
-        val previous = connectJob
-        disconnect()
-        val job = scope.async {
-            previous?.join()
+        currentCoroutineContext().ensureActive()
+        val owner = beginBluetooth(id)
+        return connections.step(owner) {
             val result = LunaAccessPointRestore(
-                link = { bluetoothAuthorization(reachOverBluetooth(id, reports = false), reports = false) },
+                link = {
+                    val serial = withCredentialIO({ active }, transaction = credentialTransaction) { savedSerial(id) }
+                    bluetoothAuthorization(reachOverBluetooth(id, reports = false), serial, reports = false)
+                },
                 authBody = authBody,
-                close = { gatt?.close(); gatt = null },
+                close = { closeBluetooth() },
             ).run()
+            currentCoroutineContext().ensureActive()
             android.util.Log.i("LunaBackend", "luna: return to access point ${result.failure?.code ?: "done"}")
             if (result == LunaAccessPointReturn.Returned) stationHosts.remove(id)
             result
         }
-        connectJob = job
-        // A caller that stops waiting (Multiview's close aborted) ends the return: no late 147.
-        return try { job.await() } catch (cancelled: CancellationException) { job.cancel(); throw cancelled }
     }
-    override fun close() { disconnect(); cleanup(); scope.cancel() }
+    override fun close() { disconnect(); scope.cancel() }
     override fun sceneActive(active: Boolean) {
-        // A foreground reconnect belongs to CamerasModel: the app asks it on resume so the card
-        // and wizard show the attempt. A backend dial here connected outside every attempt, with
-        // no progress and no monitor opened (IA-320).
+        // A foreground reconnect still belongs to the host's recovery episode.
+        connections.current?.sceneChanged(active, android.os.SystemClock.elapsedRealtime())
     }
 
     // Status. Same reads as iOS `LunaCameraBackend.refreshStatus` and its notification handling.
     private suspend fun call(request: LunaControl.Request): ByteArray? {
         val channel = tcp ?: return null
-        return runCatching { channel.request(request.code, request.body) }.getOrNull()
+        return runCatching { channel.request(request.code, request.body) }.getOrNull()?.takeIf { tcp === channel }
     }
     /**
      * iOS `syncCameraClock`: the Luna's timecode is time of day from its own clock. Set it like the
@@ -1078,7 +1064,7 @@ class LunaBackend(
         next.configureLens(zoomRange)
         session = next
         previous?.closeNow(com.opencapture.opencine.core.SessionCloseReason.REPLACED)
-        if (_phase.value == ConnectionPhase.LIVE) next.linkChanged(ConnectionPhase.LIVE, connectedSerial)
+        if (tcp != null && _phase.value == ConnectionPhase.LIVE) next.linkChanged(ConnectionPhase.LIVE, connectedSerial)
         return next
     }
 
@@ -1140,8 +1126,12 @@ class LunaBackend(
         }
     }
     override fun requestSettingsRefresh() {
-        settingsRefresh?.cancel()
-        settingsRefresh = scope.launch { delay(400); refreshSettings() }
+        val owner = connections.current ?: return
+        owner.settingsRefresh?.cancel()
+        owner.settingsRefresh = scope.launch {
+            delay(400)
+            if (owner.active) refreshSettings()
+        }
     }
 
     // Controls. Same requests as the iOS session; each needs the live TCP control channel.
@@ -1211,8 +1201,9 @@ class LunaBackend(
     override suspend fun setShootingMode(mode: CameraShootingMode): Boolean {
         val luna = with(LunaReadout) { shootingModes.key(mode) }
         this.mode = luna
+        val owner = connections.current
         val ok = send { luna.request() }
-        if (ok) scope.launch { refreshStatus() }
+        if (ok && owner != null) scope.launch { if (owner.active) refreshStatus() }
         return ok
     }
     override suspend fun setGimbalMode(mode: CameraGimbalMode) = with(LunaReadout) { send { LunaControl.gimbalMode(gimbalModes.key(mode), functionMode) } }
@@ -1225,15 +1216,19 @@ class LunaBackend(
     override suspend fun setFaceMetering(on: Boolean) = send { LunaControl.faceMetering(on, functionMode) }
 
     // Media: cmd 13/38 list, cmd 11 thumbnail, cmd 12 delete; files over HTTP on 192.168.42.1.
-    private suspend fun media(request: LunaControl.Request): ByteArray {
-        val channel = checkNotNull(tcp) { "Connect the camera to browse clips." }
-        check(_phase.value == ConnectionPhase.LIVE) { "Connect the camera to browse clips." }
-        return channel.request(request.code, request.body)
+    private suspend fun media(request: LunaControl.Request, link: LunaChannel? = tcp): ByteArray {
+        val channel = checkNotNull(link) { "Connect the camera to browse clips." }
+        check(tcp === channel && _phase.value == ConnectionPhase.LIVE) { "Connect the camera to browse clips." }
+        val response = channel.request(request.code, request.body)
+        check(tcp === channel) { "Camera connection changed." }
+        return response
     }
     override suspend fun listMedia(): List<CameraMediaItem> {
-        val _ = runCatching { media(LunaControl.accessCameraFileState(LunaControl.ALBUM_ACCESS_STATE)) }
-        val uris = LunaMediaFile.list(media(LunaControl.fileList())).first
-        val infos = runCatching { LunaMediaFile.infoList(media(LunaControl.fileInfoList())) }.getOrDefault(emptyList()).associateBy { it.uri }
+        val link = tcp
+        val _ = runCatching { media(LunaControl.accessCameraFileState(LunaControl.ALBUM_ACCESS_STATE), link) }
+        val uris = LunaMediaFile.list(media(LunaControl.fileList(), link)).first
+        val infos = runCatching { LunaMediaFile.infoList(media(LunaControl.fileInfoList(), link)) }.getOrDefault(emptyList()).associateBy { it.uri }
+        check(tcp === link) { "Camera connection changed." }
         return uris.map { infos[it] ?: LunaMediaFile(it) }.filterNot { it.isProxy }.map(LunaReadout::mediaItem)
     }
     override suspend fun thumbnailJpeg(path: String): ByteArray {
@@ -1247,13 +1242,14 @@ class LunaBackend(
         }
     }
     override suspend fun deleteMedia(path: String) { media(LunaControl.deleteFiles(path)) }
-    override suspend fun pauseLive() { livePaused = true; val _ = runCatching { media(LunaControl.stopLive) } }
-    override suspend fun resumeLive() {
+    override suspend fun pauseLive() {
+        val owner = connections.current ?: return
+        owner.livePaused = true
         val _ = runCatching { media(LunaControl.stopLive) }
-        lastVideoAt.set(android.os.SystemClock.elapsedRealtime())
-        livePaused = false
-        val _ = runCatching { media(LunaControl.accessCameraFileState(LunaControl.SHOOTING_VIEW_ACCESS_STATE)) }
-        val _ = runCatching { media(LunaControl.startLive) }
+    }
+    override suspend fun resumeLive() {
+        val owner = connections.current ?: return
+        owner.restartLive(returningFromMedia = true)
     }
 }
 
