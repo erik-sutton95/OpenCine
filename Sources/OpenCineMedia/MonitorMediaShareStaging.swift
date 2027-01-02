@@ -84,23 +84,27 @@ public enum MonitorMediaShareStaging {
                     at: collision, withIntermediateDirectories: true)
                 destination = collision.appendingPathComponent(source.lastPathComponent)
             }
+            let stage = StagedMediaFile(beside: destination)
+            defer { stage.discard() }
             do {
                 if source.standardizedFileURL.path.hasPrefix(exportsPath),
-                    (try? FileManager.default.linkItem(at: source, to: destination)) != nil
+                    (try? FileManager.default.linkItem(at: source, to: stage.url)) != nil
                 {
                     // The run's own export: the lease keeps this inode after the run releases it.
                 } else {
                     try copy(
-                        source: source, destination: destination, expectedLength: expectedLength,
+                        source: source, stage: stage, expectedLength: expectedLength,
                         bufferBytes: copyBufferBytes, checkCancellation: checkCancellation
                     )
                 }
+                try validateShareableFile(at: stage.url)
+                try checkCancellation()
+                try stage.commit(to: destination, replacing: false, byteCount: expectedLength)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
                 throw StagingError.copyFailed(source.lastPathComponent, error)
             }
-            try validateShareableFile(at: destination)
             staged.append(destination)
         }
         try checkCancellation()
@@ -148,7 +152,7 @@ public enum MonitorMediaShareStaging {
     }
 
     private static func copy(
-        source: URL, destination: URL, expectedLength: UInt64, bufferBytes: Int,
+        source: URL, stage: StagedMediaFile, expectedLength: UInt64, bufferBytes: Int,
         checkCancellation: () throws -> Void
     ) throws {
         let reader = try FileHandle(forReadingFrom: source)
@@ -160,11 +164,7 @@ public enum MonitorMediaShareStaging {
         }
         try reader.seek(toOffset: 0)
         try validateShareableFile(at: source)
-        guard FileManager.default.createFile(atPath: destination.path, contents: nil) else {
-            throw StagingError.fileUnreadable(destination.lastPathComponent)
-        }
-        let writer = try FileHandle(forUpdating: destination)
-        defer { try? writer.close() }
+        let writer = try stage.openWriter()
         var copied: UInt64 = 0
         while copied < expectedLength {
             try checkCancellation()
@@ -197,5 +197,6 @@ public enum MonitorMediaShareStaging {
         guard try reader.seekToEnd() == expectedLength else {
             throw StagingError.fileUnreadable(source.lastPathComponent)
         }
+        try writer.close()
     }
 }

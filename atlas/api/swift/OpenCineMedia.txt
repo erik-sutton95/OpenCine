@@ -485,6 +485,7 @@ func MediaReadSpeedLog.reset() -> ()
 func MediaTransferProgressSink.expectedByteCount(_: Swift.UInt64?) async throws -> ()
 func MediaTransferRateEstimator.rate(at: OpenCineCore.MonotonicInstant) -> MediaTransferRate
 func MediaTransferRateEstimator.record(totalBytes: Swift.UInt64, at: OpenCineCore.MonotonicInstant) -> ()
+func MediaTransferReceipt.confirms(_: Swift.UInt64, catalogSize: Swift.UInt64?) -> Swift.Bool
 func MonitorColorSourceProfile.inferredTransfer(minByte: Swift.UInt8, maxByte: Swift.UInt8, fallback: MonitorTransfer) -> MonitorTransfer
 func MonitorCrushClipCompensation.encode(to: any Swift.Encoder) throws -> ()
 func MonitorDeliveryExportStore.byteCount() -> Swift.UInt64
@@ -561,6 +562,11 @@ func ScopeExposureCeiling.syncISO(_: Swift.Int?) -> ()
 func ScopeLevelAxis.remapHistogram(_: [Swift.Int]) -> [Swift.Int]
 func SerialSessionGate.begin() -> Swift.Bool
 func SerialSessionGate.end() -> ()
+func StagedMediaFile.commit(to: Foundation.URL, replacing: Swift.Bool, byteCount: Swift.UInt64?) throws -> ()
+func StagedMediaFile.discard() -> ()
+func StagedMediaFile.openWriter() throws -> Foundation.FileHandle
+func StagedMediaFile.removeIfPresent() throws -> ()
+func StagedMediaFile.write(_: Foundation.Data) throws -> ()
 func ThermalTier.multicamPollInterval(isProgram: Swift.Bool, base: Swift.Double) -> Swift.Double
 func ThermalTier.sheddingInterval(base: Swift.Double) -> Swift.Double
 init CameraLinkHealthInputs(phase: CameraLinkPhase, ptpRoundTripMilliseconds: Swift.Double?, liveViewFPS: Swift.Double?, targetLiveViewFPS: Swift.Double, secondsSinceLastGoodFrame: Swift.Double?, consecutiveBadFrames: Swift.Int, recentCommandFailures: Swift.Int, isRecoveringStream: Swift.Bool)
@@ -690,6 +696,8 @@ init ScopePoint(xRatio: Swift.Double, yRatio: Swift.Double, red: Swift.UInt8, gr
 init ScopeSamples(histogramLuma: [Swift.Int], histogramRed: [Swift.Int], histogramGreen: [Swift.Int], histogramBlue: [Swift.Int], points: [ScopePoint])
 init ScopeTrafficLightsReading(red: ScopeChannelLight, green: ScopeChannelLight, blue: ScopeChannelLight)
 init SerialSessionGate()
+init StagedMediaFile(beside: Foundation.URL)
+init StagedMediaFile(in: Foundation.URL, pathExtension: Swift.String)
 init StorageReadout(freeBytes: Swift.UInt64, totalBytes: Swift.UInt64?)
 init StoredCustomLUT(fileName: Swift.String)
 init ZebraThresholds(highlightLuma: Swift.Double, midtoneLuma: Swift.Double, midtoneTolerance: Swift.Double)
@@ -874,6 +882,7 @@ let ScopeAnchors.crushEdgeByte: Swift.Int
 let ScopeAnchors.crushFloorByte: Swift.Int
 let ScopeAnchors.mid: Swift.Double
 let ScopeAnchors.midLevel: Swift.Double
+let StagedMediaFile.url: Foundation.URL
 let StorageReadout.freeBytes: Swift.UInt64
 let StorageReadout.totalBytes: Swift.UInt64?
 let StoredCustomLUT.fileName: Swift.String
@@ -1146,6 +1155,7 @@ static func ShutterAngle.nearestDegrees(_: Swift.Double) -> Swift.Double
 static func ShutterAngle.nearestLabel(denom: Swift.Int, fps: Swift.Int) -> Swift.String?
 static func ShutterAngle.parse(_: Swift.String) -> Swift.Double?
 static func ShutterAngle.rematchesFormat(usesAngle: Swift.Bool, manual: Swift.Bool, isPhoto: Swift.Bool, previousFps: Swift.Int, nextFps: Swift.Int, alreadyPending: Swift.Bool) -> Swift.Bool
+static func StagedMediaFile.byteCount(at: Foundation.URL, manager: Foundation.FileManager) -> Swift.UInt64?
 static func StorageReadoutCycle.alternatives(percent: Swift.String?, recordingTime: Swift.String?, photo: Swift.Bool) -> [Swift.String]
 static func StorageReadoutCycle.forms(_: OpenCineCore.StorageStatus?, photo: Swift.Bool) -> [Swift.String]
 static func StorageReadoutCycle.forms(freeBytes: Swift.UInt64?, percent: Swift.String?, recordingTime: Swift.String?, photo: Swift.Bool) -> [Swift.String]
@@ -1444,6 +1454,8 @@ struct ScopePoint: Equatable, Sendable
 struct ScopeSamples: Equatable, Sendable
 struct ScopeTrafficLightsReading: Equatable, Sendable
 struct SerialSessionGate: Equatable, Sendable
+struct StagedMediaFile.InvalidContents: Error, Sendable
+struct StagedMediaFile: Sendable
 struct StorageReadout: Equatable, Sendable
 struct StoredCustomLUT: Equatable, Hashable, Identifiable, Sendable
 struct ZebraThresholds: Equatable, Sendable

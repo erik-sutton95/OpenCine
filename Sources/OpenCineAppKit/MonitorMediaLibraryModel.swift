@@ -1540,7 +1540,7 @@ public final class MonitorMediaLibraryModel<Payload: Sendable> {
         hostCurrent(operation) && hostProgressOwners[operation.authority.key]?.id == operation.authority.id
     }
     private func hostSink(_ operation: HostOperation, attempt: UUID, expected: UInt64?, into sink: any MediaByteSink)
-        -> any MediaByteSink {
+        -> LibraryHostProgressSink {
         LibraryHostProgressSink(sink: sink, expected: expected,
             admitted: { [weak self] in self?.hostCurrent(operation) == true && operation.attempt == attempt },
             publish: { [weak self] value, bytes in
@@ -1561,9 +1561,8 @@ public final class MonitorMediaLibraryModel<Payload: Sendable> {
         let attempt = UUID(); operation.attempt = attempt
         let progressSink = hostSink(operation, attempt: attempt, expected: expected, into: sink)
         let receipt = try await performHost(operation) { try await transfer(progressSink) }
-        let exact = MonitorMediaOriginalEligibility.exactSize
-        guard exact.accepts(bytes: receipt.byteCount, expected: receipt.expectedByteCount),
-            operation.purpose != .download || exact.accepts(bytes: receipt.byteCount, expected: expected)
+        let catalogSize = operation.purpose == .download ? expected : nil
+        guard receipt.confirms(await progressSink.bytes, catalogSize: catalogSize)
         else { throw MonitorMediaCacheError.invalidReceipt }
         return receipt
     }
@@ -1669,19 +1668,33 @@ public final class MonitorMediaLibraryModel<Payload: Sendable> {
         guard let operation = try startHost(authority, purpose: purpose, writer: nil) else { return nil }
         var committed: URL?
         defer {
-            operation.writer?.abort(); finishHost(operation, clearingProgress: committed == nil)
+            finishHost(operation, clearingProgress: committed == nil)
             operation.completion.finish(committed)
         }
+        let result = try await stageHostFile(operation, plan: plan, in: cache.directory, at: address)
+        try requireHost(operation)
+        reloadEntries(for: authority.asset)
+        try requireHost(operation)
+        committed = result.location
+        return committed
+    }
+
+    /// Camera cache and borrowed playback both validate one fresh, owned file per
+    /// attempt. Only transfer failures are retryable. Retirement or publication
+    /// failure cannot dispatch another request to the source.
+    private func stageHostFile(_ operation: HostOperation, plan: MediaTransferPlan,
+        in directory: MonitorMediaCacheDirectory, at address: String)
+        async throws -> (location: URL, receipt: MediaTransferReceipt) {
         var lastError: any Error = MediaServiceError.unavailable
         for (index, transfer) in plan.attempts.enumerated() {
             try requireHost(operation)
-            let writer = try cache.directory.beginWrite(at: address)
+            let writer = try directory.beginWrite(at: address)
             operation.writer = writer
+            defer { writer.abort(); operation.writer = nil }
             let receipt: MediaTransferReceipt
             do {
                 receipt = try await performHost(operation, expected: plan.expectedByteCount, into: writer, transfer: transfer)
             } catch {
-                writer.abort(); operation.writer = nil
                 try requireHost(operation)
                 guard plan.retry(error) else { throw error }
                 try requireHost(operation)
@@ -1691,11 +1704,7 @@ public final class MonitorMediaLibraryModel<Payload: Sendable> {
             try requireHost(operation)
             plan.accepted?(index, receipt)
             try requireHost(operation)
-            let location = try writer.commit(receipt)
-            reloadEntries(for: authority.asset)
-            try requireHost(operation)
-            committed = location
-            return location
+            return (try writer.commit(receipt), receipt)
         }
         throw lastError
     }
@@ -1711,13 +1720,13 @@ public final class MonitorMediaLibraryModel<Payload: Sendable> {
             hostClaims[.init(key: authority.key, purpose: purpose)] != nil { return nil }
         guard hostOperations[authority.id] == nil else { throw MediaServiceError.unavailable }
         let destination = try cache.directory.url(address)
-        let incoming = destination.deletingLastPathComponent().appendingPathComponent(".incoming-" + authority.id.uuidString)
-        defer { try? cache.directory.removeStagingFile(at: incoming) }
         return try await cacheHostFile(authority, purpose: purpose, at: address,
             expectedByteCount: expectedByteCount) { sink in
-            try await staging(incoming)
+            let incoming = StagedMediaFile(in: destination.deletingLastPathComponent(), pathExtension: "incoming")
+            defer { incoming.discard() }
+            try await staging(incoming.url)
             try authority.requireCurrent()
-            let count = try await MonitorMediaLibraryFileCopy.copy(incoming, into: sink)
+            let count = try await MonitorMediaLibraryFileCopy.copy(incoming.url, expected: expectedByteCount, into: sink)
             return .init(byteCount: count, expectedByteCount: expectedByteCount)
         }
     }
@@ -1747,36 +1756,18 @@ public final class MonitorMediaLibraryModel<Payload: Sendable> {
         }
         var complete = false
         defer { finishHost(operation, clearingProgress: !complete) }
-        var lastError: any Error = MediaServiceError.unavailable
-        for (index, transfer) in plan.attempts.enumerated() {
-            try requireHost(operation)
-            let incoming = stagingRoot.appendingPathComponent("opc-player-" + UUID().uuidString + ".incoming")
-            let staged = try LibraryHostFileSink(at: incoming)
-            defer { staged.close(); try? FileManager.default.removeItem(at: incoming) }
-            let receipt: MediaTransferReceipt
-            do {
-                receipt = try await performHost(operation, expected: plan.expectedByteCount, into: staged, transfer: transfer)
-            } catch {
-                try requireHost(operation)
-                guard plan.retry(error) else { throw error }
-                try requireHost(operation)
-                lastError = error
-                continue
-            }
-            staged.close()
-            try requireHost(operation)
-            plan.accepted?(index, receipt)
-            try requireHost(operation)
-            let admitted = LibraryHostAdmissionSink(sink: sink) { [weak self] in
-                self?.hostCurrent(operation) == true
-            }
-            let count = try await MonitorMediaLibraryFileCopy.copy(incoming, into: admitted)
-            try requireHost(operation)
-            guard count == receipt.byteCount else { throw MonitorMediaCacheError.invalidReceipt }
-            complete = true
-            return .init(byteCount: count, expectedByteCount: receipt.expectedByteCount)
+        let incoming = StagedMediaFile(in: stagingRoot, pathExtension: "incoming")
+        defer { incoming.discard() }
+        let result = try await stageHostFile(operation, plan: plan,
+            in: MonitorMediaCacheDirectory(root: stagingRoot), at: incoming.url.lastPathComponent)
+        try requireHost(operation)
+        let admitted = LibraryHostAdmissionSink(sink: sink) { [weak self] in
+            self?.hostCurrent(operation) == true
         }
-        throw lastError
+        _ = try await MonitorMediaLibraryFileCopy.copy(result.location, expected: result.receipt.byteCount, into: admitted)
+        try requireHost(operation)
+        complete = true
+        return result.receipt
     }
     public func clearHostProgress(_ authority: MonitorMediaLibraryIOAuthority) {
         guard authority.owner == hostOwner, hostProgressOwners[authority.key]?.id == authority.id else { return }
@@ -2149,31 +2140,4 @@ private actor LibraryHostAdmissionSink: MediaByteSink {
         try await sink.write(bytes)
         guard !Task.isCancelled, await admitted() else { throw MediaServiceError.retired }
     }
-}
-
-/// A private attempt file, not another cache owner. Only the enclosing captured run controls
-/// its lifetime, and failed attempts are removed before any bytes enter a borrowed native sink.
-private final class LibraryHostFileSink: MediaByteSink, @unchecked Sendable {
-    private let lock = NSLock()
-    private var handle: FileHandle?
-    init(at location: URL) throws {
-        try FileManager.default.createDirectory(at: location.deletingLastPathComponent(), withIntermediateDirectories: true)
-        guard FileManager.default.createFile(atPath: location.path, contents: nil) else { throw MediaServiceError.unavailable }
-        handle = try FileHandle(forWritingTo: location)
-    }
-    func write(_ bytes: Data) async throws {
-        try Task.checkCancellation()
-        try writeBytes(bytes)
-    }
-    private func writeBytes(_ bytes: Data) throws {
-        lock.lock(); defer { lock.unlock() }
-        guard let handle else { throw MediaServiceError.retired }
-        try handle.write(contentsOf: bytes)
-    }
-    func close() {
-        lock.lock(); defer { lock.unlock() }
-        let previous = handle; handle = nil
-        try? previous?.close()
-    }
-    deinit { close() }
 }
