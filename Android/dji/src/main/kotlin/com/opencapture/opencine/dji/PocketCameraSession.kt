@@ -158,7 +158,7 @@ internal suspend fun <T : Any> repairDatalinkEndpoint(
     commandAdmission: EndpointCommandAdmission = EndpointCommandAdmission(),
     prepare: () -> Unit = {},
     ownsPicture: () -> Boolean = { true },
-    enable: () -> Unit,
+    enable: suspend () -> Unit,
 ) {
     val commandOwner = commandAdmission.begin()
     var negotiated = false
@@ -481,7 +481,7 @@ class PocketCameraSession(
     var decoderErrors = 0
     var hasVideoFormat = false
     var nalTypes = ""
-    var lastKeyframeAge = "—"
+    var lastKeyframeAge = "-"
 
     var holdsMonitor = false
         private set
@@ -593,6 +593,7 @@ class PocketCameraSession(
                         completed = { result ->
                             if (admitted() && result == MediaLiveResumeRunner.Result.EXHAUSTED) mediaLiveResumeExhausted(owner)
                         })
+                    authority.dispatchEnable = { admitted() && resumeMediaLiveView() }
                     operation(authority)
                 }
             })
@@ -654,6 +655,7 @@ class PocketCameraSession(
     private val _connectionTargetId = MutableStateFlow<String?>(null)
     val connectionTargetId: StateFlow<String?> = _connectionTargetId.asStateFlow()
     private var feedRecoveryJob: Job? = null
+    private val pendingReassociation = PendingReassociation(scope)
     private val endpointCommandAdmission = EndpointCommandAdmission()
     private var lastFirstPictureLogAt = 0L
     private var lastFirstPictureSignature = ""
@@ -788,10 +790,14 @@ class PocketCameraSession(
             }
         }
         joiner.onReassociated = {
-            Log.i(TAG, "wifi: SoftAP reassociated — rebuild UDP, keep LIVE")
-            endGimbalStick()
-            startFeedRecovery {
-                rebuildDatalinkKeepingPicture("wifi reassociated")
+            val link = datalink
+            if (link != null && cameraPath === joinerPath) {
+                endGimbalStick()
+                pendingReassociation.request(
+                    current = { datalink === link && !link.isClosed && cameraPath === joinerPath },
+                    busy = { feedRecoveryJob != null || link.isRebuilding },
+                    liveOnNewNetwork = { link.enabledOnCurrentNetwork },
+                ) { startFeedRecovery { rebuildDatalinkKeepingPicture("wifi reassociated") } }
             }
         }
     }
@@ -890,7 +896,7 @@ class PocketCameraSession(
                         "error",
                         "session",
                         "connect",
-                        "session: connect failed at ${_phase.value.name.lowercase()} — $why",
+                        "session: connect failed at ${_phase.value.name.lowercase()} - $why",
                     )
                     _failure.value = why
                     _failureDetail.value = DjiFailures.classify(
@@ -1013,6 +1019,7 @@ class PocketCameraSession(
         reconnectTarget = null
         _connectionTargetId.value = null
         _isReconnecting.value = false
+        pendingReassociation.cancel()
         feedRecoveryJob?.cancel()
         feedRecoveryJob = null
         connectJob?.cancel()
@@ -1112,7 +1119,7 @@ class PocketCameraSession(
         decoderErrors = 0
         hasVideoFormat = false
         nalTypes = ""
-        lastKeyframeAge = "—"
+        lastKeyframeAge = "-"
         streamStartedAt = null
         liveViewEnableSends = 0
         idrHoldEnableCount = 0
@@ -1135,7 +1142,7 @@ class PocketCameraSession(
     }
 
     private suspend fun run(camera: FoundCamera) {
-        if (!DjiNative.isAvailable) error("Swift core is not loaded — run just android-core")
+        if (!DjiNative.isAvailable) error("Swift core is not loaded - run just android-core")
         // A new transport needs a fresh exposure report, even when reconnecting the same camera.
         _status.value = _status.value.copy(meteredEv = -1)
         connectedCamera = camera
@@ -1210,7 +1217,7 @@ class PocketCameraSession(
                         "info",
                         "session",
                         "creds",
-                        "creds: join failed with cached creds — dropping cache",
+                        "creds: join failed with cached creds - dropping cache",
                     )
                     withCredentialIO(credentialSourceCurrent, transaction = wifiCache.ioTransaction) { wifiCache.remove(camera.id) }
                 }
@@ -1264,7 +1271,7 @@ class PocketCameraSession(
                     "info",
                     "session",
                     "creds",
-                    "creds: skipping BLE GetSSID/GetPassword — ${resolved.source} SSID ${resolved.ssid}",
+                    "creds: skipping BLE GetSSID/GetPassword - ${resolved.source} SSID ${resolved.ssid}",
                 )
                 return resolved.ssid to resolved.password
             }
@@ -1321,7 +1328,8 @@ class PocketCameraSession(
                                 publishPhase(ConnectionPhase.LIVE)
                                 beginFeedIncidentSession()
                                 if (pictureOwner == null || ownsLivePicture(pictureOwner)) {
-                                    sendCapturedLiveView("first picture")
+                                    // The handshake already runs on the blocking IO owner.
+                                    issueLiveEnable("first picture") { it() }
                                 }
                             },
                         )
@@ -1341,7 +1349,7 @@ class PocketCameraSession(
                     Log.i(TAG, "session: handshake give-up after $attempt opens")
                     throw miss
                 }
-                Log.i(TAG, "session: handshake miss #$attempt — SoftAP up, retry (no kick)")
+                Log.i(TAG, "session: handshake miss #$attempt - SoftAP up, retry (no kick)")
                 delay(LiveViewEnablePolicy.HANDSHAKE_RETRY_PAUSE_MS)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -1354,7 +1362,7 @@ class PocketCameraSession(
                     Log.i(TAG, "session: handshake give-up after $attempt opens")
                     throw e
                 }
-                Log.i(TAG, "session: handshake miss #$attempt — SoftAP up, retry (no kick)")
+                Log.i(TAG, "session: handshake miss #$attempt - SoftAP up, retry (no kick)")
                 delay(LiveViewEnablePolicy.HANDSHAKE_RETRY_PAUSE_MS)
             }
         }
@@ -1871,7 +1879,7 @@ class PocketCameraSession(
         droppedIncomplete = datalink?.droppedIncomplete ?: 0
         decoderErrors = decoder.decoderErrors.get()
         hasVideoFormat = decoder.hasFormat
-        nalTypes = decoder.nalTypesSeen.ifEmpty { "—" }
+        nalTypes = decoder.nalTypesSeen.ifEmpty { "-" }
         val keyframe = decoder.lastKeyframeAt
         lastKeyframeAge =
             if (keyframe == null) "none yet"
@@ -1889,19 +1897,19 @@ class PocketCameraSession(
         if (live && decoder.lastPresentedAt != null && _status.value.inPlayback) {
             cameraGalleryAwayTicks = 0
             if (!_cameraGalleryOpen.value) {
-                DjiLog.log("info", "media", "gallery", "media: camera gallery open — following")
+                DjiLog.log("info", "media", "gallery", "media: camera gallery open - following")
                 _cameraGalleryOpen.value = true
             }
         } else if (_cameraGalleryOpen.value) {
             cameraGalleryAwayTicks += 1
             if (cameraGalleryAwayTicks >= 3 || !live) {
-                DjiLog.log("info", "media", "gallery", "media: camera gallery closed — returning to live")
+                DjiLog.log("info", "media", "gallery", "media: camera gallery closed - returning to live")
                 _cameraGalleryOpen.value = false
             }
         }
     }
 
-    private fun recoverLiveViewIfNeeded() {
+    private suspend fun recoverLiveViewIfNeeded() {
         if (isBrowsingMedia || mediaReturnPending || holdsMonitor) {
             logRecoverSkip(if (isBrowsingMedia || mediaReturnPending) "browsing" else "holdsMonitor")
             return
@@ -1926,7 +1934,7 @@ class PocketCameraSession(
             ) != null
         ) {
             datalink?.exitPlayback()
-            Log.i(TAG, "media: stray playback — sent exit")
+            Log.i(TAG, "media: stray playback - sent exit")
             val hasPicture = decoder.lastPresentedAt != null
             if (!LiveViewEnablePolicy.shouldContinueFirstPictureAfterStrayPlayback(hasPicture)) {
                 return
@@ -1959,7 +1967,7 @@ class PocketCameraSession(
         applyFeedWatchdog(now, packets)
     }
 
-    private fun recoverFirstPictureIfNeeded(
+    private suspend fun recoverFirstPictureIfNeeded(
         now: Long, packets: Int, currentRepairOwnsPicture: Boolean = false,
     ) {
         if (datalink?.isRebuilding == true || (feedRecoveryJob != null && !currentRepairOwnsPicture)) return
@@ -2000,7 +2008,7 @@ class PocketCameraSession(
                     Log.i(
                         TAG,
                         "live: leftover GOP without picture pkts=$packets " +
-                            "lastVideo=${videoAge}ms — resend enable, keep UDP",
+                            "lastVideo=${videoAge}ms - resend enable, keep UDP",
                     )
                     sendCapturedLiveView("first-picture leftover GOP")
                     return
@@ -2018,7 +2026,7 @@ class PocketCameraSession(
         }
     }
 
-    private fun applyFeedWatchdog(now: Long, packets: Int) {
+    private suspend fun applyFeedWatchdog(now: Long, packets: Int) {
         val shellHold =
             when {
                 needsForegroundRecover -> "foregroundRecover"
@@ -2119,12 +2127,14 @@ class PocketCameraSession(
                     hold = DjiNative.feedWatchdogTick(coreWatchdog, "{\"lastHold\":true}")?.takeIf { it.isNotEmpty() },
                 )
             when (action) {
-                "resendLiveViewEnable" -> {
+                "requestKeyframe", "resendLiveViewEnable" -> {
                     endGimbalStick()
                     logRecovery(RecoveryAction.ENABLE, RecoveryEffect.REQUESTED, RecoveryReason.WATCHDOG)
-                    datalink?.reRegister()
-                    if (!sendRecoverEnable(force = true, reason = "watchdog")) {
-                        DjiNative.feedWatchdogTick(coreWatchdog, "{\"rollbackLastAction\":true}")
+                    if (action == "resendLiveViewEnable") datalink?.reRegister()
+                    val handle = coreWatchdog
+                    if (!sendRecoverEnable(force = true, reason = "watchdog") &&
+                        coreWatchdog == handle && datalink === repairLink && ownsLivePicture(pictureOwner)) {
+                        DjiNative.feedWatchdogTick(handle, "{\"rollbackLastAction\":true}")
                     }
                 }
                 "rebuildVTSession" -> {
@@ -2170,7 +2180,8 @@ class PocketCameraSession(
                 endGimbalStick()
                 logRecovery(RecoveryAction.ENABLE, RecoveryEffect.REQUESTED, RecoveryReason.WATCHDOG)
                 datalink?.reRegister()
-                if (!sendRecoverEnable(force = true, reason = "watchdog")) {
+                if (!sendRecoverEnable(force = true, reason = "watchdog") &&
+                    datalink === repairLink && ownsLivePicture(pictureOwner)) {
                     feedWatchdog.restore(watchdogBeforeTick)
                 }
             }
@@ -2250,7 +2261,7 @@ class PocketCameraSession(
             return
         }
         if (decoder.endIDRHold()) {
-            Log.i(TAG, "feed: release IDR hold — UDP alive, picture on layer")
+            Log.i(TAG, "feed: release IDR hold - UDP alive, picture on layer")
             logRecovery(RecoveryAction.DECODER, RecoveryEffect.SENT, RecoveryReason.UDP_ALIVE)
         }
     }
@@ -2309,7 +2320,7 @@ class PocketCameraSession(
         }
     }
 
-    private fun sendRecoverEnable(force: Boolean, reason: String): Boolean {
+    private suspend fun sendRecoverEnable(force: Boolean, reason: String): Boolean {
         cancelProgrammedMove()
         endGimbalStick()
         if (isBrowsingMedia) {
@@ -2318,7 +2329,7 @@ class PocketCameraSession(
         }
         if (_status.value.inPlayback) {
             datalink?.exitPlayback()
-            Log.i(TAG, "feed: hold enable — camera still in playback ($reason)")
+            Log.i(TAG, "feed: hold enable - camera still in playback ($reason)")
             logRecovery(RecoveryAction.ENABLE, RecoveryEffect.BLOCKED, RecoveryReason.PLAYBACK)
             return false
         }
@@ -2350,7 +2361,7 @@ class PocketCameraSession(
     ) {
         val owner = mediaPictureGeneration
         val link = datalink ?: return
-        fun ownsPicture() = ownsLivePicture(owner) && datalink === link && !link.isClosed
+        fun ownsPicture() = ownsLivePicture(owner) && datalink === link && !link.isClosed && link.onCurrentNetwork
         val reason = if (referenceLossOnly) RecoveryReason.REFERENCE_LOSS else RecoveryReason.OUTPUT_SILENCE
         logRecovery(RecoveryAction.DECODER, RecoveryEffect.REQUESTED, reason)
         val startedAt = SystemClock.elapsedRealtime()
@@ -2379,6 +2390,7 @@ class PocketCameraSession(
             delay(250)
         }
         if (!sent) {
+            if (ownsPicture()) onUnspent()
             logRecovery(RecoveryAction.DECODER, RecoveryEffect.BLOCKED, RecoveryReason.NOT_READY)
             return
         }
@@ -2441,16 +2453,18 @@ class PocketCameraSession(
     private suspend fun rebuildDatalinkKeepingPicture(reason: String) {
         val link = datalink ?: return
         val source = incidentSource
+        val network = cameraPath.networkGeneration
         val owner = mediaPictureGeneration
         var startedAt = 0L
         repairDatalinkEndpoint(
             link = link,
-            isCurrent = { datalink === it && !it.isClosed },
-            ownsPicture = { ownsLivePicture(owner) },
+            isCurrent = { datalink === it && !it.isClosed && cameraPath.networkGeneration == network },
+            ownsPicture = { ownsLivePicture(owner) && cameraPath.networkGeneration == network },
             commandAdmission = endpointCommandAdmission,
             prepare = {
                 _status.value = _status.value.copy(meteredEv = -1)
                 retireEndpointCommands()
+                lastIdrRequest = 0L
                 liveViewEnableSends = 0
                 idrHoldEnableCount = 0
                 firstPictureSettled = false
@@ -2464,7 +2478,8 @@ class PocketCameraSession(
                 it.rebuildUdp()
             },
             waitForPicture = {
-                while (ownsLivePicture(owner) && datalink === link && !link.isClosed && !hasRecoveryPicture(startedAt)) {
+                while (ownsLivePicture(owner) && datalink === link && !link.isClosed &&
+                    link.onCurrentNetwork && !hasRecoveryPicture(startedAt)) {
                     recoverFirstPictureIfNeeded(SystemClock.elapsedRealtime(), link.videoPackets,
                         currentRepairOwnsPicture = true)
                     delay(100)
@@ -2482,7 +2497,7 @@ class PocketCameraSession(
             // while open was awaiting its handshake. The next IDR owns picture.
             _status.value = _status.value.copy(meteredEv = -1)
             startedAt = decoder.beginPresentationProbe()
-            sendCapturedLiveView(reason)
+            if (!sendCapturedLiveView(reason)) return@repairDatalinkEndpoint
             if (coreWatchdog != 0L && DjiNative.isAvailable) DjiNative.feedWatchdogReset(coreWatchdog)
             feedWatchdog.reset()
         }
@@ -2536,7 +2551,7 @@ class PocketCameraSession(
                 "inactive",
             ),
         )
-        Log.i(TAG, "live: scene inactive — will recover feed on active")
+        Log.i(TAG, "live: scene inactive - will recover feed on active")
     }
 
     /** Media return owns foreground picture recovery while its bounded task is pending. */
@@ -2558,7 +2573,7 @@ class PocketCameraSession(
         }
         val id = connectedCamera?.id ?: reconnectTarget
         if (id != null) {
-            Log.i(TAG, "live: scene active — session not live, reconnect")
+            Log.i(TAG, "live: scene active - session not live, reconnect")
             reconnect(id)
         }
     }
@@ -2570,7 +2585,7 @@ class PocketCameraSession(
     private fun recoverAfterForeground() {
         if (!cameraNetworkUsable()) {
             DjiLog.log("notice", "recovery", "foreground-network",
-                "live: foreground camera network unavailable — reconnect camera")
+                "live: foreground camera network unavailable - reconnect camera")
             releaseCameraPath()
             beginSessionRecovery("camera Wi-Fi changed while away", SessionRecoveryTrigger.SOFTAP_LOST)
             return
@@ -2590,7 +2605,7 @@ class PocketCameraSession(
                 return@startFeedRecovery
             }
             DjiLog.log("notice", "recovery", "foreground-picture",
-                "live: foreground picture did not return — reconnect camera")
+                "live: foreground picture did not return - reconnect camera")
             // A fresh session owns the next enable. Do not add a foreground PLI
             // alongside the watchdog while the old socket is still delivering.
             releaseCameraPath()
@@ -2668,7 +2683,15 @@ class PocketCameraSession(
         }
     }
 
-    private fun sendCapturedLiveView(reason: String): Boolean {
+    private suspend fun sendCapturedLiveView(reason: String): Boolean =
+        issueLiveEnable(reason) { request -> interruptibleDatalinkOpen(request) }
+
+    private inline fun issueLiveEnable(
+        reason: String,
+        dispatch: (() -> LiveViewDispatch?) -> LiveViewDispatch?,
+    ): Boolean {
+        val link = datalink ?: return false
+        val owner = mediaPictureGeneration
         val repairEnable = reason.contains("watchdog")
         if (isBrowsingMedia && reason != "media browse ended") {
             if (repairEnable) {
@@ -2689,15 +2712,17 @@ class PocketCameraSession(
             // Handbook: do not send `0x02/0x0c` to start live view. Gallery leftover
             // is stray-playback's job. Unconditional exit sat on videoPkts=0.
             if (LiveViewEnablePolicy.shouldExitPlaybackBeforeLiveEnable(_status.value.inPlayback)) {
-                datalink?.exitPlayback()
+                link.exitPlayback()
             }
             val nanoGate = usesNanoLiveViewGate(camera)
-            if (nanoGate) datalink?.sendNanoGate(start = true)
+            if (nanoGate) link.sendNanoGate(start = true)
             val prepare = camera?.model?.sendsLiveViewPrepare != false &&
                 LiveViewEnablePolicy.shouldSendLiveViewPrepare(nanoGate)
-            if (prepare) datalink?.sendCommand(DjiNative.CMD_TAP_FOCUS_HINT)
-            datalink?.startLiveView(receiver)
-            val now = SystemClock.elapsedRealtime()
+            if (prepare) link.sendCommand(DjiNative.CMD_TAP_FOCUS_HINT)
+            val previousIrap = decoder.lastIrapAt
+            val receipt = dispatch(link.captureLiveEnable(receiver)) ?: return false
+            if (!receipt.isCurrent || datalink !== link || !ownsLivePicture(owner)) return false
+            val now = receipt.sentAt
             lastIdrRequest = now
             liveViewEnableSends += 1
             if (!decoder.awaitingIdr) idrHoldEnableCount = 0
@@ -2706,7 +2731,7 @@ class PocketCameraSession(
                     hasPresentedPicture = presentedAge != null && presentedAge < LiveViewEnablePolicy.STALL_MS,
                 )
             ) {
-                decoder.beginIDRHold()
+                decoder.beginIDRHoldIfUnanswered(previousIrap)
             }
             idrHoldEnableCount += 1
             Log.i(
@@ -3451,7 +3476,7 @@ class PocketCameraSession(
         val write = CamFov.chipWrite(factor)
         if (write == null) {
             _controlNote.value = "Zoom $to: no command"
-            Log.i(TAG, "zoom: tap ignored — no write for $to")
+            Log.i(TAG, "zoom: tap ignored - no write for $to")
             onStage?.invoke(ControlWireEvent.NOT_SENT)
             return
         }
@@ -4015,12 +4040,19 @@ class PocketCameraSession(
         operatorOverlayHeld = held
     }
 
-    /** iOS `restartLiveViewAfterMedia`: captured live-start, not a raw `0xa8`. */
-    fun restartLiveViewAfterMedia(): Boolean {
+    private suspend fun resumeMediaLiveView(): Boolean {
         val link = datalink ?: return false
         if (isBrowsingMedia || link.isClosed || link.isRebuilding) return false
         _status.value = _status.value.copy(meteredEv = -1)
         return sendCapturedLiveView("media browse ended")
+    }
+
+    /** Compatibility entry point for blocking callers on IO. */
+    fun restartLiveViewAfterMedia(): Boolean {
+        val link = datalink ?: return false
+        if (isBrowsingMedia || link.isClosed || link.isRebuilding) return false
+        _status.value = _status.value.copy(meteredEv = -1)
+        return issueLiveEnable("media browse ended") { it() }
     }
 
     fun beginMediaBrowse() {
@@ -4028,7 +4060,7 @@ class PocketCameraSession(
         // The camera owns playback: DJI Mimo sends no enter or listing here, and
         // ours put "Playback in progress" on the body. Closing still exits.
         if (_cameraGalleryOpen.value) {
-            DjiLog.log("info", "media", "gallery", "media: opened for camera gallery — no enter playback")
+            DjiLog.log("info", "media", "gallery", "media: opened for camera gallery - no enter playback")
             return
         }
         scope.launch {
@@ -4047,7 +4079,7 @@ class PocketCameraSession(
         }, operation = {
             withMediaLiveResumeOwner(owner) {
                 val startedAt = SystemClock.elapsedRealtime()
-                val result = MediaLiveResumeRunner.run(
+                val result = MediaLiveResumeRunner.runAwaitingDispatch(
                     timeoutMs = LiveViewEnablePolicy.ENDPOINT_PICTURE_GRACE_MS,
                     nowMs = SystemClock::elapsedRealtime,
                     isCurrent = { ownsMediaLiveResume(owner) },
@@ -4056,7 +4088,7 @@ class PocketCameraSession(
                     exitPlayback = {
                         sendDumlWait(0x02, CameraCommands.CMD_PLAYBACK, CameraCommands.exitPlayback(), "Live")
                     },
-                    enableLiveView = ::restartLiveViewAfterMedia,
+                    enableLiveView = ::resumeMediaLiveView,
                 )
                 if (result == MediaLiveResumeRunner.Result.EXHAUSTED) {
                     mediaLiveResumeExhausted(owner)
@@ -4745,7 +4777,7 @@ class PocketCameraSession(
             return false
         }
         _controlNote.value = ControlHud.RECORDING_COLOR_LOCK_NOTE
-        Log.i(TAG, "zoom: blocked — color hop while recording")
+        Log.i(TAG, "zoom: blocked - color hop while recording")
         return true
     }
 
@@ -4769,7 +4801,7 @@ class PocketCameraSession(
         val now = SystemClock.elapsedRealtime()
         if (zoomColorHopPending) {
             if (zoomColorHopUntilElapsed > 0L && now >= zoomColorHopUntilElapsed) {
-                Log.i(TAG, "zoom: D-Log hop timed out — resend 0x42")
+                Log.i(TAG, "zoom: D-Log hop timed out - resend 0x42")
                 zoomColorHopPending = false
                 teleColorSent = false
             } else {
@@ -5968,7 +6000,7 @@ class PocketCameraSession(
                     }
                 } catch (_: TimeoutCancellationException) {
                     ControlHud.timeoutNote(name, announce = false)?.let { _controlNote.value = it }
-                    Log.i(TAG, "control: timeout $name — waiter saw no ACK")
+                    Log.i(TAG, "control: timeout $name - waiter saw no ACK")
                     return false
                 }
             ensureEndpointCommandCurrent(audioGeneration)
@@ -6121,7 +6153,7 @@ class PocketCameraSession(
         inflight.remove(key)
         if (appHost.debugBuild) debugCameraSetResult?.invoke(key, false)
         // iOS `ControlHud.timeoutNote(announce: false)`; never toast a SET timeout.
-        Log.i(TAG, "control: ${send.name} — SET timeout, leave HUD")
+        Log.i(TAG, "control: ${send.name} - SET timeout, leave HUD")
         val zoomKey = DjiNative.waitKey(DjiNative.CMD_SET_ZOOM_LENS)
         val pollKey = DjiNative.waitKey(DjiNative.CMD_POLL_TRACKING)
         if (key != zoomKey && key != pollKey) {
@@ -6130,9 +6162,9 @@ class PocketCameraSession(
                     SystemClock.elapsedRealtime() - it < LiveViewEnablePolicy.STALL_MS
                 } == true
             if (videoFresh) {
-                Log.i(TAG, "control: SET timeout with video flowing — leave UDP")
+                Log.i(TAG, "control: SET timeout with video flowing - leave UDP")
             } else if (datalink?.needsRebuild == true) {
-                Log.i(TAG, "control: SET timeout after skipped UDP write — leave UDP")
+                Log.i(TAG, "control: SET timeout after skipped UDP write - leave UDP")
             } else {
                 noteCommandTimeout()
             }
@@ -6170,11 +6202,11 @@ class PocketCameraSession(
         }
         val sinceEnable = if (lastIdrRequest == 0L) null else now - lastIdrRequest
         if (LiveViewEnablePolicy.shouldHoldForGopReset(sinceEnable, videoAge)) {
-            Log.i(TAG, "control: SET timeouts during GOP-reset grace — leave UDP")
+            Log.i(TAG, "control: SET timeouts during GOP-reset grace - leave UDP")
             return
         }
         if (FocusTrackMode.shouldHoldWatchdog(lastFocusTrackAt?.let { (now - it) / 1000.0 })) {
-            Log.i(TAG, "control: SET timeouts during AF-C grace — leave UDP")
+            Log.i(TAG, "control: SET timeouts during AF-C grace - leave UDP")
             return
         }
         if (CamFov.shouldHoldWatchdog(
@@ -6182,7 +6214,7 @@ class PocketCameraSession(
                 zoomPinchPreview != null,
             )
         ) {
-            Log.i(TAG, "control: SET timeouts during zoom grace — leave UDP")
+            Log.i(TAG, "control: SET timeouts during zoom grace - leave UDP")
             return
         }
         if (CameraCommands.shouldHoldCameraSetWatchdog(
@@ -6190,7 +6222,7 @@ class PocketCameraSession(
                 videoAge?.div(1000.0),
             )
         ) {
-            Log.i(TAG, "control: SET timeouts during SET grace — leave UDP")
+            Log.i(TAG, "control: SET timeouts during SET grace - leave UDP")
             return
         }
         if (CameraCommands.shouldHoldGimbalWatchdog(
@@ -6199,11 +6231,11 @@ class PocketCameraSession(
                 gimbalStickHeld,
             )
         ) {
-            Log.i(TAG, "control: SET timeouts during gimbal grace — leave UDP")
+            Log.i(TAG, "control: SET timeouts during gimbal grace - leave UDP")
             return
         }
         commandTimeoutsAt.clear()
-        Log.i(TAG, "control: SET timeouts with video stale — rebuild UDP")
+        Log.i(TAG, "control: SET timeouts with video stale - rebuild UDP")
         endGimbalStick()
         startFeedRecovery {
             rebuildDatalinkKeepingPicture("command timeouts")
@@ -6243,7 +6275,7 @@ class PocketCameraSession(
                     }
                 } catch (_: TimeoutCancellationException) {
                     ControlHud.timeoutNote(name, announce = false)?.let { _controlNote.value = it }
-                    Log.i(TAG, "control: timeout $name — waiter saw no ACK")
+                    Log.i(TAG, "control: timeout $name - waiter saw no ACK")
                     return false
                 }
             ensureEndpointCommandCurrent(audioGeneration)

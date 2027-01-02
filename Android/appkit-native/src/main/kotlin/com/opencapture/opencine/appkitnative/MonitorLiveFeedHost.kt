@@ -337,6 +337,12 @@ private fun <F : Any> MonitorLiveFeedBody(
         liveViewFlip = viewFlip
     }
     val decoder = source.decoder
+    DisposableEffect(decoder, context) {
+        val power = context.applicationContext.getSystemService(android.os.PowerManager::class.java)
+        val status = { power?.currentThermalStatus }
+        decoder.thermalStatus = status
+        onDispose { if (decoder.thermalStatus === status) decoder.thermalStatus = null }
+    }
     val recovery by source.recoveryState.collectAsState()
     val verticalPicture by decoder.isVerticalPicture.collectAsState()
     val hasPicture by decoder.hasPicture.collectAsState()

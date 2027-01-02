@@ -108,4 +108,49 @@ class VulkanPresentGateTest {
         gate.detach()
         assertFalse(gate.beginSubmit())
     }
+
+    @Test fun capturedAndInFlightWindowWorkCannotPublishOverDestructionOrReplacement() {
+        val gate = VulkanPresentGate()
+        val stale = checkNotNull(gate.requestWindow())
+        gate.detach()
+        assertTrue(gate.attach(stale) { error("Destroyed window reached native attach") } == null)
+        val old = checkNotNull(gate.requestWindow())
+        var replacement: Long? = null
+        val result = gate.attach(old) {
+            replacement = gate.requestWindow()
+            true
+        }
+        assertTrue(result == null)
+        assertFalse(gate.windowReady)
+        assertTrue(gate.attach(checkNotNull(replacement)) { true } == true)
+        assertTrue(gate.windowReady)
+        gate.release()
+        assertFalse(gate.windowReady)
+    }
+
+    @Test fun destructionDrainsAnAttachThatAlreadyEnteredNativeCode() {
+        val gate = VulkanPresentGate()
+        val ticket = checkNotNull(gate.requestWindow())
+        val entered = CountDownLatch(1)
+        val invalidated = CountDownLatch(1)
+        var published: Boolean? = true
+        var nativeWindow = false
+        val worker = Thread {
+            published = gate.attach(ticket) {
+                nativeWindow = true
+                entered.countDown()
+                invalidated.await()
+                true
+            }
+        }
+        worker.start()
+        entered.await()
+        gate.detachWindow(invalidate = { invalidated.countDown() }) { nativeWindow = false }
+        worker.join()
+        assertTrue(published == null)
+        assertFalse(nativeWindow)
+        assertFalse(gate.windowReady)
+        assertTrue(gate.requestWindow(replacing = ticket) == null)
+        assertFalse(gate.beginSubmit())
+    }
 }

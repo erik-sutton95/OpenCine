@@ -185,6 +185,30 @@ final class NanoFrameQueueTests: XCTestCase {
             "Nano SPS/PPS/IDR must survive an overloaded main queue")
     }
 
+    func testAVCConfigurationAndDependentSlicesCannotReopenALostGOP() {
+        let assembler = SoftAPVideoAssembler()
+        let sets = start + [0x67, 1] + start + [0x68, 1]
+        _ = assembler.ingest(packet(0, sets))
+        let last = UInt8(SoftAPVideoAssembler.pendingLimit + 2)
+        for frame in 1...last {
+            _ = assembler.ingest(packet(frame, start + [0x21, frame]))
+        }
+        let gated = assembler.takeDelivery()
+        XCTAssertTrue(gated.awaitingRandomAccess)
+        XCTAssertEqual(gated.accessUnits, [Hevc.stripDjiMarker(sets)])
+        _ = assembler.ingest(packet(last + 1, sets + start + [0x41, 1]))
+        _ = assembler.ingest(packet(last + 2, start + [0x21, 1]))
+        let dependent = assembler.takeDelivery()
+        XCTAssertEqual(dependent.accessUnits, [sets])
+        XCTAssertTrue(dependent.awaitingRandomAccess)
+        let idr = start + [0x65, 1]
+        _ = assembler.ingest(packet(last + 3, idr))
+        _ = assembler.ingest(packet(last + 4, start + [0x41, 1]))
+        let recovered = assembler.takeDelivery()
+        XCTAssertEqual(recovered.accessUnits, [Hevc.stripDjiMarker(idr)])
+        XCTAssertFalse(recovered.awaitingRandomAccess)
+    }
+
     func testNanoCodecSurvivesQueueDrainForLaterIDR() {
         let assembler = SoftAPVideoAssembler()
         _ = assembler.ingest(packet(0, start + [0x67, 1]))

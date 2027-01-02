@@ -19,6 +19,7 @@ class HevcDecoderCodecFailureTest {
         }
         override fun getInputBuffer(index: Int) = ByteBuffer.allocate(128)
         override fun queueInputBuffer(index: Int, size: Int, ptsUs: Long, flags: Int) { queued++ }
+        override fun stop() = Unit
         override fun failure(error: Exception) = failure
     }
 

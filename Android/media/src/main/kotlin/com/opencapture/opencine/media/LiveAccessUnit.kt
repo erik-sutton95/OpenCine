@@ -12,18 +12,10 @@ object LiveAccessUnit {
      * AVC IDR is 5.
      */
     fun isIdrPicture(nalTypes: String, accessUnit: ByteArray? = null): Boolean {
+        if (accessUnit != null) return LiveVideo.classify(accessUnit, null).randomAccess
+        // Legacy summaries without bytes have no stream context.
         val types = nalTypes.split(',').mapNotNull { it.trim().toIntOrNull() }
-        if (types.any { it in 16..21 || it == 5 }) return true
-        if (accessUnit == null) return false
-        for (nal in annexBNals(accessUnit)) {
-            val skip = startCodeLength(nal)
-            if (nal.size <= skip) continue
-            val first = nal[skip].toInt() and 0xFF
-            val hevcType = (first shr 1) and 0x3F
-            if (hevcType in 16..21) return true
-            if (first and 0x1F == 5) return true
-        }
-        return false
+        return types.any { Hevc.isIrap(it) } || (Avc.IDR in types && types.none { it in 32..34 })
     }
 
     /**

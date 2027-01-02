@@ -22,7 +22,7 @@ import com.opencapture.opencine.media.DecoderRandomAccessHold
 import com.opencapture.opencine.media.EncoderPresentPath
 import com.opencapture.opencine.media.LiveAccessUnit
 import com.opencapture.opencine.media.LiveDecoderTuning
-import com.opencapture.opencine.media.LiveHevcCodec
+import com.opencapture.opencine.media.CompressedAccessUnitAdmission
 import com.opencapture.opencine.media.LivePictureSps
 import com.opencapture.opencine.media.LivePipelineCadence
 import com.opencapture.opencine.media.LiveVideo
@@ -35,12 +35,14 @@ internal interface HevcInputCodec {
     fun dequeueInputBuffer(waitUs: Long): Int
     fun getInputBuffer(index: Int): ByteBuffer?
     fun queueInputBuffer(index: Int, size: Int, ptsUs: Long, flags: Int)
+    fun stop()
     fun failure(error: Exception): HevcInputFailure?
 }
 
 internal data class HevcInputFailure(val errorCode: Int, val isTransient: Boolean, val isRecoverable: Boolean)
 
 private class NativeHevcInputCodec(private val native: MediaCodec) : HevcInputCodec {
+    override fun stop() = native.stop()
     override fun dequeueInputBuffer(waitUs: Long) = native.dequeueInputBuffer(waitUs)
     override fun getInputBuffer(index: Int) = native.getInputBuffer(index)
     override fun queueInputBuffer(index: Int, size: Int, ptsUs: Long, flags: Int) =
@@ -69,11 +71,11 @@ class HevcDecoder(
     private var inputElapsedNanos: () -> Long = { SystemClock.elapsedRealtimeNanos() }
 
     /** SIMULATED native boundary for queue/feed lifetime regressions, never a product codec. */
-    internal fun adoptInputCodecForTest(input: HevcInputCodec) = synchronized(lock) {
+    internal fun adoptInputCodecForTest(input: HevcInputCodec, kind: LiveVideoCodec = LiveVideoCodec.HEVC) = synchronized(lock) {
         check(codec == null)
         inputCodec = input
         configured = true
-        liveCodec = LiveVideoCodec.HEVC
+        liveCodec = kind
         decodeLogLeft = 0
         inputElapsedMs = { 1L }
         inputElapsedNanos = { 1_000_000L }
@@ -83,7 +85,11 @@ class HevcDecoder(
     private var liveCodec: LiveVideoCodec? = null
     private var outputThread: Thread? = null
     private var pendingCsd: ByteArray? = null
-    private var pendingTypes: String = ""
+    private var recovery = DecoderRecovery()
+    private var softwareStartedAt = 0L
+    /** Optional diagnostic preference, applied only if the component supports the stream format. */
+    @Volatile var preferredDecoderName: String? = null
+    @Volatile var thermalStatus: (() -> Int?)? = null
     private var pendingIdr: ByteArray? = null
     private var ptsUs = 0L
     private var decodeLogLeft = 6
@@ -114,7 +120,7 @@ class HevcDecoder(
 
     private fun acceptIrap() {
         randomAccess.onIrapAccepted()
-        lastIrapAt = SystemClock.elapsedRealtime()
+        lastIrapAt = inputElapsedMs()
     }
     @Volatile private var hasSeenNativeOutput = false
     val decoderOutputExpected: Boolean get() = hasSeenNativeOutput
@@ -180,6 +186,7 @@ class HevcDecoder(
     }
 
     private fun attachSurfaceLocked(next: Surface?) {
+        if (surface !== next) recovery.invalidateEvidence()
         if (next == null) {
             // Drop the producer without releasing the codec: LiveViewScreen
             // unmounts the ImageReader while PocketCameraSession still owns
@@ -191,9 +198,9 @@ class HevcDecoder(
         if (surface === next) {
             if (!configured) {
                 val csd = pendingCsd ?: return
-                if (configure(csd, pendingTypes)) {
+                if (configure(csd)) {
                     pendingIdr?.let { au ->
-                        queuePictureLocked(au, keyframe = true, irap = true)
+                        queuePictureLocked(au, irap = true)
                     }
                 }
             }
@@ -211,21 +218,31 @@ class HevcDecoder(
             }
         }
         val csd = pendingCsd ?: return
-        if (configure(csd, pendingTypes)) {
+        if (configure(csd)) {
             pendingIdr?.let { au ->
-                queuePictureLocked(au, keyframe = true, irap = true)
+                queuePictureLocked(au, irap = true)
             }
         }
     }
 
     /** Drop [expected] only if it is still the output; a newer host may already own the decoder. */
     fun detachSurface(expected: Surface) {
-        synchronized(lock) { if (surface === expected) surface = null }
+        synchronized(lock) { if (surface === expected) {
+            surface = null
+            recovery.invalidateEvidence()
+        } }
     }
 
-    fun claimInputOwner(): Long = inputOwnership.claim()
+    fun claimInputOwner(): Long = synchronized(lock) {
+        recovery.invalidateEvidence()
+        inputOwnership.claim()
+    }
 
-    fun advanceInputEpoch(inputOwner: Long, epoch: Long) = inputOwnership.advance(inputOwner, epoch)
+    fun advanceInputEpoch(inputOwner: Long, epoch: Long) = synchronized(lock) {
+        val before = inputOwnership.capture()
+        inputOwnership.advance(inputOwner, epoch)
+        if (before != inputOwnership.capture()) recovery.invalidateEvidence()
+    }
 
     fun captureInputOwnership(): DecoderInputOwnership.Token = inputOwnership.capture()
 
@@ -262,30 +279,26 @@ class HevcDecoder(
     }
 
     private fun decodeLocked(accessUnit: ByteArray): Boolean {
-        val types = LiveVideo.nalTypeSummary(accessUnit)
+        val facts = LiveVideo.classify(accessUnit, liveCodec)
+        val types = facts.nalTypes
         if (types.isNotEmpty()) nalTypesSeen = mergeTypes(nalTypesSeen, types)
-        val keyframe = LiveVideo.accessUnitCarriesKeyframe(accessUnit)
-        if (keyframe) lastKeyframeAt = System.currentTimeMillis()
-        val idr = LiveAccessUnit.isIdrPicture(types, accessUnit)
-        val csd = LiveVideo.parameterSetAnnexB(accessUnit)
+        val idr = facts.randomAccess
+        if (idr) lastKeyframeAt = System.currentTimeMillis()
+        val csd = facts.parameterSets
         var sizeCallback: Pair<Int, Int>? = null
-        // `parameterSetAnnexB` hands back a blob for every access unit, not only parameter-set-bearing ones:
-        // a 16 KB P-frame comes back carrying no VPS/SPS/PPS at all. Taking that as the new
-        // baseline made the comparison alternate 30 bytes <-> 0 bytes and report a change on
-        // every access unit, so a Nano rebuilt its decoder once a second, on every IDR, to the
-        // same 1280x720. An access unit with no parameter sets cannot signal a parameter-set
-        // change, and must not become the baseline the next keyframe is compared against.
-        val nextSets = csd?.let { LiveAccessUnit.parameterSetNals(it) } ?: ByteArray(0)
-        if (csd != null && nextSets.isNotEmpty() && LiveAccessUnit.detectCodec(csd, types) != null) {
+        if (csd != null) {
+            val detected = checkNotNull(facts.detectedCodec)
+            val codecChanged = liveCodec != null && detected != liveCodec
+            liveCodec = detected
             val changing =
                 EncoderPresentPath.parameterSetsChanged(
                     hadFormat = configured || builtCsd != null,
-                    previousCsd = builtCsd?.let { LiveAccessUnit.parameterSetNals(it) },
-                    nextCsd = nextSets,
+                    previousCsd = builtCsd,
+                    nextCsd = csd,
                 )
             pendingCsd = csd
-            pendingTypes = types
-            adoptPictureSizeLocked(csd, types)?.let { parsed ->
+            if (changing || codecChanged) pendingIdr = null
+            adoptPictureSizeLocked(csd, detected)?.let { parsed ->
                 if (changing || parsed.first != configuredWidth || parsed.second != configuredHeight) {
                     sizeCallback = parsed
                 }
@@ -294,14 +307,22 @@ class HevcDecoder(
                 configuredWidth > 1 &&
                     configuredHeight > 1 &&
                     (pictureWidth != configuredWidth || pictureHeight != configuredHeight)
-            if (changing &&
+            if (codecChanged || changing &&
                 EncoderPresentPath.shouldRebuildDecoderAfterParameterChange(
                     pictureSizeChanged = sizeChanged,
                     accessUnitHasIDR = idr,
                 )
             ) {
-                handleEncoderFormatChangeLocked(idr, sizeChanged)
+                handleEncoderFormatChangeLocked(idr, sizeChanged || codecChanged)
             } else if (changing) {
+                // In-band updates normally travel with a picture. If the picture is absent
+                // or gated, deliver the new sets alone without claiming a decoder frame.
+                if (configured && (!facts.hasPicture || !randomAccess.shouldAccept(idr)) &&
+                    !queue(csd, keyframe = false, configuration = true)
+                ) {
+                    if (configured) retireInputLocked()
+                    pendingParameterChangeEnable = true
+                }
                 builtCsd = csd
             }
             if (sizeCallback != null &&
@@ -311,13 +332,13 @@ class HevcDecoder(
             }
             lastSizeCallback = sizeCallback
         }
-        if (idr) pendingIdr = accessUnit.copyOf()
-        val notable =
-            idr ||
-                types.split(',').mapNotNull { it.trim().toIntOrNull() }.any {
-                    it in 16..21 || it in 32..34 || it == 7
-                }
-        if (decodeLogLeft > 0 || notable) {
+        // A working transport can keep submitting pictures to a component that never
+        // produces output. Try the next component before escalating to transport repair.
+        if (configured && facts.hasPicture && advanceStarvedDecoderLocked()) {
+            pendingParameterChangeEnable = !idr
+        }
+        if (idr && liveCodec != null) pendingIdr = accessUnit.copyOf()
+        if (codec != null && (decodeLogLeft > 0 || idr || csd != null)) {
             if (decodeLogLeft > 0) decodeLogLeft -= 1
             Log.i(
                 TAG,
@@ -335,23 +356,20 @@ class HevcDecoder(
             val haveCsd = pendingCsd ?: return false
             val target = surface
             if (target == null || !target.isValid) return false
-            if (!configure(haveCsd, pendingTypes.ifEmpty { types })) return false
+            if (!configure(haveCsd)) return false
             Log.i(TAG, "configured ${liveCodec?.name} nals=$nalTypesSeen")
-            val idrAu = pendingIdr ?: if (idr) accessUnit else null
-            if (idrAu != null) {
-                return queuePictureLocked(idrAu, keyframe = true, irap = true)
-            }
-            return true
+            val idrAu = pendingIdr ?: return false
+            return queuePictureLocked(idrAu, irap = true)
         }
+        if (!facts.hasPicture) return false
         if (!randomAccess.shouldAccept(idr)) return false
-        return queuePictureLocked(accessUnit, keyframe, irap = idr, holdOnMiss = true)
+        return queuePictureLocked(accessUnit, irap = idr, holdOnMiss = true)
     }
 
     private var lastSizeCallback: Pair<Int, Int>? = null
     private var lastEnableCallback = false
 
-    private fun adoptPictureSizeLocked(csd: ByteArray, types: String): Pair<Int, Int>? {
-        val codecKind = LiveAccessUnit.detectCodec(csd, types) ?: return null
+    private fun adoptPictureSizeLocked(csd: ByteArray, codecKind: LiveVideoCodec): Pair<Int, Int>? {
         val parsed = LivePictureSps.size(csd, codecKind) ?: return null
         pictureWidth = parsed.width
         pictureHeight = parsed.height
@@ -381,14 +399,36 @@ class HevcDecoder(
         }
     }
 
+    private fun advanceStarvedDecoderLocked(): Boolean {
+        if (!configured || !recovery.advanceIfStarved(inputElapsedMs(), surface?.isValid == true, lastPresentedAt)) return false
+        Log.w(TAG, "output stalled after random access on ${codec?.name}, advancing decoder")
+        retireInputLocked()
+        return true
+    }
+
+    private fun retireInputLocked() {
+        randomAccess.noteBrokenReferences()
+        releaseCodecLocked()
+        configured = false
+        pendingIdr = null
+        randomAccess.onNewDecoder()
+    }
+
+    private fun readThermalStatus(): Int? = runCatching { thermalStatus?.invoke() }.getOrNull()
+
     private fun releaseCodecLocked() {
+        if (codec != null) recovery.softwareStats()?.let {
+            Log.i(TAG, "$it durationMs=${inputElapsedMs() - softwareStartedAt} thermal=${readThermalStatus()}")
+        }
+        recovery.invalidateEvidence()
         running = false
         val out = outputThread
         outputThread = null
         val decoder = codec
         codec = null
+        val input = inputCodec
         inputCodec = null
-        val _ = runCatching { decoder?.stop() }
+        val _ = runCatching { input?.stop() }
         // A codec failure caught on the output thread retires the codec from that thread.
         if (out !== Thread.currentThread()) {
             out?.interrupt()
@@ -400,6 +440,13 @@ class HevcDecoder(
     /** After a GOP-reset enable, ignore P-frames until the next IDR. Keeps the last picture. */
     fun beginIDRHold() {
         synchronized(lock) { randomAccess.beginHold() }
+    }
+
+    /** A camera may answer on RX before the successful write returns to the requester. */
+    fun beginIDRHoldIfUnanswered(previousIrapAt: Long?) {
+        synchronized(lock) {
+            if (lastIrapAt == previousIrapAt) randomAccess.beginHold()
+        }
     }
 
     /**
@@ -424,10 +471,12 @@ class HevcDecoder(
      */
     fun rebuildPresentation(): Boolean =
         synchronized(lock) {
-            releaseCodecLocked()
-            configured = false
-            pendingIdr = null
-            randomAccess.onNewDecoder()
+            if (!advanceStarvedDecoderLocked()) {
+                releaseCodecLocked()
+                configured = false
+                pendingIdr = null
+                randomAccess.onNewDecoder()
+            }
             errorLifetime.resetLifetime()
             decoderErrors.set(0)
             surface?.isValid == true
@@ -475,11 +524,7 @@ class HevcDecoder(
         if (action == CodecFailureAction.REBUILD) {
             // Mark the loss first: a rebuild alone forgets that a picture was established,
             // and only the loss makes the watchdog ask the camera for an IRAP at once.
-            randomAccess.noteBrokenReferences()
-            releaseCodecLocked()
-            configured = false
-            pendingIdr = null
-            randomAccess.onNewDecoder()
+            retireInputLocked()
         }
         return action
     }
@@ -500,9 +545,9 @@ class HevcDecoder(
 
     private fun resetLocked() {
         inputOwnership.invalidate()
-        running = false
-        val out = outputThread
-        outputThread = null
+        releaseCodecLocked()
+        recovery = DecoderRecovery()
+        lastIrapAt = null
         configured = false
         liveCodec = null
         hasFormat = false
@@ -523,28 +568,19 @@ class HevcDecoder(
         presentedClock.reset(System.nanoTime())
         _hasPicture.value = false
         pendingCsd = null
-        pendingTypes = ""
         pendingIdr = null
         ptsUs = 0L
         framesEnqueued.set(0)
         framesPresented.set(0)
         decoderErrors.set(0)
-        val decoder = codec
-        codec = null
-        inputCodec = null
         surface = null
-        val _ = runCatching { decoder?.stop() }
-        out?.interrupt()
-        val _ = runCatching { out?.join(500) }
-        val _ = runCatching { decoder?.release() }
     }
 
-    private fun configure(csd: ByteArray, nalTypes: String): Boolean {
+    private fun configure(csd: ByteArray): Boolean {
         if (configured && codec != null) return true
         val target = surface ?: return false
         if (!target.isValid) return false
-        val detected = LiveAccessUnit.detectCodec(csd, nalTypes) ?: return false
-        liveCodec = detected
+        val detected = liveCodec ?: return false
         var decoder: MediaCodec? = null
         // The call in flight when the block throws, for the incident (PA-1V).
         var call = DecoderErrorCall.CONFIGURE
@@ -554,7 +590,7 @@ class HevcDecoder(
                 else MediaFormat.MIMETYPE_VIDEO_HEVC
             fun buildFormat(lowLatency: Boolean): MediaFormat {
                 val format = MediaFormat.createVideoFormat(mime, pictureWidth, pictureHeight)
-                format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 512 * 1024)
+                format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, CompressedAccessUnitAdmission.MAX_BYTES)
                 format.setInteger(MediaFormat.KEY_FRAME_RATE, LiveViewPresentTiming.FRAME_RATE_HINT)
                 format.setInteger(MediaFormat.KEY_OPERATING_RATE, LiveViewPresentTiming.OPERATING_RATE)
                 format.setInteger(MediaFormat.KEY_PRIORITY, 0)
@@ -576,33 +612,40 @@ class HevcDecoder(
                 return format
             }
             call = DecoderErrorCall.CREATE_CODEC
-            var created = LiveHevcCodec.createDecoder(mime)
-            decoder = created
-            val lowLatency = LiveDecoderTuning.lowLatencyRequested(Build.VERSION.SDK_INT)
-            Log.i(
-                TAG,
-                "decoder ${created.name} software=${LiveHevcCodec.isSoftwareName(created.name)} " +
-                    "${pictureWidth}x$pictureHeight lowLatency=$lowLatency",
-            )
-            try {
-                call = DecoderErrorCall.CONFIGURE
-                created.configure(buildFormat(lowLatency), target, null, 0)
-            } catch (refusal: Exception) {
-                val code = (refusal as? MediaCodec.CodecException)?.errorCode
-                if (!LiveDecoderTuning.retryWithoutLowLatency(lowLatency, code)) throw refusal
-                // The component has no low-latency index and said so. A codec
-                // that threw out of configure is spent, so the retry takes a
-                // fresh one; losing low latency beats losing the picture.
-                Log.w(TAG, "decoder ${created.name} refused low latency (codec:$code); retrying without it")
-                val _ = runCatching { created.release() }
-                call = DecoderErrorCall.CREATE_CODEC
-                created = LiveHevcCodec.createDecoder(mime)
-                decoder = created
-                call = DecoderErrorCall.CONFIGURE
-                created.configure(buildFormat(lowLatency = false), target, null, 0)
+            val available = compatibleDecoders(MediaFormat.createVideoFormat(mime, pictureWidth, pictureHeight))
+            val candidates = recovery.order(mime, pictureWidth, pictureHeight, available, preferredDecoderName)
+            var lastFailure: Exception? = null
+            for (candidate in candidates) {
+                var lowLatency = LiveDecoderTuning.lowLatencyRequested(Build.VERSION.SDK_INT)
+                while (target.isValid) {
+                    try {
+                        call = DecoderErrorCall.CREATE_CODEC
+                        val attempt = MediaCodec.createByCodecName(candidate.name)
+                        decoder = attempt
+                        call = DecoderErrorCall.CONFIGURE
+                        attempt.configure(buildFormat(lowLatency), target, null, 0)
+                        call = DecoderErrorCall.START
+                        attempt.start()
+                        recovery.started(candidate)
+                        softwareStartedAt = inputElapsedMs()
+                        Log.i(TAG, "decoder ${candidate.name} software=${candidate.software} " +
+                            "${pictureWidth}x$pictureHeight lowLatency=$lowLatency thermal=${readThermalStatus()}")
+                        break
+                    } catch (e: Exception) {
+                        val failed = decoder
+                        decoder = null
+                        val _ = runCatching { failed?.release() }
+                        lastFailure = e
+                        val code = (e as? MediaCodec.CodecException)?.errorCode
+                        Log.w(TAG, "decoder ${candidate.name} failed $call lowLatency=$lowLatency", e)
+                        if (call != DecoderErrorCall.CONFIGURE ||
+                            !LiveDecoderTuning.retryWithoutLowLatency(lowLatency, code)) break
+                        lowLatency = false
+                    }
+                }
+                if (decoder != null) break
             }
-            call = DecoderErrorCall.START
-            created.start()
+            val created = decoder ?: throw (lastFailure ?: IllegalStateException("No compatible decoder for $mime"))
             codec = created
             inputCodec = NativeHevcInputCodec(created)
             configured = true
@@ -677,13 +720,13 @@ class HevcDecoder(
                 ).also { it.isDaemon = true; it.start() }
             true
         } catch (e: Exception) {
-            val _ = runCatching { decoder?.stop() }
-            val _ = runCatching { decoder?.release() }
+            val failed = decoder
+            val _ = runCatching { failed?.stop() }
+            val _ = runCatching { failed?.release() }
             if (codec === decoder) {
                 codec = null
                 inputCodec = null
                 configured = false
-                liveCodec = null
             }
             noteError(DecoderErrorOrigin.CONFIGURE, call, e)
             false
@@ -695,11 +738,11 @@ class HevcDecoder(
 
     /** Commit reference facts only to the codec/source that attempted this picture. */
     private fun queuePictureLocked(
-        accessUnit: ByteArray, keyframe: Boolean, irap: Boolean, holdOnMiss: Boolean = false,
+        accessUnit: ByteArray, irap: Boolean, holdOnMiss: Boolean = false,
     ): Boolean {
         val started = inputCodec ?: return false
         val source = inputOwnership.capture()
-        val queued = queue(accessUnit, keyframe)
+        val queued = queue(accessUnit, irap)
         if (!ownsInput(started, source)) return false
         if (queued && irap) acceptIrap()
         // A dropped frame is a missing reference; only this admitted source may lose it.
@@ -707,12 +750,16 @@ class HevcDecoder(
         return queued
     }
 
-    private fun queue(accessUnit: ByteArray, keyframe: Boolean, retried: Boolean = false): Boolean {
+    private fun queue(
+        accessUnit: ByteArray, keyframe: Boolean, configuration: Boolean = false, retried: Boolean = false,
+    ): Boolean {
         val decoder = inputCodec ?: return false
         val source = inputOwnership.capture()
+        var outstanding = false
         var call = DecoderErrorCall.DEQUEUE_INPUT
         return try {
             val index = decoder.dequeueInputBuffer(LiveViewPresentTiming.inputWaitUs(keyframe))
+            outstanding = index >= 0
             if (!ownsInput(decoder, source)) return false
             if (index < 0) {
                 cadence.inputMiss()
@@ -720,30 +767,46 @@ class HevcDecoder(
                 return false
             }
             call = DecoderErrorCall.GET_INPUT_BUFFER
-            val buffer = decoder.getInputBuffer(index) ?: return false
+            val buffer = checkNotNull(decoder.getInputBuffer(index)) { "Missing dequeued input buffer" }
             if (!ownsInput(decoder, source)) return false
             call = DecoderErrorCall.FILL_INPUT
             buffer.clear()
+            require(buffer.remaining() >= accessUnit.size) {
+                "Access unit of ${accessUnit.size} bytes exceeds input capacity ${buffer.remaining()}"
+            }
             buffer.put(accessUnit)
-            val flags = if (keyframe) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+            val flags = when {
+                configuration -> MediaCodec.BUFFER_FLAG_CODEC_CONFIG
+                keyframe -> MediaCodec.BUFFER_FLAG_KEY_FRAME
+                else -> 0
+            }
             val pts = LiveViewPresentTiming.ptsUs(inputElapsedNanos(), ptsUs)
             ptsUs = pts
             call = DecoderErrorCall.QUEUE_INPUT
             decoder.queueInputBuffer(index, accessUnit.size, pts, flags)
+            outstanding = false
             if (!ownsInput(decoder, source)) return false
-            lastDecoderAcceptedAt = inputElapsedMs()
+            if (configuration) return true
+            val now = inputElapsedMs()
+            lastDecoderAcceptedAt = now
+            if (surface?.isValid == true) recovery.submitted(now, keyframe)
             cadence.note(LivePipelineCadence.Stage.SUBMIT)
             framesEnqueued.incrementAndGet()
             true
         } catch (e: Exception) {
             if (!ownsInput(decoder, source)) return false
             noteError(DecoderErrorOrigin.QUEUE, call, e, inputIsIrap = keyframe)
+            if (outstanding) return false
             // Callers hold the codec lock. Only the captured codec may recover or retry.
             val action = decoder.failure(e)?.let {
                 onCodecFailureLocked(it.errorCode, it.isTransient, it.isRecoverable)
             } ?: CodecFailureAction.REPORT
             action == CodecFailureAction.RETRY && !retried && ownsInput(decoder, source)
-                && queue(accessUnit, keyframe, retried = true)
+                && queue(accessUnit, keyframe, configuration, retried = true)
+        } finally {
+            // An input index cannot be cancelled. A failed queue has indeterminate ownership.
+            // Retire that component even if the source epoch changed during a native call.
+            if (outstanding && inputCodec === decoder) retireInputLocked()
         }
     }
 
@@ -767,7 +830,9 @@ class HevcDecoder(
 
     private fun noteNativeOutput() {
         hasSeenNativeOutput = true
-        lastDecoderOutputAt = SystemClock.elapsedRealtime()
+        val now = SystemClock.elapsedRealtime()
+        lastDecoderOutputAt = now
+        recovery.output()
     }
 
     private fun noteOutputError(

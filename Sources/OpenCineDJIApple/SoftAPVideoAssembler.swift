@@ -46,6 +46,16 @@ final class SoftAPVideoAssembler: Sendable {
         var droppedPending = 0
     }
 
+    private struct Pending: Sendable {
+        let bytes: [UInt8]
+        let randomAccess: Bool
+        let configuration: [UInt8]?
+
+        static func sets(_ bytes: [UInt8]) -> Self {
+            Pending(bytes: bytes, randomAccess: false, configuration: bytes)
+        }
+    }
+
     private struct State: Sendable {
         var depacketizer = HevcDepacketizer()
         var codec: LiveVideoCodec?
@@ -55,7 +65,7 @@ final class SoftAPVideoAssembler: Sendable {
         var lastAU: Date?
         var loggedFirst = false
         var receivedSequence: UInt16?
-        var pending: [[UInt8]] = []
+        var pending: [Pending] = []
         var awaitingRandomAccess = false
         var discontinuity = false
         var incompleteSeen = 0
@@ -116,33 +126,41 @@ final class SoftAPVideoAssembler: Sendable {
     {
         var droppedPending = 0
         state.accessUnitTiming.note(at: now)
-        if state.codec == nil { state.codec = LiveVideo.detect(annexB: au) }
+        let facts = LiveVideo.classify(au, streamCodec: state.codec)
+        if let detected = facts.detectedCodec { state.codec = detected }
         state.accessUnits += 1
         state.lastAU = Date()
-        let codec = state.codec ?? .hevc
-        let randomAccess = hasRandomAccess(au, codec: codec)
-        if randomAccess { state.awaitingRandomAccess = false }
-        if !state.awaitingRandomAccess
-            || LiveVideo.accessUnitCarriesKeyframe(au, codec: codec)
-        {
-            state.pending.append(au)
+        if facts.randomAccess { state.awaitingRandomAccess = false }
+        // Preserve the wire framing of a pure configuration. Strip dependent VCL only
+        // when a mixed unit has to survive a discontinuity as configuration alone.
+        let configuration = facts.parameterSets.map { facts.hasPicture ? $0 : au }
+        if !state.awaitingRandomAccess {
+            state.pending.append(Pending(
+                bytes: au, randomAccess: facts.randomAccess, configuration: configuration))
+        } else if let configuration {
+            state.pending.append(.sets(configuration))
         } else {
             droppedPending += 1
         }
         if state.pendingSince == nil { state.pendingSince = now }
         if state.pending.count > pendingLimit {
-            // Keep a complete independently decodable suffix. Removing
-            // arbitrary P-frames leaves their dependants undecodable.
-            let lastIRAP = state.pending.lastIndex { hasRandomAccess($0, codec: codec) }
-            if let lastIRAP, state.pending.count - lastIRAP <= pendingLimit {
-                droppedPending += lastIRAP
+            // A standalone IRAP still needs its configuration. Drop earlier dependants.
+            let lastIRAP = state.pending.lastIndex { $0.randomAccess }
+            var prefix: [UInt8]?
+            if let lastIRAP, state.pending[lastIRAP].configuration == nil {
+                prefix = state.pending[..<lastIRAP].last { $0.configuration != nil }?.configuration
+            }
+            if let lastIRAP, state.pending.count - lastIRAP + (prefix == nil ? 0 : 1) <= pendingLimit {
+                droppedPending += lastIRAP - (prefix == nil ? 0 : 1)
                 state.pending.removeFirst(lastIRAP)
+                if let prefix { state.pending.insert(.sets(prefix), at: 0) }
             } else {
-                let retained = state.pending.last {
-                    LiveVideo.accessUnitCarriesKeyframe($0, codec: codec)
-                }
+                let retained = state.pending.last { $0.randomAccess || $0.configuration != nil }
                 droppedPending += state.pending.count - (retained == nil ? 0 : 1)
-                state.pending = retained.map { [$0] } ?? []
+                state.pending = retained.map { unit in
+                    if !unit.randomAccess, let sets = unit.configuration { return [.sets(sets)] }
+                    return [unit]
+                } ?? []
                 state.awaitingRandomAccess = true
             }
             state.discontinuity = true
@@ -152,12 +170,6 @@ final class SoftAPVideoAssembler: Sendable {
         guard !state.hopScheduled else { return (false, droppedPending) }
         state.hopScheduled = true
         return (true, droppedPending)
-    }
-
-    private static func hasRandomAccess(_ au: [UInt8], codec: LiveVideoCodec) -> Bool {
-        Hevc.nalHeaders(au).contains { byte in
-            codec == .avc ? Avc.nalType(byte) == Avc.idr : Hevc.isIRAP(Hevc.nalType(byte))
-        }
     }
 
     func takePending() -> [[UInt8]] { takeDelivery().accessUnits }
@@ -170,7 +182,7 @@ final class SoftAPVideoAssembler: Sendable {
                     ProcessInfo.processInfo.systemUptime - pendingSince)
             }
             state.pendingSince = nil
-            let aus = state.pending
+            let aus = state.pending.map(\.bytes)
             let discontinuity = state.discontinuity
             state.discontinuity = false
             state.pending.removeAll(keepingCapacity: true)
@@ -215,7 +227,7 @@ final class SoftAPVideoAssembler: Sendable {
     var incidentQueue: DjiAppleQueueObservation {
         lock.withLock { state in
             DjiAppleQueueObservation(
-                bytes: state.pending.reduce(0) { $0 + $1.count }, count: state.pending.count,
+                bytes: state.pending.reduce(0) { $0 + $1.bytes.count }, count: state.pending.count,
                 ageMilliseconds: state.pendingSince.map {
                     max(0, ProcessInfo.processInfo.systemUptime - $0) * 1_000
                 },

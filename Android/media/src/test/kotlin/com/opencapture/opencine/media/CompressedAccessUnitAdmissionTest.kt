@@ -79,11 +79,14 @@ class CompressedAccessUnitAdmissionTest {
     @Test
     fun pocketParameterSetsSurviveOverload() {
         val q = CompressedAccessUnitAdmission()
-        q.offer(hevcParams)
-        repeat(11) { q.offer(trail(it + 1)) }
-        val pending = q.takeDelivery().accessUnits
-        assertTrue(pending.size <= CompressedAccessUnitAdmission.MAX_PENDING)
-        assertTrue(pending.any { it.contentEquals(hevcParams) })
+        for (parameters in listOf(hevcParams, hevcParams.copyOfRange(1, hevcParams.size))) {
+            q.offer(parameters)
+            repeat(11) { q.offer(trail(it + 1)) }
+            val pending = q.takeDelivery().accessUnits
+            assertTrue(pending.size <= CompressedAccessUnitAdmission.MAX_PENDING)
+            assertTrue(pending.any { it.contentEquals(parameters) })
+            q.reset(0)
+        }
     }
 
     @Test
@@ -157,4 +160,40 @@ class CompressedAccessUnitAdmissionTest {
         assertTrue(recovered.accessUnits.single().contentEquals(avcKey))
     }
 
+    @Test fun trimmingKeepsConfigurationSeparateFromTheNewestIdr() {
+        val q = CompressedAccessUnitAdmission(maxPending = 3)
+        val sets = start + byteArrayOf(0x67, 1) + start + byteArrayOf(0x68, 1)
+        val idr = start + byteArrayOf(0x65, 1)
+        q.offer(sets + pSlice(1))
+        q.offer(pSlice(2))
+        q.offer(idr)
+        q.offer(pSlice(3))
+        val kept = q.takeDelivery().accessUnits
+        assertTrue(kept[0].contentEquals(sets))
+        assertFalse(CompressedAccessUnitAdmission.carriesKeyframe(kept[0]))
+        assertTrue(kept[1].contentEquals(idr))
+        assertTrue(kept[2].contentEquals(pSlice(3)))
+    }
+
+    @Test fun onlyPicturesOfTheLatchedCodecCanReopenAdmission() {
+        val q = CompressedAccessUnitAdmission()
+        q.offer(avcKey)
+        q.noteIncompleteLoss()
+        q.offer(start + byteArrayOf(0x21, 1))
+        q.offer(pSlice(1))
+        q.offer(start + byteArrayOf(0x67, 1) + pSlice(1))
+        val gated = q.takeDelivery()
+        assertTrue(gated.awaitingRandomAccess)
+        assertTrue(gated.accessUnits.single().contentEquals(start + byteArrayOf(0x67, 1)))
+        q.offer(start + byteArrayOf(0x65, 1))
+        assertFalse(q.takeDelivery().awaitingRandomAccess)
+
+        q.reset(1)
+        q.offer(hevcParams, 1)
+        q.noteIncompleteLoss(1)
+        q.offer(start + byteArrayOf(0x0a, 1), 1) // HEVC type 5 is not an AVC IDR.
+        assertTrue(q.takeDelivery(1).awaitingRandomAccess)
+        q.offer(start + byteArrayOf(0x20, 1), 1)
+        assertFalse(q.takeDelivery(1).awaitingRandomAccess)
+    }
 }

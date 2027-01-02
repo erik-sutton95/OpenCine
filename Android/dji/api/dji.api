@@ -190,7 +190,12 @@ public abstract interface class com/opencapture/opencine/dji/CameraNetworkPath {
 	public abstract fun bindSocket (Ljava/net/DatagramSocket;)V
 	public abstract fun bindSocket (Ljava/net/Socket;)V
 	public abstract fun cameraLocalIPv4 ()Ljava/lang/String;
+	public fun getNetworkGeneration ()Ljava/lang/Long;
 	public abstract fun isProcessBound ()Z
+}
+
+public final class com/opencapture/opencine/dji/CameraNetworkPath$DefaultImpls {
+	public static fun getNetworkGeneration (Lcom/opencapture/opencine/dji/CameraNetworkPath;)Ljava/lang/Long;
 }
 
 public final class com/opencapture/opencine/dji/CameraNetworkPathKt {
@@ -443,6 +448,7 @@ public final class com/opencapture/opencine/dji/DatalinkDriver {
 	public final fun close (Z)V
 	public static synthetic fun close$default (Lcom/opencapture/opencine/dji/DatalinkDriver;ZILjava/lang/Object;)V
 	public final fun completeRegistration ()V
+	public final fun dispatchLiveView (ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun exitPlayback ()V
 	public final fun getAdmissionAwaitingRandomAccess ()Z
 	public final fun getAdmissionDrops ()I
@@ -1314,6 +1320,11 @@ public final class com/opencapture/opencine/dji/LiveSessionVideoHistory {
 	public final fun hadVideo (ILjava/lang/Long;)Z
 	public final fun noteVideoPacket ()V
 	public final fun reset ()V
+}
+
+public final class com/opencapture/opencine/dji/LiveViewDispatch {
+	public final fun getSentAt ()J
+	public final fun isCurrent ()Z
 }
 
 public final class com/opencapture/opencine/dji/LiveViewEnablePolicy {
@@ -2346,6 +2357,7 @@ public final class com/opencapture/opencine/dji/ReportedWhiteBalance {
 public final class com/opencapture/opencine/dji/SharedWiFi : com/opencapture/opencine/platform/SharedWiFiPath, com/opencapture/opencine/dji/CameraNetworkPath {
 	public static final field Companion Lcom/opencapture/opencine/dji/SharedWiFi$Companion;
 	public fun <init> (Landroid/content/Context;)V
+	public fun getNetworkGeneration ()Ljava/lang/Long;
 }
 
 public final class com/opencapture/opencine/dji/SharedWiFi$Companion {

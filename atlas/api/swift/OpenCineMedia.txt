@@ -720,6 +720,10 @@ let LegacyTrafficLightsChannelReading.level: Swift.Double
 let LegacyTrafficLightsReading.blue: LegacyTrafficLightsChannelReading
 let LegacyTrafficLightsReading.green: LegacyTrafficLightsChannelReading
 let LegacyTrafficLightsReading.red: LegacyTrafficLightsChannelReading
+let LiveVideo.Facts.detectedCodec: LiveVideoCodec?
+let LiveVideo.Facts.hasPicture: Swift.Bool
+let LiveVideo.Facts.parameterSets: [Swift.UInt8]?
+let LiveVideo.Facts.randomAccess: Swift.Bool
 let MediaAsset.capturedAt: Foundation.Date?
 let MediaAsset.colorLabel: Swift.String?
 let MediaAsset.deletable: Swift.Bool?
@@ -1001,6 +1005,7 @@ static func LiveFrameTap.maxRGB(_: [Swift.UInt8]) -> Swift.UInt8
 static func LiveFrameTap.minRGB(_: [Swift.UInt8]) -> Swift.UInt8
 static func LiveVideo.accessUnitCarriesKeyframe(_: [Swift.UInt8]) -> Swift.Bool
 static func LiveVideo.accessUnitCarriesKeyframe(_: [Swift.UInt8], codec: LiveVideoCodec) -> Swift.Bool
+static func LiveVideo.classify(_: [Swift.UInt8], streamCodec: LiveVideoCodec?) -> LiveVideo.Facts
 static func LiveVideo.codec(ofNAL: Swift.UInt8) -> LiveVideoCodec?
 static func LiveVideo.detect(annexB: [Swift.UInt8]) -> LiveVideoCodec?
 static func LiveVideo.detect(headers: [Swift.UInt8]) -> LiveVideoCodec?
@@ -1363,6 +1368,7 @@ struct LegacyTrafficLightsChannelReading: Equatable, Sendable
 struct LegacyTrafficLightsReading: Equatable, Sendable
 struct LinkSignalBars: Sendable
 struct LiveFalseColorBand: Equatable, Sendable
+struct LiveVideo.Facts: Sendable
 struct MediaAsset: Decodable, Encodable, Equatable, Sendable
 struct MediaAssetID: Decodable, Encodable, Equatable, Hashable, RawRepresentable, Sendable
 struct MediaBrowseBinding: Equatable, Sendable

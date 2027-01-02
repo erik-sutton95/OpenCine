@@ -83,15 +83,17 @@ class NativeVulkanFeedSession(
     private var scopeAttached = false
     private var scopeReleased = false
     @Volatile private var handle = 0L
-    private var pendingAttach: Triple<Surface, Int, Int>? = null
+    private class Window(val generation: Long, val surface: Surface, val width: Int, val height: Int)
+    @Volatile private var pendingAttach: Window? = null
     private val presentGate = VulkanPresentGate()
+    private var lastAttachGeneration = 0L // Image thread, including renderer initialization.
     private val slots = FloatArray(GpuLiveLayout.SLOT_STRIDE * 4)
     private val plates = AtomicReference(FloatArray(0))
     private val histo = IntArray(1024)
     private var reader: ImageReader? = null
     private val readerLifetime = NativeRenderLifetime()
     @Volatile private var readerGeneration = 0L
-    private var held: Image? = null
+    private val images = VulkanCameraImages<Image>()
     /** Frames presented from the current [reader]; drives the configured import guard. */
     @Volatile private var readerFrames = 0
     private val started = AtomicBoolean(false)
@@ -110,7 +112,6 @@ class NativeVulkanFeedSession(
     private var cleanArmed = false
     private var lastSampleNs = 0L
     private var lastScopeWorkNs = 0L
-    private var attachedSurface: Surface? = null
     val windowReady: Boolean
         get() = presentGate.windowReady
 
@@ -163,31 +164,24 @@ class NativeVulkanFeedSession(
         }
         setScopeAttached(true)
         preview.sourceChanged(scopeLifetime.ownedSource)
-        pendingAttach = Triple(surface, width, height)
-        if (handle == 0L) {
-            ensureReader()
-            return
-        }
-        if (Looper.myLooper() == imageHandler.looper) {
-            flushAttach()
-        } else {
-            imageHandler.post { flushAttach() }
-        }
+        val ticket = presentGate.requestWindow() ?: return
+        val window = Window(ticket, surface, width, height)
+        pendingAttach = window
+        if (handle != 0L) imageHandler.post { flushAttach(window) }
     }
 
-    private fun flushAttach() {
-        val pending = pendingAttach ?: return
+    private fun flushAttach(window: Window? = pendingAttach) {
+        val pending = window ?: return
         val native = handle
-        if (native == 0L || presentGate.isReleased) return
-        val (surface, width, height) = pending
-        if (presentGate.windowReady && attachedSurface === surface) {
-            OpcVulkan.nativeResize(native, width, height)
-            redrawLast()
-            presentHeld(native)
-            return
-        }
+        if (native == 0L || lastAttachGeneration == pending.generation || !presentGate.current(pending.generation)) return
+        lastAttachGeneration = pending.generation
+        val width = pending.width
+        val height = pending.height
         ensureReader()
-        val ok = OpcVulkan.nativeAttachWindow(native, surface, width, height)
+        // The native attach path also rebuilds a resized swapchain and reports failures.
+        val ok = presentGate.attach(pending.generation) {
+            pending.surface.isValid && OpcVulkan.nativeAttachWindow(native, pending.surface, width, height)
+        } ?: return
         if (!ok) {
             Log.w(logTag, "swapchain attach failed ${width}x${height}")
             journal(
@@ -195,18 +189,17 @@ class NativeVulkanFeedSession(
                 "surface",
                 "feed: swapchain attach failed ${width}x${height}",
             )
-            if (VulkanWindowAttach.shouldFallbackToGlesOnAttachFailure()) main.post { if (!presentGate.isReleased) onFailed() }
+            if (VulkanWindowAttach.shouldFallbackToGlesOnAttachFailure()) main.post {
+                if (presentGate.current(pending.generation)) onFailed()
+            }
             return
         }
-        attachedSurface = surface
-        presentGate.attach()
         journal(
             "info",
             "surface",
             "feed: swapchain attach ok ${width}x${height}",
         )
-        presentHeld(native)
-        redrawLast()
+        if (images.hasPending) presentHeld(native) else redrawLast()
     }
 
     /**
@@ -229,9 +222,12 @@ class NativeVulkanFeedSession(
     }
 
     fun resize(width: Int, height: Int) {
-        val native = handle
-        if (native == 0L || presentGate.isReleased || !presentGate.windowReady) return
-        OpcVulkan.nativeResize(native, width, height)
+        val window = pendingAttach ?: return
+        if (!VulkanWindowAttach.shouldCreateSwapchain(width, height)) return
+        val ticket = presentGate.requestWindow(replacing = window.generation) ?: return
+        val resized = Window(ticket, window.surface, width, height)
+        pendingAttach = resized
+        if (handle != 0L) imageHandler.post { flushAttach(resized) }
     }
 
     /** Recreate the decoder AHB when the coded source raster changes. */
@@ -251,8 +247,12 @@ class NativeVulkanFeedSession(
         sourceH = h
         imageHandler.post {
             if (presentGate.isReleased) return@post
-            held?.close()
-            held = null
+            val native = handle
+            if (!images.retire { native != 0L && OpcVulkan.nativeRetireCameraBuffer(native) }) {
+                // Keep the entire reader alive until renderer teardown proves completion.
+                main.post { if (!presentGate.isReleased) onFailed() }
+                return@post
+            }
             reader?.close()
             reader = null
             ensureReader()
@@ -460,15 +460,14 @@ class NativeVulkanFeedSession(
 
     /** Must run from `surfaceDestroyed` before that callback returns. */
     fun detachWindow() {
+        presentGate.detachWindow(invalidate = { pendingAttach = null }) {
+            val native = handle
+            if (native != 0L) OpcVulkan.nativeDetachWindow(native)
+        }
         preview.sourceChanged(scopeLifetime.ownedSource)
         setScopeAttached(false)
         scopeFrames.invalidate()
         backdrop?.invalidate(this)
-        pendingAttach = null
-        presentGate.detach()
-        attachedSurface = null
-        val native = handle
-        if (native != 0L) OpcVulkan.nativeDetachWindow(native)
         journal("info", "surface", "feed: swapchain detach")
     }
 
@@ -485,20 +484,24 @@ class NativeVulkanFeedSession(
         imageHandler.removeCallbacksAndMessages(null)
         gpuThread.quitSafely()
         imageThread.quitSafely()
-        try {
-            gpuThread.join()
-            imageThread.join()
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
+        var interrupted = false
+        for (worker in listOf(gpuThread, imageThread)) {
+            while (worker.isAlive) {
+                try {
+                    worker.join()
+                } catch (_: InterruptedException) {
+                    interrupted = true
+                }
+            }
         }
         sampleExecutor.shutdown()
-        held?.close()
-        held = null
-        reader?.close()
-        reader = null
         val native = handle
         handle = 0L
         if (native != 0L) OpcVulkan.nativeDestroy(native)
+        images.retire { true } // nativeDestroy drained the device, including any redraw.
+        reader?.close()
+        reader = null
+        if (interrupted) Thread.currentThread().interrupt()
     }
 
     @Synchronized
@@ -525,14 +528,15 @@ class NativeVulkanFeedSession(
                     return@setOnImageAvailableListener
                 }
                 val native = handle
-                if (native == 0L || !presentGate.beginSubmit()) {
-                    holdImage(image)
+                val window = if (native != 0L) presentGate.beginWindowSubmit() else null
+                if (window == null) {
+                    images.hold(image)
                     return@setOnImageAvailableListener
                 }
                 try {
                     val sourceEpoch = scopeFrames.beginLatch()
                     scopeFrames.didLatch(sourceEpoch)
-                    presentImage(native, image, sourceEpoch)
+                    presentImage(native, image, window, sourceEpoch)
                 } finally {
                     presentGate.endSubmit()
                 }
@@ -543,27 +547,27 @@ class NativeVulkanFeedSession(
         Log.i(logTag, "decoder ImageReader ${sourceW}x$sourceH")
     }
 
-    private fun holdImage(image: Image) {
-        held?.close()
-        held = image
-    }
-
     private fun presentHeld(native: Long) {
-        val image = held ?: return
-        held = null
-        if (!presentGate.beginSubmit()) {
-            holdImage(image)
+        val image = images.takePending() ?: return
+        val window = presentGate.beginWindowSubmit()
+        if (window == null) {
+            images.hold(image)
             return
         }
         try {
-            presentImage(native, image)
+            presentImage(native, image, window)
         } finally {
             presentGate.endSubmit()
         }
     }
 
-    private fun presentImage(native: Long, image: Image, sourceEpoch: Long? = null) {
+    private fun presentImage(native: Long, image: Image, window: Long, sourceEpoch: Long? = null) {
         val readerTicket = readerGeneration
+        fun fallback() {
+            main.post {
+                if (readerLifetime.isCurrent(readerTicket) && presentGate.current(window)) onFailed()
+            }
+        }
         if (!readerLifetime.isCurrent(readerTicket)) {
             image.close()
             return
@@ -571,7 +575,7 @@ class NativeVulkanFeedSession(
         val hb = image.hardwareBuffer
         if (hb == null) {
             image.close()
-            main.post { if (readerLifetime.isCurrent(readerTicket) && !presentGate.isReleased) onFailed() }
+            fallback()
             return
         }
         val currentPlan = lastPlan ?: FeedEffectsRenderPlan.IDENTITY
@@ -619,14 +623,16 @@ class NativeVulkanFeedSession(
             cleanArmed = readClean
         }
         if (readerFrames == 0) beforeFirstImport()
-        val ok = OpcVulkan.nativeSubmit(native, hb)
-        hb.close()
-        held?.close()
-        held = image
+        val result = try {
+            OpcVulkan.nativeSubmitCameraBuffer(native, hb)
+        } finally {
+            hb.close()
+        }
+        val ok = images.submitted(image, result)
         if (!ok) {
             if (takeTap) { sampleBusy.set(false); preview.cancel(previewTicket); backdrop?.cancel(backdropTicket) }
             if (takeFace) faceWanted.set(true)
-            if (presentGate.shouldFallbackOnSubmitFailure()) main.post { if (readerLifetime.isCurrent(readerTicket) && !presentGate.isReleased) onFailed() }
+            fallback()
             return
         }
         framesPresented.incrementAndGet()

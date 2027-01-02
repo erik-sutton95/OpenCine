@@ -688,10 +688,7 @@
         /// Failure before a Swift-owned reader exists: invoke the callback on
         /// the JVM-owned caller thread and only release the global reference.
         func endOnCallerThread(_ message: String?) {
-            let value = message.flatMap { javaString(env, $0) }
-            var args = [jvalue(l: value)]
-            fns.CallVoidMethodA!(env, global, onEnded, &args)
-            if let value { fns.DeleteLocalRef!(env, value) }
+            checkedJavaMessage(env, global, onEnded, message)
             fns.DeleteGlobalRef!(env, global)
         }
 
@@ -721,14 +718,15 @@
         else { return }
         let fns = table(env)
         let parameters = event.parameters.map(Int64.init)
-        guard let parameterArray = javaLongArray(env, parameters) else { return }
+        let allocated = javaLongArray(env, parameters)
+        defer { if let allocated { fns.DeleteLocalRef!(env, allocated) } }
+        guard !clearPendingJavaException(env), let parameterArray = allocated else { return }
         var args = [
             jvalue(i: jint(event.rawEventCode)),
             jvalue(j: Int64(event.transactionID)),
             jvalue(l: parameterArray),
         ]
-        fns.CallVoidMethodA!(env, handle.listener, handle.onEvent, &args)
-        fns.DeleteLocalRef!(env, parameterArray)
+        checkedJavaVoid(env, handle.listener, handle.onEvent, &args)
     }
 
     /// Terminal event-reader callback: it releases the listener global
@@ -745,10 +743,7 @@
             let env = envOut
         else { return }
         let fns = table(env)
-        let value = message.flatMap { javaString(env, $0) }
-        var args = [jvalue(l: value)]
-        fns.CallVoidMethodA!(env, handle.listener, handle.onEnded, &args)
-        if let value { fns.DeleteLocalRef!(env, value) }
+        checkedJavaMessage(env, handle.listener, handle.onEnded, message)
         fns.DeleteGlobalRef!(env, handle.listener)
         _ = invoke.DetachCurrentThread!(handle.vm)
     }
@@ -1262,7 +1257,7 @@
         /// release the listener without ever detaching this thread.
         func endOnCallerThread() {
             var noArguments = jvalue()
-            fns.CallVoidMethodA!(env, global, onEnded, &noArguments)
+            checkedJavaVoid(env, global, onEnded, &noArguments)
             fns.DeleteGlobalRef!(env, global)
         }
 
@@ -1348,17 +1343,6 @@
     /// Delivers one JPEG frame to the Kotlin listener from the pump thread.
     /// Attaches the thread on every call (idempotent and cheap when already
     /// attached); the matching single detach happens in `finishLiveFrameStream`.
-    /// Clears any pending Java exception so the NEXT JNI call on this thread is legal. A failed
-    /// allocation (OOM) or a throwing Kotlin callback leaves the exception pending, and ART
-    /// aborts the whole process on the following JNI call ("JNI DETECTED ERROR IN APPLICATION")
-    ///; at 60 frames/second that turns one dropped frame into a crash.
-    private func clearPendingJavaException(_ env: UnsafeMutablePointer<JNIEnv?>) {
-        let fns = table(env)
-        if fns.ExceptionCheck!(env) != 0 {
-            fns.ExceptionClear!(env)
-        }
-    }
-
     private func pushLiveFrame(
         _ handle: LiveFrameListenerHandle, jpeg: Data, timestampNanos: Int64,
         isRecording reportedRecording: Bool?, audio: LiveAudioMeterWire, focus: LiveViewFocusWire,
@@ -1379,16 +1363,14 @@
         let fns = table(env)
         if let onLevelValidity = handle.onLevelValidity {
             var validity = [jvalue(z: level.hasPitch ? 1 : 0), jvalue(z: level.hasYaw ? 1 : 0)]
-            fns.CallVoidMethodA!(env, handle.listener, onLevelValidity, &validity)
-            clearPendingJavaException(env)
+            checkedJavaVoid(env, handle.listener, onLevelValidity, &validity)
         }
         if let onHeaderValidity = handle.onHeaderValidity {
             var validity = [
                 jvalue(z: reportedRecording != nil ? 1 : 0),
                 jvalue(z: reportedTimecode != nil ? 1 : 0),
             ]
-            fns.CallVoidMethodA!(env, handle.listener, onHeaderValidity, &validity)
-            clearPendingJavaException(env)
+            checkedJavaVoid(env, handle.listener, onHeaderValidity, &validity)
         }
         if let onRecordRemaining = handle.onRecordRemaining {
             let milliseconds = remainingRecordTime.map { duration -> Int64 in
@@ -1396,19 +1378,9 @@
                 return parts.seconds * 1_000 + parts.attoseconds / 1_000_000_000_000_000
             }
             var remaining = [jvalue(j: jlong(milliseconds ?? -1))]
-            fns.CallVoidMethodA!(env, handle.listener, onRecordRemaining, &remaining)
-            clearPendingJavaException(env)
+            checkedJavaVoid(env, handle.listener, onRecordRemaining, &remaining)
         }
-        guard let array = fns.NewByteArray!(env, jsize(jpeg.count)) else {
-            clearPendingJavaException(env)
-            return
-        }
-        jpeg.withUnsafeBytes { rawBuffer in
-            guard let base = rawBuffer.baseAddress else { return }
-            fns.SetByteArrayRegion!(
-                env, array, 0, jsize(jpeg.count),
-                base.assumingMemoryBound(to: jbyte.self))
-        }
+        guard let array = jpeg.withUnsafeBytes({ checkedJavaBytes(env, $0) }) else { return }
         // JNI receives this buffer as `inout`, so it must remain mutable even
         // though the metadata path only copies it into a larger argument list.
         var legacyArgs = [
@@ -1419,8 +1391,9 @@
             jvalue(z: audio.hasLevels ? 1 : 0),
         ]
         guard case .legacy = handle.callback else {
-            guard let boxes = javaIntArray(env, focus.boxes) else {
-                clearPendingJavaException(env)
+            let allocated = javaIntArray(env, focus.boxes)
+            guard !clearPendingJavaException(env), let boxes = allocated else {
+                if let allocated { fns.DeleteLocalRef!(env, allocated) }
                 fns.DeleteLocalRef!(env, array)
                 return
             }
@@ -1446,21 +1419,19 @@
                 break
             case .metadata:
                 var arguments = metadataArgs
-                fns.CallVoidMethodA!(env, handle.listener, handle.onFrame, &arguments)
+                checkedJavaVoid(env, handle.listener, handle.onFrame, &arguments)
             case .fullMetadata:
                 var arguments = metadataArgs + timecodeArgs
-                fns.CallVoidMethodA!(env, handle.listener, handle.onFrame, &arguments)
+                checkedJavaVoid(env, handle.listener, handle.onFrame, &arguments)
             case .rotation:
                 var arguments = metadataArgs + timecodeArgs + [jvalue(i: rotation)]
-                fns.CallVoidMethodA!(env, handle.listener, handle.onFrame, &arguments)
+                checkedJavaVoid(env, handle.listener, handle.onFrame, &arguments)
             }
-            clearPendingJavaException(env)
             fns.DeleteLocalRef!(env, boxes)
             fns.DeleteLocalRef!(env, array)
             return
         }
-        fns.CallVoidMethodA!(env, handle.listener, handle.onFrame, &legacyArgs)
-        clearPendingJavaException(env)
+        checkedJavaVoid(env, handle.listener, handle.onFrame, &legacyArgs)
         fns.DeleteLocalRef!(env, array)
     }
 
@@ -1475,7 +1446,7 @@
         else { return }
         let fns = table(env)
         var noArguments = jvalue()
-        fns.CallVoidMethodA!(env, handle.listener, handle.onEnded, &noArguments)
+        checkedJavaVoid(env, handle.listener, handle.onEnded, &noArguments)
         fns.DeleteGlobalRef!(env, handle.listener)
         _ = invoke.DetachCurrentThread!(handle.vm)
     }
@@ -1771,10 +1742,7 @@
             onCompleted: onCompleted, onStopped: onStopped, onFailed: onFailed)
 
         func failOnCallerThread(_ message: String) {
-            let value = javaString(env, message)
-            var args = [jvalue(l: value)]
-            fns.CallVoidMethodA!(env, global, onFailed, &args)
-            if let value { fns.DeleteLocalRef!(env, value) }
+            checkedJavaMessage(env, global, onFailed, message)
             fns.DeleteGlobalRef!(env, global)
         }
 
@@ -1788,7 +1756,7 @@
         }
 
         do {
-            try session.startMediaTransfer(
+            try session.startCheckedMediaTransfer(
                 handle: UInt32(bitPattern: handle),
                 reportedSize: UInt64(reportedSize),
                 resumeOffset: UInt64(resumeOffset),
@@ -1831,28 +1799,19 @@
 
     private func pushMediaStarted(
         _ handle: MediaTransferListenerHandle, totalBytes: UInt64
-    ) {
-        guard let env = mediaTransferEnvironment(handle) else { return }
-        var args = [jvalue(j: Int64(bitPattern: totalBytes))]
-        table(env).CallVoidMethodA!(env, handle.listener, handle.onStarted, &args)
+    ) -> Bool {
+        guard let env = mediaTransferEnvironment(handle) else { return false }
+        var argument = jvalue(j: Int64(bitPattern: totalBytes))
+        return checkedJavaVoid(env, handle.listener, handle.onStarted, &argument)
     }
 
     private func pushMediaChunk(
         _ handle: MediaTransferListenerHandle, offset: UInt64, data: Data
     ) -> Bool {
         guard let env = mediaTransferEnvironment(handle) else { return false }
-        let fns = table(env)
-        guard let array = fns.NewByteArray!(env, jsize(data.count)) else { return false }
-        data.withUnsafeBytes { raw in
-            guard let base = raw.baseAddress else { return }
-            fns.SetByteArrayRegion!(
-                env, array, 0, jsize(data.count),
-                base.assumingMemoryBound(to: jbyte.self))
+        return data.withUnsafeBytes {
+            checkedJavaChunk(env, handle.listener, handle.onChunk, offset: offset, bytes: $0)
         }
-        var args = [jvalue(j: Int64(bitPattern: offset)), jvalue(l: array)]
-        let accepted = fns.CallBooleanMethodA!(env, handle.listener, handle.onChunk, &args)
-        fns.DeleteLocalRef!(env, array)
-        return accepted != 0
     }
 
     private func finishMediaTransfer(
@@ -1861,7 +1820,7 @@
         guard let env = mediaTransferEnvironment(handle) else { return }
         let fns = table(env)
         var args = [jvalue(j: Int64(bitPattern: value))]
-        fns.CallVoidMethodA!(env, handle.listener, method, &args)
+        checkedJavaVoid(env, handle.listener, method, &args)
         fns.DeleteGlobalRef!(env, handle.listener)
         // SAFETY: this terminal callback runs on the Swift-owned pump thread.
         _ = handle.vm.pointee!.pointee.DetachCurrentThread!(handle.vm)
@@ -1872,10 +1831,7 @@
     ) {
         guard let env = mediaTransferEnvironment(handle) else { return }
         let fns = table(env)
-        let value = javaString(env, message)
-        var args = [jvalue(l: value)]
-        fns.CallVoidMethodA!(env, handle.listener, handle.onFailed, &args)
-        if let value { fns.DeleteLocalRef!(env, value) }
+        checkedJavaMessage(env, handle.listener, handle.onFailed, message)
         fns.DeleteGlobalRef!(env, handle.listener)
         // SAFETY: this terminal callback runs on the Swift-owned pump thread.
         _ = handle.vm.pointee!.pointee.DetachCurrentThread!(handle.vm)

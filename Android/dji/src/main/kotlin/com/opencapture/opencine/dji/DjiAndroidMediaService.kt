@@ -39,7 +39,9 @@ data class DjiAndroidMediaReturnAuthority(
     val writeExit: () -> Unit,
     val enableLiveView: () -> Boolean,
     val completed: (MediaLiveResumeRunner.Result) -> Unit,
-)
+) {
+    internal var dispatchEnable: suspend () -> Boolean = { enableLiveView() }
+}
 data class DJIMediaCatalogRecord(val asset: MediaAssetID, val file: MediaFile)
 interface DJIMediaCatalogRecordSource {
     fun mediaCatalogRecord(asset: MediaAssetID, binding: MediaBrowseBinding): DJIMediaCatalogRecord?
@@ -343,7 +345,7 @@ class DjiAndroidMediaService(
         if (!admitted()) return null
         val task = port.claimMediaReturn(source) { authority ->
             if (!admitted() || !authority.isCurrent()) return@claimMediaReturn
-            val result = MediaLiveResumeRunner.run(
+            val result = MediaLiveResumeRunner.runAwaitingDispatch(
                 LiveViewEnablePolicy.ENDPOINT_PICTURE_GRACE_MS, timing.nowMs,
                 isCurrent = { admitted() && authority.isCurrent() },
                 inPlayback = authority.inPlayback, pictureFresh = authority.pictureFresh,
@@ -356,7 +358,7 @@ class DjiAndroidMediaService(
                             admitted() && authority.isCurrent() && exchange === active && active.acked
                         } finally { releaseExchange(active) }
                     }
-                }, enableLiveView = authority.enableLiveView, sleep = timing.sleep)
+                }, enableLiveView = authority.dispatchEnable, sleep = timing.sleep)
             if (admitted() && authority.isCurrent()) authority.completed(result)
             if (admitted()) port.setMediaWireHeld(false, source)
         } ?: return null

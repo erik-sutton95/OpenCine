@@ -1,5 +1,8 @@
 public final class com/opencapture/openpocketcine/feed/OpcVulkan {
+	public static final field CAMERA_IMPORTED I
+	public static final field CAMERA_PRESENTED I
 	public static final field INSTANCE Lcom/opencapture/openpocketcine/feed/OpcVulkan;
+	public static final field PREVIOUS_RETIRED I
 	public final fun isAvailable ()Z
 	public static final fun nativeAttachBitmapWindow (JLandroid/view/Surface;)Z
 	public static final fun nativeAttachWindow (JLandroid/view/Surface;II)Z
@@ -19,6 +22,7 @@ public final class com/opencapture/openpocketcine/feed/OpcVulkan {
 	public static final fun nativeRedraw (J)Z
 	public static final fun nativeRedrawBitmap (J)Z
 	public static final fun nativeResize (JII)V
+	public static final fun nativeRetireCameraBuffer (J)Z
 	public static final fun nativeSetBitmapPaused (JZ)Z
 	public static final fun nativeSetCube (JI[BIIF)V
 	public static final fun nativeSetFeedFlags (JFFFFFFFFFFFFFFFFFF)V
@@ -33,5 +37,6 @@ public final class com/opencapture/openpocketcine/feed/OpcVulkan {
 	public static final fun nativeSetUiScale (JF)V
 	public static final fun nativeSubmit (JLandroid/hardware/HardwareBuffer;)Z
 	public static final fun nativeSubmitBitmap (JLandroid/graphics/Bitmap;)Z
+	public static final fun nativeSubmitCameraBuffer (JLandroid/hardware/HardwareBuffer;)I
 }
 

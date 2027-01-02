@@ -71,6 +71,10 @@ class CameraApJoiner(context: Context, private val policy: CameraApJoinPolicy = 
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var joinContinuation: CancellableContinuation<Boolean>? = null
     private var boundNetwork: Network? = null
+    private var bindingGeneration = 0L
+
+    /** Unlike the reassociation wait counter this never restarts across requests. */
+    val networkGeneration: Long? get() = synchronized(lock) { boundNetwork?.let { bindingGeneration } }
     private var reassociationGrace: Runnable? = null
 
     /** The path is gone: the reassociation grace expired, or Android refused the process bind. */
@@ -162,6 +166,7 @@ class CameraApJoiner(context: Context, private val policy: CameraApJoinPolicy = 
                     availability.onAvailable(network)
                     callback = watch
                     boundNetwork = network
+                    bindingGeneration++
                 }
                 connectivity.bindProcessToNetwork(network)
                 connectivity.registerNetworkCallback(
@@ -394,6 +399,7 @@ class CameraApJoiner(context: Context, private val policy: CameraApJoinPolicy = 
                     return@runIfCurrent
                 }
                 boundNetwork = network
+                bindingGeneration++
                 cancelReassociationGraceLocked()
                 reassociated = result.reassociationGeneration != null
                 resumeNow = joinContinuation.takeIf { availability.hasEstablishedNetwork() }

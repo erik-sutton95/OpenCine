@@ -2456,21 +2456,44 @@ Java_com_opencapture_openpocketcine_feed_OpcVulkan_nativeResize(JNIEnv*, jclass,
     ANativeWindow_release(window);
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_opencapture_openpocketcine_feed_OpcVulkan_nativeSubmit(JNIEnv* env, jclass, jlong h,
-                                                               jobject buffer) {
+// Matches OpcVulkan. Import transfers ownership for redraw even when rendering fails.
+static constexpr jint kPreviousRetired = 1;
+static constexpr jint kCameraImported = 2;
+static constexpr jint kCameraPresented = 4;
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_opencapture_openpocketcine_feed_OpcVulkan_nativeSubmitCameraBuffer(
+        JNIEnv* env, jclass, jlong h, jobject buffer) {
     auto* r = fromHandle(h);
-    if (!r || !buffer) return JNI_FALSE;
+    if (!r || !buffer) return 0;
     std::lock_guard<std::mutex> g(r->lock);
-    if (!r->ready || !r->swapchain || !r->window) return JNI_FALSE;
-    // Do not release/import another camera buffer while the previous submit is
-    // in flight. A timeout preserves its resources and reports no new picture.
-    if (!waitFence(r, "camera buffer")) return JNI_FALSE;
+    if (!r->ready || !r->swapchain || !r->window) return 0;
+    if (!waitFence(r, "camera buffer")) return 0;
     AHardwareBuffer* hb = AHardwareBuffer_fromHardwareBuffer(env, buffer);
-    if (!hb) return JNI_FALSE;
-    if (!importAhb(r, hb)) return JNI_FALSE;
-    bool ok = renderFrame(r);
-    return ok ? JNI_TRUE : JNI_FALSE;
+    if (!hb || !importAhb(r, hb)) {
+        // A redraw must never target a retired decoder image.
+        failAhbImport(r, nullptr);
+        return kPreviousRetired;
+    }
+    return kPreviousRetired | kCameraImported | (renderFrame(r) ? kCameraPresented : 0);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_opencapture_openpocketcine_feed_OpcVulkan_nativeSubmit(JNIEnv* env, jclass cls, jlong h,
+                                                               jobject buffer) {
+    const jint result = Java_com_opencapture_openpocketcine_feed_OpcVulkan_nativeSubmitCameraBuffer(
+        env, cls, h, buffer);
+    return (result & kCameraPresented) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_opencapture_openpocketcine_feed_OpcVulkan_nativeRetireCameraBuffer(JNIEnv*, jclass, jlong h) {
+    auto* r = fromHandle(h);
+    if (!r) return JNI_FALSE;
+    std::lock_guard<std::mutex> g(r->lock);
+    if (!r->ready || !waitFence(r, "replace camera reader")) return JNI_FALSE;
+    destroyAhbCache(r);
+    return JNI_TRUE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

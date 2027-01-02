@@ -2297,7 +2297,7 @@ public final class PTPIPClientSession: @unchecked Sendable {
             let raw = try descriptorEnumValues(property, valueByteCount: 2)
             let modes = uniqueUInt16Modes(raw) { value in
                 let label = PTPCameraPropertyDecoders.irisFNumber(value)
-                return label == "—" ? nil : label
+                return label == "-" ? nil : label
             }
             guard raw.isEmpty || !modes.isEmpty else {
                 throw PTPIPClientSessionError.unwritablePropertyDescriptor(
@@ -4999,6 +4999,22 @@ public final class PTPIPClientSession: @unchecked Sendable {
         onStopped: @escaping @Sendable (UInt64) -> Void,
         onFailed: @escaping @Sendable (String) -> Void
     ) throws {
+        try startCheckedMediaTransfer(
+            handle: handle, reportedSize: reportedSize, resumeOffset: resumeOffset,
+            onStarted: { onStarted($0); return true }, onChunk: onChunk,
+            onCompleted: onCompleted, onStopped: onStopped, onFailed: onFailed)
+    }
+
+    func startCheckedMediaTransfer(
+        handle: UInt32,
+        reportedSize: UInt64,
+        resumeOffset: UInt64 = 0,
+        onStarted: @escaping @Sendable (UInt64) -> Bool,
+        onChunk: @escaping @Sendable (UInt64, Data) -> Bool,
+        onCompleted: @escaping @Sendable (UInt64) -> Void,
+        onStopped: @escaping @Sendable (UInt64) -> Void,
+        onFailed: @escaping @Sendable (String) -> Void
+    ) throws {
         guard isMediaModeActive else {
             throw PTPIPClientSessionError.mediaModeRequired
         }
@@ -5046,48 +5062,52 @@ public final class PTPIPClientSession: @unchecked Sendable {
         }
     }
 
+    /// Validate the read against a proposed cursor, then commit only a durable cache write.
+    static func transferChunks(
+        cursor: inout PTPObjectTransferCursor, stopped: () -> Bool,
+        read: (PTPPartialObjectRequest) throws -> Data,
+        onStarted: (UInt64) -> Bool, onChunk: (UInt64, Data) -> Bool
+    ) throws {
+        guard onStarted(cursor.totalBytes) else {
+            throw PTPIPClientSessionError.connectionFailed("The progressive media cache could not start.")
+        }
+        while !stopped(), let request = try cursor.nextRequest() {
+            let data = try read(request)
+            var next = cursor
+            try next.advance(by: UInt64(data.count))
+            guard onChunk(cursor.offset, data) else {
+                throw PTPIPClientSessionError.connectionFailed(
+                    "The progressive media cache rejected a camera chunk.")
+            }
+            cursor = next
+        }
+    }
+
     private func runMediaTransfer(
         cursor initialCursor: PTPObjectTransferCursor,
-        onStarted: (UInt64) -> Void,
+        onStarted: (UInt64) -> Bool,
         onChunk: (UInt64, Data) -> Bool,
         onCompleted: (UInt64) -> Void,
         onStopped: (UInt64) -> Void,
         onFailed: (String) -> Void
     ) {
         var cursor = initialCursor
-        onStarted(cursor.totalBytes)
-        var failure: String?
-
-        while !mediaTransferStopIsRequested(), !cursor.isComplete {
-            do {
-                guard let request = try cursor.nextRequest() else { break }
-                let result = try transactExpectingOK(
-                    request.operationCode,
-                    parameters: request.parameters,
-                    dataPhase: .dataIn)
-                let offset = cursor.offset
-                var next = cursor
-                try next.advance(by: UInt64(result.data.count))
-                guard onChunk(offset, result.data) else {
-                    throw PTPIPClientSessionError.connectionFailed(
-                        "The progressive media cache rejected a camera chunk.")
-                }
-                // The JNI upcall is synchronous: Kotlin has persisted this
-                // range before returning, so only now may the core cursor
-                // advance its durable resume point.
-                cursor = next
-            } catch {
-                failure = error.localizedDescription
-                break
+        do {
+            try Self.transferChunks(
+                cursor: &cursor, stopped: mediaTransferStopIsRequested,
+                read: { request in
+                    try transactExpectingOK(
+                        request.operationCode, parameters: request.parameters, dataPhase: .dataIn
+                    ).data
+                },
+                onStarted: onStarted, onChunk: onChunk)
+            if mediaTransferStopIsRequested() {
+                onStopped(cursor.offset)
+            } else {
+                onCompleted(cursor.totalBytes)
             }
-        }
-
-        if let failure {
-            onFailed(failure)
-        } else if mediaTransferStopIsRequested() {
-            onStopped(cursor.offset)
-        } else {
-            onCompleted(cursor.totalBytes)
+        } catch {
+            onFailed(error.localizedDescription)
         }
 
         mediaTransferCondition.lock()
