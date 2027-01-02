@@ -6,7 +6,7 @@ import OpenCineCore
 public struct DjiAppleTransportHost: Sendable {
     public var logSubsystem: String
     public var journal: @Sendable (String) -> Void
-    /// Optional raw GATT diagnostic sink; the caller chooses privacy/storage policy.
+    /// Kept for source compatibility with existing hosts. Pairing never emits raw GATT values.
     public var bluetoothGattJournal: @Sendable (String) -> Void
     public var localNetworkEvidence: @MainActor @Sendable (DjiAppleLocalNetworkEvidence, String) -> Void
     public var bluetoothDenied: String

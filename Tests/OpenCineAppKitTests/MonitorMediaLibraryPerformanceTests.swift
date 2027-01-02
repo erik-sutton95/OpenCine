@@ -51,7 +51,31 @@ enum MediaPerfCard {
     func saveFavorites(_ keys: Set<String>) {}
 }
 
-@MainActor private final class PerfCodec: MonitorMediaCatalogCodec {
+/// Stage a new file exclusively inside the fixture, without a volume-wide replacement
+/// directory. A collision must fail instead of silently overwriting another transfer.
+private final class PerfFileManager: FileManager, @unchecked Sendable {
+    override func createFile(atPath path: String, contents data: Data?,
+        attributes: [FileAttributeKey: Any]? = nil) -> Bool {
+        guard attributes == nil else { return super.createFile(atPath: path, contents: data, attributes: attributes) }
+        do {
+            try (data ?? Data()).write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
+            return true
+        } catch { return false }
+    }
+}
+
+/// Count catalog work independently of disk latency. Original and thumbnail transfers
+/// still commit real files and the background scans still read those files.
+@MainActor private final class PerfCodec: MonitorMediaCatalogCodec, MonitorMediaCatalogByteStore {
+    let namespace = "SIMULATED"
+    let generation: UInt64 = 0
+    private var checkpoint: Data?
+    func read() -> Data? { checkpoint }
+    func write(_ bytes: Data, ifCurrent: () -> Bool) throws {
+        guard ifCurrent() else { throw MonitorMediaCacheError.retired }
+        checkpoint = bytes
+    }
+
     typealias Payload = String
     var encodedRecords = 0
     var saves = 0
@@ -59,7 +83,7 @@ enum MediaPerfCard {
     func encode(_ records: [MonitorMediaRecord<String>]) throws -> Data {
         saves += 1
         encodedRecords += records.count
-        return Data("[]".utf8)
+        return Data(String(records.count).utf8)
     }
     func capture(_ asset: MediaAsset, binding: MediaBrowseBinding) -> MonitorMediaRecord<String> {
         let representation = asset.representations[0].id
@@ -159,8 +183,8 @@ enum MediaPerfCard {
         if transferChunks > 0 { browse.transfers = PerfTransfer(chunks: transferChunks) }
         service = PerfService(browse)
         let ledger = ledger
-        let cache = MonitorMediaCache(directory: .init(root: root), codec: codec,
-            eligibility: .exactSize, catalogAddress: "index.json", preservedMetadata: ["index.json"])
+        let cache = MonitorMediaCache(directory: .init(root: root, fileManager: PerfFileManager()), codec: codec,
+            eligibility: .exactSize, catalogAddress: "index.json", preservedMetadata: ["index.json"], catalogStore: codec)
         library = MonitorMediaLibraryModel(cache: cache, favorites: PerfFavorites(), service: service,
             cacheScanning: scanning, catalogBase: .freshListing, initialCatalog: .init(), initialRecords: [],
             readSnapshot: { plan in
@@ -175,16 +199,9 @@ enum MediaPerfCard {
 
     func list() async throws {
         library.begin()
-        try await waitUntil { library.records.count == MediaPerfCard.count && !library.fetching }
-    }
-
-    func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        for _ in 0..<200_000 {
-            if condition() { return }
-            await Task.yield()
-        }
-        Issue.record("condition never held")
-        throw CancellationError()
+        try await waitForMonitorState { !library.fetching && (library.note != nil || !library.records.isEmpty) }
+        try #require(library.note == nil, "SIMULATED listing failed: \(library.note ?? "")")
+        try #require(library.records.count == MediaPerfCard.count)
     }
 
     func close() {
@@ -226,7 +243,9 @@ private func report(_ name: String, _ value: String) {
     }
     private func track() {
         withObservationTracking { read() } onChange: { [weak self] in
-            Task { @MainActor in
+            // The library publishes on the main actor after committing its state. Count
+            // synchronously so the final transfer cannot leave invalidations queued.
+            MainActor.assumeIsolated {
                 guard let self else { return }
                 self.count += 1
                 self.track()
@@ -235,7 +254,7 @@ private func report(_ name: String, _ value: String) {
     }
 }
 
-@MainActor @Suite(.serialized) struct MonitorMediaLibraryPerformanceTests {
+@MainActor @Suite(.serialized, .timeLimit(.minutes(1))) struct MonitorMediaLibraryPerformanceTests {
     /// Listing a 3200-object card must cost work proportional to each page, not to the whole
     /// library on every page: cache scans cover the new rows, and the catalog checkpoint is not
     /// re-encoded 100 times.
@@ -244,7 +263,7 @@ private func report(_ name: String, _ value: String) {
         let fixture = PerfFixture()
         defer { fixture.close() }
         let elapsed = try await measure { try await fixture.list() }
-        try await fixture.waitUntil { fixture.library.entries.count == MediaPerfCard.count }
+        try await waitForMonitorState { fixture.library.entries.count == MediaPerfCard.count }
         let pages = (MediaPerfCard.count + MediaPerfCard.pageSize - 1) / MediaPerfCard.pageSize
         report("listing.ms", String(format: "%.1f", milliseconds(elapsed)))
         report("listing.scannedRecords", "\(fixture.ledger.scannedRecords) in \(fixture.ledger.scans) scans")
@@ -252,7 +271,8 @@ private func report(_ name: String, _ value: String) {
         // Each record is scanned about once (a page's own rows), not once per later page.
         #expect(fixture.ledger.scannedRecords <= MediaPerfCard.count * 2,
             "cache scans covered \(fixture.ledger.scannedRecords) records for \(MediaPerfCard.count) rows")
-        // The whole catalog is encoded a bounded number of times, not once per page.
+        // The last checkpoint must contain the whole card, within the original work budget.
+        #expect(fixture.codec.read() == Data(String(MediaPerfCard.count).utf8))
         #expect(fixture.codec.encodedRecords <= MediaPerfCard.count * 12,
             "checkpoints encoded \(fixture.codec.encodedRecords) records over \(pages) pages")
         // Wall time is reported, not asserted: a hosted runner runs other suites beside this one.
@@ -269,12 +289,12 @@ private func report(_ name: String, _ value: String) {
         let observed = PagesObserved()
         browse.onServe = { served in
             guard served == 1 else { return }
-            Task { @MainActor in observed.pages = browse.pagesServed }
+            DispatchQueue.main.async { observed.pages = browse.pagesServed }
         }
         try await fixture.list()
         let pages = (MediaPerfCard.count + MediaPerfCard.pageSize - 1) / MediaPerfCard.pageSize
         let servedFirst = try #require(observed.pages, "the queued work never ran")
-        #expect(servedFirst <= 2, "queued work waited for \(servedFirst) of \(pages) pages")
+        #expect(servedFirst == 1, "queued work waited for \(servedFirst) of \(pages) pages")
     }
 
     /// A transfer's progress ticks are not a catalog change: views that read the records or the
@@ -284,17 +304,15 @@ private func report(_ name: String, _ value: String) {
         let fixture = PerfFixture(transferChunks: 200)
         defer { fixture.close() }
         try await fixture.list()
-        try await fixture.waitUntil { fixture.library.entries.count == MediaPerfCard.count }
+        try await waitForMonitorState { fixture.library.entries.count == MediaPerfCard.count }
         let library = fixture.library
         let records = Invalidations { _ = library.records }
         let displayed = Invalidations { _ = library.displayedRecords.count }
         let selection = Invalidations { _ = library.selectedIDs }
-        var progress = 0
-        let progressObserver = Invalidations { _ = library.progress; progress += 1 }
+        let progressObserver = Invalidations { _ = library.progress }
         let target = library.records[1].asset.id
         let elapsed = try await measure { _ = try await library.cacheOriginal(target) }
-        try await fixture.waitUntil { library.entries[target]?.originalURL != nil }
-        for _ in 0..<20 { await Task.yield() }
+        try await waitForMonitorState { library.entries[target]?.originalURL != nil }
         report("progress.ticks", "\(progressObserver.count)")
         report("progress.recordsInvalidations", "\(records.count)")
         report("progress.displayedInvalidations", "\(displayed.count)")
@@ -304,7 +322,6 @@ private func report(_ name: String, _ value: String) {
         #expect(records.count == 0, "progress and cache ticks invalidated records \(records.count) times")
         #expect(displayed.count <= 2, "progress invalidated the displayed order \(displayed.count) times")
         #expect(selection.count == 0, "progress invalidated the selection \(selection.count) times")
-        _ = progress
     }
 
     /// The displayed order is derived once per change, not filtered and sorted on every read.
@@ -356,12 +373,16 @@ private func report(_ name: String, _ value: String) {
         let fixture = PerfFixture()
         defer { fixture.close() }
         try await fixture.list()
-        try await fixture.waitUntil { fixture.library.entries.count == MediaPerfCard.count }
+        try await waitForMonitorState { fixture.library.entries.count == MediaPerfCard.count }
         let before = fixture.ledger.scannedRecords
         let ids = fixture.library.records.prefix(40).map(\.asset.id)
         let elapsed = try await measure {
-            for id in ids { await fixture.library.ensureThumbnailAndWait(id) }
-            try await fixture.waitUntil { ids.allSatisfy { fixture.library.entries[$0]?.thumbnailURL != nil } }
+            for id in ids {
+                await fixture.library.ensureThumbnailAndWait(id)
+                let record = try #require(fixture.library.record(id))
+                try #require(fixture.library.cache.entry(record).thumbnailURL != nil)
+            }
+            try await waitForMonitorState { ids.allSatisfy { fixture.library.entries[$0]?.thumbnailURL != nil } }
         }
         let scanned = fixture.ledger.scannedRecords - before
         report("thumbnails.40.scannedRecords", "\(scanned)")

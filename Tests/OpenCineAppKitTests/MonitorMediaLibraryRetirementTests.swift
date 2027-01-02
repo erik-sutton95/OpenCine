@@ -23,7 +23,8 @@ import Testing
     func next() async -> MediaCatalogDelta? { nil }
     func close() {}
 }
-@MainActor private final class RetirementBrowse: CameraMediaBrowse {
+@available(macOS 14, *)
+@MainActor @Observable private final class RetirementBrowse: CameraMediaBrowse {
     let binding = MediaBrowseBinding(session: .init(), epoch: .init(1))
     var thumbnails: (any CameraMediaThumbnailService)? { nil }
     var transfers: (any CameraMediaTransferService)? { nil }
@@ -43,7 +44,8 @@ import Testing
         pendingClose = nil
     }
 }
-@MainActor private final class RetirementService: CameraMediaService {
+@available(macOS 14, *)
+@MainActor @Observable private final class RetirementService: CameraMediaService {
     let browse = RetirementBrowse()
     var sessionID: CameraSessionID { browse.binding.session }
     var holdOpen = false
@@ -59,7 +61,8 @@ import Testing
     }
 }
 
-@MainActor private final class RetirementPlaybackPort: MonitorPlaybackPort {
+@available(macOS 14, *)
+@MainActor @Observable private final class RetirementPlaybackPort: MonitorPlaybackPort {
     var onEvent: (@MainActor @Sendable (MonitorPlaybackItemToken, MonitorPlaybackEvent) -> Void)?
     var closes = 0
     func retireItem(for token: MonitorPlaybackItemToken) {}
@@ -76,7 +79,8 @@ import Testing
 }
 private final class RetirementObservationCounter: @unchecked Sendable { var count = 0 }
 
-@MainActor @Suite struct MonitorMediaLibraryRetirementTests {
+@MainActor @Suite(.timeLimit(.minutes(1))) struct MonitorMediaLibraryRetirementTests {
+    @available(macOS 14, *)
     private func model(_ service: RetirementService) throws -> (
         URL, MonitorMediaLibraryModel<String>
     ) {
@@ -90,13 +94,8 @@ private final class RetirementObservationCounter: @unchecked Sendable { var coun
                 cache: cache, favorites: RetirementFavorites(), service: service)
         )
     }
-    private func eventually(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<2000 {
-            if condition() { return true }
-            await Task.yield()
-        }
-        return condition()
-    }
+
+    @available(macOS 14, *)
     @Test func bindReplacementClosesOldBorrowOnceWithoutBlockingSuccessor() async throws {
         let old = RetirementService()
         let successor = RetirementService()
@@ -104,33 +103,34 @@ private final class RetirementObservationCounter: @unchecked Sendable { var coun
         let (root, model) = try model(old)
         defer { try? FileManager.default.removeItem(at: root) }
         model.begin()
-        #expect(await eventually { model.binding == old.browse.binding })
+        try await waitForMonitorState { !model.fetching && model.binding == old.browse.binding }
         model.bind(successor)
-        #expect(
-            await eventually {
-                old.browse.pendingClose != nil && model.binding == successor.browse.binding
-            })
+        try await waitForMonitorState { old.browse.pendingClose != nil }
+        try await waitForMonitorState { !model.fetching && model.binding == successor.browse.binding }
         #expect(old.browse.closes == 1 && !old.browse.closeWasCancelled)
         #expect(successor.browse.closes == 0 && model.browsing)
         old.browse.releaseClose()
         await model.dispose()
         #expect(old.browse.closes == 1 && successor.browse.closes == 1)
     }
+
+    @available(macOS 14, *)
     @Test func closeThenDisposeDrainsCapturedBorrowRatherThanLosingCleanup() async throws {
         let service = RetirementService()
         service.browse.holdClose = true
         let (root, model) = try model(service)
         defer { try? FileManager.default.removeItem(at: root) }
         model.begin()
-        #expect(await eventually { model.binding != nil })
+        try await waitForMonitorState { !model.fetching && model.binding != nil }
         model.close()
         model.close()
         var disposed = false
         let drain = Task {
             await model.dispose()
+            #expect(service.browse.pendingClose == nil, "Disposal must join the captured close")
             disposed = true
         }
-        #expect(await eventually { service.browse.pendingClose != nil })
+        try await waitForMonitorState { service.browse.pendingClose != nil }
         #expect(!disposed && service.browse.closes == 1 && !service.browse.closeWasCancelled)
         service.browse.releaseClose()
         await drain.value
@@ -138,18 +138,23 @@ private final class RetirementObservationCounter: @unchecked Sendable { var coun
         model.begin()
         #expect(!model.browsing)
     }
+
+    @available(macOS 14, *)
     @Test func staleOpenAfterDisposeStillClosesInUncancelledCleanupContext() async throws {
         let service = RetirementService()
         service.holdOpen = true
         let (root, model) = try model(service)
         defer { try? FileManager.default.removeItem(at: root) }
         model.begin()
-        #expect(await eventually { service.pendingOpen != nil })
+        try await waitForMonitorState { service.pendingOpen != nil }
         await model.dispose()
         service.releaseOpen()
-        #expect(await eventually { service.browse.closes == 1 })
+        try await waitForMonitorState { service.browse.closes > 0 }
+        #expect(service.browse.closes == 1)
         #expect(!service.browse.closeWasCancelled && model.binding == nil && !model.browsing)
     }
+
+    @available(macOS 14, *)
     @Test func ordinaryGalleryPublicationDoesNotRetireActualPlaybackWatcher() async throws {
         let service = RetirementService()
         let (root, library) = try model(service)
@@ -160,18 +165,22 @@ private final class RetirementObservationCounter: @unchecked Sendable { var coun
             library: library, native: native,
             candidates: { _ in [] }, resolveLook: { _, _ in nil })
         let token = library.lifetimeToken
-        #expect(await eventually { library.binding != nil && !library.fetching })
+        try await waitForMonitorState { !library.fetching && library.binding != nil }
         library.category = .videos
         library.sort = .oldest
         library.selectedIDs = []
+        let before = library.cacheRevision
         library.refreshLocalCache()
-        for _ in 0..<20 { await Task.yield() }
+        try await waitForMonitorState { library.cacheRevision != before }
         #expect(library.lifetimeToken == token && playback.isActive && native.closes == 0)
         library.close()
-        #expect(await eventually { native.closes == 1 })
+        try await waitForMonitorState { native.closes > 0 }
+        #expect(native.closes == 1)
         #expect(!playback.isActive)
         await library.dispose()
     }
+
+    @available(macOS 14, *)
     @Test func synchronousLifetimeObserverCanBeginSuccessorWithoutOldCloseOverwritingIt() throws {
         let service = RetirementService()
         let (root, library) = try model(service)
@@ -191,6 +200,8 @@ private final class RetirementObservationCounter: @unchecked Sendable { var coun
         #expect(library.browsing && library.lifetimeToken == successor)
         library.close()
     }
+
+    @available(macOS 14, *)
     @Test func lifetimeObservationNotifiesOnceOnlyForRealRetirement() throws {
         let service = RetirementService()
         let (root, library) = try model(service)
