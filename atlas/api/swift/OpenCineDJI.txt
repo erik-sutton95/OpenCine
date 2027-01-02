@@ -238,6 +238,7 @@ extension OpenCineMotion.NativeProgramZoomCommand
 extension OpenCineMotion.WorldLevel
 extension OpenCineMotion.WorldLevelSnap
 func CameraModel.alternate() -> OpenCineCameraVocabulary.CameraModel
+func CameraModel.datalinkProbes(modelId: Swift.Int?, advertisedName: Swift.String) -> [OpenCineCameraVocabulary.CameraModel]
 func CameraPathRecovery.reset() -> ()
 func CameraPathRecovery.tick(now: Foundation.TimeInterval, pathReady: Swift.Bool, videoFresh: Swift.Bool, sessionActive: Swift.Bool, repairInFlight: Swift.Bool) -> Swift.Bool
 func CameraSetMailbox.beginLaunch(key: Swift.UInt16, now: Foundation.TimeInterval) -> ()
@@ -413,6 +414,7 @@ init GimbalProgramZoom(program: OpenCineMotion.GimbalProgram, model: OpenCineCam
 init GimbalStick.AttitudeLayout(_: [Swift.UInt8])
 init HeadTrackNative()
 init HevcDepacketizer()
+init HevcDepacketizer(keepingCursor: Swift.UInt16?)
 init HevcDepacketizer.Sequencing()
 init MediaBrowsePolicy(listNewestPage: Swift.Bool, listOlderPages: Swift.Bool, keepBrowsing: Swift.Bool)
 init MediaChunkAssembler()
@@ -915,6 +917,7 @@ var DJISighting.id: Swift.String
 var DJISighting.model: OpenCineCameraVocabulary.CameraModel
 var DJISighting.modelId: Swift.Int?
 var DJISighting.name: Swift.String
+var DatalinkHandshakeAdmission.ackWindows: DumlTransport.AckWindows?
 var DatalinkHandshakeAdmission.acknowledged: Swift.Bool
 var DatalinkHandshakeAdmission.hasInitialWindow: Swift.Bool
 var DatalinkHandshakeAdmission.initialCommandSequence: Swift.UInt16?
@@ -950,6 +953,7 @@ var HevcDepacketizer.Sequencing.jumps: Swift.Int
 var HevcDepacketizer.Sequencing.late: Swift.Int
 var HevcDepacketizer.Sequencing.lost: Swift.Int
 var HevcDepacketizer.Sequencing.reordered: Swift.Int
+var HevcDepacketizer.acknowledgedSequence: Swift.UInt16?
 var HevcDepacketizer.droppedIncomplete: Swift.Int
 var HevcDepacketizer.sequencing: HevcDepacketizer.Sequencing
 var MediaBrowsePolicy.keepBrowsing: Swift.Bool

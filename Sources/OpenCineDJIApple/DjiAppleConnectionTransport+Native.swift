@@ -4,7 +4,7 @@ import OpenCineDJI
 import CoreBluetooth
 import OpenCineCore
 
-extension DjiAppleDatalink: DjiAppleConnectionEndpoint {}
+extension DjiAppleDatalink: DjiAppleStationEndpoint {}
 
 extension DjiAppleConnectionTransport {
     /// Per-connection native binding. Credential namespaces and source policy are supplied by
