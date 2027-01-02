@@ -174,6 +174,7 @@
             var nativeProgramPose: GimbalWaypoint?
             var nativeProgramPoseAt: TimeInterval?
             var nativeProgramPitchWire: GimbalNativePitchWire?
+            var nativeFollowConfirmed = false
             var nativeZoomFeedback: [String: (frame: Duml.Frame, receivedAt: TimeInterval)] = [:]
             var nativeZoomSentAt: TimeInterval?
             var gimbalStickHeld = false
@@ -951,9 +952,17 @@
                     return w.nativeProgram?.zoom?.failureReason
                 }
                 if let zoomFailure { _ = cancelNativeProgramOnQueue(reason: zoomFailure) }
-                guard frame.cmdSet == 0x04, frame.cmdId == 0x05,
-                    let layout = GimbalStick.AttitudeLayout(frame.payload)
-                else { continue }
+                guard frame.cmdSet == 0x04, frame.cmdId == 0x05 else { continue }
+                // The UDP worker can send a queued target before Main sees this report.
+                let retired = wire.withLock { w in
+                    w.nativeFollowConfirmed = GimbalModeFamily.parse(frame.payload) == .follow
+                    return !w.nativeFollowConfirmed && w.nativeTargetStream.cancel()
+                }
+                if retired {
+                    host.journal("gimbal-native: Follow unconfirmed, targets stopped")
+                    _ = sendNativeProgramFrame(Commands.gimbalTimedStop())
+                }
+                guard let layout = GimbalStick.AttitudeLayout(frame.payload) else { continue }
                 guard
                     let reportedPose = GimbalWaypoint.from(
                         yawTenth: GimbalStick.yawTenthDeg(frame.payload),
@@ -961,11 +970,7 @@
                         nativePitchTenth: GimbalStick.nativePitchTenthDeg(frame.payload))
                 else { continue }
                 let now = ProcessInfo.processInfo.systemUptime
-                let headTargetsRetired = wire.withLock { w -> Bool in
-                    // Pending head targets were encoded for the previous native pitch convention.
-                    let retired =
-                        w.nativeProgramPitchWire.map { $0 != layout.nativePitch } == true
-                        && w.nativeTargetStream.cancel()
+                wire.withLock { w in
                     var pose = reportedPose
                     if let zoom = w.nativeProgram?.zoom?.liveZoom { pose.zoom = zoom }
                     if var run = w.nativeProgram, run.engine.isPaused,
@@ -985,11 +990,6 @@
                     w.nativeProgramPose = pose
                     w.nativeProgramPoseAt = now
                     w.nativeProgramPitchWire = layout.nativePitch
-                    return retired
-                }
-                if headTargetsRetired {
-                    host.journal("gimbal-native: attitude layout changed, head targets stopped")
-                    _ = sendNativeProgramFrame(Commands.gimbalTimedStop())
                 }
             }
         }
@@ -997,7 +997,9 @@
         public func beginNativeTargets(token: UInt64) {
             onUDPQueueSync {
                 _ = cancelNativeProgramOnQueue()
-                wire.withLock { $0.nativeTargetStream.begin(token: token) }
+                wire.withLock {
+                    if $0.nativeFollowConfirmed { $0.nativeTargetStream.begin(token: token) }
+                }
             }
         }
 
@@ -1159,6 +1161,7 @@
                     $0.nativeProgramPose = nil
                     $0.nativeProgramPoseAt = nil
                     $0.nativeProgramPitchWire = nil
+                    $0.nativeFollowConfirmed = false
                     $0.nativeZoomFeedback = [:]
                     $0.nativeTargetLens = nil
                 }
@@ -1549,7 +1552,9 @@
                             guard var target = live.streamFeedback else { return false }
                             target.yawDeg =
                                 Double(GimbalStick.i16LE(frame.payload, at: 0) ?? 0) / 10
-                            return w.nativeProgramPoseAt.map { now >= $0 && now - $0 <= 0.3 }
+                            target.nativePitchDeg = GimbalStick.i16LE(frame.payload, at: 4).map { Double($0) / 10 }
+                            return w.nativeFollowConfirmed
+                                && w.nativeProgramPoseAt.map { now >= $0 && now - $0 <= 0.3 }
                                 == true
                                 && live.canStream(to: target)
                         } ?? false

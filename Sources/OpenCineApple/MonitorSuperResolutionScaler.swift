@@ -13,11 +13,8 @@ import OpenCineAppleObjC
     /// VideoToolbox's low-latency super-resolution scaler as a feed upscaler, sitting between the
     /// bake and the present's fit.
     ///
-    /// The model works on `CVPixelBuffer`s, not textures, so the bake is blitted into an
-    /// IOSurface-backed input surface and the model writes an output surface that is read back as a
-    /// texture  -  both allocated once per (bake size, scale factor). `processWithCommandBuffer`
-    /// keeps all of that inside the present's own command buffer: no CPU round-trip, no completion
-    /// handler, and the blit already queued ahead of it is ordered before the model by contract.
+    /// Texture-backed passes ride the presentation command. Planar passes use a
+    /// separate model command and present only completed results.
     ///
     /// Unlike MetalFX this cannot take an arbitrary ratio  -  only the discrete factors the processor
     /// reports for the source size  -  so it takes the smallest factor that *clears* the drawable and
@@ -41,6 +38,7 @@ import OpenCineAppleObjC
             let width: Int
             let height: Int
             let scale: Float
+            let source: MonitorModelFrame.Source
         }
 
         /// A pixel buffer and the texture view of the same memory, kept together because the
@@ -60,20 +58,63 @@ import OpenCineAppleObjC
         private let modelReady: @Sendable () -> Bool
         private let log: Logger
         private var textureCache: CVMetalTextureCache?
-        private var processor: VTFrameProcessor?
+        /// A retired session lives until its last GPU command finishes. Its completions
+        /// can publish only to its own state, never into a new source's pool.
+        private final class Session: @unchecked Sendable {
+            let processor: VTFrameProcessor
+            let surfaces: [(input: Surface, output: Surface)]
+            let state = OSAllocatedUnfairLock(initialState: MonitorAsyncFrameState())
+
+            init(processor: VTFrameProcessor, surfaces: [(input: Surface, output: Surface)]) {
+                self.processor = processor
+                self.surfaces = surfaces
+            }
+
+            deinit { processor.endSession() }
+        }
+
+        /// A command can be discarded before commit if the view or source retires.
+        /// Destruction of its completion closure releases that reservation too.
+        private final class CommandLease: @unchecked Sendable {
+            let session: Session
+            let ticket: MonitorAsyncFrameState.Ticket
+            let publishes: Bool
+            private var finished = false
+
+            init(_ session: Session, _ ticket: MonitorAsyncFrameState.Ticket, publishes: Bool) {
+                self.session = session
+                self.ticket = ticket
+                self.publishes = publishes
+            }
+
+            func hold(until command: MTLCommandBuffer) {
+                command.addCompletedHandler { [self] buffer in
+                    let failure = buffer.status == .completed ? nil
+                        : buffer.error?.localizedDescription ?? "model command failed"
+                    session.state.withLock {
+                        if publishes { $0.complete(ticket, failure: failure) }
+                        else { $0.release(ticket) }
+                    }
+                    finished = true
+                }
+            }
+
+            deinit {
+                if !finished {
+                    session.state.withLock {
+                        if publishes { $0.cancel(ticket) }
+                        else { $0.release(ticket) }
+                    }
+                }
+            }
+        }
+
+        private var session: Session?
         private var key: Key?
-        /// The previous submission's frames, which the quality processor takes as references. Held
-        /// as whole frames rather than indices so the round-robin can move underneath them.
-        private var previousSource: VTFrameProcessorFrame?
-        private var previousOutput: VTFrameProcessorFrame?
-        /// One input/output pair per frame that can be in flight  -  see `encode`.
-        private var surfaces: [(input: Surface, output: Surface)] = []
-        private var nextSurface = 0
         /// Latched after a refusal so a device that cannot run the model stops paying for the
         /// attempt on every frame. Dimensions it merely does not serve are not a refusal  -  those
         /// return early without latching, since the next rotation may well be servable.
         private var unavailable = false
-        private var frameCount: Int64 = 0
         /// Last decline logged, so a per-frame condition says its reason once rather than 30 times
         /// a second  -  and says it again if the reason changes.
         private var lastDecline: String?
@@ -97,9 +138,6 @@ import OpenCineAppleObjC
         /// model into the present's buffer is what produced a frame of flat green.
         private lazy var modelQueue = device.makeCommandQueue()
 
-        // Only this lock-protected publication is touched by model completion callbacks.
-        // Processor, surfaces and image contexts remain confined to the present worker.
-        private let asyncModel = OSAllocatedUnfairLock(initialState: MonitorAsyncFrameState())
         /// Where the model's planar output is converted back to, for the fit to present.
         private var rgbOutput: MTLTexture?
         private let workingColorSpace =
@@ -113,12 +151,10 @@ import OpenCineAppleObjC
             self.quality = quality
         }
 
-        deinit { processor?.endSession() }
-
         /// Encodes the super-resolution pass into `commandBuffer` and returns the enlarged texture,
         /// or `nil` when the model cannot take this frame and the caller should present the bake.
         func encode(source: MTLTexture, target: MTLTexture, commandBuffer: MTLCommandBuffer,
-            previewInput: Bool = false)
+            frame: MonitorModelFrame, previewInput: Bool = false)
             -> MTLTexture?
         {
             guard !unavailable else { return nil }
@@ -211,36 +247,41 @@ import OpenCineAppleObjC
             let modelInput = MonitorUpscaler.superResolutionInputSize(
                 source: (source.width, source.height), target: (target.width, target.height),
                 scale: scale, maximum: ceiling)
-            let wanted = Key(width: modelInput.width, height: modelInput.height, scale: scale)
-            // Session startup happens OFF this thread and the frame is presented without it.
-            //
-            // The header is explicit: "ML model loading may take longer than a frame time. Avoid
-            // blocking the UI thread or stalling frame rendering pipelines during this call." It
-            // was being called from `draw(in:)`, with a frame submitted on the very next line  -
-            // which fits every symptom seen so far. `startSession` returns true because the
-            // configuration is valid, while the pipeline behind it is still being built: submitting
-            // then made the asynchronous entry point dereference an internal queue that did not
-            // exist yet (EXC_BAD_ACCESS in VideoToolbox's own dispatch_async), and made the
-            // command-buffer entry point encode nothing at all and report no error.
+            let wanted = Key(width: modelInput.width, height: modelInput.height,
+                scale: scale, source: frame.source)
+            // Present the first frame of a new source or geometry on Lanczos.
+            // Submitting during the same draw as session startup can race model loading.
             if wanted != key {
                 _ = startSession(for: wanted)
-                // Present THIS frame on Lanczos and submit nothing. The session was previously
-                // started and handed a frame in the same draw call, which is the one ordering the
-                // header warns about  -  the load "may take longer than a frame time", and every
-                // failure so far is consistent with a pipeline that had not finished coming up:
-                // the async entry point crashed inside VideoToolbox's own dispatch_async, and the
-                // command-buffer one encoded nothing and reported no error.
                 return nil
             }
-            guard let processor, !surfaces.isEmpty else { return nil }
-
-            // Round-robin the surfaces rather than reusing one pair. Apple's contract is that
-            // neither buffer may be touched until the work on it finishes  -  here that is command
-            // buffer completion, and the drawable queue keeps two or three frames in flight, so
-            // writing the next frame into last frame's input would corrupt work still running.
-            let (input, output) = surfaces[nextSurface % surfaces.count]
-            nextSurface += 1
-
+            guard let session else { return nil }
+            let preview = previewInput && session.surfaces.first?.input.texture == nil
+            let admission = session.state.withLock {
+                $0.reserve(frame: frame, count: session.surfaces.count, preview: preview)
+            }
+            if let failure = admission.failure {
+                return decline("the model refused the frame - \(failure)")
+            }
+            guard let ticket = admission.ticket else {
+                return preview ? nil : presentReady(session, frame: frame, commandBuffer: commandBuffer)
+            }
+            // From here through conversion the writer owns both buffers exclusively.
+            var transferred = false
+            var encodedInput = false
+            defer {
+                if !transferred {
+                    if encodedInput {
+                        // A later refusal can still leave a blit in the fallback presentation.
+                        session.state.withLock { $0.presentDirectly(ticket) }
+                        CommandLease(session, ticket, publishes: false).hold(until: commandBuffer)
+                    } else {
+                        session.state.withLock { $0.cancel(ticket) }
+                    }
+                }
+            }
+            let (input, output) = session.surfaces[ticket.slot]
+            let processor = session.processor
             if let inputTexture = input.texture {
                 // A blit copies bytes, so it can only take the case where nothing needs changing.
                 // Any difference in size OR format goes through the resampler, which does both.
@@ -267,14 +308,19 @@ import OpenCineAppleObjC
                         commandBuffer: commandBuffer, sourceTexture: source,
                         destinationTexture: inputTexture)
                 }
+                encodedInput = true
             } else if !writePlanarInput(from: source, to: input, size: modelInput) {
                 return decline("the frame could not be converted to the model's format")
             }
 
-            // The feed carries no timestamps of its own, and a low-latency model is entitled to
-            // read the previous frame  -  so the stamps at least have to advance monotonically.
-            frameCount += 1
-            let time = CMTime(value: frameCount, timescale: 600)
+            if preview {
+                session.state.withLock { $0.presentDirectly(ticket) }
+                transferred = true
+                CommandLease(session, ticket, publishes: false).hold(until: commandBuffer)
+                return readPlanarOutput(input, commandBuffer: commandBuffer)
+            }
+
+            let time = CMTime(value: Int64(clamping: ticket.id), timescale: 600)
             guard
                 let sourceFrame = VTFrameProcessorFrame(
                     buffer: input.buffer, presentationTimeStamp: time),
@@ -287,10 +333,17 @@ import OpenCineAppleObjC
                 parameters = VTLowLatencySuperResolutionScalerParameters(
                     sourceFrame: sourceFrame, destinationFrame: destinationFrame)
             case .high:
-                // Recurrent: it refines against the previous source and its own previous output,
-                // which is where the extra quality comes from. Both are nil on the first frame
-                // after a session start, which the API allows. `sequential` tells it the stream has
-                // not jumped  -  the mode that lets it keep its caches.
+                // The ready pair stays pinned until its successor completes, including
+                // the entire time that successor reads these recurrent inputs.
+                let previous = session.state.withLock { $0.ready }
+                let previousSource = previous.flatMap {
+                    VTFrameProcessorFrame(buffer: session.surfaces[$0.slot].input.buffer,
+                        presentationTimeStamp: CMTime(value: Int64(clamping: $0.id), timescale: 600))
+                }
+                let previousOutput = previous.flatMap {
+                    VTFrameProcessorFrame(buffer: session.surfaces[$0.slot].output.buffer,
+                        presentationTimeStamp: CMTime(value: Int64(clamping: $0.id), timescale: 600))
+                }
                 guard
                     let recurrent = VTSuperResolutionScalerParameters(
                         sourceFrame: sourceFrame,
@@ -301,81 +354,48 @@ import OpenCineAppleObjC
                         destinationFrame: destinationFrame)
                 else { return decline("the frame pair was rejected") }
                 parameters = recurrent
-                previousSource = sourceFrame
-                previousOutput = destinationFrame
             }
-            // The model runs in ITS OWN command buffer, committed and awaited, whenever the
-            // result has to be read back through Core Image.
-            //
-            // `processWithCommandBuffer` orders the model against other GPU work in the same
-            // buffer, and that is enough when the output is a texture the fit samples directly.
-            // It is NOT enough for the planar path: Core Image resolves a `CVPixelBuffer` source
-            // when the render is ENCODED, not when it executes, so reading the output inside the
-            // present's buffer captured the frame before the model had run  -  every pixel zero,
-            // which in `420v` is the flat green this showed on device.
-            //
-            // Synchronous, which costs the draw thread the model's own latency. The input leg is
-            // already synchronous, so this makes the whole stage so; if a device says that is too
-            // expensive the answer is to present the PREVIOUS frame's output and drop the wait,
-            // at the cost of one frame of lag.
-            // A texture output can ride the present's own command buffer: the fit samples it
-            // directly, and `processWithCommandBuffer` orders the model against the work around it.
-            guard output.texture == nil else {
+
+            if let texture = output.texture {
                 if let raised = frameProcessorEncode(processor, commandBuffer: commandBuffer, parameters: parameters) {
                     return refuseRaised(raised)
                 }
+                // A stateless texture pass needs no publication. High quality retains its
+                // last completed pair as the next pass's recurrent reference.
+                if quality == .lowLatency { session.state.withLock { $0.presentDirectly(ticket) } }
+                transferred = true
+                CommandLease(session, ticket, publishes: quality == .high).hold(until: commandBuffer)
                 lastDecline = nil
-                return output.texture
+                return texture
             }
 
-            // The planar path submits asynchronously and presents the previous completed result.
-            //
-            // Never the PRESENT's command buffer: Core Image resolves a `CVPixelBuffer` source
-            // when the render is ENCODED, not when it executes, so reading the output there
-            // captured the frame before the model ran  -  every pixel zero, which in `420v` is flat
-            // green. Presenting only a buffer the model has FINISHED costs a frame of lag and buys
-            // that guarantee outright.
-            if previewInput {
-                // Diagnostic: read back the input, which needs no model at all.
-                lastDecline = nil
-                return readPlanarOutput(input, commandBuffer: commandBuffer)
+            // Core Image resolves the planar buffer when the render is encoded. Only
+            // model completion makes that buffer safe to sample on the present queue.
+            guard let modelBuffer = modelQueue?.makeCommandBuffer() else {
+                return decline("model command buffer unavailable")
             }
+            if let raised = frameProcessorEncode(processor, commandBuffer: modelBuffer, parameters: parameters) {
+                return refuseRaised(raised)
+            }
+            transferred = true
+            CommandLease(session, ticket, publishes: true).hold(until: modelBuffer)
+            modelBuffer.commit()
+            return presentReady(session, frame: frame, commandBuffer: commandBuffer)
+        }
 
-            let slot = (nextSurface - 1) % surfaces.count
-            let pending = asyncModel.withLock { $0.reserve(slot: slot) }
-            if let failure = pending.failure {
-                return decline("the model refused the frame - \(failure)")
-            }
-            if let ticket = pending.ticket {
-                if let modelQueue, let modelBuffer = modelQueue.makeCommandBuffer() {
-                    if let raised = frameProcessorEncode(processor, commandBuffer: modelBuffer, parameters: parameters) {
-                        asyncModel.withLock { _ = $0.complete(ticket, failure: raised) }
-                        return refuseRaised(raised)
-                    }
-                    modelBuffer.addCompletedHandler { [weak self] buffer in
-                        let failure = buffer.error?.localizedDescription
-                        self?.asyncModel.withLock { _ = $0.complete(ticket, failure: failure) }
-                    }
-                    modelBuffer.commit()
-                } else {
-                    asyncModel.withLock { _ = $0.complete(ticket, failure: "model command buffer unavailable") }
-                }
-            }
-            // Nothing finished yet  -  the first frame or two after a session starts. Present the
-            // bake rather than an empty buffer, and say nothing: this is not a fault.
-            guard let readyIndex = pending.readyIndex, readyIndex < surfaces.count else {
-                return nil
-            }
-            lastDecline = nil  // A later decline is news again.
-            return readPlanarOutput(
-                surfaces[readyIndex].output.buffer, commandBuffer: commandBuffer)
-
+        private func presentReady(_ session: Session, frame: MonitorModelFrame,
+            commandBuffer: MTLCommandBuffer) -> MTLTexture? {
+            guard let ready = session.state.withLock({ $0.acquireReady(for: frame) }) else { return nil }
+            CommandLease(session, ready, publishes: false).hold(until: commandBuffer)
+            let output = session.surfaces[ready.slot].output
+            lastDecline = nil
+            return output.texture ?? readPlanarOutput(output, commandBuffer: commandBuffer)
         }
 
         /// Builds the processor and its surfaces for `wanted`, replacing whatever was there.
         ///
         /// This loads an ML model, which Apple documents as possibly taking longer than a frame  -
-        /// on the draw thread that is a visible hitch. It happens once per (bake size, scale), i.e.
+        /// on the draw thread that is a visible hitch. It happens once per source, bake size and scale,
         /// on selecting this upscaler and on a panel size the running factor no longer covers, not
         /// per frame.
         private func startSession(for wanted: Key) -> Bool {
@@ -432,8 +452,7 @@ import OpenCineAppleObjC
             }
             let outputWidth = Int((Double(wanted.width) * Double(wanted.scale)).rounded())
             let outputHeight = Int((Double(wanted.height) * Double(wanted.scale)).rounded())
-            // One pair per frame that can be in flight at once  -  see `encode`. Three is the
-            // drawable queue's own depth, which is what bounds how many frames are outstanding.
+            // Bounded pool. A delayed command reduces admission instead of reusing its pair.
             let built = (0..<3).compactMap { _ -> (input: Surface, output: Surface)? in
                 guard
                     let input = makeSurface(
@@ -449,25 +468,15 @@ import OpenCineAppleObjC
                 return latchOff("super resolution surfaces could not be allocated")
             }
 
-            // End the OLD session only, and start on a FRESH processor  -  never endSession() on a
-            // just-created one. That pattern was the root of the whole failure arc; the full
-            // account lives in `FrameDecoder.LiveFeedSuperResolution.prepare`.
-            self.processor?.endSession()
-            self.processor = nil
+            session = nil
             let processor = VTFrameProcessor()
             do {
                 try processor.startSession(configuration: configuration)
             } catch {
                 return latchOff("super resolution session refused: \(error.localizedDescription)")
             }
-            self.processor = processor
-            surfaces = built
-            nextSurface = 0
+            session = Session(processor: processor, surfaces: built)
             key = wanted
-            // The references belong to the session that produced them; a restart invalidates both.
-            previousSource = nil
-            previousOutput = nil
-            asyncModel.withLock { $0.reset() }
             // Same reason MetalFX logs its selection: neither path exists in the simulator, so a
             // device log line is the only confirmation of which upscaler the feed actually chose.
             let name = quality == .high ? "VT Super Res+ (quality)" : "VT Super Res (low latency)"
@@ -646,13 +655,8 @@ import OpenCineAppleObjC
         /// its own frame list). The session is not trusted after that: end it and stay on the
         /// fallback scaler, as for any other refused session, rather than end the app.
         private func refuseRaised(_ raised: String) -> MTLTexture? {
-            processor?.endSession()
-            processor = nil
-            surfaces = []
+            session = nil
             key = nil
-            previousSource = nil
-            previousOutput = nil
-            asyncModel.withLock { $0.reset() }
             _ = latchOff("super resolution raised \(raised)")
             return nil
         }

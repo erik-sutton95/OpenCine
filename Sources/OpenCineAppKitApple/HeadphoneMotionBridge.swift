@@ -632,7 +632,7 @@
             guard
                 HeadTrackNative.headSampleIsFresh(
                     measuredAt: lastHeadMeasuredAt, now: uptime()),
-                host.freshGimbalWaypoint != nil
+                let live = host.freshGimbalWaypoint
             else {
                 stopDrive()
                 return
@@ -644,6 +644,11 @@
             let look = HeadTrack.look(current: lastQuat, origin: originQuat)
             guard let target = track.target(lookRightDeg: look.right, lookUpDeg: look.up) else {
                 stopDrive()
+                return
+            }
+            guard HeadTrackNative.admits(target, from: live) else {
+                stopForHost(HeadTrackStop(reason: "targetDiscontinuity",
+                    note: "Head tracking stopped. Face forward and calibrate again"))
                 return
             }
             if nativeToken == nil { nativeToken = host.beginNativeHeadTrack() }

@@ -8,10 +8,13 @@ import Foundation
 public struct HeadTrackNative: Equatable, Sendable {
     public static let commandDuration: TimeInterval = 0.1
     public static let maxHeadSampleAge: TimeInterval = 0.2
+    // A discontinuity guard for a single target, independent of total tracking reach.
+    private static let maxTargetDistance = 45.0
     public let bounds: MotionBounds
     public private(set) var origin: GimbalWaypoint?
     public private(set) var lastTarget: GimbalWaypoint?
     private var lookRight = 0.0
+    private var previousAzimuth: Double? = 0
     private var lookUp = 0.0
 
     public init(bounds: MotionBounds) { self.bounds = bounds }
@@ -22,7 +25,14 @@ public struct HeadTrackNative: Equatable, Sendable {
         origin = nil
         lastTarget = nil
         lookRight = 0
+        previousAzimuth = 0
         lookUp = 0
+    }
+
+    /// Refuse a discontinuity before a 100 ms absolute command. Use the actual pan arc
+    /// and the short native tilt distance across its wrap, even for an in-bounds target.
+    package static func admits(_ target: GimbalWaypoint, from live: GimbalWaypoint) -> Bool {
+        GimbalPath.angularDistance(live, target) <= maxTargetDistance
     }
 
     public static func headSampleIsFresh(measuredAt: TimeInterval?, now: TimeInterval) -> Bool {
@@ -46,6 +56,7 @@ public struct HeadTrackNative: Equatable, Sendable {
         origin = pose
         lastTarget = pose
         lookRight = 0
+        previousAzimuth = 0
         lookUp = 0
         return .centered
     }
@@ -53,7 +64,21 @@ public struct HeadTrackNative: Equatable, Sendable {
     public mutating func target(lookRightDeg: Double, lookUpDeg: Double) -> GimbalWaypoint? {
         guard let origin, let nativePitch = origin.nativePitchDeg,
             lookRightDeg.isFinite, lookUpDeg.isFinite else { return nil }
-        lookRight = HeadTrack.unwrap(lookRightDeg, previous: lookRight)
+        // The nose's horizontal projection vanishes at either pole. Use the same
+        // hysteresis as phone steering, then measure deltas from the new meridian.
+        let horizontal = abs(cos(lookUpDeg * .pi / 180))
+        if horizontal < (previousAzimuth == nil ? 0.15 : 0.1) {
+            previousAzimuth = nil
+        } else {
+            if let previousAzimuth {
+                let delta = HeadTrack.wrapDeg(lookRightDeg - previousAzimuth)
+                // A gap can straddle the entire hold band. If the projection reverses
+                // within one step over a pole, rebase on this sample as well.
+                let overPole = 180 - abs(lookUp + lookUpDeg)
+                if abs(delta) <= 90 || overPole > Self.maxTargetDistance { lookRight += delta }
+            }
+            previousAzimuth = lookRightDeg
+        }
         lookUp = HeadTrack.unwrap(lookUpDeg, previous: lookUp)
         let projected = bounds.project(
             lookRight: lookRight, lookUp: lookUp, yaw0: origin.yawDeg, pitch0: origin.pitchDeg)

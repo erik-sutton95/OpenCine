@@ -17,6 +17,29 @@ import Testing
         #expect(GamepadOperatorMap.dpad(.right) == .shutterClose)
     }
 
+    @Test func bindingAndBlockedPollsRequireReleaseBeforeAnyTakeover() {
+        var gate = GamepadInputGate()
+        let held: [GamepadOperatorAction] = [.record, .recenter, .flip, .track, .zoomChipOut,
+            .zoomChipIn, .isoUp, .isoDown, .shutterOpen, .shutterClose]
+        func poll(_ buttons: [GamepadOperatorAction], _ x: Double, _ l: Double, _ r: Double,
+                  enabled: Bool = true, stick: GamepadGimbalStick = .left)
+            -> (actions: [GamepadOperatorAction], driveStick: Bool, zoom: Double) {
+            gate.sample(buttons: buttons, stick: stick, x: x, y: 0, leftTrigger: l, rightTrigger: r,
+                        canDrive: enabled)
+        }
+        for _ in 0..<2 {
+            let first = poll(held, 1, 1, 1, enabled: false)
+            #expect(first.actions.isEmpty && !first.driveStick && first.zoom == 0)
+            let stillHeld = poll(held, 0.6, 0, 1)
+            #expect(stillHeld.actions.isEmpty && !stillHeld.driveStick && stillHeld.zoom == 0)
+            _ = poll([], 0, 0, 0)
+            let fresh = poll(held, 1, 0, 1)
+            #expect(fresh.actions == held && fresh.driveStick && fresh.zoom == 1)
+            #expect(poll(held, 1, 0, 1).actions.isEmpty)
+            #expect(!poll(held, 1, 0, 0, stick: .right).driveStick)
+        }
+    }
+
     @Test func gimbalStickDefaultsLeftAndIgnoresTheOtherAxes() {
         #expect(GamepadGimbalStick.default == .left)
         #expect(GamepadGimbalStick.parse(nil) == .left)

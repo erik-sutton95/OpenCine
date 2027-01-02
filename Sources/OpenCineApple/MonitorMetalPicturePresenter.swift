@@ -106,8 +106,8 @@ public final class MonitorMetalPicturePresenter: NSObject, MTKViewDelegate {
                     capture?.end()
                 #endif
             }
-            guard scaler.encode(from: baked, to: drawable.texture,
-                commandBuffer: command, overlay: frame.overlay, options: options()),
+            guard scaler.encode(frame: frame, to: drawable.texture,
+                commandBuffer: command, options: options()),
                 frame.isCurrent, !closed, view === candidate
             else {
                 baker.releaseBakedTexture(baked)

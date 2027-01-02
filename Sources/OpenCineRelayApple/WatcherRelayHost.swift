@@ -438,7 +438,7 @@
         }
 
         /// Capture once when wiring the decoder; no per-frame actor hop or retained host model.
-        public func frameSink() -> (CVPixelBuffer) -> Void {
+        public func frameSink() -> @Sendable (CVPixelBuffer) -> Void {
             { [weak transport] buffer in transport?.submit(buffer) }
         }
 

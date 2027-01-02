@@ -149,6 +149,7 @@ struct DJIAppleDatalinkLifetimeTests {
     /// SIMULATED attitude: native pitch `@0`, yaw and display pitch zero, `count` bytes.
     nonisolated private static func attitude(nativeTenth: Int16, count: Int) -> [UInt8] {
         var payload = [UInt8](repeating: 0, count: count)
+        if count == 50 { payload[6] = 0x86 } // Follow
         let bits = UInt16(bitPattern: nativeTenth)
         payload[0] = UInt8(bits & 0xFF)
         payload[1] = UInt8(bits >> 8)
@@ -211,9 +212,9 @@ struct DJIAppleDatalinkLifetimeTests {
         _ = driver.cancelNativeProgram(token: 9)
     }
 
-    /// OpenPocketCine#621 review: a head target encoded for the full layout is never sent once
-    /// the camera reports the compact layout; the stream is retired and the gimbal stopped.
-    @Test func simulatedLayoutChangeRetiresPendingHeadTargets() async throws {
+    /// Either FPV or an attitude without a known mode must retire a queued head target.
+    @Test(arguments: [49, 50])
+    func simulatedLossOfFollowRetiresPendingHeadTargets(count: Int) async throws {
         let peer = try SimulatedDjiApplePeer()
         let driver = DjiAppleDatalink.loopbackForTesting(port: try await peer.start())
         defer { driver.close(); peer.close() }
@@ -224,17 +225,12 @@ struct DJIAppleDatalinkLifetimeTests {
         let wrapped = try #require(Commands.gimbalTimedTarget(
             yawDeg: 0, nativePitchDeg: -176.6, duration: 0.1))
         #expect(driver.noteNativeTarget(wrapped, token: 7))
-        peer.sendAttitude(Self.attitude(nativeTenth: 1744, count: 49), seq: 2)
-        try await Self.statusFrame(driver) { $0.cmdSet == 4 && $0.cmdId == 5 && $0.payload.count == 49 }
-        #expect(!driver.noteNativeTarget(wrapped, token: 7), "the stream was retired")
-        var stopped = false
-        for _ in 0..<30 where !stopped {
-            try await Task.sleep(for: .milliseconds(50))
-            stopped = peer.snapshot.commandFrames.contains {
-                $0.cmdSet == 4 && $0.cmdId == 0x14 && $0.payload == Commands.gimbalTimedStop().payload
-            }
-        }
-        #expect(stopped)
+        var incompatible = Self.attitude(nativeTenth: 1744, count: count)
+        if count == 50 { incompatible[6] = 0x46 } // FPV
+        peer.sendAttitude(incompatible, seq: 2)
+        try await Self.statusFrame(driver) { $0.cmdSet == 4 && $0.cmdId == 5 && $0.payload.count == count }
+        try #require(!driver.noteNativeTarget(wrapped, token: 7), "the stream was retired")
+        try await withCheckedThrowingContinuation { peer.timedStop.install($0) }
     }
 
     @Test func simulatedInitialWindowOrdersRegistrationBeforeEnable() async throws {
@@ -319,6 +315,7 @@ private final class SimulatedDjiApplePeer: Sendable {
         var ackWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
     }
     private let listener: NWListener
+    let timedStop = DjiAppleCallbackWaiter<Void>()
     private let queue = DispatchQueue(label: "test.simulated-dji-apple-peer")
     private let state: OSAllocatedUnfairLock<State>
 
@@ -455,10 +452,11 @@ private final class SimulatedDjiApplePeer: Sendable {
             waiters.forEach { $0.resume() }
             return
         }
+        let frames = DumlTransport.scanFrames(bytes)
         let waiters = state.withLock { state -> [CheckedContinuation<Void, Never>] in
             guard state.peer === connection else { return [] }
             var registered = false
-            for frame in DumlTransport.scanFrames(bytes) {
+            for frame in frames {
                 state.snapshot.commandFrames.append(frame)
                 if frame.cmdSet == 0, frame.cmdId == 0x88 { state.snapshot.presences += 1 }
                 if frame.cmdSet == 0, frame.cmdId == 0x81,
@@ -475,8 +473,13 @@ private final class SimulatedDjiApplePeer: Sendable {
             }
             return waiters
         }
+        if frames.contains(where: {
+            $0.cmdSet == 4 && $0.cmdId == 0x14 && $0.payload == Commands.gimbalTimedStop().payload
+        }) {
+            timedStop.resolve(.success(()))
+        }
         if state.withLock({ $0.echoControls }) {
-            for command in DumlTransport.scanFrames(bytes)
+            for command in frames
                 where Duml.isLiveCameraControl(set: command.cmdSet, cmd: command.cmdId) {
                 let frame = Duml.encode(.init(sender: command.receiver, receiver: command.sender,
                     seq: command.seq, flags: Duml.flagResponse,

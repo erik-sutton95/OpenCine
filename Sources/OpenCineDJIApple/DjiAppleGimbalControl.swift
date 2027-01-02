@@ -19,8 +19,7 @@ extension GimbalWaypoint {
 
     func canStream(to target: GimbalWaypoint) -> Bool {
         guard let edge = streamFeedback else { return false }
-        // Keep the half-turn guard relative to the actual yaw, even at a pan stop.
-        return abs((target.yawDeg * 10).rounded() / 10 - yawDeg) < 180
+        return HeadTrackNative.admits(target, from: self)
             && GimbalMoveEngine.canSendNativeTarget(from: edge, to: target)
     }
 }
@@ -114,7 +113,11 @@ extension DjiAppleGimbalHost {
     private let sleep: (Duration) async throws -> Void
     private var modePin: CameraValuePin<GimbalMode>?
     private var speedPin: CameraValuePin<GimbalSpeed>?
-    private var followFamilyConfirmed = false
+    // Only the latest attitude can authorize absolute motion. A SET invalidates
+    // confirmation even when the pinned label and the previous family agree.
+    private var reportedFamily: GimbalModeFamily?
+    private var followFamilyConfirmed: Bool { reportedFamily == .follow }
+    private var modeFromAttitude: Bool { reportedFamily != nil }
     private var limitWatch = GimbalLimitWatch()
     private var lastCommand = (x: 0.0, y: 0.0)
     private var rampFilter = GimbalRampFilter()
@@ -139,9 +142,6 @@ extension DjiAppleGimbalHost {
     private var nativeTargetGeneration: UInt64 = 0
     private var nativeHeadToken: UInt64?
     private var lastAttitudeLayout: GimbalStick.AttitudeLayout?
-    /// The last attitude frame carried the mode family. The 49-byte layout has no known mode
-    /// field, so there the mode is the app's own last choice.
-    private var modeFromAttitude = false
     private var headTargetLog = HeadTargetLog()
     private var nativeMoveToken: UInt64?
 
@@ -171,11 +171,10 @@ extension DjiAppleGimbalHost {
         return pose
     }
 
-    /// Full attitude reports must confirm Follow even while the UI pins a mode change.
-    /// Compact attitude carries no mode, so only the app's mode is available there.
+    /// Compact reports and tilt GETs cannot distinguish Follow from FPV.
     public var phoneMotionWaypoint: GimbalWaypoint? {
         guard let host, HeadTrackStop.gimbalMode(host.gimbalMode) == nil,
-            lastNativePitchWire == .continuous || (modeFromAttitude && followFamilyConfirmed)
+            followFamilyConfirmed
         else { return nil }
         return freshWaypoint?.streamFeedback
     }
@@ -188,9 +187,9 @@ extension DjiAppleGimbalHost {
         if stickHeld || host.gimbalMoveRunning { return .otherMove }
         if HeadTrackStop.gimbalMode(host.gimbalMode) != nil { return .mode(host.gimbalMode) }
         if lastAttitudePayload != nil, lastAttitudeLayout == nil { return .unknownPose }
-        if lastNativePitchWire == .wrapped {
-            if !modeFromAttitude { return .unknownMode }
-            if !followFamilyConfirmed { return .modeUnconfirmed }
+        if let layout = lastAttitudeLayout, !followFamilyConfirmed {
+            if layout == .full && (modeFromAttitude || modePin != nil) { return .modeUnconfirmed }
+            return .unknownMode
         }
         guard let live = freshWaypoint else { return .noPose }
         return live.streamFeedback == nil ? .pastReach : nil
@@ -220,12 +219,16 @@ extension DjiAppleGimbalHost {
     public var headTrackStop: HeadTrackStop? {
         guard let host else { return nil }
         if let stop = HeadTrackStop.gimbalMode(host.gimbalMode) { return stop }
+        if !followFamilyConfirmed, lastAttitudePayload != nil {
+            return HeadTrackStop(reason: "modeUnconfirmed",
+                note: "Head tracking needs a confirmed Follow or Tilt locked mode")
+        }
         if let live = freshWaypoint, live != live.clamped() { return .pastReach }
         return nil
     }
 
     public func beginNativeHeadTrack() -> UInt64? {
-        guard freshWaypoint != nil, headTrackStop == nil else { return nil }
+        guard freshWaypoint != nil, followFamilyConfirmed, headTrackStop == nil else { return nil }
         return beginNativeTargets()
     }
 
@@ -257,7 +260,7 @@ extension DjiAppleGimbalHost {
         guard let host, host.isLivePhase, !host.sessionRecovery.isRecovering,
             host.gimbalControlSceneActive, nativeHeadToken == token, !host.gimbalMoveRunning,
             !stickHeld, !host.isLocked, !host.isBrowsingMedia, !host.isLiveVideoStale,
-            HeadTrackStop.gimbalMode(host.gimbalMode) == nil,
+            followFamilyConfirmed, HeadTrackStop.gimbalMode(host.gimbalMode) == nil,
             let live = freshWaypoint, let wire = lastNativePitchWire,
             live.canStream(to: target),
             let frame = Commands.gimbalTimedTarget(
@@ -598,7 +601,7 @@ extension DjiAppleGimbalHost {
         guard canSetConfiguration, let host else { return }
         cancelProgrammedMove()
         prep.mode = nil
-        followFamilyConfirmed = false
+        reportedFamily = nil
         modePin = CameraValuePin(mode, now: wall().timeIntervalSinceReferenceDate)
         host.gimbalMode = mode
         for frame in GimbalControl.setModeFrames(mode) {
@@ -864,7 +867,8 @@ extension DjiAppleGimbalHost {
         lastNativeWaypoint = nil
         lastNativePitchWire = nil
         lastAttitudeLayout = nil
-        modeFromAttitude = false
+        reportedFamily = nil
+        lastAttitudePayload = nil
         overlayMotion.reset()
         movePoseStableSince = nil
         lastMoveObservedPose = nil
@@ -887,7 +891,8 @@ extension DjiAppleGimbalHost {
         lastNativeWaypoint = nil
         lastNativePitchWire = nil
         lastAttitudeLayout = nil
-        modeFromAttitude = false
+        reportedFamily = nil
+        lastAttitudePayload = nil
         overlayMotion.reset()
         movePoseStableSince = nil
         lastMoveObservedPose = nil
@@ -925,9 +930,9 @@ extension DjiAppleGimbalHost {
             if host.hasGimbal, host.gimbalLink != nil, paramPoll.shouldRequest(at: uptime()) {
                 _ = host.gimbalLink?.sendUntracked(Commands.gimbalParamsGet())
             }
-            modeFromAttitude = frame.payload.count == 50 && s.gimbalModeFamily != nil
-            if frame.payload.count == 50, let family = s.gimbalModeFamily {
-                followFamilyConfirmed = family == .follow
+            lastAttitudePayload = frame.payload
+            reportedFamily = GimbalModeFamily.parse(frame.payload)
+            if let family = reportedFamily {
                 let resolved = GimbalControl.modeFromFamily(family, current: host.gimbalMode)
                 // Follow-family alone cannot confirm the tilt-lock choice.
                 let reportedMode: GimbalMode? = family == .follow ? nil : resolved
@@ -938,10 +943,11 @@ extension DjiAppleGimbalHost {
                         &modePin, reported: reportedMode, now: wall().timeIntervalSinceReferenceDate)
                     ?? resolved
                 if mode != host.gimbalMode { host.gimbalMode = mode }
-                // After the mode, so the run that ends here can name it.
-                if !followFamilyConfirmed { host.cancelTeachRepeat() }
             }
-            lastAttitudePayload = frame.payload
+            if !followFamilyConfirmed {
+                cancelNativeHeadTrack()
+                host.cancelTeachRepeat()
+            }
             levelReading.ingest(frame.payload, now: uptime())
             judgeWorldLevelSnap()
             let wasTT180 = stickMapping.commanded180

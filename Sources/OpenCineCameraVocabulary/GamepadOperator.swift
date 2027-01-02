@@ -101,6 +101,35 @@ public enum GamepadGimbalStick: String, CaseIterable, Sendable {
     }
 }
 
+/// A newly bound or blocked pad reports its current state without issuing commands.
+/// Each analog control has to be seen at rest before it can take over.
+package struct GamepadInputGate {
+    private var held: [GamepadOperatorAction]?
+    private var selected: GamepadGimbalStick?
+    private var stickReady = false
+    private var zoomReady = false
+
+    package init() {}
+
+    package mutating func sample(
+        buttons: [GamepadOperatorAction], stick: GamepadGimbalStick,
+        x: Double, y: Double, leftTrigger: Double, rightTrigger: Double, canDrive: Bool
+    ) -> (actions: [GamepadOperatorAction], driveStick: Bool, zoom: Double) {
+        let edges = held.map { previous in buttons.filter { !previous.contains($0) } } ?? []
+        held = buttons
+        let centered = GimbalStick.analogCurve(x) == 0 && GimbalStick.analogCurve(y) == 0
+        // Two squeezed triggers cancel on the zoom axis but neither has been released.
+        let released = GimbalStick.linearThrow(leftTrigger) == 0
+            && GimbalStick.linearThrow(rightTrigger) == 0
+        stickReady = centered || (canDrive && selected == stick && stickReady)
+        zoomReady = released || (canDrive && zoomReady)
+        selected = stick
+        guard canDrive else { return ([], false, 0) }
+        return (edges, stickReady && !centered,
+            zoomReady ? CamFov.triggerZoomAxis(left: leftTrigger, right: rightTrigger) : 0)
+    }
+}
+
 /// Angle HUD and D-pad 1/N steps share this resolution. Stepping stays `camcap_shutter`.
 public enum GamepadShutterSync: Sendable {
     /// Angle is the operator's intent: the preferred angle while the live 1/N is the nearest legal

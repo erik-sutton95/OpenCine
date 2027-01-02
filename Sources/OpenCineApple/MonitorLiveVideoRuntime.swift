@@ -27,7 +27,8 @@ open class MonitorLiveVideoRuntime {
     /// Lives as long as this decoder: host views adopt it, they never recreate it.
     public var displayLayer: AVSampleBufferDisplayLayer { vt.displayLayer }
     public var hasFormat: Bool { vt.format != nil }
-    private var hasSubmittedRandomAccess = false
+    private var randomAccess = MonitorRandomAccess()
+    private var hasSubmittedRandomAccess: Bool { randomAccess.submitted != nil }
     public private(set) var nalTypesSeen: Set<Int> = []
     public var decoderErrors: Int { vt.decoderErrors }
     /// Last VT / layer decode failure. `decoderErrors` is cumulative: one bad
@@ -53,7 +54,6 @@ open class MonitorLiveVideoRuntime {
     /// VT submission order. A late failure callback for a picture submitted before the last
     /// accepted IRAP describes references that IRAP already replaced.
     private var submissionSequence: UInt64 = 0
-    private var lastIrapSubmission: UInt64 = 0
     /// Bitstream facts behind the first VT error since the last native output. Later errors of
     /// the same episode keep it; the next episode replaces it. Incident context only.
     public private(set) var firstDecodeError: FeedIncidentDecodeErrorContext?
@@ -62,7 +62,7 @@ open class MonitorLiveVideoRuntime {
     private var recentInputUptimes: [TimeInterval] = []
     private var lastParameterSetChangeUptime: TimeInterval?
     public var nativeDecodeTotals: (submitted: Int, accepted: Int, output: Int) { pipelineMetrics.totals }
-    public var canReleaseIDRHold: Bool { hasSubmittedRandomAccess && !vt.sessionFailed }
+    public var canReleaseIDRHold: Bool { randomAccess.decoded != nil && !vt.sessionFailed }
 
     public private(set) var lastKeyframeAt: Date?
     /// Last AU enqueued or VT frame presented. Source stall signal (not keyframe age).
@@ -166,7 +166,11 @@ open class MonitorLiveVideoRuntime {
         assistEngine.setCleanPictureTap(tap)
     }
     /// Decoded identity buffer before LUT/PEAK. External identity encode tap.
-    nonisolated(unsafe) public var onIdentityFrame: ((CVPixelBuffer) -> Void)?
+    nonisolated public var onIdentityFrame: (@Sendable (CVPixelBuffer) -> Void)? {
+        get { identityFrames.sink }
+        set { identityFrames.sink = newValue }
+    }
+    nonisolated private let identityFrames = MonitorIdentityFrames()
     /// View-space X flip applied on the host view at present time (not SwiftUI).
     public var poseViewFlip = false
     public var assistMirror = false
@@ -443,6 +447,7 @@ open class MonitorLiveVideoRuntime {
 
     /// Terminal retirement. Fences queued frames before releasing native and publication owners.
     open func close() {
+        identityFrames.close()
         sourceLifetime.withLock { $0.close() }
         invalidateVT()
         finishDisplayWait(false)
@@ -663,12 +668,12 @@ open class MonitorLiveVideoRuntime {
             // rebuilds it while a media return owns repair. A random-access unit can start a
             // fresh session, so spend the rebuild here rather than reject the camera's answer.
             if hasIDR, vt.sessionFailed { rebuildVT(force: true) }
-            let submitted = presentProcessed(sample, source: source, sequence: submissionSequence, unit: unit)
+            let sequence = submissionSequence
+            let submitted = presentProcessed(sample, source: source, sequence: sequence,
+                randomAccessFrame: hasIDR, unit: unit)
             if submitted && hasIDR {
-                hasSubmittedRandomAccess = true
-                referenceRecoveryNeeded = false
+                randomAccess.accept(sequence)
                 lastIrapAt = Date()
-                lastIrapSubmission = submissionSequence
             }
             return submitted
         } else {
@@ -703,7 +708,10 @@ open class MonitorLiveVideoRuntime {
             }
         }
         if hasIDR {
-            hasSubmittedRandomAccess = true
+            // The display layer has no per-picture decode callback.
+            submissionSequence &+= 1
+            randomAccess.accept(submissionSequence)
+            _ = randomAccess.confirm(submissionSequence)
             referenceRecoveryNeeded = false
             lastIrapAt = Date()
         }
@@ -725,6 +733,7 @@ open class MonitorLiveVideoRuntime {
         timeNs: Int64 = 0,
         source: MonitorVideoSourceToken? = nil
     ) {
+        let sinkGeneration = identityFrames.generation
         let source = source ?? sourceToken
         guard accepts(source) else { return }
         let lease = vt.fence.lease(
@@ -733,7 +742,7 @@ open class MonitorLiveVideoRuntime {
             timeNs: timeNs)
         submitDecodedFrame(
             lease, policy: policy, transfer: transfer, isNewSourceFrame: isNewSourceFrame,
-            source: source)
+            source: source, sinkGeneration: sinkGeneration)
     }
 
     /// Lease form of the entry above. A lease from an older generation is released unused.
@@ -743,6 +752,14 @@ open class MonitorLiveVideoRuntime {
         transfer: MonitorTransfer? = nil,
         isNewSourceFrame: Bool = true,
         source: MonitorVideoSourceToken? = nil
+    ) {
+        submitDecodedFrame(lease, policy: policy, transfer: transfer, isNewSourceFrame: isNewSourceFrame,
+            source: source, sinkGeneration: identityFrames.generation)
+    }
+
+    nonisolated private func submitDecodedFrame(
+        _ lease: DecodedFrameLease, policy: MonitorAssistPolicy?, transfer: MonitorTransfer?,
+        isNewSourceFrame: Bool, source: MonitorVideoSourceToken?, sinkGeneration: UInt64
     ) {
         let source = source ?? sourceToken
         let generation = lease.generation
@@ -758,7 +775,7 @@ open class MonitorLiveVideoRuntime {
             : (isNewSourceFrame ? Int64(clamping: DispatchTime.now().uptimeNanoseconds) : 0)
         let publicationSource = samplePublication.withLock { $0 }
         guard publicationSource?.isActive != false else { lease.release(); return }
-        if isNewSourceFrame { onIdentityFrame?(imageBuffer) }
+        if isNewSourceFrame { identityFrames.deliver(imageBuffer, generation: sinkGeneration) }
         guard accepts(source, generation: generation), publicationSource?.isActive != false else {
             lease.release()
             return
@@ -813,7 +830,7 @@ open class MonitorLiveVideoRuntime {
         guard sourceToken != nil else { return }
         sourceLifetime.withLock { $0.advance() }
         invalidateVT()
-        hasSubmittedRandomAccess = false
+        lastIrapAt = nil
         referenceRecoveryNeeded = false
         finishDisplayWait(false)
         vt.dropFormat()
@@ -915,7 +932,7 @@ open class MonitorLiveVideoRuntime {
     /// arbitrary frame. Retain the image and let the source recovery policy request an IRAP.
     public func noteCompressedDiscontinuity() {
         referenceRecoveryNeeded = referenceRecoveryNeeded || hasSubmittedRandomAccess
-        hasSubmittedRandomAccess = false
+        randomAccess = MonitorRandomAccess()
         beginIDRHold()
         configuration.assists.journal("decoder: compressedDiscontinuity awaitingRandomAccess=1")
     }
@@ -1372,7 +1389,7 @@ open class MonitorLiveVideoRuntime {
     private func invalidateVT() {
         // The runtime fences successful callbacks before teardown can deliver its final output.
         vt.invalidateSession()
-        hasSubmittedRandomAccess = false
+        randomAccess = MonitorRandomAccess()
         lastReferenceSource = nil
     }
 
@@ -1459,7 +1476,7 @@ open class MonitorLiveVideoRuntime {
     @discardableResult
     private func presentProcessed(
         _ sample: CMSampleBuffer, source: MonitorVideoSourceToken?, sequence: UInt64,
-        unit: FeedIncidentDecodeErrorContext
+        randomAccessFrame: Bool, unit: FeedIncidentDecodeErrorContext
     ) -> Bool {
         guard accepts(source) else { return false }
         if vt.session == nil, vt.format != nil { rebuildVT() }
@@ -1470,7 +1487,7 @@ open class MonitorLiveVideoRuntime {
         let gen = vt.fence.generation
         let err = decodeFrame(
             sample, flags: flags, generation: gen, policy: fx, transfer: transfer,
-            source: source, sequence: sequence, unit: unit)
+            source: source, sequence: sequence, randomAccessFrame: randomAccessFrame, unit: unit)
         return err == noErr && accepts(source, generation: gen)
     }
 
@@ -1506,8 +1523,10 @@ open class MonitorLiveVideoRuntime {
     /// ponytail: every BadData counts, without NAL reference classification. A stream with
     /// non-reference pictures would hold until its next IRAP after one of those failed;
     /// classify by NAL type if such a stream appears.
-    private func noteNativeBadData(sequence: UInt64) {
-        guard sequence > lastIrapSubmission else { return }
+    private func noteReferenceLoss(status: OSStatus, sequence: UInt64) {
+        // Even a dropped output with no status code leaves a failed IRAP unusable.
+        guard status == kVTVideoDecoderBadDataErr || sequence == randomAccess.submitted,
+            randomAccess.losesReference(at: sequence) else { return }
         noteCompressedDiscontinuity()
     }
 
@@ -1522,7 +1541,7 @@ open class MonitorLiveVideoRuntime {
         // Diagnostics may synchronously retire the source or rebuild its decoder.
         guard accepts(source, generation: generation) else { return }
         noteFirstDecodeError(unit, status: status)
-        if status == kVTVideoDecoderBadDataErr { noteNativeBadData(sequence: sequence) }
+        noteReferenceLoss(status: status, sequence: sequence)
     }
 
     /// Called by the existing 1 Hz session publisher, including during silence.
@@ -1538,8 +1557,10 @@ open class MonitorLiveVideoRuntime {
         transfer: MonitorTransfer,
         source: MonitorVideoSourceToken?,
         sequence: UInt64,
+        randomAccessFrame: Bool,
         unit: FeedIncidentDecodeErrorContext
     ) -> OSStatus {
+        let sinkGeneration = identityFrames.generation
         let submittedAt = ProcessInfo.processInfo.systemUptime
         pipelineMetrics.submitted()
         configuration.decodeEvent(.submitted)
@@ -1560,11 +1581,19 @@ open class MonitorLiveVideoRuntime {
                     lease.release()
                     return
                 }
+                if randomAccessFrame {
+                    Task { @MainActor [weak self] in
+                        guard let self, self.accepts(source, generation: generation),
+                            self.randomAccess.confirm(sequence) else { return }
+                        self.referenceRecoveryNeeded = false
+                    }
+                }
                 self.configuration.decodeEvent(.decoded)
                 self.pipelineMetrics.decoded(
                     at: ProcessInfo.processInfo.systemUptime, submittedAt: submittedAt)
                 if let buffer = lease.pixelBuffer { self.vt.logFirstOutput(buffer) }
-                self.submitDecodedFrame(lease, policy: policy, transfer: transfer, source: source)
+                self.submitDecodedFrame(lease, policy: policy, transfer: transfer, isNewSourceFrame: true,
+                    source: source, sinkGeneration: sinkGeneration)
             }
         }
         let result = nativeSubmission?(vt, sample, flags, generation, output)

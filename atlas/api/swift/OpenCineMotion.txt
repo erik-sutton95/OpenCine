@@ -200,6 +200,7 @@ static func HeadTrack.reference(_: [HeadTrack.Sample], at: Swift.Double, fitWind
 static func HeadTrack.unwrap(_: Swift.Double, previous: Swift.Double) -> Swift.Double
 static func HeadTrack.wrapDeg(_: Swift.Double) -> Swift.Double
 static func HeadTrack.yawDialDeg(lookRightDeg: Swift.Double) -> Swift.Double
+static func HeadTrackNative.admits(_: GimbalWaypoint, from: GimbalWaypoint) -> Swift.Bool
 static func HeadTrackNative.headSampleIsFresh(measuredAt: Foundation.TimeInterval?, now: Foundation.TimeInterval) -> Swift.Bool
 static func LevelReading.==(_: LevelReading, _: LevelReading) -> Swift.Bool
 static func MotionFollowWatch.==(_: MotionFollowWatch, _: MotionFollowWatch) -> Swift.Bool

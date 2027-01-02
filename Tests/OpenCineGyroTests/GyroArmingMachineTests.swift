@@ -130,6 +130,23 @@ import Testing
         #expect(!machine.isArmed)
     }
 
+    @Test func partialRestoreSurvivesRestartAndWaitsForMissingReadings() {
+        let both = GyroPendingRestore(cameraID: camera.id,
+            saved: ["ibis": "SPORT", "evr": "ON"], applied: ["ibis": "OFF", "evr": "OFF"])
+        let remaining = GyroPendingRestore(cameraID: camera.id,
+            saved: ["evr": "ON"], applied: ["evr": "OFF"])
+        var machine = GyroArmingMachine(pendingRestores: [both])
+        #expect(machine.update(inputs(toggleOn: false, stabilization: stabilization([:]))).isEmpty)
+        #expect(machine.update(inputs(toggleOn: false, stabilization: stabilization(["ibis": "OFF"])))
+            == [.writeStabilization(["ibis": "SPORT"], purpose: .restore)])
+        #expect(machine.writeFinished(.restore, succeeded: true) == [.persistPendingRestores([remaining])])
+        machine = GyroArmingMachine(pendingRestores: machine.pendingRestores)
+        #expect(machine.update(inputs(toggleOn: false, stabilization: stabilization(["ibis": "SPORT"]))).isEmpty)
+        #expect(machine.update(inputs(toggleOn: false, stabilization: stabilization(["evr": "OFF"])))
+            == [.writeStabilization(["evr": "ON"], purpose: .restore)])
+        #expect(machine.writeFinished(.restore, succeeded: true) == [.persistPendingRestores([])])
+    }
+
     @Test func owedRestoreSkipsKeysTheUserChanged() {
         let pending = GyroPendingRestore(
             cameraID: "body-1",
@@ -138,9 +155,30 @@ import Testing
         var machine = GyroArmingMachine(pendingRestores: [pending])
         let effects = machine.update(
             inputs(stabilization: stabilization(["ibis": "OFF", "evr": "ON"])))
-        #expect(effects == [.writeStabilization(["ibis": "SPORT"], purpose: .restore)])
-        #expect(machine.pendingRestores == [pending])
+        let remaining = GyroPendingRestore(cameraID: camera.id,
+            saved: ["ibis": "SPORT"], applied: ["ibis": "OFF"])
+        #expect(effects == [.persistPendingRestores([remaining]),
+            .writeStabilization(["ibis": "SPORT"], purpose: .restore)])
+        #expect(machine.pendingRestores == [remaining])
         #expect(!machine.isArmed)
+        _ = machine.writeFinished(.restore, succeeded: false)
+        #expect(machine.pendingRestores == [remaining])
+    }
+
+    @Test func failedPropertyDoesNotBlockALaterReadingForAnotherProperty() {
+        let both = GyroPendingRestore(cameraID: camera.id,
+            saved: ["ibis": "SPORT", "evr": "ON"], applied: ["ibis": "OFF", "evr": "OFF"])
+        var machine = GyroArmingMachine(pendingRestores: [both])
+        #expect(machine.update(inputs(stabilization: stabilization(["ibis": "OFF"])))
+            == [.writeStabilization(["ibis": "SPORT"], purpose: .restore)])
+        #expect(machine.writeFinished(.restore, succeeded: false) == [.notice(.restoreFailed)])
+        #expect(machine.pendingRestores == [both] && !machine.isArmed)
+        #expect(machine.update(inputs(stabilization: stabilization(["ibis": "OFF", "evr": "OFF"])))
+            == [.writeStabilization(["evr": "ON"], purpose: .restore)])
+        let failed = GyroPendingRestore(cameraID: camera.id, saved: ["ibis": "SPORT"], applied: ["ibis": "OFF"])
+        let effects = machine.writeFinished(.restore, succeeded: true)
+        #expect(effects.contains(.persistPendingRestores([failed])))
+        #expect(machine.pendingRestores == [failed] && machine.isArmed)
     }
 
     @Test func linkDropKeepsTheRestoreOwedAndNextConnectionRestoresFirst() {
