@@ -138,6 +138,10 @@ public enum DockMessage: Codable, Hashable, Sendable {
 
 /// From a module to the dock.
 public enum ModuleMessage: Codable, Equatable, Sendable {
+    #if os(macOS) || targetEnvironment(macCatalyst)
+    /// Sent once over the inherited channel when the dock supports reconnection.
+    case reconnect(ModuleLaunch)
+    #endif
     case ready(moduleID: String)
     case status(ModuleStatus)
     /// The owner clicked a tab in this module's tab bar.

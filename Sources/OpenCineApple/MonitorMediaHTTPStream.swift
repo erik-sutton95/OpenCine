@@ -8,8 +8,8 @@ public enum MonitorMediaHTTPError: Error, Equatable, Sendable {
 
 /// Bounded native movie copying. The source supplies URL and optional known size; staging and
 /// commit belong to the caller's owned sink. Each request owns its delegate/session and retires
-/// them on completion/cancellation. Header length wins over the source hint. Reaching it ends
-/// the stream without waiting for a camera server to close its response.
+/// them on completion/cancellation. A whole-file response must agree with the catalog.
+/// Only an explicit HTTP body length can end the read before EOF.
 public final class MonitorMediaHTTPStream: @unchecked Sendable {
     // Immutable private configuration copy; individual request delegates own all mutable state.
     private let configuration: URLSessionConfiguration
@@ -21,10 +21,11 @@ public final class MonitorMediaHTTPStream: @unchecked Sendable {
     }
     public func transfer(from url: URL, expectedByteCount: UInt64? = nil,
         into sink: any MediaByteSink) async throws -> MediaTransferReceipt {
-        let request = MediaHTTPRead(configuration: configuration, queuedByteLimit: queuedByteLimit)
+        let request = MediaHTTPRead(configuration: configuration, queuedByteLimit: queuedByteLimit,
+            catalogSize: expectedByteCount)
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
-            request.start(url: url, expected: expectedByteCount)
+            request.start(url: url)
             defer { request.cancel() }
             var written: UInt64 = 0
             var lengthObserved = false
@@ -34,14 +35,20 @@ public final class MonitorMediaHTTPStream: @unchecked Sendable {
                     try await progress.expectedByteCount(request.expected)
                     lengthObserved = true
                 }
+                let count = UInt64(chunk.count)
+                if let expected = request.expected, written > expected || count > expected - written {
+                    throw URLError(.badServerResponse)
+                }
                 try await sink.write(chunk)
-                written += UInt64(chunk.count)
-                let expected = request.expected
-                if let expected, written >= expected { break }
+                written += count
+                if written == request.bodyLength { break }
                 request.consumed(chunk.count)
             }
             try Task.checkCancellation()
             guard written > 0 else { throw MonitorMediaHTTPError.empty }
+            if let expected = request.expected, written != expected {
+                throw URLError(.badServerResponse)
+            }
             return .init(byteCount: written, expectedByteCount: request.expected)
         } onCancel: { request.cancel() }
     }
@@ -61,19 +68,24 @@ private final class MediaHTTPRead: NSObject, URLSessionDataDelegate, @unchecked 
     private var networkFinished = false
     private var suspended = false
     private var queuedBytes = 0
-    private var expectedBytes: UInt64?
+    private let catalogSize: UInt64?
+    private var responseLength: UInt64?
+    private var completeSize: UInt64?
 
-    init(configuration: URLSessionConfiguration, queuedByteLimit: Int) {
+    init(configuration: URLSessionConfiguration, queuedByteLimit: Int, catalogSize: UInt64?) {
+        self.catalogSize = catalogSize.flatMap { $0 > 0 ? $0 : nil }
         let pair = AsyncThrowingStream<Data, Error>.makeStream()
         stream = pair.stream; continuation = pair.continuation
         self.configuration = configuration.copy() as! URLSessionConfiguration
         self.queuedByteLimit = queuedByteLimit
         super.init()
     }
-    var expected: UInt64? { lock.lock(); defer { lock.unlock() }; return expectedBytes }
-    func start(url: URL, expected: UInt64?) {
+    var expected: UInt64? { lock.lock(); defer { lock.unlock() }; return completeSize }
+    var bodyLength: UInt64? { lock.lock(); defer { lock.unlock() }; return responseLength }
+    func start(url: URL) {
         var request = URLRequest(url: url)
         request.setValue("*/*", forHTTPHeaderField: "Accept")
+        request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         request.timeoutInterval = 30
         let queue = OperationQueue(); queue.maxConcurrentOperationCount = 1
         let session = URLSession(configuration: configuration, delegate: self, delegateQueue: queue)
@@ -81,7 +93,6 @@ private final class MediaHTTPRead: NSObject, URLSessionDataDelegate, @unchecked 
         lock.lock()
         let cancelled = closed
         if !cancelled {
-            expectedBytes = expected.flatMap { $0 > 0 ? $0 : nil }
             self.session = session; self.task = task
         }
         lock.unlock()
@@ -106,17 +117,62 @@ private final class MediaHTTPRead: NSObject, URLSessionDataDelegate, @unchecked 
         lock.unlock()
         task?.resume()
     }
+    /// A few cameras return 206 even for a GET without Range. Only one contiguous
+    /// range covering byte zero through the known last byte represents the file.
+    private static func fullRangeSize(_ value: String) throws -> UInt64 {
+        let parts = value.split(separator: " ", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts[0].lowercased() == "bytes" else { throw URLError(.badServerResponse) }
+        let range = parts[1].split(separator: "/", omittingEmptySubsequences: false)
+        guard range.count == 2 else { throw URLError(.badServerResponse) }
+        let bounds = range[0].split(separator: "-", omittingEmptySubsequences: false)
+        guard bounds.count == 2,
+            decimal(bounds[0]) == 0, let end = decimal(bounds[1]),
+            let total = decimal(range[1]), total > 0, end == total - 1
+        else { throw URLError(.badServerResponse) }
+        return total
+    }
+
+    private static func decimal(_ value: Substring) -> UInt64? {
+        guard value.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return UInt64(value)
+    }
+
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-        let status = (response as? HTTPURLResponse)?.statusCode
-        if let status, !(200...299).contains(status) {
-            completionHandler(.cancel); finish(throwing: MonitorMediaHTTPError.status(status)); return
+        do {
+            guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+            let range = http.value(forHTTPHeaderField: "Content-Range")
+            let total: UInt64?
+            switch http.statusCode {
+            case 200 where range == nil: total = nil
+            case 206:
+                guard let range else { throw URLError(.badServerResponse) }
+                total = try Self.fullRangeSize(range)
+            default: throw MonitorMediaHTTPError.status(http.statusCode)
+            }
+            let encoding = http.value(forHTTPHeaderField: "Content-Encoding")?.lowercased()
+            guard encoding == nil || encoding == "identity",
+                http.mimeType?.lowercased() != "multipart/byteranges" else { throw URLError(.badServerResponse) }
+            var body: UInt64?
+            if let header = http.value(forHTTPHeaderField: "Content-Length") {
+                guard let length = Self.decimal(header[...]) else { throw URLError(.badServerResponse) }
+                guard length > 0 else { throw MonitorMediaHTTPError.empty }
+                body = length
+            }
+            let size = catalogSize ?? total ?? body
+            guard (total == nil || total == size), (body == nil || body == size) else {
+                throw URLError(.badServerResponse)
+            }
+            lock.lock()
+            let active = !closed
+            completeSize = size
+            responseLength = body
+            lock.unlock()
+            completionHandler(active ? .allow : .cancel)
+        } catch {
+            finish(throwing: error)
+            completionHandler(.cancel)
         }
-        lock.lock()
-        let active = !closed
-        if response.expectedContentLength > 0 { expectedBytes = UInt64(response.expectedContentLength) }
-        lock.unlock()
-        completionHandler(active ? .allow : .cancel)
     }
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         lock.lock()
@@ -135,10 +191,7 @@ private final class MediaHTTPRead: NSObject, URLSessionDataDelegate, @unchecked 
         let active = !closed; networkFinished = true
         lock.unlock()
         guard active else { return }
-        // Preserve the donor's positive-byte EOF policy. Explicit caller cancellation already
-        // retired this request; its cancellation callback cannot masquerade as successful EOF.
-        if (error as NSError?)?.code == NSURLErrorCancelled { continuation.finish() }
-        else { continuation.finish(throwing: error) }
+        continuation.finish(throwing: error)
     }
 }
 #endif

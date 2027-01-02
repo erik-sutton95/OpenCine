@@ -590,6 +590,7 @@ let MonitorPresentationMetrics.Window.gpuFramesPerSecond: Swift.Double
 let MonitorPresentationMetrics.Window.maximumAcquireMilliseconds: Swift.Double
 let MonitorPresentationMetrics.Window.maximumGPUCompletionMilliseconds: Swift.Double
 let MonitorPresentationMetrics.Window.maximumGapMilliseconds: Swift.Double
+let MonitorReaderWriterMediaExporter.RecoveredPartial.videoURL: Foundation.URL
 let MonitorUpscalerPreference.storageKey: Swift.String
 let MonitorVideoBackdropRenderer.Result.isUnchanged: Swift.Bool
 let MonitorVideoBackdropRenderer.Result.snapshot: MonitorBackdropRasterSnapshot?
@@ -700,6 +701,7 @@ static func MonitorPlaybackPixelCopy.untaggedBGRA(_: CoreVideo.CVPixelBuffer) ->
 static func MonitorPresentScaler.mpsFitTransform(sourceWidth: Swift.Int, sourceHeight: Swift.Int, targetWidth: Swift.Int, targetHeight: Swift.Int) -> MetalPerformanceShaders.MPSScaleTransform
 static func MonitorReaderWriterMediaExporter.audioVisualExportAsset(from: AVFoundation.AVAsset, diagnostics: (Swift.String) -> Swift.Void) throws -> AVFoundation.AVMutableComposition
 static func MonitorReaderWriterMediaExporter.export(sourceURL: Foundation.URL, outputURL: Foundation.URL, format: MonitorReaderWriterMediaExporter.Format, cube: OpenCineMedia.CubeLUT?, metadata: Metadata?, diagnostics: (Swift.String) -> Swift.Void, timecodeDiagnostics: ((MonitorMovieTimecode.Diagnostic) -> Swift.Void)?, progress: (Swift.Double) -> Swift.Void)<Metadata where Metadata : Swift.Encodable, Metadata : Swift.Sendable> throws -> MonitorReaderWriterMediaExporter.ExportResult
+static func MonitorReaderWriterMediaExporter.recoverPartial(sourceURL: Foundation.URL, outputURL: Foundation.URL, format: MonitorReaderWriterMediaExporter.Format, cube: OpenCineMedia.CubeLUT?, diagnostics: (Swift.String) -> Swift.Void, progress: (Swift.Double) -> Swift.Void) throws -> MonitorReaderWriterMediaExporter.RecoveredPartial
 static func MonitorStillExifReader.read(data: Foundation.Data) -> OpenCineMedia.MonitorStillExif?
 static func MonitorStillExifReader.read(url: Foundation.URL) -> OpenCineMedia.MonitorStillExif?
 static func MonitorStillLookRenderer.paints(_: OpenCineMedia.MonitorFrameEffects) -> Swift.Bool
@@ -807,6 +809,7 @@ struct MonitorPresentationMetrics
 struct MonitorPresentationMetrics.Window: Sendable
 struct MonitorPresentationOptions: Equatable, Sendable
 struct MonitorRGB: Equatable, Sendable
+struct MonitorReaderWriterMediaExporter.RecoveredPartial: Sendable
 struct MonitorSimulatorVideoConfiguration: Sendable
 struct MonitorUIImageGraph
 struct MonitorVideoBackdropRenderer.Result

@@ -7,7 +7,7 @@
     import OpenCineMedia
     import os
 
-    /// Exports the readable part of a movie with separate native video and audio readers.
+    /// Exports a complete movie with separate native video and audio readers.
     /// The app prepares its destination and sampled cube; this owner runs the native operation.
     public enum MonitorReaderWriterMediaExporter {
         public typealias Format = MonitorMediaExporter.Format
@@ -25,6 +25,33 @@
                 metadata: metadata, timecodeDiagnostics: timecodeDiagnostics, progress: progress)
         }
 
+        /// A recovered prefix cannot be passed to a delivery expecting ExportResult.
+        public struct RecoveredPartial: Sendable {
+            public let videoURL: URL
+        }
+
+        /// Explicit recovery only. The source must have an intact fast-start header
+        /// and a demonstrably truncated media atom. No delivery sidecar is published.
+        public static func recoverPartial(
+            sourceURL: URL, outputURL: URL, format: Format, cube: CubeLUT? = nil,
+            diagnostics: @escaping @Sendable (String) -> Void = { _ in },
+            progress: @escaping @Sendable (Double) -> Void
+        ) async throws -> RecoveredPartial {
+            let inspection = MonitorMovieFile.inspect(sourceURL)
+            guard inspection.hasHeader, inspection.mediaFraction != nil else {
+                throw ExportError.failed("a partial movie with a readable header is required")
+            }
+            let staged = Operation.stagingURL(for: outputURL)
+            defer { try? FileManager.default.removeItem(at: staged) }
+            try await Operation(trace: diagnostics, recovering: true).transcode(
+                sourceURL: sourceURL, outputURL: staged, format: format, cube: cube, progress: progress)
+            try await MonitorMovieFile.validate(staged)
+            try Task.checkCancellation()
+            try FileManager.default.moveItem(at: staged, to: outputURL)
+            progress(1)
+            return RecoveredPartial(videoURL: outputURL)
+        }
+
         /// Builds a video/audio composition without source data tracks.
         public static func audioVisualExportAsset(
             from asset: AVAsset, diagnostics: @escaping @Sendable (String) -> Void = { _ in }
@@ -36,6 +63,14 @@
 
         private struct Operation: Sendable {
             let trace: @Sendable (String) -> Void
+            var recovering = false
+
+            static func stagingURL(for destination: URL) -> URL {
+                destination.deletingLastPathComponent()
+                    .appendingPathComponent(".\(UUID().uuidString)")
+                    .appendingPathExtension(destination.pathExtension)
+            }
+
             private var renderContext: CIContext {
                 MonitorMediaExporter.colorContext(preservingEncodedValues: false)
             }
@@ -58,31 +93,34 @@
                     "export start source=\(sourceURL.lastPathComponent) format=\(format.rawValue) bake=\(cube != nil) dest=\(outputURL.lastPathComponent)"
                 )
 
-                let truncated = MonitorMovieFile.mediaDataExtendsPastEndOfFile(at: sourceURL)
-                if truncated {
-                    trace("source mdat extends past EOF; exporting readable media only")
+                try Task.checkCancellation()
+                let movie = Self.isMovie(sourceURL)
+                if movie, !MonitorMovieFile.inspect(sourceURL).complete {
+                    throw ExportError.failed("this clip's media data is incomplete")
                 }
-                // Without a look the clip keeps the camera's own picture and sound, never encoded.
-                let asShot = cube == nil && !truncated && Self.isMovie(sourceURL)
-                var outputURL = outputURL
+                // Validate before publishing anything at the requested destination.
+                var destination = outputURL
+                let staged = Self.stagingURL(for: destination)
+                defer { try? FileManager.default.removeItem(at: staged) }
+                let asShot = cube == nil && movie
                 var copied = false
                 if asShot,
-                    canPassthroughCopy(sourceURL: sourceURL, outputURL: outputURL, format: format)
+                    canPassthroughCopy(sourceURL: sourceURL, outputURL: staged, format: format)
                 {
                     trace("export path=passthrough-copy")
-                    try FileManager.default.copyItem(at: sourceURL, to: outputURL)
+                    try FileManager.default.copyItem(at: sourceURL, to: staged)
                     copied = true
                     progress(0.9)
                 } else if asShot {
                     trace("export path=rewrap")
                     if try await !rewrap(
-                        sourceURL: sourceURL, outputURL: outputURL, format: format,
+                        sourceURL: sourceURL, outputURL: staged, format: format,
                         progress: progress)
                     {
                         trace("\(format.rawValue) cannot hold this clip; delivering the original")
-                        outputURL = outputURL.deletingPathExtension()
+                        destination = destination.deletingPathExtension()
                             .appendingPathExtension(sourceURL.pathExtension)
-                        try FileManager.default.copyItem(at: sourceURL, to: outputURL)
+                        try FileManager.default.copyItem(at: sourceURL, to: staged)
                         copied = true
                     }
                     progress(0.95)
@@ -90,7 +128,7 @@
                     trace("export path=reader-writer")
                     do {
                         try await transcode(
-                            sourceURL: sourceURL, outputURL: outputURL, format: format, cube: cube,
+                            sourceURL: sourceURL, outputURL: staged, format: format, cube: cube,
                             progress: progress)
                     } catch {
                         trace("transcode failed \(describe(error))")
@@ -98,15 +136,10 @@
                     }
                 }
 
-                try await ensureFileReady(at: outputURL)
-                guard MonitorMovieFile.movieHasFinishedHeader(at: outputURL) else {
-                    trace("export missing moov header")
-                    throw ExportError.failed("export file is incomplete")
-                }
-
+                try await MonitorMovieFile.validate(staged, matching: sourceURL)
                 if !copied {
                     await MonitorMovieTimecode.copySourceTimecodeTrack(
-                        from: sourceURL, to: outputURL, as: format.avFileType,
+                        from: sourceURL, to: staged, as: format.avFileType,
                         diagnostics: { diagnostic in
                             if let timecodeDiagnostics {
                                 timecodeDiagnostics(diagnostic)
@@ -114,20 +147,19 @@
                                 trace(diagnostic.message)
                             }
                         })
-                    if !MonitorMovieFile.movieHasFinishedHeader(at: outputURL) {
-                        trace("timecode embed left an incomplete movie")
-                        throw ExportError.failed("export file is incomplete")
-                    }
                 }
-
-                let metadataURL = try writeMetadataSidecar(metadata, nextTo: outputURL)
+                try Task.checkCancellation()
+                try FileManager.default.moveItem(at: staged, to: destination)
+                let metadataURL: URL?
+                do {
+                    metadataURL = try writeMetadataSidecar(metadata, nextTo: destination)
+                } catch {
+                    try? FileManager.default.removeItem(at: destination)
+                    throw error
+                }
                 progress(1.0)
-                let size =
-                    (try? FileManager.default.attributesOfItem(atPath: outputURL.path)[.size]
-                        as? UInt64)
-                    ?? 0
-                trace("export done file=\(outputURL.lastPathComponent) bytes=\(size)")
-                return ExportResult(videoURL: outputURL, metadataURL: metadataURL)
+                trace("export done file=\(destination.lastPathComponent)")
+                return ExportResult(videoURL: destination, metadataURL: metadataURL)
             }
 
             private static func isMovie(_ url: URL) -> Bool {
@@ -280,18 +312,13 @@
                 }
             }
 
-            private func transcode(
+            func transcode(
                 sourceURL: URL,
                 outputURL: URL,
                 format: Format,
                 cube: CubeLUT?,
                 progress: @escaping @Sendable (Double) -> Void
             ) async throws {
-                // Sources can carry a complete `moov` whose `mdat`
-                // was cut off (edit list + truncated media). `AVAssetReader` then throws
-                // `AVErrorInvalidSampleCursor` (−11880) at the first missing sample. Treating that
-                // as end-of-readable-media and calling `finishWriting` yields a playable file;
-                // throwing leaves `mdat` size 0 and Photos/Share surface "Invalid sample cursor".
                 progress(0.05)
                 trace("reader/writer start")
                 try await transcodeWithReaderWriter(
@@ -314,22 +341,21 @@
                 return error
             }
 
-            private func isEndOfReadableMedia(_ reader: AVAssetReader, samples: Int) -> Bool {
+            /// Only a completed reader is EOF for an export. An explicit recovery
+            /// may finish a prefix after a decode failure, never after cancellation.
+            private func finished(_ reader: AVAssetReader) throws -> Bool {
                 switch reader.status {
-                case .completed, .cancelled:
-                    return true
+                case .completed: return true
+                case .cancelled: throw CancellationError()
                 case .failed:
-                    if let error = reader.error, isInvalidSampleCursor(error) {
-                        return true
-                    }
-                    return samples > 0
-                default:
-                    return false
+                    guard recovering else { throw reader.error ?? ExportError.failed("media read failed") }
+                    trace("partial recovery stopped at unreadable media")
+                    return true
+                default: return false
                 }
             }
 
-            /// `copyNextSampleBuffer` can block forever on a truncated `mdat`. Time out and cancel
-            /// the reader so `finishWriting` can still emit a playable file.
+            /// A blocked read is an error even if a late sample arrives during cancellation.
             private static let sampleCopyQueue = DispatchQueue(
                 label: "opencine.media-export.copy", attributes: .concurrent)
 
@@ -347,7 +373,7 @@
                 from output: AVAssetReaderTrackOutput,
                 reader: AVAssetReader,
                 timeout: TimeInterval = 8
-            ) -> CMSampleBuffer? {
+            ) throws -> CMSampleBuffer? {
                 let box = SampleCopyBox()
                 let lock = DispatchSemaphore(value: 0)
                 nonisolated(unsafe) let trackOutput = output
@@ -358,7 +384,7 @@
                 if lock.wait(timeout: .now() + timeout) == .timedOut {
                     reader.cancelReading()
                     _ = lock.wait(timeout: .now() + 1)
-                    trace("copyNext timed out status=\(reader.status.rawValue)")
+                    throw ExportError.failed("media read timed out")
                 }
                 return box.sample
             }
@@ -407,11 +433,10 @@
                     let output = AVAssetReaderTrackOutput(
                         track: audioTrack, outputSettings: audioPCMSettings())
                     output.alwaysCopiesSampleData = true
-                    if reader.canAdd(output) {
-                        reader.add(output)
-                        audioReader = reader
-                        audioOutput = output
-                    }
+                    guard reader.canAdd(output) else { throw ExportError.sessionSetupFailed }
+                    reader.add(output)
+                    audioReader = reader
+                    audioOutput = output
                 }
 
                 let writer = try AVAssetWriter(outputURL: outputURL, fileType: format.avFileType)
@@ -439,28 +464,23 @@
                     let input = AVAssetWriterInput(
                         mediaType: .audio, outputSettings: await audioAACSettings(for: audioTrack))
                     input.expectsMediaDataInRealTime = false
-                    if writer.canAdd(input) {
-                        writer.add(input)
-                        audioInput = input
-                    }
+                    guard writer.canAdd(input) else { throw ExportError.sessionSetupFailed }
+                    writer.add(input)
+                    audioInput = input
                 }
 
                 guard writer.startWriting() else {
                     throw writer.error ?? ExportError.sessionSetupFailed
                 }
-                guard videoReader.startReading() else {
-                    throw mappedExportError(videoReader.error ?? ExportError.sessionSetupFailed)
-                }
-                if let audioReader, !audioReader.startReading() {
-                    trace("audio reader skipped \(audioReader.error.map(describe) ?? "nil")")
-                    audioInput?.markAsFinished()
-                    audioInput = nil
-                    audioOutput = nil
-                }
-
                 let filter = cube.flatMap(colorCubeFilter(for:))
                 let stats: ReaderWriterStats
                 do {
+                    guard videoReader.startReading() else {
+                        throw mappedExportError(videoReader.error ?? ExportError.sessionSetupFailed)
+                    }
+                    if let audioReader, !audioReader.startReading() {
+                        throw audioReader.error ?? ExportError.sessionSetupFailed
+                    }
                     stats = try await appendReaderWriterSamples(
                         videoReader: videoReader,
                         videoOutput: videoOutput,
@@ -473,20 +493,19 @@
                         filter: filter,
                         duration: progressDuration,
                         progress: progress)
+                    try Task.checkCancellation()
                 } catch {
-                    trace("pump threw \(describe(error)); cancelling writer")
-                    videoInput.markAsFinished()
-                    audioInput?.markAsFinished()
-                    writer.cancelWriting()
+                    videoReader.cancelReading()
+                    audioReader?.cancelReading()
+                    if writer.status == .writing { writer.cancelWriting() }
                     throw error
                 }
 
                 progress(0.9)
-                videoInput.markAsFinished()
-                audioInput?.markAsFinished()
                 await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                     writer.finishWriting { continuation.resume() }
                 }
+                try Task.checkCancellation()
                 guard writer.status == .completed, stats.videoFrames > 0 else {
                     trace(
                         "writer failed status=\(writer.status.rawValue) video=\(stats.videoFrames) \(writer.error.map(describe) ?? "nil")"
@@ -497,7 +516,7 @@
                             videoReader.error ?? ExportError.failed("export"))
                 }
                 trace(
-                    "writer finished frames=\(stats.videoFrames) audio=\(stats.audioSamples) lastPTS=\(stats.lastVideoPTS.seconds) truncated=\(stats.endedEarly)"
+                    "writer finished frames=\(stats.videoFrames) audio=\(stats.audioSamples) lastPTS=\(stats.lastVideoPTS.seconds) recovery=\(recovering)"
                 )
             }
 
@@ -516,7 +535,6 @@
                 var videoFrames = 0
                 var audioSamples = 0
                 var lastVideoPTS = CMTime.zero
-                var endedEarly = false
                 var sessionStarted = false
             }
 
@@ -565,126 +583,55 @@
                 var audioDone = audioOutput == nil || audioInput == nil
                 var idleSpins = 0
                 while !videoDone || !audioDone {
-                    if Task.isCancelled {
-                        videoReader.cancelReading()
-                        audioReader?.cancelReading()
-                        writer.cancelWriting()
-                        throw CancellationError()
-                    }
+                    try Task.checkCancellation()
+                    guard writer.status == .writing else { throw writer.error ?? ExportError.failed("export") }
                     var progressed = false
                     if !videoDone {
-                        let videoReady = videoInput.isReadyForMoreMediaData
-                        let videoReaderStopped =
-                            videoReader.status == .failed || videoReader.status == .completed
-                            || videoReader.status == .cancelled
-                        if videoReady {
-                            if let sample = copyNextSample(from: videoOutput, reader: videoReader) {
-                                startWriterSessionIfNeeded(
-                                    writer, stats: &stats,
-                                    at: CMSampleBufferGetPresentationTimeStamp(sample))
-                                try appendVideoSample(sample, adaptor: adaptor, filter: filter)
-                                stats.videoFrames += 1
-                                stats.lastVideoPTS = CMSampleBufferGetPresentationTimeStamp(sample)
-                                if duration.seconds > 0, stats.lastVideoPTS.seconds > 0 {
-                                    let fraction = stats.lastVideoPTS.seconds / duration.seconds
-                                    progress(min(0.9, 0.05 + 0.85 * fraction))
-                                }
-                                progressed = true
-                            } else if isEndOfReadableMedia(videoReader, samples: stats.videoFrames)
-                            {
-                                if videoReader.status == .failed {
-                                    stats.endedEarly = true
-                                    trace(
-                                        "video readable-end frames=\(stats.videoFrames) \(videoReader.error.map(describe) ?? "nil")"
-                                    )
-                                    progress(0.9)
-                                }
-                                videoDone = true
-                                progressed = true
-                            } else if videoReaderStopped {
-                                videoDone = true
-                                progressed = true
+                        if videoInput.isReadyForMoreMediaData,
+                            let sample = try copyNextSample(from: videoOutput, reader: videoReader)
+                        {
+                            let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+                            startWriterSessionIfNeeded(writer, stats: &stats, at: pts)
+                            try appendVideoSample(sample, adaptor: adaptor, filter: filter)
+                            stats.videoFrames += 1
+                            stats.lastVideoPTS = pts
+                            if duration.seconds > 0, pts.seconds > 0 {
+                                progress(min(0.9, 0.05 + 0.85 * pts.seconds / duration.seconds))
                             }
-                        } else if videoReaderStopped {
+                            progressed = true
+                        } else if try finished(videoReader) {
                             videoDone = true
+                            videoInput.markAsFinished()
                             progressed = true
                         }
                     }
                     if !audioDone, let audioOutput, let audioInput, let audioReader {
-                        let audioReady = audioInput.isReadyForMoreMediaData
-                        let audioReaderStopped =
-                            audioReader.status == .failed || audioReader.status == .completed
-                            || audioReader.status == .cancelled
-                        if audioReady {
-                            if let sample = copyNextSample(from: audioOutput, reader: audioReader) {
-                                startWriterSessionIfNeeded(
-                                    writer, stats: &stats,
-                                    at: CMSampleBufferGetPresentationTimeStamp(sample))
-                                if audioInput.append(sample) {
-                                    stats.audioSamples += 1
-                                    progressed = true
-                                } else {
-                                    trace(
-                                        "audio append stopped \(writer.error.map(describe) ?? "nil")"
-                                    )
-                                    audioDone = true
-                                    progressed = true
-                                }
-                            } else if isEndOfReadableMedia(audioReader, samples: stats.audioSamples)
-                            {
-                                if audioReader.status == .failed {
-                                    stats.endedEarly = true
-                                    trace(
-                                        "audio readable-end samples=\(stats.audioSamples) \(audioReader.error.map(describe) ?? "nil")"
-                                    )
-                                }
-                                audioDone = true
-                                progressed = true
-                            } else if audioReaderStopped {
-                                audioDone = true
-                                progressed = true
+                        if audioInput.isReadyForMoreMediaData,
+                            let sample = try copyNextSample(from: audioOutput, reader: audioReader)
+                        {
+                            startWriterSessionIfNeeded(
+                                writer, stats: &stats, at: CMSampleBufferGetPresentationTimeStamp(sample))
+                            guard audioInput.append(sample) else {
+                                throw writer.error ?? ExportError.failed("audio write failed")
                             }
-                        } else if audioReaderStopped {
+                            stats.audioSamples += 1
+                            progressed = true
+                        } else if try finished(audioReader) {
                             audioDone = true
+                            audioInput.markAsFinished()
                             progressed = true
                         }
                     }
-                    if writer.status == .failed {
-                        throw writer.error ?? ExportError.failed("export")
-                    }
                     if !progressed {
                         idleSpins += 1
-                        // Writer back-pressure plus a failed reader used to spin forever and
-                        // never `finishWriting`. After ~500ms with no progress, drop a stopped track.
-                        if idleSpins == 50 {
-                            if !videoDone,
-                                videoReader.status == .failed || videoReader.status == .completed
-                            {
-                                videoDone = true
-                                stats.endedEarly = true
-                                trace("video idle-stop frames=\(stats.videoFrames)")
-                            }
-                            if !audioDone,
-                                let audioReader,
-                                audioReader.status == .failed || audioReader.status == .completed
-                            {
-                                audioDone = true
-                                stats.endedEarly = true
-                                trace("audio idle-stop samples=\(stats.audioSamples)")
-                            }
-                        }
-                        if idleSpins >= 500, stats.videoFrames > 0 {
-                            videoDone = true
-                            audioDone = true
-                            stats.endedEarly = true
-                            trace(
-                                "idle timeout frames=\(stats.videoFrames) audio=\(stats.audioSamples)"
-                            )
-                        }
+                        guard idleSpins < 500 else { throw ExportError.failed("export stalled") }
                         try await Task.sleep(for: .milliseconds(10))
                     } else {
                         idleSpins = 0
                     }
+                }
+                if !recovering, audioReader != nil, stats.audioSamples == 0 {
+                    throw ExportError.failed("this clip's audio is unreadable")
                 }
                 if stats.videoFrames == 0 {
                     // No decoded frame is a refusal whatever the reader reports: a cut-off
@@ -750,20 +697,6 @@
                 let data = try encoder.encode(metadata)
                 try data.write(to: url, options: .atomic)
                 return url
-            }
-
-            /// Waits briefly for AVFoundation / copy writes to become readable on disk.
-            private func ensureFileReady(at url: URL) async throws {
-                for _ in 0..<20 {
-                    if FileManager.default.fileExists(atPath: url.path),
-                        let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
-                        let size = attrs[.size] as? UInt64, size > 0
-                    {
-                        return
-                    }
-                    try await Task.sleep(for: .milliseconds(25))
-                }
-                throw ExportError.failed("export file not available")
             }
         }
     }

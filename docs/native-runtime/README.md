@@ -222,13 +222,14 @@ its owned sink consumes chunks and refuses queued bytes above the supplied bound
 `MonitorMediaReadSource`; the app keeps its existing HTTP client and socket policies. Neither
 worker interprets asset identities or catalog records.
 
-A positive HTTP Content-Length takes precedence over a known representation-size hint. Reaching
-that length completes without another EOF read; absent lengths remain absent. Positive partial
-EOF returns a receipt and the cache applies the explicitly supplied eligibility rule. Caller
-cancellation retires a pending open/read and cannot become a successful receipt. Apple preserves
-its donor whole-chunk completion; Android bounds reads to the remaining known bytes. Controlled
-HTTP/native read fixtures exercise no-EOF completion, header precedence, cancellation and partial
-receipts. `MonitorMediaThumbnailEncoder` owns packed NV12 video-range conversion to the existing
+Apple whole-file transfers accept a 200 without Content-Range or a single 206 covering
+every byte from zero to the declared last byte. The catalog size, range total and HTTP length
+must agree whenever supplied. An explicit Content-Length can finish a read without EOF.
+Otherwise clean EOF is required. Short, oversized or cancelled reads cannot publish a receipt.
+A download also checks the plan size before accepting an attempt, and the cache compares
+the receipt with the staged bytes. Android keeps its own read and eligibility policy.
+
+`MonitorMediaThumbnailEncoder` owns packed NV12 video-range conversion to the existing
 sRGB JPEG output with explicit stride and plane guards.
 
 ### Native clip player on Apple
@@ -283,13 +284,12 @@ source file again when that container cannot hold them (the result then carries 
 `MonitorMovieTimecode` copies existing timecode as a best-effort post-export operation. A partial
 source skips timecode embedding. Apps retain destination storage, cube sampling and metadata policy.
 
-Six synthetic iOS simulator scenarios exercise complete export, composition, LUT baking,
-timecode and readable partial output. Native macOS reads the same generated partial fixture
-nondeterministically, so its scenario overwrites the kept media bytes and proves refusal
-instead. A separate native macOS proof exports the
-readable prefix of an existing sample to a playable movie with metadata. Unreadable audio does
-not imply readable video is absent. These are simulated and native framework checks; physical
-devices and the consuming app's delivery workflow remain untested.
+A normal delivery requires completed readers, a completed writer, bounded movie atoms,
+readable output tracks and matching track durations. A failed or stalled pump cannot publish
+an export. Timecode insertion validates a sibling file before replacing the output atomically.
+Only the explicit recovery operation can finish a readable prefix of a truncated fast-start
+movie. It returns a separate partial result without a delivery sidecar. The synthetic tests
+exercise both refusal and recovery. Physical verification remains pending.
 
 ### Native movie export on Android
 

@@ -724,7 +724,9 @@ public final class MonitorMediaCacheWrite: MediaByteSink, @unchecked Sendable {
         return try resource.withIO {
             try writes.withLock { try check() }
             guard bytes > 0 else { throw MonitorMediaCacheError.empty }
-            guard bytes == receipt.byteCount else { throw MonitorMediaCacheError.invalidReceipt }
+            guard bytes == receipt.byteCount,
+                MonitorMediaOriginalEligibility.exactSize.accepts(bytes: bytes, expected: receipt.expectedByteCount)
+            else { throw MonitorMediaCacheError.invalidReceipt }
             try resource.close()
             return try writes.withLock {
                 // Close may have blocked while retirement invalidated this lease.

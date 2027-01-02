@@ -10,6 +10,13 @@
         let pixelBuffer: CVPixelBuffer
     }
 
+    /// The displayed label and the exact occurrence it describes travel together.
+    public struct WatcherRelayControlRequest: Sendable {
+        public let name: String
+        public let watcherID: String
+        public let request: RelayHostControl.PendingRequest
+    }
+
     /// Native socket/VideoToolbox ports over Foundation-only host and source owners.
     public final class WatcherRelayTransport: @unchecked Sendable {
         public let queue: DispatchQueue
@@ -22,7 +29,7 @@
         var onAdmittedCommand: ((WatcherRelayCommand, RelayHostControl.Admission) -> Void)?
         var watcherCount = 0
         var encoderFailed = false
-        var pendingControlRequest: (name: String, watcherID: String)?
+        private(set) var pendingControlRequest: WatcherRelayControlRequest?
         var holderName = "Host"
         var lease = WatcherRelayControlLease()
         public typealias SendWire = (Data, NWConnection, @escaping @Sendable () -> Void) -> Void
@@ -238,8 +245,8 @@
             state.allowsControlRequests = allowsControl
             pipeline.update(state: state, measuredCameraFPS: Double(state.liveFPS))
         }
-        func grantControl() { session.grantControl() }
-        func denyControl() { session.denyControl() }
+        func grantControl(_ request: RelayHostControl.PendingRequest) { session.grantControl(request) }
+        func denyControl(_ request: RelayHostControl.PendingRequest) { session.denyControl(request) }
         func reclaimControl(publication: RelayHostCommandGate.Publication? = nil) {
             if let publication {
                 session.reclaimControl(publication: publication)
@@ -272,7 +279,9 @@
         func drop(_ peer: Peer) { session.drop(peer.common) }
         private func refreshProjection() {
             watcherCount = session.watcherCount
-            pendingControlRequest = session.pendingName.map { ($0, session.pendingWatcherID ?? "") }
+            pendingControlRequest = session.pendingRequest.map {
+                .init(name: session.pendingName ?? "Watcher", watcherID: session.pendingWatcherID ?? "", request: $0)
+            }
             holderName = session.holderName
             lease.holderName = holderName
             lease.holderWatcherID = session.holderWatcherID
@@ -359,7 +368,18 @@
     public final class WatcherRelayHost {
         public internal(set) var watcherCount = 0
         public internal(set) var encoderFailed = false
-        public internal(set) var pendingControlRequest: (name: String, watcherID: String)?
+        public private(set) var controlPrompt: WatcherRelayControlRequest? {
+            didSet {
+                // Older clients cannot identify which prompt they displayed. Once
+                // replaced, only an explicit request can resolve the new prompt.
+                if oldValue == nil { legacyDecision = controlPrompt?.request }
+                if controlPrompt?.request != legacyDecision { legacyDecision = nil }
+            }
+        }
+        @ObservationIgnored private var legacyDecision: RelayHostControl.PendingRequest?
+        public var pendingControlRequest: (name: String, watcherID: String)? {
+            controlPrompt.map { ($0.name, $0.watcherID) }
+        }
         public internal(set) var holderName = "Host"
         @ObservationIgnored private var holderWatcherID: String?
         @ObservationIgnored private var controlRevision: UInt64 = 0
@@ -388,11 +408,21 @@
             hostName: String, cameraName: String, passcode: String, ceilingIndex: Int,
             allowsControl: Bool
         ) {
-            stop()
-            encoderFailed = false
             let transport = WatcherRelayTransport(
                 versionMismatchReason: versionMismatchReason, logSubsystem: logSubsystem,
                 journal: journal, stateInterval: stateInterval)
+            bind(transport)
+            transport.queue.async {
+                transport.start(
+                    hostName: hostName, cameraName: cameraName, passcode: passcode,
+                    ceilingIndex: ceilingIndex, allowsControl: allowsControl)
+            }
+        }
+
+        /// Bind one peer owner before its listener or an in-process source admits peers.
+        func bind(_ transport: WatcherRelayTransport) {
+            stop()
+            encoderFailed = false
             self.transport = transport
             transport.controlRevision = controlRevision
             transport.onChange = { [weak self, weak transport] in
@@ -405,14 +435,15 @@
                 let holderID = transport.lease.holderWatcherID
                 let source = transport.source
                 let authorityRevision = transport.authorityRevision
-                Task { @MainActor [weak self, weak transport] in
+                // Keep projection order even when only the request revision changes.
+                DispatchQueue.main.async { [weak self, weak transport] in
                     guard let self, let transport, self.transport === transport,
                         self.controlRevision == revision,
                         transport.commandGate.admits(source: source, revision: authorityRevision)
                     else { return }
                     self.watcherCount = count
                     self.encoderFailed = failed
-                    self.pendingControlRequest = pending
+                    self.controlPrompt = pending
                     self.holderName = holder
                     self.holderWatcherID = holderID
                 }
@@ -430,11 +461,6 @@
             }
             // Retained original test-facing callback cannot manufacture actual peer admission.
             transport.onCommand = { _, _ in }
-            transport.queue.async {
-                transport.start(
-                    hostName: hostName, cameraName: cameraName, passcode: passcode,
-                    ceilingIndex: ceilingIndex, allowsControl: allowsControl)
-            }
         }
 
         /// Capture once when wiring the decoder; no per-frame actor hop or retained host model.
@@ -479,6 +505,7 @@
         }
 
         public func retireSource() {
+            controlPrompt = nil
             controlRevision &+= 1
             holderWatcherID = nil
             guard let transport else { return }
@@ -500,7 +527,7 @@
             transport = nil
             holderWatcherID = nil
             watcherCount = 0
-            pendingControlRequest = nil
+            controlPrompt = nil
         }
 
         public func setCeiling(_ index: Int) {
@@ -508,17 +535,28 @@
             transport.queue.async { transport.setCeiling(index) }
         }
 
-        public func grantControl() {
+        public func grantControl(_ request: RelayHostControl.PendingRequest) {
             guard let transport else { return }
-            transport.queue.async { transport.grantControl() }
+            transport.queue.async { transport.grantControl(request) }
         }
 
-        public func denyControl() {
+        public func denyControl(_ request: RelayHostControl.PendingRequest) {
             guard let transport else { return }
-            transport.queue.async { transport.denyControl() }
+            transport.queue.async { transport.denyControl(request) }
+        }
+
+        @available(*, deprecated, message: "Capture controlPrompt and pass its request to grantControl(_:)")
+        public func grantControl() {
+            if let legacyDecision { grantControl(legacyDecision) }
+        }
+
+        @available(*, deprecated, message: "Capture controlPrompt and pass its request to denyControl(_:)")
+        public func denyControl() {
+            if let legacyDecision { denyControl(legacyDecision) }
         }
 
         public func reclaimControl() {
+            controlPrompt = nil
             holderWatcherID = nil
             controlRevision &+= 1
             let revision = controlRevision

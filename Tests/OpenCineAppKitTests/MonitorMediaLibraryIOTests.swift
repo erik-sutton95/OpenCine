@@ -579,6 +579,19 @@ private actor HostIOBorrowedSink: MediaByteSink {
         } catch {}
         #expect(!sent && second.hostProgress.isEmpty)
     }
+    @Test func downloadCannotReplaceCatalogSizeWithAPartialReceipt() async throws {
+        let clock = HostIOSleep(), (root, model) = library(clock)
+        defer { model.close(); clock.gate.release(); try? FileManager.default.removeItem(at: root) }
+        var accepted = false
+        let plan = MediaTransferPlan(expectedByteCount: 1000, attempts: [{ sink in
+            try await sink.write(Data(repeating: 1, count: 900))
+            return .init(byteCount: 900, expectedByteCount: 900)
+        }], retry: { _ in false }, accepted: { _, _ in accepted = true })
+        await #expect(throws: MonitorMediaCacheError.invalidReceipt) {
+            try await model.cacheHostFile(authority(model), purpose: .download, at: "files/a", plan: plan)
+        }
+        #expect(!accepted && !FileManager.default.fileExists(atPath: root.appendingPathComponent("files/a").path))
+    }
     @Test func fallbackUsesFreshWriterAndRejectsLateAttemptSink() async throws {
         let clock = HostIOSleep(), (root, model) = library(clock)
         defer { model.close(); clock.gate.release(); try? FileManager.default.removeItem(at: root) }

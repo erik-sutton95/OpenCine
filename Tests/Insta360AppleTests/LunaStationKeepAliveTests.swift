@@ -7,7 +7,7 @@ import Testing
 /// Firmware v1.2.7 leaves a Wi-Fi or hotspot setup's network about 60 s after each join; the
 /// keep-alive asks it to join again over the control link. Waits run on a manual clock.
 @MainActor @Suite struct LunaStationKeepAliveTests {
-    private static let network = LunaStationNetwork(ssid: "Studio", password: "synthetic1", hotspot: false)
+    private static let network = LunaStationNetwork(ssid: "Studio", password: "", hotspot: false)
 
     @MainActor private final class Link {
         var sent: [LunaRequest] = []
@@ -26,20 +26,42 @@ import Testing
             log: { link.logs.append($0) })
     }
 
-    @Test func theRequestIsThePlainJoinOfTheSameNetwork() throws {
+    @Test func aPasswordCannotEnterAPlainRenewalFrame() throws {
         let request = try LunaProtocol.stationKeepAliveRequest(ssid: "Studio", password: "synthetic1")
         let join = try LunaProtocol.stationJoinRequest(ssid: "Studio", password: "synthetic1")
         #expect(request.wireCode == 112)
-        #expect(!request.requiresEncryption)
+        #expect(request.requiresEncryption)
         #expect(request.body == join.body)
+        #expect(throws: LunaProtocolError.responseEncryptionMismatch) {
+            try request.plainFrame(identifier: 1, sequence: 1)
+        }
         #expect(LunaProtocol.stationKeepAliveInterval < .seconds(60))
+    }
+
+    @Test func securedOrUnqualifiedConnectionsNeverSendAJoin() async {
+        let link = Link()
+        var renewal = keepAlive(link, clock: ManualHostClock())
+        renewal.clock.sleep = { _ in throw CancellationError() }
+        var warnings: [String] = []
+        let protected = LunaStationNetwork(ssid: "Studio", password: "synthetic1", hotspot: true)
+        for firmware: String? in [nil, "1.1.15", "1.2.70", "unknown"] {
+            await renewal.run(Self.network, firmware: firmware) { warnings.append($0) }
+        }
+        #expect(warnings.isEmpty)
+        await renewal.run(protected, firmware: "v1.2.7") { warnings.append($0) }
+        #expect(link.sent.isEmpty)
+        #expect(warnings.count == 1 && !warnings[0].contains(protected.password))
     }
 
     @Test(.timeLimit(.minutes(1)))
     func theJoinIsSentAtOnceThenEveryInterval() async throws {
         let link = Link()
         let clock = ManualHostClock()
-        let run = Task { @MainActor in await keepAlive(link, clock: clock).run(Self.network) }
+        let run = Task { @MainActor in
+            await keepAlive(link, clock: clock).run(Self.network, firmware: "1.2.7") {
+                Issue.record("\($0)")
+            }
+        }
         try await clock.waitForSleeps(1)
         #expect(link.sent.count == 1)
         clock.advance(by: LunaProtocol.stationKeepAliveInterval)
@@ -48,7 +70,8 @@ import Testing
         clock.advance(by: LunaProtocol.stationKeepAliveInterval)
         try await clock.waitForSleeps(1)
         #expect(link.sent.count == 3)
-        #expect(link.sent.allSatisfy { $0.wireCode == 112 })
+        let open = try LunaProtocol.stationJoinRequest(ssid: Self.network.ssid, password: "")
+        #expect(link.sent.allSatisfy { $0.wireCode == 112 && !$0.requiresEncryption && $0.body == open.body })
         run.cancel()
         await run.value
     }
@@ -58,7 +81,11 @@ import Testing
         let link = Link()
         link.failing = true
         let clock = ManualHostClock()
-        let run = Task { @MainActor in await keepAlive(link, clock: clock).run(Self.network) }
+        let run = Task { @MainActor in
+            await keepAlive(link, clock: clock).run(Self.network, firmware: "1.2.7") {
+                Issue.record("\($0)")
+            }
+        }
         try await clock.waitForSleeps(1)
         link.failing = false
         clock.advance(by: LunaProtocol.stationKeepAliveInterval)
@@ -77,7 +104,11 @@ import Testing
     func itStopsOnceTheConnectionIsGone() async throws {
         let link = Link()
         let clock = ManualHostClock()
-        let run = Task { @MainActor in await keepAlive(link, clock: clock).run(Self.network) }
+        let run = Task { @MainActor in
+            await keepAlive(link, clock: clock).run(Self.network, firmware: "1.2.7") {
+                Issue.record("\($0)")
+            }
+        }
         try await clock.waitForSleeps(1)
         link.current = false
         clock.advance(by: LunaProtocol.stationKeepAliveInterval)

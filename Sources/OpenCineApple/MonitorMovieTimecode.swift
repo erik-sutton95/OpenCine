@@ -23,12 +23,27 @@
             }
         }
 
-        /// Best-effort: appends `sourceURL`'s timecode track to the finished export at `outputURL`
-        /// in place (sample data + rewritten moov appended to the file). No-ops when the source has
-        /// no timecode track; never throws - a missing timecode must not fail a delivery.
+        /// Edits a private copy and replaces the finished export only after validation.
+        /// Missing timecode or a failed replacement leaves the delivery unchanged.
         public static func copySourceTimecodeTrack(
             from sourceURL: URL, to outputURL: URL, as fileType: AVFileType,
             diagnostics: @escaping @Sendable (Diagnostic) -> Void = { _ in }
+        ) async {
+            await copySourceTimecodeTrack(
+                from: sourceURL, to: outputURL, as: fileType, diagnostics: diagnostics
+            ) { staged, destination in
+                // Both files live in the same directory. A failed rename leaves
+                // the original directory entry intact, even on a full disk.
+                guard rename(staged.path, destination.path) == 0 else {
+                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                }
+            }
+        }
+
+        static func copySourceTimecodeTrack(
+            from sourceURL: URL, to outputURL: URL, as fileType: AVFileType,
+            diagnostics: @escaping @Sendable (Diagnostic) -> Void,
+            replace: @Sendable (URL, URL) throws -> Void
         ) async {
             func report(_ level: Diagnostic.Level, _ message: String) {
                 diagnostics(Diagnostic(level: level, message: message))
@@ -38,7 +53,7 @@
                 url: sourceURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
             let stagedURL = outputURL.deletingLastPathComponent()
                 .appendingPathComponent(
-                    ".\(outputURL.deletingPathExtension().lastPathComponent).tmcd"
+                    ".\(UUID().uuidString).tmcd"
                 )
                 .appendingPathExtension(outputURL.pathExtension)
             do {
@@ -63,7 +78,6 @@
                     timeRange = sourceRange
                 }
 
-                try? FileManager.default.removeItem(at: stagedURL)
                 try FileManager.default.copyItem(at: outputURL, to: stagedURL)
                 defer { try? FileManager.default.removeItem(at: stagedURL) }
 
@@ -83,13 +97,14 @@
                 }
                 try movie.writeHeader(
                     to: stagedURL, fileType: fileType, options: .addMovieHeaderToDestination)
-                guard MonitorMovieFile.movieHasFinishedHeader(at: stagedURL) else {
-                    report(
-                        .error, "timecode embed produced a file without moov; keeping the export")
+                try await MonitorMovieFile.validate(stagedURL, matching: outputURL)
+                guard try await !AVURLAsset(url: stagedURL).loadTracks(withMediaType: .timecode).isEmpty
+                else {
+                    report(.error, "timecode embed produced no timecode track")
                     return
                 }
-                try FileManager.default.removeItem(at: outputURL)
-                try FileManager.default.copyItem(at: stagedURL, to: outputURL)
+                try Task.checkCancellation()
+                try replace(stagedURL, outputURL)
                 report(.information, "timecode embed succeeded")
             } catch {
                 let ns = error as NSError

@@ -183,6 +183,9 @@ import Testing
         let (parent, directory) = directory(); defer { try? FileManager.default.removeItem(at: parent) }
         let writer = try directory.beginWrite(at: "files/take.mov"); try await writer.write(Data([1, 2]))
         #expect(throws: MonitorMediaCacheError.invalidReceipt) { try writer.commit(.init(byteCount: 4)) }
+        #expect(throws: MonitorMediaCacheError.invalidReceipt) {
+            try writer.commit(.init(byteCount: 2, expectedByteCount: 3))
+        }
         writer.abort()
         #expect(directory.existing("files/take.mov") == nil)
         #expect(await directory.totalByteCount() == 0)

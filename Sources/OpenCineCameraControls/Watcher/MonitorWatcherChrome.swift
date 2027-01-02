@@ -12,10 +12,11 @@ extension View {
             isPresented: Binding(
                 get: { request != nil },
                 set: { if !$0 { request?.decline() } }),
-            titleVisibility: .visible
-        ) {
-            Button(localized("Grant")) { request?.grant() }
-            Button(localized("Deny"), role: .cancel) { request?.decline() }
+            titleVisibility: .visible,
+            presenting: request
+        ) { displayed in
+            Button(localized("Grant")) { displayed.grant() }
+            Button(localized("Deny"), role: .cancel) { displayed.decline() }
         }
     }
 }

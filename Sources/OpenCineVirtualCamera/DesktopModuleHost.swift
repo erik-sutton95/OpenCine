@@ -22,6 +22,8 @@
         /// What the window's toolbar buttons and keys run: the app's monitor registers its actions.
         public let commands = DesktopCommands()
         private var inbound = Data()
+        private var channel: FileHandle? = .standardInput
+        private let reconnect: ModuleReconnect?
         private var lastStatus: ModuleStatus?
         private nonisolated let lastFrame = OSAllocatedUnfairLock<UInt64?>(initialState: nil)
         private var started = false
@@ -53,13 +55,15 @@
                 let slot = VirtualCameraSlot(number: number)
             else { return nil }
             return DesktopModuleHost(
-                moduleID: moduleID, slot: slot, dockBundleID: environment["OPENCINE_DOCK_BUNDLE_ID"])
+                moduleID: moduleID, slot: slot, dockBundleID: environment["OPENCINE_DOCK_BUNDLE_ID"],
+                supportsReconnect: environment["OPENCINE_DOCK_RECONNECT"] == "1")
         }
 
-        private init(moduleID: String, slot: VirtualCameraSlot, dockBundleID: String?) {
+        private init(moduleID: String, slot: VirtualCameraSlot, dockBundleID: String?, supportsReconnect: Bool) {
             self.moduleID = moduleID
             self.slot = slot
             self.dockBundleID = dockBundleID
+            reconnect = supportsReconnect ? ModuleReconnect(moduleID: moduleID, slot: slot) : nil
             output = VirtualCameraOutput(slot: slot)
         }
 
@@ -73,6 +77,7 @@
             toolbar.installOnConnectedScenes()
             observeWindowFrames()
             startReadingChannel()
+            if let reconnect { send(.reconnect(reconnect.launch)) }
             send(.ready(moduleID: moduleID))
             report(.idle)
             windowTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
@@ -271,20 +276,31 @@
             send(.windowFrame(frame, final: final))
         }
 
-        /// The channel is a socket on standard input. A plain blocking reader stays reliable where a
-        /// `FileHandle` readability handler stopped after its first message, because each `send`
-        /// made and released another `FileHandle` for the same descriptor.
+        /// One reader preserves byte order across EOF and reattachment. Only
+        /// framing state resets. The output, camera, windows and live status survive.
         private func startReadingChannel() {
-            let thread = Thread { [weak self] in
+            let thread = Thread { [weak self, reconnect] in
                 var buffer = [UInt8](repeating: 0, count: 4_096)
+                var input = FileHandle.standardInput
                 while true {
-                    let count = read(0, &buffer, buffer.count)
+                    let count = read(input.fileDescriptor, &buffer, buffer.count)
                     if count < 0, errno == EINTR { continue }
-                    // The dock going away must not take a live camera with it.
-                    guard count > 0 else { return }
-                    let data = Data(buffer[0..<count])
+                    if count > 0 {
+                        let data = Data(buffer[0..<count])
+                        DispatchQueue.main.async { [weak self] in self?.received(data) }
+                        continue
+                    }
                     DispatchQueue.main.async { [weak self] in
-                        MainActor.assumeIsolated { self?.received(data) }
+                        self?.channel = nil
+                        self?.inbound = Data()
+                    }
+                    guard let next = reconnect?.acceptDock() else { return }
+                    input = next
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self else { return }
+                        self.channel = next
+                        self.send(.status(self.lastStatus ?? .idle))
+                        self.send(.ready(moduleID: self.moduleID))
                     }
                 }
             }
@@ -293,18 +309,10 @@
         }
 
         private func send(_ message: ModuleMessage) {
-            guard let data = try? LengthPrefixedJSON.encode(message) else { return }
+            guard let channel, let data = try? LengthPrefixedJSON.encode(message) else { return }
             var noSignal: Int32 = 1
-            setsockopt(0, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
-            data.withUnsafeBytes { bytes in
-                var offset = 0
-                while offset < bytes.count {
-                    let written = write(0, bytes.baseAddress! + offset, bytes.count - offset)
-                    if written < 0, errno == EINTR { continue }
-                    guard written > 0 else { return }
-                    offset += written
-                }
-            }
+            setsockopt(channel.fileDescriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
+            try? channel.write(contentsOf: data)
         }
     }
 

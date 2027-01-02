@@ -4,59 +4,18 @@
 
     /// Inspects top-level movie atoms and the available payload of an incomplete movie.
     public enum MonitorMovieFile {
-        /// True when the file has a finished QuickTime/`moov` header, not just an open `mdat`.
+        /// A fast-start header can be intact even when the media following it is short.
         public static func movieHasFinishedHeader(at url: URL) -> Bool {
-            guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
-            defer { try? handle.close() }
-            let fileSize = (try? handle.seekToEnd()) ?? 0
-            var offset: UInt64 = 0
-            while offset + 8 <= fileSize {
-                try? handle.seek(toOffset: offset)
-                guard let sizeBytes = try? handle.read(upToCount: 4), sizeBytes.count == 4,
-                    let typeBytes = try? handle.read(upToCount: 4), typeBytes.count == 4
-                else { return false }
-                var atomSize = sizeBytes.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
-                let type = String(bytes: typeBytes, encoding: .ascii) ?? ""
-                if atomSize == 1 {
-                    guard let ext = try? handle.read(upToCount: 8), ext.count == 8 else {
-                        return false
-                    }
-                    atomSize = ext.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
-                }
-                if type == "moov" { return true }
-                if atomSize < 8 || atomSize == 0 { return false }
-                offset += atomSize
-            }
-            return false
+            inspect(url).hasHeader
         }
 
-        /// True when an `mdat` atom's declared size runs past EOF - Partial sources (and partial
-        /// caches) can ship a complete `moov` for more media than the file actually contains.
         public static func mediaDataExtendsPastEndOfFile(at url: URL) -> Bool {
-            guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
-            defer { try? handle.close() }
-            let fileSize = (try? handle.seekToEnd()) ?? 0
-            var offset: UInt64 = 0
-            while offset + 8 <= fileSize {
-                try? handle.seek(toOffset: offset)
-                guard let sizeBytes = try? handle.read(upToCount: 4), sizeBytes.count == 4,
-                    let typeBytes = try? handle.read(upToCount: 4), typeBytes.count == 4
-                else { return false }
-                var atomSize = sizeBytes.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
-                let type = String(bytes: typeBytes, encoding: .ascii) ?? ""
-                if atomSize == 1 {
-                    guard let ext = try? handle.read(upToCount: 8), ext.count == 8 else {
-                        return false
-                    }
-                    atomSize = ext.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
-                }
-                if type == "mdat", atomSize >= 8, offset + atomSize > fileSize {
-                    return true
-                }
-                if atomSize < 8 { return false }
-                offset += atomSize
-            }
-            return false
+            inspect(url).mediaFraction != nil
+        }
+
+        /// Available payload divided by declared payload for a truncated media atom.
+        public static func mdatAvailableFraction(at url: URL) -> Double? {
+            inspect(url).mediaFraction
         }
 
         /// Header duration scaled by how much of `mdat` is actually on disk.
@@ -70,38 +29,98 @@
             return CMTimeMultiplyByFloat64(headerDuration, multiplier: fraction)
         }
 
-        /// Available `mdat` payload / declared payload when the atom runs past EOF; otherwise `nil`.
-        public static func mdatAvailableFraction(at url: URL) -> Double? {
-            guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
-            defer { try? handle.close() }
-            let fileSize = (try? handle.seekToEnd()) ?? 0
-            var offset: UInt64 = 0
-            while offset + 8 <= fileSize {
-                try? handle.seek(toOffset: offset)
-                guard let sizeBytes = try? handle.read(upToCount: 4), sizeBytes.count == 4,
-                    let typeBytes = try? handle.read(upToCount: 4), typeBytes.count == 4
-                else { return nil }
-                var atomSize = sizeBytes.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
-                let type = String(bytes: typeBytes, encoding: .ascii) ?? ""
-                var header: UInt64 = 8
-                if atomSize == 1 {
-                    guard let ext = try? handle.read(upToCount: 8), ext.count == 8 else {
-                        return nil
-                    }
-                    atomSize = ext.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
-                    header = 16
-                }
-                if type == "mdat", atomSize >= header, offset + atomSize > fileSize {
-                    let declaredPayload = atomSize - header
-                    let available = fileSize - (offset + header)
-                    guard declaredPayload > 0 else { return nil }
-                    return Double(available) / Double(declaredPayload)
-                }
-                if atomSize < 8 { return nil }
-                offset += atomSize
-            }
-            return nil
+        struct Inspection {
+            var hasHeader = false
+            var mediaFraction: Double?
+            var complete = false
         }
 
+        /// Validate each entire atom, including the extended size field, before
+        /// advancing. Subtract first so an untrusted 64-bit length cannot wrap.
+        static func inspect(_ url: URL) -> Inspection {
+            var result = Inspection()
+            guard let file = try? FileHandle(forReadingFrom: url) else { return result }
+            defer { try? file.close() }
+            guard let size = try? file.seekToEnd() else { return result }
+            var offset: UInt64 = 0
+            while offset < size {
+                let remaining = size - offset
+                guard remaining >= 8, (try? file.seek(toOffset: offset)) != nil,
+                    let bytes = try? file.read(upToCount: 8), bytes.count == 8
+                else { return result }
+                let type = String(decoding: bytes.suffix(4), as: UTF8.self)
+                var length = bytes.prefix(4).reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+                var header: UInt64 = 8
+                if length == 1 {
+                    guard let extended = try? file.read(upToCount: 8), extended.count == 8
+                    else { return result }
+                    header = 16
+                    length = extended.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+                }
+                guard length >= header else { return result }
+                guard length <= remaining else {
+                    if type == "mdat" {
+                        result.mediaFraction = Double(remaining - header) / Double(length - header)
+                    }
+                    return result
+                }
+                if type == "moov" { result.hasHeader = true }
+                offset += length
+            }
+            result.complete = result.hasHeader
+            return result
+        }
+
+        /// Validate the audiovisual tracks independently. A full-length audio or
+        /// timecode track can hide a shortened picture in the movie's duration.
+        static func validate(_ url: URL, matching sourceURL: URL? = nil) async throws {
+            let invalid = MonitorMediaExporter.ExportError.failed("export file is incomplete")
+            guard inspect(url).complete else { throw invalid }
+            let options = [AVURLAssetPreferPreciseDurationAndTimingKey: true]
+            let output = AVURLAsset(url: url, options: options)
+            let source = sourceURL.map { AVURLAsset(url: $0, options: options) }
+            let duration = try await output.load(.duration)
+            guard duration.isNumeric, duration > .zero, try await output.load(.isReadable) else { throw invalid }
+            for type in [AVMediaType.video, .audio] {
+                let tracks = try await output.loadTracks(withMediaType: type)
+                if type == .video, tracks.isEmpty { throw invalid }
+                let originals = try await source?.loadTracks(withMediaType: type)
+                if let originals, originals.count != tracks.count { throw invalid }
+                for (index, track) in tracks.enumerated() {
+                    try Task.checkCancellation()
+                    let range = try await track.load(.timeRange)
+                    guard range.duration.isNumeric, range.duration > .zero else { throw invalid }
+                    if let original = originals?[index] {
+                        let expected = try await original.load(.timeRange).duration
+                        // Allow container timescale rounding and one AAC packet of padding.
+                        let tolerance = type == .audio ? 0.025 : 0.002
+                        guard expected.isNumeric, expected > .zero,
+                            abs(range.duration.seconds - expected.seconds) <= tolerance else { throw invalid }
+                    }
+                    // Probe the last second of compressed samples without decoding the
+                    // entire movie again. A readable header alone is insufficient.
+                    let reader = try AVAssetReader(asset: output)
+                    let samples = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+                    guard reader.canAdd(samples) else { throw invalid }
+                    reader.add(samples)
+                    let start = max(range.start, range.end - CMTime(seconds: 1, preferredTimescale: 600))
+                    reader.timeRange = CMTimeRange(start: start, end: range.end)
+                    guard reader.startReading() else { throw reader.error ?? invalid }
+                    // A reader can report completion at a short EOF. Ignore empty
+                    // timing markers and use presentation times after edit lists
+                    // and trim, taking the maximum for reordered video frames.
+                    var lastEnd: CMTime?
+                    while let sample = samples.copyNextSampleBuffer() {
+                        try Task.checkCancellation()
+                        guard sample.totalSampleSize > 0 else { continue }
+                        let end = sample.outputPresentationTimeStamp + sample.outputDuration
+                        if end.isNumeric { lastEnd = max(lastEnd ?? end, end) }
+                    }
+                    guard reader.status == .completed, let lastEnd,
+                        (range.end - lastEnd).seconds <= 0.002
+                    else { throw reader.error ?? invalid }
+                }
+            }
+        }
     }
 #endif

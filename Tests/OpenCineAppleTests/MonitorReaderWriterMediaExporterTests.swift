@@ -142,49 +142,53 @@
             XCTAssertNil(MonitorMovieFile.mdatAvailableFraction(at: sourceURL))
         }
 
-        #if os(iOS)
-            func testTruncatedFastStartProxyExportWritesPlayableFile() async throws {
-                let dir = FileManager.default.temporaryDirectory
-                    .appendingPathComponent(UUID().uuidString, isDirectory: true)
-                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                defer { try? FileManager.default.removeItem(at: dir) }
+        func testTruncatedFastStartProxyRequiresExplicitRecovery() async throws {
+            let dir = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: dir) }
 
-                let sourceURL = dir.appendingPathComponent("source.mov")
-                try await Self.writeMovieWithTimecode(
-                    to: sourceURL, frameCount: 60, optimizeForNetworkUse: true)
-                let truncatedURL = dir.appendingPathComponent("truncated.mov")
-                try Self.truncateMdatPayload(from: sourceURL, to: truncatedURL, keepFraction: 0.35)
-                try XCTSkipUnless(
-                    MonitorMovieFile.mediaDataExtendsPastEndOfFile(at: truncatedURL),
-                    "fast-start rewrite did not leave moov before a declared-oversize mdat")
-                let fraction = try XCTUnwrap(
-                    MonitorMovieFile.mdatAvailableFraction(at: truncatedURL))
-                XCTAssertGreaterThan(fraction, 0.1)
-                XCTAssertLessThan(fraction, 0.9)
-                let header = CMTime(seconds: 10, preferredTimescale: 25_000)
-                let scaled = MonitorMovieFile.scaledProgressDuration(
-                    for: truncatedURL, headerDuration: header)
-                XCTAssertLessThan(scaled.seconds, header.seconds)
+            let sourceURL = dir.appendingPathComponent("source.mov")
+            try await Self.writeMovieWithTimecode(
+                to: sourceURL, frameCount: 600, optimizeForNetworkUse: true)
+            let truncatedURL = dir.appendingPathComponent("truncated.mov")
+            try Self.truncateMdatPayload(from: sourceURL, to: truncatedURL, keepFraction: 0.35)
+            XCTAssertTrue(
+                MonitorMovieFile.mediaDataExtendsPastEndOfFile(at: truncatedURL),
+                "fast-start rewrite did not leave moov before a declared-oversize mdat")
+            let fraction = try XCTUnwrap(
+                MonitorMovieFile.mdatAvailableFraction(at: truncatedURL))
+            XCTAssertGreaterThan(fraction, 0.1)
+            XCTAssertLessThan(fraction, 0.9)
+            let header = CMTime(seconds: 10, preferredTimescale: 25_000)
+            let scaled = MonitorMovieFile.scaledProgressDuration(
+                for: truncatedURL, headerDuration: header)
+            XCTAssertLessThan(scaled.seconds, header.seconds)
 
-                let result = try await MonitorReaderWriterMediaExporter.export(
-                    sourceURL: truncatedURL,
-                    outputURL: FileManager.default.temporaryDirectory.appendingPathComponent(
-                        "truncated-export-\(UUID().uuidString).mov"),
-                    format: .mov,
-                    cube: Self.identityCube(),
-                    metadata: Optional<String>.none
-                ) { _ in }
-                defer { try? FileManager.default.removeItem(at: result.videoURL) }
+            let destination = dir.appendingPathComponent("export.mov")
+            do {
+                _ = try await MonitorReaderWriterMediaExporter.export(
+                    sourceURL: truncatedURL, outputURL: destination, format: .mov,
+                    cube: Self.identityCube(), metadata: "clip"
+                ) { if $0 == 1 { XCTFail("incomplete media reported success") } }
+                XCTFail("partial media cannot be delivered as a complete clip")
+            } catch MonitorReaderWriterMediaExporter.ExportError.failed {}
+            XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+            let result = try await MonitorReaderWriterMediaExporter.recoverPartial(
+                sourceURL: truncatedURL, outputURL: destination, format: .mov,
+                cube: Self.identityCube()
+            ) { _ in }
+            defer { try? FileManager.default.removeItem(at: result.videoURL) }
 
-                let size =
-                    (try FileManager.default.attributesOfItem(atPath: result.videoURL.path)[.size]
-                        as? UInt64) ?? 0
-                XCTAssertGreaterThan(size, 0)
-                XCTAssertTrue(MonitorMovieFile.movieHasFinishedHeader(at: result.videoURL))
-                XCTAssertFalse(MonitorMovieFile.mediaDataExtendsPastEndOfFile(at: result.videoURL))
-            }
+            let size =
+                (try FileManager.default.attributesOfItem(atPath: result.videoURL.path)[.size]
+                    as? UInt64) ?? 0
+            XCTAssertGreaterThan(size, 0)
+            XCTAssertTrue(MonitorMovieFile.movieHasFinishedHeader(at: result.videoURL))
+            XCTAssertFalse(MonitorMovieFile.mediaDataExtendsPastEndOfFile(at: result.videoURL))
+        }
 
-        #elseif os(macOS)
+        #if os(macOS)
             /// The kept media bytes are overwritten, so this prefix is undecodable by construction.
             /// Native macOS read the plain prefix nondeterministically (sometimes one frame).
             /// The separate real-prefix proof covers successful partial recovery; this fixture proves refusal.

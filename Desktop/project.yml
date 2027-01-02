@@ -26,6 +26,8 @@ targets:
     dependencies:
       - package: OpenCine
         product: OpenCineDesktopKit
+      - package: OpenCine
+        product: OpenCineVirtualCamera
       - target: OpenCineCamera
   OpenCineCamera:
     type: system-extension

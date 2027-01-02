@@ -210,8 +210,10 @@ func RelayHostSession.broadcast(state: Codec.State)<Codec where Codec : RelayWir
 func RelayHostSession.clearMetrics()<Codec where Codec : RelayWireCodec> -> ()
 func RelayHostSession.configure(passcode: Swift.String, allowsControl: Swift.Bool)<Codec where Codec : RelayWireCodec> -> ()
 func RelayHostSession.denyControl()<Codec where Codec : RelayWireCodec> -> ()
+func RelayHostSession.denyControl(_: RelayHostControl.PendingRequest)<Codec where Codec : RelayWireCodec> -> ()
 func RelayHostSession.drop(_: RelayHostSessionPeer)<Codec where Codec : RelayWireCodec> -> ()
 func RelayHostSession.grantControl()<Codec where Codec : RelayWireCodec> -> ()
+func RelayHostSession.grantControl(_: RelayHostControl.PendingRequest)<Codec where Codec : RelayWireCodec> -> ()
 func RelayHostSession.handle(_: RelayStreamFraming.Decoded, from: RelayHostSessionPeer)<Codec where Codec : RelayWireCodec> throws -> ()
 func RelayHostSession.install(_: RelayHostSessionPeer)<Codec where Codec : RelayWireCodec> -> ()
 func RelayHostSession.publishExtension(kind: Swift.UInt8, payload: Foundation.Data, minimumRevision: Swift.Int)<Codec where Codec : RelayWireCodec> -> Swift.Bool
