@@ -64,9 +64,15 @@ public final class CameraStreamRelay: @unchecked Sendable {
     }
 
     private func retire(notify: Bool) {
-        guard generation != nil else { return }
-        generation = nil
-        pictureSeen = false
+        let active = lock.withLock { generation != nil }
+        guard active else { return }
+        if notify {
+            video?.flush()
+        }
+        lock.withLock {
+            generation = nil
+            pictureSeen = false
+        }
         video?.invalidate()
         video = nil
         audio = nil
@@ -95,16 +101,21 @@ public final class CameraStreamRelay: @unchecked Sendable {
             case .publish:
                 retire(notify: true)
                 let id = UUID()
-                generation = id
+                lock.withLock {
+                    generation = id
+                    pictureSeen = false
+                }
                 video = RTMPVideoDecoder(onPicture: { [weak self] picture in
-                    self?.receiver.queue.async { [weak self] in
-                        guard let self, generation == id else { return }
-                        if !pictureSeen {
-                            pictureSeen = true
-                            events(.firstPicture)
-                        }
-                        onVideo(picture.pixelBuffer)
+                    guard let self else { return }
+                    let admitted: (ok: Bool, first: Bool) = lock.withLock {
+                        guard generation == id else { return (false, false) }
+                        let first = !pictureSeen
+                        pictureSeen = true
+                        return (true, first)
                     }
+                    guard admitted.ok else { return }
+                    if admitted.first { events(.firstPicture) }
+                    onVideo(picture.pixelBuffer)
                 }, onError: { _ in })
                 audio = RTMPAudioDecoder(onBuffer: onAudio)
                 events(.connected)
