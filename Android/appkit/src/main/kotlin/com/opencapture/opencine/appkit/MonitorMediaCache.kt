@@ -10,6 +10,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
+import java.nio.file.StandardCopyOption
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
@@ -183,9 +184,12 @@ public class MonitorMediaCacheDirectory(public val root: File,
         try {
             return synchronized(lock) {
                 val destination = file(address)
-                if (destination.parentFile?.let { it.isDirectory || it.mkdirs() } != true) throw IOException("Cannot create cache directory")
-                val id = UUID.randomUUID(); val temporary = File(destination.parentFile, "$id.part")
-                val stream = FileOutputStream(temporary)
+                val parent = destination.parentFile?.takeIf { it.isDirectory || it.mkdirs() }
+                    ?: throw IOException("Cannot create cache directory")
+                val id = UUID.randomUUID()
+                val temporary = Files.createTempFile(parent.toPath(), ".media-", ".part").toFile()
+                val stream = try { FileOutputStream(temporary) }
+                    catch (error: Exception) { temporary.delete(); throw error }
                 current[destination.path]?.let { previous ->
                     resources.remove(previous)?.let { retired = it; it.temporary.delete() }
                 }
@@ -430,6 +434,12 @@ public class MonitorMediaShotColorStore internal constructor(private val directo
     private companion object { const val ADDRESS = "color.json" }
 }
 
+/** A response length and a known catalog size must both match the contiguous bytes written. */
+internal fun MediaTransferReceipt.confirms(written: Long, catalogSize: Long? = null): Boolean =
+    written > 0 && byteCount == written &&
+        MonitorMediaOriginalEligibility.ExactSize.accepts(written, expectedByteCount) &&
+        MonitorMediaOriginalEligibility.ExactSize.accepts(written, catalogSize)
+
 /** Abort only removes its unique staging path. A retired writer can never commit into a new root. */
 public class MonitorMediaCacheWrite internal constructor(
     private val directory: MonitorMediaCacheDirectory, private val id: UUID, private val generation: Long,
@@ -453,13 +463,15 @@ public class MonitorMediaCacheWrite internal constructor(
     public fun commit(receipt: MediaTransferReceipt): File = resource.withIO {
         synchronized(directory.lock) { check() }
         if (bytes <= 0) throw MonitorMediaCacheException(MonitorMediaCacheFailure.EMPTY)
-        if (bytes != receipt.byteCount) throw MonitorMediaCacheException(MonitorMediaCacheFailure.INVALID_RECEIPT)
+        if (!receipt.confirms(bytes)) throw MonitorMediaCacheException(MonitorMediaCacheFailure.INVALID_RECEIPT)
         resource.close()
         synchronized(directory.lock) {
             // Close may have blocked while retirement invalidated this lease.
             check()
-            if (destination.exists() && !destination.delete()) throw IOException("Cannot replace cache file")
-            if (!resource.temporary.renameTo(destination)) throw IOException("Cannot commit cache file")
+            val stage = resource.temporary.toPath()
+            if (!Files.isRegularFile(stage, LinkOption.NOFOLLOW_LINKS) || Files.size(stage) != bytes)
+                throw MonitorMediaCacheException(MonitorMediaCacheFailure.INVALID_RECEIPT)
+            Files.move(stage, destination.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             finished = true; directory.current.remove(destination.path); directory.resources.remove(id)
             destination
         }
@@ -528,34 +540,21 @@ public class MonitorMediaCache<P>(
             directory.write(bytes, catalogAddress)
         }
     }
-    public fun entry(record: MonitorMediaRecord<P>): MonitorMediaCacheEntry {
-        var original: File? = null; var proxy: File? = null
-        record.asset.representations.forEach { representation ->
-            val address = record.address.representations[representation.id] ?: return@forEach
-            val candidates = listOf(address) + record.address.readAlternatives[representation.id].orEmpty()
-            val location = candidates.asSequence().mapNotNull { directory.existing(it) }.firstOrNull {
-                representation.role != MediaRepresentationRole.ORIGINAL || eligibility.accepts(it.length(), representation.byteCount)
-            } ?: return@forEach
-            if (representation.role == MediaRepresentationRole.ORIGINAL) {
-                if (eligibility.accepts(location.length(), representation.byteCount)) original = location
-            } else if (proxy == null) proxy = location
-        }
-        return MonitorMediaCacheEntry(original, proxy, record.address.thumbnail?.let { directory.existing(it) })
-    }
+    public fun entry(record: MonitorMediaRecord<P>): MonitorMediaCacheEntry =
+        recordPlan(record).read(eligibility) {}
+
+    private fun recordPlan(record: MonitorMediaRecord<P>) = MediaCacheRecordReadPlan(record.asset.id,
+        record.address.thumbnail?.let { runCatching { directory.file(it) }.getOrNull() },
+        record.asset.representations.mapNotNull { representation ->
+            val canonical = record.address.representations[representation.id] ?: return@mapNotNull null
+            val addresses = listOf(canonical) + record.address.readAlternatives[representation.id].orEmpty()
+            MediaCacheRepresentationReadPlan(representation.role, representation.byteCount,
+                addresses.mapNotNull { runCatching { directory.file(it) }.getOrNull() })
+        })
+
     /** Only immutable paths and size facts are captured; filesystem reads run on IO. */
-    public fun readPlan(records: List<MonitorMediaRecord<P>>): MonitorMediaCacheReadPlan {
-        val plan = records.map { record ->
-            MediaCacheRecordReadPlan(record.asset.id,
-                record.address.thumbnail?.let { runCatching { directory.file(it) }.getOrNull() },
-                record.asset.representations.map { representation ->
-                    val canonical = record.address.representations[representation.id]
-                    val addresses = canonical?.let { listOf(it) + record.address.readAlternatives[representation.id].orEmpty() }.orEmpty()
-                    MediaCacheRepresentationReadPlan(representation.role, representation.byteCount,
-                        addresses.mapNotNull { runCatching { directory.file(it) }.getOrNull() })
-                })
-        }
-        return MonitorMediaCacheReadPlan(UUID.randomUUID(), directory.generation, plan, eligibility)
-    }
+    public fun readPlan(records: List<MonitorMediaRecord<P>>): MonitorMediaCacheReadPlan =
+        MonitorMediaCacheReadPlan(UUID.randomUUID(), directory.generation, records.map(::recordPlan), eligibility)
     public suspend fun snapshot(records: List<MonitorMediaRecord<P>>): MonitorMediaCacheSnapshot = readPlan(records).read()
     public suspend fun clear() { clear(preservingMetadata = true) }
     /** Settings can remove indexes with the clips; the original no-argument contract keeps them. */
@@ -575,7 +574,26 @@ internal data class MediaCacheRepresentationReadPlan(
 )
 internal data class MediaCacheRecordReadPlan(
     val id: MediaAssetID, val thumbnail: File?, val representations: List<MediaCacheRepresentationReadPlan>,
-)
+) {
+    fun read(eligibility: MonitorMediaOriginalEligibility, checkCancellation: () -> Unit): MonitorMediaCacheEntry {
+        var original: File? = null
+        var proxy: File? = null
+        for (representation in representations) {
+            for (location in representation.locations) {
+                checkCancellation()
+                if (!location.isFile) continue
+                val size = location.length()
+                if (size <= 0) continue
+                if (representation.role == MediaRepresentationRole.ORIGINAL) {
+                    if (!eligibility.accepts(size, representation.expected)) continue
+                    original = location
+                } else if (proxy == null) proxy = location
+                break
+            }
+        }
+        return MonitorMediaCacheEntry(original, proxy, thumbnail?.takeIf { it.isFile && it.length() > 0 })
+    }
+}
 
 /** No live codec, source catalog or owner state is read by the filesystem worker. */
 public class MonitorMediaCacheReadPlan internal constructor(
@@ -586,20 +604,10 @@ public class MonitorMediaCacheReadPlan internal constructor(
     internal val recordIDs: List<MediaAssetID> get() = records.map { it.id }
     public suspend fun read(): MonitorMediaCacheSnapshot = withContext(Dispatchers.IO) {
         val entries = linkedMapOf<MediaAssetID, MonitorMediaCacheEntry>()
+        val context = currentCoroutineContext()
         records.forEach { record ->
-            currentCoroutineContext().ensureActive()
-            var original: File? = null; var proxy: File? = null
-            record.representations.forEach { representation ->
-                for (location in representation.locations) {
-                    currentCoroutineContext().ensureActive()
-                    if (!location.isFile || location.length() <= 0) continue
-                    if (representation.role == MediaRepresentationRole.ORIGINAL) {
-                        if (eligibility.accepts(location.length(), representation.expected)) { original = location; break }
-                    } else if (proxy == null) { proxy = location; break }
-                }
-            }
-            val thumbnail = record.thumbnail?.takeIf { it.isFile && it.length() > 0 }
-            entries[record.id] = MonitorMediaCacheEntry(original, proxy, thumbnail)
+            context.ensureActive()
+            entries[record.id] = record.read(eligibility) { context.ensureActive() }
         }
         currentCoroutineContext().ensureActive()
         MonitorMediaCacheSnapshot(id, generation, entries.toMap())
