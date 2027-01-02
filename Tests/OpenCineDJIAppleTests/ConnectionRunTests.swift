@@ -171,11 +171,15 @@ struct DJIAppleConnectionRunTests {
     }
 
     @Test(arguments: ["prepare", "stage", "credentials", "attach", "registered"])
-    func synchronousRetirementStopsRemainingRunEffects(boundary: String) async {
+    func synchronousRetirementStopsRemainingRunEffects(boundary: String) async throws {
         let peer = Peer(); peer.cached = true
         defer { peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
         var retiredTrace: [String]?
-        func retire() { peer.owner.retire(); retiredTrace = peer.trace }
+        func retire() {
+            peer.owner.retire()
+            retiredTrace = peer.trace
+            peer.reached(.retired)
+        }
         switch boundary {
         case "prepare": peer.onPrepare = { _ in retire() }
         case "stage": peer.onStage = { if $0 == .pairing { retire() } }
@@ -185,8 +189,7 @@ struct DJIAppleConnectionRunTests {
         default: break
         }
         peer.owner.replace(target: peer.camera, setup: .cameraWiFi)
-        for _ in 0..<1000 { if retiredTrace != nil { break }; await Task.yield() }
-        for _ in 0..<10 { await Task.yield() }
+        try await peer.wait(for: .retired)
         #expect(retiredTrace != nil)
         // A suspended native open may return after its callback. Returning is not a new
         // wire/source action; the owner must refuse all subsequent registration/enable.
@@ -210,11 +213,11 @@ struct DJIAppleConnectionRunTests {
     }
 
     @Test(arguments: ["GATT", "join", "open", "discovery"])
-    func lateNativeAwaitCannotMutateOrReleaseSuccessor(boundary: String) async {
+    func lateNativeAwaitCannotMutateOrReleaseSuccessor(boundary: String) async throws {
         let peer = Peer(); peer.cached = true
         if boundary == "discovery" { peer.station = true }
-        let gate = Gate()
-        defer { peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
+        let gate = Gate(peer)
+        defer { gate.resume(); peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
         switch boundary {
         case "GATT": peer.onConnect = { await gate.wait() }
         case "join": peer.onJoin = { await gate.wait() }
@@ -224,7 +227,7 @@ struct DJIAppleConnectionRunTests {
         }
         let setup: DJISetup = peer.station ? .wifi(network: peer.network, password: nil) : .cameraWiFi
         peer.owner.replace(target: peer.camera, setup: setup)
-        await peer.until { gate.isWaiting }
+        try await peer.wait(for: .suspended)
         peer.onConnect = nil; peer.onJoin = nil; peer.onOpen = nil; peer.onDiscover = nil
         peer.owner.replace(target: peer.camera, setup: setup)
         await peer.finished()
@@ -232,7 +235,7 @@ struct DJIAppleConnectionRunTests {
         let endpoint = peer.currentEndpoint
         let before = peer.trace
         gate.resume()
-        for _ in 0..<20 { await Task.yield() }
+        try await peer.wait(for: .resumed)
         #expect(peer.owner.currentRunID == successorID)
         #expect(peer.currentEndpoint === endpoint)
         #expect(peer.connected != nil)
@@ -241,13 +244,13 @@ struct DJIAppleConnectionRunTests {
         #expect(!peer.trace.contains("close endpoint"))
     }
 
-    @Test func apJoinRequestCarriesItsAttemptValidityForQueuedHotspotWork() async {
+    @Test func apJoinRequestCarriesItsAttemptValidityForQueuedHotspotWork() async throws {
         let peer = Peer(); peer.cached = true
-        let gate = Gate()
-        defer { peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
+        let gate = Gate(peer)
+        defer { gate.resume(); peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
         peer.onJoin = { await gate.wait() }
         peer.owner.replace(target: peer.camera, setup: .cameraWiFi)
-        await peer.until { gate.isWaiting }
+        try await peer.wait(for: .suspended)
         let first = peer.joinRequests.first
         #expect(first?.isCurrent() == true)
         peer.onJoin = nil
@@ -256,6 +259,7 @@ struct DJIAppleConnectionRunTests {
         #expect(first?.isCurrent() == false, "the replaced run's queued hotspot work is no longer admitted")
         #expect(peer.joinRequests.count == 2)
         gate.resume()
+        try await peer.wait(for: .resumed)
     }
 
     @Test func defaultLeaveIfCurrentKeepsTheOriginalLeaveForACurrentRequest() {
@@ -269,14 +273,19 @@ struct DJIAppleConnectionRunTests {
         #expect(left.values == ["A"])
     }
 
-    @Test func retiredCredentialRequestCannotCancelSuccessorRequestWithSameOpcode() async {
+    @Test func retiredCredentialRequestCannotCancelSuccessorRequestWithSameOpcode() async throws {
         let peer = Peer()
         defer { peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
-        peer.onSend = { $0.cmdSet == 7 && $0.cmdId == 0x0e }
+        peer.onSend = { [unowned peer] frame in
+            guard frame.cmdSet == 7, frame.cmdId == 0x0e else { return false }
+            peer.reached(.passwordRequested)
+            return true
+        }
         peer.owner.replace(target: peer.camera, setup: .cameraWiFi)
-        await peer.until { peer.trace.filter { $0 == "BLE password" }.count == 1 }
+        try await peer.wait(for: .passwordRequested)
         peer.owner.replace(target: peer.camera, setup: .cameraWiFi)
-        await peer.until { peer.trace.filter { $0 == "BLE password" }.count == 2 }
+        try await peer.wait(for: .passwordRequested)
+        #expect(peer.trace.filter { $0 == "BLE password" }.count == 2)
         #expect(peer.owner.isRunning)
         #expect(peer.result == nil)
         peer.exchange.receive(.init(sender: 0, receiver: 0, seq: 10, flags: Duml.flagResponse,
@@ -372,13 +381,12 @@ struct DJIAppleConnectionRunTests {
         #expect((peer.connected != nil) == answers)
     }
 
-    @Test func factoryRetirementClosesOnlyItsOwnUnadoptedEndpointOnce() async {
+    @Test func factoryRetirementClosesOnlyItsOwnUnadoptedEndpointOnce() async throws {
         let peer = Peer(); peer.cached = true
         defer { peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
-        peer.onMake = { _ in peer.owner.retire() }
+        peer.onMake = { _ in peer.owner.retire(); peer.reached(.retired) }
         peer.owner.replace(target: peer.camera, setup: .cameraWiFi)
-        await peer.until { !peer.made.isEmpty }
-        for _ in 0..<10 { await Task.yield() }
+        try await peer.wait(for: .retired)
         #expect(peer.made.first?.isClosed == true)
         #expect(peer.currentEndpoint == nil)
         #expect(peer.trace.filter { $0 == "close endpoint" }.count == 1)
@@ -556,14 +564,14 @@ struct DJIAppleConnectionRunTests {
         else { Issue.record("SIMULATED canceled native open was accepted") }
     }
 
-    @Test func approvalWaitRetainsNinetySecondDeadline() async {
+    @Test func approvalWaitRetainsNinetySecondDeadline() async throws {
         let peer = Peer(); peer.cached = true
         defer { peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
         peer.onSend = { $0.cmdSet == 7 && $0.cmdId == 0x45 }
         peer.owner.replace(target: peer.camera, setup: .cameraWiFi)
-        await peer.until { peer.wakes.contains { $0.0 == 90 } }
+        try await peer.waitForApprovalDeadline()
         peer.advance(89)
-        for _ in 0..<10 { await Task.yield() }
+        #expect(peer.wakes.contains { $0.0 == 90 })
         #expect(peer.result == nil)
         #expect(peer.owner.isRunning)
         #expect(!peer.trace.contains("BLE AP-wake"))
@@ -574,14 +582,14 @@ struct DJIAppleConnectionRunTests {
         } else { Issue.record("SIMULATED approval timeout was accepted") }
     }
 
-    @Test func replacementCannotUseOldHeldApprovalAsItsOwnPairingEvidence() async {
+    @Test func replacementCannotUseOldHeldApprovalAsItsOwnPairingEvidence() async throws {
         let peer = Peer(); peer.cached = true
         defer { peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
         peer.exchange.receive(.init(sender: 0, receiver: 0, seq: 41, flags: Duml.flagResponse,
             cmdSet: 7, cmdId: 0x45, payload: [0, 1]))
         peer.onSend = { $0.cmdSet == 7 && $0.cmdId == 0x45 }
         peer.owner.replace(target: peer.camera, setup: .cameraWiFi)
-        await peer.until { peer.result != nil || peer.wakes.contains { $0.0 == 90 } }
+        try await peer.waitForApprovalDeadline()
         #expect(peer.result == nil)
         #expect(peer.owner.isRunning)
         #expect(!peer.trace.contains("BLE AP-wake"))
@@ -601,10 +609,10 @@ struct DJIAppleConnectionRunTests {
             successor = peer.exchange.request(matching: [(7, 7)], timeout: .seconds(4), consumeHold: false)
             peer.exchange.receive(.init(sender: 0, receiver: 0, seq: 52, flags: Duml.flagResponse,
                 cmdSet: 7, cmdId: 0x45, payload: [0, 1]))
+            peer.reached(.retired)
         }
         peer.owner.replace(target: peer.camera, setup: .cameraWiFi)
-        await peer.until { successor != nil }
-        for _ in 0..<10 { await Task.yield() }
+        try await peer.wait(for: .retired)
         #expect(peer.trace == ["prepare"])
         #expect(peer.result == nil)
         peer.exchange.receive(.init(sender: 0, receiver: 0, seq: 53, flags: Duml.flagResponse,
@@ -616,22 +624,27 @@ struct DJIAppleConnectionRunTests {
         #expect(approval.seq == 52)
     }
 
-    @Test func oldBLEDrainCannotReseedApprovalDuringSuccessorGattAwait() async {
+    @Test func oldBLEDrainCannotReseedApprovalDuringSuccessorGattAwait() async throws {
         let peer = Peer(); peer.cached = true
-        let gate = Gate()
+        let gate = Gate(peer)
         let old = AsyncStream.makeStream(of: Duml.Frame.self)
+        let (drained, signal) = AsyncStream.makeStream(of: Never.self)
         defer { gate.resume(); old.continuation.finish()
             peer.owner.retire(); peer.exchange.stopBLEDrain(); peer.heartbeat.stop() }
+        old.continuation.onTermination = { _ in signal.finish() }
+        peer.onBLEActivity = { signal.finish() }
         peer.exchange.startBLEDrain(old.stream)
         peer.onConnect = { await gate.wait() }
         peer.onSend = { $0.cmdSet == 7 && $0.cmdId == 0x45 }
         peer.owner.replace(target: peer.camera, setup: .cameraWiFi)
-        await peer.until { gate.isWaiting }
+        try await peer.wait(for: .suspended)
         old.continuation.yield(.init(sender: 0, receiver: 0, seq: 61, flags: Duml.flagResponse,
             cmdSet: 7, cmdId: 0x45, payload: [0, 1]))
-        for _ in 0..<10 { await Task.yield() }
+        // Keep GATT parked until the old drain ends or processes the stale frame.
+        for await _ in drained {}
+        peer.onBLEActivity = nil
         gate.resume()
-        await peer.until { peer.result != nil || peer.wakes.contains { $0.0 == 90 } }
+        try await peer.waitForApprovalDeadline()
         #expect(peer.result == nil)
         #expect(!peer.trace.contains("BLE AP-wake"))
         peer.exchange.receive(.init(sender: 0, receiver: 0, seq: 62, flags: Duml.flagResponse,
@@ -653,9 +666,16 @@ struct DJIAppleConnectionRunTests {
     }
 
     @MainActor private final class Gate {
-        var continuation: CheckedContinuation<Void, Never>?
-        var isWaiting: Bool { continuation != nil }
-        func wait() async { await withCheckedContinuation { continuation = $0 } }
+        private weak var peer: Peer?
+        private var continuation: CheckedContinuation<Void, Never>?
+        init(_ peer: Peer) { self.peer = peer }
+        func wait() async {
+            await withCheckedContinuation {
+                continuation = $0
+                peer?.reached(.suspended)
+            }
+            peer?.reached(.resumed)
+        }
         func resume() { let old = continuation; continuation = nil; old?.resume() }
     }
     private enum SimulatedFailure: Error { case handshake }
@@ -704,7 +724,10 @@ struct DJIAppleConnectionRunTests {
         var continuation: AsyncStream<Duml.Frame>.Continuation?
         var wakes: [(TimeInterval, @MainActor @Sendable () -> Void)] = []
         var result: Result<DjiAppleConnectionRun.Path, Error>?
-        private var completion: CheckedContinuation<Void, Never>?
+        // A simulated response or clock tick must follow its registration. Buffer each
+        // occurrence separately so two successive runs can request the same opcode.
+        enum Milestone: Sendable { case suspended, resumed, retired, passwordRequested, scheduled, finished }
+        private let milestones = AsyncStream.makeStream(of: Milestone.self)
         var connected: DjiAppleConnectionRun.Path? {
             if case .success(let path) = result { return path }; return nil
         }
@@ -712,6 +735,7 @@ struct DJIAppleConnectionRunTests {
             timing: .init(now: { [unowned self] in time }, schedule: { [unowned self] delay, wake in
                 let c = delay.components
                 wakes.append((time + Double(c.seconds) + Double(c.attoseconds) / 1e18, wake))
+                reached(.scheduled)
             }), context: { .init() }, event: { [unowned self] event in
                 if case .bleActivity = event { onBLEActivity?() }
             })
@@ -757,8 +781,7 @@ struct DJIAppleConnectionRunTests {
                         switch event {
                         case .finished(let value, _):
                             result = value
-                            completion?.resume()
-                            completion = nil
+                            reached(.finished)
                         case .path(let path): currentPath = path
                         case .stage(let stage, _): onStage?(stage)
                         case .progress: break
@@ -817,13 +840,21 @@ struct DJIAppleConnectionRunTests {
             continuation?.yield(.init(sender: frame.receiver, receiver: frame.sender, seq: frame.seq,
                 flags: Duml.flagResponse, cmdSet: frame.cmdSet, cmdId: frame.cmdId, payload: payload))
         }
-        func finished() async {
-            guard result == nil else { return }
-            await withCheckedContinuation { completion = $0 }
+        func reached(_ milestone: Milestone) { milestones.continuation.yield(milestone) }
+        func wait(for expected: Milestone) async throws {
+            for await event in milestones.stream {
+                if event == expected { return }
+                try #require(event != .finished, "Connection finished before \(expected)")
+            }
+            throw CancellationError()
         }
-        func until(_ condition: () -> Bool) async {
-            for _ in 0..<1000 { if condition() { return }; await Task.yield() }
-            Issue.record("SIMULATED operation did not reach held native boundary")
+        func waitForApprovalDeadline() async throws {
+            try await wait(for: .scheduled)
+            try #require(wakes.contains { $0.0 == 90 })
+        }
+        func finished() async {
+            do { try await wait(for: .finished) }
+            catch { Issue.record(error) }
         }
         func advance(_ seconds: TimeInterval) {
             time += seconds

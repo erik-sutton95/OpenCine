@@ -7,9 +7,8 @@
     import os
 
     /// The DUML-over-UDP datalink on iOS: opens the socket to 192.168.2.1, runs the handshake, registers
-    /// the app, subscribes to status, and pumps keepalives - using the byte builders from the (tested)
-    /// core. This is the stateful half the core deliberately leaves out (session id, the sequence
-    /// counters, the peer-cursor echo).
+    /// the app, subscribes to status and pumps keepalives. Each UDP bind owns
+    /// one transport, video assembler and write lifetime.
     ///
     /// Video (pktType 0x02) is best-effort UDP. Mimo keeps the camera's send windows open with a
     /// pktType-0x04 ACK ~40 times a second: group 0 = consumed video seq, group 1 = the
@@ -62,7 +61,9 @@
         /// All UDP TX (ACK, stick, Flip GET, SET) serializes here. MainActor
         /// `conn.send` interleaved with this pump starved window ACK.
         private static let qKey = DispatchSpecificKey<UInt8>()
-        private var conn: NWConnection?
+        nonisolated private var endpoint: DjiAppleUDPEndpoint? { wire.withLock { $0.endpoint } }
+        private var conn: NWConnection? { endpoint?.socket }
+        private var opening = false
         private var pokeConn: NWConnection?  // kept open for the session; Mimo does not RST 7001
         private var ackTimer: DispatchSourceTimer?
         private var pathMonitor: NWPathMonitor?
@@ -73,44 +74,19 @@
         /// Bumped before the old UDP is canceled so its 89 / write failures
         /// cannot mark the replacement socket dead.
         private var udpGeneration = 0
-        /// Readable from the UDP ingest closure without hopping to MainActor.
-        nonisolated private let liveGeneration = OSAllocatedUnfairLock(initialState: 0)
         private var cameraInterface: NWInterface?
         private var cameraLocalIPv4: String?
 
-        // Sequencing state (mirrors Osmosis DumlTransport). Touched on `q` after open().
-        private var sessionId: UInt16 = 0
-        private var baseSeq: UInt16 = 0
-        private var udpSeq: UInt16 = 0
-        /// Collect the ACK and initial command window on the UDP queue. Registration
-        /// needs both; the short ACK payload is not a command sequence.
-        nonisolated private let handshakeAdmission = OSAllocatedUnfairLock(
-            initialState: DatalinkHandshakeAdmission())
-        /// Inbound datagrams seen before the ACK. Zero on a miss means the reader
-        /// is dead or the camera never heard us.
-        nonisolated private let handshakeInbound = OSAllocatedUnfairLock(initialState: 0)
         /// `receiveMessage` has been armed on the current `conn`.
         private var receiveArmed = false
         /// `close()` is terminal. Handshake on this instance after disconnect
         /// inherited a half-dead UDP session.
         private var closed = false
-        /// Camera still pushes the last GOP after Disconnect. Do not count or
-        /// decode those 0x02 packets until `0x09/0xa8` has gone out.
-        nonisolated private let videoGate = OSAllocatedUnfairLock(initialState: VideoGate())
-
-        private struct VideoGate {
-            var accepting = false
-            var loggedDrop = false
-        }
-
-        /// Depacketize + video counters on the UDP queue. Main only hops complete AUs.
-        nonisolated private let videoAssembler = SoftAPVideoAssembler()
         /// Status datagrams for main: one hop per backlog, newest attitude push only.
         nonisolated private let statusHops = StatusHopQueue()
         nonisolated private let ingressMetrics = OSAllocatedUnfairLock(initialState: FeedIngressMetrics())
         /// Session/socket snapshot for the 40 Hz ACK pump (UDP queue, not MainActor).
         nonisolated private let wire = OSAllocatedUnfairLock(initialState: WireState())
-        nonisolated private let pendingWrites = PendingWrites()
         /// Last pid `0x38` GET write / reply. Keepalive BLE fallback reads these; UDP queue stamps reply.
         public private(set) var lastSelfieFlipSendAt: Date?
         nonisolated private let lastSelfieFlipReply = OSAllocatedUnfairLock(
@@ -148,13 +124,11 @@
         }
 
         private struct WireState {
-            var sessionId: UInt16 = 0
-            var conn: NWConnection?
-            var dumlSeq: UInt16 = 0xA000
-            var cmdCounter: UInt8 = 0
-            var udpSeq: UInt16 = 0
+            var endpoint: DjiAppleUDPEndpoint?
+            var conn: NWConnection? { endpoint?.socket }
+            var liveAccepting: Bool { endpoint?.streaming == true }
+            var loggedVideoDrop = false
             var lastFlipGetAt: TimeInterval = 0
-            var liveAccepting = false
             var mediaBrowsing = false
             var lastAckedDataLogAt: TimeInterval = 0
             var gimbalAxis0: UInt16 = GimbalStick.center
@@ -195,24 +169,28 @@
         public var onVideoDiscontinuity: (() -> Void)?
 
         /// Snapshot of video-pipeline counters. Safe to read from the main actor for the HUD.
-        public var videoPackets: Int { videoAssembler.snapshot().packets }
+        private var videoSnapshot: SoftAPVideoAssembler.Snapshot { endpoint?.video.snapshot() ?? .init() }
+        public var videoPackets: Int { videoSnapshot.packets }
         public var incidentACKs: Int { wire.withLock { $0.totalACKs } }
         public var lastSendError: (at: Date, code: Int)? {
             wire.withLock { w in w.lastSendErrorAt.map { ($0, w.lastSendErrorCode ?? 0) } }
         }
-        public var incidentQueue: DjiAppleQueueObservation { videoAssembler.incidentQueue }
+        public var incidentQueue: DjiAppleQueueObservation {
+            endpoint?.video.incidentQueue ?? .init(
+                bytes: 0, count: 0, ageMilliseconds: nil, incompleteAccessUnits: 0, drops: 0)
+        }
         /// Before video admission/assembly; no payload or endpoint address is retained.
         public var incidentIngress: FeedIncidentIngress {
-            let accepting = videoGate.withLock { $0.accepting }
+            let accepting = endpoint?.streaming == true
             return ingressMetrics.withLock {
                 $0.snapshot(now: ProcessInfo.processInfo.systemUptime, videoGateOpen: accepting)
             }
         }
-        public var droppedIncomplete: Int { videoAssembler.snapshot().dropped }
+        public var droppedIncomplete: Int { videoSnapshot.dropped }
         public var receiveErrorCount: Int { receiveErrors }
-        public var lastVideoPacketAt: Date? { videoAssembler.snapshot().lastPacket }
-        public var lastAccessUnitAt: Date? { videoAssembler.snapshot().lastAU }
-        public var accessUnits: Int { videoAssembler.snapshot().accessUnits }
+        public var lastVideoPacketAt: Date? { videoSnapshot.lastPacket }
+        public var lastAccessUnitAt: Date? { videoSnapshot.lastAU }
+        public var accessUnits: Int { videoSnapshot.accessUnits }
         public var lastStatusAt: Date? { lastStatusDate }
         public var isTcpPokeReady: Bool {
             guard let pokeConn else { return false }
@@ -278,7 +256,7 @@
         }
 
         private var handshakeAcked: Bool {
-            handshakeAdmission.withLock { $0.initialCommandSequence != nil }
+            endpoint?.snapshot.negotiated == true
         }
 
         /// Bring the datalink up: poke, handshake, register, subscribe. Throws if the socket never opens
@@ -292,6 +270,9 @@
             async throws
         {
             try throwIfClosed()
+            guard !opening else { throw DatalinkError.notReady }
+            opening = true
+            defer { opening = false }
             // Sockets created before 192.168.2.x exist bind to the old Wi-Fi, then
             // RST when the camera AP finishes associating (first-connect black feed).
             try await waitForCameraPath()
@@ -313,12 +294,12 @@
                 if !keepBind {
                     Self.prepareHandshakeBind(
                         existingSocket: conn, discard: { discardUDP() }, reset: resetHandshakeSession)
-                    try await openUDP()
+                    try await openUDP(identityOnly: identityOnly)
                     try throwIfClosed()
-                    syncWire()
                     startPathWatch()
                 }
                 keepBind = false
+                guard let endpoint else { throw DatalinkError.notReady }
 
                 let sends = CameraSoftAP.handshakeSendsPerBind
                 for send in 1...sends {
@@ -332,10 +313,11 @@
                         )
                         break
                     }
-                    let pkt = DumlTransport.handshakeDatagram(
-                        sessionId: sessionId, seq: udpSeq, baseSeq: baseSeq)
-                    write(pkt)
-                    udpSeq = udpSeq &+ 8
+                    onUDPQueueSync {
+                        if let packet = endpoint.probe() {
+                            self.writeOnQueue(packet)
+                        }
+                    }
                     if send == 1 {
                         journal("datalink: handshake send 1/\(sends) bind=\(rebinds + 1)")
                     } else {
@@ -345,39 +327,29 @@
                     if handshakeAcked { break }
                 }
                 if handshakeAcked {
-                    journal("datalink: handshake acked session=\(self.sessionId)")
+                    let sessionID = endpoint.snapshot.sessionID
+                    journal("datalink: handshake acked session=\(sessionID)")
                     host.localNetworkEvidence(.allowed, "datalink handshake")
                     // Protocol: register + subscribe, then 0x09/0xa8. Enable before
                     // subscribe is ignored; first-boot then piled mid-GOP P-frames
                     // and first-picture tore UDP during the IDR gap.
-                    guard let initial = handshakeAdmission.withLock({ $0.initialCommandSequence })
-                    else {
-                        throw DatalinkError.noHandshake
-                    }
-                    udpSeq = initial
-                    wire.withLock { $0.udpSeq = initial }
                     sendAck()
                     if !identityOnly { completeRegistration() }
                     startAckPump()
-                    // Mimo 20260828: HEVC 17 ms after DHCP, 0xa8 at +3 s. Arm ingest
-                    // on handshake ack. Decoder still latches VPS only.
-                    armLiveVideo()
                     // Disconnect can land on this await. Publishing LIVE here after
                     // `close()` is why in-app reconnect sat on Waiting for live view
                     // until process death.
                     try throwIfClosed()
                     if let afterHandshake { await afterHandshake() }
                     try throwIfClosed()
-                    armLiveVideo()
                     return
                 }
 
-                let inbound = handshakeInbound.withLock { $0 }
-                let evidence = handshakeAdmission.withLock {
-                    ($0.acknowledged, $0.hasInitialWindow)
-                }
+                let snapshot = endpoint.snapshot
+                let inbound = snapshot.inboundBeforeAck
+                let evidence = snapshot.admission
                 journal(
-                    "datalink: negotiation miss ack=\(evidence.0) window=\(evidence.1) inbound=\(inbound) path=\(self.pathReady)"
+                    "datalink: negotiation miss ack=\(evidence.acknowledged) window=\(evidence.hasInitialWindow) inbound=\(inbound) path=\(self.pathReady)"
                 )
                 let pathReady = self.pathReady
                 sendRounds += 1
@@ -425,14 +397,6 @@
         }
 
         private func resetHandshakeSession() {
-            sessionId = UInt16.random(in: 0x1000...0xFFFE)
-            baseSeq = UInt16.random(in: 0x1000...0xF000) & 0xFFF8  // 8-aligned; fresh per connect
-            udpSeq = 0
-            // The first bind starts with empty admission. discardUDP advances and
-            // clears it for every subsequent bind, before a new receiver can run.
-            handshakeInbound.withLock { $0 = 0 }
-            videoGate.withLock { $0 = VideoGate() }
-            videoAssembler.reset()
             lastStatusDate = nil
             receiveErrors = 0
             writeHealthy = true
@@ -440,9 +404,7 @@
             lastSelfieFlipSendAt = nil
             lastSelfieFlipReply.withLock { $0 = nil }
             wire.withLock {
-                $0.dumlSeq = 0xA000
-                $0.cmdCounter = 0
-                $0.udpSeq = 0
+                $0.loggedVideoDrop = false
                 $0.lastFlipGetAt = 0
                 $0.lastAckedDataLogAt = 0
             }
@@ -476,7 +438,7 @@
 
         /// Re-assert app-presence + ack; call ~1 Hz to hold the session (and playback) open.
         public func keepalive() {
-            if closed || rebuilding || !handshakeAcked { return }
+            guard !closed, !rebuilding, endpoint?.streaming == true else { return }
             sendDuml(Commands.appPresenceFrame(seq: 0))
             sendAck()
         }
@@ -486,7 +448,7 @@
         /// on the same socket restarted video with no new handshake (Pocket 4 Pro,
         /// 2026-09-22); the field repair used to spend a 5-16 s endpoint rebuild.
         public func reRegister() {
-            if closed || rebuilding || !handshakeAcked { return }
+            guard !closed, !rebuilding, endpoint?.streaming == true else { return }
             sendDuml(Commands.appDeviceInfo(seq: 0))
             sendDuml(Commands.appPresenceFrame(seq: 0))
             sendAck()
@@ -512,15 +474,7 @@
         /// counters. Re-arm after UDP rebuild / enable only raises the gate.
         public func armLiveVideo() {
             if closed { return }
-            let first = videoGate.withLock { !$0.accepting }
-            if first {
-                videoAssembler.resetDepacketizerKeepingCursor()
-            }
-            videoGate.withLock {
-                $0.accepting = true
-                $0.loggedDrop = false
-            }
-            wire.withLock { $0.liveAccepting = true }
+            onUDPQueueSync { self.endpoint?.armVideo() }
         }
 
         /// App → camera DUML on the live datalink (`0x02/*` record, mode, param SET).
@@ -901,28 +855,11 @@
         nonisolated private func sendNativeProgramFrame(
             _ frame: Duml.Frame, logTarget: GimbalWaypoint? = nil, duration: TimeInterval = 0
         ) -> Bool {
-            let packet = wire.withLock { w -> (NWConnection, [UInt8], UInt16)? in
-                guard let conn = w.conn, case .ready = conn.state else { return nil }
-                var frame = frame
-                frame.seq = w.dumlSeq
-                w.dumlSeq &+= 1
-                w.cmdCounter &+= 1
-                let routing = DumlTransport.routingHeader(seq: w.udpSeq, cmdCounter: w.cmdCounter)
-                let duml = Duml.encode(frame)
-                let bytes =
-                    DumlTransport.transportHeader(
-                        pktType: 0x05,
-                        payloadLen: routing.count + duml.count, sessionId: w.sessionId,
-                        seq: w.udpSeq)
-                    + routing + duml
-                w.udpSeq &+= 8
-                return (conn, bytes, frame.seq)
-            }
-            guard let (conn, bytes, seq) = packet, case .ready = conn.state else { return false }
-            pendingWrites.begin()
-            conn.send(
-                content: Data(bytes),
-                completion: .contentProcessed { [pendingWrites] _ in pendingWrites.end() })
+            guard let endpoint, case .ready = endpoint.socket.state,
+                let packet = endpoint.command(frame),
+                case .ready = endpoint.socket.state, endpoint.send(packet.bytes)
+            else { return false }
+            let seq = packet.sequence
             if frame.cmdSet == 0x02, frame.cmdId == 0xB8 {
                 wire.withLock { $0.nativeZoomSentAt = ProcessInfo.processInfo.systemUptime }
             }
@@ -1106,10 +1043,7 @@
             discardUDP(finishingWrites: true)
             pokeConn?.cancel()
             pokeConn = nil
-            videoAssembler.reset()
-            videoGate.withLock { $0 = VideoGate() }
             writeHealthy = false
-            syncWire()
         }
 
         private func throwIfClosed() throws {
@@ -1122,6 +1056,7 @@
         /// the caller owns exactly one live enable after this succeeds.
         public func rebuildUDP(reason: String) async throws {
             if closed || rebuilding { return }
+            guard !opening else { throw DatalinkError.notReady }
             rebuilding = true
             lastRebuildAt = Date()
             defer { rebuilding = false }
@@ -1149,74 +1084,48 @@
             commandOwner.replaceSource()
             onStationIdentity = nil
             udpGeneration += 1
-            let handshakeEpoch = udpGeneration
-            ingressMetrics.withLock { $0.reset(generation: handshakeEpoch) }
-            handshakeAdmission.withLock { $0.reset(epoch: handshakeEpoch) }
             let generation = udpGeneration
-            liveGeneration.withLock { $0 = generation }
+            ingressMetrics.withLock { $0.reset(generation: generation) }
+            receiveArmed = false
             onUDPQueueSync {
                 _ = cancelNativeProgramOnQueue(reportInterruption: true)
-                wire.withLock {
+                let old = wire.withLock {
                     $0.nativeProgramPose = nil
                     $0.nativeProgramPoseAt = nil
                     $0.nativeProgramPitchWire = nil
                     $0.nativeFollowConfirmed = false
                     $0.nativeZoomFeedback = [:]
                     $0.nativeTargetLens = nil
+                    $0.nativeTargetStream.cancel()
+                    $0.lastSendErrorAt = nil
+                    $0.lastSendErrorCode = nil
+                    let discarded = $0.endpoint
+                    $0.endpoint = nil
+                    return discarded
                 }
+                old?.retire(finishingWrites: finishingWrites, queue: q)
             }
-            receiveArmed = false
-            let old = conn
-            conn = nil
-            wire.withLock {
-                $0.conn = nil
-                $0.nativeTargetStream.cancel()
-            }
-            guard let old else { return }
-            old.stateUpdateHandler = nil
-            guard finishingWrites, case .ready = old.state else { return old.cancel() }
-            pendingWrites.whenEmpty { old.cancel() }
-            // A path that is gone may never finish its writes.
-            q.asyncAfter(deadline: .now() + .milliseconds(250)) { old.cancel() }
         }
 
         // ---- registration ----------------------------------------------------------------------------
 
         /// Called only after station discovery verifies the selected BLE camera identity.
         public func completeRegistration() {
-            guard !closed else { return }
-            register()
-            subscribe()
-        }
-
-        private func register() {
-            sendDuml(Commands.appDeviceInfo(seq: 0))
-            sendAck()
-            sendDuml(Commands.appPresenceFrame(seq: 0))
-            sendAck()
-            sendDuml(Commands.gimbalInit(seq: 0))
-            sendAck()
-        }
-
-        private func subscribe() {
-            var subId = Commands.firstSubId
-            for key in subscriptionKeys {
-                sendDuml(Commands.subscribe(key: key, subId: subId, seq: 0))
-                subId += 1
+            guard !closed, let endpoint else { return }
+            onUDPQueueSync {
+                for step in endpoint.registration(subscriptionKeys: subscriptionKeys) {
+                    switch step {
+                    case .command(let frame): _ = sendDumlOnQueue(frame, trackCommand: false)
+                    case .acknowledge:
+                        if let ack = endpoint.windowAck() { writeOnQueue(ack.packet) }
+                    }
+                }
+                // Arm before the initial enable. A booting camera may already be sending HEVC.
+                endpoint.armVideo()
             }
-            sendAck()
         }
 
         // ---- send ------------------------------------------------------------------------------------
-
-        private func sendRaw(pktType: UInt8, payload: [UInt8]) {
-            let pkt =
-                DumlTransport.transportHeader(
-                    pktType: pktType, payloadLen: payload.count,
-                    sessionId: sessionId, seq: udpSeq) + payload
-            onUDPQueueSync { self.writeOnQueue(pkt) }
-            udpSeq = udpSeq &+ 8
-        }
 
         /// Wrap a DUML frame in the transport + routing headers and send it (pktType 0x05).
         /// Stamp + send run on the UDP queue so SET cannot overtake stick/ACK seq.
@@ -1254,25 +1163,12 @@
                 if trackCommand { lastCommandWriteLanded = false }
                 return .skipped
             }
-            let sid = sessionId
-            let (stamped, pkt): (UInt16, [UInt8]) = wire.withLock { w in
-                w.sessionId = sid
-                w.cmdCounter &+= 1
-                var f = frame
-                f.seq = w.dumlSeq
-                let seq = f.seq
-                w.dumlSeq &+= 1
-                let routing = DumlTransport.routingHeader(seq: w.udpSeq, cmdCounter: w.cmdCounter)
-                let duml = Duml.encode(f)
-                let out =
-                    DumlTransport.transportHeader(
-                        pktType: 0x05, payloadLen: routing.count + duml.count,
-                        sessionId: w.sessionId, seq: w.udpSeq) + routing + duml
-                w.udpSeq &+= 8
-                return (seq, out)
+            guard let packet = endpoint?.command(frame) else {
+                if trackCommand { lastCommandWriteLanded = false }
+                return .skipped
             }
             let dispatched = writeOnQueue(
-                pkt, trackCommand: trackCommand, suppliedAdmission: suppliedAdmission)
+                packet.bytes, trackCommand: trackCommand, suppliedAdmission: suppliedAdmission)
             if dispatched, frame.cmdSet == 0, frame.cmdId == 0x88 {
                 let generation = udpGeneration
                 ingressMetrics.withLock {
@@ -1282,7 +1178,7 @@
             }
             // The original direct caller still receives its stamped sequence if its second SDK
             // readiness check skipped; only explicit supplied work reports a refusal instead.
-            return suppliedAdmission != nil && !dispatched ? .skipped : .queued(stamped)
+            return suppliedAdmission != nil && !dispatched ? .skipped : .queued(packet.sequence)
         }
 
         private func onUDPQueueSync(_ body: () -> Void) {
@@ -1295,24 +1191,10 @@
 
         /// Sample on the UDP queue at submission, so a queued registration ACK cannot
         /// overtake newer receive evidence and rewind the periodic ACK pump.
-        nonisolated private func windowAck(session: UInt16) -> (packet: [UInt8], video: UInt16)? {
-            guard let windows = handshakeAdmission.withLock({ $0.ackWindows }) else { return nil }
-            let cursor = videoAssembler.peerCursor(fallback: windows.video)
-            let payload = DumlTransport.ackPayload(peerCursor: cursor,
-                ackedDataCursor: windows.ackedData, extraCursor: windows.extra)
-            let packet = DumlTransport.transportHeader(
-                pktType: 0x04, payloadLen: payload.count, sessionId: session, seq: 0) + payload
-            return (packet, cursor)
-        }
-
         private func sendAck() {
             onUDPQueueSync {
-                if let ack = self.windowAck(session: self.sessionId) { self.writeOnQueue(ack.packet) }
+                if let ack = self.endpoint?.windowAck() { self.writeOnQueue(ack.packet) }
             }
-        }
-
-        private func write(_ bytes: [UInt8], trackCommand: Bool = false) {
-            onUDPQueueSync { self.writeOnQueue(bytes, trackCommand: trackCommand) }
         }
 
         /// Must run on `q`. ACK/stick/Flip already do; SET hops here.
@@ -1323,11 +1205,12 @@
         ) -> Bool {
             if let admission = suppliedAdmission, !admission.admits(commandOwner) { return false }
             if closed { return false }
-            guard let conn else {
+            guard let endpoint else {
                 writeHealthy = false
                 if trackCommand { lastCommandWriteLanded = false }
                 return false
             }
+            let conn = endpoint.socket
             switch conn.state {
             case .ready:
                 break
@@ -1349,52 +1232,47 @@
             let generation = udpGeneration
             let socket = conn
             if let admission = suppliedAdmission, !admission.admits(commandOwner) { return false }
-            pendingWrites.begin()
             if !trackCommand {
-                conn.send(content: Data(bytes), completion: noteSendError(on: conn))
-                return true
+                return endpoint.send(bytes, completion: noteSendError(on: conn))
             }
-            conn.send(
-                content: Data(bytes),
-                completion: .contentProcessed { [weak self, pendingWrites] error in
-                    pendingWrites.end()
-                    guard let self else { return }
-                    if let error {
-                        Task { @MainActor in
-                            guard
-                                CameraSoftAP.shouldApplyStaleSocketHealth(
-                                    isLiveConnection: self.udpGeneration == generation
-                                        && self.conn === socket
-                                )
-                            else { return }
-                            let wasHealthy = self.writeHealthy
-                            self.writeHealthy = false
-                            self.lastCommandWriteLanded = false
-                            if wasHealthy {
-                                self.log.info(
-                                    "datalink: write rejected (\(error.localizedDescription, privacy: .public))"
-                                )
-                            }
-                        }
-                    } else {
-                        Task { @MainActor in
-                            guard self.udpGeneration == generation else { return }
-                            self.lastCommandWriteLanded = true
+            return endpoint.send(bytes) { [weak self] error in
+                guard let self else { return }
+                if let error {
+                    Task { @MainActor in
+                        guard
+                            CameraSoftAP.shouldApplyStaleSocketHealth(
+                                isLiveConnection: self.udpGeneration == generation
+                                    && self.conn === socket
+                            )
+                        else { return }
+                        let wasHealthy = self.writeHealthy
+                        self.writeHealthy = false
+                        self.lastCommandWriteLanded = false
+                        if wasHealthy {
+                            self.log.info(
+                                "datalink: write rejected (\(error.localizedDescription, privacy: .public))"
+                            )
                         }
                     }
-                })
-            return true
+                } else {
+                    Task { @MainActor in
+                        guard self.udpGeneration == generation else { return }
+                        self.lastCommandWriteLanded = true
+                    }
+                }
+            }
         }
 
         /// Mimo ACKs ~41 Hz (p50 24.4 ms) with cursor = latest video transport seq. 1 Hz is not enough
         /// to keep the camera's send window open once live view is flowing.
         /// Runs on the UDP queue - a MainActor Task per tick starved control ACKs.
         private func startAckPump() {
-            if closed { return }
+            guard !closed, let endpoint else { return }
             ackTimer?.cancel()
             let t = DispatchSource.makeTimerSource(queue: q)
             t.schedule(deadline: .now() + .milliseconds(25), repeating: .milliseconds(25))
-            t.setEventHandler { @Sendable [weak self] in
+            t.setEventHandler { @Sendable [weak self, weak endpoint] in
+                guard let endpoint, self?.endpoint === endpoint else { return }
                 let videoAck = self?.sendWindowAck()
                 self?.tickSelfieFlipGET()
                 self?.tickGimbalStick()
@@ -1410,9 +1288,9 @@
         /// Cancelling a retired socket completes its queued sends with ECANCELED;
         /// only errors on the socket still in use are recorded.
         nonisolated private func noteSendError(on socket: NWConnection)
-            -> NWConnection.SendCompletion
+            -> @Sendable (NWError?) -> Void
         {
-            .contentProcessed { [wire] error in
+            { [wire] error in
                 guard let error else { return }
                 let code: Int
                 switch error {
@@ -1432,9 +1310,9 @@
 
         /// Window ACK from the UDP queue. Does not hop to MainActor.
         nonisolated private func sendWindowAck() -> UInt16? {
-            let (session, conn) = wire.withLock { ($0.sessionId, $0.conn) }
-            guard let conn, case .ready = conn.state, let ack = windowAck(session: session) else { return nil }
-            conn.send(content: Data(ack.packet), completion: noteSendError(on: conn))
+            guard let endpoint, case .ready = endpoint.socket.state, let ack = endpoint.windowAck(),
+                endpoint.send(ack.packet, completion: noteSendError(on: endpoint.socket))
+            else { return nil }
             wire.withLock {
                 $0.ackTiming.note(at: ProcessInfo.processInfo.systemUptime)
                 $0.totalACKs += 1
@@ -1457,7 +1335,7 @@
                 return counts
             }
             guard let (ack, stick, native) = sample else { return }
-            let delivery = videoAssembler.takeDeliveryWindow(at: now)
+            guard let delivery = endpoint?.video.takeDeliveryWindow(at: now) else { return }
             host.journal(
                 "feed: delivery ackHz=\(String(format: "%.1f", ack.hertz)) ackGapMs=\(Int(ack.maximumGapMilliseconds)) "
                     + "videoAck=\(videoAck.map(String.init) ?? "none") "
@@ -1472,35 +1350,26 @@
             enum Built {
                 case wait
                 case skip(String)
-                case send(NWConnection, [UInt8], UInt16)
+                case send(DjiAppleUDPEndpoint, [UInt8], UInt16)
             }
             let built: Built = wire.withLock { w in
                 guard now - w.lastFlipGetAt >= 1 else { return .wait }
                 w.lastFlipGetAt = now
                 guard w.liveAccepting else { return .skip("notLive") }
                 guard !w.mediaBrowsing else { return .skip("media") }
-                guard let conn = w.conn else { return .skip("noConn") }
-                guard case .ready = conn.state else { return .skip("notReady") }
-                w.cmdCounter &+= 1
-                var f = Commands.getSelfieFlip()
-                f.seq = w.dumlSeq
-                let seq = f.seq
-                w.dumlSeq &+= 1
-                let routing = DumlTransport.routingHeader(seq: w.udpSeq, cmdCounter: w.cmdCounter)
-                let duml = Duml.encode(f)
-                let pkt =
-                    DumlTransport.transportHeader(
-                        pktType: 0x05, payloadLen: routing.count + duml.count,
-                        sessionId: w.sessionId, seq: w.udpSeq) + routing + duml
-                w.udpSeq &+= 8
-                return .send(conn, pkt, seq)
+                guard let endpoint = w.endpoint else { return .skip("noConn") }
+                guard case .ready = endpoint.socket.state else { return .skip("notReady") }
+                guard let packet = endpoint.command(Commands.getSelfieFlip())
+                else { return .skip("notLive") }
+                return .send(endpoint, packet.bytes, packet.sequence)
             }
             switch built {
             case .wait:
                 return
             case .skip(let why):
                 host.journal("flip: skip udp \(why)")
-            case .send(let conn, let pkt, let seq):
+            case .send(let endpoint, let pkt, let seq):
+                let conn = endpoint.socket
                 switch conn.state {
                 case .cancelled, .failed:
                     host.journal(
@@ -1509,16 +1378,17 @@
                 default:
                     break
                 }
-                conn.send(content: Data(pkt), completion: .idempotent)
+                endpoint.send(pkt)
                 host.journal("flip: send udp seq=\(seq) bytes=\(pkt.count)")
                 Task { @MainActor [weak self] in
+                    guard self?.endpoint === endpoint else { return }
                     self?.lastSelfieFlipSendAt = Date()
                 }
             }
         }
 
         nonisolated private func tickNativeTarget() {
-            let packet: (NWConnection, [UInt8])? = wire.withLock { w in
+            let packet: (DjiAppleUDPEndpoint, [UInt8])? = wire.withLock { w in
                 guard w.liveAccepting, !w.gimbalStickHeld, !w.gimbalSendRest,
                     let conn = w.conn
                 else { return nil }
@@ -1546,20 +1416,12 @@
                         frame = Commands.gimbalTimedStop()
                     }
                 }
-                w.cmdCounter &+= 1
-                frame.seq = w.dumlSeq
-                w.dumlSeq &+= 1
-                let routing = DumlTransport.routingHeader(seq: w.udpSeq, cmdCounter: w.cmdCounter)
-                let duml = Duml.encode(frame)
-                let packet =
-                    DumlTransport.transportHeader(
-                        pktType: 0x05, payloadLen: routing.count + duml.count,
-                        sessionId: w.sessionId, seq: w.udpSeq) + routing + duml
-                w.udpSeq &+= 8
-                return (conn, packet)
+                guard let endpoint = w.endpoint,
+                    let packet = endpoint.command(frame) else { return nil }
+                return (endpoint, packet.bytes)
             }
-            guard let (conn, bytes) = packet, case .ready = conn.state else { return }
-            conn.send(content: Data(bytes), completion: .idempotent)
+            guard let (endpoint, bytes) = packet, case .ready = endpoint.socket.state else { return }
+            endpoint.send(bytes)
             wire.withLock { $0.nativeWrites += 1 }
         }
 
@@ -1569,7 +1431,7 @@
         nonisolated private func tickGimbalStick() {
             enum Built {
                 case wait
-                case send(NWConnection, [UInt8])
+                case send(DjiAppleUDPEndpoint, [UInt8])
             }
             let now = CFAbsoluteTimeGetCurrent()
             let built: Built = wire.withLock { w in
@@ -1593,44 +1455,23 @@
                     w.gimbalSendRest = false
                     w.gimbalStickHeld = false
                 }
-                w.cmdCounter &+= 1
-                var f = Commands.gimbalStick(axis0: axis0, axis1: axis1)
-                f.seq = w.dumlSeq
-                w.dumlSeq &+= 1
-                let routing = DumlTransport.routingHeader(seq: w.udpSeq, cmdCounter: w.cmdCounter)
-                let duml = Duml.encode(f)
-                let pkt =
-                    DumlTransport.transportHeader(
-                        pktType: 0x05, payloadLen: routing.count + duml.count,
-                        sessionId: w.sessionId, seq: w.udpSeq) + routing + duml
-                w.udpSeq &+= 8
-                return .send(conn, pkt)
+                let frame = Commands.gimbalStick(axis0: axis0, axis1: axis1)
+                guard let endpoint = w.endpoint,
+                    let packet = endpoint.command(frame) else { return .wait }
+                return .send(endpoint, packet.bytes)
             }
-            guard case .send(let conn, let pkt) = built else { return }
-            switch conn.state {
+            guard case .send(let endpoint, let pkt) = built else { return }
+            switch endpoint.socket.state {
             case .cancelled, .failed:
                 return
             default:
-                conn.send(content: Data(pkt), completion: .idempotent)
+                endpoint.send(pkt)
                 wire.withLock { $0.stickWrites += 1 }
             }
         }
 
         public func noteSelfieFlipReply() {
             lastSelfieFlipReply.withLock { $0 = Date() }
-        }
-
-        private func syncWire() {
-            let sid = sessionId
-            let socket = conn
-            wire.withLock {
-                if $0.conn !== socket {
-                    $0.lastSendErrorAt = nil
-                    $0.lastSendErrorCode = nil
-                }
-                $0.sessionId = sid
-                $0.conn = socket
-            }
         }
 
         nonisolated private func logWindowAdvance(_ windows: DumlTransport.AckWindows) {
@@ -1649,26 +1490,22 @@
 
         private func startReceiveLoop() {
             let host = host
-            guard let conn else { return }
+            guard let endpoint else { return }
+            let conn = endpoint.socket
             // Capture the connection and re-arm from a nonisolated static so the next receiveMessage
             // is scheduled on `q` immediately. `startReceiveLoop()` is MainActor-isolated - calling
             // it from the UDP callback hopped to main and froze the feed when the UI was busy.
-            let assembler = videoAssembler
+            let assembler = endpoint.video
             let statusHops = statusHops
-            let handshake = handshakeAdmission
-            let inbound = handshakeInbound
-            let gate = videoGate
             let metrics = ingressMetrics
             let flipReplyAt = lastSelfieFlipReply
-            let generation = udpGeneration
-            let genLock = liveGeneration
-            genLock.withLock { $0 = generation }
+            let generation = endpoint.snapshot.generation
             let socket = conn
             receiveArmed = true
             log.info("datalink: UDP reader armed")
             Self.armReceive(
                 conn, queue: q,
-                onError: { [weak self] message in
+                onError: { [weak self, weak endpoint] message in
                     let canceled = CameraSoftAP.isCanceledReceive(message)
                     if !canceled {
                         metrics.withLock {
@@ -1676,7 +1513,7 @@
                                 generation: generation)
                         }
                     }
-                    let awaitingAck = !handshake.withLock { $0.acknowledged }
+                    let awaitingAck = endpoint?.snapshot.admission.acknowledged == false
                     Task { @MainActor in
                         guard let self else { return }
                         let live = self.udpGeneration == generation && self.conn === socket
@@ -1695,16 +1532,14 @@
                         )
                     }
                 },
-                ingest: { [weak self] bytes in
-                    guard genLock.withLock({ $0 }) == generation else { return }
+                ingest: { [weak self, weak endpoint] bytes in
+                    guard let observed = endpoint?.receive(bytes) else { return }
                     let video = bytes.count > 6 && bytes[6] == 0x02
                     metrics.withLock {
                         $0.record(.datagram(video: video), at: ProcessInfo.processInfo.systemUptime,
                             generation: generation)
                     }
-                    let awaitingAck = !handshake.withLock { $0.acknowledged }
-                    if awaitingAck {
-                        inbound.withLock { $0 += 1 }
+                    if observed.awaitingAck {
                         let count = bytes.count
                         let pktType = count > 6 ? bytes[6] : 0xFF
                         Task { @MainActor [weak self] in
@@ -1718,25 +1553,19 @@
                             self?.log.info("datalink: handshake reply pktType=0x00")
                         }
                     }
-                    let advanced = handshake.withLock { state -> DumlTransport.AckWindows? in
-                        let previous = state.ackWindows?.ackedData
-                        state.receive(bytes, epoch: generation)
-                        return state.ackWindows?.ackedData == previous ? nil : state.ackWindows
-                    }
-                    if let advanced { self?.logWindowAdvance(advanced) }
+                    if let advanced = observed.advanced { self?.logWindowAdvance(advanced) }
                     if video {
-                        let accept = gate.withLock { $0.accepting }
-                        if !CameraSoftAP.shouldIngestLiveVideo(ingestArmed: accept) {
+                        if !CameraSoftAP.shouldIngestLiveVideo(ingestArmed: observed.streaming) {
                             metrics.withLock {
                                 $0.record(.videoGateDrop, at: ProcessInfo.processInfo.systemUptime,
                                     generation: generation)
                             }
-                            let logDrop = gate.withLock { state -> Bool in
-                                if state.loggedDrop { return false }
-                                state.loggedDrop = true
+                            let logDrop = self?.wire.withLock { state -> Bool in
+                                if state.loggedVideoDrop { return false }
+                                state.loggedVideoDrop = true
                                 return true
                             }
-                            if logDrop {
+                            if logDrop == true {
                                 let count = bytes.count
                                 Task { @MainActor [weak self] in
                                     self?.log.info(
@@ -1910,7 +1739,7 @@
         /// Drain AUs assembled on the UDP queue. One hop per batch so a Task-per-AU
         /// cannot stall receive or preempt control ACKs.
         private func flushPendingAccessUnits(generation: Int) {
-            guard !closed, udpGeneration == generation else { return }
+            guard !closed, udpGeneration == generation, let videoAssembler = endpoint?.video else { return }
             noteInboundTraffic()
             let batch = videoAssembler.takeDelivery()
             batch.deliver(
@@ -1930,7 +1759,7 @@
 
         // ---- socket helpers --------------------------------------------------------------------------
 
-        private func openUDP() async throws {
+        private func openUDP(identityOnly: Bool) async throws {
             let savedIP = cameraLocalIPv4
             let savedIF = cameraInterface
             var last: Error = DatalinkError.notReady
@@ -1943,7 +1772,7 @@
                 cameraLocalIPv4 = ip
                 cameraInterface = iface
                 do {
-                    try await openUDPOnce(label: label)
+                    try await openUDPOnce(label: label, identityOnly: identityOnly)
                     cameraLocalIPv4 = savedIP
                     cameraInterface = savedIF
                     return
@@ -1963,17 +1792,22 @@
             throw last
         }
 
-        private func openUDPOnce(label: String) async throws {
+        private func openUDPOnce(label: String, identityOnly: Bool) async throws {
             let params = wifiUDP()
             let host = remoteHost
-            conn = NWConnection(
+            let socket = NWConnection(
                 host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port)!, using: params)
             journal(
                 "datalink: UDP \(label) open port=\(self.port) if=\(self.cameraInterface?.name ?? "-") local=\(self.cameraLocalIPv4 ?? "-")"
             )
-            try await start(conn!)
+            let bind = DjiAppleUDPEndpoint(
+                socket: socket, generation: udpGeneration, identityOnly: identityOnly)
+            wire.withLock { $0.endpoint = bind }
+            try await start(socket)
+            try throwIfClosed()
+            guard endpoint === bind else { throw CancellationError() }
             startReceiveLoop()
-            if let conn { installStateWatch(conn) }
+            installStateWatch(socket)
         }
 
         private func waitForCameraPath(timeout: TimeInterval = 15) async throws {
@@ -2216,38 +2050,6 @@
                     "Local Network access is denied. Enable Local Network access in Settings, then try again."
                 }
             }
-        }
-    }
-
-    /// Commands a socket has accepted and not written yet. Cancelling an `NWConnection` fails
-    /// those: on loopback, a cancel right behind a send lost 141 of 150 datagrams.
-    private final class PendingWrites: Sendable {
-        private struct State {
-            var count = 0
-            var emptied: (@Sendable () -> Void)?
-        }
-
-        private let state = OSAllocatedUnfairLock(initialState: State())
-
-        func begin() { state.withLock { $0.count += 1 } }
-
-        func end() {
-            let emptied = state.withLock { state -> (@Sendable () -> Void)? in
-                state.count -= 1
-                guard state.count == 0 else { return nil }
-                defer { state.emptied = nil }
-                return state.emptied
-            }
-            emptied?()
-        }
-
-        /// Calls back once, at once when nothing is waiting.
-        func whenEmpty(_ body: @escaping @Sendable () -> Void) {
-            let empty = state.withLock { state in
-                if state.count > 0 { state.emptied = body }
-                return state.count == 0
-            }
-            if empty { body() }
         }
     }
 

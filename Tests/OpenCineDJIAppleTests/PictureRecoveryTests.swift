@@ -17,6 +17,7 @@ struct DJIApplePictureRecoveryTests {
         var events: [DjiApplePictureRecovery.Event] = []
         var result: DjiApplePictureRecovery.Result?
         var waits: [(TimeInterval, CheckedContinuation<Void, Never>)] = []
+        var onWait: ((Duration) -> Void)?
         var negotiation: ((String) async throws -> Void)?
         var probeEffect: (() -> Void)?
         var wallEffect: (() -> Void)?
@@ -44,6 +45,7 @@ struct DJIApplePictureRecoveryTests {
                     let c = duration.components
                     await withCheckedContinuation {
                         waits.append((time + Double(c.seconds) + Double(c.attoseconds) / 1e18, $0))
+                        onWait?(duration)
                     }
                 }), event: { [unowned self] in
                     events.append($0)
@@ -69,11 +71,14 @@ struct DJIApplePictureRecoveryTests {
         }
         func settle() async { for _ in 0..<100 { await Task.yield() } }
         func advance(to deadline: TimeInterval) async {
+            wakeDue(at: deadline)
+            await settle()
+        }
+        func wakeDue(at deadline: TimeInterval) {
             time = deadline
             let due = waits.filter { $0.0 <= deadline + 1e-9 }
             waits.removeAll { $0.0 <= deadline + 1e-9 }
             due.forEach { $0.1.resume() }
-            await settle()
         }
     }
 
@@ -308,60 +313,78 @@ struct DJIApplePictureRecoveryTests {
         }
     }
 
-    @Test func simulatedRetiredMediaReturnCannotClaimAfterItsCanceledWaitResumes() async {
+    // Both sides must be parked before the test can retire either one. Waking
+    // the claim before the owner releases would schedule a second 100 ms wait.
+    private func queuedReturn(_ peer: Peer, retire: (Task<Bool, Never>) -> Void) async throws
+        -> (claimed: Bool, claims: Int) {
+        enum Step: Equatable { case negotiating, waiting(Duration), released, decided }
+        let (steps, signal) = AsyncStream.makeStream(of: Step.self)
+        var iterator = steps.makeAsyncIterator()
+        peer.onWait = { signal.yield(.waiting($0)) }
+        peer.eventEffect = { if $0 == .released { signal.yield(.released) } }
+        var negotiation: CheckedContinuation<Void, Never>?
+        defer { negotiation?.resume() }
+        let admitted = peer.owner.start { _ in
+            await withCheckedContinuation {
+                negotiation = $0
+                signal.yield(.negotiating)
+            }
+        }
+        try #require(admitted)
+        try #require(await iterator.next() == .negotiating)
+        var claims = 0
+        let returning = Task {
+            defer { signal.yield(.decided) }
+            return await peer.owner.claim(pictureIntent: 7) { _ in claims += 1 }
+        }
+        defer {
+            returning.cancel()
+            peer.waits.forEach { $0.1.resume() }
+            peer.waits.removeAll()
+        }
+        try #require(await iterator.next() == .waiting(.milliseconds(100)),
+            "The claim must wait for the in-flight repair")
+        #expect(claims == 0)
+        retire(returning)
+        negotiation?.resume()
+        negotiation = nil
+        try #require(await iterator.next() == .released)
+        #expect(claims == 0, "The claim still owes the 100 ms wait")
+        peer.wakeDue(at: peer.time + 0.1)
+        // The admitted work may finish before the caller observes the decision.
+        let first = await iterator.next()
+        if first == .released { try #require(await iterator.next() == .decided) }
+        else { try #require(first == .decided) }
+        let claimed = await returning.value
+        if claimed && first != .released { try #require(await iterator.next() == .released) }
+        return (claimed, claims)
+    }
+
+    @Test func simulatedRetiredMediaReturnCannotClaimAfterItsCanceledWaitResumes() async throws {
         for retirement in ["newIntent", "browse", "hold", "session", "cancel"] {
             let peer = Peer()
-            var negotiation: CheckedContinuation<Void, Never>?
-            let admitted = peer.owner.start { _ in
-                await withCheckedContinuation { negotiation = $0 }
+            let result = try await queuedReturn(peer) { returning in
+                switch retirement {
+                case "newIntent": peer.policy.pictureIntent = 8
+                case "browse": peer.policy.browsingMedia = true
+                case "hold": peer.policy.holdsMonitor = true
+                case "session": peer.policy.sessionRecovering = true
+                default: returning.cancel()
+                }
             }
-            #expect(admitted)
-            await peer.settle()
-            var claims = 0
-            let returning = Task {
-                await peer.owner.claim(pictureIntent: 7) { _ in claims += 1 }
-            }
-            await peer.settle()
-            switch retirement {
-            case "newIntent": peer.policy.pictureIntent = 8
-            case "browse": peer.policy.browsingMedia = true
-            case "hold": peer.policy.holdsMonitor = true
-            case "session": peer.policy.sessionRecovering = true
-            default: returning.cancel()
-            }
-            negotiation?.resume()
-            await peer.advance(to: 100.1)
-            #expect(await returning.value == false)
-            #expect(claims == 0)
+            #expect(!result.claimed)
+            #expect(result.claims == 0)
             #expect(peer.events == [.admitted, .released])
             #expect(!peer.owner.isBusy)
         }
     }
 
-    @Test func simulatedMediaReturnQueuesBehindNilDriverNegotiationAndClaimsOnce() async {
+    @Test func simulatedMediaReturnQueuesBehindNilDriverNegotiationAndClaimsOnce() async throws {
         let peer = Peer()
         peer.endpointPresent = false
-        var negotiation: CheckedContinuation<Void, Never>?
-        let admitted = peer.owner.start { _ in
-            await withCheckedContinuation { negotiation = $0 }
-        }
-        #expect(admitted)
-        await peer.settle()
-        var claims = 0
-        var claimed: Bool?
-        let returning = Task {
-            claimed = await peer.owner.claim(pictureIntent: 7) { _ in claims += 1 }
-        }
-        await peer.settle()
-        #expect(claimed == nil, "A missing driver must not erase the in-flight repair")
-        #expect(claims == 0)
-        negotiation?.resume()
-        await peer.settle()
-        #expect(claims == 0, "Preserve the donor's100ms serialized claim cadence")
-        await peer.advance(to: 100.1)
-        await returning.value
-        #expect(claimed == true)
-        #expect(claims == 1)
+        let result = try await queuedReturn(peer) { _ in }
+        #expect(result.claimed)
+        #expect(result.claims == 1)
         #expect(peer.events == [.admitted, .released, .admitted, .released])
     }
 
