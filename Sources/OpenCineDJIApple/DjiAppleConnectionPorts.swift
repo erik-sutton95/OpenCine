@@ -13,6 +13,15 @@ public protocol DjiAppleConnectionEndpoint: AnyObject {
     func close()
 }
 
+/// Identity probes require a write receipt and replies from this exact UDP source.
+/// A general status callback may combine frames from several transports.
+@MainActor
+public protocol DjiAppleStationEndpoint: DjiAppleConnectionEndpoint {
+    var commandOwner: DJICommandOwner { get }
+    var onStationIdentity: ((Duml.Frame) -> Void)? { get set }
+    func send(_ frame: Duml.Frame, admission: DJICommandAdmission) -> DjiAppleCommandWrite
+}
+
 /// Actual OS operations, grouped by the varying Bluetooth and network adapters.
 @MainActor
 public struct DjiAppleConnectionTransport {

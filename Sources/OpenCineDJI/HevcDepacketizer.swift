@@ -52,6 +52,9 @@ public struct HevcDepacketizer: Sendable {
     private var expectedSize: Int?
     private var sizedBuffer: [UInt8] = []
     private var lastSizedSequence: UInt16?
+    /// Last transport packet consumed, including packets drained after a gap closes.
+    /// A buffered packet is not acknowledged merely because it arrived.
+    package private(set) var acknowledgedSequence: UInt16?
     /// Packets after a missing one, in sequence order.
     private var waiting: [Waiting] = []
     /// The latest sequence numbers given up on, to tell a late packet from a duplicate.
@@ -66,6 +69,18 @@ public struct HevcDepacketizer: Sendable {
 
     public init() {}
 
+    /// Discard picture bytes on a live re-arm without starting a new transport epoch.
+    package init(keepingCursor cursor: UInt16?) {
+        acknowledgedSequence = cursor
+    }
+
+    private mutating func acknowledge(_ sequence: UInt16) {
+        if let current = acknowledgedSequence,
+            !DumlTransport.AckWindows.isForward(candidate: sequence, from: current)
+        { return }
+        acknowledgedSequence = sequence
+    }
+
     /// Returns a finished (and complete) access unit when its final packet arrives (or a legacy
     /// group ends). A packet that fills a gap can finish more than one: call `next()` until it
     /// returns nil before feeding again. `droppedIncomplete` is current at each return, so a drop
@@ -74,7 +89,6 @@ public struct HevcDepacketizer: Sendable {
         guard payload.count > 20, payload[6] == 0x02 else { return nil }  // video packets only
         let body = payload[20...]
         let marker = body.starts(with: [0, 0, 1, 0xff])
-        let declared = Self.declaredSize(body)
         let nonzeroDeclaration =
             marker && body.count >= 16
             && body.dropFirst(4).prefix(4).contains(where: { $0 != 0 })
@@ -103,7 +117,7 @@ public struct HevcDepacketizer: Sendable {
         }
         currentFrame = frameNo
         if let last = lastPosition {
-            if position == last { return completed }  // UDP dup — do not mark the AU corrupt
+            if position == last { return completed }  // UDP dup, do not mark the AU corrupt
             if position < last {
                 // Same frameNo after a GOP restart / encoder pause. Closing the
                 // leftover AU and starting over beats splicing P-frames onto it.
@@ -121,6 +135,7 @@ public struct HevcDepacketizer: Sendable {
             }
         }
         lastPosition = position
+        if let sequence = DumlTransport.transportSeq(payload) { acknowledge(sequence) }
         if payload.count - 20 <= Self.maxEncodedBytes + 16 - buffer.count {
             buffer.append(contentsOf: payload[20...])
         } else {
@@ -158,7 +173,15 @@ public struct HevcDepacketizer: Sendable {
     private mutating func feedSized(_ packet: [UInt8]) -> [UInt8]? {
         let sequence = UInt16(packet[4]) | (UInt16(packet[5]) << 8)
         guard let ahead = packetsAhead(sequence) else {
-            // Not a reordering: whatever waits is resolved first, then the stream goes on here.
+            // A stale packet beyond the reorder window is not a stream restart. A new
+            // transport explicitly resets the depacketizer and may start anywhere.
+            if let last = lastSizedSequence,
+                !DumlTransport.AckWindows.isForward(candidate: sequence, from: last)
+            {
+                sequencing.duplicate += 1
+                return nil
+            }
+            // Resolve whatever waits before accepting a forward jump.
             waiting.append(Waiting(sequence: sequence, packet: packet))
             return drain()
         }
@@ -230,6 +253,7 @@ public struct HevcDepacketizer: Sendable {
     /// The next packet in sequence.
     private mutating func append(_ packet: [UInt8], sequence: UInt16) -> [UInt8]? {
         lastSizedSequence = sequence
+        acknowledge(sequence)
         let body = packet[20...]
         if Self.startsPicture(packet) {
             if expectedSize != nil { dropPicture() }
@@ -254,6 +278,7 @@ public struct HevcDepacketizer: Sendable {
         expectedSize = nil
         sizedBuffer.removeAll(keepingCapacity: false)
         lastSizedSequence = nil
+        acknowledgedSequence = nil
         waiting.removeAll()
         givenUp.removeAll()
         sequencing = Sequencing()

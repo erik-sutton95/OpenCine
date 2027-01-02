@@ -131,6 +131,22 @@ synchronous initial-enable policy are grouped host adapters. `DJIConnectionRoute
 (Kotlin `DjiConnectionRoute`) aliases Core's route kind; optional station credentials
 are sampled after pairing, so a missing network stays unknown until that boundary.
 
+Only catalogued aircraft IDs select drone pairing. An unrecognized ID still allows
+name evidence such as `PhilipAction6` to select UDP 9004 with the TCP poke. On Apple
+an unresolved body starts there, then tries 9003 and 10004 once each without the
+poke, within the existing AP retry limit. A probe cannot grant model capabilities.
+
+Station discovery compares the paired camera's BLE `07/07` identity with a reply
+from the candidate UDP socket. A station-capable peer implements
+`DjiAppleStationEndpoint`, reports the stamped write sequence, and routes the
+socket's identity frames through `onStationIdentity`. A replaced socket, an
+unstamped write or a general status callback cannot authorize registration.
+
+The Apple datalink keeps the opening telemetry windows for the first ACK in either
+handshake order. The video cursor follows packets consumed by the depacketizer,
+including packets drained after a gap. The delivery log samples the latest incoming
+`videoSeq` alongside the submitted `videoAck`. A zero value is a valid cursor.
+
 Run identity fences awaits and synchronous effects. A retired factory attempt closes
 only its unadopted endpoint; a reentrant observation cannot authorize closing one
 handed to a successor. Registered/subscribed remains a synchronous host action before
@@ -190,7 +206,10 @@ a Nano's Wi-Fi, `identity()` reads `07/07` (Android adds one Wi-Fi wake when the
 `join` runs `StationJoin`, `restoreAccessPoint` sends `07/48 00` under
 `restoreCameraWiFiWithRetry` (three attempts across a deferred `00 06` pairing reply; Swift
 returns false on cancellation, Kotlin propagates it), and `scanNetworks` lists `07/AC` reports
-and always returns the camera to its own access point. `MultiviewFailure` and
+and attempts to restore the camera's access point even after cancellation. On Apple the
+connection run, commissioner and scanner all require a `07/39` readback of `00 00` or two
+consecutive identical unrecognized `00 xx` roles, as on cameras reporting `00 08`.
+Station mode, silence or a setter ACK alone leaves cleanup pending. `MultiviewFailure` and
 `MultiviewPairing.acceptsReply` are the shared copy and reply rule on both platforms;
 `MultiviewExitTests` / `MultiviewExitTest` are twins. Which bodies may join a stage and show a
 picture is `MultiviewCameraPolicy.dji` (an extension on Core's policy, both platforms), so the
