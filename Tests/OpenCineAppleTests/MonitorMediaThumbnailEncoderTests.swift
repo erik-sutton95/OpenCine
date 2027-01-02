@@ -5,7 +5,7 @@ import ImageIO
 import OpenCineApple
 import Testing
 
-@Suite struct MonitorMediaThumbnailEncoderTests {
+@NativeFrameWorker @Suite struct MonitorMediaThumbnailEncoderTests {
     @Test func packedVideoRangeNV12KeepsDimensionsAndBT709Colors() throws {
         let encoder = MonitorMediaThumbnailEncoder(), width = 24, height = 16
         for (y, cb, cr, expected): (UInt8, UInt8, UInt8, [UInt8]) in [
@@ -13,7 +13,9 @@ import Testing
         ] {
             var nv12 = Data(repeating: y, count: width * height)
             for _ in 0..<(width * height / 4) { nv12.append(contentsOf: [cb, cr]) }
-            let jpeg = try #require(encoder.jpeg(width: width, height: height, nv12: nv12))
+            // Diagnose a missing image without asking Testing to reflect the native CIContext.
+            let encoded = encoder.jpeg(width: width, height: height, nv12: nv12)
+            let jpeg = try #require(encoded, "NV12 thumbnail encoding returned no JPEG")
             let source = try #require(CGImageSourceCreateWithData(jpeg as CFData, nil))
             let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
             #expect(image.width == width && image.height == height)

@@ -18,8 +18,10 @@ class HevcDecoderErrorCallTest {
     private class Input(private val failing: DecoderErrorCall? = null, val missing: Boolean = false) : HevcInputCodec {
         var available = true
         var stopped = false
+        var onStop: () -> Unit = {}
         var wait = 0L
         var flags: Int? = null
+        var submittedUs = 0L
         override fun dequeueInputBuffer(waitUs: Long): Int {
             if (failing == DecoderErrorCall.DEQUEUE_INPUT) throw IllegalStateException("SIMULATED")
             check(!stopped)
@@ -35,12 +37,14 @@ class HevcDecoderErrorCallTest {
         }
         override fun queueInputBuffer(index: Int, size: Int, ptsUs: Long, flags: Int) {
             if (failing == DecoderErrorCall.QUEUE_INPUT) throw IllegalArgumentException("SIMULATED")
+            submittedUs = ptsUs
             this.flags = flags
             available = true
         }
         override fun stop() {
             stopped = true
             available = true
+            onStop()
         }
         override fun failure(error: Exception): HevcInputFailure? = null
     }
@@ -84,6 +88,75 @@ class HevcDecoderErrorCallTest {
 
     @Test fun aHealthyDecoderNamesNoCall() {
         assertEquals(null, HevcDecoder().incidentDecoder(nowElapsedMs = 1L).errorCall)
+    }
+
+    @Test fun delayedDecoderAndRendererReceiptsCannotRefreshTheNextInputOrCodec() {
+        val decoder = HevcDecoder()
+        val input = Input()
+        var now = 10L
+        val output = decoder.adoptInputCodecForTest(input) { now }
+        val owner = decoder.claimInputOwner()
+        val idr = byteArrayOf(0, 0, 1, 0x26, 1, 1)
+        assertTrue(decoder.decode(idr, owner, 0))
+        val first = input.submittedUs
+        assertTrue(output(first))
+        assertEquals(null, decoder.currentPresentationAt)
+        decoder.notePresented(now)
+        assertEquals(1L, decoder.currentPresentationAt)
+
+        now = 20L
+        decoder.advanceInputEpoch(owner, 1)
+        assertFalse(output(first))
+        decoder.notePresented(15L)
+        assertEquals(1L, decoder.lastPresentedAt)
+        assertTrue(decoder.hasPicture.value)
+        assertEquals(null, decoder.currentPresentationAt)
+        assertFalse(decoder.decode(idr, owner, 0))
+        assertTrue(decoder.decode(idr, owner, 1))
+        assertTrue(output(input.submittedUs))
+        decoder.notePresented(now)
+        assertEquals(1L, decoder.currentPresentationAt)
+
+        now = 30L
+        decoder.rebuildPresentation()
+        val replacement = Input()
+        val successor = decoder.adoptInputCodecForTest(replacement) { now }
+        decoder.notePresented(25L)
+        assertEquals(null, decoder.currentPresentationAt)
+        assertFalse(output(input.submittedUs))
+        assertTrue(decoder.decode(idr, owner, 1))
+        assertTrue(successor(replacement.submittedUs))
+        decoder.notePresented(now)
+        assertEquals(1L, decoder.currentPresentationAt)
+        assertEquals(3, decoder.framesPresented.get())
+        now = 40L
+        decoder.reset()
+        decoder.notePresented(35L)
+        assertFalse(decoder.hasPicture.value)
+        assertEquals(null, decoder.currentPresentationAt)
+        assertEquals(0, decoder.framesPresented.get())
+    }
+
+    @Test fun failedInputAndGuardedRepairDetachBeforeNativeStopOutsideTheMutationLock() {
+        val lock = Any()
+        val decoder = HevcDecoder(lock = lock)
+        var stops = 0
+        var heldLock = false
+        var remainedConfigured = false
+        val stop = {
+            heldLock = heldLock || Thread.holdsLock(lock)
+            remainedConfigured = remainedConfigured || decoder.isConfigured
+            stops += 1
+        }
+        decoder.adoptInputCodecForTest(Input(missing = true).apply { onStop = stop })
+        decoder.randomAccess.adoptDecodableReferencesForTest()
+        assertFalse(decoder.decode(byteArrayOf(0, 0, 1, 2, 1, 1)))
+        decoder.adoptInputCodecForTest(Input().apply { onStop = stop })
+        assertTrue(decoder.rebuildPresentationIfNeeded(false, decoder.captureInputOwnership()))
+        decoder.reset()
+        assertEquals(2, stops)
+        assertFalse(heldLock)
+        assertFalse(remainedConfigured)
     }
 
     @Test fun missingOrUndersizedInputRetiresThePoolAndRequiresNewRandomAccess() {

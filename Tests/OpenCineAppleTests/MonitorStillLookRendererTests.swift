@@ -9,7 +9,7 @@ import Testing
 /// A still's picture assists: the photo viewer paints peaking, zebra and false colour on the
 /// decoded still with the shared graph, and shows the still untouched when nothing is on.
 /// SIMULATED stills: a bright left half beside a dark right half (one hard, in-focus edge).
-@Suite struct MonitorStillLookRendererTests {
+@NativeFrameWorker @Suite struct MonitorStillLookRendererTests {
     private static let width = 96, height = 64
 
     private static func still() throws -> CGImage {
@@ -43,6 +43,12 @@ import Testing
         return effects
     }
 
+    private static func paint(_ still: CGImage, effects: MonitorFrameEffects) throws -> CGImage {
+        // Keep the renderer's cached colour cubes out of failure diagnostics.
+        let output = MonitorStillLookRenderer().render(still, effects: effects)
+        return try #require(output, "Still rendering returned no image")
+    }
+
     @Test func nothingOnShowsTheStillAsDecoded() throws {
         var effects = Self.rec709Still()
         effects.desqueezeFactor = 2; effects.mirror = true
@@ -54,7 +60,7 @@ import Testing
         let still = try Self.still()
         var effects = Self.rec709Still()
         effects.peaking = true; effects.peakingColor = .red; effects.peakingSensitivity = .high
-        let painted = try #require(MonitorStillLookRenderer().render(still, effects: effects))
+        let painted = try Self.paint(still, effects: effects)
         #expect(painted.width == still.width && painted.height == still.height)
         let before = try Self.pixels(still), after = try Self.pixels(painted)
         func pixel(_ bytes: [UInt8], _ x: Int, _ y: Int) -> [UInt8] {
@@ -73,7 +79,7 @@ import Testing
         var effects = Self.rec709Still()
         effects.zebra = true; effects.zebraHighlight = true; effects.zebraHighlightIRE = 90
         effects.zebraMidtone = false
-        let painted = try #require(MonitorStillLookRenderer().render(still, effects: effects))
+        let painted = try Self.paint(still, effects: effects)
         let before = try Self.pixels(still), after = try Self.pixels(painted)
         func changed(columns: Range<Int>) -> Bool {
             for y in 0..<Self.height { for x in columns {
@@ -90,7 +96,7 @@ import Testing
         let still = try Self.still()
         var effects = Self.rec709Still()
         effects.falseColor = true; effects.falseColorScale = .ire
-        let painted = try #require(MonitorStillLookRenderer().render(still, effects: effects))
+        let painted = try Self.paint(still, effects: effects)
         #expect(try Self.pixels(painted) != Self.pixels(still))
     }
 }

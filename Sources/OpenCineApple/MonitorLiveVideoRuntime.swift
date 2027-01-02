@@ -171,6 +171,23 @@ open class MonitorLiveVideoRuntime {
         set { identityFrames.sink = newValue }
     }
     nonisolated private let identityFrames = MonitorIdentityFrames()
+    nonisolated private let presentations = LatestFrameMailbox(queue: .main)
+
+    /// Reserved before VT can reorder callbacks. The original source and decoder
+    /// generation still travel with the lease, independently of sink changes.
+    private struct FrameAdmission: Sendable {
+        let identityGeneration: UInt64
+        let assist: MonitorAssistEngine.Admission
+        let presentation: LatestFrameMailbox.Ticket
+    }
+
+    nonisolated private func reserveFrame() -> FrameAdmission {
+        let identityGeneration = identityFrames.generation
+        let assist = assistEngine.reserveFrame()
+        return FrameAdmission(identityGeneration: identityGeneration, assist: assist,
+            presentation: presentations.reserve(orderOf: assist.ticket))
+    }
+
     /// View-space X flip applied on the host view at present time (not SwiftUI).
     public var poseViewFlip = false
     public var assistMirror = false
@@ -459,7 +476,6 @@ open class MonitorLiveVideoRuntime {
         referenceCapture = nil
         referenceCaptureNeedsDecode = false
         vt.dropFormat()
-        ownedProcessedFeed?.invalidatePendingPresents()
         ownedProcessedFeed?.setOverlayChrome(false)
         ownedProcessedFeed?.isHidden = true
         processedFeed?.releaseOwnership(pictureOwnership)
@@ -733,7 +749,7 @@ open class MonitorLiveVideoRuntime {
         timeNs: Int64 = 0,
         source: MonitorVideoSourceToken? = nil
     ) {
-        let sinkGeneration = identityFrames.generation
+        let admission = reserveFrame()
         let source = source ?? sourceToken
         guard accepts(source) else { return }
         let lease = vt.fence.lease(
@@ -742,10 +758,10 @@ open class MonitorLiveVideoRuntime {
             timeNs: timeNs)
         submitDecodedFrame(
             lease, policy: policy, transfer: transfer, isNewSourceFrame: isNewSourceFrame,
-            source: source, sinkGeneration: sinkGeneration)
+            source: source, admission: admission)
     }
 
-    /// Lease form of the entry above. A lease from an older generation is released unused.
+    /// Consumes the loan synchronously. An older generation is released unused.
     nonisolated public func submitDecodedFrame(
         _ lease: DecodedFrameLease,
         policy: MonitorAssistPolicy? = nil,
@@ -754,73 +770,62 @@ open class MonitorLiveVideoRuntime {
         source: MonitorVideoSourceToken? = nil
     ) {
         submitDecodedFrame(lease, policy: policy, transfer: transfer, isNewSourceFrame: isNewSourceFrame,
-            source: source, sinkGeneration: identityFrames.generation)
+            source: source, admission: reserveFrame())
     }
 
     nonisolated private func submitDecodedFrame(
         _ lease: DecodedFrameLease, policy: MonitorAssistPolicy?, transfer: MonitorTransfer?,
-        isNewSourceFrame: Bool, source: MonitorVideoSourceToken?, sinkGeneration: UInt64
+        isNewSourceFrame: Bool, source: MonitorVideoSourceToken?, admission: FrameAdmission
     ) {
+        // Transfer one strong pixel reference to the worker. A dropped or replaced
+        // frame no longer needs a MainActor completion to return its decoder loan.
+        guard let imageBuffer = lease.takePixelBuffer() else { return }
         let source = source ?? sourceToken
         let generation = lease.generation
-        guard accepts(source), lease.stream == vt.fence.stream,
-            vt.fence.isCurrent(generation), let imageBuffer = lease.pixelBuffer else {
-            lease.release()
-            return
+        let publicationSource = samplePublication.withLock { $0 }
+        let current: @Sendable () -> Bool = { [weak self] in
+            self?.accepts(source, generation: generation) == true && publicationSource?.isActive != false
         }
+        guard current(), lease.stream == vt.fence.stream, assistEngine.canAdmit(admission.assist) else { return }
         let sourceTime = Date()
         let sourceTimeNs =
             lease.timeNs != 0
             ? lease.timeNs
             : (isNewSourceFrame ? Int64(clamping: DispatchTime.now().uptimeNanoseconds) : 0)
-        let publicationSource = samplePublication.withLock { $0 }
-        guard publicationSource?.isActive != false else { lease.release(); return }
-        if isNewSourceFrame { identityFrames.deliver(imageBuffer, generation: sinkGeneration) }
-        guard accepts(source, generation: generation), publicationSource?.isActive != false else {
-            lease.release()
-            return
-        }
+        if isNewSourceFrame { identityFrames.deliver(imageBuffer, generation: admission.identityGeneration) }
+        guard current() else { return }
         let assistSubmittedAt = ProcessInfo.processInfo.systemUptime
         if isNewSourceFrame { pipelineMetrics.assistInput() }
-        // One MainActor hop per engine callback  -  a second per-frame Task for the frame
-        // counters doubled main-queue pressure at 25 fps for two one-line writes.
-        assistEngine.submit(imageBuffer, effects: policy, transfer: transfer, timeNs: sourceTimeNs == 0 ? nil : sourceTimeNs)
-        {
-            [weak self] result in
+        assistEngine.submit(imageBuffer, admission: admission.assist, effects: policy, transfer: transfer,
+            timeNs: sourceTimeNs == 0 ? nil : sourceTimeNs, isCurrent: current
+        ) { [weak self] result in
+            guard let self, current() else { return }
             let completedAt = ProcessInfo.processInfo.systemUptime
-            if isNewSourceFrame, result.shouldPresent,
-                self?.vt.fence.isCurrent(generation) == true, self?.accepts(source) == true
-            {
-                self?.pipelineMetrics.assistOutput(
-                    at: completedAt, submittedAt: assistSubmittedAt)
+            if isNewSourceFrame, result.shouldPresent {
+                self.pipelineMetrics.assistOutput(at: completedAt, submittedAt: assistSubmittedAt)
             }
-            Task { @MainActor [weak self] in
-                // The source lease ends here: published, or refused as stale.
-                defer { lease.release() }
-                guard let self, self.accepts(source), self.vt.fence.isCurrent(generation),
-                    publicationSource?.isActive != false else { return }
-                if isNewSourceFrame, result.shouldPresent {
-                    self.pipelineMetrics.adopted(
-                        at: ProcessInfo.processInfo.systemUptime, completedAt: completedAt)
-                }
-                let presented = self.applyAssistResult(
-                    result, source: source, generation: generation,
-                    publicationSource: publicationSource, isNewSourceFrame: isNewSourceFrame)
-                guard self.accepts(source, generation: generation),
-                    publicationSource?.isActive != false else { return }
-                // Cached repaints cannot refresh source liveness.
-                if result.shouldPresent && isNewSourceFrame {
+            self.presentations.enqueue(admission.presentation, supplement: !result.shouldPresent) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, current() else { return }
+                    if isNewSourceFrame, result.shouldPresent {
+                        self.pipelineMetrics.adopted(
+                            at: ProcessInfo.processInfo.systemUptime, completedAt: completedAt)
+                    }
+                    let presented = self.applyAssistResult(
+                        result, source: source, generation: generation,
+                        publicationSource: publicationSource, isNewSourceFrame: isNewSourceFrame)
+                    guard current(), isNewSourceFrame, result.shouldPresent else { return }
+                    // Cached repaints cannot refresh source liveness.
                     self.lastSourceFrameAt = sourceTime
                     self.sampleBus?.noteDecodedFrame(publicationSource)
-                }
-                if presented && isNewSourceFrame {
-                    if self.referenceCaptureEnabled {
-                        self.lastReferenceSource = (result.source, generation, sourceTime)
+                    if presented {
+                        if self.referenceCaptureEnabled {
+                            self.lastReferenceSource = (result.source, generation, sourceTime)
+                        }
+                        self.publishPreview(result)
+                        guard current() else { return }
+                        self.notePresentedFrame(sampleRate: true)
                     }
-                    self.publishPreview(result)
-                    guard self.accepts(source, generation: generation),
-                        publicationSource?.isActive != false else { return }
-                    self.notePresentedFrame(sampleRate: true)
                 }
             }
         }
@@ -881,7 +886,6 @@ open class MonitorLiveVideoRuntime {
         // too: an in-app disconnect must not leave a picture from the prior GOP.
         vtOwnsHardwareDecode = false
         displayLayer.isHidden = false
-        ownedProcessedFeed?.invalidatePendingPresents()
         ownedProcessedFeed?.setOverlayChrome(false)
         ownedProcessedFeed?.isHidden = true
         displayLayer.flushAndRemoveImage()
@@ -891,7 +895,6 @@ open class MonitorLiveVideoRuntime {
     /// Drop format so the next IDR rebuilds it. Keeps the last displayed picture.
     /// The session may send a one-shot random-access request after this  -  never a 1 Hz re-enable loop.
     public func flushForRecovery() {
-        ownedProcessedFeed?.invalidatePendingPresents()
         if displayLayer.status == .failed || displayLayer.requiresFlushToResumeDecoding {
             displayLayer.flush()
         }
@@ -1389,6 +1392,9 @@ open class MonitorLiveVideoRuntime {
     private func invalidateVT() {
         // The runtime fences successful callbacks before teardown can deliver its final output.
         vt.invalidateSession()
+        assistEngine.invalidateFrames()
+        presentations.invalidate()
+        ownedProcessedFeed?.invalidatePendingPresents()
         randomAccess = MonitorRandomAccess()
         lastReferenceSource = nil
     }
@@ -1560,7 +1566,7 @@ open class MonitorLiveVideoRuntime {
         randomAccessFrame: Bool,
         unit: FeedIncidentDecodeErrorContext
     ) -> OSStatus {
-        let sinkGeneration = identityFrames.generation
+        let admission = reserveFrame()
         let submittedAt = ProcessInfo.processInfo.systemUptime
         pipelineMetrics.submitted()
         configuration.decodeEvent(.submitted)
@@ -1593,7 +1599,7 @@ open class MonitorLiveVideoRuntime {
                     at: ProcessInfo.processInfo.systemUptime, submittedAt: submittedAt)
                 if let buffer = lease.pixelBuffer { self.vt.logFirstOutput(buffer) }
                 self.submitDecodedFrame(lease, policy: policy, transfer: transfer, isNewSourceFrame: true,
-                    source: source, sinkGeneration: sinkGeneration)
+                    source: source, admission: admission)
             }
         }
         let result = nativeSubmission?(vt, sample, flags, generation, output)

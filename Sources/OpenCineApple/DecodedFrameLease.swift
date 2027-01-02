@@ -55,14 +55,17 @@
 
         public var isReleased: Bool { lock.withLock { buffer == nil } }
 
-        /// Drops the lease's reference to the surface. Idempotent; safe from any thread.
-        public func release() {
-            let dropped = lock.withLock { () -> CVPixelBuffer? in
+        /// Transfer ownership to the frame worker once, even if a callback
+        /// races release or another submission of the same loan.
+        func takePixelBuffer() -> CVPixelBuffer? {
+            lock.withLock {
                 defer { buffer = nil }
                 return buffer
             }
-            _ = dropped
         }
+
+        /// Drops the lease's reference to the surface. Idempotent; safe from any thread.
+        public func release() { _ = takePixelBuffer() }
     }
 
     /// The current generation of one decoded stream and the gate every publication passes.

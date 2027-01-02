@@ -70,18 +70,15 @@ private final class StillScopeClock: @unchecked Sendable {
         let rgba = Self.rgba()
         let ceiling = ScopeExposureCeiling()
         ceiling.declare(clipByte: 180, for: .log3G10)
-        let engine = MonitorAssistEngine()
+        let results = FrameRecorder<MonitorAssistEngine.Result>()
+        let engine = MonitorAssistEngine(scopeNow: { 100 }, queue: results.queue)
         engine.adopt(exposureCeiling: ceiling)
         var policy = MonitorAssistPolicy()
         policy.waveform = true
         policy.trafficLights = true
         policy.trafficThreshold = 0.05
-        let results = AsyncStream<MonitorAssistEngine.Result>.makeStream()
-        engine.sample(try Self.image(rgba), effects: policy, transfer: .log3G10) {
-            results.continuation.yield($0)
-        }
-        var iterator = results.stream.makeAsyncIterator()
-        let result = try #require(await iterator.next())
+        engine.sample(try Self.image(rgba), effects: policy, transfer: .log3G10, completion: results.record)
+        let result = try #require(await results.take().first, "Still processing finished without a sample")
         #expect(
             !result.shouldPresent, "a still is presented by its source, never by the engine")
         let bundle = try #require(result.bundle)
@@ -130,19 +127,15 @@ private final class StillScopeClock: @unchecked Sendable {
         _ policy: MonitorAssistPolicy, configuration: MonitorAssistConfiguration,
         still: Bool
     ) async throws -> ScopeAssistBundle {
-        let engine = MonitorAssistEngine(configuration: configuration)
-        let results = AsyncStream<MonitorAssistEngine.Result>.makeStream()
-        let receive: @Sendable (MonitorAssistEngine.Result) -> Void = {
-            if $0.bundle != nil { results.continuation.yield($0) }
-        }
+        let results = FrameRecorder<MonitorAssistEngine.Result>()
+        let engine = MonitorAssistEngine(configuration: configuration, scopeNow: { 100 }, queue: results.queue)
         if still {
-            engine.sample(try image(rgba()), effects: policy, transfer: .log3G10, completion: receive)
+            engine.sample(try image(rgba()), effects: policy, transfer: .log3G10, completion: results.record)
         } else {
-            engine.submit(try buffer(rgba()), effects: policy, transfer: .log3G10, completion: receive)
+            engine.submit(try buffer(rgba()), effects: policy, transfer: .log3G10, completion: results.record)
         }
-        var iterator = results.stream.makeAsyncIterator()
-        let result = try #require(await iterator.next())
-        return try #require(result.bundle)
+        let bundles = await results.take().compactMap(\.bundle)
+        return try #require(bundles.first, "Sampling finished without a scope bundle")
     }
 
     /// The scopes measure the camera signal, not the monitoring look: arming a LUT (here one
@@ -178,8 +171,8 @@ private final class StillScopeClock: @unchecked Sendable {
     ) async throws {
         let ready = XCTestExpectation(description: "native still fixture prepared")
         let first = AsyncStream<MonitorAssistEngine.Result>.makeStream()
-        engine.sample(image, effects: effects, transfer: .rec709) {
-            first.continuation.yield($0)
+        engine.sample(image, effects: effects, transfer: .rec709) { first.continuation.yield($0) }
+        queue.async {
             first.continuation.finish()
             ready.fulfill()
         }
@@ -193,9 +186,8 @@ private final class StillScopeClock: @unchecked Sendable {
     }
 
     private static func finishPendingWork(on queue: DispatchQueue) async throws {
-        let finished = XCTestExpectation(description: "still samples and deferred drain finished")
-        // drain schedules one more pass after the submitted sample blocks.
-        queue.async { queue.async { finished.fulfill() } }
+        let finished = XCTestExpectation(description: "still samples finished")
+        queue.async { finished.fulfill() }
         let result = await XCTWaiter.fulfillment(of: [finished], timeout: 0.3)
         try #require(result == .completed, "retain the original 300 ms readiness budget")
     }

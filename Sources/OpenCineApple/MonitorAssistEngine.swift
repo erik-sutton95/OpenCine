@@ -28,21 +28,24 @@ public final class MonitorAssistEngine: @unchecked Sendable {
 
     private struct Frame: @unchecked Sendable { let buffer: CVPixelBuffer }
     private struct Still: @unchecked Sendable { let image: CGImage }
-    private let queue: DispatchQueue
     private let scopeNow: @Sendable () -> CFAbsoluteTime
     private let configuration: MonitorAssistConfiguration
     private let log: Logger
-    private let raster = MonitorWorkingRaster()
+    // Native context setup belongs to the serial assist worker too.
+    private lazy var raster = MonitorWorkingRaster()
     private let falseColorMapper: MonitorFalseColorMapper
-    private var pendingBuffer: CVPixelBuffer?
-    private var pendingEffects = MonitorAssistPolicy()
-    private var pendingTransfer = MonitorTransfer.rec709
-    private var pendingTimeNs: Int64?
-    private var pendingCompletion: (@Sendable (Result) -> Void)?
-    /// False for a still a source presents itself: only its scope tap runs.
-    private var pendingPresents = true
-    private var busy = false
-    private var cleanTap: MonitorCleanPictureTap?
+    struct Admission: Sendable {
+        let ticket: LatestFrameMailbox.Ticket
+        fileprivate let tapGeneration: UInt64
+    }
+    private struct Tap: Sendable {
+        var generation: UInt64 = 0
+        var output: MonitorCleanPictureTap?
+    }
+    private let cleanTap = OSAllocatedUnfairLock(initialState: Tap())
+    private let frames: LatestFrameMailbox
+    private var currentEffects = MonitorAssistPolicy()
+    private var currentTransfer = MonitorTransfer.rec709
     private var nextScopeAt: CFAbsoluteTime = 0
     /// Rolling tap maximum for the 10 s `scope max:` journal cadence.
     private var ceilingLogMax: UInt8 = 0
@@ -65,7 +68,7 @@ public final class MonitorAssistEngine: @unchecked Sendable {
         scopeNow: @escaping @Sendable () -> CFAbsoluteTime,
         queue: DispatchQueue = DispatchQueue(label: "opencine.monitor-assist", qos: .userInitiated)
     ) {
-        self.queue = queue
+        self.frames = LatestFrameMailbox(queue: queue)
         self.scopeNow = scopeNow
         self.configuration = configuration
         self.log = Logger(subsystem: configuration.logSubsystem, category: "scope-tap")
@@ -75,15 +78,15 @@ public final class MonitorAssistEngine: @unchecked Sendable {
 
     /// Measure and ratchet `ceiling` from now on (the bus this engine publishes into).
     public func adopt(exposureCeiling ceiling: OpenCineMedia.ScopeExposureCeiling) {
-        queue.async { [self] in exposureCeiling = ceiling }
+        frames.update { [self] in exposureCeiling = ceiling }
     }
 
     public func updatePolicy(effects: MonitorAssistPolicy, transfer: MonitorTransfer) {
-        queue.async { [self] in
+        frames.update { [self] in
             var fx = effects
             fx.stamp(transfer: transfer, ceiling: exposureCeiling)
-            pendingEffects = fx
-            pendingTransfer = transfer
+            currentEffects = fx
+            currentTransfer = transfer
             if fx.image.falseColor {
                 falseColorMapper.warm(
                     scale: fx.falseColorScale, transfer: transfer,
@@ -100,15 +103,30 @@ public final class MonitorAssistEngine: @unchecked Sendable {
         timeNs: Int64? = nil,
         completion: @escaping @Sendable (Result) -> Void
     ) {
+        submit(buffer, admission: reserveFrame(), effects: effects, transfer: transfer,
+            timeNs: timeNs, isCurrent: { true }, completion: completion)
+    }
+
+    /// The clean sink belongs to the submitted frame, even when decode finishes
+    /// after a new stream has been attached to the same monitor.
+    func reserveFrame() -> Admission {
+        Admission(ticket: frames.reserve(), tapGeneration: cleanTap.withLock { $0.generation })
+    }
+
+    func canAdmit(_ admission: Admission) -> Bool { frames.canAdmit(admission.ticket) }
+
+    func submit(
+        _ buffer: CVPixelBuffer, admission: Admission, effects: MonitorAssistPolicy?,
+        transfer: MonitorTransfer?, timeNs: Int64?, isCurrent: @escaping @Sendable () -> Bool,
+        completion: @escaping @Sendable (Result) -> Void
+    ) {
         let frame = Frame(buffer: buffer)
-        queue.async { [self] in
-            pendingBuffer = raster.prepared(frame.buffer)
-            if let effects { pendingEffects = effects }
-            if let transfer { pendingTransfer = transfer }
-            pendingTimeNs = timeNs
-            pendingCompletion = completion
-            pendingPresents = true
-            drain()
+        frames.enqueue(admission.ticket) { [self] in
+            guard isCurrent() else { return }
+            if let effects { currentEffects = effects }
+            if let transfer { currentTransfer = transfer }
+            process(frame.buffer, admission: admission, timeNs: timeNs, presents: true,
+                isCurrent: isCurrent, completion: completion)
         }
     }
 
@@ -119,35 +137,39 @@ public final class MonitorAssistEngine: @unchecked Sendable {
         _ image: CGImage, effects: MonitorAssistPolicy, transfer: MonitorTransfer,
         completion: @escaping @Sendable (Result) -> Void
     ) {
+        guard effects.needsScopes else { return }
         let still = Still(image: image)
-        queue.async { [self] in
-            guard effects.needsScopes,
-                Self.scopeDue(now: scopeNow(), deadline: nextScopeAt,
-                    interval: Self.minInterval(activeScopeCount: effects.activeScopeCount)),
+        let admission = reserveFrame()
+        frames.enqueue(admission.ticket) { [self] in
+            guard Self.scopeDue(now: scopeNow(), deadline: nextScopeAt,
+                interval: Self.minInterval(activeScopeCount: effects.activeScopeCount)),
                 let buffer = raster.prepared(still.image)
             else { return }
-            pendingBuffer = buffer
-            pendingEffects = effects
-            pendingTransfer = transfer
-            pendingTimeNs = nil
-            pendingCompletion = completion
-            pendingPresents = false
-            drain()
+            currentEffects = effects
+            currentTransfer = transfer
+            process(buffer, admission: admission, timeNs: nil, presents: false,
+                isCurrent: { true }, completion: completion)
         }
     }
 
     /// Feeds each presented source frame, with the current image effects, to a clean-picture
     /// tap (an outgoing stream). `nil` stops it; with no tap nothing extra runs.
     public func setCleanPictureTap(_ tap: MonitorCleanPictureTap?) {
-        queue.async { [self] in cleanTap = tap }
+        let retired: MonitorCleanPictureTap? = cleanTap.withLock {
+            guard $0.output !== tap else { return nil }
+            let old = $0.output
+            $0.generation &+= 1
+            $0.output = tap
+            return old
+        }
+        withExtendedLifetime(retired) {}
     }
 
+    /// A decoder rebuild keeps the source's calibration and sampling history.
+    func invalidateFrames() { frames.invalidate() }
+
     public func reset() {
-        queue.async { [self] in
-            pendingBuffer = nil
-            pendingTimeNs = nil
-            pendingCompletion = nil
-            busy = false
+        frames.invalidate { [self] in
             nextScopeAt = 0
             previousBundle = .empty
             loggedTap = false
@@ -187,17 +209,29 @@ public final class MonitorAssistEngine: @unchecked Sendable {
         }
     }
 
-    private func drain() {
-        if busy { return }
-        guard let buffer = pendingBuffer, let completion = pendingCompletion else { return }
-        pendingBuffer = nil
-        var fx = pendingEffects
-        var transfer = pendingTransfer
-        let timeNs = pendingTimeNs
-        let presents = pendingPresents
+    private func process(
+        _ source: CVPixelBuffer, admission: Admission, timeNs: Int64?, presents: Bool,
+        isCurrent: @escaping @Sendable () -> Bool, completion: @Sendable (Result) -> Void
+    ) {
+        let current: @Sendable () -> Bool = { [frames] in
+            frames.isCurrent(admission.ticket) && isCurrent()
+        }
+        guard current() else { return }
+        var fx = currentEffects
+        var transfer = currentTransfer
         fx.stamp(transfer: transfer, ceiling: exposureCeiling)
-        busy = true
-        if presents, let cleanTap { cleanTap.submit(buffer, effects: fx.image, timeNs: timeNs) }
+        // Only admitted work pays for a working raster. Identity and clean output
+        // always keep the original pixels and colour attachments.
+        var sample = false
+        if fx.needsScopes {
+            let now = scopeNow()
+            let interval = Self.minInterval(activeScopeCount: fx.activeScopeCount)
+            if Self.scopeDue(now: now, deadline: nextScopeAt, interval: interval) {
+                nextScopeAt = Self.nextScopeDeadline(now: now, deadline: nextScopeAt, interval: interval)
+                sample = true
+            }
+        }
+        let buffer = presents && (fx.needsGPUFeed || sample) ? raster.prepared(source) : source
         var imageEffects = fx.image
         if fx.image.falseColor {
             imageEffects.falseColorMaps = falseColorMapper.overlayPairData(
@@ -210,16 +244,16 @@ public final class MonitorAssistEngine: @unchecked Sendable {
         // those planes so the later tap returns nil and scopes stay empty.
         // The histogram walk still runs after present so it cannot hold 25 fps.
         var packed: (bytes: [UInt8], width: Int, height: Int, bytesPerRow: Int)?
-        if fx.needsScopes {
-            let now = scopeNow()
-            let interval = Self.minInterval(activeScopeCount: fx.activeScopeCount)
-            if Self.scopeDue(now: now, deadline: nextScopeAt, interval: interval) {
-                nextScopeAt = Self.nextScopeDeadline(now: now, deadline: nextScopeAt, interval: interval)
-                packed = LiveFrameTap.copyBGRA8(
-                    buffer, maxWidth: ScopeSampler.maxWidth)
-                if packed == nil {
-                    logTapOnce(buffer: buffer, packed: nil, points: 0)
-                }
+        if sample {
+            packed = LiveFrameTap.copyBGRA8(buffer, maxWidth: ScopeSampler.maxWidth)
+            if packed == nil {
+                logTapOnce(buffer: buffer, packed: nil, points: 0)
+            }
+        }
+
+        if presents, let tap = cleanTap.withLock({ $0.generation == admission.tapGeneration ? $0.output : nil }) {
+            tap.submit(source, effects: fx.image, timeNs: timeNs) { [cleanTap] in
+                current() && cleanTap.withLock { $0.generation == admission.tapGeneration }
             }
         }
 
@@ -231,13 +265,14 @@ public final class MonitorAssistEngine: @unchecked Sendable {
         let overlayOnly: Bool
         let unmanagedBake: Bool
         if fx.needsGPUFeed && presents {
-            identity = CIImage(cvPixelBuffer: buffer)
+            identity = CIImage(cvPixelBuffer: source)
+            let working = buffer === source ? identity : CIImage(cvPixelBuffer: buffer)
             let cameraCodes = CIImage(
                 cvPixelBuffer: buffer, options: MonitorWorkingSpace.imageOptions)
             // LUT / false colour cubes read encoded camera codes (WAVE/HISTO buffer).
             // Passing identity here when LUT was off made FALSE sample Rec.709-linearized
             // HEVC, so toggling the cube look moved the painted regions.
-            let measure = (fx.image.lutDimension >= 2 || fx.image.falseColor) ? cameraCodes : identity
+            let measure = (fx.image.lutDimension >= 2 || fx.image.falseColor) ? cameraCodes : working
             if fx.needsOverlayFeed {
                 // Measure the same codes WAVE uses; paint only. The picture stays
                 // on the identity layer so zebra cannot Rec.709→sRGB the feed.
@@ -246,7 +281,7 @@ public final class MonitorAssistEngine: @unchecked Sendable {
                 unmanagedBake = false
             } else {
                 let product = MonitorImageCompositor.applyProduct(
-                    to: measure, effects: imageEffects, display: identity)
+                    to: measure, effects: imageEffects, display: working)
                 output = product.image
                 overlayOnly = false
                 unmanagedBake = product.unmanagedBake
@@ -258,12 +293,13 @@ public final class MonitorAssistEngine: @unchecked Sendable {
             unmanagedBake = false
         }
 
+        guard current() else { return }
         if presents {
             completion(
                 Result(
                     output: output,
                     identity: identity,
-                    source: buffer,
+                    source: source,
                     needsGPU: fx.needsGPUFeed,
                     overlayOnly: overlayOnly,
                     unmanagedBake: unmanagedBake,
@@ -273,7 +309,7 @@ public final class MonitorAssistEngine: @unchecked Sendable {
                     timeNs: timeNs))
         }
 
-        if let packed {
+        if let packed, current() {
             let tapMin = LiveFrameTap.minRGB(packed.bytes)
             let tapMax = LiveFrameTap.maxRGB(packed.bytes)
             let inferred = fx.allowsTransferInference
@@ -281,7 +317,7 @@ public final class MonitorAssistEngine: @unchecked Sendable {
                 : transfer
             if inferred != transfer {
                 transfer = inferred
-                pendingTransfer = inferred
+                currentTransfer = inferred
                 fx.stamp(transfer: inferred, ceiling: exposureCeiling)
                 configuration.journal(
                     "scope transfer: inferred \(inferred.rawValue) min=\(tapMin) max=\(tapMax)"
@@ -331,23 +367,19 @@ public final class MonitorAssistEngine: @unchecked Sendable {
                 )
                 ceilingLogMax = 0
             }
+            guard current() else { return }
             completion(
                 Result(
                     output: output,
                     identity: identity,
-                    source: buffer,
+                    source: source,
                     needsGPU: false,
                     overlayOnly: false,
                     unmanagedBake: false,
                     bundle: sampled,
                     transfer: transfer,
-                        shouldPresent: false,
+                    shouldPresent: false,
                     timeNs: timeNs))
-        }
-
-        queue.async { [self] in
-            busy = false
-            drain()
         }
     }
 

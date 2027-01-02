@@ -137,6 +137,13 @@ identity without replacing the picture host; VT rebuilds also fence queued decod
 source calls `preparePixelBufferSource` and submits through the same owner, preserving its token
 through asynchronous delivery. Apps keep simulator footage selection and raw wire color mapping.
 
+The runtime reserves frame order before asynchronous decode. Assist processing, clean rendering
+and main-thread presentation each keep one running picture and only the newest waiting picture.
+Replacing a waiting picture drops its pixel references immediately, even when the queue is
+stalled. A late scope bundle follows its own picture and cannot replace a newer one. Source
+reset and decoder rebuild retire waiting work and fence callbacks already in flight. GPU work
+keeps its existing completion fences.
+
 Native consumer callbacks may synchronously reset, rebuild or close their source. Decoded and
 compressed presentation retain the admitted source token and decoder generation through source,
 mirror, preview and diagnostic callbacks and recheck them before continuing. A retired completion
@@ -153,7 +160,13 @@ names one (Luna I-Log: the lowest ISO, so clipping is never missed) and is other
 render policy already applies ISO to its current producer lease, so this Apple input adds no
 second calibration owner or display-projection write.
 
-Android already owns its encoded admission and MediaCodec/reference state in `:decoder`.
+Android owns encoded admission and MediaCodec reference state in `:decoder`. A codec generation
+owns input buffers and its output loop. The decoder detaches it under the mutation lock, then
+stops and joins it outside that lock before configuring another codec on the same Surface.
+Input and Surface changes also retire buffered output through the last submitted timestamp.
+The retained picture keeps `lastPresentedAt`. Only a new renderer receipt can establish
+`currentPresentationAt` for fallback and recovery in the new generation.
+
 `MonitorSurfacePictureHost` and `MonitorTexturePictureHost` own the corresponding native View
 attachment/listener lifetimes in `:native-runtime`, without a Compose dependency. The texture
 program is either the existing GLES owner or a direct decoder surface. Old-window destroy and
@@ -166,8 +179,10 @@ monitor's current image effects, to a `MonitorCleanPictureTap`. The tap renders 
 an outgoing RTMPS stream carries: the LUT and desqueeze, through the same compositor inputs the
 assist engine uses, and never peaking, zebra, false colour or the split comparison. It renders on
 its own queue into its own BGRA pool tagged Rec.709, keeps only the newest waiting frame, and
-delivers `MonitorCleanFrame` (buffer and source time). With no tap set nothing extra runs. With a
-LUT on, the picture is at most the monitor's working width (`FeedPresentPolicy.maxWorkingWidth`).
+delivers `MonitorCleanFrame` (buffer and source time). With no tap set nothing extra runs.
+The tap reads the original decoded pixels up to its own `maxWidth` (1920 by default), including
+when a LUT is active. Only assists and due scope samples need the monitor's smaller working raster.
+Replacing the tap retires deliveries reserved for the previous sink.
 The stream side (`OpenCineStreamingApple`) takes the buffer from app composition; no streaming
 type enters this module. Android's twin follows.
 

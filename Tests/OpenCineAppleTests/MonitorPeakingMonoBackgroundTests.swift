@@ -12,7 +12,7 @@ import UIKit
 /// Peaking's mono background (issue #438): while peaking is on, the picture under the strokes is
 /// drawn as Rec.709 luma, and colour returns as soon as peaking or the option turns off. A flat
 /// SIMULATED frame has no edges, so no stroke covers the pixel that is read.
-@Suite struct MonitorPeakingMonoBackgroundTests {
+@NativeFrameWorker @Suite struct MonitorPeakingMonoBackgroundTests {
     private static let size = CGRect(x: 0, y: 0, width: 64, height: 36)
 
     private func frame() -> CIImage {

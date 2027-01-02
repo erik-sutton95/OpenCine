@@ -1,5 +1,6 @@
 #if canImport(CoreVideo)
 import CoreVideo
+import Foundation
 import Testing
 import os
 
@@ -17,6 +18,20 @@ import os
         let confirmed = chain.confirm(6)
         #expect(confirmed)
         #expect(chain.decoded == 6)
+    }
+
+    @Test func lateScopesFollowOnlyTheirOwnPictureWhilePresentationIsStalled() async {
+        let deliveries = FrameRecorder<String>()
+        let output = LatestFrameMailbox(queue: deliveries.queue)
+        let old = output.reserve()
+        let next = output.reserve()
+        deliveries.queue.suspend()
+        output.enqueue(old) { deliveries.record("old") }
+        output.enqueue(next) { deliveries.record("picture") }
+        output.enqueue(next, supplement: true) { deliveries.record("scopes") }
+        output.enqueue(old, supplement: true) { deliveries.record("old scopes") }
+        deliveries.queue.resume()
+        #expect(await deliveries.take() == ["picture", "scopes"])
     }
 
     @Test func suspendedOutputCannotReachAReplacementOrClosedSink() {

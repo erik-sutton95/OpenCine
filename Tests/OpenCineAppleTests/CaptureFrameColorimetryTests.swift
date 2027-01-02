@@ -46,7 +46,7 @@
         ]
 
         @Test(arguments: formats, hdClaims.indices)
-        func highDefinitionFrameDecodesAsBT709(format: OSType, claim: Int) throws {
+        @NativeFrameWorker func highDefinitionFrameDecodesAsBT709(format: OSType, claim: Int) throws {
             for bar in Self.bars709 {
                 let frame = try Self.frame(
                     format, width: 1920, height: 1080, bar: bar, matrix: Self.hdClaims[claim])
@@ -60,7 +60,7 @@
 
         /// A standard-definition frame tagged BT.601 keeps BT.601.
         @Test(arguments: formats)
-        func standardDefinitionFrameKeepsBT601(format: OSType) throws {
+        @NativeFrameWorker func standardDefinitionFrameKeepsBT601(format: OSType) throws {
             let frame = try Self.frame(
                 format, width: 720, height: 480, bar: Self.green601,
                 matrix: kCVImageBufferYCbCrMatrix_ITU_R_601_4 as String)
@@ -75,7 +75,7 @@
         /// letting Core Image honour the transfer claim re-encoded BT.709 to sRGB first and lifted
         /// a log mid grey by 11 codes (about two thirds of a stop under a Log3G10 look).
         @Test(arguments: formats)
-        func classDefaultClaimsRenderTheSignalCodes(format: OSType) throws {
+        @NativeFrameWorker func classDefaultClaimsRenderTheSignalCodes(format: OSType) throws {
             let ramp = [
                 Bar(name: "shadow", video: (64, 128, 128), full: (56, 128, 128), rgb: (56, 56, 56)),
                 Bar(name: "mid", video: (126, 128, 128), full: (128, 128, 128), rgb: (128, 128, 128)),
@@ -110,7 +110,7 @@
         /// attachment, then checks the plain decode really is in that profile and lifts like the
         /// device. The live-frame decode renders a grey ramp and saturated BT.709 bars to the
         /// signal's R'G'B' codes within one code.
-        @Test func captureColourSpaceRendersTheSignalCodes() throws {
+        @Test @NativeFrameWorker func captureColourSpaceRendersTheSignalCodes() throws {
             let space = try Self.captureSurfaceSpace()
             let profile = try #require(space.copyICCData())
             let greys = [16, 64, 96, 128, 160, 192, 235].map { ("grey \($0)", ($0, $0, $0)) }
