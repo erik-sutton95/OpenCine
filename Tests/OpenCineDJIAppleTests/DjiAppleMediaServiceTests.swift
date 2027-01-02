@@ -9,8 +9,8 @@ import Testing
 @MainActor private final class MediaClock {
     var now: TimeInterval = 0
     var delays: [Duration] = []
-    var pauseNext = false
-    var paused: CheckedContinuation<Void, Never>?
+    private var pauseNext: AsyncStream<Void>.Continuation?
+    private var paused: CheckedContinuation<Void, Never>?
     var timing: DjiAppleMediaTiming {
         .init(
             now: { self.now },
@@ -19,15 +19,33 @@ import Testing
                 self.delays.append(delay)
                 let parts = delay.components
                 self.now += Double(parts.seconds) + Double(parts.attoseconds) / 1e18
-                if self.pauseNext {
-                    self.pauseNext = false
-                    await withCheckedContinuation { self.paused = $0 }
+                if let signal = self.pauseNext {
+                    self.pauseNext = nil
+                    await withCheckedContinuation {
+                        self.paused = $0
+                        if case .terminated = signal.yield(()) { self.release() }
+                    }
                 } else {
                     await Task.yield()
                 }
                 try Task.checkCancellation()
             })
     }
+
+    /// Only hand the test a pending pull once its clock wait can be released.
+    func startPausedPull(_ cursor: any MediaCatalogCursor) async throws -> Task<MediaCatalogDelta?, Error> {
+        let (entered, signal) = AsyncStream.makeStream(of: Void.self)
+        pauseNext = signal
+        defer { pauseNext = nil }
+        let pull = Task {
+            defer { signal.finish() }
+            return try await cursor.next()
+        }
+        var iterator = entered.makeAsyncIterator()
+        try #require(await iterator.next() != nil, "Catalog pull ended before its first wait")
+        return pull
+    }
+
     func release() {
         let value = paused
         paused = nil
@@ -320,10 +338,8 @@ import Testing
         let service = owner(peer, clock)
         let browse = try await service.openBrowse()
         let first = try await browse.catalog()
-        clock.pauseNext = true
-        let old = Task { try await first.next() }
-        for _ in 0..<1000 where clock.paused == nil { await Task.yield() }
-        #expect(clock.paused != nil)
+        let old = try await clock.startPausedPull(first)
+        defer { clock.release() }
         peer.retiredTicket = peer.ticket
         let second = try await browse.catalog()
         let page = try #require(try await second.next())
@@ -358,10 +374,7 @@ import Testing
         let service = owner(peer, clock)
         let browse = try await service.openBrowse()
         let cursor = try await browse.catalog()
-        clock.pauseNext = true
-        let pending = Task { try await cursor.next() }
-        for _ in 0..<1000 where clock.paused == nil { await Task.yield() }
-        #expect(clock.paused != nil)
+        let pending = try await clock.startPausedPull(cursor)
         let ticket = peer.ingress.capture()
         do {
             _ = try await cursor.next()
@@ -380,10 +393,7 @@ import Testing
         let service = owner(peer, clock)
         let browse = try await service.openBrowse()
         let cursor = try await browse.catalog()
-        clock.pauseNext = true
-        let pending = Task { try await cursor.next() }
-        for _ in 0..<1000 where clock.paused == nil { await Task.yield() }
-        #expect(clock.paused != nil)
+        let pending = try await clock.startPausedPull(cursor)
         peer.mediaFacts = .init(
             identity: .init(session: peer.session, epoch: .init(2), cameraID: "SIMULATED-camera"),
             canQuery: false, bodyGalleryOpen: false, inPlayback: false)
@@ -403,10 +413,8 @@ import Testing
         let service = owner(peer, clock)
         let browse = try await service.openBrowse()
         let cursor = try await browse.catalog()
-        clock.pauseNext = true
-        let pending = Task { try await cursor.next() }
-        for _ in 0..<1000 where clock.paused == nil { await Task.yield() }
-        #expect(clock.paused != nil && peer.ingress.capture() != nil)
+        let pending = try await clock.startPausedPull(cursor)
+        #expect(peer.ingress.capture() != nil)
         let successorSlot = DjiAppleMediaIngressSlot()
         service.attachIngress(successorSlot)
         #expect(peer.ingress.capture() == nil && successorSlot.capture() == nil)
